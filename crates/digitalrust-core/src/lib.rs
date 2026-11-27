@@ -1,0 +1,10 @@
+//! Portable DigitalRust contracts. Plain Rust values and typed errors only:
+//! no async runtime, database, transport or foreign-language binding (spec §4, boundary rule 1).
+
+pub mod action_key;
+pub mod clock;
+pub mod entity;
+pub mod id;
+pub mod operation;
+pub mod rule;
+pub mod validation;

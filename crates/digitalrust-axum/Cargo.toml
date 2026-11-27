@@ -1,0 +1,14 @@
+[package]
+name = "digitalrust-axum"
+description = "HTTP adapter for DigitalRust on Axum and Tower"
+version.workspace = true
+edition.workspace = true
+rust-version = "1.88"
+license.workspace = true
+repository.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+digitalrust-runtime.workspace = true

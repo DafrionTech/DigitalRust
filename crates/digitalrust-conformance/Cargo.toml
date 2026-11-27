@@ -1,0 +1,14 @@
+[package]
+name = "digitalrust-conformance"
+description = "Aphrodites 3.0 conformance runner for DigitalRust"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+digitalrust-runtime.workspace = true

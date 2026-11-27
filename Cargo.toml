@@ -1,0 +1,18 @@
+[workspace]
+resolver = "3"
+members = ["crates/*"]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2024"
+# Portable contracts target 1.85; digitalrust-axum overrides to 1.88 (spec §4, boundary rule 1).
+rust-version = "1.85"
+license = "EPL-2.0"
+repository = "https://github.com/FreeTAKTeam/DigitalRust"
+
+[workspace.lints.rust]
+unsafe_code = "forbid"
+
+[workspace.dependencies]
+digitalrust-core = { path = "crates/digitalrust-core" }
+digitalrust-runtime = { path = "crates/digitalrust-runtime" }

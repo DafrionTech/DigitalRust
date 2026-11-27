@@ -1,0 +1,7 @@
+//! DigitalRust server assembly and host services (spec §3).
+
+pub mod assembly;
+pub mod files;
+pub mod installation;
+pub mod security;
+pub mod telemetry;

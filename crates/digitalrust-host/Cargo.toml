@@ -1,0 +1,14 @@
+[package]
+name = "digitalrust-host"
+description = "DigitalRust server assembly and host services"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+digitalrust-runtime.workspace = true
