@@ -96,6 +96,7 @@ name = "digitalrust-codecs"
 version = "0.1.0"
 dependencies = [
  "digitalrust-core",
+ "digitalrust-runtime",
  "serde_json",
 ]
 

@@ -3,7 +3,9 @@
 //! A request changes a [`Graph`] through its operations (create, read, find, update, delete,
 //! attach, detach, list). A [`Store`] gives the request that graph and keeps all of its changes, or none (1.9).
 //! Applications reach a store only through this contract, so stores can be exchanged (1.11).
+//! An [`Outbox`] store also commits a request's staged events with its changes (2.7).
 
+use crate::events::Event;
 use digitalrust_core::entity::Model;
 use digitalrust_core::graph::Graph;
 use digitalrust_core::validation::Refusal;
@@ -45,27 +47,82 @@ pub trait Store {
         W: FnOnce(&mut Graph) -> Result<T, WorkError> + Send;
 }
 
+/// A store that also keeps an outbox: the events of committed requests, until a network
+/// acknowledges them (2.7, 2.9). Separate from [`Store`] so stores without events keep working.
+pub trait Outbox: Store {
+    /// Like [`Store::transaction`], and `work` can stage events. They are stored as outbox rows in
+    /// the same commit and returned for publication. On `Err` or a store fault they are discarded.
+    fn transaction_with_events<T, W>(
+        &self,
+        work: W,
+    ) -> impl Future<Output = Result<(T, Vec<Event>), WorkError>> + Send
+    where
+        T: Send,
+        W: FnOnce(&mut Graph, &mut Vec<Event>) -> Result<T, WorkError> + Send;
+
+    /// Committed events not yet marked sent, oldest first.
+    fn pending(&self) -> impl Future<Output = Result<Vec<Event>, StorageFailure>> + Send;
+
+    /// Records that a network acknowledged `event`.
+    fn mark_sent(&self, event: &Event) -> impl Future<Output = Result<(), StorageFailure>> + Send;
+}
+
 /// A store in memory, for embedded hosts and tests. [`MemoryStore::fail_with`] injects a store fault.
 #[derive(Debug)]
 pub struct MemoryStore {
-    state: Mutex<(Graph, Option<StorageFailure>)>,
+    state: Mutex<State>,
+}
+
+#[derive(Debug)]
+struct State {
+    graph: Graph,
+    failure: Option<StorageFailure>,
+    /// Each committed event, and whether it was sent.
+    outbox: Vec<(Event, bool)>,
 }
 
 impl MemoryStore {
     pub fn new(model: &'static Model) -> Self {
         Self {
-            state: Mutex::new((Graph::new(model), None)),
+            state: Mutex::new(State {
+                graph: Graph::new(model),
+                failure: None,
+                outbox: Vec::new(),
+            }),
         }
     }
 
     /// Every following request fails with this, until it is cleared with `None`.
     pub fn fail_with(&self, failure: Option<StorageFailure>) {
-        self.lock().1 = failure;
+        self.lock().failure = failure;
     }
 
-    fn lock(&self) -> std::sync::MutexGuard<'_, (Graph, Option<StorageFailure>)> {
+    fn lock(&self) -> std::sync::MutexGuard<'_, State> {
         // A panic in another request leaves the committed graph intact, so the poison can be ignored.
         self.state.lock().unwrap_or_else(|e| e.into_inner())
+    }
+
+    fn run<T>(
+        &self,
+        work: impl FnOnce(&mut Graph, &mut Vec<Event>) -> Result<T, WorkError>,
+    ) -> Result<(T, Vec<Event>), WorkError> {
+        let mut state = self.lock();
+        if let Some(failure) = state.failure {
+            return Err(failure.into());
+        }
+        let mut graph = state.graph.clone();
+        let mut events = Vec::new();
+        let out = work(&mut graph, &mut events)?;
+        state.graph = graph;
+        state
+            .outbox
+            .extend(events.iter().map(|e| (e.clone(), false)));
+        Ok((out, events))
+    }
+
+    fn healthy(&self) -> Result<std::sync::MutexGuard<'_, State>, StorageFailure> {
+        let state = self.lock();
+        state.failure.map_or(Ok(state), Err)
     }
 }
 
@@ -75,14 +132,37 @@ impl Store for MemoryStore {
         T: Send,
         W: FnOnce(&mut Graph) -> Result<T, WorkError> + Send,
     {
-        let mut state = self.lock();
-        let result = match state.1 {
-            Some(failure) => Err(failure.into()),
-            None => {
-                let mut graph = state.0.clone();
-                work(&mut graph).inspect(|_| state.0 = graph)
+        std::future::ready(self.run(|graph, _| work(graph)).map(|(out, _)| out))
+    }
+}
+
+impl Outbox for MemoryStore {
+    fn transaction_with_events<T, W>(
+        &self,
+        work: W,
+    ) -> impl Future<Output = Result<(T, Vec<Event>), WorkError>> + Send
+    where
+        T: Send,
+        W: FnOnce(&mut Graph, &mut Vec<Event>) -> Result<T, WorkError> + Send,
+    {
+        std::future::ready(self.run(work))
+    }
+
+    fn pending(&self) -> impl Future<Output = Result<Vec<Event>, StorageFailure>> + Send {
+        let pending = self.healthy().map(|state| {
+            let unsent = state.outbox.iter().filter(|(_, sent)| !sent);
+            unsent.map(|(e, _)| e.clone()).collect()
+        });
+        std::future::ready(pending)
+    }
+
+    fn mark_sent(&self, event: &Event) -> impl Future<Output = Result<(), StorageFailure>> + Send {
+        let marked = self.healthy().map(|mut state| {
+            let rows = state.outbox.iter_mut();
+            for (_, sent) in rows.filter(|(e, _)| e.id == event.id && e.source == event.source) {
+                *sent = true;
             }
-        };
-        std::future::ready(result)
+        });
+        std::future::ready(marked)
     }
 }

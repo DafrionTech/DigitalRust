@@ -3,13 +3,16 @@
 //! One table per concrete entity type, a column per value, a foreign-key column for each to-one
 //! parent role (nullable when the role is optional), and a join table for every other relationship.
 //! Foreign keys are checked at commit, so a request's rows are written in any order.
+//! A request's staged events become rows of one outbox table, as CloudEvents JSON, in the same transaction (2.7).
 
 use crate::{SqliteStore, StoreError};
+use digitalrust_codecs::events::{from_cloudevent, to_cloudevent};
 use digitalrust_core::concept::Value;
 use digitalrust_core::entity::{EntityType, Model, Relationship, Side, ValueType};
 use digitalrust_core::graph::{Graph, Link};
 use digitalrust_core::id::Id;
-use digitalrust_runtime::persistence::{Store, WorkError};
+use digitalrust_runtime::events::Event;
+use digitalrust_runtime::persistence::{Outbox, StorageFailure, Store, WorkError};
 use sea_orm::{ConnectionTrait, DbBackend, DbErr, Statement, Value as Sql};
 use std::collections::{BTreeMap, BTreeSet, HashMap};
 use std::future::Future;
@@ -64,6 +67,11 @@ impl GraphStore {
             ];
             statements.push(create(&join_table(rel), &columns));
         }
+        statements.push(format!(
+            "CREATE TABLE IF NOT EXISTS {OUTBOX} (\"seq\" INTEGER PRIMARY KEY AUTOINCREMENT, \
+             \"source\" TEXT NOT NULL, \"id\" TEXT NOT NULL, \"envelope\" TEXT NOT NULL, \
+             \"sent\" INTEGER NOT NULL DEFAULT 0, UNIQUE (\"source\", \"id\"))"
+        ));
         statements
     }
 
@@ -275,28 +283,87 @@ impl GraphStore {
 }
 
 impl Store for GraphStore {
-    // shortcut: loads every stored entity per request; fine for reference applications, load by query when stores grow.
-    fn transaction<T, W>(&self, work: W) -> impl Future<Output = Result<T, WorkError>> + Send
+    async fn transaction<T, W>(&self, work: W) -> Result<T, WorkError>
     where
         T: Send,
         W: FnOnce(&mut Graph) -> Result<T, WorkError> + Send,
     {
-        let failed = |error: DbErr| WorkError::Storage(StoreError(error).kind());
+        let (out, _) = self.transaction_with_events(|g, _| work(g)).await?;
+        Ok(out)
+    }
+}
+
+impl Outbox for GraphStore {
+    // shortcut: loads every stored entity per request; fine for reference applications, load by query when stores grow.
+    async fn transaction_with_events<T, W>(&self, work: W) -> Result<(T, Vec<Event>), WorkError>
+    where
+        T: Send,
+        W: FnOnce(&mut Graph, &mut Vec<Event>) -> Result<T, WorkError> + Send,
+    {
+        let tx = self
+            .store
+            .begin()
+            .await
+            .map_err(|e| WorkError::Storage(e.kind()))?;
+        let before = self.load(&tx).await.map_err(failed)?;
+        let mut graph = before.clone();
+        let mut events = Vec::new();
+        // An error drops `tx`, which rolls the request back.
+        let out = work(&mut graph, &mut events)?;
+        self.write(&tx, &before, &graph).await.map_err(failed)?;
+        for event in &events {
+            let sql =
+                format!("INSERT INTO {OUTBOX} (\"source\", \"id\", \"envelope\") VALUES (?, ?, ?)");
+            let row = [
+                Sql::from(event.source.as_str()),
+                Sql::from(event.id.as_str()),
+                Sql::from(to_cloudevent(event)),
+            ];
+            tx.execute(statement(sql, row)).await.map_err(failed)?;
+        }
+        tx.commit().await.map_err(failed)?;
+        Ok((out, events))
+    }
+
+    async fn pending(&self) -> Result<Vec<Event>, StorageFailure> {
+        let sql = format!("SELECT \"envelope\" FROM {OUTBOX} WHERE \"sent\" = 0 ORDER BY \"seq\"");
+        let rows = self.store.connection.query_all(statement(sql, [])).await;
+        let mut events = Vec::new();
+        for row in rows.map_err(kind)? {
+            let envelope: String = row.try_get("", "envelope").map_err(kind)?;
+            // The adapter wrote the row, so a row it cannot read is a storage failure.
+            events.push(from_cloudevent(envelope.as_bytes()).map_err(|_| StorageFailure::Failed)?);
+        }
+        Ok(events)
+    }
+
+    fn mark_sent(&self, event: &Event) -> impl Future<Output = Result<(), StorageFailure>> + Send {
+        let sql = format!("UPDATE {OUTBOX} SET \"sent\" = 1 WHERE \"source\" = ? AND \"id\" = ?");
+        let key = [
+            Sql::from(event.source.as_str()),
+            Sql::from(event.id.as_str()),
+        ];
         async move {
-            let tx = self
-                .store
-                .begin()
+            self.store
+                .connection
+                .execute(statement(sql, key))
                 .await
-                .map_err(|e| WorkError::Storage(e.kind()))?;
-            let before = self.load(&tx).await.map_err(failed)?;
-            let mut graph = before.clone();
-            // An error drops `tx`, which rolls the request back.
-            let out = work(&mut graph)?;
-            self.write(&tx, &before, &graph).await.map_err(failed)?;
-            tx.commit().await.map_err(failed)?;
-            Ok(out)
+                .map_err(kind)?;
+            Ok(())
         }
     }
+}
+
+/// Committed events, in commit order, until a network acknowledges them.
+// shortcut: sent rows are kept forever; prune them when the outbox grows.
+const OUTBOX: &str = "\"digitalrust_outbox\"";
+
+fn kind(error: DbErr) -> StorageFailure {
+    StoreError(error).kind()
+}
+
+fn failed(error: DbErr) -> WorkError {
+    WorkError::Storage(kind(error))
 }
 
 fn statement(sql: String, values: impl IntoIterator<Item = Sql>) -> Statement {

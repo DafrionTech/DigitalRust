@@ -12,12 +12,12 @@ publish = false
 [dependencies]
 digitalrust-core = { path = "../../crates/digitalrust-core" }
 digitalrust-runtime = { path = "../../crates/digitalrust-runtime" }
+digitalrust-codecs = { path = "../../crates/digitalrust-codecs" }
 sea-orm = { version = "1.1.20", default-features = false, features = ["macros", "runtime-tokio", "sqlx-sqlite"] }
 
 [dev-dependencies]
 digitalrust-conformance = { path = "../../crates/digitalrust-conformance" }
 digitalrust-axum = { path = "../../crates/digitalrust-axum" }
-digitalrust-codecs = { path = "../../crates/digitalrust-codecs" }
 axum = { version = "0.8", default-features = false, features = ["http1", "tokio"] }
 tempfile = "3"
 tokio = { version = "1", features = ["macros", "rt", "net"] }
