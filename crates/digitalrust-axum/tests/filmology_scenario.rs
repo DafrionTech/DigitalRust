@@ -6,7 +6,7 @@ use axum::http::{Request, StatusCode, header};
 use digitalrust_codecs::{CodecRegistry, JsonCodec};
 use digitalrust_conformance::filmology::MODEL;
 use digitalrust_conformance::filmology_app;
-use digitalrust_runtime::persistence::MemoryStore;
+use digitalrust_runtime::persistence::{MemoryStore, StorageFailure};
 use serde_json::{Value, json};
 use std::sync::Arc;
 use tower::ServiceExt;
@@ -211,4 +211,87 @@ async fn filmology_steps_1_to_20_over_http() {
     let after = s.ok(20, "read_movie", json!({"id": m3})).await;
     assert_eq!(after, before, "step 20");
     assert_eq!(after["values"]["alias"], "", "step 20");
+}
+
+/// `list_movie` finds by a value, a related identifier and a related value (1.8); a failing store
+/// is a failure, never an empty list (1.10).
+#[tokio::test]
+async fn list_and_find_movies_over_http() {
+    let dispatcher = Arc::new(filmology_app::dispatcher(MemoryStore::new(&MODEL)));
+    let codecs = Arc::new(CodecRegistry::default().with(JsonCodec));
+    let s = Service(digitalrust_axum::router(dispatcher.clone(), codecs, 8));
+    let p1 = s
+        .ok(0, "create_director", json!({"name": "Director One"}))
+        .await;
+    let p2 = s
+        .ok(0, "create_director", json!({"name": "Director Two"}))
+        .await;
+    let m1 = s
+        .ok(
+            0,
+            "create_movie",
+            json!({"name": "Film One", "director": p1}),
+        )
+        .await;
+    let m2 = s
+        .ok(
+            0,
+            "create_movie",
+            json!({"name": "Film Two", "director": p2}),
+        )
+        .await;
+
+    let mut all = s
+        .ok(0, "list_movie", json!({}))
+        .await
+        .as_array()
+        .unwrap()
+        .clone();
+    all.sort_by_key(|v| v["id"].to_string());
+    let mut read = vec![
+        s.ok(0, "read_movie", json!({"id": m1})).await,
+        s.ok(0, "read_movie", json!({"id": m2})).await,
+    ];
+    read.sort_by_key(|v| v["id"].to_string());
+    assert_eq!(all, read, "the same shape as a single read");
+
+    for (input, expected) in [
+        (json!({"name": "Film One"}), vec![m1.clone()]),
+        (json!({"director": p2}), vec![m2.clone()]),
+        (json!({"director.name": "Director One"}), vec![m1.clone()]),
+        (json!({"name": "Film One", "director": p2}), vec![]),
+    ] {
+        let listed = s.ok(0, "list_movie", input.clone()).await;
+        let ids: Vec<Value> = listed
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|v| v["id"].clone())
+            .collect();
+        assert_eq!(ids, expected, "{input}");
+    }
+    let (status, empty) = s.call("list_movie", json!({"name": "No Such Film"})).await;
+    assert_eq!(
+        (status, empty),
+        (
+            StatusCode::OK,
+            json!({"ending": "result", "outcome": "ok", "value": []})
+        )
+    );
+    s.refused(0, "list_movie", json!({"director": 1})).await;
+
+    let description = digitalrust_axum::description(dispatcher.operations());
+    let ok = &description["paths"]["/operations/list_movie"]["post"]["responses"]["200"];
+    let value = &ok["content"]["application/json"]["schema"]["properties"]["value"];
+    assert_eq!(value["type"], "array");
+
+    dispatcher.store().fail_with(Some(StorageFailure::Failed));
+    let (status, failed) = s.call("list_movie", json!({})).await;
+    assert_eq!(
+        (status, failed),
+        (
+            StatusCode::INTERNAL_SERVER_ERROR,
+            json!({"ending": "failure"})
+        )
+    );
 }

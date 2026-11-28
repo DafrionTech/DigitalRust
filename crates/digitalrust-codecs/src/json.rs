@@ -2,8 +2,8 @@
 //!
 //! Input is one object: text as strings, integers as numbers. Anything else is refused.
 //! Answers, one shape per ending:
-//! - `{"ending":"result","outcome":"ok","value":V}`: `V` is `null`, an identifier, or an entity
-//!   `{"id","type","values":{..},"related":{role:[ids]}}`.
+//! - `{"ending":"result","outcome":"ok","value":V}`: `V` is `null`, an identifier, an entity
+//!   `{"id","type","values":{..},"related":{role:[ids]}}`, or an array of entities (possibly empty).
 //! - `{"ending":"result","outcome":"not_found"}`
 //! - `{"ending":"refused","reason":"invalid_input"|"not_allowed"|"unknown_operation","message":".."}`;
 //!   an invalid input adds `"check"`, a stable code for the check that refused it (the
@@ -15,7 +15,7 @@
 
 use crate::registry::Codec;
 use digitalrust_core::concept::Value;
-use digitalrust_core::operation::{Ending, Input, Invalid, Output, Refused};
+use digitalrust_core::operation::{Ending, Input, Invalid, Output, Refused, View};
 use serde_json::{Map, Value as Json, json};
 
 pub struct JsonCodec;
@@ -56,15 +56,9 @@ impl Codec for JsonCodec {
                 let value = match output {
                     Output::Nothing => Json::Null,
                     Output::Id(id) => json!(id.as_str()),
-                    Output::Entity(Some(view)) => json!({
-                        "id": view.id.as_str(),
-                        "type": view.entity_type,
-                        "values": view.values.iter().map(|(k, v)| (k.clone(), value(v))).collect::<Map<_, _>>(),
-                        "related": view.related.iter().map(|(role, ids)| {
-                            (role.clone(), ids.iter().map(|i| json!(i.as_str())).collect())
-                        }).collect::<Map<_, _>>(),
-                    }),
+                    Output::Entity(Some(view)) => entity(view),
                     Output::Entity(None) => unreachable!("answered as not found above"),
+                    Output::Entities(views) => views.iter().map(entity).collect(),
                 };
                 json!({"ending": "result", "outcome": "ok", "value": value})
             }
@@ -90,6 +84,17 @@ impl Codec for JsonCodec {
         };
         answer.to_string().into_bytes()
     }
+}
+
+fn entity(view: &View) -> Json {
+    json!({
+        "id": view.id.as_str(),
+        "type": view.entity_type,
+        "values": view.values.iter().map(|(k, v)| (k.clone(), value(v))).collect::<Map<_, _>>(),
+        "related": view.related.iter().map(|(role, ids)| {
+            (role.clone(), ids.iter().map(|i| json!(i.as_str())).collect())
+        }).collect::<Map<_, _>>(),
+    })
 }
 
 fn value(v: &Value) -> Json {

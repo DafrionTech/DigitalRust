@@ -125,6 +125,11 @@ fn found(value: &Json) -> Option<Answer> {
         Json::Null => Some(Answer::Done),
         Json::String(id) => Some(Answer::Id(Id::from_text(id.as_str()))),
         Json::Object(_) => record(value).map(Answer::One),
+        Json::Array(entities) => entities
+            .iter()
+            .map(record)
+            .collect::<Option<_>>()
+            .map(Answer::Many),
         _ => None,
     }
 }
@@ -175,7 +180,11 @@ mod tests {
 
     #[test]
     fn each_wire_ending_has_its_outcome() {
-        let cases: [(&[u8], Outcome); 7] = [
+        let cases: [(&[u8], Outcome); 8] = [
+            (
+                br#"{"ending":"result","outcome":"ok","value":[]}"#,
+                Outcome::Found(Answer::Many(vec![])),
+            ),
             (
                 br#"{"ending":"result","outcome":"ok","value":null}"#,
                 Outcome::Found(Answer::Done),

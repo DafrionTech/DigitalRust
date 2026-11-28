@@ -405,12 +405,14 @@ fn output(ty: OutputType) -> Json {
             "properties": {"ending": {"const": "result"}, "outcome": {"const": "ok"}, "value": value},
         })
     };
+    let entity = |name| json!({"$ref": "#/components/schemas/Entity", "properties": {"type": {"const": name}}});
     match ty {
         OutputType::Nothing => ok(json!({"type": "null"})),
         OutputType::Id => ok(json!({"type": "string", "format": "digitalrust-id"})),
         // shortcut: entity values are typed only by the entity schema's name; emit per-type schemas from the model with the generator.
+        OutputType::Entities(name) => ok(json!({"type": "array", "items": entity(name)})),
         OutputType::Entity(name) => json!({"oneOf": [
-            ok(json!({"$ref": "#/components/schemas/Entity", "properties": {"type": {"const": name}}})),
+            ok(entity(name)),
             {
                 "type": "object",
                 "required": ["ending", "outcome"],

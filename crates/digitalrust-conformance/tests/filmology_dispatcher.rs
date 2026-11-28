@@ -176,12 +176,12 @@ fn every_operation_of_reference_section_5_is_public() {
         "read_movie_director",
     ];
     let crud = ["movie", "date", "director", "actor"]
-        .map(|t| ["create", "read", "update", "delete"].map(move |v| format!("{v}_{t}")));
+        .map(|t| ["create", "read", "list", "update", "delete"].map(move |v| format!("{v}_{t}")));
     expected.extend(crud.iter().flatten().map(String::as_str));
     for name in expected {
         assert!(names.contains(&name), "missing {name}");
     }
-    assert_eq!(names.len(), 21);
+    assert_eq!(names.len(), 25);
 }
 
 #[test]
