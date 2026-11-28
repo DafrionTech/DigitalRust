@@ -1,4 +1,4 @@
-//! DUK Phases 1 "Show" and 2 "Work": the Filmology client on Rune, against a Filmology server in
+//! DUK Phases 1 "Show" to 4 "Stay current": the Filmology client on Rune, against a Filmology server in
 //! this process. `cargo run` opens a window; `cargo run -- --scene NAME --snap out.png` renders
 //! headless. `-- --http` calls the server over HTTP on a local port; `-- --as Reader` (or
 //! `Editor`) restricts the server to reference section 6's people and calls as that one.
@@ -85,6 +85,14 @@ fn as_reader(s: &mut Ui) {
     settle(s);
 }
 
+/// Reference check 3.a: the client with the key from MovieClient's `show_director` removed.
+// shortcut: no generator yet, so "remove the key and generate again" is removing it from `keys()`.
+fn without_director_key() -> State {
+    let mut keys = app::keys();
+    keys.remove(&("MovieClient", "show_director"));
+    State::in_process(std::sync::Arc::new(InProcess::seeded()), keys)
+}
+
 /// Named states for headless evidence (`--scene NAME`), each a reference check of Show or Work.
 /// A named change to the starting state.
 type Scene = fn(&mut Ui);
@@ -141,6 +149,40 @@ const SCENES: &[(&str, Scene)] = &[
     ("reader", |s| {
         as_reader(s);
         open_movie(s, "Film One");
+    }),
+    // Navigate: scenario step 17, *Director* in M2 goes through the server, then by the key to
+    // DirectorClient's `show` view on P1.
+    ("navigate", |s| {
+        open_movie(s, "Film Two");
+        let m2 = s.app.location().entity.clone();
+        s.app.gesture("MovieClient", Gesture::Choose { action: "show_director", entity: m2 });
+        settle(s);
+    }),
+    // Navigate: check 3.a, the key removed; *Director* in M2 stays in the movie view.
+    ("no-key", |s| {
+        *s = Ui::new(without_director_key());
+        open_movie(s, "Film Two");
+        let m2 = s.app.location().entity.clone();
+        s.app.gesture("MovieClient", Gesture::Choose { action: "show_director", entity: m2 });
+        settle(s);
+    }),
+    // Stay current: check 4.c, the movie list loaded, then the network cut and the list asked for again.
+    ("out-of-reach", |s| {
+        settle(s);
+        s.app.server.cut(true);
+        s.app.gesture("MovieClient", Gesture::Choose { action: "list", entity: None });
+        settle(s);
+    }),
+    // Stay current: check 4.d, M2's runtime sent and its answer lost.
+    ("lost-change", |s| {
+        open_movie(s, "Film Two");
+        let m2 = s.app.location().entity.clone();
+        s.app.gesture("MovieClient", Gesture::Choose { action: "edit", entity: m2 });
+        settle(s);
+        s.type_text("runtime", "95");
+        s.app.server.cut(true);
+        s.app.submit();
+        settle(s);
     }),
     // Work: check 2.b, Reader's delete of M2 sent by hand; the server says no.
     ("reader-delete", |s| {

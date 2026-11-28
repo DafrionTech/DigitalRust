@@ -535,6 +535,11 @@ fn over_http_off_the_ui_thread() {
     wait(&mut rt, &|rt| rt.state.app.client.entity(&m2).is_some() && shows(rt, "Director One"));
     assert!(woken.load(Ordering::SeqCst) > 0, "the worker woke the UI");
 
+    // No event wire over HTTP: a change made elsewhere shows after the poll reads M2 again.
+    update_movie(&rt.state.app.server, &m2, 95);
+    assert_eq!(value(&rt, "runtime"), "0");
+    wait(&mut rt, &|rt| value(rt, "runtime") == "95");
+
     // A refused field over the wire: check and field from the server's body.
     act(&mut rt, |a| a.gesture("DateClient", Gesture::Choose { action: "add", entity: None }));
     rt.state.app.early_checks = false;
@@ -554,4 +559,213 @@ fn over_http_off_the_ui_thread() {
     act(&mut rt, |a| a.gesture("MovieClient", Gesture::Choose { action: "delete", entity: Some(m2) }));
     wait(&mut rt, &|rt| shows(rt, "Not allowed"));
     assert_eq!(rt.state.app.client.permission("MovieClient", "delete"), Permission::Forbidden);
+}
+
+// Navigate (Dionysus step 3) and Stay current (step 4).
+
+use digitalrust_client_core::transport::{Answer, Call, OperationRef, Transport};
+use digitalrust_core::concept::Fields;
+use digitalrust_runtime::events::Event;
+use std::collections::BTreeMap;
+
+fn update_movie(server: &InProcess, movie: &Id, runtime: i64) {
+    let call = Call {
+        operation: OperationRef { controller: "MovieController", method: "update_movie" },
+        entity: Some(movie.clone()),
+        input: [("runtime".to_owned(), Value::Int(runtime))].into(),
+    };
+    assert!(matches!(transport::block_on(server.call(call)), Ok(Outcome::Found(_))));
+}
+
+/// The server's own copy of a movie, read past every client.
+fn server_movie(server: &InProcess, movie: &Id) -> BTreeMap<String, String> {
+    let call = Call { operation: OperationRef { controller: "MovieController", method: "read_movie" }, entity: Some(movie.clone()), input: Fields::new() };
+    let Ok(Outcome::Found(Answer::One(r))) = transport::block_on(server.call(call)) else { panic!("the movie reads") };
+    r.values.iter().map(|(k, v)| (k.clone(), transport::show(v))).collect()
+}
+
+fn scene(name: &str) -> Scene {
+    SCENES.iter().find(|(n, _)| *n == name).expect("a scene of that name").1
+}
+
+/// Scenario step 17 and DUK §6: action keys route between client controllers and their views
+/// (`list`, `show`, `edit`), through the server where the key says so; Back always works.
+#[test]
+fn navigation_follows_action_keys_and_back_always_works() {
+    let mut rt = runtime(|_| {});
+    assert_eq!(here(&rt), ("MovieClient", ViewKind::List));
+    assert!(!rt.state.app.client.back(), "on the first view Back has nowhere to go, and nothing breaks");
+    let m2 = movie(&mut rt.state, "Film Two");
+    open(&mut rt, "Movie", &m2);
+    assert_eq!(here(&rt), ("MovieClient", ViewKind::Detail), "open_movie: key to MovieClient, method show");
+    act(&mut rt, |a| a.gesture("MovieClient", Gesture::Choose { action: "edit", entity: Some(m2.clone()) }));
+    assert_eq!(here(&rt), ("MovieClient", ViewKind::Edit), "edit: the same controller's form");
+    act(&mut rt, State::back);
+    assert_eq!(here(&rt), ("MovieClient", ViewKind::Detail));
+
+    // Through the server: read_movie_director, then the key to DirectorClient, method show, on P1.
+    act(&mut rt, |a| a.gesture("MovieClient", Gesture::Choose { action: "show_director", entity: Some(m2.clone()) }));
+    assert_eq!(here(&rt), ("DirectorClient", ViewKind::Detail));
+    assert!(shows(&rt, "Director One"), "{:#?}", names(&rt));
+    act(&mut rt, State::back);
+    assert_eq!(rt.state.app.location().entity.as_ref(), Some(&m2), "Back returns to M2");
+
+    // Back while the director is still on its way: the late answer does not drag the person off.
+    rt.state.app.set_delay(3.0);
+    rt.update(|s, _| s.app.gesture("MovieClient", Gesture::Choose { action: "show_director", entity: Some(m2.clone()) }));
+    rt.update(|s, _| s.app.back());
+    assert_eq!(here(&rt), ("MovieClient", ViewKind::List));
+    rt.state.app.set_delay(0.0);
+    for _ in 0..20 {
+        settle(&mut rt);
+    }
+    assert_eq!(here(&rt), ("MovieClient", ViewKind::List), "the answer came back to a view the person had left");
+}
+
+/// Reference check 3.a: with the key from MovieClient to DirectorClient removed, *Director*
+/// stays in the movie view: nothing is sent, nothing is shown as broken.
+#[test]
+fn removing_the_director_key_keeps_the_movie_view() {
+    let mut rt = on(Ui::new(without_director_key()));
+    let m2 = movie(&mut rt.state, "Film Two");
+    open(&mut rt, "Movie", &m2);
+    assert!(shows(&rt, "Director"), "the action is still offered: {:#?}", names(&rt));
+    rt.state.app.set_delay(1e9);
+    rt.update(|s, _| s.app.gesture("MovieClient", Gesture::Choose { action: "show_director", entity: Some(m2.clone()) }));
+    assert!(rt.state.app.inflight.is_empty(), "no request");
+    rt.state.app.set_delay(0.0);
+    settle(&mut rt);
+    assert_eq!(here(&rt), ("MovieClient", ViewKind::Detail));
+    assert_eq!(rt.state.app.location().entity.as_ref(), Some(&m2));
+    assert!(shows(&rt, "Film Two") && !shows(&rt, "Failure") && !shows(&rt, "Not found") && !shows(&rt, "Unknown operation"), "{:#?}", names(&rt));
+}
+
+/// Dionysus reviewer check 3 of step 3: no client controller holds the server's rules.
+#[test]
+fn client_controllers_hold_no_business_rule() {
+    let sources = [include_str!("app.rs"), include_str!("render.rs"), include_str!("../../../crates/digitalrust-client-core/src/controller.rs"), include_str!("../../../crates/digitalrust-client-runtime/src/lib.rs")];
+    for src in sources {
+        for rule in ["silent_era_color", "short_film_label", "1930", "black and white", "short film", "(short)"] {
+            assert!(!src.contains(rule), "{rule} found in a client source");
+        }
+    }
+}
+
+/// Reference checks 4.a and 4.b: two clients on M2; one changes it; the other reads M2 again on
+/// the server's `movie_changed`, once, however often the event arrives.
+#[test]
+fn two_clients_stay_current_by_events_taken_once() {
+    use std::sync::{Arc, Mutex};
+    let server = Arc::new(InProcess::seeded());
+    let seen: Arc<Mutex<Vec<Event>>> = Arc::default();
+    let sink = seen.clone();
+    server.bus.subscribe(transport::MOVIE_CHANGED, move |e| {
+        sink.lock().unwrap().push(e.clone());
+        Ok(())
+    });
+    let mut a = on(Ui::new(State::in_process(server.clone(), app::keys())));
+    let mut b = on(Ui::new(State::in_process(server.clone(), app::keys())));
+    let m2 = movie(&mut a.state, "Film Two");
+    open(&mut a, "Movie", &m2);
+    open(&mut b, "Movie", &m2);
+    assert_eq!(value(&b, "runtime"), "0");
+
+    // b holds its reads, to count them.
+    b.state.app.set_delay(1e9);
+    act(&mut a, |s| s.gesture("MovieClient", Gesture::Choose { action: "edit", entity: Some(m2.clone()) }));
+    type_in(&mut a, "runtime", "95");
+    act(&mut a, State::submit);
+    let event = seen.lock().unwrap().pop().expect("the change published movie_changed");
+    assert_eq!(event.data["id"], Value::text(m2.as_str()), "the event names the movie, nothing more is used");
+    settle(&mut b);
+    let reads = |b: &Runtime<Ui>| b.state.app.inflight.iter().filter(|(_, c, _)| c.operation.method == "read_movie").count();
+    assert_eq!(reads(&b), 1, "the event leads to one read of M2");
+    b.update(|s, _| s.app.take_event(&event));
+    b.update(|s, _| s.app.take_event(&event));
+    assert_eq!(reads(&b), 1, "a repeat by source and ID is taken once");
+    b.state.app.set_delay(0.0);
+    settle(&mut b);
+    assert_eq!(value(&b, "runtime"), "95", "without a reload");
+    b.update(|s, _| s.app.take_event(&event));
+    assert!(b.state.app.inflight.is_empty(), "delivered again later, still no read");
+
+    // Dionysus reviewer check 1: the new runtime, description and alias, as the server set them.
+    act(&mut a, |s| s.gesture("MovieClient", Gesture::Choose { action: "edit", entity: Some(m2.clone()) }));
+    type_in(&mut a, "runtime", "30");
+    act(&mut a, State::submit);
+    settle(&mut b);
+    let held = server_movie(&server, &m2);
+    for name in ["runtime", "description", "alias"] {
+        assert_eq!(value(&b, name), held[name], "{name}");
+    }
+    assert_eq!(value(&b, "alias"), "Film Two (short)");
+}
+
+/// DUK-08: a late answer to an older read never replaces the newer one on screen.
+#[test]
+fn an_out_of_order_answer_never_overwrites_newer_data() {
+    let mut rt = runtime(|s| open_movie(s, "Film Two"));
+    let m2 = rt.state.app.location().entity.clone().unwrap();
+    rt.state.app.set_delay(1e9);
+    let read = |rt: &mut Runtime<Ui>| rt.update(|s, _| s.app.gesture("MovieClient", Gesture::Choose { action: "read", entity: Some(m2.clone()) }));
+    read(&mut rt);
+    read(&mut rt);
+    let mut sent = std::mem::take(&mut rt.state.app.inflight);
+    let (newer, newer_call, _) = sent.pop().unwrap();
+    let (older, older_call, _) = sent.pop().unwrap();
+    assert!(older < newer);
+    // The older read is answered by the server before the change, the newer one after it.
+    let old_answer = transport::block_on(rt.state.app.server.call(older_call));
+    update_movie(&rt.state.app.server, &m2, 95);
+    let new_answer = transport::block_on(rt.state.app.server.call(newer_call));
+    rt.update(|s, _| {
+        s.app.answered(newer, new_answer);
+        s.app.answered(older, old_answer);
+    });
+    // Checked before the next delivery, which would take the change's event and read M2 again.
+    assert_eq!(value(&rt, "runtime"), "95", "the late answer with runtime 0 was not applied");
+    rt.state.app.set_delay(0.0);
+    settle(&mut rt);
+    assert_eq!(value(&rt, "runtime"), "95");
+}
+
+/// Reference check 4.c: the list stays, marked as earlier with its time; the client says the server
+/// is out of reach and stays usable.
+#[test]
+fn out_of_reach_marks_the_list_as_earlier_and_stays_usable() {
+    let mut rt = runtime(scene("out-of-reach"));
+    assert!(shows(&rt, "Earlier data, received at") && shows(&rt, "Out of reach since"), "{:#?}", names(&rt));
+    assert!(shows(&rt, "Film One") && shows(&rt, "Film Two"), "the list is still shown");
+    assert!(rt.state.app.client.list(rt.state.app.location()).unwrap().earlier);
+    assert!(rt.state.app.client.pending().is_empty(), "a lost read is given up, not retried");
+    list(&mut rt, "DateClient");
+    assert_eq!(here(&rt), ("DateClient", ViewKind::List), "still usable");
+    assert!(shows(&rt, "Nothing was received for this view") && !shows(&rt, "No dates on the server"), "{:#?}", names(&rt));
+    act(&mut rt, State::back);
+    let m1 = movie(&mut rt.state, "Film One");
+    open(&mut rt, "Movie", &m1);
+    assert!(shows(&rt, "Film One") && shows(&rt, "Earlier data, received at"), "M1 as last received: {:#?}", names(&rt));
+
+    rt.state.app.server.cut(false);
+    act(&mut rt, State::back);
+    assert!(!shows(&rt, "Earlier data") && !shows(&rt, "Out of reach"), "read again: current");
+}
+
+/// Reference check 4.d: a change whose answer is lost is shown as waiting, never as done, and is
+/// not sent again when the server is back.
+#[test]
+fn a_change_with_a_lost_answer_stays_waiting() {
+    let mut rt = runtime(scene("lost-change"));
+    let m2 = rt.state.app.location().entity.clone().unwrap();
+    assert_eq!(here(&rt), ("MovieClient", ViewKind::Edit), "the form stays");
+    assert!(shows(&rt, "Waiting for the server's answer") && shows(&rt, "not known to be done"), "{:#?}", names(&rt));
+    let waiting: Vec<_> = rt.state.app.client.pending().values().map(|p| (p.call.operation.method, p.lost)).collect();
+    assert_eq!(waiting, vec![("update_movie", true)]);
+    rt.state.app.server.cut(false);
+    for _ in 0..10 {
+        settle(&mut rt);
+    }
+    assert!(rt.state.app.inflight.is_empty(), "never sent again");
+    assert_eq!(rt.state.app.client.pending().len(), 1, "still waiting, not done");
+    assert_eq!(server_movie(&rt.state.app.server, &m2)["runtime"], "0", "the cut network delivered nothing");
 }
