@@ -196,7 +196,7 @@ struct Draft {
     when: Option<(String, String, Outcome)>,
     conditions: Vec<Condition>,
     then: Option<Call>,
-    retries: u32,
+    retries: Option<u32>,
 }
 
 impl Draft {
@@ -208,7 +208,7 @@ impl Draft {
             when: None,
             conditions: Vec::new(),
             then: None,
-            retries: 0,
+            retries: None,
         }
     }
 
@@ -235,14 +235,15 @@ impl Draft {
                 self.conditions.push(Condition { subject, expected });
             }
             "then" if self.then.is_none() => self.then = Some(c.call()?),
-            "retries" => {
+            "retries" if self.retries.is_none() => {
                 let n = c.int()?;
                 self.retries = u32::try_from(n)
                     .ok()
                     .filter(|n| *n <= MAX_RETRIES)
+                    .map(Some)
                     .ok_or_else(|| format!("rule {id}: retries must be 0 to {MAX_RETRIES}"))?;
             }
-            "trace" | "when" | "then" => {
+            "trace" | "when" | "then" | "retries" => {
                 return Err(format!("rule {id}: `{keyword}` appears twice"));
             }
             other => return Err(format!("rule {id}: unknown clause `{other}`")),
@@ -266,7 +267,7 @@ impl Draft {
             outcome,
             conditions: self.conditions,
             then,
-            retries: self.retries,
+            retries: self.retries.unwrap_or(0),
         };
         if matches!(rule.outcome, Outcome::Err(_))
             && rule
@@ -597,6 +598,11 @@ rule reopen-unsent 1
             rejected("synchronization 1\nrule a 1\n  when b.c ok\n  then b.d()\n  retries 9\n")
                 .message
                 .contains("retries")
+        );
+        assert!(
+            rejected("synchronization 1\nrule a 1\n  when b.c ok\n  then b.d()\n  retries 1\n  retries 5\n")
+                .message
+                .contains("appears twice")
         );
         assert!(
             rejected("synchronization 1\nrule a 0\n  when b.c ok\n  then b.d()\n")

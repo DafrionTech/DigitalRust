@@ -320,14 +320,7 @@ impl<L: Ledger> Engine<L> {
                     cause: done.id.clone(),
                     limit,
                 };
-                if done.depth >= self.limits.max_depth {
-                    report.events.push(limit("max_depth"));
-                    continue;
-                }
-                if steps >= self.limits.max_steps {
-                    report.events.push(limit("max_steps"));
-                    continue;
-                }
+                // Conditions first, so a limit is only reported for a rule that would have run.
                 match self.conditions_hold(rule, &done) {
                     Ok(true) => {}
                     Ok(false) => continue,
@@ -335,6 +328,14 @@ impl<L: Ledger> Engine<L> {
                         report.events.push(skip(reason));
                         continue;
                     }
+                }
+                if done.depth >= self.limits.max_depth {
+                    report.events.push(limit("max_depth"));
+                    continue;
+                }
+                if steps >= self.limits.max_steps {
+                    report.events.push(limit("max_steps"));
+                    continue;
                 }
                 let input = match bind(&rule.then.args, &done) {
                     Ok(input) => input,
