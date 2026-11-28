@@ -1,13 +1,13 @@
 # DigitalRust implementation specification
 
-**Review draft 0.5 · 27 November 2026**  
+**Review draft 0.6 · 28 November 2026**  
 **Baseline** · Aphrodites 3.0 testing release, DAF 7.0.0 Beta 7, repository commit `e1070693d9bb00ae26bef67fbc3bec56a5c3ce9c`.
 
 DigitalRust is a Rust framework intended to conform to Aphrodites 3.0. A developer writes a component once. It then runs in three settings: as a standalone generated application, embedded in a twin host, or inside an R3AKT server.
 
 Aphrodites says what a framework must do, in 64 rules over seven steps, plus six rules for the generator. It does not say which parts a framework is built from. This document adds that: the framework's logical components, the order in which to build them, and the Rust choices behind them. Where it repeats nothing, it points to the Aphrodites rule. When a rule fails a test, record the failure against the rule before changing the design. [Aphrodites 3.0][spec]
 
-**Changes from 0.4.** The document now starts with the build order. A request is described once. Steps 3–7 are a roadmap. Version inventories, probes and adoption tests are in the appendices. The content is the same as 0.4 after its alignment review.
+**Changes from 0.5.** SeaORM is the ORM for the standalone SQLite target. The first executable mapping covers Filmology’s two date roles (§4). Embedded consumers keep their own storage adapters.
 
 **Open for the owner.** Three working proposals:
 - Certify the server first. Mobile and edge products may use the portable crates without certification.
@@ -139,6 +139,19 @@ Four boundary rules:
 4. **Existing wire contracts stay.** API types, business codes, broker receipts and mesh payloads keep their public form. DigitalRust maps them at the boundary. Mesh payloads are declared per peer, and an unsupported one gets an explicit diagnostic.
 
 Generated code and hand-written code live in separate modules. A regeneration never touches a hand-written method.
+
+### SeaORM mapping for the standalone SQLite target
+
+Use SeaORM for the relational implementation of Persistence and Queries. The application owns its generated entity mappings and schema migrations. The standalone adapter owns connections, request transactions and SQLite error classification. Domain methods receive repository operations from their dispatcher. The adapter and generated infrastructure modules may use SeaORM types internally.
+
+| Approved model declaration | Relational implementation |
+|---|---|
+| Entity with a stable ID | Use a SeaORM entity and a primary key assigned before insertion. Preserve opaque identifiers and leading zeros. Use approved table, key, column and database type names when supplied. |
+| Required or optional local to-one role | Generate a distinct foreign-key column and SeaORM relation for each role. A lower bound of one requires a non-null key. A lower bound of zero allows NULL. |
+| Filmology release and premiere | `movie.release_date_id` is required. `movie.premiere_date_id` is optional. Both reference `film_date.id`. A referenced date cannot be deleted while a referencing row remains in this mapping. Application-level relationship changes must still follow the model's rules. |
+| Lookup and request outcome | An absent ID returns a successful empty optional result. Busy/locked SQLite results map to `StorageFailure::Busy`; other database failures map to `StorageFailure::Failed`. Commit once per successful request and roll back on error. |
+
+The reference adapter and example live in [adapters/seaorm-sqlite](../adapters/seaorm-sqlite). Its isolated lockfile resolves SeaORM 1.1.20 and SQLx 0.8.6. The real SQLite tests exercise role identity, nullability, durable reads, contention and rollback. The example builds tables in a fresh database. Versioned migrations, the other Filmology relationships, and emitting the mappings from approved generator input remain Step 1 and generator work.
 
 ## 5. Roadmap: Steps 3–7
 
