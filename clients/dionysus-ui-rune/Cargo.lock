@@ -881,6 +881,10 @@ dependencies = [
 ]
 
 [[package]]
+name = "dionysus-theme"
+version = "0.0.0"
+
+[[package]]
 name = "dionysus-ui-rune"
 version = "0.0.0"
 dependencies = [
@@ -893,6 +897,8 @@ dependencies = [
  "digitalrust-conformance",
  "digitalrust-core",
  "digitalrust-runtime",
+ "dionysus-theme",
+ "png 0.18.1",
  "rune",
  "rune-kit",
  "tokio",
