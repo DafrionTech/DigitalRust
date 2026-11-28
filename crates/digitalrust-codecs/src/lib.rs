@@ -5,6 +5,7 @@ pub mod events;
 pub mod evidence;
 pub mod json;
 pub mod manifest;
+pub mod package;
 pub mod registry;
 
 pub use json::JsonCodec;

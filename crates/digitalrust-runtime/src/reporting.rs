@@ -1,5 +1,5 @@
 //! Reports to the twin host (Aphrodites 4.1–4.3, 4.6, 4.7): outcome counts per period as measure
-//! reports, and lifecycle reports.
+//! reports, lifecycle reports, and change reports (5.5).
 //!
 //! A report is a core [`Event`] (4.1), so a caller stages it in the outbox like any other event and
 //! [`crate::events::relay`] delivers it at least once, keeping it while the twin host is unreachable
@@ -11,7 +11,9 @@
 //!   `unit`, `observed_at`, `period.start`, `period.end`, `record_id`, `revision`, `origin`, and in
 //!   a correction `supersedes_digest`;
 //! - lifecycle ([`LIFECYCLE`]): `binding`, `build`, `instance`, `deployment`, `state`,
-//!   `observed_at`, `origin`, optionally `reason`, and in a correction `supersedes_digest`.
+//!   `observed_at`, `origin`, optionally `reason` and `revision`, and in a correction `supersedes_digest`;
+//! - change ([`CHANGE`]): `binding`, `instance`, `change`, `class`, `step`, `revision`,
+//!   `observed_at`, `origin`, and for a refusal or a failure `reason`.
 //!
 //! Times (`observed_at`, `period.*`) are [`Value::Int`] milliseconds since the Unix epoch, UTC, like
 //! [`Event::time`]; the evidence codec writes them as RFC 3339 and nests `period`.
@@ -23,7 +25,7 @@
 // shortcut: traces and technical metrics to the deployer's collector (4.7) are not built; add them in digitalrust-host's telemetry component, never through this module.
 
 use crate::components::{Component, ComponentManager, Identity, Warnings};
-use crate::configuration::{Setting, SettingType, SettingsRegistry};
+use crate::configuration::{LiveSettings, Setting, SettingType, SettingsRegistry};
 use digitalrust_core::concept::{Fields, Value};
 use digitalrust_core::event::Event;
 use digitalrust_core::id::Id;
@@ -39,6 +41,7 @@ use std::time::{SystemTime, UNIX_EPOCH};
 
 pub const MEASURE: &str = "org.freetakteam.aphrodites.measure.v1";
 pub const LIFECYCLE: &str = "org.freetakteam.aphrodites.lifecycle.v1";
+pub const CHANGE: &str = "org.freetakteam.aphrodites.change.v1";
 
 /// The settings a meter reads (4.3). `deployment` is the component manager's.
 pub static SETTINGS: [Setting; 2] = [
@@ -151,6 +154,9 @@ pub struct Meter {
     /// (period start, binding key) to count.
     counts: Mutex<BTreeMap<(i64, String), i64>>,
     lifecycle: AtomicU64,
+    changes: AtomicU64,
+    /// Set by the change engine, so the lifecycle report names the revision in effect (5.5).
+    pub(crate) live: OnceLock<Arc<LiveSettings>>,
 }
 
 impl Meter {
@@ -188,6 +194,8 @@ impl Meter {
             warn,
             counts: Mutex::default(),
             lifecycle: AtomicU64::new(0),
+            changes: AtomicU64::new(0),
+            live: OnceLock::new(),
         })
     }
 
@@ -259,8 +267,49 @@ impl Meter {
         if let Some(reason) = reason {
             data.insert("reason".to_owned(), Value::text(reason));
         }
+        if let Some(live) = self.live.get() {
+            data.insert("revision".to_owned(), Value::text(live.revision()));
+        }
         let id = self.lifecycle_id();
         self.event(id, LIFECYCLE, now, data)
+    }
+
+    /// What happened to change `change` of `class`: `step` is `applied`, `pending`, `refused` or
+    /// `failed`, with `revision` in effect after it.
+    pub(crate) fn change(
+        &self,
+        change: &str,
+        class: &str,
+        step: &str,
+        revision: &str,
+        reason: Option<&str>,
+    ) -> Event {
+        let now = self.now();
+        let mut data = self.common(now);
+        data.extend([
+            ("change".to_owned(), Value::text(change)),
+            ("class".to_owned(), Value::text(class)),
+            ("step".to_owned(), Value::text(step)),
+            ("revision".to_owned(), Value::text(revision)),
+        ]);
+        if let Some(reason) = reason {
+            data.insert("reason".to_owned(), Value::text(reason));
+        }
+        let n = self.changes.fetch_add(1, Ordering::Relaxed) + 1;
+        self.event(
+            format!("change/{}/{n}", self.identity.instance),
+            CHANGE,
+            now,
+            data,
+        )
+    }
+
+    pub(crate) fn now(&self) -> i64 {
+        (self.clock)()
+    }
+
+    pub(crate) fn identity(&self) -> &Identity {
+        &self.identity
     }
 
     /// A new report that corrects `original`, named by what the twin host's `receipt` gave for it
