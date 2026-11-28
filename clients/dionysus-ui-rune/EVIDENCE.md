@@ -133,7 +133,7 @@ invents no shape. It uses only what the server already says:
 
 ## Known limits in this client (marked `shortcut:` in the code)
 
-- No public list on the server yet: `list_movie`, `list_date`, `list_director` and `list_actor` are answered by listing the store, past the access filter, in process and in HTTP mode (`transport::LISTS`). When the generated `list_<type>` operations land, drop the `LISTS` branch in `InProcess::answer` and in `http::Over::call`.
+- Lists use the server's generated `list_<type>` operations through the access filter, in process and in HTTP mode. Reader is granted the `read_*` and `list_*` operations.
 - `Record` has no labels for related entities: the in-process transport packs them into `@role` values; in HTTP mode they come from the store of the server this app started, so against another server they would be missing.
 - The type table, the relationship-offer table and the entity-input names for HTTP are written by hand; the generator emits them (DUK §7).
 - The caller is named in a header the server trusts as sent.

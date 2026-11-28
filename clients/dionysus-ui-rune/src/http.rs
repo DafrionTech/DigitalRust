@@ -2,7 +2,7 @@
 //! `digitalrust-axum`, and calls it through `digitalrust-client-http` on a worker thread. The UI
 //! thread only queues calls and takes answers; the worker wakes the window when one arrives.
 
-use crate::transport::{COMPONENT, InProcess, LISTS};
+use crate::transport::{COMPONENT, InProcess, without_entity_if_list};
 use digitalrust_client_core::transport::{Answer, Call, Outcome, Transport, Unreachable};
 use digitalrust_client_http::Http;
 use digitalrust_client_runtime::RequestId;
@@ -31,12 +31,11 @@ struct Over {
 
 impl Transport for Over {
     async fn call(&self, call: Call) -> Result<Outcome, Unreachable> {
-        // shortcut: no `list_<type>` on the server yet (see `LISTS`); drop this branch when it lands.
-        if LISTS.iter().any(|(l, _)| *l == call.operation.method) {
-            return self.local.call(call).await;
-        }
-        match self.http.call(call).await? {
+        match self.http.call(without_entity_if_list(call)).await? {
             Outcome::Found(Answer::One(r)) => Ok(Outcome::Found(Answer::One(self.local.labelled(r)))),
+            Outcome::Found(Answer::Many(rs)) => {
+                Ok(Outcome::Found(Answer::Many(rs.into_iter().map(|r| self.local.labelled(r)).collect())))
+            }
             other => Ok(other),
         }
     }

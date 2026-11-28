@@ -25,15 +25,21 @@ use std::task::{Context, Poll, Waker};
 /// The component Filmology is installed as.
 pub const COMPONENT: &str = "filmology";
 
-/// `list_<type>` operations and the type each lists.
-// shortcut: the server has no public list yet; the transport lists the store itself, past the access
-// filter. Once the generated `list_<snake type>` operations land, drop the `LISTS` branch of `answer`.
+/// The server's generated `list_<snake type>` operations and the type each lists.
 pub const LISTS: [(&str, &str); 4] = [
     ("list_movie", "Movie"),
     ("list_date", "Date"),
     ("list_director", "Director"),
     ("list_actor", "Actor"),
 ];
+
+/// A list names no entity: its identifier inputs are filters, so the view's entity must not fill one.
+pub fn without_entity_if_list(mut call: Call) -> Call {
+    if call.operation.method.starts_with("list_") {
+        call.entity = None;
+    }
+    call
+}
 
 /// The two people of reference section 6.
 pub const EDITOR: &str = "Editor";
@@ -57,6 +63,7 @@ impl InProcess {
             version: "1".into(),
             needs: Needs { specification: "3.0".into(), level: Level::C },
             operations: server.operations().map(|o| o.name.clone()).collect(),
+            binding: None,
         };
         let manager = Arc::new(ComponentManager::default());
         manager.install(manifest, server.clone()).expect("Filmology installs");
@@ -69,7 +76,7 @@ impl InProcess {
         let mut access = AccessFilter::new();
         for op in self.server.operations() {
             access = access.grant(Caller::named(EDITOR), COMPONENT, op.name.clone());
-            if op.name.starts_with("read_") {
+            if op.name.starts_with("read_") || op.name.starts_with("list_") {
                 access = access.grant(Caller::named(READER), COMPONENT, op.name.clone());
             }
         }
@@ -150,17 +157,7 @@ impl InProcess {
 
     async fn answer(&self, call: Call) -> Outcome {
         let method = call.operation.method;
-        if let Some((_, ty)) = LISTS.iter().find(|(f, _)| *f == method) {
-            let listed = self
-                .server
-                .store()
-                .transaction(|g| {
-                    let ids: Vec<Id> = g.entities().filter(|e| g.model().is_a(e.entity_type(), ty)).map(|e| e.id().clone()).collect();
-                    Ok(ids.iter().filter_map(|id| View::of(g, id)).map(|v| record(g, v)).collect::<Vec<_>>())
-                })
-                .await;
-            return listed.map_or(Outcome::Failed, |records| Outcome::Found(Answer::Many(records)));
-        }
+        let call = without_entity_if_list(call);
         let Some(op) = self.server.operations().find(|o| o.name == method) else {
             return Outcome::Refused(Refused::UnknownOperation);
         };
@@ -176,6 +173,10 @@ impl InProcess {
                 // shortcut: labels of related entities are read in a second unit of work, not atomically.
                 let labelled = self.server.store().transaction(|g| Ok(record(g, view))).await;
                 labelled.map_or(Outcome::Failed, |r| Outcome::Found(Answer::One(r)))
+            }
+            Ending::Result(Output::Entities(views)) => {
+                let labelled = self.server.store().transaction(|g| Ok(views.into_iter().map(|v| record(g, v)).collect())).await;
+                labelled.map_or(Outcome::Failed, |rs| Outcome::Found(Answer::Many(rs)))
             }
             Ending::Result(Output::Entity(None)) => Outcome::NotFound,
             Ending::Result(Output::Nothing) => Outcome::Found(Answer::Done),

@@ -343,6 +343,7 @@ async fn the_caller_is_named_and_a_forbidden_call_is_not_allowed() {
             level: Level::C,
         },
         operations: dispatcher.operations().map(|o| o.name.clone()).collect(),
+        binding: None,
     };
     let manager = Arc::new(ComponentManager::default());
     manager.install(manifest, Arc::new(dispatcher)).unwrap();
