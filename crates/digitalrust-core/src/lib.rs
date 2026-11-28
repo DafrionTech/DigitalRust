@@ -3,8 +3,10 @@
 
 pub mod action_key;
 pub mod clock;
+pub mod concept;
 pub mod entity;
 pub mod id;
 pub mod operation;
 pub mod rule;
+pub mod sync_rule;
 pub mod validation;

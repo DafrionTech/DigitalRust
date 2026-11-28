@@ -4,12 +4,14 @@ DigitalRust is a Rust framework intended to conform to [Aphrodites 3.0](https://
 
 **Status:** The standalone SQLite persistence adapter uses SeaORM. Its runnable Filmology example stores the required release date and optional premiere date in distinct relationships. The rest of the Step 1 application and its certification suite are still under development. The plan is in [docs/DigitalRust_Implementation_Specification.md](docs/DigitalRust_Implementation_Specification.md).
 
+Concepts coordinated by declarative synchronization rules also work. They are described in [docs/Concepts_and_Synchronization.md](docs/Concepts_and_Synchronization.md).
+
 ## Layout
 
 | Crate | Holds | Depends on |
 |---|---|---|
-| `digitalrust-core` | Identifiers, entity and relationship descriptors, operations and their endings, action keys, rule declarations, validation, the clock | nothing outside Rust (minimum Rust 1.85) |
-| `digitalrust-runtime` | The dispatcher, persistence, queries, configuration, network routing, component management, the access filter | `digitalrust-core` |
+| `digitalrust-core` | Identifiers, entity and relationship descriptors, operations and their endings, action keys, rule declarations, validation, the clock, the concept contract and synchronization rules | nothing outside Rust (minimum Rust 1.85) |
+| `digitalrust-runtime` | The dispatcher, persistence, queries, configuration, network routing, component management, the access filter, the synchronization engine | `digitalrust-core` |
 | `digitalrust-axum` | The HTTP adapter (minimum Rust 1.88) | `digitalrust-runtime` |
 | `digitalrust-host` | Server assembly and Main, files, telemetry, security, installation | `digitalrust-runtime` |
 | `digitalrust-codecs` | Codec registry and the JSON codec | `digitalrust-core` |

@@ -1,0 +1,8 @@
+synchronization 1
+
+rule report-valid-model 1
+  trace model:sync-validation-report
+  when validation.validate ok
+  where output.status = "valid"
+  then reports.generate(model=output.model)
+  retries 2
