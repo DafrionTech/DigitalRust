@@ -1,0 +1,320 @@
+//! Dionysus client runtime (DUK §2, §6): action-key dispatch, navigation with Back, client state and
+//! the request lifecycle. Sans-IO: [`Client::dispatch`] hands back the call to send and returns at once,
+//! the application awaits its [`digitalrust_client_core::transport::Transport`] and passes the
+//! answer to [`Client::complete`]. So the UI never waits on the server (Dionysus 1.5).
+
+use digitalrust_client_core::Clock;
+use digitalrust_client_core::controller::Action;
+use digitalrust_client_core::transport::{
+    Answer, Call, OperationRef, Outcome, Record, Refused, Unreachable,
+};
+use digitalrust_client_core::view::ViewKind;
+use digitalrust_core::concept::Fields;
+use digitalrust_core::id::Id;
+use std::collections::{BTreeMap, BTreeSet};
+use std::time::SystemTime;
+
+/// Where the person is: one view of one client controller, optionally on one entity.
+#[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
+pub struct Location {
+    pub controller: &'static str,
+    pub view: ViewKind,
+    pub entity: Option<Id>,
+}
+
+/// A view a client controller governs. The key's method names the view, as in the Filmology
+/// reference (`list`, `show`, `edit`); provisional, Dionysus open decision 2.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct ClientTarget {
+    pub controller: &'static str,
+    pub view: ViewKind,
+}
+
+/// Where an action key leads (Dionysus 3.3).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Target {
+    Client(ClientTarget),
+    /// A public operation; `then` is the key applied to a result, if the model has one.
+    Server {
+        operation: OperationRef,
+        then: Option<ClientTarget>,
+    },
+}
+
+/// Action keys by (client controller, action). An action with no key stays where it is.
+pub type Keys = BTreeMap<(&'static str, &'static str), Target>;
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
+pub struct RequestId(u64);
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum Dispatched {
+    Stay,
+    Navigated,
+    /// Send this call and pass its answer to [`Client::complete`].
+    Call(RequestId, Call),
+}
+
+/// A request sent and not yet answered. Kept when the answer is lost: never retried, never done.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Pending {
+    pub origin: Location,
+    pub call: Call,
+    pub then: Option<ClientTarget>,
+}
+
+/// How the last answered request of a location ended.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum Ending {
+    Found,
+    NotFound,
+    Refused(Refused),
+    Failed,
+}
+
+/// What a location shows about its requests (DUK RequestBoundary).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Status<'a> {
+    Idle,
+    Pending,
+    Ended(&'a Ending),
+}
+
+/// An authoritative answer as received. `earlier` once the server went out of reach after it.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Snapshot<T> {
+    pub data: T,
+    pub received: SystemTime,
+    pub earlier: bool,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Reachability {
+    Reachable,
+    Unreachable { since: SystemTime },
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Permission {
+    Allowed,
+    Forbidden,
+    /// Not yet answered by the server: treated as forbidden.
+    Unknown,
+}
+
+impl Permission {
+    /// Only an allowed operation is offered; forbidden and unknown are hidden or disabled (Dionysus 2.2).
+    pub fn offered(self) -> bool {
+        self == Self::Allowed
+    }
+}
+
+pub struct Client<C> {
+    clock: C,
+    keys: Keys,
+    next_request: u64,
+    navigation: Vec<Location>,
+    entities: BTreeMap<Id, Snapshot<Record>>,
+    lists: BTreeMap<Location, Snapshot<Vec<Id>>>,
+    drafts: BTreeMap<Location, Fields>,
+    pending: BTreeMap<RequestId, Pending>,
+    endings: BTreeMap<Location, Ending>,
+    // shortcut: one answer per operation for this caller, not per entity (Dionysus open decision 3).
+    permissions: BTreeMap<OperationRef, bool>,
+    reachability: Reachability,
+    // shortcut: grows without bound; prune by age when clients run for days.
+    seen_events: BTreeSet<(String, String)>,
+}
+
+impl<C: Clock> Client<C> {
+    pub fn new(clock: C, keys: Keys, start: Location) -> Self {
+        Self {
+            clock,
+            keys,
+            next_request: 0,
+            navigation: vec![start],
+            entities: BTreeMap::new(),
+            lists: BTreeMap::new(),
+            drafts: BTreeMap::new(),
+            pending: BTreeMap::new(),
+            endings: BTreeMap::new(),
+            permissions: BTreeMap::new(),
+            reachability: Reachability::Reachable,
+            seen_events: BTreeSet::new(),
+        }
+    }
+
+    pub fn current(&self) -> &Location {
+        self.navigation.last().expect("navigation is never empty")
+    }
+
+    /// Back to the previous view; false on the first one (Dionysus 3.5).
+    pub fn back(&mut self) -> bool {
+        self.navigation.len() > 1 && self.navigation.pop().is_some()
+    }
+
+    /// Routes an action by its key (Dionysus 3.3).
+    pub fn dispatch(&mut self, action: Action) -> Dispatched {
+        match self.keys.get(&(action.controller, action.name)).copied() {
+            None => Dispatched::Stay,
+            Some(Target::Client(target)) => {
+                self.go(target, action.entity);
+                Dispatched::Navigated
+            }
+            Some(Target::Server { operation, then }) => {
+                let id = RequestId(self.next_request);
+                self.next_request += 1;
+                let call = Call {
+                    operation,
+                    entity: action.entity,
+                    input: action.input,
+                };
+                let origin = self.current().clone();
+                self.pending.insert(
+                    id,
+                    Pending {
+                        origin,
+                        call: call.clone(),
+                        then,
+                    },
+                );
+                Dispatched::Call(id, call)
+            }
+        }
+    }
+
+    /// Applies the answer to a dispatched call. A lost answer keeps the request pending and marks
+    /// every snapshot as earlier (Dionysus 4.3, 4.4).
+    pub fn complete(&mut self, id: RequestId, answer: Result<Outcome, Unreachable>) {
+        let outcome = match answer {
+            Err(Unreachable) => {
+                self.reachability = Reachability::Unreachable {
+                    since: self.clock.now(),
+                };
+                self.entities.values_mut().for_each(|s| s.earlier = true);
+                self.lists.values_mut().for_each(|s| s.earlier = true);
+                return;
+            }
+            Ok(outcome) => outcome,
+        };
+        let Some(request) = self.pending.remove(&id) else {
+            return;
+        };
+        self.reachability = Reachability::Reachable;
+        let ending = match outcome {
+            Outcome::Found(answer) => {
+                // Success: the server's state replaces the draft (Dionysus 2.5).
+                self.drafts.remove(&request.origin);
+                let opened = self.apply(&request.origin, answer);
+                if let (Some(target), true) = (request.then, *self.current() == request.origin) {
+                    self.go(target, opened);
+                    self.endings.insert(self.current().clone(), Ending::Found);
+                }
+                Ending::Found
+            }
+            Outcome::NotFound => Ending::NotFound,
+            // The draft stays as the person filled it (Dionysus 2.7).
+            Outcome::Refused(refused) => Ending::Refused(refused),
+            Outcome::Failed => Ending::Failed,
+        };
+        self.endings.insert(request.origin, ending);
+    }
+
+    /// Stores an answer; returns the entity it names, if one.
+    fn apply(&mut self, origin: &Location, answer: Answer) -> Option<Id> {
+        let received = self.clock.now();
+        let mut store = |record: Record| {
+            let id = record.id.clone();
+            self.entities.insert(
+                id.clone(),
+                Snapshot {
+                    data: record,
+                    received,
+                    earlier: false,
+                },
+            );
+            id
+        };
+        match answer {
+            Answer::One(record) => Some(store(record)),
+            Answer::Many(records) => {
+                let ids = records.into_iter().map(&mut store).collect();
+                self.lists.insert(
+                    origin.clone(),
+                    Snapshot {
+                        data: ids,
+                        received,
+                        earlier: false,
+                    },
+                );
+                None
+            }
+            Answer::Done => None,
+        }
+    }
+
+    fn go(&mut self, target: ClientTarget, entity: Option<Id>) {
+        self.navigation.push(Location {
+            controller: target.controller,
+            view: target.view,
+            entity,
+        });
+    }
+
+    pub fn status(&self, at: &Location) -> Status<'_> {
+        if self.pending.values().any(|p| p.origin == *at) {
+            Status::Pending
+        } else {
+            self.endings.get(at).map_or(Status::Idle, Status::Ended)
+        }
+    }
+
+    pub fn entity(&self, id: &Id) -> Option<&Snapshot<Record>> {
+        self.entities.get(id)
+    }
+
+    /// The list last received at `at`. None when no list arrived: a failure is never an empty list.
+    pub fn list(&self, at: &Location) -> Option<&Snapshot<Vec<Id>>> {
+        self.lists.get(at)
+    }
+
+    pub fn draft(&self, at: &Location) -> Option<&Fields> {
+        self.drafts.get(at)
+    }
+
+    pub fn draft_mut(&mut self, at: &Location) -> &mut Fields {
+        self.drafts.entry(at.clone()).or_default()
+    }
+
+    pub fn pending(&self) -> &BTreeMap<RequestId, Pending> {
+        &self.pending
+    }
+
+    pub fn reachability(&self) -> Reachability {
+        self.reachability
+    }
+
+    /// Records the server's answer on one operation for this person.
+    pub fn set_permission(&mut self, operation: OperationRef, allowed: bool) {
+        self.permissions.insert(operation, allowed);
+    }
+
+    /// Whether the action may be offered. Only server calls need a permission.
+    pub fn permission(&self, controller: &'static str, action: &'static str) -> Permission {
+        match self.keys.get(&(controller, action)) {
+            Some(Target::Server { operation, .. }) => match self.permissions.get(operation) {
+                Some(true) => Permission::Allowed,
+                Some(false) => Permission::Forbidden,
+                None => Permission::Unknown,
+            },
+            _ => Permission::Allowed,
+        }
+    }
+
+    /// True the first time an event arrives; a repeat by source and identifier is false (Dionysus 4.1).
+    /// On true the application rereads the entity from its owner (4.2).
+    pub fn event(&mut self, source: &str, event_id: &str) -> bool {
+        self.seen_events
+            .insert((source.to_owned(), event_id.to_owned()))
+    }
+}

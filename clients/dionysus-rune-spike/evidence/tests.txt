@@ -1,0 +1,68 @@
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.11s
+     Running unittests src/main.rs (target/debug/deps/dionysus_rune_spike-f40b26145aa5748a)
+
+running 5 tests
+test tests::accesskit_tree_names_the_controls ... AccessKit nodes with names (43 nodes total):
+TextInput "Title"
+Group "Film id (read-only)"
+TextInput "Film id"
+ComboBox "Genre"
+Button "Save"
+Grid "Films"
+Row "Title Year"
+ColumnHeader "Title"
+Splitter "Resize Title"
+ColumnHeader "Year"
+Splitter "Resize Year"
+Row "Metropolis 1927"
+GridCell "Metropolis"
+GridCell "1927"
+Row "Stalker 1979"
+GridCell "Stalker"
+GridCell "1979"
+Row "Solaris 1972"
+GridCell "Solaris"
+GridCell "1972"
+Row "Playtime 1967"
+GridCell "Playtime"
+GridCell "1967"
+ok
+test tests::keyboard_activates_save ... ok
+test tests::keyboard_opens_and_chooses_in_select ... ok
+test tests::read_only_field_is_focusable_but_not_editable ... ok
+test tests::tab_order_visits_every_control ... Tab order: [
+    (
+        "kit-root/gallery/#1/wrapper/input",
+        "textbox",
+        "Title",
+    ),
+    (
+        "kit-root/gallery/#2/#1/value/input",
+        "textbox",
+        "Film id",
+    ),
+    (
+        "kit-root/gallery/#3/genre-trigger",
+        "combobox",
+        "Genre",
+    ),
+    (
+        "kit-root/gallery/#3/#1",
+        "button",
+        "Save",
+    ),
+    (
+        "kit-root/gallery/films",
+        "grid",
+        "Films",
+    ),
+    (
+        "kit-root/gallery/#1/wrapper/input",
+        "textbox",
+        "Title",
+    ),
+]
+ok
+
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.79s
+

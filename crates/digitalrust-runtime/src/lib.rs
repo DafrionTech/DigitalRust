@@ -7,4 +7,5 @@ pub mod iam;
 pub mod network;
 pub mod persistence;
 pub mod queries;
+pub mod rules;
 pub mod synchronization;
