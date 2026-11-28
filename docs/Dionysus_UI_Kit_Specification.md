@@ -91,7 +91,7 @@ Reuse upstream primitives where available. Record upstream component, wrapper or
 | OperationPanel / OperationForm | Every permitted public operation and its parameters |
 | RelationshipPanel | Separate role widgets even between identical endpoint types |
 | CompositionWidget | Owned children; no detach; add and delete only if permitted and cardinality allows |
-| AggregationWidget | Select existing, add from parent end; clear only if optional and permitted |
+| AggregationWidget | From either end: select among all existing candidates, or create a new element that becomes the selection; clear only if optional and permitted |
 | AssociationWidget | Attach/detach existing entities within cardinality |
 | ValueReferenceWidget / ReadOnlyField | Never editable |
 | PermissionGuard | Hide or disable forbidden actions; unknown permission fails closed |
