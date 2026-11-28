@@ -79,7 +79,7 @@ fn triggered(
 }
 
 /// A rule reads and changes only the entities it declares (1.16).
-fn check_scope(rule: &ProductionRule) -> Result<(), Refusal> {
+pub(crate) fn check_scope(rule: &ProductionRule) -> Result<(), Refusal> {
     let reads = rule.read_scopes().into_iter().map(|s| (s, rule.reads));
     let writes = rule.assignments.iter().map(|a| (a.on, rule.may_change));
     for (scope, declared) in reads.chain(writes) {

@@ -139,6 +139,8 @@ pub struct Package {
     pub brings: String,
     /// For L1, each setting and its new value. Empty for L2 and L3.
     pub settings: Vec<(String, crate::concept::Value)>,
+    /// For L2, the rule and its new content. None for L1 and L3.
+    pub rule: Option<crate::rule::RuleChange>,
     /// Milliseconds since the Unix epoch, UTC.
     pub valid_until: i64,
     /// The digest of this package without `approval` and `proof`, as computed.

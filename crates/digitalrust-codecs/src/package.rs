@@ -9,7 +9,9 @@ use crate::digest::{approval_digest, example_proof, package_digest};
 use crate::events::parse_rfc3339;
 use crate::manifest::{digest, object, only, text};
 use digitalrust_core::concept::Value;
+use digitalrust_core::entity::Literal;
 use digitalrust_core::manifest::{Approval, Class, Package, Proof};
+use digitalrust_core::rule::{Assignment, Condition, Content, Expression, Read, RuleChange};
 use serde_json::{Map, Value as Json};
 
 pub const EXAMPLE_PROOF: &str = "example-hmac-sha256";
@@ -17,7 +19,7 @@ pub const EXAMPLE_PROOF: &str = "example-hmac-sha256";
 pub const EXAMPLE_KEY: &[u8] = b"aphrodites-example-key";
 
 /// The package, or why it cannot be read at all.
-// shortcut: L2 and L3 content is not read, since the engine refuses those classes until Steps 6 and 7; read it there.
+// shortcut: L3 content is not read, since the engine refuses that class until Step 7; read it there.
 pub fn read(body: &[u8]) -> Result<Package, String> {
     let json: Json =
         serde_json::from_slice(body).map_err(|_| "a change package is one JSON object")?;
@@ -51,6 +53,9 @@ pub fn read(body: &[u8]) -> Result<Package, String> {
         Class::L1 => settings(content)?,
         Class::L2 | Class::L3 => Vec::new(),
     };
+    let rule = (class == Class::L2)
+        .then(|| rule_change(content))
+        .transpose()?;
     let approval = match document.get("approval") {
         None => None,
         Some(Json::Object(a)) => {
@@ -90,6 +95,7 @@ pub fn read(body: &[u8]) -> Result<Package, String> {
         expects: text(document, "expects")?,
         brings: text(document, "brings")?,
         settings,
+        rule,
         valid_until: parse_rfc3339(&valid_until).ok_or("`valid_until` must be RFC 3339")?,
         digest: package_digest(&json),
         approval,
@@ -141,6 +147,112 @@ pub fn example_seal(package: &mut Json, approved_by: &str, approved_at: &str, ke
         "kind": EXAMPLE_PROOF,
         "value": example_proof(&approval, key),
     });
+}
+
+/// The rule part of an L2 package: the rule's binding key and its content, kept as written until the
+/// component reads it with [`rule_content`].
+fn rule_change(content: &Map<String, Json>) -> Result<RuleChange, String> {
+    only(content, "content", &["rule", "content"])?;
+    Ok(RuleChange {
+        key: text(content, "rule")?,
+        content: content
+            .get("content")
+            .ok_or("`content` must hold the rule's `content`")?
+            .to_string(),
+    })
+}
+
+/// Reads DigitalRust rule content (6.1): `{"if": [condition, ...], "set": {target: value, ...}}`.
+/// A condition is `{"less": [read, n]}`, `{"between": [read, lo, hi]}` (both included),
+/// `{"empty": read}` or `{"all": [condition, ...]}`; `if` holds when all of its conditions hold. A
+/// read or a target is `value` on the rule's entity or `role.value` through one of its roles. A
+/// value is text, a whole number, or `{"append": [read, "text"]}`.
+// shortcut: content is leaked to fit the `'static` rule declarations, a few hundred bytes per authentic change; make declarations owned if rules change often.
+pub fn rule_content(written: &str) -> Result<Content, String> {
+    let Ok(Json::Object(content)) = serde_json::from_str(written) else {
+        return Err("DigitalRust rule content is an object with `if` and `set`".into());
+    };
+    only(&content, "rule content", &["if", "set"])?;
+    let Some(Json::Array(all)) = content.get("if") else {
+        return Err("`if` must be a list of conditions".into());
+    };
+    let set = object(&content, "set")?;
+    if set.is_empty() {
+        return Err("`set` must set at least one value".into());
+    }
+    let assignments = set
+        .iter()
+        .map(|(target, value)| {
+            let Read { on, value: name } = path(target);
+            Ok(Assignment {
+                on,
+                value: name,
+                to: expression(target, value)?,
+            })
+        })
+        .collect::<Result<Vec<_>, String>>()?;
+    Ok(Content {
+        condition: Condition::All(leak(conditions(all)?)),
+        assignments: leak(assignments),
+    })
+}
+
+fn conditions(all: &[Json]) -> Result<Vec<Condition>, String> {
+    all.iter().map(condition).collect()
+}
+
+fn condition(json: &Json) -> Result<Condition, String> {
+    let bad = || format!("`{json}` is not a condition");
+    let Json::Object(c) = json else {
+        return Err(bad());
+    };
+    let mut members = c.iter();
+    let (Some((name, args)), None) = (members.next(), members.next()) else {
+        return Err(bad());
+    };
+    let int = |j: &Json| j.as_i64().ok_or_else(bad);
+    let read = |j: &Json| j.as_str().map(path).ok_or_else(bad);
+    Ok(match (name.as_str(), args) {
+        ("all", Json::Array(all)) => Condition::All(leak(conditions(all)?)),
+        ("empty", r) => Condition::TextEmpty(read(r)?),
+        ("less", Json::Array(a)) if a.len() == 2 => Condition::IntLess(read(&a[0])?, int(&a[1])?),
+        ("between", Json::Array(a)) if a.len() == 3 => {
+            Condition::IntBetween(read(&a[0])?, int(&a[1])?, int(&a[2])?)
+        }
+        _ => return Err(bad()),
+    })
+}
+
+fn expression(target: &str, json: &Json) -> Result<Expression, String> {
+    let bad = || format!("`{target}` is set to no value rule content can write");
+    Ok(match json {
+        Json::String(t) => Expression::Literal(Literal::Text(leak_str(t))),
+        Json::Number(n) => Expression::Literal(Literal::Integer(n.as_i64().ok_or_else(bad)?)),
+        Json::Object(o) => match (o.len(), o.get("append")) {
+            (1, Some(Json::Array(a))) if a.len() == 2 => match (a[0].as_str(), a[1].as_str()) {
+                (Some(read), Some(suffix)) => Expression::Append(path(read), leak_str(suffix)),
+                _ => return Err(bad()),
+            },
+            _ => return Err(bad()),
+        },
+        _ => return Err(bad()),
+    })
+}
+
+/// `value` on the rule's entity, or `role.value` through a role.
+fn path(written: &str) -> Read {
+    match written.split_once('.') {
+        Some((role, value)) => Read::through(leak_str(role), leak_str(value)),
+        None => Read::this(leak_str(written)),
+    }
+}
+
+fn leak_str(text: &str) -> &'static str {
+    Box::leak(text.into())
+}
+
+fn leak<T>(items: Vec<T>) -> &'static [T] {
+    Box::leak(items.into_boxed_slice())
 }
 
 #[cfg(test)]
@@ -228,5 +340,33 @@ mod tests {
             EXAMPLE_KEY,
         );
         assert_eq!(sealed, original);
+    }
+
+    #[test]
+    fn reads_rule_content_and_refuses_what_is_not() {
+        use digitalrust_core::rule::Scope;
+        let content = rule_content(
+            r#"{"if": [{"all": [{"between": ["runtime", 1, 39]}]}],
+                "set": {"alias": {"append": ["name", " (short)"]}, "description": "short film"}}"#,
+        )
+        .unwrap();
+        const INNER: [Condition; 1] = [Condition::IntBetween(Read::this("runtime"), 1, 39)];
+        const OUTER: [Condition; 1] = [Condition::All(&INNER)];
+        assert_eq!(content.condition, Condition::All(&OUTER));
+        assert!(content.assignments.contains(&Assignment {
+            on: Scope::This,
+            value: "alias",
+            to: Expression::Append(Read::this("name"), " (short)"),
+        }));
+        for bad in [
+            r#""plain text""#,
+            r#"{"if": [], "set": {}}"#,
+            r#"{"if": [{"less": ["n"]}], "set": {"a": 1}}"#,
+            r#"{"if": [{"more": ["n", 1]}], "set": {"a": 1}}"#,
+            r#"{"if": [], "set": {"a": true}}"#,
+            r#"{"if": [], "set": {"a": 1}, "then": 2}"#,
+        ] {
+            assert!(rule_content(bad).is_err(), "{bad}");
+        }
     }
 }

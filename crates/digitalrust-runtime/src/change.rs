@@ -13,6 +13,7 @@
 
 use crate::configuration::{LiveSettings, SettingsRegistry};
 use crate::reporting::Meter;
+use crate::rule_change;
 use digitalrust_core::concept::Value;
 use digitalrust_core::event::Event;
 use digitalrust_core::manifest::{Class, Control, Package};
@@ -199,6 +200,10 @@ impl ChangeEngine {
                 "the manifest allows no class {} change",
                 package.class.as_str()
             ));
+        }
+        // An allowed L2 change takes effect inside `rule_change::apply`, rule and revision at once.
+        if package.class == Class::L2 {
+            return rule_change::apply(&self.live, &self.control, package).map(|s| (s, false));
         }
         if package.class != Class::L1 {
             return Err(format!(

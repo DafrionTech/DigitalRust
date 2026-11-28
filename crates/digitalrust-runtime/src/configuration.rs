@@ -5,6 +5,8 @@
 //! anything. Every value, given or default, is parsed then, so a wrong type never reaches a method.
 
 use digitalrust_core::concept::Value;
+use digitalrust_core::entity::Model;
+use digitalrust_core::rule::ProductionRule;
 use std::fmt;
 use std::sync::{Arc, RwLock};
 
@@ -217,36 +219,52 @@ impl fmt::Debug for SettingsRegistry {
     }
 }
 
-/// The settings a running component reads at use time, with the revision they belong to (5.4, 5.5).
-/// A change replaces both at once, so a reader sees the old state or the new one, never a mix.
+/// The settings and changeable rules a running component reads at use time, with the revision they
+/// belong to (5.4, 5.5, 6.2). A change replaces them at once, so a reader sees the old state or the
+/// new one, never a mix. The rules are set by [`LiveSettings::with_rules`].
 pub struct LiveSettings {
-    current: RwLock<(String, Arc<SettingsRegistry>)>,
+    pub(crate) current: RwLock<Live>,
+    /// The model the rules work on and how rule content is read, for rule changes (6.3).
+    pub(crate) rule_content: Option<(&'static Model, crate::rule_change::ContentReader)>,
+}
+
+#[derive(Clone)]
+pub(crate) struct Live {
+    pub(crate) revision: String,
+    pub(crate) settings: Arc<SettingsRegistry>,
+    pub(crate) rules: Arc<[ProductionRule]>,
 }
 
 impl LiveSettings {
     /// Starts at `revision`, the configured initial revision.
     pub fn new(settings: SettingsRegistry, revision: impl Into<String>) -> Self {
         Self {
-            current: RwLock::new((revision.into(), Arc::new(settings))),
+            current: RwLock::new(Live {
+                revision: revision.into(),
+                settings: Arc::new(settings),
+                rules: Arc::new([]),
+            }),
+            rule_content: None,
         }
     }
 
     /// The settings in effect now. Read them once per use, so one use sees one state.
     pub fn current(&self) -> Arc<SettingsRegistry> {
-        self.read().1.clone()
+        self.read().settings.clone()
     }
 
     /// The revision in effect now.
     pub fn revision(&self) -> String {
-        self.read().0.clone()
+        self.read().revision.clone()
     }
 
     pub(crate) fn replace(&self, revision: String, settings: SettingsRegistry) {
-        *self.current.write().unwrap_or_else(|e| e.into_inner()) = (revision, Arc::new(settings));
+        let mut live = self.current.write().unwrap_or_else(|e| e.into_inner());
+        (live.revision, live.settings) = (revision, Arc::new(settings));
     }
 
-    fn read(&self) -> std::sync::RwLockReadGuard<'_, (String, Arc<SettingsRegistry>)> {
-        // A replace is one assignment, so a poisoned lock still holds a whole state.
+    pub(crate) fn read(&self) -> std::sync::RwLockReadGuard<'_, Live> {
+        // A replace holds the write lock throughout, so a poisoned lock still holds a whole state.
         self.current.read().unwrap_or_else(|e| e.into_inner())
     }
 }
