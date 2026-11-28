@@ -75,6 +75,23 @@ dependencies = [
 ]
 
 [[package]]
+name = "digitalrust-client-core"
+version = "0.1.0"
+dependencies = [
+ "digitalrust-conformance",
+ "digitalrust-core",
+]
+
+[[package]]
+name = "digitalrust-client-runtime"
+version = "0.1.0"
+dependencies = [
+ "digitalrust-client-core",
+ "digitalrust-conformance",
+ "digitalrust-core",
+]
+
+[[package]]
 name = "digitalrust-codecs"
 version = "0.1.0"
 dependencies = [
