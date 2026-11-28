@@ -1,5 +1,6 @@
 //! The Filmology scenario, steps 1–16, one request per step against any [`Store`] (Aphrodites reference §6).
-//! Rules (colour in steps 4, 7, 11; steps 18–20) and the action key (step 17) arrive with the dispatcher.
+//! It drives the graph directly, without rules. Steps 1–20 through the dispatcher, rules and HTTP
+//! are in `crates/digitalrust-axum/tests/filmology_scenario.rs`.
 //! A failed expectation panics with the step number.
 
 use digitalrust_core::concept::Value;

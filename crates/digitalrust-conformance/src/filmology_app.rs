@@ -1,12 +1,14 @@
 //! Filmology's controllers and their public operations, hand-written (Aphrodites reference §5).
 
 use crate::filmology::MODEL;
+use crate::filmology_rules::RULES;
 use digitalrust_core::action_key::ActionKey;
 use digitalrust_core::concept::Value;
 use digitalrust_core::id::Id;
 use digitalrust_core::operation::{Field, FieldType, Input, Operation, Output, OutputType, id};
 use digitalrust_runtime::dispatcher::{Controller, Dispatcher};
 use digitalrust_runtime::persistence::Store;
+use digitalrust_runtime::rules;
 
 /// From MovieController to CatalogueController: `read_director` runs the method of that name.
 pub const READ_DIRECTOR: ActionKey = ActionKey {
@@ -95,10 +97,11 @@ pub fn catalogue_controller() -> Controller {
         .crud(&MODEL, "Actor")
 }
 
-/// Filmology on `store`, with no rules. A host adds them with [`Dispatcher::rules`].
+/// Filmology on `store`, with its two production rules.
 pub fn dispatcher<S: Store>(store: S) -> Dispatcher<S> {
     Dispatcher::new(store)
         .controller(movie_controller())
         .controller(catalogue_controller())
         .action_key(READ_DIRECTOR)
+        .rules(|before, after| rules::evaluate(&RULES, before, after))
 }

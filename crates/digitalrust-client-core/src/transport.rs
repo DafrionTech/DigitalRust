@@ -80,6 +80,8 @@ pub fn refused_field(refusal: &Refusal) -> Option<&str> {
         Refusal::UnknownType(_)
         | Refusal::AbstractType(_)
         | Refusal::NoSuchEntity(_)
-        | Refusal::DefaultCycle(_) => None,
+        | Refusal::DefaultCycle(_)
+        | Refusal::OutOfScope { .. }
+        | Refusal::RuleCycle(_) => None,
     }
 }
