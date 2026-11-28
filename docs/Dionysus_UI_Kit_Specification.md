@@ -125,9 +125,11 @@ Tokens: surface, foreground, accent, border, selection; success/warning/failure/
 | Theme | Purpose | Illustrative surface / accent |
 |---|---|---|
 | Dafrion | Premium enterprise twin tools | #111827 / #A78BFA |
-| R3AKT | High-contrast field UI | #101A18 / #92CB79 |
+| R3AKT | High-contrast field UI, readable outdoors in direct sunlight | #F5F7F2 / #24591A (brand tint #92CB79) |
 | Enterprise Light | Conventional business applications | #F0F3F8 / #355CC9 |
 | Aurora | Advanced visual demonstrations | #0A1523 / #4ED9E3 |
+
+Contrast targets (WCAG 2.x ratio): text at least 4.5:1 and borders that identify a control at least 3:1 in every theme. R3AKT is light because glare washes out dark surfaces outdoors; its text, including text on the accent, is at least 7:1, and its field borders are 2 px at at least 4.5:1. Its brand green #92CB79 is only a tint behind dark text, never text or a control boundary on the light surface (1.8:1).
 
 Motion: spring-based transitions, smooth zoom/pan, responsive charts, overlays and loading feedback. Reduced-motion and energy-saving modes are mandatory for visual certification. Never use animation to delay information or imply unconfirmed success. Reference screenshots: empty/loading/populated/error/forbidden/stale states, both light and dark, dense and narrow layouts. Review typography, alignment, visual hierarchy, contrast and motion recordings; screenshot tests alone cannot certify aesthetic quality.
 
