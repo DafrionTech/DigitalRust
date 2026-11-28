@@ -1,39 +1,54 @@
-//! DUK on Rune: renders view descriptors as the List Report and the Object Page (DUK §4), with the
-//! request boundary's distinct states. Views only emit gestures to their governing controller
+//! DUK on Rune: renders view descriptors as the List Report, the Object Page, the Edit Form and
+//! the create operation's parameter form (DUK §4), with the request boundary's distinct states. Views only emit gestures to their governing controller
 //! through [`State::gesture`]; nothing Rune-native crosses into the controller contracts.
 
-use crate::app::{KINDS, Kind, PAGE_ACTIONS, State, kind_of_client, kind_of_type};
+use crate::app::{FormField, KINDS, Kind, Offer, PAGE_ACTIONS, Pick, State, is_change, kind_of_client, kind_of_type, role_action};
 use crate::transport::{label, related, show};
 use digitalrust_client_core::controller::Gesture;
 use digitalrust_client_core::transport::{Record, Refused};
 use digitalrust_client_core::view::{Component, Source, ViewDescriptor, ViewKind, Widget};
+use digitalrust_core::operation::FieldType;
 use digitalrust_client_runtime::{Ending, Status};
 use digitalrust_core::entity::Kind as RelKind;
 use digitalrust_core::id::Id;
 use rune::{Color, Cx, El, LiveRegion, ScrollSpec, TextEdit, TextStyle, Tx, col, row, text};
-use rune_kit::{Button, ButtonVariant, Card, Cell, Kit, PaletteSeed, Spinner, Table, TableColumn, TableState, TextInput};
+use rune_kit::{Button, ButtonVariant, Card, Cell, Dialog, Kit, PaletteSeed, Spinner, Table, TableColumn, TableState, TextInput};
 use std::borrow::Cow;
 use std::collections::BTreeMap;
 
-/// The app state plus what only Rune needs: the read-only inputs' text and the list's table.
+/// The app state plus what only Rune needs: the inputs' text and the list's table.
 pub struct Ui {
     pub app: State,
-    pub fields: BTreeMap<&'static str, TextEdit>,
+    pub fields: BTreeMap<String, TextEdit>,
     pub table: TableState,
+    /// Where `fields` were filled: a form's text is the person's from then on.
+    filled_at: Option<digitalrust_client_runtime::Location>,
 }
 
 impl Ui {
     pub fn new(app: State) -> Self {
-        let mut ui = Ui { app, fields: BTreeMap::new(), table: TableState::new().key("list") };
+        let mut ui = Ui { app, fields: BTreeMap::new(), table: TableState::new().key("list"), filled_at: None };
         ui.sync();
         ui
     }
 
-    /// Keeps each read-only input's text equal to the server's value; true when one changed.
+    /// Types `text` into the form's input `name`, as the keyboard does.
+    pub fn type_text(&mut self, name: &str, text: &str) {
+        self.fields.insert(name.to_owned(), TextEdit::new(text));
+        self.app.set_text(name, text);
+    }
+
+    /// Keeps each input's text equal to the server's value, or in a form to what was typed (its
+    /// draft) once filled; true when one changed.
     pub(crate) fn sync(&mut self) -> bool {
         let shown = self.app.shown_values();
-        let stale = self.fields.len() != shown.len() || shown.iter().any(|(k, v)| self.fields.get(k).is_none_or(|e| e.text.as_str() != v));
+        let at = self.app.location();
+        let here = self.filled_at.as_ref() == Some(at);
+        let other = self.fields.len() != shown.len() || shown.keys().any(|k| !self.fields.contains_key(k));
+        let differs = shown.iter().any(|(k, v)| self.fields.get(k).is_none_or(|e| e.text.as_str() != v));
+        let stale = other || (!here && !shown.is_empty()) || (differs && !(here && at.view == ViewKind::Edit));
         if stale {
+            self.filled_at = (!shown.is_empty()).then(|| at.clone());
             self.fields = shown.into_iter().map(|(k, v)| (k, TextEdit::new(v))).collect();
         }
         stale
@@ -70,7 +85,8 @@ pub fn view(s: &Ui, _: &mut Cx<Ui>) -> El {
     let at = s.app.location();
     let main = match at.view {
         ViewKind::List => list_report(s, k),
-        _ => object_page(s, k),
+        ViewKind::Detail => object_page(s, k),
+        ViewKind::Edit => form(s, k),
     };
     let body = col()
         .key("shell")
@@ -80,7 +96,9 @@ pub fn view(s: &Ui, _: &mut Cx<Ui>) -> El {
         .child(header(s, k))
         .child(col().key("main").w_full().grow(1.0).shrink().padding(20.0).gap(14.0).scroll(ScrollSpec { stick_bottom: false }).child(main))
         .child(status_bar(s, k));
-    rune_kit::root(body, [])
+    let mut layer = Vec::new();
+    delete_dialog(s, k, &mut layer);
+    rune_kit::root(body, layer)
 }
 
 fn heading(t: impl Into<String>, k: &Kit) -> El {
@@ -92,8 +110,7 @@ fn header(s: &Ui, k: &Kit) -> El {
     let mut bar = row().key("nav").w_full().gap(6.0).padding(10.0).center_y().fill(k.c.layer_01).child(
         Button::new("Back")
             .variant(ButtonVariant::Outline)
-            // shortcut: the runtime cannot say whether Back has somewhere to go (gap), so it is
-            // always offered and does nothing on the first view.
+            .disabled(!s.app.client.can_go_back())
             .on_press(|s: &mut Ui| s.app.back())
             .build(k)
             .press_on_return(),
@@ -114,7 +131,8 @@ fn header(s: &Ui, k: &Kit) -> El {
 
 fn status_bar(s: &Ui, k: &Kit) -> El {
     let n = s.app.client.pending().len();
-    let msg = if n == 0 { "Server: in-process Filmology. No request in flight.".to_owned() } else { format!("Server: in-process Filmology. {n} request(s) in flight.") };
+    let server = s.app.remote.as_ref().map_or_else(|| "in-process Filmology".to_owned(), |r| format!("Filmology over HTTP at {}", r.address));
+    let msg = if n == 0 { format!("Server: {server}. No request in flight.") } else { format!("Server: {server}. {n} request(s) in flight.") };
     row().key("status").w_full().px(14.0).py(6.0).fill(k.c.layer_01).child(text(msg).font(k.ty.small).color(k.c.text_weak).live_region(LiveRegion::Polite))
 }
 
@@ -135,9 +153,14 @@ fn boundary(status: Status<'_>, what: &str, have_data: bool, k: &Kit) -> Option<
     };
     match status {
         Status::Idle | Status::Ended(Ending::Found) => None,
-        Status::Pending => {
-            // With data on screen the request may be an action, not a reread: don't say what loads.
-            let title = if have_data { "Waiting for the server…".to_owned() } else { format!("Loading {what}…") };
+        Status::Pending(p) => {
+            let title = if is_change(p.call.operation.method) {
+                "Sending the change…".to_owned()
+            } else if have_data {
+                "Waiting for the server…".to_owned()
+            } else {
+                format!("Loading {what}…")
+            };
             Some(
                 row()
                     .key("pending")
@@ -209,7 +232,18 @@ fn list_report(s: &Ui, k: &Kit) -> El {
     let kind = kind_of_client(v.controller);
     let at = s.app.location();
     let list = s.app.client.list(at);
-    let mut page = col().key("list-report").w_full().gap(14.0).child(heading(kind.plural, k));
+    let mut top = row().w_full().gap(12.0).center_y().child(heading(kind.plural, k).grow(1.0));
+    if s.app.client.permission(kind.client, "create").offered() {
+        let client = kind.client;
+        top = top.child(
+            Button::new(format!("Add {}", kind.ty.to_lowercase()))
+                .variant(PRIMARY)
+                .on_press(move |s: &mut Ui| s.app.gesture(client, Gesture::Choose { action: "add", entity: None }))
+                .build(k)
+                .press_on_return(),
+        );
+    }
+    let mut page = col().key("list-report").w_full().gap(14.0).child(top);
     if let Some(b) = boundary(s.app.client.status(at), &kind.plural.to_lowercase(), list.is_some(), k) {
         page = page.child(b);
     }
@@ -258,7 +292,7 @@ fn object_page(s: &Ui, k: &Kit) -> El {
     page = page.children(banner);
     page = page.child(actions(s, v, record, k));
     let props = v.widgets.iter().filter(|w| !matches!(w.source, Source::Role(_))).map(|w| property(s, w, k));
-    let roles = v.widgets.iter().filter(|w| matches!(w.source, Source::Role(_))).map(|w| relationship(v.controller, w, record, k));
+    let roles = v.widgets.iter().filter(|w| matches!(w.source, Source::Role(_))).map(|w| relationship(s, v.controller, w, record, k));
     page.child(
         row()
             .w_full()
@@ -285,6 +319,20 @@ fn actions(s: &Ui, v: &ViewDescriptor, record: &Record, k: &Kit) -> El {
                 .press_on_return(),
         );
     }
+    let controller = v.controller;
+    if s.app.client.permission(controller, "save").offered() {
+        let id = record.id.clone();
+        bar = bar.child(
+            Button::new("Edit")
+                .variant(ButtonVariant::Outline)
+                .on_press(move |s: &mut Ui| s.app.gesture(controller, Gesture::Choose { action: "edit", entity: Some(id.clone()) }))
+                .build(k)
+                .press_on_return(),
+        );
+    }
+    if s.app.client.permission(controller, "delete").offered() {
+        bar = bar.child(Button::new("Delete").variant(ButtonVariant::Outline).on_press(|s: &mut Ui| s.app.ask_delete()).build(k).press_on_return());
+    }
     bar
 }
 
@@ -305,13 +353,15 @@ fn property(s: &Ui, w: &Widget, k: &Kit) -> El {
         // Detail views never edit (ViewDescriptor says editable: false); read-only fields never do.
         .read_only(!w.editable)
         .width(None)
-        .on_edit(move |s: &mut Ui| s.fields.entry(name).or_default())
+        .on_edit(move |s: &mut Ui| s.fields.entry(name.to_owned()).or_default())
         .build(k);
     row().gap(10.0).center_y().child(col().w(150.0).child(text(name).color(k.c.text_strong)).child(text(what).font(k.ty.small).color(k.c.text_weak))).child(input.grow(1.0))
 }
 
 /// RelationshipPanel: one panel per role, under its role name, even between the same two types.
-fn relationship(controller: &'static str, w: &Widget, record: &Record, k: &Kit) -> El {
+/// It offers what the role's kind and multiplicity allow (Dionysus 2.6), where the server has an
+/// operation for it and has allowed it; each offer is one request.
+fn relationship(s: &Ui, controller: &'static str, w: &Widget, record: &Record, k: &Kit) -> El {
     let Source::Role(side) = w.source else { unreachable!("only role widgets") };
     let far = side.far;
     let many = match (far.min, far.max) {
@@ -323,23 +373,268 @@ fn relationship(controller: &'static str, w: &Widget, record: &Record, k: &Kit) 
     };
     let kind = format!("{:?} · {} · {many}", side.relationship.kind, far.entity_type);
     let target: Option<&'static Kind> = kind_of_type(far.entity_type);
-    let items: Vec<El> = match related(record, w.name) {
+    let role = w.name;
+    // Shown when the widget's kind allows it, an operation performs it, and the server allowed that.
+    let offered = |offer: Offer| {
+        let allows = match offer {
+            Offer::Select => w.offers.select,
+            Offer::Clear => w.offers.clear,
+            Offer::Attach => w.offers.attach,
+            Offer::Detach => w.offers.detach,
+        };
+        allows && role_action(controller, role, offer).is_some_and(|a| s.app.client.permission(controller, a.action).offered())
+    };
+    let listed = related(record, role);
+    let items: Vec<El> = match &listed {
         None => vec![text("Not in the server's answer.").color(k.c.text_weak)],
         Some(list) if list.is_empty() => vec![text("None").color(k.c.text_weak)],
         Some(list) => list
-            .into_iter()
-            .map(|(id, l)| match target {
-                // The far type has views: opening it is a gesture on this view's controller.
-                Some(t) => Button::new(l.clone())
-                    .variant(ButtonVariant::Outline)
-                    .help(format!("Open {} {l}", t.ty.to_lowercase()))
-                    .on_press(move |s: &mut Ui| s.app.open(controller, t, id.clone()))
+            .iter()
+            .cloned()
+            .map(|(id, l)| {
+                let open = match target {
+                    // The far type has views: opening it is a gesture on this view's controller.
+                    Some(t) => {
+                        let id = id.clone();
+                        Button::new(l.clone())
+                            .variant(ButtonVariant::Outline)
+                            .help(format!("Open {} {l}", t.ty.to_lowercase()))
+                            .on_press(move |s: &mut Ui| s.app.open(controller, t, id.clone()))
+                            .build(k)
+                            .press_on_return()
+                    }
+                    // No public operation (Poster): shown inside this entity only.
+                    None => text(l.clone()).color(k.c.text_strong),
+                };
+                if !offered(Offer::Detach) {
+                    return open;
+                }
+                let detach = Button::new(format!("Detach {l}"))
+                    .variant(ButtonVariant::Ghost)
+                    .on_press(move |s: &mut Ui| s.app.relate(role, Offer::Detach, Some(id.clone())))
                     .build(k)
-                    .press_on_return(),
-                // No public operation (Poster): shown inside this entity only.
-                None => text(l).color(k.c.text_strong),
+                    .press_on_return();
+                row().gap(2.0).center_y().child(open).child(detach)
             })
             .collect(),
     };
-    Card::new().title(w.name, None).description(kind).child(row().gap(6.0).flex_wrap().children(items)).build(k).key(format!("role-{}", w.name)).w_full()
+    let mut offers = row().gap(6.0).flex_wrap();
+    let mut any = false;
+    for (offer, title) in [(Offer::Select, format!("Change {role}")), (Offer::Attach, format!("Attach to {role}"))] {
+        if let (true, Some(t)) = (offered(offer), target) {
+            any = true;
+            offers = offers.child(
+                Button::new(title)
+                    .variant(ButtonVariant::Outline)
+                    .on_press(move |s: &mut Ui| s.app.pick(Pick::Role(role, offer), t))
+                    .build(k)
+                    .press_on_return(),
+            );
+        }
+    }
+    if offered(Offer::Clear) && listed.as_ref().is_some_and(|l| !l.is_empty()) {
+        any = true;
+        offers = offers.child(
+            Button::new(format!("Clear {role}"))
+                .variant(ButtonVariant::Outline)
+                .on_press(move |s: &mut Ui| s.app.relate(role, Offer::Clear, None))
+                .build(k)
+                .press_on_return(),
+        );
+    }
+    let mut card = Card::new().title(role, None).description(kind).child(row().gap(6.0).flex_wrap().children(items));
+    if any {
+        card = card.child(offers);
+    }
+    if matches!(&s.app.picking, Some(Pick::Role(r, _)) if *r == role) {
+        card = card.child(picker(s, role, k));
+    }
+    card.build(k).key(format!("role-{role}")).w_full()
+}
+
+/// EntityPicker: the far type's entities, by label, as the server listed them for this view.
+fn picker(s: &Ui, what: &str, k: &Kit) -> El {
+    let at = s.app.location();
+    let mut panel = col()
+        .key(format!("picker-{what}"))
+        .gap(6.0)
+        .padding(8.0)
+        .radius(6.0)
+        .fill(k.c.layer_02)
+        .child(text(format!("Choose for {what}")).font(k.ty.body_medium).color(k.c.text_strong));
+    match s.app.client.list(at) {
+        // Not listed yet, or the list failed: the boundary says which. Never an empty list.
+        None => panel = panel.child(text("Waiting for the list…").color(k.c.text_weak)),
+        Some(list) if list.data.is_empty() => panel = panel.child(text("None to choose from.").color(k.c.text_weak)),
+        Some(list) => {
+            let mut options = row().gap(6.0).flex_wrap();
+            for id in &list.data {
+                let l = s.app.client.entity(id).and_then(|r| label(&r.data.values)).unwrap_or_else(|| "unnamed".into());
+                let id = id.clone();
+                options = options.child(
+                    Button::new(l.clone())
+                        .variant(ButtonVariant::Neutral)
+                        .on_press(move |s: &mut Ui| s.app.picked(id.clone()))
+                        .build(k)
+                        .press_on_return(),
+                );
+            }
+            panel = panel.child(options);
+        }
+    }
+    panel.child(
+        Button::new("Cancel")
+            .variant(ButtonVariant::Ghost)
+            .on_press(|s: &mut Ui| s.app.picking = None)
+            .build(k)
+            .press_on_return(),
+    )
+}
+
+/// ValidationSummary: the check that refused, before sending or by the server (Dionysus 2.4, 2.7).
+fn validation_summary(s: &Ui, k: &Kit) -> Option<El> {
+    let (invalid, early) = s.app.refusal()?;
+    let source = if early { "Checked before sending; nothing was sent." } else { "Refused by the server; nothing was changed." };
+    let concerns = invalid.field.as_deref().map_or_else(String::new, |f| format!(" · {f}"));
+    Some(
+        col()
+            .key("validation-summary")
+            .w_full()
+            .gap(4.0)
+            .padding(14.0)
+            .radius(8.0)
+            .fill(k.c.layer_02)
+            .border(1.5, k.c.warning.fg)
+            .live_region(LiveRegion::Assertive)
+            .child(text(format!("Invalid input: {}{concerns}", invalid.check)).font(k.ty.body_medium).color(k.c.warning.fg))
+            .child(text(invalid.message.clone()).color(k.c.text_strong).wrap())
+            .child(text(source).font(k.ty.small).color(k.c.text_weak)),
+    )
+}
+
+/// EntityEditView (with an entity: its Edit view's widgets, sent to `update_*`) or the create
+/// operation's parameter form (`create_*`'s inputs). The draft stays as typed until the server
+/// accepts it; Save is one request (Dionysus 2.3, 2.7).
+fn form(s: &Ui, k: &Kit) -> El {
+    let kind = s.app.kind();
+    let at = s.app.location();
+    let record = at.entity.as_ref().and_then(|id| s.app.client.entity(id));
+    let title = match (&at.entity, record) {
+        (None, _) => format!("New {}", kind.ty.to_lowercase()),
+        (Some(_), Some(r)) => format!("Edit {}", label(&r.data.values).unwrap_or_else(|| kind.ty.to_lowercase())),
+        (Some(_), None) => format!("Edit {}", kind.ty.to_lowercase()),
+    };
+    let status = s.app.client.status(at);
+    let sending = matches!(status, Status::Pending(p) if is_change(p.call.operation.method));
+    let mut page = col().key("form").w_full().gap(14.0).child(heading(title, k));
+    if !matches!(status, Status::Ended(Ending::Refused(Refused::InvalidInput(_)))) {
+        page = page.children(boundary(status, &kind.ty.to_lowercase(), record.is_some(), k));
+    }
+    page = page.children(validation_summary(s, k));
+    if at.entity.is_some() && record.is_none() {
+        return page;
+    }
+    let refused = s.app.refusal().and_then(|(i, _)| i.field.clone());
+    let fields: Vec<El> = s.app.form_fields().into_iter().map(|f| form_field(s, &f, refused.as_deref() == Some(f.name.as_str()), k)).collect();
+    let (action, what) = if at.entity.is_some() { ("Save", "update") } else { ("Create", "create") };
+    let submit = Button::new(action)
+        .variant(PRIMARY)
+        .help(format!("One request to {what} this {}", kind.ty.to_lowercase()))
+        .disabled(sending)
+        .on_press(|s: &mut Ui| s.app.submit())
+        .build(k)
+        .press_on_return();
+    let cancel = Button::new("Cancel").variant(ButtonVariant::Outline).on_press(|s: &mut Ui| s.app.back()).build(k).press_on_return();
+    let note = if at.entity.is_some() { "Return in a field saves. Relationships change on the entity's page, one request each." } else { "Return in a field sends the form." };
+    page.child(Card::new().title("Properties", None).child(col().gap(8.0).children(fields)).build(k).w_full())
+        .child(row().key("form-actions").gap(8.0).child(submit).child(cancel))
+        .child(text(note).font(k.ty.small).color(k.c.text_weak))
+}
+
+/// One input: a TextField or IntegerField, read-only where the model says so, or an EntityPicker.
+fn form_field(s: &Ui, f: &FormField, refused: bool, k: &Kit) -> El {
+    // The refused check, next to the widget it concerns (Dionysus 2.7).
+    let message = if refused { s.app.refusal().map(|(i, _)| i.message.clone()) } else { None };
+    let mut caption = col().w(170.0).child(text(f.name.clone()).color(k.c.text_strong)).child(text(f.about.clone()).font(k.ty.small).color(k.c.text_weak));
+    if let Some(m) = &message {
+        caption = caption.child(text(m.clone()).font(k.ty.small).color(k.c.warning.fg).wrap());
+    }
+    let control = if f.ty == FieldType::Id {
+        let Some(t) = f.far else { return row() };
+        let chosen = s.app.client.draft(s.app.location()).and_then(|d| d.get(&f.name)).map(show);
+        let shown = match chosen {
+            None => "none chosen".to_owned(),
+            Some(id) => s.app.client.entity(&Id::from_text(id)).and_then(|r| label(&r.data.values)).unwrap_or_else(|| "chosen".into()),
+        };
+        let name = f.name.clone();
+        let mut c = col().gap(6.0).grow(1.0).child(
+            row().gap(8.0).center_y().child(text(shown).color(k.c.text_strong)).child(
+                Button::new(format!("Choose {}", f.name))
+                    .variant(ButtonVariant::Outline)
+                    .on_press(move |s: &mut Ui| s.app.pick(Pick::Field(name.clone()), t))
+                    .build(k)
+                    .press_on_return(),
+            ),
+        );
+        if s.app.picking == Some(Pick::Field(f.name.clone())) {
+            c = c.child(picker(s, &f.name, k));
+        }
+        c
+    } else {
+        let edit = s.fields.get(&f.name).cloned().unwrap_or_default();
+        let (name, typed) = (f.name.clone(), f.name.clone());
+        let about = match &message {
+            Some(m) => format!("{}. Refused: {m}", f.about),
+            None => f.about.clone(),
+        };
+        let mut input = TextInput::new(&edit)
+            .label(f.name.clone())
+            .description(about)
+            .placeholder("empty")
+            .read_only(!f.editable)
+            .invalid(refused)
+            .width(None)
+            .on_edit(move |s: &mut Ui| s.fields.entry(name.clone()).or_default());
+        if f.editable {
+            input = input
+                .on_change(move |s: &mut Ui, _: &mut Tx| {
+                    let text = s.fields.get(&typed).map(|e| e.text.as_str().to_owned()).unwrap_or_default();
+                    s.app.set_text(&typed, &text);
+                })
+                .on_submit(|s: &mut Ui, _: &mut Tx| s.app.submit());
+        }
+        col().grow(1.0).child(input.build(k))
+    };
+    row().key(format!("field-{}", f.name)).gap(10.0).center_y().child(caption).child(control)
+}
+
+/// Dialog: a delete waits for confirmation, and says what the server deletes with it (Dionysus 2.8).
+fn delete_dialog(s: &Ui, k: &Kit, layer: &mut Vec<El>) {
+    let Some(id) = &s.app.confirm else { return };
+    let kind = s.app.kind();
+    let record = s.app.client.entity(id).map(|r| &r.data);
+    let name = record.and_then(|r| label(&r.values)).unwrap_or_else(|| kind.ty.to_lowercase());
+    let mut body = col().gap(10.0).padding(16.0).w_full();
+    for role in s.app.cascade() {
+        let children: Vec<String> = record.and_then(|r| related(r, role)).unwrap_or_default().into_iter().map(|(_, l)| l).collect();
+        let what = if children.is_empty() { role.to_owned() } else { format!("{role} {}", children.join(", ")) };
+        body = body.child(
+            text(format!("Its {what} is deleted with it: the {} owns it by composition.", kind.ty.to_lowercase()))
+                .color(k.c.warning.fg)
+                .wrap()
+                .live_region(LiveRegion::Assertive),
+        );
+    }
+    let actions = row()
+        .gap(8.0)
+        .child(Button::new(format!("Delete {name}")).variant(ButtonVariant::Danger).on_press(|s: &mut Ui| s.app.confirm_delete()).build(k).press_on_return())
+        .child(Button::new("Keep").variant(ButtonVariant::Outline).on_press(|s: &mut Ui| s.app.confirm = None).build(k).press_on_return());
+    body = body.child(text("The server decides, and may refuse.").color(k.c.text_weak)).child(actions);
+    Dialog::new("delete", format!("Delete {name}?"))
+        .description(format!("This deletes the {} on the server.", kind.ty.to_lowercase()))
+        .open(true)
+        .fit()
+        .on_close(|s: &mut Ui| s.app.confirm = None)
+        .child(body)
+        .build(k, layer);
 }

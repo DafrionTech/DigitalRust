@@ -1,0 +1,101 @@
+AT-SPI applications on the bus: 2
+application 'dionysus-ui-rune'
+  frame 'Filmology' focusable
+    panel ''
+      panel ''
+        panel ''
+          button 'Back' focusable
+          label 'Filmology'
+          button 'Movies' focusable
+          button 'Dates' focusable
+          button 'Directors' focusable
+          button 'Actors' focusable
+        panel ''
+          panel ''
+            heading 'Edit The Longest Film Name'
+            panel ''
+              label 'Invalid input: restriction · alias'
+              label '`alias` breaks MaxChars(20)'
+              label 'Refused by the server; nothing was changed.'
+            panel 'Properties'
+              panel ''
+                panel ''
+                  label 'Properties'
+                panel ''
+                  label 'alias'
+                  label 'text, at most 20 characters'
+                  label '`alias` breaks MaxChars(20)'
+                  panel ''
+                    entry 'alias' focusable
+                panel ''
+                  label 'color'
+                  label 'text'
+                  panel ''
+                    entry 'color' focusable
+                panel ''
+                  label 'country'
+                  label 'text'
+                  panel ''
+                    entry 'country' focusable
+                panel ''
+                  label 'URL'
+                  label 'text'
+                  panel ''
+                    entry 'URL' focusable
+                panel ''
+                  label 'plot'
+                  label 'text'
+                  panel ''
+                    entry 'plot' focusable
+                panel ''
+                  label 'runtime'
+                  label 'whole number'
+                  panel ''
+                    entry 'runtime' focusable
+                panel ''
+                  label 'name'
+                  label 'text'
+                  panel ''
+                    entry 'name' focusable
+                panel ''
+                  label 'description'
+                  label 'text'
+                  panel ''
+                    entry 'description' focusable
+                panel ''
+                  label 'created'
+                  label 'read-only'
+                  panel ''
+                    entry 'created' focusable
+                panel ''
+                  label 'creator'
+                  label 'read-only'
+                  panel ''
+                    entry 'creator' focusable
+                panel ''
+                  label 'lastEditor'
+                  label 'text'
+                  panel ''
+                    entry 'lastEditor' focusable
+                panel ''
+                  label 'modified'
+                  label 'text'
+                  panel ''
+                    entry 'modified' focusable
+                panel ''
+                  label 'directorName'
+                  label 'value reference, read-only'
+                  panel ''
+                    entry 'directorName' focusable
+            panel ''
+              button 'Save' focusable
+              button 'Cancel' focusable
+            label "Return in a field saves. Relationships change on the entity's page, one request each."
+        panel ''
+          label 'Server: in-process Filmology. No request in flight.'
+    status bar ''
+application 'xdg-desktop-portal-gtk'
+accessible objects: 96
+A connection to the bus can't be made
+
+(/usr/libexec/xdg-desktop-portal:782429): xdg-desktop-portal-WARNING **: 16:50:20.114: Failed to create secret proxy: Error calling StartServiceByName for org.freedesktop.secrets: The connection is closed

@@ -23,6 +23,8 @@ use tokio::net::TcpStream;
 
 pub struct Http {
     authority: String,
+    base: String,
+    caller: Option<String>,
     entity_fields: BTreeMap<&'static str, &'static str>,
     timeout: Duration,
 }
@@ -33,6 +35,8 @@ impl Http {
     pub fn new(authority: impl Into<String>) -> Self {
         Self {
             authority: authority.into(),
+            base: String::new(),
+            caller: None,
             entity_fields: BTreeMap::new(),
             timeout: Duration::from_secs(10),
         }
@@ -43,6 +47,44 @@ impl Http {
     pub fn entity_field(mut self, method: &'static str, field: &'static str) -> Self {
         self.entity_fields.insert(method, field);
         self
+    }
+
+    /// Calls one installed component, at `/components/{component}/operations/{name}`, where the
+    /// server's access filter decides each call (Aphrodites 2.13).
+    pub fn component(mut self, component: &str) -> Self {
+        self.base = format!("/components/{component}");
+        self
+    }
+
+    /// Names the caller of every call in the `x-digitalrust-caller` header.
+    // shortcut: the server trusts the header as sent; send a token instead once the server verifies one.
+    pub fn caller(mut self, caller: impl Into<String>) -> Self {
+        self.caller = Some(caller.into());
+        self
+    }
+
+    /// Whether the server says no permission of `component` is configured, so that every public
+    /// operation of it is allowed (`GET /components`). `Ok(false)` also when it is not installed.
+    pub fn unrestricted(
+        &self,
+        component: &str,
+    ) -> impl Future<Output = Result<bool, Unreachable>> + Send {
+        let request = Request::get("/components")
+            .header(header::HOST, &self.authority)
+            .body(Full::new(Bytes::new()));
+        let (authority, timeout, component) =
+            (self.authority.clone(), self.timeout, component.to_owned());
+        async move {
+            let request = request.map_err(|_| Unreachable)?;
+            let body = tokio::time::timeout(timeout, exchange(&authority, request))
+                .await
+                .map_err(|_| Unreachable)?
+                .ok_or(Unreachable)?;
+            let listed: Json = serde_json::from_slice(&body).unwrap_or_default();
+            Ok(listed.as_array().into_iter().flatten().any(|c| {
+                c["id"].as_str() == Some(&component) && c["unrestricted"].as_bool() == Some(true)
+            }))
+        }
     }
 
     /// How long a call waits for its whole answer before it is [`Unreachable`].
@@ -64,10 +106,13 @@ impl Transport for Http {
             let field = self.entity_fields.get(method).copied().unwrap_or("id");
             input.insert(field.into(), json!(entity.as_str()));
         }
-        let request = Request::post(format!("/operations/{method}"))
+        let mut request = Request::post(format!("{}/operations/{method}", self.base))
             .header(header::HOST, &self.authority)
-            .header(header::CONTENT_TYPE, "application/json")
-            .body(Full::new(Bytes::from(Json::Object(input).to_string())));
+            .header(header::CONTENT_TYPE, "application/json");
+        if let Some(caller) = &self.caller {
+            request = request.header("x-digitalrust-caller", caller);
+        }
+        let request = request.body(Full::new(Bytes::from(Json::Object(input).to_string())));
         let (authority, timeout) = (self.authority.clone(), self.timeout);
         async move {
             // A request that cannot be built never reached the server.

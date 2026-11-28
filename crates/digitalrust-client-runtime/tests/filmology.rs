@@ -151,7 +151,7 @@ fn show_director_goes_through_the_server_then_to_the_director() {
     assert_eq!(call.entity.as_ref(), Some(&m2));
     // In flight, the person is still on the movie and sees the request pending.
     assert_eq!(c.current(), &movie);
-    assert_eq!(c.status(&movie), Status::Pending);
+    assert!(matches!(c.status(&movie), Status::Pending(p) if p.call.operation == READ_DIRECTOR));
 
     let fake = Fake(BTreeMap::from([(
         READ_DIRECTOR,
@@ -348,7 +348,7 @@ fn out_of_reach_marks_earlier_data_and_keeps_the_change_waiting() {
         Reachability::Unreachable { since: time.get() }
     );
     assert_eq!(c.pending().len(), 1, "waiting, never done");
-    assert_eq!(c.status(&list), Status::Pending);
+    assert!(matches!(c.status(&list), Status::Pending(_)));
 }
 
 #[test]
@@ -357,4 +357,64 @@ fn a_repeated_event_is_taken_once() {
     assert!(c.event("MovieController", "movie_changed-1"));
     assert!(!c.event("MovieController", "movie_changed-1"));
     assert!(c.event("MovieController", "movie_changed-2"));
+}
+
+/// A saved form gives way to the entity it saved, and Back skips the form (DUK §6).
+#[test]
+fn a_saved_form_opens_its_entity_and_back_skips_it() {
+    let m1 = Id::from_text("M1");
+    let detail = at("MovieClient", ViewKind::Detail, Some(&m1));
+    let edit = at("MovieClient", ViewKind::Edit, Some(&m1));
+    let list = at("MovieClient", ViewKind::List, None);
+    let mut keys = keys(true);
+    let open = |view| {
+        Target::Client(ClientTarget {
+            controller: "MovieClient",
+            view,
+        })
+    };
+    keys.insert(("MovieClient", "open"), open(ViewKind::Detail));
+    keys.insert(("MovieClient", "edit"), open(ViewKind::Edit));
+    keys.insert(
+        ("MovieClient", "save"),
+        Target::Server {
+            operation: UPDATE_MOVIE,
+            then: Some(ClientTarget {
+                controller: "MovieClient",
+                view: ViewKind::Detail,
+            }),
+        },
+    );
+    let (mut c, _) = client(keys, list.clone());
+    assert!(!c.can_go_back());
+    for action in ["open", "edit"] {
+        let a = MOVIE_CLIENT.raise(Gesture::Choose {
+            action,
+            entity: Some(m1.clone()),
+        });
+        assert_eq!(c.dispatch(a.unwrap()), Dispatched::Navigated);
+    }
+    assert_eq!(c.current(), &edit);
+    let save = MOVIE_CLIENT.raise(Gesture::Submit {
+        action: "save",
+        entity: Some(m1.clone()),
+        draft: Fields::from([("runtime".into(), Value::Int(30))]),
+    });
+    let Dispatched::Call(id, call) = c.dispatch(save.unwrap()) else {
+        panic!()
+    };
+    assert!(matches!(c.status(&edit), Status::Pending(p) if p.call.operation == UPDATE_MOVIE));
+    let done = Fake(BTreeMap::from([(
+        UPDATE_MOVIE,
+        Ok(Outcome::Found(Answer::Done)),
+    )]));
+    c.complete(id, block_on(done.call(call)));
+    assert_eq!(
+        c.current(),
+        &detail,
+        "the update's answer names no entity: the call's opens"
+    );
+    assert!(c.back());
+    assert_eq!(c.current(), &list, "Back skips the saved form");
+    assert!(!c.can_go_back());
 }

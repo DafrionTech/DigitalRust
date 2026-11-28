@@ -1,0 +1,5761 @@
+{
+  "accessibility": {
+    "bounds": [
+      0.0,
+      0.0,
+      1000.0,
+      760.0
+    ],
+    "children": [
+      {
+        "bounds": [
+          0.0,
+          0.0,
+          1000.0,
+          760.0
+        ],
+        "children": [
+          {
+            "bounds": [
+              0.0,
+              0.0,
+              1000.0,
+              760.0
+            ],
+            "children": [
+              {
+                "bounds": [
+                  0.0,
+                  0.0,
+                  1000.0,
+                  44.0
+                ],
+                "children": [
+                  {
+                    "actions": [
+                      "click",
+                      "focus"
+                    ],
+                    "bounds": [
+                      10.0,
+                      10.0,
+                      54.7,
+                      24.0
+                    ],
+                    "name": "Back",
+                    "role": "button"
+                  },
+                  {
+                    "bounds": [
+                      70.7,
+                      11.5,
+                      84.9,
+                      21.0
+                    ],
+                    "name": "Filmology",
+                    "role": "label"
+                  },
+                  {
+                    "actions": [
+                      "click",
+                      "focus"
+                    ],
+                    "bounds": [
+                      161.6,
+                      10.0,
+                      68.9,
+                      24.0
+                    ],
+                    "name": "Movies",
+                    "role": "button"
+                  },
+                  {
+                    "actions": [
+                      "click",
+                      "focus"
+                    ],
+                    "bounds": [
+                      236.5,
+                      10.0,
+                      59.7,
+                      24.0
+                    ],
+                    "name": "Dates",
+                    "role": "button"
+                  },
+                  {
+                    "actions": [
+                      "click",
+                      "focus"
+                    ],
+                    "bounds": [
+                      302.2,
+                      10.0,
+                      80.8,
+                      24.0
+                    ],
+                    "name": "Directors",
+                    "role": "button"
+                  },
+                  {
+                    "actions": [
+                      "click",
+                      "focus"
+                    ],
+                    "bounds": [
+                      388.9,
+                      10.0,
+                      64.8,
+                      24.0
+                    ],
+                    "name": "Actors",
+                    "role": "button"
+                  }
+                ],
+                "key": "nav",
+                "role": "group"
+              },
+              {
+                "actions": [
+                  "scroll-up",
+                  "scroll-down",
+                  "set-scroll-offset"
+                ],
+                "bounds": [
+                  0.0,
+                  44.0,
+                  1000.0,
+                  692.0
+                ],
+                "children": [
+                  {
+                    "actions": [
+                      "scroll-into-view"
+                    ],
+                    "bounds": [
+                      20.0,
+                      64.0,
+                      960.0,
+                      726.5
+                    ],
+                    "children": [
+                      {
+                        "actions": [
+                          "scroll-into-view"
+                        ],
+                        "bounds": [
+                          20.0,
+                          64.0,
+                          960.0,
+                          25.0
+                        ],
+                        "name": "Edit The Longest Film Name",
+                        "role": "heading"
+                      },
+                      {
+                        "actions": [
+                          "scroll-into-view"
+                        ],
+                        "bounds": [
+                          20.0,
+                          103.0,
+                          960.0,
+                          85.3
+                        ],
+                        "children": [
+                          {
+                            "actions": [
+                              "scroll-into-view"
+                            ],
+                            "bounds": [
+                              34.0,
+                              117.0,
+                              932.0,
+                              21.0
+                            ],
+                            "name": "Invalid input: restriction · alias",
+                            "role": "label"
+                          },
+                          {
+                            "actions": [
+                              "scroll-into-view"
+                            ],
+                            "bounds": [
+                              34.0,
+                              142.0,
+                              932.0,
+                              16.3
+                            ],
+                            "name": "`alias` breaks MaxChars(20)",
+                            "role": "label"
+                          },
+                          {
+                            "actions": [
+                              "scroll-into-view"
+                            ],
+                            "bounds": [
+                              34.0,
+                              162.3,
+                              932.0,
+                              12.0
+                            ],
+                            "name": "Refused by the server; nothing was changed.",
+                            "role": "label"
+                          }
+                        ],
+                        "key": "validation-summary",
+                        "role": "group",
+                        "states": [
+                          "live-assertive"
+                        ]
+                      },
+                      {
+                        "actions": [
+                          "scroll-into-view"
+                        ],
+                        "bounds": [
+                          20.0,
+                          202.3,
+                          960.0,
+                          524.3
+                        ],
+                        "children": [
+                          {
+                            "actions": [
+                              "scroll-into-view"
+                            ],
+                            "bounds": [
+                              22.0,
+                              202.3,
+                              958.0,
+                              524.3
+                            ],
+                            "children": [
+                              {
+                                "actions": [
+                                  "scroll-into-view"
+                                ],
+                                "bounds": [
+                                  30.0,
+                                  212.3,
+                                  938.0,
+                                  21.0
+                                ],
+                                "children": [
+                                  {
+                                    "actions": [
+                                      "scroll-into-view"
+                                    ],
+                                    "bounds": [
+                                      54.0,
+                                      212.3,
+                                      69.2,
+                                      21.0
+                                    ],
+                                    "name": "Properties",
+                                    "role": "label"
+                                  }
+                                ],
+                                "key": "title",
+                                "role": "group"
+                              },
+                              {
+                                "actions": [
+                                  "scroll-into-view"
+                                ],
+                                "bounds": [
+                                  30.0,
+                                  241.3,
+                                  938.0,
+                                  40.3
+                                ],
+                                "children": [
+                                  {
+                                    "actions": [
+                                      "scroll-into-view"
+                                    ],
+                                    "bounds": [
+                                      30.0,
+                                      241.3,
+                                      170.0,
+                                      16.3
+                                    ],
+                                    "name": "alias",
+                                    "role": "label"
+                                  },
+                                  {
+                                    "actions": [
+                                      "scroll-into-view"
+                                    ],
+                                    "bounds": [
+                                      30.0,
+                                      257.5,
+                                      170.0,
+                                      12.0
+                                    ],
+                                    "name": "text, at most 20 characters",
+                                    "role": "label"
+                                  },
+                                  {
+                                    "actions": [
+                                      "scroll-into-view"
+                                    ],
+                                    "bounds": [
+                                      30.0,
+                                      269.5,
+                                      170.0,
+                                      12.0
+                                    ],
+                                    "name": "`alias` breaks MaxChars(20)",
+                                    "role": "label"
+                                  },
+                                  {
+                                    "actions": [
+                                      "scroll-into-view"
+                                    ],
+                                    "bounds": [
+                                      210.0,
+                                      247.4,
+                                      750.0,
+                                      28.0
+                                    ],
+                                    "children": [
+                                      {
+                                        "actions": [
+                                          "click",
+                                          "focus",
+                                          "set-value",
+                                          "replace-selected-text",
+                                          "set-text-selection",
+                                          "scroll-into-view"
+                                        ],
+                                        "bounds": [
+                                          218.0,
+                                          253.4,
+                                          742.0,
+                                          16.0
+                                        ],
+                                        "description": "text, at most 20 characters. Refused: `alias` breaks MaxChars(20)",
+                                        "key": "input",
+                                        "name": "alias",
+                                        "placeholder": "empty",
+                                        "role": "text-input",
+                                        "states": [
+                                          "invalid"
+                                        ],
+                                        "value": ""
+                                      }
+                                    ],
+                                    "key": "value",
+                                    "role": "group"
+                                  }
+                                ],
+                                "key": "field-alias",
+                                "role": "group"
+                              },
+                              {
+                                "actions": [
+                                  "scroll-into-view"
+                                ],
+                                "bounds": [
+                                  30.0,
+                                  289.5,
+                                  938.0,
+                                  28.3
+                                ],
+                                "children": [
+                                  {
+                                    "actions": [
+                                      "scroll-into-view"
+                                    ],
+                                    "bounds": [
+                                      30.0,
+                                      289.5,
+                                      170.0,
+                                      16.3
+                                    ],
+                                    "name": "color",
+                                    "role": "label"
+                                  },
+                                  {
+                                    "actions": [
+                                      "scroll-into-view"
+                                    ],
+                                    "bounds": [
+                                      30.0,
+                                      305.8,
+                                      170.0,
+                                      12.0
+                                    ],
+                                    "name": "text",
+                                    "role": "label"
+                                  },
+                                  {
+                                    "actions": [
+                                      "scroll-into-view"
+                                    ],
+                                    "bounds": [
+                                      210.0,
+                                      289.6,
+                                      750.0,
+                                      28.0
+                                    ],
+                                    "children": [
+                                      {
+                                        "actions": [
+                                          "click",
+                                          "focus",
+                                          "set-value",
+                                          "replace-selected-text",
+                                          "set-text-selection",
+                                          "scroll-into-view"
+                                        ],
+                                        "bounds": [
+                                          218.0,
+                                          295.6,
+                                          742.0,
+                                          16.0
+                                        ],
+                                        "description": "text",
+                                        "key": "input",
+                                        "name": "color",
+                                        "placeholder": "empty",
+                                        "role": "text-input",
+                                        "value": ""
+                                      }
+                                    ],
+                                    "key": "value",
+                                    "role": "group"
+                                  }
+                                ],
+                                "key": "field-color",
+                                "role": "group"
+                              },
+                              {
+                                "actions": [
+                                  "scroll-into-view"
+                                ],
+                                "bounds": [
+                                  30.0,
+                                  325.8,
+                                  938.0,
+                                  28.3
+                                ],
+                                "children": [
+                                  {
+                                    "actions": [
+                                      "scroll-into-view"
+                                    ],
+                                    "bounds": [
+                                      30.0,
+                                      325.8,
+                                      170.0,
+                                      16.3
+                                    ],
+                                    "name": "country",
+                                    "role": "label"
+                                  },
+                                  {
+                                    "actions": [
+                                      "scroll-into-view"
+                                    ],
+                                    "bounds": [
+                                      30.0,
+                                      342.0,
+                                      170.0,
+                                      12.0
+                                    ],
+                                    "name": "text",
+                                    "role": "label"
+                                  },
+                                  {
+                                    "actions": [
+                                      "scroll-into-view"
+                                    ],
+                                    "bounds": [
+                                      210.0,
+                                      325.9,
+                                      750.0,
+                                      28.0
+                                    ],
+                                    "children": [
+                                      {
+                                        "actions": [
+                                          "click",
+                                          "focus",
+                                          "set-value",
+                                          "replace-selected-text",
+                                          "set-text-selection",
+                                          "scroll-into-view"
+                                        ],
+                                        "bounds": [
+                                          218.0,
+                                          331.9,
+                                          742.0,
+                                          16.0
+                                        ],
+                                        "description": "text",
+                                        "key": "input",
+                                        "name": "country",
+                                        "placeholder": "empty",
+                                        "role": "text-input",
+                                        "value": ""
+                                      }
+                                    ],
+                                    "key": "value",
+                                    "role": "group"
+                                  }
+                                ],
+                                "key": "field-country",
+                                "role": "group"
+                              },
+                              {
+                                "actions": [
+                                  "scroll-into-view"
+                                ],
+                                "bounds": [
+                                  30.0,
+                                  362.0,
+                                  938.0,
+                                  28.3
+                                ],
+                                "children": [
+                                  {
+                                    "actions": [
+                                      "scroll-into-view"
+                                    ],
+                                    "bounds": [
+                                      30.0,
+                                      362.0,
+                                      170.0,
+                                      16.3
+                                    ],
+                                    "name": "URL",
+                                    "role": "label"
+                                  },
+                                  {
+                                    "actions": [
+                                      "scroll-into-view"
+                                    ],
+                                    "bounds": [
+                                      30.0,
+                                      378.3,
+                                      170.0,
+                                      12.0
+                                    ],
+                                    "name": "text",
+                                    "role": "label"
+                                  },
+                                  {
+                                    "actions": [
+                                      "scroll-into-view"
+                                    ],
+                                    "bounds": [
+                                      210.0,
+                                      362.1,
+                                      750.0,
+                                      28.0
+                                    ],
+                                    "children": [
+                                      {
+                                        "actions": [
+                                          "click",
+                                          "focus",
+                                          "set-value",
+                                          "replace-selected-text",
+                                          "set-text-selection",
+                                          "scroll-into-view"
+                                        ],
+                                        "bounds": [
+                                          218.0,
+                                          368.1,
+                                          742.0,
+                                          16.0
+                                        ],
+                                        "description": "text",
+                                        "key": "input",
+                                        "name": "URL",
+                                        "placeholder": "empty",
+                                        "role": "text-input",
+                                        "value": ""
+                                      }
+                                    ],
+                                    "key": "value",
+                                    "role": "group"
+                                  }
+                                ],
+                                "key": "field-URL",
+                                "role": "group"
+                              },
+                              {
+                                "actions": [
+                                  "scroll-into-view"
+                                ],
+                                "bounds": [
+                                  30.0,
+                                  398.3,
+                                  938.0,
+                                  28.3
+                                ],
+                                "children": [
+                                  {
+                                    "actions": [
+                                      "scroll-into-view"
+                                    ],
+                                    "bounds": [
+                                      30.0,
+                                      398.3,
+                                      170.0,
+                                      16.3
+                                    ],
+                                    "name": "plot",
+                                    "role": "label"
+                                  },
+                                  {
+                                    "actions": [
+                                      "scroll-into-view"
+                                    ],
+                                    "bounds": [
+                                      30.0,
+                                      414.5,
+                                      170.0,
+                                      12.0
+                                    ],
+                                    "name": "text",
+                                    "role": "label"
+                                  },
+                                  {
+                                    "actions": [
+                                      "scroll-into-view"
+                                    ],
+                                    "bounds": [
+                                      210.0,
+                                      398.4,
+                                      750.0,
+                                      28.0
+                                    ],
+                                    "children": [
+                                      {
+                                        "actions": [
+                                          "click",
+                                          "focus",
+                                          "set-value",
+                                          "replace-selected-text",
+                                          "set-text-selection",
+                                          "scroll-into-view"
+                                        ],
+                                        "bounds": [
+                                          218.0,
+                                          404.4,
+                                          742.0,
+                                          16.0
+                                        ],
+                                        "description": "text",
+                                        "key": "input",
+                                        "name": "plot",
+                                        "placeholder": "empty",
+                                        "role": "text-input",
+                                        "value": ""
+                                      }
+                                    ],
+                                    "key": "value",
+                                    "role": "group"
+                                  }
+                                ],
+                                "key": "field-plot",
+                                "role": "group"
+                              },
+                              {
+                                "actions": [
+                                  "scroll-into-view"
+                                ],
+                                "bounds": [
+                                  30.0,
+                                  434.5,
+                                  938.0,
+                                  28.3
+                                ],
+                                "children": [
+                                  {
+                                    "actions": [
+                                      "scroll-into-view"
+                                    ],
+                                    "bounds": [
+                                      30.0,
+                                      434.5,
+                                      170.0,
+                                      16.3
+                                    ],
+                                    "name": "runtime",
+                                    "role": "label"
+                                  },
+                                  {
+                                    "actions": [
+                                      "scroll-into-view"
+                                    ],
+                                    "bounds": [
+                                      30.0,
+                                      450.8,
+                                      170.0,
+                                      12.0
+                                    ],
+                                    "name": "whole number",
+                                    "role": "label"
+                                  },
+                                  {
+                                    "actions": [
+                                      "scroll-into-view"
+                                    ],
+                                    "bounds": [
+                                      210.0,
+                                      434.6,
+                                      750.0,
+                                      28.0
+                                    ],
+                                    "children": [
+                                      {
+                                        "actions": [
+                                          "click",
+                                          "focus",
+                                          "set-value",
+                                          "replace-selected-text",
+                                          "set-text-selection",
+                                          "scroll-into-view"
+                                        ],
+                                        "bounds": [
+                                          218.0,
+                                          440.6,
+                                          742.0,
+                                          16.0
+                                        ],
+                                        "description": "whole number",
+                                        "key": "input",
+                                        "name": "runtime",
+                                        "placeholder": "empty",
+                                        "role": "text-input",
+                                        "selection": [
+                                          1,
+                                          2,
+                                          1,
+                                          2
+                                        ],
+                                        "value": "30"
+                                      }
+                                    ],
+                                    "key": "value",
+                                    "role": "group"
+                                  }
+                                ],
+                                "key": "field-runtime",
+                                "role": "group"
+                              },
+                              {
+                                "actions": [
+                                  "scroll-into-view"
+                                ],
+                                "bounds": [
+                                  30.0,
+                                  470.8,
+                                  938.0,
+                                  28.3
+                                ],
+                                "children": [
+                                  {
+                                    "actions": [
+                                      "scroll-into-view"
+                                    ],
+                                    "bounds": [
+                                      30.0,
+                                      470.8,
+                                      170.0,
+                                      16.3
+                                    ],
+                                    "name": "name",
+                                    "role": "label"
+                                  },
+                                  {
+                                    "actions": [
+                                      "scroll-into-view"
+                                    ],
+                                    "bounds": [
+                                      30.0,
+                                      487.0,
+                                      170.0,
+                                      12.0
+                                    ],
+                                    "name": "text",
+                                    "role": "label"
+                                  },
+                                  {
+                                    "actions": [
+                                      "scroll-into-view"
+                                    ],
+                                    "bounds": [
+                                      210.0,
+                                      470.9,
+                                      750.0,
+                                      28.0
+                                    ],
+                                    "children": [
+                                      {
+                                        "actions": [
+                                          "click",
+                                          "focus",
+                                          "set-value",
+                                          "replace-selected-text",
+                                          "set-text-selection",
+                                          "scroll-into-view"
+                                        ],
+                                        "bounds": [
+                                          218.0,
+                                          476.9,
+                                          742.0,
+                                          16.0
+                                        ],
+                                        "description": "text",
+                                        "key": "input",
+                                        "name": "name",
+                                        "placeholder": "empty",
+                                        "role": "text-input",
+                                        "selection": [
+                                          1,
+                                          21,
+                                          1,
+                                          21
+                                        ],
+                                        "value": "The Longest Film Name"
+                                      }
+                                    ],
+                                    "key": "value",
+                                    "role": "group"
+                                  }
+                                ],
+                                "key": "field-name",
+                                "role": "group"
+                              },
+                              {
+                                "actions": [
+                                  "scroll-into-view"
+                                ],
+                                "bounds": [
+                                  30.0,
+                                  507.0,
+                                  938.0,
+                                  28.3
+                                ],
+                                "children": [
+                                  {
+                                    "actions": [
+                                      "scroll-into-view"
+                                    ],
+                                    "bounds": [
+                                      30.0,
+                                      507.0,
+                                      170.0,
+                                      16.3
+                                    ],
+                                    "name": "description",
+                                    "role": "label"
+                                  },
+                                  {
+                                    "actions": [
+                                      "scroll-into-view"
+                                    ],
+                                    "bounds": [
+                                      30.0,
+                                      523.3,
+                                      170.0,
+                                      12.0
+                                    ],
+                                    "name": "text",
+                                    "role": "label"
+                                  },
+                                  {
+                                    "actions": [
+                                      "scroll-into-view"
+                                    ],
+                                    "bounds": [
+                                      210.0,
+                                      507.1,
+                                      750.0,
+                                      28.0
+                                    ],
+                                    "children": [
+                                      {
+                                        "actions": [
+                                          "click",
+                                          "focus",
+                                          "set-value",
+                                          "replace-selected-text",
+                                          "set-text-selection",
+                                          "scroll-into-view"
+                                        ],
+                                        "bounds": [
+                                          218.0,
+                                          513.1,
+                                          742.0,
+                                          16.0
+                                        ],
+                                        "description": "text",
+                                        "key": "input",
+                                        "name": "description",
+                                        "placeholder": "empty",
+                                        "role": "text-input",
+                                        "value": ""
+                                      }
+                                    ],
+                                    "key": "value",
+                                    "role": "group"
+                                  }
+                                ],
+                                "key": "field-description",
+                                "role": "group"
+                              },
+                              {
+                                "actions": [
+                                  "scroll-into-view"
+                                ],
+                                "bounds": [
+                                  30.0,
+                                  543.3,
+                                  938.0,
+                                  28.3
+                                ],
+                                "children": [
+                                  {
+                                    "actions": [
+                                      "scroll-into-view"
+                                    ],
+                                    "bounds": [
+                                      30.0,
+                                      543.3,
+                                      170.0,
+                                      16.3
+                                    ],
+                                    "name": "created",
+                                    "role": "label"
+                                  },
+                                  {
+                                    "actions": [
+                                      "scroll-into-view"
+                                    ],
+                                    "bounds": [
+                                      30.0,
+                                      559.5,
+                                      170.0,
+                                      12.0
+                                    ],
+                                    "name": "read-only",
+                                    "role": "label"
+                                  },
+                                  {
+                                    "actions": [
+                                      "scroll-into-view"
+                                    ],
+                                    "bounds": [
+                                      210.0,
+                                      543.4,
+                                      750.0,
+                                      28.0
+                                    ],
+                                    "children": [
+                                      {
+                                        "actions": [
+                                          "click",
+                                          "focus",
+                                          "set-text-selection",
+                                          "scroll-into-view"
+                                        ],
+                                        "bounds": [
+                                          218.0,
+                                          549.4,
+                                          742.0,
+                                          16.0
+                                        ],
+                                        "description": "read-only",
+                                        "key": "input",
+                                        "name": "created",
+                                        "placeholder": "empty",
+                                        "role": "text-input",
+                                        "states": [
+                                          "read-only"
+                                        ],
+                                        "value": ""
+                                      }
+                                    ],
+                                    "key": "value",
+                                    "role": "group"
+                                  }
+                                ],
+                                "key": "field-created",
+                                "role": "group"
+                              },
+                              {
+                                "actions": [
+                                  "scroll-into-view"
+                                ],
+                                "bounds": [
+                                  30.0,
+                                  579.5,
+                                  938.0,
+                                  28.3
+                                ],
+                                "children": [
+                                  {
+                                    "actions": [
+                                      "scroll-into-view"
+                                    ],
+                                    "bounds": [
+                                      30.0,
+                                      579.5,
+                                      170.0,
+                                      16.3
+                                    ],
+                                    "name": "creator",
+                                    "role": "label"
+                                  },
+                                  {
+                                    "actions": [
+                                      "scroll-into-view"
+                                    ],
+                                    "bounds": [
+                                      30.0,
+                                      595.8,
+                                      170.0,
+                                      12.0
+                                    ],
+                                    "name": "read-only",
+                                    "role": "label"
+                                  },
+                                  {
+                                    "actions": [
+                                      "scroll-into-view"
+                                    ],
+                                    "bounds": [
+                                      210.0,
+                                      579.6,
+                                      750.0,
+                                      28.0
+                                    ],
+                                    "children": [
+                                      {
+                                        "actions": [
+                                          "click",
+                                          "focus",
+                                          "set-text-selection",
+                                          "scroll-into-view"
+                                        ],
+                                        "bounds": [
+                                          218.0,
+                                          585.6,
+                                          742.0,
+                                          16.0
+                                        ],
+                                        "description": "read-only",
+                                        "key": "input",
+                                        "name": "creator",
+                                        "placeholder": "empty",
+                                        "role": "text-input",
+                                        "states": [
+                                          "read-only"
+                                        ],
+                                        "value": ""
+                                      }
+                                    ],
+                                    "key": "value",
+                                    "role": "group"
+                                  }
+                                ],
+                                "key": "field-creator",
+                                "role": "group"
+                              },
+                              {
+                                "actions": [
+                                  "scroll-into-view"
+                                ],
+                                "bounds": [
+                                  30.0,
+                                  615.8,
+                                  938.0,
+                                  28.3
+                                ],
+                                "children": [
+                                  {
+                                    "actions": [
+                                      "scroll-into-view"
+                                    ],
+                                    "bounds": [
+                                      30.0,
+                                      615.8,
+                                      170.0,
+                                      16.3
+                                    ],
+                                    "name": "lastEditor",
+                                    "role": "label"
+                                  },
+                                  {
+                                    "actions": [
+                                      "scroll-into-view"
+                                    ],
+                                    "bounds": [
+                                      30.0,
+                                      632.0,
+                                      170.0,
+                                      12.0
+                                    ],
+                                    "name": "text",
+                                    "role": "label"
+                                  },
+                                  {
+                                    "actions": [
+                                      "scroll-into-view"
+                                    ],
+                                    "bounds": [
+                                      210.0,
+                                      615.9,
+                                      750.0,
+                                      28.0
+                                    ],
+                                    "children": [
+                                      {
+                                        "actions": [
+                                          "click",
+                                          "focus",
+                                          "set-value",
+                                          "replace-selected-text",
+                                          "set-text-selection",
+                                          "scroll-into-view"
+                                        ],
+                                        "bounds": [
+                                          218.0,
+                                          621.9,
+                                          742.0,
+                                          16.0
+                                        ],
+                                        "description": "text",
+                                        "key": "input",
+                                        "name": "lastEditor",
+                                        "placeholder": "empty",
+                                        "role": "text-input",
+                                        "value": ""
+                                      }
+                                    ],
+                                    "key": "value",
+                                    "role": "group"
+                                  }
+                                ],
+                                "key": "field-lastEditor",
+                                "role": "group"
+                              },
+                              {
+                                "actions": [
+                                  "scroll-into-view"
+                                ],
+                                "bounds": [
+                                  30.0,
+                                  652.0,
+                                  938.0,
+                                  28.3
+                                ],
+                                "children": [
+                                  {
+                                    "actions": [
+                                      "scroll-into-view"
+                                    ],
+                                    "bounds": [
+                                      30.0,
+                                      652.0,
+                                      170.0,
+                                      16.3
+                                    ],
+                                    "name": "modified",
+                                    "role": "label"
+                                  },
+                                  {
+                                    "actions": [
+                                      "scroll-into-view"
+                                    ],
+                                    "bounds": [
+                                      30.0,
+                                      668.3,
+                                      170.0,
+                                      12.0
+                                    ],
+                                    "name": "text",
+                                    "role": "label"
+                                  },
+                                  {
+                                    "actions": [
+                                      "scroll-into-view"
+                                    ],
+                                    "bounds": [
+                                      210.0,
+                                      652.1,
+                                      750.0,
+                                      28.0
+                                    ],
+                                    "children": [
+                                      {
+                                        "actions": [
+                                          "click",
+                                          "focus",
+                                          "set-value",
+                                          "replace-selected-text",
+                                          "set-text-selection",
+                                          "scroll-into-view"
+                                        ],
+                                        "bounds": [
+                                          218.0,
+                                          658.1,
+                                          742.0,
+                                          16.0
+                                        ],
+                                        "description": "text",
+                                        "key": "input",
+                                        "name": "modified",
+                                        "placeholder": "empty",
+                                        "role": "text-input",
+                                        "value": ""
+                                      }
+                                    ],
+                                    "key": "value",
+                                    "role": "group"
+                                  }
+                                ],
+                                "key": "field-modified",
+                                "role": "group"
+                              },
+                              {
+                                "actions": [
+                                  "scroll-into-view"
+                                ],
+                                "bounds": [
+                                  30.0,
+                                  688.3,
+                                  938.0,
+                                  28.3
+                                ],
+                                "children": [
+                                  {
+                                    "actions": [
+                                      "scroll-into-view"
+                                    ],
+                                    "bounds": [
+                                      30.0,
+                                      688.3,
+                                      170.0,
+                                      16.3
+                                    ],
+                                    "name": "directorName",
+                                    "role": "label"
+                                  },
+                                  {
+                                    "actions": [
+                                      "scroll-into-view"
+                                    ],
+                                    "bounds": [
+                                      30.0,
+                                      704.5,
+                                      170.0,
+                                      12.0
+                                    ],
+                                    "name": "value reference, read-only",
+                                    "role": "label"
+                                  },
+                                  {
+                                    "actions": [
+                                      "scroll-into-view"
+                                    ],
+                                    "bounds": [
+                                      210.0,
+                                      688.4,
+                                      750.0,
+                                      28.0
+                                    ],
+                                    "children": [
+                                      {
+                                        "actions": [
+                                          "click",
+                                          "focus",
+                                          "set-text-selection",
+                                          "scroll-into-view"
+                                        ],
+                                        "bounds": [
+                                          218.0,
+                                          694.4,
+                                          742.0,
+                                          16.0
+                                        ],
+                                        "description": "value reference, read-only",
+                                        "key": "input",
+                                        "name": "directorName",
+                                        "placeholder": "empty",
+                                        "role": "text-input",
+                                        "selection": [
+                                          1,
+                                          12,
+                                          1,
+                                          12
+                                        ],
+                                        "states": [
+                                          "read-only"
+                                        ],
+                                        "value": "Director One"
+                                      }
+                                    ],
+                                    "key": "value",
+                                    "role": "group"
+                                  }
+                                ],
+                                "key": "field-directorName",
+                                "role": "group"
+                              }
+                            ],
+                            "key": "body",
+                            "role": "group"
+                          }
+                        ],
+                        "name": "Properties",
+                        "role": "group"
+                      },
+                      {
+                        "actions": [
+                          "scroll-into-view"
+                        ],
+                        "bounds": [
+                          20.0,
+                          740.5,
+                          960.0,
+                          24.0
+                        ],
+                        "children": [
+                          {
+                            "actions": [
+                              "click",
+                              "focus",
+                              "scroll-into-view"
+                            ],
+                            "bounds": [
+                              20.0,
+                              740.5,
+                              54.4,
+                              24.0
+                            ],
+                            "description": "One request to update this movie",
+                            "name": "Save",
+                            "role": "button"
+                          },
+                          {
+                            "actions": [
+                              "click",
+                              "focus",
+                              "scroll-into-view"
+                            ],
+                            "bounds": [
+                              82.4,
+                              740.5,
+                              67.2,
+                              24.0
+                            ],
+                            "name": "Cancel",
+                            "role": "button"
+                          }
+                        ],
+                        "key": "form-actions",
+                        "role": "group"
+                      },
+                      {
+                        "actions": [
+                          "scroll-into-view"
+                        ],
+                        "bounds": [
+                          20.0,
+                          778.5,
+                          960.0,
+                          12.0
+                        ],
+                        "name": "Return in a field saves. Relationships change on the entity's page, one request each.",
+                        "role": "label"
+                      }
+                    ],
+                    "key": "form",
+                    "role": "group"
+                  }
+                ],
+                "key": "main",
+                "role": "scroll-view",
+                "scroll": [
+                  0.0,
+                  0.0,
+                  54.5
+                ],
+                "states": [
+                  "clips"
+                ]
+              },
+              {
+                "bounds": [
+                  0.0,
+                  736.0,
+                  1000.0,
+                  24.0
+                ],
+                "children": [
+                  {
+                    "bounds": [
+                      14.0,
+                      742.0,
+                      257.7,
+                      12.0
+                    ],
+                    "name": "Server: in-process Filmology. No request in flight.",
+                    "role": "label",
+                    "states": [
+                      "live-polite"
+                    ]
+                  }
+                ],
+                "key": "status",
+                "role": "group"
+              }
+            ],
+            "key": "shell",
+            "role": "group"
+          }
+        ],
+        "key": "kit-root",
+        "role": "group"
+      },
+      {
+        "bounds": [
+          0.0,
+          0.0,
+          1.0,
+          1.0
+        ],
+        "role": "status",
+        "states": [
+          "live-polite"
+        ]
+      }
+    ],
+    "name": "Filmology",
+    "role": "window"
+  },
+  "anim_t": 0.0,
+  "animating": false,
+  "dark_system": true,
+  "elements": [
+    {
+      "backdropBlur": 0.0,
+      "blur": 0.0,
+      "fill": "#00000000",
+      "focusVisible": false,
+      "focusable": false,
+      "focused": false,
+      "inert": false,
+      "key": "kit-root",
+      "layerOpacity": 1.0,
+      "loopPhase": null,
+      "opacity": 1.0,
+      "path": "kit-root",
+      "radius": 0.0,
+      "rect": [
+        0.0,
+        0.0,
+        1000.0,
+        760.0
+      ],
+      "role": "group",
+      "scale": 1.0
+    },
+    {
+      "backdropBlur": 0.0,
+      "blur": 0.0,
+      "fill": "#111827ff",
+      "focusVisible": false,
+      "focusable": false,
+      "focused": false,
+      "inert": false,
+      "key": "shell",
+      "layerOpacity": 1.0,
+      "loopPhase": null,
+      "opacity": 1.0,
+      "path": "kit-root/shell",
+      "radius": 0.0,
+      "rect": [
+        0.0,
+        0.0,
+        1000.0,
+        760.0
+      ],
+      "role": "group",
+      "scale": 1.0
+    },
+    {
+      "backdropBlur": 0.0,
+      "blur": 0.0,
+      "fill": "#1a2131ff",
+      "focusVisible": false,
+      "focusable": false,
+      "focused": false,
+      "inert": false,
+      "key": "nav",
+      "layerOpacity": 1.0,
+      "loopPhase": null,
+      "opacity": 1.0,
+      "path": "kit-root/shell/nav",
+      "radius": 0.0,
+      "rect": [
+        0.0,
+        0.0,
+        1000.0,
+        44.0
+      ],
+      "role": "group",
+      "scale": 1.0
+    },
+    {
+      "backdropBlur": 0.0,
+      "blur": 0.0,
+      "fill": "#00000000",
+      "focusVisible": false,
+      "focusable": true,
+      "focused": false,
+      "inert": false,
+      "label": "Back",
+      "layerOpacity": 1.0,
+      "loopPhase": null,
+      "opacity": 1.0,
+      "path": "kit-root/shell/nav/#0",
+      "radius": 6.0,
+      "rect": [
+        10.0,
+        10.0,
+        54.7,
+        24.0
+      ],
+      "role": "button",
+      "scale": 1.0,
+      "shadows": [
+        {
+          "blur": 0.0,
+          "color": "#f3f4f614",
+          "inset": true,
+          "spread": 1.0,
+          "x": 0.0,
+          "y": 0.0
+        }
+      ]
+    },
+    {
+      "backdropBlur": 0.0,
+      "blur": 0.0,
+      "color": "#f3f4f6ff",
+      "fill": "#00000000",
+      "focusVisible": false,
+      "focusable": false,
+      "focused": false,
+      "inert": false,
+      "key": "label",
+      "layerOpacity": 1.0,
+      "loopPhase": null,
+      "opacity": 1.0,
+      "path": "kit-root/shell/nav/#0/label",
+      "radius": 0.0,
+      "rect": [
+        22.0,
+        12.0,
+        30.7,
+        20.0
+      ],
+      "role": "text",
+      "scale": 1.0,
+      "text": "Back",
+      "textStyle": {
+        "family": "Inter",
+        "italic": false,
+        "lineHeight": 20.0,
+        "size": 13.0,
+        "tracking": 0.0,
+        "weight": 500.0
+      }
+    },
+    {
+      "backdropBlur": 0.0,
+      "blur": 0.0,
+      "color": "#f3f4f6ff",
+      "fill": "#00000000",
+      "focusVisible": false,
+      "focusable": false,
+      "focused": false,
+      "inert": false,
+      "layerOpacity": 1.0,
+      "loopPhase": null,
+      "opacity": 1.0,
+      "path": "kit-root/shell/nav/#1",
+      "radius": 0.0,
+      "rect": [
+        70.7,
+        11.5,
+        84.91,
+        21.0
+      ],
+      "role": "text",
+      "scale": 1.0,
+      "text": "Filmology",
+      "textStyle": {
+        "family": "Inter",
+        "italic": false,
+        "lineHeight": 21.0,
+        "size": 14.0,
+        "tracking": 0.0,
+        "weight": 500.0
+      }
+    },
+    {
+      "backdropBlur": 0.0,
+      "blur": 0.0,
+      "fill": "#00000000",
+      "focusVisible": false,
+      "focusable": true,
+      "focused": false,
+      "inert": false,
+      "label": "Movies",
+      "layerOpacity": 1.0,
+      "loopPhase": null,
+      "opacity": 1.0,
+      "path": "kit-root/shell/nav/#2",
+      "radius": 6.0,
+      "rect": [
+        161.61,
+        10.0,
+        68.86,
+        24.0
+      ],
+      "role": "button",
+      "scale": 1.0
+    },
+    {
+      "backdropBlur": 0.0,
+      "blur": 0.0,
+      "color": "#f3f4f6ff",
+      "fill": "#00000000",
+      "focusVisible": false,
+      "focusable": false,
+      "focused": false,
+      "inert": false,
+      "key": "label",
+      "layerOpacity": 1.0,
+      "loopPhase": null,
+      "opacity": 1.0,
+      "path": "kit-root/shell/nav/#2/label",
+      "radius": 0.0,
+      "rect": [
+        173.61,
+        12.0,
+        44.86,
+        20.0
+      ],
+      "role": "text",
+      "scale": 1.0,
+      "text": "Movies",
+      "textStyle": {
+        "family": "Inter",
+        "italic": false,
+        "lineHeight": 20.0,
+        "size": 13.0,
+        "tracking": 0.0,
+        "weight": 500.0
+      }
+    },
+    {
+      "backdropBlur": 0.0,
+      "blur": 0.0,
+      "fill": "#00000000",
+      "focusVisible": false,
+      "focusable": true,
+      "focused": false,
+      "inert": false,
+      "label": "Dates",
+      "layerOpacity": 1.0,
+      "loopPhase": null,
+      "opacity": 1.0,
+      "path": "kit-root/shell/nav/#3",
+      "radius": 6.0,
+      "rect": [
+        236.47,
+        10.0,
+        59.7,
+        24.0
+      ],
+      "role": "button",
+      "scale": 1.0
+    },
+    {
+      "backdropBlur": 0.0,
+      "blur": 0.0,
+      "color": "#f3f4f6ff",
+      "fill": "#00000000",
+      "focusVisible": false,
+      "focusable": false,
+      "focused": false,
+      "inert": false,
+      "key": "label",
+      "layerOpacity": 1.0,
+      "loopPhase": null,
+      "opacity": 1.0,
+      "path": "kit-root/shell/nav/#3/label",
+      "radius": 0.0,
+      "rect": [
+        248.47,
+        12.0,
+        35.7,
+        20.0
+      ],
+      "role": "text",
+      "scale": 1.0,
+      "text": "Dates",
+      "textStyle": {
+        "family": "Inter",
+        "italic": false,
+        "lineHeight": 20.0,
+        "size": 13.0,
+        "tracking": 0.0,
+        "weight": 500.0
+      }
+    },
+    {
+      "backdropBlur": 0.0,
+      "blur": 0.0,
+      "fill": "#00000000",
+      "focusVisible": false,
+      "focusable": true,
+      "focused": false,
+      "inert": false,
+      "label": "Directors",
+      "layerOpacity": 1.0,
+      "loopPhase": null,
+      "opacity": 1.0,
+      "path": "kit-root/shell/nav/#4",
+      "radius": 6.0,
+      "rect": [
+        302.17,
+        10.0,
+        80.76,
+        24.0
+      ],
+      "role": "button",
+      "scale": 1.0
+    },
+    {
+      "backdropBlur": 0.0,
+      "blur": 0.0,
+      "color": "#f3f4f6ff",
+      "fill": "#00000000",
+      "focusVisible": false,
+      "focusable": false,
+      "focused": false,
+      "inert": false,
+      "key": "label",
+      "layerOpacity": 1.0,
+      "loopPhase": null,
+      "opacity": 1.0,
+      "path": "kit-root/shell/nav/#4/label",
+      "radius": 0.0,
+      "rect": [
+        314.17,
+        12.0,
+        56.76,
+        20.0
+      ],
+      "role": "text",
+      "scale": 1.0,
+      "text": "Directors",
+      "textStyle": {
+        "family": "Inter",
+        "italic": false,
+        "lineHeight": 20.0,
+        "size": 13.0,
+        "tracking": 0.0,
+        "weight": 500.0
+      }
+    },
+    {
+      "backdropBlur": 0.0,
+      "blur": 0.0,
+      "fill": "#00000000",
+      "focusVisible": false,
+      "focusable": true,
+      "focused": false,
+      "inert": false,
+      "label": "Actors",
+      "layerOpacity": 1.0,
+      "loopPhase": null,
+      "opacity": 1.0,
+      "path": "kit-root/shell/nav/#5",
+      "radius": 6.0,
+      "rect": [
+        388.93,
+        10.0,
+        64.8,
+        24.0
+      ],
+      "role": "button",
+      "scale": 1.0
+    },
+    {
+      "backdropBlur": 0.0,
+      "blur": 0.0,
+      "color": "#f3f4f6ff",
+      "fill": "#00000000",
+      "focusVisible": false,
+      "focusable": false,
+      "focused": false,
+      "inert": false,
+      "key": "label",
+      "layerOpacity": 1.0,
+      "loopPhase": null,
+      "opacity": 1.0,
+      "path": "kit-root/shell/nav/#5/label",
+      "radius": 0.0,
+      "rect": [
+        400.93,
+        12.0,
+        40.8,
+        20.0
+      ],
+      "role": "text",
+      "scale": 1.0,
+      "text": "Actors",
+      "textStyle": {
+        "family": "Inter",
+        "italic": false,
+        "lineHeight": 20.0,
+        "size": 13.0,
+        "tracking": 0.0,
+        "weight": 500.0
+      }
+    },
+    {
+      "backdropBlur": 0.0,
+      "blur": 0.0,
+      "fill": "#00000000",
+      "focusVisible": false,
+      "focusable": false,
+      "focused": false,
+      "inert": false,
+      "key": "main",
+      "layerOpacity": 1.0,
+      "loopPhase": null,
+      "opacity": 1.0,
+      "path": "kit-root/shell/main",
+      "radius": 0.0,
+      "rect": [
+        0.0,
+        44.0,
+        1000.0,
+        692.0
+      ],
+      "role": "group",
+      "scale": 1.0
+    },
+    {
+      "backdropBlur": 0.0,
+      "blur": 0.0,
+      "fill": "#00000000",
+      "focusVisible": false,
+      "focusable": false,
+      "focused": false,
+      "inert": false,
+      "key": "form",
+      "layerOpacity": 1.0,
+      "loopPhase": null,
+      "opacity": 1.0,
+      "path": "kit-root/shell/main/form",
+      "radius": 0.0,
+      "rect": [
+        20.0,
+        64.0,
+        960.0,
+        726.5
+      ],
+      "role": "group",
+      "scale": 1.0
+    },
+    {
+      "backdropBlur": 0.0,
+      "blur": 0.0,
+      "color": "#f3f4f6ff",
+      "fill": "#00000000",
+      "focusVisible": false,
+      "focusable": false,
+      "focused": false,
+      "inert": false,
+      "layerOpacity": 1.0,
+      "loopPhase": null,
+      "opacity": 1.0,
+      "path": "kit-root/shell/main/form/#0",
+      "radius": 0.0,
+      "rect": [
+        20.0,
+        64.0,
+        960.0,
+        25.0
+      ],
+      "role": "heading",
+      "scale": 1.0,
+      "text": "Edit The Longest Film Name",
+      "textStyle": {
+        "family": "Inter",
+        "italic": false,
+        "lineHeight": 25.0,
+        "size": 20.0,
+        "tracking": 0.0,
+        "weight": 600.0
+      }
+    },
+    {
+      "backdropBlur": 0.0,
+      "blur": 0.0,
+      "borderColor": "#dfa11aff",
+      "fill": "#212939ff",
+      "focusVisible": false,
+      "focusable": false,
+      "focused": false,
+      "inert": false,
+      "key": "validation-summary",
+      "layerOpacity": 1.0,
+      "loopPhase": null,
+      "opacity": 1.0,
+      "path": "kit-root/shell/main/form/validation-summary",
+      "radius": 8.0,
+      "rect": [
+        20.0,
+        103.0,
+        960.0,
+        85.25
+      ],
+      "role": "group",
+      "scale": 1.0
+    },
+    {
+      "backdropBlur": 0.0,
+      "blur": 0.0,
+      "color": "#dfa11aff",
+      "fill": "#00000000",
+      "focusVisible": false,
+      "focusable": false,
+      "focused": false,
+      "inert": false,
+      "layerOpacity": 1.0,
+      "loopPhase": null,
+      "opacity": 1.0,
+      "path": "kit-root/shell/main/form/validation-summary/#0",
+      "radius": 0.0,
+      "rect": [
+        34.0,
+        117.0,
+        932.0,
+        21.0
+      ],
+      "role": "text",
+      "scale": 1.0,
+      "text": "Invalid input: restriction · alias",
+      "textStyle": {
+        "family": "Inter",
+        "italic": false,
+        "lineHeight": 21.0,
+        "size": 14.0,
+        "tracking": 0.0,
+        "weight": 500.0
+      }
+    },
+    {
+      "backdropBlur": 0.0,
+      "blur": 0.0,
+      "color": "#f3f4f6ff",
+      "fill": "#00000000",
+      "focusVisible": false,
+      "focusable": false,
+      "focused": false,
+      "inert": false,
+      "layerOpacity": 1.0,
+      "loopPhase": null,
+      "opacity": 1.0,
+      "path": "kit-root/shell/main/form/validation-summary/#1",
+      "radius": 0.0,
+      "rect": [
+        34.0,
+        142.0,
+        932.0,
+        16.25
+      ],
+      "role": "text",
+      "scale": 1.0,
+      "text": "`alias` breaks MaxChars(20)",
+      "textStyle": {
+        "family": "Inter",
+        "italic": false,
+        "lineHeight": 16.25,
+        "size": 13.0,
+        "tracking": 0.0,
+        "weight": 400.0
+      }
+    },
+    {
+      "backdropBlur": 0.0,
+      "blur": 0.0,
+      "color": "#a6b0c4ff",
+      "fill": "#00000000",
+      "focusVisible": false,
+      "focusable": false,
+      "focused": false,
+      "inert": false,
+      "layerOpacity": 1.0,
+      "loopPhase": null,
+      "opacity": 1.0,
+      "path": "kit-root/shell/main/form/validation-summary/#2",
+      "radius": 0.0,
+      "rect": [
+        34.0,
+        162.25,
+        932.0,
+        12.0
+      ],
+      "role": "text",
+      "scale": 1.0,
+      "text": "Refused by the server; nothing was changed.",
+      "textStyle": {
+        "family": "Inter",
+        "italic": false,
+        "lineHeight": 12.0,
+        "size": 11.0,
+        "tracking": 0.0,
+        "weight": 400.0
+      }
+    },
+    {
+      "backdropBlur": 0.0,
+      "blur": 0.0,
+      "fill": "#00000000",
+      "focusVisible": false,
+      "focusable": false,
+      "focused": false,
+      "inert": false,
+      "label": "Properties",
+      "layerOpacity": 1.0,
+      "loopPhase": null,
+      "opacity": 1.0,
+      "path": "kit-root/shell/main/form/#2",
+      "radius": 6.0,
+      "rect": [
+        20.0,
+        202.25,
+        960.0,
+        524.25
+      ],
+      "role": "group",
+      "scale": 1.0
+    },
+    {
+      "backdropBlur": 0.0,
+      "blur": 0.0,
+      "fill": "#f3f4f6ff",
+      "focusVisible": false,
+      "focusable": false,
+      "focused": false,
+      "inert": false,
+      "key": "rule",
+      "layerOpacity": 1.0,
+      "loopPhase": null,
+      "opacity": 1.0,
+      "path": "kit-root/shell/main/form/#2/rule",
+      "radius": 2.0,
+      "rect": [
+        20.0,
+        210.25,
+        2.0,
+        508.25
+      ],
+      "role": "group",
+      "scale": 1.0
+    },
+    {
+      "backdropBlur": 0.0,
+      "blur": 0.0,
+      "fill": "#00000000",
+      "focusVisible": false,
+      "focusable": false,
+      "focused": false,
+      "inert": false,
+      "key": "body",
+      "layerOpacity": 1.0,
+      "loopPhase": null,
+      "opacity": 1.0,
+      "path": "kit-root/shell/main/form/#2/body",
+      "radius": 0.0,
+      "rect": [
+        22.0,
+        202.25,
+        958.0,
+        524.25
+      ],
+      "role": "group",
+      "scale": 1.0
+    },
+    {
+      "backdropBlur": 0.0,
+      "blur": 0.0,
+      "fill": "#00000000",
+      "focusVisible": false,
+      "focusable": false,
+      "focused": false,
+      "inert": false,
+      "key": "title",
+      "layerOpacity": 1.0,
+      "loopPhase": null,
+      "opacity": 1.0,
+      "path": "kit-root/shell/main/form/#2/body/title",
+      "radius": 0.0,
+      "rect": [
+        30.0,
+        212.25,
+        938.0,
+        21.0
+      ],
+      "role": "group",
+      "scale": 1.0
+    },
+    {
+      "backdropBlur": 0.0,
+      "blur": 0.0,
+      "fill": "#00000000",
+      "focusVisible": false,
+      "focusable": false,
+      "focused": false,
+      "inert": false,
+      "layerOpacity": 1.0,
+      "loopPhase": null,
+      "opacity": 1.0,
+      "path": "kit-root/shell/main/form/#2/body/title/#0",
+      "radius": 0.0,
+      "rect": [
+        30.0,
+        214.75,
+        16.0,
+        16.0
+      ],
+      "role": "group",
+      "scale": 1.0
+    },
+    {
+      "backdropBlur": 0.0,
+      "blur": 0.0,
+      "color": "#7c869aff",
+      "fill": "#00000000",
+      "focusVisible": false,
+      "focusable": false,
+      "focused": false,
+      "inert": false,
+      "layerOpacity": 1.0,
+      "loopPhase": null,
+      "opacity": 1.0,
+      "path": "kit-root/shell/main/form/#2/body/title/#0/#0",
+      "radius": 0.0,
+      "rect": [
+        31.0,
+        215.75,
+        14.0,
+        14.0
+      ],
+      "role": "icon",
+      "scale": 1.0
+    },
+    {
+      "backdropBlur": 0.0,
+      "blur": 0.0,
+      "color": "#f3f4f6ff",
+      "fill": "#00000000",
+      "focusVisible": false,
+      "focusable": false,
+      "focused": false,
+      "inert": false,
+      "layerOpacity": 1.0,
+      "loopPhase": null,
+      "opacity": 1.0,
+      "path": "kit-root/shell/main/form/#2/body/title/#1",
+      "radius": 0.0,
+      "rect": [
+        54.0,
+        212.25,
+        69.18,
+        21.0
+      ],
+      "role": "text",
+      "scale": 1.0,
+      "text": "Properties",
+      "textStyle": {
+        "family": "Inter",
+        "italic": false,
+        "lineHeight": 21.0,
+        "size": 14.0,
+        "tracking": 0.0,
+        "weight": 500.0
+      }
+    },
+    {
+      "backdropBlur": 0.0,
+      "blur": 0.0,
+      "fill": "#00000000",
+      "focusVisible": false,
+      "focusable": false,
+      "focused": false,
+      "inert": false,
+      "layerOpacity": 1.0,
+      "loopPhase": null,
+      "opacity": 1.0,
+      "path": "kit-root/shell/main/form/#2/body/#1",
+      "radius": 0.0,
+      "rect": [
+        30.0,
+        241.25,
+        938.0,
+        475.25
+      ],
+      "role": "group",
+      "scale": 1.0
+    },
+    {
+      "backdropBlur": 0.0,
+      "blur": 0.0,
+      "fill": "#00000000",
+      "focusVisible": false,
+      "focusable": false,
+      "focused": false,
+      "inert": false,
+      "key": "field-alias",
+      "layerOpacity": 1.0,
+      "loopPhase": null,
+      "opacity": 1.0,
+      "path": "kit-root/shell/main/form/#2/body/#1/field-alias",
+      "radius": 0.0,
+      "rect": [
+        30.0,
+        241.25,
+        938.0,
+        40.25
+      ],
+      "role": "group",
+      "scale": 1.0
+    },
+    {
+      "backdropBlur": 0.0,
+      "blur": 0.0,
+      "fill": "#00000000",
+      "focusVisible": false,
+      "focusable": false,
+      "focused": false,
+      "inert": false,
+      "layerOpacity": 1.0,
+      "loopPhase": null,
+      "opacity": 1.0,
+      "path": "kit-root/shell/main/form/#2/body/#1/field-alias/#0",
+      "radius": 0.0,
+      "rect": [
+        30.0,
+        241.25,
+        170.0,
+        40.25
+      ],
+      "role": "group",
+      "scale": 1.0
+    },
+    {
+      "backdropBlur": 0.0,
+      "blur": 0.0,
+      "color": "#f3f4f6ff",
+      "fill": "#00000000",
+      "focusVisible": false,
+      "focusable": false,
+      "focused": false,
+      "inert": false,
+      "layerOpacity": 1.0,
+      "loopPhase": null,
+      "opacity": 1.0,
+      "path": "kit-root/shell/main/form/#2/body/#1/field-alias/#0/#0",
+      "radius": 0.0,
+      "rect": [
+        30.0,
+        241.25,
+        170.0,
+        16.25
+      ],
+      "role": "text",
+      "scale": 1.0,
+      "text": "alias",
+      "textStyle": {
+        "family": "Inter",
+        "italic": false,
+        "lineHeight": 16.25,
+        "size": 13.0,
+        "tracking": 0.0,
+        "weight": 400.0
+      }
+    },
+    {
+      "backdropBlur": 0.0,
+      "blur": 0.0,
+      "color": "#a6b0c4ff",
+      "fill": "#00000000",
+      "focusVisible": false,
+      "focusable": false,
+      "focused": false,
+      "inert": false,
+      "layerOpacity": 1.0,
+      "loopPhase": null,
+      "opacity": 1.0,
+      "path": "kit-root/shell/main/form/#2/body/#1/field-alias/#0/#1",
+      "radius": 0.0,
+      "rect": [
+        30.0,
+        257.5,
+        170.0,
+        12.0
+      ],
+      "role": "text",
+      "scale": 1.0,
+      "text": "text, at most 20 characters",
+      "textStyle": {
+        "family": "Inter",
+        "italic": false,
+        "lineHeight": 12.0,
+        "size": 11.0,
+        "tracking": 0.0,
+        "weight": 400.0
+      }
+    },
+    {
+      "backdropBlur": 0.0,
+      "blur": 0.0,
+      "color": "#dfa11aff",
+      "fill": "#00000000",
+      "focusVisible": false,
+      "focusable": false,
+      "focused": false,
+      "inert": false,
+      "layerOpacity": 1.0,
+      "loopPhase": null,
+      "opacity": 1.0,
+      "path": "kit-root/shell/main/form/#2/body/#1/field-alias/#0/#2",
+      "radius": 0.0,
+      "rect": [
+        30.0,
+        269.5,
+        170.0,
+        12.0
+      ],
+      "role": "text",
+      "scale": 1.0,
+      "text": "`alias` breaks MaxChars(20)",
+      "textStyle": {
+        "family": "Inter",
+        "italic": false,
+        "lineHeight": 12.0,
+        "size": 11.0,
+        "tracking": 0.0,
+        "weight": 400.0
+      }
+    },
+    {
+      "backdropBlur": 0.0,
+      "blur": 0.0,
+      "fill": "#00000000",
+      "focusVisible": false,
+      "focusable": false,
+      "focused": false,
+      "inert": false,
+      "layerOpacity": 1.0,
+      "loopPhase": null,
+      "opacity": 1.0,
+      "path": "kit-root/shell/main/form/#2/body/#1/field-alias/#1",
+      "radius": 0.0,
+      "rect": [
+        210.0,
+        247.38,
+        758.0,
+        28.0
+      ],
+      "role": "group",
+      "scale": 1.0
+    },
+    {
+      "backdropBlur": 0.0,
+      "blur": 0.0,
+      "fill": "#111827ff",
+      "focusVisible": false,
+      "focusable": false,
+      "focused": false,
+      "inert": false,
+      "layerOpacity": 1.0,
+      "loopPhase": null,
+      "opacity": 1.0,
+      "path": "kit-root/shell/main/form/#2/body/#1/field-alias/#1/#0",
+      "radius": 6.0,
+      "rect": [
+        210.0,
+        247.38,
+        758.0,
+        28.0
+      ],
+      "role": "textbox",
+      "scale": 1.0
+    },
+    {
+      "backdropBlur": 0.0,
+      "blur": 0.0,
+      "fill": "#00000000",
+      "focusVisible": false,
+      "focusable": false,
+      "focused": false,
+      "inert": false,
+      "key": "value",
+      "layerOpacity": 1.0,
+      "loopPhase": null,
+      "opacity": 1.0,
+      "path": "kit-root/shell/main/form/#2/body/#1/field-alias/#1/#0/value",
+      "radius": 0.0,
+      "rect": [
+        210.0,
+        247.38,
+        750.0,
+        28.0
+      ],
+      "role": "group",
+      "scale": 1.0
+    },
+    {
+      "backdropBlur": 0.0,
+      "blur": 0.0,
+      "fill": "#00000000",
+      "focusVisible": false,
+      "focusable": false,
+      "focused": false,
+      "inert": false,
+      "layerOpacity": 1.0,
+      "loopPhase": null,
+      "opacity": 1.0,
+      "path": "kit-root/shell/main/form/#2/body/#1/field-alias/#1/#0/value/#0",
+      "radius": 0.0,
+      "rect": [
+        210.0,
+        261.38,
+        2.0,
+        0.0
+      ],
+      "role": "group",
+      "scale": 1.0
+    },
+    {
+      "backdropBlur": 0.0,
+      "blur": 0.0,
+      "color": "#f3f4f6ff",
+      "description": "text, at most 20 characters. Refused: `alias` breaks MaxChars(20)",
+      "fill": "#00000000",
+      "focusVisible": false,
+      "focusable": true,
+      "focused": false,
+      "inert": false,
+      "key": "input",
+      "label": "alias",
+      "layerOpacity": 1.0,
+      "loopPhase": null,
+      "opacity": 1.0,
+      "path": "kit-root/shell/main/form/#2/body/#1/field-alias/#1/#0/value/input",
+      "radius": 0.0,
+      "rect": [
+        218.0,
+        253.38,
+        742.0,
+        16.0
+      ],
+      "role": "textbox",
+      "scale": 1.0,
+      "text": "",
+      "textStyle": {
+        "family": "Inter",
+        "italic": false,
+        "lineHeight": 16.0,
+        "size": 13.0,
+        "tracking": 0.0,
+        "weight": 400.0
+      }
+    },
+    {
+      "backdropBlur": 0.0,
+      "blur": 0.0,
+      "fill": "#00000000",
+      "focusVisible": false,
+      "focusable": false,
+      "focused": false,
+      "inert": false,
+      "key": "field-color",
+      "layerOpacity": 1.0,
+      "loopPhase": null,
+      "opacity": 1.0,
+      "path": "kit-root/shell/main/form/#2/body/#1/field-color",
+      "radius": 0.0,
+      "rect": [
+        30.0,
+        289.5,
+        938.0,
+        28.25
+      ],
+      "role": "group",
+      "scale": 1.0
+    },
+    {
+      "backdropBlur": 0.0,
+      "blur": 0.0,
+      "fill": "#00000000",
+      "focusVisible": false,
+      "focusable": false,
+      "focused": false,
+      "inert": false,
+      "layerOpacity": 1.0,
+      "loopPhase": null,
+      "opacity": 1.0,
+      "path": "kit-root/shell/main/form/#2/body/#1/field-color/#0",
+      "radius": 0.0,
+      "rect": [
+        30.0,
+        289.5,
+        170.0,
+        28.25
+      ],
+      "role": "group",
+      "scale": 1.0
+    },
+    {
+      "backdropBlur": 0.0,
+      "blur": 0.0,
+      "color": "#f3f4f6ff",
+      "fill": "#00000000",
+      "focusVisible": false,
+      "focusable": false,
+      "focused": false,
+      "inert": false,
+      "layerOpacity": 1.0,
+      "loopPhase": null,
+      "opacity": 1.0,
+      "path": "kit-root/shell/main/form/#2/body/#1/field-color/#0/#0",
+      "radius": 0.0,
+      "rect": [
+        30.0,
+        289.5,
+        170.0,
+        16.25
+      ],
+      "role": "text",
+      "scale": 1.0,
+      "text": "color",
+      "textStyle": {
+        "family": "Inter",
+        "italic": false,
+        "lineHeight": 16.25,
+        "size": 13.0,
+        "tracking": 0.0,
+        "weight": 400.0
+      }
+    },
+    {
+      "backdropBlur": 0.0,
+      "blur": 0.0,
+      "color": "#a6b0c4ff",
+      "fill": "#00000000",
+      "focusVisible": false,
+      "focusable": false,
+      "focused": false,
+      "inert": false,
+      "layerOpacity": 1.0,
+      "loopPhase": null,
+      "opacity": 1.0,
+      "path": "kit-root/shell/main/form/#2/body/#1/field-color/#0/#1",
+      "radius": 0.0,
+      "rect": [
+        30.0,
+        305.75,
+        170.0,
+        12.0
+      ],
+      "role": "text",
+      "scale": 1.0,
+      "text": "text",
+      "textStyle": {
+        "family": "Inter",
+        "italic": false,
+        "lineHeight": 12.0,
+        "size": 11.0,
+        "tracking": 0.0,
+        "weight": 400.0
+      }
+    },
+    {
+      "backdropBlur": 0.0,
+      "blur": 0.0,
+      "fill": "#00000000",
+      "focusVisible": false,
+      "focusable": false,
+      "focused": false,
+      "inert": false,
+      "layerOpacity": 1.0,
+      "loopPhase": null,
+      "opacity": 1.0,
+      "path": "kit-root/shell/main/form/#2/body/#1/field-color/#1",
+      "radius": 0.0,
+      "rect": [
+        210.0,
+        289.63,
+        758.0,
+        28.0
+      ],
+      "role": "group",
+      "scale": 1.0
+    },
+    {
+      "backdropBlur": 0.0,
+      "blur": 0.0,
+      "fill": "#111827ff",
+      "focusVisible": false,
+      "focusable": false,
+      "focused": false,
+      "inert": false,
+      "layerOpacity": 1.0,
+      "loopPhase": null,
+      "opacity": 1.0,
+      "path": "kit-root/shell/main/form/#2/body/#1/field-color/#1/#0",
+      "radius": 6.0,
+      "rect": [
+        210.0,
+        289.63,
+        758.0,
+        28.0
+      ],
+      "role": "textbox",
+      "scale": 1.0,
+      "shadows": [
+        {
+          "blur": 0.0,
+          "color": "#f3f4f61c",
+          "inset": false,
+          "spread": 0.5,
+          "x": 0.0,
+          "y": 0.0
+        },
+        {
+          "blur": 1.5,
+          "color": "#0000004d",
+          "inset": false,
+          "spread": 0.0,
+          "x": 0.0,
+          "y": 1.0
+        }
+      ]
+    },
+    {
+      "backdropBlur": 0.0,
+      "blur": 0.0,
+      "fill": "#00000000",
+      "focusVisible": false,
+      "focusable": false,
+      "focused": false,
+      "inert": false,
+      "key": "value",
+      "layerOpacity": 1.0,
+      "loopPhase": null,
+      "opacity": 1.0,
+      "path": "kit-root/shell/main/form/#2/body/#1/field-color/#1/#0/value",
+      "radius": 0.0,
+      "rect": [
+        210.0,
+        289.63,
+        750.0,
+        28.0
+      ],
+      "role": "group",
+      "scale": 1.0
+    },
+    {
+      "backdropBlur": 0.0,
+      "blur": 0.0,
+      "fill": "#00000000",
+      "focusVisible": false,
+      "focusable": false,
+      "focused": false,
+      "inert": false,
+      "layerOpacity": 1.0,
+      "loopPhase": null,
+      "opacity": 1.0,
+      "path": "kit-root/shell/main/form/#2/body/#1/field-color/#1/#0/value/#0",
+      "radius": 0.0,
+      "rect": [
+        210.0,
+        303.63,
+        2.0,
+        0.0
+      ],
+      "role": "group",
+      "scale": 1.0
+    },
+    {
+      "backdropBlur": 0.0,
+      "blur": 0.0,
+      "color": "#f3f4f6ff",
+      "description": "text",
+      "fill": "#00000000",
+      "focusVisible": false,
+      "focusable": true,
+      "focused": false,
+      "inert": false,
+      "key": "input",
+      "label": "color",
+      "layerOpacity": 1.0,
+      "loopPhase": null,
+      "opacity": 1.0,
+      "path": "kit-root/shell/main/form/#2/body/#1/field-color/#1/#0/value/input",
+      "radius": 0.0,
+      "rect": [
+        218.0,
+        295.63,
+        742.0,
+        16.0
+      ],
+      "role": "textbox",
+      "scale": 1.0,
+      "text": "",
+      "textStyle": {
+        "family": "Inter",
+        "italic": false,
+        "lineHeight": 16.0,
+        "size": 13.0,
+        "tracking": 0.0,
+        "weight": 400.0
+      }
+    },
+    {
+      "backdropBlur": 0.0,
+      "blur": 0.0,
+      "fill": "#00000000",
+      "focusVisible": false,
+      "focusable": false,
+      "focused": false,
+      "inert": false,
+      "key": "field-country",
+      "layerOpacity": 1.0,
+      "loopPhase": null,
+      "opacity": 1.0,
+      "path": "kit-root/shell/main/form/#2/body/#1/field-country",
+      "radius": 0.0,
+      "rect": [
+        30.0,
+        325.75,
+        938.0,
+        28.25
+      ],
+      "role": "group",
+      "scale": 1.0
+    },
+    {
+      "backdropBlur": 0.0,
+      "blur": 0.0,
+      "fill": "#00000000",
+      "focusVisible": false,
+      "focusable": false,
+      "focused": false,
+      "inert": false,
+      "layerOpacity": 1.0,
+      "loopPhase": null,
+      "opacity": 1.0,
+      "path": "kit-root/shell/main/form/#2/body/#1/field-country/#0",
+      "radius": 0.0,
+      "rect": [
+        30.0,
+        325.75,
+        170.0,
+        28.25
+      ],
+      "role": "group",
+      "scale": 1.0
+    },
+    {
+      "backdropBlur": 0.0,
+      "blur": 0.0,
+      "color": "#f3f4f6ff",
+      "fill": "#00000000",
+      "focusVisible": false,
+      "focusable": false,
+      "focused": false,
+      "inert": false,
+      "layerOpacity": 1.0,
+      "loopPhase": null,
+      "opacity": 1.0,
+      "path": "kit-root/shell/main/form/#2/body/#1/field-country/#0/#0",
+      "radius": 0.0,
+      "rect": [
+        30.0,
+        325.75,
+        170.0,
+        16.25
+      ],
+      "role": "text",
+      "scale": 1.0,
+      "text": "country",
+      "textStyle": {
+        "family": "Inter",
+        "italic": false,
+        "lineHeight": 16.25,
+        "size": 13.0,
+        "tracking": 0.0,
+        "weight": 400.0
+      }
+    },
+    {
+      "backdropBlur": 0.0,
+      "blur": 0.0,
+      "color": "#a6b0c4ff",
+      "fill": "#00000000",
+      "focusVisible": false,
+      "focusable": false,
+      "focused": false,
+      "inert": false,
+      "layerOpacity": 1.0,
+      "loopPhase": null,
+      "opacity": 1.0,
+      "path": "kit-root/shell/main/form/#2/body/#1/field-country/#0/#1",
+      "radius": 0.0,
+      "rect": [
+        30.0,
+        342.0,
+        170.0,
+        12.0
+      ],
+      "role": "text",
+      "scale": 1.0,
+      "text": "text",
+      "textStyle": {
+        "family": "Inter",
+        "italic": false,
+        "lineHeight": 12.0,
+        "size": 11.0,
+        "tracking": 0.0,
+        "weight": 400.0
+      }
+    },
+    {
+      "backdropBlur": 0.0,
+      "blur": 0.0,
+      "fill": "#00000000",
+      "focusVisible": false,
+      "focusable": false,
+      "focused": false,
+      "inert": false,
+      "layerOpacity": 1.0,
+      "loopPhase": null,
+      "opacity": 1.0,
+      "path": "kit-root/shell/main/form/#2/body/#1/field-country/#1",
+      "radius": 0.0,
+      "rect": [
+        210.0,
+        325.88,
+        758.0,
+        28.0
+      ],
+      "role": "group",
+      "scale": 1.0
+    },
+    {
+      "backdropBlur": 0.0,
+      "blur": 0.0,
+      "fill": "#111827ff",
+      "focusVisible": false,
+      "focusable": false,
+      "focused": false,
+      "inert": false,
+      "layerOpacity": 1.0,
+      "loopPhase": null,
+      "opacity": 1.0,
+      "path": "kit-root/shell/main/form/#2/body/#1/field-country/#1/#0",
+      "radius": 6.0,
+      "rect": [
+        210.0,
+        325.88,
+        758.0,
+        28.0
+      ],
+      "role": "textbox",
+      "scale": 1.0,
+      "shadows": [
+        {
+          "blur": 0.0,
+          "color": "#f3f4f61c",
+          "inset": false,
+          "spread": 0.5,
+          "x": 0.0,
+          "y": 0.0
+        },
+        {
+          "blur": 1.5,
+          "color": "#0000004d",
+          "inset": false,
+          "spread": 0.0,
+          "x": 0.0,
+          "y": 1.0
+        }
+      ]
+    },
+    {
+      "backdropBlur": 0.0,
+      "blur": 0.0,
+      "fill": "#00000000",
+      "focusVisible": false,
+      "focusable": false,
+      "focused": false,
+      "inert": false,
+      "key": "value",
+      "layerOpacity": 1.0,
+      "loopPhase": null,
+      "opacity": 1.0,
+      "path": "kit-root/shell/main/form/#2/body/#1/field-country/#1/#0/value",
+      "radius": 0.0,
+      "rect": [
+        210.0,
+        325.88,
+        750.0,
+        28.0
+      ],
+      "role": "group",
+      "scale": 1.0
+    },
+    {
+      "backdropBlur": 0.0,
+      "blur": 0.0,
+      "fill": "#00000000",
+      "focusVisible": false,
+      "focusable": false,
+      "focused": false,
+      "inert": false,
+      "layerOpacity": 1.0,
+      "loopPhase": null,
+      "opacity": 1.0,
+      "path": "kit-root/shell/main/form/#2/body/#1/field-country/#1/#0/value/#0",
+      "radius": 0.0,
+      "rect": [
+        210.0,
+        339.88,
+        2.0,
+        0.0
+      ],
+      "role": "group",
+      "scale": 1.0
+    },
+    {
+      "backdropBlur": 0.0,
+      "blur": 0.0,
+      "color": "#f3f4f6ff",
+      "description": "text",
+      "fill": "#00000000",
+      "focusVisible": false,
+      "focusable": true,
+      "focused": false,
+      "inert": false,
+      "key": "input",
+      "label": "country",
+      "layerOpacity": 1.0,
+      "loopPhase": null,
+      "opacity": 1.0,
+      "path": "kit-root/shell/main/form/#2/body/#1/field-country/#1/#0/value/input",
+      "radius": 0.0,
+      "rect": [
+        218.0,
+        331.88,
+        742.0,
+        16.0
+      ],
+      "role": "textbox",
+      "scale": 1.0,
+      "text": "",
+      "textStyle": {
+        "family": "Inter",
+        "italic": false,
+        "lineHeight": 16.0,
+        "size": 13.0,
+        "tracking": 0.0,
+        "weight": 400.0
+      }
+    },
+    {
+      "backdropBlur": 0.0,
+      "blur": 0.0,
+      "fill": "#00000000",
+      "focusVisible": false,
+      "focusable": false,
+      "focused": false,
+      "inert": false,
+      "key": "field-URL",
+      "layerOpacity": 1.0,
+      "loopPhase": null,
+      "opacity": 1.0,
+      "path": "kit-root/shell/main/form/#2/body/#1/field-URL",
+      "radius": 0.0,
+      "rect": [
+        30.0,
+        362.0,
+        938.0,
+        28.25
+      ],
+      "role": "group",
+      "scale": 1.0
+    },
+    {
+      "backdropBlur": 0.0,
+      "blur": 0.0,
+      "fill": "#00000000",
+      "focusVisible": false,
+      "focusable": false,
+      "focused": false,
+      "inert": false,
+      "layerOpacity": 1.0,
+      "loopPhase": null,
+      "opacity": 1.0,
+      "path": "kit-root/shell/main/form/#2/body/#1/field-URL/#0",
+      "radius": 0.0,
+      "rect": [
+        30.0,
+        362.0,
+        170.0,
+        28.25
+      ],
+      "role": "group",
+      "scale": 1.0
+    },
+    {
+      "backdropBlur": 0.0,
+      "blur": 0.0,
+      "color": "#f3f4f6ff",
+      "fill": "#00000000",
+      "focusVisible": false,
+      "focusable": false,
+      "focused": false,
+      "inert": false,
+      "layerOpacity": 1.0,
+      "loopPhase": null,
+      "opacity": 1.0,
+      "path": "kit-root/shell/main/form/#2/body/#1/field-URL/#0/#0",
+      "radius": 0.0,
+      "rect": [
+        30.0,
+        362.0,
+        170.0,
+        16.25
+      ],
+      "role": "text",
+      "scale": 1.0,
+      "text": "URL",
+      "textStyle": {
+        "family": "Inter",
+        "italic": false,
+        "lineHeight": 16.25,
+        "size": 13.0,
+        "tracking": 0.0,
+        "weight": 400.0
+      }
+    },
+    {
+      "backdropBlur": 0.0,
+      "blur": 0.0,
+      "color": "#a6b0c4ff",
+      "fill": "#00000000",
+      "focusVisible": false,
+      "focusable": false,
+      "focused": false,
+      "inert": false,
+      "layerOpacity": 1.0,
+      "loopPhase": null,
+      "opacity": 1.0,
+      "path": "kit-root/shell/main/form/#2/body/#1/field-URL/#0/#1",
+      "radius": 0.0,
+      "rect": [
+        30.0,
+        378.25,
+        170.0,
+        12.0
+      ],
+      "role": "text",
+      "scale": 1.0,
+      "text": "text",
+      "textStyle": {
+        "family": "Inter",
+        "italic": false,
+        "lineHeight": 12.0,
+        "size": 11.0,
+        "tracking": 0.0,
+        "weight": 400.0
+      }
+    },
+    {
+      "backdropBlur": 0.0,
+      "blur": 0.0,
+      "fill": "#00000000",
+      "focusVisible": false,
+      "focusable": false,
+      "focused": false,
+      "inert": false,
+      "layerOpacity": 1.0,
+      "loopPhase": null,
+      "opacity": 1.0,
+      "path": "kit-root/shell/main/form/#2/body/#1/field-URL/#1",
+      "radius": 0.0,
+      "rect": [
+        210.0,
+        362.13,
+        758.0,
+        28.0
+      ],
+      "role": "group",
+      "scale": 1.0
+    },
+    {
+      "backdropBlur": 0.0,
+      "blur": 0.0,
+      "fill": "#111827ff",
+      "focusVisible": false,
+      "focusable": false,
+      "focused": false,
+      "inert": false,
+      "layerOpacity": 1.0,
+      "loopPhase": null,
+      "opacity": 1.0,
+      "path": "kit-root/shell/main/form/#2/body/#1/field-URL/#1/#0",
+      "radius": 6.0,
+      "rect": [
+        210.0,
+        362.13,
+        758.0,
+        28.0
+      ],
+      "role": "textbox",
+      "scale": 1.0,
+      "shadows": [
+        {
+          "blur": 0.0,
+          "color": "#f3f4f61c",
+          "inset": false,
+          "spread": 0.5,
+          "x": 0.0,
+          "y": 0.0
+        },
+        {
+          "blur": 1.5,
+          "color": "#0000004d",
+          "inset": false,
+          "spread": 0.0,
+          "x": 0.0,
+          "y": 1.0
+        }
+      ]
+    },
+    {
+      "backdropBlur": 0.0,
+      "blur": 0.0,
+      "fill": "#00000000",
+      "focusVisible": false,
+      "focusable": false,
+      "focused": false,
+      "inert": false,
+      "key": "value",
+      "layerOpacity": 1.0,
+      "loopPhase": null,
+      "opacity": 1.0,
+      "path": "kit-root/shell/main/form/#2/body/#1/field-URL/#1/#0/value",
+      "radius": 0.0,
+      "rect": [
+        210.0,
+        362.13,
+        750.0,
+        28.0
+      ],
+      "role": "group",
+      "scale": 1.0
+    },
+    {
+      "backdropBlur": 0.0,
+      "blur": 0.0,
+      "fill": "#00000000",
+      "focusVisible": false,
+      "focusable": false,
+      "focused": false,
+      "inert": false,
+      "layerOpacity": 1.0,
+      "loopPhase": null,
+      "opacity": 1.0,
+      "path": "kit-root/shell/main/form/#2/body/#1/field-URL/#1/#0/value/#0",
+      "radius": 0.0,
+      "rect": [
+        210.0,
+        376.13,
+        2.0,
+        0.0
+      ],
+      "role": "group",
+      "scale": 1.0
+    },
+    {
+      "backdropBlur": 0.0,
+      "blur": 0.0,
+      "color": "#f3f4f6ff",
+      "description": "text",
+      "fill": "#00000000",
+      "focusVisible": false,
+      "focusable": true,
+      "focused": false,
+      "inert": false,
+      "key": "input",
+      "label": "URL",
+      "layerOpacity": 1.0,
+      "loopPhase": null,
+      "opacity": 1.0,
+      "path": "kit-root/shell/main/form/#2/body/#1/field-URL/#1/#0/value/input",
+      "radius": 0.0,
+      "rect": [
+        218.0,
+        368.13,
+        742.0,
+        16.0
+      ],
+      "role": "textbox",
+      "scale": 1.0,
+      "text": "",
+      "textStyle": {
+        "family": "Inter",
+        "italic": false,
+        "lineHeight": 16.0,
+        "size": 13.0,
+        "tracking": 0.0,
+        "weight": 400.0
+      }
+    },
+    {
+      "backdropBlur": 0.0,
+      "blur": 0.0,
+      "fill": "#00000000",
+      "focusVisible": false,
+      "focusable": false,
+      "focused": false,
+      "inert": false,
+      "key": "field-plot",
+      "layerOpacity": 1.0,
+      "loopPhase": null,
+      "opacity": 1.0,
+      "path": "kit-root/shell/main/form/#2/body/#1/field-plot",
+      "radius": 0.0,
+      "rect": [
+        30.0,
+        398.25,
+        938.0,
+        28.25
+      ],
+      "role": "group",
+      "scale": 1.0
+    },
+    {
+      "backdropBlur": 0.0,
+      "blur": 0.0,
+      "fill": "#00000000",
+      "focusVisible": false,
+      "focusable": false,
+      "focused": false,
+      "inert": false,
+      "layerOpacity": 1.0,
+      "loopPhase": null,
+      "opacity": 1.0,
+      "path": "kit-root/shell/main/form/#2/body/#1/field-plot/#0",
+      "radius": 0.0,
+      "rect": [
+        30.0,
+        398.25,
+        170.0,
+        28.25
+      ],
+      "role": "group",
+      "scale": 1.0
+    },
+    {
+      "backdropBlur": 0.0,
+      "blur": 0.0,
+      "color": "#f3f4f6ff",
+      "fill": "#00000000",
+      "focusVisible": false,
+      "focusable": false,
+      "focused": false,
+      "inert": false,
+      "layerOpacity": 1.0,
+      "loopPhase": null,
+      "opacity": 1.0,
+      "path": "kit-root/shell/main/form/#2/body/#1/field-plot/#0/#0",
+      "radius": 0.0,
+      "rect": [
+        30.0,
+        398.25,
+        170.0,
+        16.25
+      ],
+      "role": "text",
+      "scale": 1.0,
+      "text": "plot",
+      "textStyle": {
+        "family": "Inter",
+        "italic": false,
+        "lineHeight": 16.25,
+        "size": 13.0,
+        "tracking": 0.0,
+        "weight": 400.0
+      }
+    },
+    {
+      "backdropBlur": 0.0,
+      "blur": 0.0,
+      "color": "#a6b0c4ff",
+      "fill": "#00000000",
+      "focusVisible": false,
+      "focusable": false,
+      "focused": false,
+      "inert": false,
+      "layerOpacity": 1.0,
+      "loopPhase": null,
+      "opacity": 1.0,
+      "path": "kit-root/shell/main/form/#2/body/#1/field-plot/#0/#1",
+      "radius": 0.0,
+      "rect": [
+        30.0,
+        414.5,
+        170.0,
+        12.0
+      ],
+      "role": "text",
+      "scale": 1.0,
+      "text": "text",
+      "textStyle": {
+        "family": "Inter",
+        "italic": false,
+        "lineHeight": 12.0,
+        "size": 11.0,
+        "tracking": 0.0,
+        "weight": 400.0
+      }
+    },
+    {
+      "backdropBlur": 0.0,
+      "blur": 0.0,
+      "fill": "#00000000",
+      "focusVisible": false,
+      "focusable": false,
+      "focused": false,
+      "inert": false,
+      "layerOpacity": 1.0,
+      "loopPhase": null,
+      "opacity": 1.0,
+      "path": "kit-root/shell/main/form/#2/body/#1/field-plot/#1",
+      "radius": 0.0,
+      "rect": [
+        210.0,
+        398.38,
+        758.0,
+        28.0
+      ],
+      "role": "group",
+      "scale": 1.0
+    },
+    {
+      "backdropBlur": 0.0,
+      "blur": 0.0,
+      "fill": "#111827ff",
+      "focusVisible": false,
+      "focusable": false,
+      "focused": false,
+      "inert": false,
+      "layerOpacity": 1.0,
+      "loopPhase": null,
+      "opacity": 1.0,
+      "path": "kit-root/shell/main/form/#2/body/#1/field-plot/#1/#0",
+      "radius": 6.0,
+      "rect": [
+        210.0,
+        398.38,
+        758.0,
+        28.0
+      ],
+      "role": "textbox",
+      "scale": 1.0,
+      "shadows": [
+        {
+          "blur": 0.0,
+          "color": "#f3f4f61c",
+          "inset": false,
+          "spread": 0.5,
+          "x": 0.0,
+          "y": 0.0
+        },
+        {
+          "blur": 1.5,
+          "color": "#0000004d",
+          "inset": false,
+          "spread": 0.0,
+          "x": 0.0,
+          "y": 1.0
+        }
+      ]
+    },
+    {
+      "backdropBlur": 0.0,
+      "blur": 0.0,
+      "fill": "#00000000",
+      "focusVisible": false,
+      "focusable": false,
+      "focused": false,
+      "inert": false,
+      "key": "value",
+      "layerOpacity": 1.0,
+      "loopPhase": null,
+      "opacity": 1.0,
+      "path": "kit-root/shell/main/form/#2/body/#1/field-plot/#1/#0/value",
+      "radius": 0.0,
+      "rect": [
+        210.0,
+        398.38,
+        750.0,
+        28.0
+      ],
+      "role": "group",
+      "scale": 1.0
+    },
+    {
+      "backdropBlur": 0.0,
+      "blur": 0.0,
+      "fill": "#00000000",
+      "focusVisible": false,
+      "focusable": false,
+      "focused": false,
+      "inert": false,
+      "layerOpacity": 1.0,
+      "loopPhase": null,
+      "opacity": 1.0,
+      "path": "kit-root/shell/main/form/#2/body/#1/field-plot/#1/#0/value/#0",
+      "radius": 0.0,
+      "rect": [
+        210.0,
+        412.38,
+        2.0,
+        0.0
+      ],
+      "role": "group",
+      "scale": 1.0
+    },
+    {
+      "backdropBlur": 0.0,
+      "blur": 0.0,
+      "color": "#f3f4f6ff",
+      "description": "text",
+      "fill": "#00000000",
+      "focusVisible": false,
+      "focusable": true,
+      "focused": false,
+      "inert": false,
+      "key": "input",
+      "label": "plot",
+      "layerOpacity": 1.0,
+      "loopPhase": null,
+      "opacity": 1.0,
+      "path": "kit-root/shell/main/form/#2/body/#1/field-plot/#1/#0/value/input",
+      "radius": 0.0,
+      "rect": [
+        218.0,
+        404.38,
+        742.0,
+        16.0
+      ],
+      "role": "textbox",
+      "scale": 1.0,
+      "text": "",
+      "textStyle": {
+        "family": "Inter",
+        "italic": false,
+        "lineHeight": 16.0,
+        "size": 13.0,
+        "tracking": 0.0,
+        "weight": 400.0
+      }
+    },
+    {
+      "backdropBlur": 0.0,
+      "blur": 0.0,
+      "fill": "#00000000",
+      "focusVisible": false,
+      "focusable": false,
+      "focused": false,
+      "inert": false,
+      "key": "field-runtime",
+      "layerOpacity": 1.0,
+      "loopPhase": null,
+      "opacity": 1.0,
+      "path": "kit-root/shell/main/form/#2/body/#1/field-runtime",
+      "radius": 0.0,
+      "rect": [
+        30.0,
+        434.5,
+        938.0,
+        28.25
+      ],
+      "role": "group",
+      "scale": 1.0
+    },
+    {
+      "backdropBlur": 0.0,
+      "blur": 0.0,
+      "fill": "#00000000",
+      "focusVisible": false,
+      "focusable": false,
+      "focused": false,
+      "inert": false,
+      "layerOpacity": 1.0,
+      "loopPhase": null,
+      "opacity": 1.0,
+      "path": "kit-root/shell/main/form/#2/body/#1/field-runtime/#0",
+      "radius": 0.0,
+      "rect": [
+        30.0,
+        434.5,
+        170.0,
+        28.25
+      ],
+      "role": "group",
+      "scale": 1.0
+    },
+    {
+      "backdropBlur": 0.0,
+      "blur": 0.0,
+      "color": "#f3f4f6ff",
+      "fill": "#00000000",
+      "focusVisible": false,
+      "focusable": false,
+      "focused": false,
+      "inert": false,
+      "layerOpacity": 1.0,
+      "loopPhase": null,
+      "opacity": 1.0,
+      "path": "kit-root/shell/main/form/#2/body/#1/field-runtime/#0/#0",
+      "radius": 0.0,
+      "rect": [
+        30.0,
+        434.5,
+        170.0,
+        16.25
+      ],
+      "role": "text",
+      "scale": 1.0,
+      "text": "runtime",
+      "textStyle": {
+        "family": "Inter",
+        "italic": false,
+        "lineHeight": 16.25,
+        "size": 13.0,
+        "tracking": 0.0,
+        "weight": 400.0
+      }
+    },
+    {
+      "backdropBlur": 0.0,
+      "blur": 0.0,
+      "color": "#a6b0c4ff",
+      "fill": "#00000000",
+      "focusVisible": false,
+      "focusable": false,
+      "focused": false,
+      "inert": false,
+      "layerOpacity": 1.0,
+      "loopPhase": null,
+      "opacity": 1.0,
+      "path": "kit-root/shell/main/form/#2/body/#1/field-runtime/#0/#1",
+      "radius": 0.0,
+      "rect": [
+        30.0,
+        450.75,
+        170.0,
+        12.0
+      ],
+      "role": "text",
+      "scale": 1.0,
+      "text": "whole number",
+      "textStyle": {
+        "family": "Inter",
+        "italic": false,
+        "lineHeight": 12.0,
+        "size": 11.0,
+        "tracking": 0.0,
+        "weight": 400.0
+      }
+    },
+    {
+      "backdropBlur": 0.0,
+      "blur": 0.0,
+      "fill": "#00000000",
+      "focusVisible": false,
+      "focusable": false,
+      "focused": false,
+      "inert": false,
+      "layerOpacity": 1.0,
+      "loopPhase": null,
+      "opacity": 1.0,
+      "path": "kit-root/shell/main/form/#2/body/#1/field-runtime/#1",
+      "radius": 0.0,
+      "rect": [
+        210.0,
+        434.63,
+        758.0,
+        28.0
+      ],
+      "role": "group",
+      "scale": 1.0
+    },
+    {
+      "backdropBlur": 0.0,
+      "blur": 0.0,
+      "fill": "#111827ff",
+      "focusVisible": false,
+      "focusable": false,
+      "focused": false,
+      "inert": false,
+      "layerOpacity": 1.0,
+      "loopPhase": null,
+      "opacity": 1.0,
+      "path": "kit-root/shell/main/form/#2/body/#1/field-runtime/#1/#0",
+      "radius": 6.0,
+      "rect": [
+        210.0,
+        434.63,
+        758.0,
+        28.0
+      ],
+      "role": "textbox",
+      "scale": 1.0,
+      "shadows": [
+        {
+          "blur": 0.0,
+          "color": "#f3f4f61c",
+          "inset": false,
+          "spread": 0.5,
+          "x": 0.0,
+          "y": 0.0
+        },
+        {
+          "blur": 1.5,
+          "color": "#0000004d",
+          "inset": false,
+          "spread": 0.0,
+          "x": 0.0,
+          "y": 1.0
+        }
+      ]
+    },
+    {
+      "backdropBlur": 0.0,
+      "blur": 0.0,
+      "fill": "#00000000",
+      "focusVisible": false,
+      "focusable": false,
+      "focused": false,
+      "inert": false,
+      "key": "value",
+      "layerOpacity": 1.0,
+      "loopPhase": null,
+      "opacity": 1.0,
+      "path": "kit-root/shell/main/form/#2/body/#1/field-runtime/#1/#0/value",
+      "radius": 0.0,
+      "rect": [
+        210.0,
+        434.63,
+        750.0,
+        28.0
+      ],
+      "role": "group",
+      "scale": 1.0
+    },
+    {
+      "backdropBlur": 0.0,
+      "blur": 0.0,
+      "fill": "#00000000",
+      "focusVisible": false,
+      "focusable": false,
+      "focused": false,
+      "inert": false,
+      "layerOpacity": 1.0,
+      "loopPhase": null,
+      "opacity": 1.0,
+      "path": "kit-root/shell/main/form/#2/body/#1/field-runtime/#1/#0/value/#0",
+      "radius": 0.0,
+      "rect": [
+        210.0,
+        448.63,
+        2.0,
+        0.0
+      ],
+      "role": "group",
+      "scale": 1.0
+    },
+    {
+      "backdropBlur": 0.0,
+      "blur": 0.0,
+      "color": "#f3f4f6ff",
+      "description": "whole number",
+      "fill": "#00000000",
+      "focusVisible": false,
+      "focusable": true,
+      "focused": false,
+      "inert": false,
+      "key": "input",
+      "label": "runtime",
+      "layerOpacity": 1.0,
+      "loopPhase": null,
+      "opacity": 1.0,
+      "path": "kit-root/shell/main/form/#2/body/#1/field-runtime/#1/#0/value/input",
+      "radius": 0.0,
+      "rect": [
+        218.0,
+        440.63,
+        742.0,
+        16.0
+      ],
+      "role": "textbox",
+      "scale": 1.0,
+      "text": "30",
+      "textStyle": {
+        "family": "Inter",
+        "italic": false,
+        "lineHeight": 16.0,
+        "size": 13.0,
+        "tracking": 0.0,
+        "weight": 400.0
+      }
+    },
+    {
+      "backdropBlur": 0.0,
+      "blur": 0.0,
+      "fill": "#00000000",
+      "focusVisible": false,
+      "focusable": false,
+      "focused": false,
+      "inert": false,
+      "key": "field-name",
+      "layerOpacity": 1.0,
+      "loopPhase": null,
+      "opacity": 1.0,
+      "path": "kit-root/shell/main/form/#2/body/#1/field-name",
+      "radius": 0.0,
+      "rect": [
+        30.0,
+        470.75,
+        938.0,
+        28.25
+      ],
+      "role": "group",
+      "scale": 1.0
+    },
+    {
+      "backdropBlur": 0.0,
+      "blur": 0.0,
+      "fill": "#00000000",
+      "focusVisible": false,
+      "focusable": false,
+      "focused": false,
+      "inert": false,
+      "layerOpacity": 1.0,
+      "loopPhase": null,
+      "opacity": 1.0,
+      "path": "kit-root/shell/main/form/#2/body/#1/field-name/#0",
+      "radius": 0.0,
+      "rect": [
+        30.0,
+        470.75,
+        170.0,
+        28.25
+      ],
+      "role": "group",
+      "scale": 1.0
+    },
+    {
+      "backdropBlur": 0.0,
+      "blur": 0.0,
+      "color": "#f3f4f6ff",
+      "fill": "#00000000",
+      "focusVisible": false,
+      "focusable": false,
+      "focused": false,
+      "inert": false,
+      "layerOpacity": 1.0,
+      "loopPhase": null,
+      "opacity": 1.0,
+      "path": "kit-root/shell/main/form/#2/body/#1/field-name/#0/#0",
+      "radius": 0.0,
+      "rect": [
+        30.0,
+        470.75,
+        170.0,
+        16.25
+      ],
+      "role": "text",
+      "scale": 1.0,
+      "text": "name",
+      "textStyle": {
+        "family": "Inter",
+        "italic": false,
+        "lineHeight": 16.25,
+        "size": 13.0,
+        "tracking": 0.0,
+        "weight": 400.0
+      }
+    },
+    {
+      "backdropBlur": 0.0,
+      "blur": 0.0,
+      "color": "#a6b0c4ff",
+      "fill": "#00000000",
+      "focusVisible": false,
+      "focusable": false,
+      "focused": false,
+      "inert": false,
+      "layerOpacity": 1.0,
+      "loopPhase": null,
+      "opacity": 1.0,
+      "path": "kit-root/shell/main/form/#2/body/#1/field-name/#0/#1",
+      "radius": 0.0,
+      "rect": [
+        30.0,
+        487.0,
+        170.0,
+        12.0
+      ],
+      "role": "text",
+      "scale": 1.0,
+      "text": "text",
+      "textStyle": {
+        "family": "Inter",
+        "italic": false,
+        "lineHeight": 12.0,
+        "size": 11.0,
+        "tracking": 0.0,
+        "weight": 400.0
+      }
+    },
+    {
+      "backdropBlur": 0.0,
+      "blur": 0.0,
+      "fill": "#00000000",
+      "focusVisible": false,
+      "focusable": false,
+      "focused": false,
+      "inert": false,
+      "layerOpacity": 1.0,
+      "loopPhase": null,
+      "opacity": 1.0,
+      "path": "kit-root/shell/main/form/#2/body/#1/field-name/#1",
+      "radius": 0.0,
+      "rect": [
+        210.0,
+        470.88,
+        758.0,
+        28.0
+      ],
+      "role": "group",
+      "scale": 1.0
+    },
+    {
+      "backdropBlur": 0.0,
+      "blur": 0.0,
+      "fill": "#111827ff",
+      "focusVisible": false,
+      "focusable": false,
+      "focused": false,
+      "inert": false,
+      "layerOpacity": 1.0,
+      "loopPhase": null,
+      "opacity": 1.0,
+      "path": "kit-root/shell/main/form/#2/body/#1/field-name/#1/#0",
+      "radius": 6.0,
+      "rect": [
+        210.0,
+        470.88,
+        758.0,
+        28.0
+      ],
+      "role": "textbox",
+      "scale": 1.0,
+      "shadows": [
+        {
+          "blur": 0.0,
+          "color": "#f3f4f61c",
+          "inset": false,
+          "spread": 0.5,
+          "x": 0.0,
+          "y": 0.0
+        },
+        {
+          "blur": 1.5,
+          "color": "#0000004d",
+          "inset": false,
+          "spread": 0.0,
+          "x": 0.0,
+          "y": 1.0
+        }
+      ]
+    },
+    {
+      "backdropBlur": 0.0,
+      "blur": 0.0,
+      "fill": "#00000000",
+      "focusVisible": false,
+      "focusable": false,
+      "focused": false,
+      "inert": false,
+      "key": "value",
+      "layerOpacity": 1.0,
+      "loopPhase": null,
+      "opacity": 1.0,
+      "path": "kit-root/shell/main/form/#2/body/#1/field-name/#1/#0/value",
+      "radius": 0.0,
+      "rect": [
+        210.0,
+        470.88,
+        750.0,
+        28.0
+      ],
+      "role": "group",
+      "scale": 1.0
+    },
+    {
+      "backdropBlur": 0.0,
+      "blur": 0.0,
+      "fill": "#00000000",
+      "focusVisible": false,
+      "focusable": false,
+      "focused": false,
+      "inert": false,
+      "layerOpacity": 1.0,
+      "loopPhase": null,
+      "opacity": 1.0,
+      "path": "kit-root/shell/main/form/#2/body/#1/field-name/#1/#0/value/#0",
+      "radius": 0.0,
+      "rect": [
+        210.0,
+        484.88,
+        2.0,
+        0.0
+      ],
+      "role": "group",
+      "scale": 1.0
+    },
+    {
+      "backdropBlur": 0.0,
+      "blur": 0.0,
+      "color": "#f3f4f6ff",
+      "description": "text",
+      "fill": "#00000000",
+      "focusVisible": false,
+      "focusable": true,
+      "focused": false,
+      "inert": false,
+      "key": "input",
+      "label": "name",
+      "layerOpacity": 1.0,
+      "loopPhase": null,
+      "opacity": 1.0,
+      "path": "kit-root/shell/main/form/#2/body/#1/field-name/#1/#0/value/input",
+      "radius": 0.0,
+      "rect": [
+        218.0,
+        476.88,
+        742.0,
+        16.0
+      ],
+      "role": "textbox",
+      "scale": 1.0,
+      "text": "The Longest Film Name",
+      "textStyle": {
+        "family": "Inter",
+        "italic": false,
+        "lineHeight": 16.0,
+        "size": 13.0,
+        "tracking": 0.0,
+        "weight": 400.0
+      }
+    },
+    {
+      "backdropBlur": 0.0,
+      "blur": 0.0,
+      "fill": "#00000000",
+      "focusVisible": false,
+      "focusable": false,
+      "focused": false,
+      "inert": false,
+      "key": "field-description",
+      "layerOpacity": 1.0,
+      "loopPhase": null,
+      "opacity": 1.0,
+      "path": "kit-root/shell/main/form/#2/body/#1/field-description",
+      "radius": 0.0,
+      "rect": [
+        30.0,
+        507.0,
+        938.0,
+        28.25
+      ],
+      "role": "group",
+      "scale": 1.0
+    },
+    {
+      "backdropBlur": 0.0,
+      "blur": 0.0,
+      "fill": "#00000000",
+      "focusVisible": false,
+      "focusable": false,
+      "focused": false,
+      "inert": false,
+      "layerOpacity": 1.0,
+      "loopPhase": null,
+      "opacity": 1.0,
+      "path": "kit-root/shell/main/form/#2/body/#1/field-description/#0",
+      "radius": 0.0,
+      "rect": [
+        30.0,
+        507.0,
+        170.0,
+        28.25
+      ],
+      "role": "group",
+      "scale": 1.0
+    },
+    {
+      "backdropBlur": 0.0,
+      "blur": 0.0,
+      "color": "#f3f4f6ff",
+      "fill": "#00000000",
+      "focusVisible": false,
+      "focusable": false,
+      "focused": false,
+      "inert": false,
+      "layerOpacity": 1.0,
+      "loopPhase": null,
+      "opacity": 1.0,
+      "path": "kit-root/shell/main/form/#2/body/#1/field-description/#0/#0",
+      "radius": 0.0,
+      "rect": [
+        30.0,
+        507.0,
+        170.0,
+        16.25
+      ],
+      "role": "text",
+      "scale": 1.0,
+      "text": "description",
+      "textStyle": {
+        "family": "Inter",
+        "italic": false,
+        "lineHeight": 16.25,
+        "size": 13.0,
+        "tracking": 0.0,
+        "weight": 400.0
+      }
+    },
+    {
+      "backdropBlur": 0.0,
+      "blur": 0.0,
+      "color": "#a6b0c4ff",
+      "fill": "#00000000",
+      "focusVisible": false,
+      "focusable": false,
+      "focused": false,
+      "inert": false,
+      "layerOpacity": 1.0,
+      "loopPhase": null,
+      "opacity": 1.0,
+      "path": "kit-root/shell/main/form/#2/body/#1/field-description/#0/#1",
+      "radius": 0.0,
+      "rect": [
+        30.0,
+        523.25,
+        170.0,
+        12.0
+      ],
+      "role": "text",
+      "scale": 1.0,
+      "text": "text",
+      "textStyle": {
+        "family": "Inter",
+        "italic": false,
+        "lineHeight": 12.0,
+        "size": 11.0,
+        "tracking": 0.0,
+        "weight": 400.0
+      }
+    },
+    {
+      "backdropBlur": 0.0,
+      "blur": 0.0,
+      "fill": "#00000000",
+      "focusVisible": false,
+      "focusable": false,
+      "focused": false,
+      "inert": false,
+      "layerOpacity": 1.0,
+      "loopPhase": null,
+      "opacity": 1.0,
+      "path": "kit-root/shell/main/form/#2/body/#1/field-description/#1",
+      "radius": 0.0,
+      "rect": [
+        210.0,
+        507.13,
+        758.0,
+        28.0
+      ],
+      "role": "group",
+      "scale": 1.0
+    },
+    {
+      "backdropBlur": 0.0,
+      "blur": 0.0,
+      "fill": "#111827ff",
+      "focusVisible": false,
+      "focusable": false,
+      "focused": false,
+      "inert": false,
+      "layerOpacity": 1.0,
+      "loopPhase": null,
+      "opacity": 1.0,
+      "path": "kit-root/shell/main/form/#2/body/#1/field-description/#1/#0",
+      "radius": 6.0,
+      "rect": [
+        210.0,
+        507.13,
+        758.0,
+        28.0
+      ],
+      "role": "textbox",
+      "scale": 1.0,
+      "shadows": [
+        {
+          "blur": 0.0,
+          "color": "#f3f4f61c",
+          "inset": false,
+          "spread": 0.5,
+          "x": 0.0,
+          "y": 0.0
+        },
+        {
+          "blur": 1.5,
+          "color": "#0000004d",
+          "inset": false,
+          "spread": 0.0,
+          "x": 0.0,
+          "y": 1.0
+        }
+      ]
+    },
+    {
+      "backdropBlur": 0.0,
+      "blur": 0.0,
+      "fill": "#00000000",
+      "focusVisible": false,
+      "focusable": false,
+      "focused": false,
+      "inert": false,
+      "key": "value",
+      "layerOpacity": 1.0,
+      "loopPhase": null,
+      "opacity": 1.0,
+      "path": "kit-root/shell/main/form/#2/body/#1/field-description/#1/#0/value",
+      "radius": 0.0,
+      "rect": [
+        210.0,
+        507.13,
+        750.0,
+        28.0
+      ],
+      "role": "group",
+      "scale": 1.0
+    },
+    {
+      "backdropBlur": 0.0,
+      "blur": 0.0,
+      "fill": "#00000000",
+      "focusVisible": false,
+      "focusable": false,
+      "focused": false,
+      "inert": false,
+      "layerOpacity": 1.0,
+      "loopPhase": null,
+      "opacity": 1.0,
+      "path": "kit-root/shell/main/form/#2/body/#1/field-description/#1/#0/value/#0",
+      "radius": 0.0,
+      "rect": [
+        210.0,
+        521.13,
+        2.0,
+        0.0
+      ],
+      "role": "group",
+      "scale": 1.0
+    },
+    {
+      "backdropBlur": 0.0,
+      "blur": 0.0,
+      "color": "#f3f4f6ff",
+      "description": "text",
+      "fill": "#00000000",
+      "focusVisible": false,
+      "focusable": true,
+      "focused": false,
+      "inert": false,
+      "key": "input",
+      "label": "description",
+      "layerOpacity": 1.0,
+      "loopPhase": null,
+      "opacity": 1.0,
+      "path": "kit-root/shell/main/form/#2/body/#1/field-description/#1/#0/value/input",
+      "radius": 0.0,
+      "rect": [
+        218.0,
+        513.13,
+        742.0,
+        16.0
+      ],
+      "role": "textbox",
+      "scale": 1.0,
+      "text": "",
+      "textStyle": {
+        "family": "Inter",
+        "italic": false,
+        "lineHeight": 16.0,
+        "size": 13.0,
+        "tracking": 0.0,
+        "weight": 400.0
+      }
+    },
+    {
+      "backdropBlur": 0.0,
+      "blur": 0.0,
+      "fill": "#00000000",
+      "focusVisible": false,
+      "focusable": false,
+      "focused": false,
+      "inert": false,
+      "key": "field-created",
+      "layerOpacity": 1.0,
+      "loopPhase": null,
+      "opacity": 1.0,
+      "path": "kit-root/shell/main/form/#2/body/#1/field-created",
+      "radius": 0.0,
+      "rect": [
+        30.0,
+        543.25,
+        938.0,
+        28.25
+      ],
+      "role": "group",
+      "scale": 1.0
+    },
+    {
+      "backdropBlur": 0.0,
+      "blur": 0.0,
+      "fill": "#00000000",
+      "focusVisible": false,
+      "focusable": false,
+      "focused": false,
+      "inert": false,
+      "layerOpacity": 1.0,
+      "loopPhase": null,
+      "opacity": 1.0,
+      "path": "kit-root/shell/main/form/#2/body/#1/field-created/#0",
+      "radius": 0.0,
+      "rect": [
+        30.0,
+        543.25,
+        170.0,
+        28.25
+      ],
+      "role": "group",
+      "scale": 1.0
+    },
+    {
+      "backdropBlur": 0.0,
+      "blur": 0.0,
+      "color": "#f3f4f6ff",
+      "fill": "#00000000",
+      "focusVisible": false,
+      "focusable": false,
+      "focused": false,
+      "inert": false,
+      "layerOpacity": 1.0,
+      "loopPhase": null,
+      "opacity": 1.0,
+      "path": "kit-root/shell/main/form/#2/body/#1/field-created/#0/#0",
+      "radius": 0.0,
+      "rect": [
+        30.0,
+        543.25,
+        170.0,
+        16.25
+      ],
+      "role": "text",
+      "scale": 1.0,
+      "text": "created",
+      "textStyle": {
+        "family": "Inter",
+        "italic": false,
+        "lineHeight": 16.25,
+        "size": 13.0,
+        "tracking": 0.0,
+        "weight": 400.0
+      }
+    },
+    {
+      "backdropBlur": 0.0,
+      "blur": 0.0,
+      "color": "#a6b0c4ff",
+      "fill": "#00000000",
+      "focusVisible": false,
+      "focusable": false,
+      "focused": false,
+      "inert": false,
+      "layerOpacity": 1.0,
+      "loopPhase": null,
+      "opacity": 1.0,
+      "path": "kit-root/shell/main/form/#2/body/#1/field-created/#0/#1",
+      "radius": 0.0,
+      "rect": [
+        30.0,
+        559.5,
+        170.0,
+        12.0
+      ],
+      "role": "text",
+      "scale": 1.0,
+      "text": "read-only",
+      "textStyle": {
+        "family": "Inter",
+        "italic": false,
+        "lineHeight": 12.0,
+        "size": 11.0,
+        "tracking": 0.0,
+        "weight": 400.0
+      }
+    },
+    {
+      "backdropBlur": 0.0,
+      "blur": 0.0,
+      "fill": "#00000000",
+      "focusVisible": false,
+      "focusable": false,
+      "focused": false,
+      "inert": false,
+      "layerOpacity": 1.0,
+      "loopPhase": null,
+      "opacity": 1.0,
+      "path": "kit-root/shell/main/form/#2/body/#1/field-created/#1",
+      "radius": 0.0,
+      "rect": [
+        210.0,
+        543.38,
+        758.0,
+        28.0
+      ],
+      "role": "group",
+      "scale": 1.0
+    },
+    {
+      "backdropBlur": 0.0,
+      "blur": 0.0,
+      "fill": "#111827ff",
+      "focusVisible": false,
+      "focusable": false,
+      "focused": false,
+      "inert": false,
+      "layerOpacity": 1.0,
+      "loopPhase": null,
+      "opacity": 1.0,
+      "path": "kit-root/shell/main/form/#2/body/#1/field-created/#1/#0",
+      "radius": 6.0,
+      "rect": [
+        210.0,
+        543.38,
+        758.0,
+        28.0
+      ],
+      "role": "textbox",
+      "scale": 1.0,
+      "shadows": [
+        {
+          "blur": 0.0,
+          "color": "#f3f4f61c",
+          "inset": false,
+          "spread": 0.5,
+          "x": 0.0,
+          "y": 0.0
+        },
+        {
+          "blur": 1.5,
+          "color": "#0000004d",
+          "inset": false,
+          "spread": 0.0,
+          "x": 0.0,
+          "y": 1.0
+        }
+      ]
+    },
+    {
+      "backdropBlur": 0.0,
+      "blur": 0.0,
+      "fill": "#00000000",
+      "focusVisible": false,
+      "focusable": false,
+      "focused": false,
+      "inert": false,
+      "key": "value",
+      "layerOpacity": 1.0,
+      "loopPhase": null,
+      "opacity": 1.0,
+      "path": "kit-root/shell/main/form/#2/body/#1/field-created/#1/#0/value",
+      "radius": 0.0,
+      "rect": [
+        210.0,
+        543.38,
+        750.0,
+        28.0
+      ],
+      "role": "group",
+      "scale": 1.0
+    },
+    {
+      "backdropBlur": 0.0,
+      "blur": 0.0,
+      "fill": "#00000000",
+      "focusVisible": false,
+      "focusable": false,
+      "focused": false,
+      "inert": false,
+      "layerOpacity": 1.0,
+      "loopPhase": null,
+      "opacity": 1.0,
+      "path": "kit-root/shell/main/form/#2/body/#1/field-created/#1/#0/value/#0",
+      "radius": 0.0,
+      "rect": [
+        210.0,
+        557.38,
+        2.0,
+        0.0
+      ],
+      "role": "group",
+      "scale": 1.0
+    },
+    {
+      "backdropBlur": 0.0,
+      "blur": 0.0,
+      "color": "#f3f4f6ff",
+      "description": "read-only",
+      "fill": "#00000000",
+      "focusVisible": false,
+      "focusable": true,
+      "focused": false,
+      "inert": false,
+      "key": "input",
+      "label": "created",
+      "layerOpacity": 1.0,
+      "loopPhase": null,
+      "opacity": 1.0,
+      "path": "kit-root/shell/main/form/#2/body/#1/field-created/#1/#0/value/input",
+      "radius": 0.0,
+      "rect": [
+        218.0,
+        549.38,
+        742.0,
+        16.0
+      ],
+      "role": "textbox",
+      "scale": 1.0,
+      "text": "",
+      "textStyle": {
+        "family": "Inter",
+        "italic": false,
+        "lineHeight": 16.0,
+        "size": 13.0,
+        "tracking": 0.0,
+        "weight": 400.0
+      }
+    },
+    {
+      "backdropBlur": 0.0,
+      "blur": 0.0,
+      "fill": "#00000000",
+      "focusVisible": false,
+      "focusable": false,
+      "focused": false,
+      "inert": false,
+      "key": "field-creator",
+      "layerOpacity": 1.0,
+      "loopPhase": null,
+      "opacity": 1.0,
+      "path": "kit-root/shell/main/form/#2/body/#1/field-creator",
+      "radius": 0.0,
+      "rect": [
+        30.0,
+        579.5,
+        938.0,
+        28.25
+      ],
+      "role": "group",
+      "scale": 1.0
+    },
+    {
+      "backdropBlur": 0.0,
+      "blur": 0.0,
+      "fill": "#00000000",
+      "focusVisible": false,
+      "focusable": false,
+      "focused": false,
+      "inert": false,
+      "layerOpacity": 1.0,
+      "loopPhase": null,
+      "opacity": 1.0,
+      "path": "kit-root/shell/main/form/#2/body/#1/field-creator/#0",
+      "radius": 0.0,
+      "rect": [
+        30.0,
+        579.5,
+        170.0,
+        28.25
+      ],
+      "role": "group",
+      "scale": 1.0
+    },
+    {
+      "backdropBlur": 0.0,
+      "blur": 0.0,
+      "color": "#f3f4f6ff",
+      "fill": "#00000000",
+      "focusVisible": false,
+      "focusable": false,
+      "focused": false,
+      "inert": false,
+      "layerOpacity": 1.0,
+      "loopPhase": null,
+      "opacity": 1.0,
+      "path": "kit-root/shell/main/form/#2/body/#1/field-creator/#0/#0",
+      "radius": 0.0,
+      "rect": [
+        30.0,
+        579.5,
+        170.0,
+        16.25
+      ],
+      "role": "text",
+      "scale": 1.0,
+      "text": "creator",
+      "textStyle": {
+        "family": "Inter",
+        "italic": false,
+        "lineHeight": 16.25,
+        "size": 13.0,
+        "tracking": 0.0,
+        "weight": 400.0
+      }
+    },
+    {
+      "backdropBlur": 0.0,
+      "blur": 0.0,
+      "color": "#a6b0c4ff",
+      "fill": "#00000000",
+      "focusVisible": false,
+      "focusable": false,
+      "focused": false,
+      "inert": false,
+      "layerOpacity": 1.0,
+      "loopPhase": null,
+      "opacity": 1.0,
+      "path": "kit-root/shell/main/form/#2/body/#1/field-creator/#0/#1",
+      "radius": 0.0,
+      "rect": [
+        30.0,
+        595.75,
+        170.0,
+        12.0
+      ],
+      "role": "text",
+      "scale": 1.0,
+      "text": "read-only",
+      "textStyle": {
+        "family": "Inter",
+        "italic": false,
+        "lineHeight": 12.0,
+        "size": 11.0,
+        "tracking": 0.0,
+        "weight": 400.0
+      }
+    },
+    {
+      "backdropBlur": 0.0,
+      "blur": 0.0,
+      "fill": "#00000000",
+      "focusVisible": false,
+      "focusable": false,
+      "focused": false,
+      "inert": false,
+      "layerOpacity": 1.0,
+      "loopPhase": null,
+      "opacity": 1.0,
+      "path": "kit-root/shell/main/form/#2/body/#1/field-creator/#1",
+      "radius": 0.0,
+      "rect": [
+        210.0,
+        579.63,
+        758.0,
+        28.0
+      ],
+      "role": "group",
+      "scale": 1.0
+    },
+    {
+      "backdropBlur": 0.0,
+      "blur": 0.0,
+      "fill": "#111827ff",
+      "focusVisible": false,
+      "focusable": false,
+      "focused": false,
+      "inert": false,
+      "layerOpacity": 1.0,
+      "loopPhase": null,
+      "opacity": 1.0,
+      "path": "kit-root/shell/main/form/#2/body/#1/field-creator/#1/#0",
+      "radius": 6.0,
+      "rect": [
+        210.0,
+        579.63,
+        758.0,
+        28.0
+      ],
+      "role": "textbox",
+      "scale": 1.0,
+      "shadows": [
+        {
+          "blur": 0.0,
+          "color": "#f3f4f61c",
+          "inset": false,
+          "spread": 0.5,
+          "x": 0.0,
+          "y": 0.0
+        },
+        {
+          "blur": 1.5,
+          "color": "#0000004d",
+          "inset": false,
+          "spread": 0.0,
+          "x": 0.0,
+          "y": 1.0
+        }
+      ]
+    },
+    {
+      "backdropBlur": 0.0,
+      "blur": 0.0,
+      "fill": "#00000000",
+      "focusVisible": false,
+      "focusable": false,
+      "focused": false,
+      "inert": false,
+      "key": "value",
+      "layerOpacity": 1.0,
+      "loopPhase": null,
+      "opacity": 1.0,
+      "path": "kit-root/shell/main/form/#2/body/#1/field-creator/#1/#0/value",
+      "radius": 0.0,
+      "rect": [
+        210.0,
+        579.63,
+        750.0,
+        28.0
+      ],
+      "role": "group",
+      "scale": 1.0
+    },
+    {
+      "backdropBlur": 0.0,
+      "blur": 0.0,
+      "fill": "#00000000",
+      "focusVisible": false,
+      "focusable": false,
+      "focused": false,
+      "inert": false,
+      "layerOpacity": 1.0,
+      "loopPhase": null,
+      "opacity": 1.0,
+      "path": "kit-root/shell/main/form/#2/body/#1/field-creator/#1/#0/value/#0",
+      "radius": 0.0,
+      "rect": [
+        210.0,
+        593.63,
+        2.0,
+        0.0
+      ],
+      "role": "group",
+      "scale": 1.0
+    },
+    {
+      "backdropBlur": 0.0,
+      "blur": 0.0,
+      "color": "#f3f4f6ff",
+      "description": "read-only",
+      "fill": "#00000000",
+      "focusVisible": false,
+      "focusable": true,
+      "focused": false,
+      "inert": false,
+      "key": "input",
+      "label": "creator",
+      "layerOpacity": 1.0,
+      "loopPhase": null,
+      "opacity": 1.0,
+      "path": "kit-root/shell/main/form/#2/body/#1/field-creator/#1/#0/value/input",
+      "radius": 0.0,
+      "rect": [
+        218.0,
+        585.63,
+        742.0,
+        16.0
+      ],
+      "role": "textbox",
+      "scale": 1.0,
+      "text": "",
+      "textStyle": {
+        "family": "Inter",
+        "italic": false,
+        "lineHeight": 16.0,
+        "size": 13.0,
+        "tracking": 0.0,
+        "weight": 400.0
+      }
+    },
+    {
+      "backdropBlur": 0.0,
+      "blur": 0.0,
+      "fill": "#00000000",
+      "focusVisible": false,
+      "focusable": false,
+      "focused": false,
+      "inert": false,
+      "key": "field-lastEditor",
+      "layerOpacity": 1.0,
+      "loopPhase": null,
+      "opacity": 1.0,
+      "path": "kit-root/shell/main/form/#2/body/#1/field-lastEditor",
+      "radius": 0.0,
+      "rect": [
+        30.0,
+        615.75,
+        938.0,
+        28.25
+      ],
+      "role": "group",
+      "scale": 1.0
+    },
+    {
+      "backdropBlur": 0.0,
+      "blur": 0.0,
+      "fill": "#00000000",
+      "focusVisible": false,
+      "focusable": false,
+      "focused": false,
+      "inert": false,
+      "layerOpacity": 1.0,
+      "loopPhase": null,
+      "opacity": 1.0,
+      "path": "kit-root/shell/main/form/#2/body/#1/field-lastEditor/#0",
+      "radius": 0.0,
+      "rect": [
+        30.0,
+        615.75,
+        170.0,
+        28.25
+      ],
+      "role": "group",
+      "scale": 1.0
+    },
+    {
+      "backdropBlur": 0.0,
+      "blur": 0.0,
+      "color": "#f3f4f6ff",
+      "fill": "#00000000",
+      "focusVisible": false,
+      "focusable": false,
+      "focused": false,
+      "inert": false,
+      "layerOpacity": 1.0,
+      "loopPhase": null,
+      "opacity": 1.0,
+      "path": "kit-root/shell/main/form/#2/body/#1/field-lastEditor/#0/#0",
+      "radius": 0.0,
+      "rect": [
+        30.0,
+        615.75,
+        170.0,
+        16.25
+      ],
+      "role": "text",
+      "scale": 1.0,
+      "text": "lastEditor",
+      "textStyle": {
+        "family": "Inter",
+        "italic": false,
+        "lineHeight": 16.25,
+        "size": 13.0,
+        "tracking": 0.0,
+        "weight": 400.0
+      }
+    },
+    {
+      "backdropBlur": 0.0,
+      "blur": 0.0,
+      "color": "#a6b0c4ff",
+      "fill": "#00000000",
+      "focusVisible": false,
+      "focusable": false,
+      "focused": false,
+      "inert": false,
+      "layerOpacity": 1.0,
+      "loopPhase": null,
+      "opacity": 1.0,
+      "path": "kit-root/shell/main/form/#2/body/#1/field-lastEditor/#0/#1",
+      "radius": 0.0,
+      "rect": [
+        30.0,
+        632.0,
+        170.0,
+        12.0
+      ],
+      "role": "text",
+      "scale": 1.0,
+      "text": "text",
+      "textStyle": {
+        "family": "Inter",
+        "italic": false,
+        "lineHeight": 12.0,
+        "size": 11.0,
+        "tracking": 0.0,
+        "weight": 400.0
+      }
+    },
+    {
+      "backdropBlur": 0.0,
+      "blur": 0.0,
+      "fill": "#00000000",
+      "focusVisible": false,
+      "focusable": false,
+      "focused": false,
+      "inert": false,
+      "layerOpacity": 1.0,
+      "loopPhase": null,
+      "opacity": 1.0,
+      "path": "kit-root/shell/main/form/#2/body/#1/field-lastEditor/#1",
+      "radius": 0.0,
+      "rect": [
+        210.0,
+        615.88,
+        758.0,
+        28.0
+      ],
+      "role": "group",
+      "scale": 1.0
+    },
+    {
+      "backdropBlur": 0.0,
+      "blur": 0.0,
+      "fill": "#111827ff",
+      "focusVisible": false,
+      "focusable": false,
+      "focused": false,
+      "inert": false,
+      "layerOpacity": 1.0,
+      "loopPhase": null,
+      "opacity": 1.0,
+      "path": "kit-root/shell/main/form/#2/body/#1/field-lastEditor/#1/#0",
+      "radius": 6.0,
+      "rect": [
+        210.0,
+        615.88,
+        758.0,
+        28.0
+      ],
+      "role": "textbox",
+      "scale": 1.0,
+      "shadows": [
+        {
+          "blur": 0.0,
+          "color": "#f3f4f61c",
+          "inset": false,
+          "spread": 0.5,
+          "x": 0.0,
+          "y": 0.0
+        },
+        {
+          "blur": 1.5,
+          "color": "#0000004d",
+          "inset": false,
+          "spread": 0.0,
+          "x": 0.0,
+          "y": 1.0
+        }
+      ]
+    },
+    {
+      "backdropBlur": 0.0,
+      "blur": 0.0,
+      "fill": "#00000000",
+      "focusVisible": false,
+      "focusable": false,
+      "focused": false,
+      "inert": false,
+      "key": "value",
+      "layerOpacity": 1.0,
+      "loopPhase": null,
+      "opacity": 1.0,
+      "path": "kit-root/shell/main/form/#2/body/#1/field-lastEditor/#1/#0/value",
+      "radius": 0.0,
+      "rect": [
+        210.0,
+        615.88,
+        750.0,
+        28.0
+      ],
+      "role": "group",
+      "scale": 1.0
+    },
+    {
+      "backdropBlur": 0.0,
+      "blur": 0.0,
+      "fill": "#00000000",
+      "focusVisible": false,
+      "focusable": false,
+      "focused": false,
+      "inert": false,
+      "layerOpacity": 1.0,
+      "loopPhase": null,
+      "opacity": 1.0,
+      "path": "kit-root/shell/main/form/#2/body/#1/field-lastEditor/#1/#0/value/#0",
+      "radius": 0.0,
+      "rect": [
+        210.0,
+        629.88,
+        2.0,
+        0.0
+      ],
+      "role": "group",
+      "scale": 1.0
+    },
+    {
+      "backdropBlur": 0.0,
+      "blur": 0.0,
+      "color": "#f3f4f6ff",
+      "description": "text",
+      "fill": "#00000000",
+      "focusVisible": false,
+      "focusable": true,
+      "focused": false,
+      "inert": false,
+      "key": "input",
+      "label": "lastEditor",
+      "layerOpacity": 1.0,
+      "loopPhase": null,
+      "opacity": 1.0,
+      "path": "kit-root/shell/main/form/#2/body/#1/field-lastEditor/#1/#0/value/input",
+      "radius": 0.0,
+      "rect": [
+        218.0,
+        621.88,
+        742.0,
+        16.0
+      ],
+      "role": "textbox",
+      "scale": 1.0,
+      "text": "",
+      "textStyle": {
+        "family": "Inter",
+        "italic": false,
+        "lineHeight": 16.0,
+        "size": 13.0,
+        "tracking": 0.0,
+        "weight": 400.0
+      }
+    },
+    {
+      "backdropBlur": 0.0,
+      "blur": 0.0,
+      "fill": "#00000000",
+      "focusVisible": false,
+      "focusable": false,
+      "focused": false,
+      "inert": false,
+      "key": "field-modified",
+      "layerOpacity": 1.0,
+      "loopPhase": null,
+      "opacity": 1.0,
+      "path": "kit-root/shell/main/form/#2/body/#1/field-modified",
+      "radius": 0.0,
+      "rect": [
+        30.0,
+        652.0,
+        938.0,
+        28.25
+      ],
+      "role": "group",
+      "scale": 1.0
+    },
+    {
+      "backdropBlur": 0.0,
+      "blur": 0.0,
+      "fill": "#00000000",
+      "focusVisible": false,
+      "focusable": false,
+      "focused": false,
+      "inert": false,
+      "layerOpacity": 1.0,
+      "loopPhase": null,
+      "opacity": 1.0,
+      "path": "kit-root/shell/main/form/#2/body/#1/field-modified/#0",
+      "radius": 0.0,
+      "rect": [
+        30.0,
+        652.0,
+        170.0,
+        28.25
+      ],
+      "role": "group",
+      "scale": 1.0
+    },
+    {
+      "backdropBlur": 0.0,
+      "blur": 0.0,
+      "color": "#f3f4f6ff",
+      "fill": "#00000000",
+      "focusVisible": false,
+      "focusable": false,
+      "focused": false,
+      "inert": false,
+      "layerOpacity": 1.0,
+      "loopPhase": null,
+      "opacity": 1.0,
+      "path": "kit-root/shell/main/form/#2/body/#1/field-modified/#0/#0",
+      "radius": 0.0,
+      "rect": [
+        30.0,
+        652.0,
+        170.0,
+        16.25
+      ],
+      "role": "text",
+      "scale": 1.0,
+      "text": "modified",
+      "textStyle": {
+        "family": "Inter",
+        "italic": false,
+        "lineHeight": 16.25,
+        "size": 13.0,
+        "tracking": 0.0,
+        "weight": 400.0
+      }
+    },
+    {
+      "backdropBlur": 0.0,
+      "blur": 0.0,
+      "color": "#a6b0c4ff",
+      "fill": "#00000000",
+      "focusVisible": false,
+      "focusable": false,
+      "focused": false,
+      "inert": false,
+      "layerOpacity": 1.0,
+      "loopPhase": null,
+      "opacity": 1.0,
+      "path": "kit-root/shell/main/form/#2/body/#1/field-modified/#0/#1",
+      "radius": 0.0,
+      "rect": [
+        30.0,
+        668.25,
+        170.0,
+        12.0
+      ],
+      "role": "text",
+      "scale": 1.0,
+      "text": "text",
+      "textStyle": {
+        "family": "Inter",
+        "italic": false,
+        "lineHeight": 12.0,
+        "size": 11.0,
+        "tracking": 0.0,
+        "weight": 400.0
+      }
+    },
+    {
+      "backdropBlur": 0.0,
+      "blur": 0.0,
+      "fill": "#00000000",
+      "focusVisible": false,
+      "focusable": false,
+      "focused": false,
+      "inert": false,
+      "layerOpacity": 1.0,
+      "loopPhase": null,
+      "opacity": 1.0,
+      "path": "kit-root/shell/main/form/#2/body/#1/field-modified/#1",
+      "radius": 0.0,
+      "rect": [
+        210.0,
+        652.13,
+        758.0,
+        28.0
+      ],
+      "role": "group",
+      "scale": 1.0
+    },
+    {
+      "backdropBlur": 0.0,
+      "blur": 0.0,
+      "fill": "#111827ff",
+      "focusVisible": false,
+      "focusable": false,
+      "focused": false,
+      "inert": false,
+      "layerOpacity": 1.0,
+      "loopPhase": null,
+      "opacity": 1.0,
+      "path": "kit-root/shell/main/form/#2/body/#1/field-modified/#1/#0",
+      "radius": 6.0,
+      "rect": [
+        210.0,
+        652.13,
+        758.0,
+        28.0
+      ],
+      "role": "textbox",
+      "scale": 1.0,
+      "shadows": [
+        {
+          "blur": 0.0,
+          "color": "#f3f4f61c",
+          "inset": false,
+          "spread": 0.5,
+          "x": 0.0,
+          "y": 0.0
+        },
+        {
+          "blur": 1.5,
+          "color": "#0000004d",
+          "inset": false,
+          "spread": 0.0,
+          "x": 0.0,
+          "y": 1.0
+        }
+      ]
+    },
+    {
+      "backdropBlur": 0.0,
+      "blur": 0.0,
+      "fill": "#00000000",
+      "focusVisible": false,
+      "focusable": false,
+      "focused": false,
+      "inert": false,
+      "key": "value",
+      "layerOpacity": 1.0,
+      "loopPhase": null,
+      "opacity": 1.0,
+      "path": "kit-root/shell/main/form/#2/body/#1/field-modified/#1/#0/value",
+      "radius": 0.0,
+      "rect": [
+        210.0,
+        652.13,
+        750.0,
+        28.0
+      ],
+      "role": "group",
+      "scale": 1.0
+    },
+    {
+      "backdropBlur": 0.0,
+      "blur": 0.0,
+      "fill": "#00000000",
+      "focusVisible": false,
+      "focusable": false,
+      "focused": false,
+      "inert": false,
+      "layerOpacity": 1.0,
+      "loopPhase": null,
+      "opacity": 1.0,
+      "path": "kit-root/shell/main/form/#2/body/#1/field-modified/#1/#0/value/#0",
+      "radius": 0.0,
+      "rect": [
+        210.0,
+        666.13,
+        2.0,
+        0.0
+      ],
+      "role": "group",
+      "scale": 1.0
+    },
+    {
+      "backdropBlur": 0.0,
+      "blur": 0.0,
+      "color": "#f3f4f6ff",
+      "description": "text",
+      "fill": "#00000000",
+      "focusVisible": false,
+      "focusable": true,
+      "focused": false,
+      "inert": false,
+      "key": "input",
+      "label": "modified",
+      "layerOpacity": 1.0,
+      "loopPhase": null,
+      "opacity": 1.0,
+      "path": "kit-root/shell/main/form/#2/body/#1/field-modified/#1/#0/value/input",
+      "radius": 0.0,
+      "rect": [
+        218.0,
+        658.13,
+        742.0,
+        16.0
+      ],
+      "role": "textbox",
+      "scale": 1.0,
+      "text": "",
+      "textStyle": {
+        "family": "Inter",
+        "italic": false,
+        "lineHeight": 16.0,
+        "size": 13.0,
+        "tracking": 0.0,
+        "weight": 400.0
+      }
+    },
+    {
+      "backdropBlur": 0.0,
+      "blur": 0.0,
+      "fill": "#00000000",
+      "focusVisible": false,
+      "focusable": false,
+      "focused": false,
+      "inert": false,
+      "key": "field-directorName",
+      "layerOpacity": 1.0,
+      "loopPhase": null,
+      "opacity": 1.0,
+      "path": "kit-root/shell/main/form/#2/body/#1/field-directorName",
+      "radius": 0.0,
+      "rect": [
+        30.0,
+        688.25,
+        938.0,
+        28.25
+      ],
+      "role": "group",
+      "scale": 1.0
+    },
+    {
+      "backdropBlur": 0.0,
+      "blur": 0.0,
+      "fill": "#00000000",
+      "focusVisible": false,
+      "focusable": false,
+      "focused": false,
+      "inert": false,
+      "layerOpacity": 1.0,
+      "loopPhase": null,
+      "opacity": 1.0,
+      "path": "kit-root/shell/main/form/#2/body/#1/field-directorName/#0",
+      "radius": 0.0,
+      "rect": [
+        30.0,
+        688.25,
+        170.0,
+        28.25
+      ],
+      "role": "group",
+      "scale": 1.0
+    },
+    {
+      "backdropBlur": 0.0,
+      "blur": 0.0,
+      "color": "#f3f4f6ff",
+      "fill": "#00000000",
+      "focusVisible": false,
+      "focusable": false,
+      "focused": false,
+      "inert": false,
+      "layerOpacity": 1.0,
+      "loopPhase": null,
+      "opacity": 1.0,
+      "path": "kit-root/shell/main/form/#2/body/#1/field-directorName/#0/#0",
+      "radius": 0.0,
+      "rect": [
+        30.0,
+        688.25,
+        170.0,
+        16.25
+      ],
+      "role": "text",
+      "scale": 1.0,
+      "text": "directorName",
+      "textStyle": {
+        "family": "Inter",
+        "italic": false,
+        "lineHeight": 16.25,
+        "size": 13.0,
+        "tracking": 0.0,
+        "weight": 400.0
+      }
+    },
+    {
+      "backdropBlur": 0.0,
+      "blur": 0.0,
+      "color": "#a6b0c4ff",
+      "fill": "#00000000",
+      "focusVisible": false,
+      "focusable": false,
+      "focused": false,
+      "inert": false,
+      "layerOpacity": 1.0,
+      "loopPhase": null,
+      "opacity": 1.0,
+      "path": "kit-root/shell/main/form/#2/body/#1/field-directorName/#0/#1",
+      "radius": 0.0,
+      "rect": [
+        30.0,
+        704.5,
+        170.0,
+        12.0
+      ],
+      "role": "text",
+      "scale": 1.0,
+      "text": "value reference, read-only",
+      "textStyle": {
+        "family": "Inter",
+        "italic": false,
+        "lineHeight": 12.0,
+        "size": 11.0,
+        "tracking": 0.0,
+        "weight": 400.0
+      }
+    },
+    {
+      "backdropBlur": 0.0,
+      "blur": 0.0,
+      "fill": "#00000000",
+      "focusVisible": false,
+      "focusable": false,
+      "focused": false,
+      "inert": false,
+      "layerOpacity": 1.0,
+      "loopPhase": null,
+      "opacity": 1.0,
+      "path": "kit-root/shell/main/form/#2/body/#1/field-directorName/#1",
+      "radius": 0.0,
+      "rect": [
+        210.0,
+        688.38,
+        758.0,
+        28.0
+      ],
+      "role": "group",
+      "scale": 1.0
+    },
+    {
+      "backdropBlur": 0.0,
+      "blur": 0.0,
+      "fill": "#111827ff",
+      "focusVisible": false,
+      "focusable": false,
+      "focused": false,
+      "inert": false,
+      "layerOpacity": 1.0,
+      "loopPhase": null,
+      "opacity": 1.0,
+      "path": "kit-root/shell/main/form/#2/body/#1/field-directorName/#1/#0",
+      "radius": 6.0,
+      "rect": [
+        210.0,
+        688.38,
+        758.0,
+        28.0
+      ],
+      "role": "textbox",
+      "scale": 1.0,
+      "shadows": [
+        {
+          "blur": 0.0,
+          "color": "#f3f4f61c",
+          "inset": false,
+          "spread": 0.5,
+          "x": 0.0,
+          "y": 0.0
+        },
+        {
+          "blur": 1.5,
+          "color": "#0000004d",
+          "inset": false,
+          "spread": 0.0,
+          "x": 0.0,
+          "y": 1.0
+        }
+      ]
+    },
+    {
+      "backdropBlur": 0.0,
+      "blur": 0.0,
+      "fill": "#00000000",
+      "focusVisible": false,
+      "focusable": false,
+      "focused": false,
+      "inert": false,
+      "key": "value",
+      "layerOpacity": 1.0,
+      "loopPhase": null,
+      "opacity": 1.0,
+      "path": "kit-root/shell/main/form/#2/body/#1/field-directorName/#1/#0/value",
+      "radius": 0.0,
+      "rect": [
+        210.0,
+        688.38,
+        750.0,
+        28.0
+      ],
+      "role": "group",
+      "scale": 1.0
+    },
+    {
+      "backdropBlur": 0.0,
+      "blur": 0.0,
+      "fill": "#00000000",
+      "focusVisible": false,
+      "focusable": false,
+      "focused": false,
+      "inert": false,
+      "layerOpacity": 1.0,
+      "loopPhase": null,
+      "opacity": 1.0,
+      "path": "kit-root/shell/main/form/#2/body/#1/field-directorName/#1/#0/value/#0",
+      "radius": 0.0,
+      "rect": [
+        210.0,
+        702.38,
+        2.0,
+        0.0
+      ],
+      "role": "group",
+      "scale": 1.0
+    },
+    {
+      "backdropBlur": 0.0,
+      "blur": 0.0,
+      "color": "#f3f4f6ff",
+      "description": "value reference, read-only",
+      "fill": "#00000000",
+      "focusVisible": false,
+      "focusable": true,
+      "focused": false,
+      "inert": false,
+      "key": "input",
+      "label": "directorName",
+      "layerOpacity": 1.0,
+      "loopPhase": null,
+      "opacity": 1.0,
+      "path": "kit-root/shell/main/form/#2/body/#1/field-directorName/#1/#0/value/input",
+      "radius": 0.0,
+      "rect": [
+        218.0,
+        694.38,
+        742.0,
+        16.0
+      ],
+      "role": "textbox",
+      "scale": 1.0,
+      "text": "Director One",
+      "textStyle": {
+        "family": "Inter",
+        "italic": false,
+        "lineHeight": 16.0,
+        "size": 13.0,
+        "tracking": 0.0,
+        "weight": 400.0
+      }
+    },
+    {
+      "backdropBlur": 0.0,
+      "blur": 0.0,
+      "fill": "#00000000",
+      "focusVisible": false,
+      "focusable": false,
+      "focused": false,
+      "inert": false,
+      "key": "form-actions",
+      "layerOpacity": 1.0,
+      "loopPhase": null,
+      "opacity": 1.0,
+      "path": "kit-root/shell/main/form/form-actions",
+      "radius": 0.0,
+      "rect": [
+        20.0,
+        740.5,
+        960.0,
+        24.0
+      ],
+      "role": "group",
+      "scale": 1.0
+    },
+    {
+      "backdropBlur": 0.0,
+      "blur": 0.0,
+      "description": "One request to update this movie",
+      "fill": "#a78bfaff",
+      "focusVisible": false,
+      "focusable": true,
+      "focused": false,
+      "help": "One request to update this movie",
+      "inert": false,
+      "label": "Save",
+      "layerOpacity": 1.0,
+      "loopPhase": null,
+      "opacity": 1.0,
+      "path": "kit-root/shell/main/form/form-actions/#0",
+      "radius": 6.0,
+      "rect": [
+        20.0,
+        740.5,
+        54.44,
+        24.0
+      ],
+      "role": "button",
+      "scale": 1.0,
+      "shadows": [
+        {
+          "blur": 1.5,
+          "color": "#0000004d",
+          "inset": false,
+          "spread": 0.0,
+          "x": 0.0,
+          "y": 1.0
+        }
+      ]
+    },
+    {
+      "backdropBlur": 0.0,
+      "blur": 0.0,
+      "color": "#111827ff",
+      "fill": "#00000000",
+      "focusVisible": false,
+      "focusable": false,
+      "focused": false,
+      "inert": false,
+      "key": "label",
+      "layerOpacity": 1.0,
+      "loopPhase": null,
+      "opacity": 1.0,
+      "path": "kit-root/shell/main/form/form-actions/#0/label",
+      "radius": 0.0,
+      "rect": [
+        32.0,
+        742.5,
+        30.44,
+        20.0
+      ],
+      "role": "text",
+      "scale": 1.0,
+      "text": "Save",
+      "textStyle": {
+        "family": "Inter",
+        "italic": false,
+        "lineHeight": 20.0,
+        "size": 13.0,
+        "tracking": 0.0,
+        "weight": 500.0
+      }
+    },
+    {
+      "backdropBlur": 0.0,
+      "blur": 0.0,
+      "fill": "#00000000",
+      "focusVisible": false,
+      "focusable": true,
+      "focused": false,
+      "inert": false,
+      "label": "Cancel",
+      "layerOpacity": 1.0,
+      "loopPhase": null,
+      "opacity": 1.0,
+      "path": "kit-root/shell/main/form/form-actions/#1",
+      "radius": 6.0,
+      "rect": [
+        82.44,
+        740.5,
+        67.16,
+        24.0
+      ],
+      "role": "button",
+      "scale": 1.0,
+      "shadows": [
+        {
+          "blur": 0.0,
+          "color": "#f3f4f614",
+          "inset": true,
+          "spread": 1.0,
+          "x": 0.0,
+          "y": 0.0
+        }
+      ]
+    },
+    {
+      "backdropBlur": 0.0,
+      "blur": 0.0,
+      "color": "#f3f4f6ff",
+      "fill": "#00000000",
+      "focusVisible": false,
+      "focusable": false,
+      "focused": false,
+      "inert": false,
+      "key": "label",
+      "layerOpacity": 1.0,
+      "loopPhase": null,
+      "opacity": 1.0,
+      "path": "kit-root/shell/main/form/form-actions/#1/label",
+      "radius": 0.0,
+      "rect": [
+        94.44,
+        742.5,
+        43.16,
+        20.0
+      ],
+      "role": "text",
+      "scale": 1.0,
+      "text": "Cancel",
+      "textStyle": {
+        "family": "Inter",
+        "italic": false,
+        "lineHeight": 20.0,
+        "size": 13.0,
+        "tracking": 0.0,
+        "weight": 500.0
+      }
+    },
+    {
+      "backdropBlur": 0.0,
+      "blur": 0.0,
+      "color": "#a6b0c4ff",
+      "fill": "#00000000",
+      "focusVisible": false,
+      "focusable": false,
+      "focused": false,
+      "inert": false,
+      "layerOpacity": 1.0,
+      "loopPhase": null,
+      "opacity": 1.0,
+      "path": "kit-root/shell/main/form/#4",
+      "radius": 0.0,
+      "rect": [
+        20.0,
+        778.5,
+        960.0,
+        12.0
+      ],
+      "role": "text",
+      "scale": 1.0,
+      "text": "Return in a field saves. Relationships change on the entity's page, one request each.",
+      "textStyle": {
+        "family": "Inter",
+        "italic": false,
+        "lineHeight": 12.0,
+        "size": 11.0,
+        "tracking": 0.0,
+        "weight": 400.0
+      }
+    },
+    {
+      "backdropBlur": 0.0,
+      "blur": 0.0,
+      "fill": "#1a2131ff",
+      "focusVisible": false,
+      "focusable": false,
+      "focused": false,
+      "inert": false,
+      "key": "status",
+      "layerOpacity": 1.0,
+      "loopPhase": null,
+      "opacity": 1.0,
+      "path": "kit-root/shell/status",
+      "radius": 0.0,
+      "rect": [
+        0.0,
+        736.0,
+        1000.0,
+        24.0
+      ],
+      "role": "group",
+      "scale": 1.0
+    },
+    {
+      "backdropBlur": 0.0,
+      "blur": 0.0,
+      "color": "#a6b0c4ff",
+      "fill": "#00000000",
+      "focusVisible": false,
+      "focusable": false,
+      "focused": false,
+      "inert": false,
+      "layerOpacity": 1.0,
+      "loopPhase": null,
+      "opacity": 1.0,
+      "path": "kit-root/shell/status/#0",
+      "radius": 0.0,
+      "rect": [
+        14.0,
+        742.0,
+        257.68,
+        12.0
+      ],
+      "role": "text",
+      "scale": 1.0,
+      "text": "Server: in-process Filmology. No request in flight.",
+      "textStyle": {
+        "family": "Inter",
+        "italic": false,
+        "lineHeight": 12.0,
+        "size": 11.0,
+        "tracking": 0.0,
+        "weight": 400.0
+      }
+    }
+  ],
+  "reduced_motion": false,
+  "scale": 2.0,
+  "t": 0.0,
+  "time_scale": 1.0,
+  "title": "Filmology",
+  "viewport": [
+    1000.0,
+    760.0
+  ],
+  "warnings": []
+}

@@ -1,9 +1,12 @@
-//! DUK Phase 1 "Show": the Filmology client on Rune, against an in-process Filmology server.
-//! `cargo run` opens a window; `cargo run -- --scene NAME --snap out.png` renders headless.
+//! DUK Phases 1 "Show" and 2 "Work": the Filmology client on Rune, against a Filmology server in
+//! this process. `cargo run` opens a window; `cargo run -- --scene NAME --snap out.png` renders
+//! headless. `-- --http` calls the server over HTTP on a local port; `-- --as Reader` (or
+//! `Editor`) restricts the server to reference section 6's people and calls as that one.
 
 #![forbid(unsafe_code)]
 
 mod app;
+mod http;
 mod render;
 mod transport;
 #[cfg(test)]
@@ -12,19 +15,40 @@ mod tests;
 use app::{KINDS, State};
 use digitalrust_client_core::controller::Gesture;
 use digitalrust_client_core::transport::{Outcome, Refused};
+use digitalrust_core::concept::Value;
 use digitalrust_core::id::Id;
 use digitalrust_runtime::persistence::StorageFailure;
 use render::Ui;
 use rune::AppSpec;
-use transport::InProcess;
+use transport::{InProcess, READER};
+
+/// The seeded client with every operation allowed, in process: the evidence default.
+#[cfg(test)]
+fn start() -> Ui {
+    Ui::new(State::new(InProcess::seeded()))
+}
 
 fn init() -> Ui {
-    Ui::new(State::new(InProcess::seeded()))
+    let args = rune::extra_args();
+    let server = InProcess::seeded();
+    let caller = args.iter().position(|a| a == "--as").and_then(|i| args.get(i + 1));
+    if let Some(name) = caller {
+        server.restrict();
+        server.call_as(name);
+    }
+    let caller = caller.map_or(transport::EDITOR, String::as_str);
+    Ui::new(if args.iter().any(|a| a == "--http") { State::over_http(server, caller) } else { State::new(server) })
+}
+
+/// Delivers answers, and the rereads they lead to, until none is due.
+fn settle(s: &mut Ui) {
+    while s.app.deliver(s.app.now) {}
+    s.sync();
 }
 
 /// The id of the listed movie called `name`, after the first list arrived.
 fn movie(s: &mut Ui, name: &str) -> Id {
-    s.app.deliver(0.0);
+    settle(s);
     let list = s.app.client.list(s.app.location()).expect("the movie list arrived");
     list.data
         .iter()
@@ -36,9 +60,32 @@ fn movie(s: &mut Ui, name: &str) -> Id {
 fn open_movie(s: &mut Ui, name: &str) {
     let id = movie(s, name);
     s.app.open("MovieClient", &KINDS[0], id);
+    settle(s);
 }
 
-/// Named states for headless evidence (`--scene NAME`), each a reference check of Show.
+/// Opens the movie's Edit Form, types each value, and sends it.
+fn edit_movie(s: &mut Ui, name: &str, typed: &[(&str, &str)]) {
+    open_movie(s, name);
+    let m = s.app.location().entity.clone();
+    s.app.gesture("MovieClient", Gesture::Choose { action: "edit", entity: m });
+    settle(s);
+    for (field, text) in typed {
+        s.type_text(field, text);
+    }
+    s.app.submit();
+    settle(s);
+}
+
+/// As Reader on a server that grants Reader only the reads (reference section 6).
+fn as_reader(s: &mut Ui) {
+    let server = InProcess::seeded();
+    server.restrict();
+    server.call_as(READER);
+    *s = Ui::new(State::new(server));
+    settle(s);
+}
+
+/// Named states for headless evidence (`--scene NAME`), each a reference check of Show or Work.
 /// A named change to the starting state.
 type Scene = fn(&mut Ui);
 
@@ -60,14 +107,59 @@ const SCENES: &[(&str, Scene)] = &[
     }),
     ("director", |s| {
         open_movie(s, "Film One");
-        s.app.deliver(0.0);
         let m1 = s.app.location().entity.clone();
         s.app.gesture("MovieClient", Gesture::Choose { action: "show_director", entity: m1 });
+    }),
+    // Work: scenario step 18, a successful save shown as the server has it afterwards.
+    ("saved", |s| edit_movie(s, "Film Two", &[("runtime", "30")])),
+    // Work: scenario step 20, the server refuses the alias its rule would set; the draft stays.
+    ("refused-field", |s| {
+        let (d, p) = (s.app.server.create("create_date", &[("year", Value::Int(1984))]), s.app.server.create("create_director", &[("name", Value::text("Director One"))]));
+        let long = [("name", Value::text("The Longest Film Name")), ("primaryPoster.fileName", Value::text("m3.png")), ("releaseDate", Value::text(d.as_str())), ("director", Value::text(p.as_str()))];
+        s.app.server.create("create_movie", &long);
+        s.app.gesture("MovieClient", Gesture::Choose { action: "load", entity: None });
+        edit_movie(s, "The Longest Film Name", &[("runtime", "30")]);
+    }),
+    // Work: scenario step 2, the year 927 refused by DateClient before sending.
+    ("refused-early", |s| {
+        s.app.gesture("DateClient", Gesture::Choose { action: "add", entity: None });
+        s.type_text("year", "927");
+        s.app.submit();
+        settle(s);
+    }),
+    // Work: scenario step 13, the delete's confirmation names the poster that goes with it.
+    ("delete-confirm", |s| {
+        open_movie(s, "Film One");
+        s.app.ask_delete();
+    }),
+    ("create-movie", |s| {
+        s.app.gesture("MovieClient", Gesture::Choose { action: "add", entity: None });
+        s.type_text("name", "Film X");
+        settle(s);
+    }),
+    // Work: check 2.a, Reader is offered no change.
+    ("reader", |s| {
+        as_reader(s);
+        open_movie(s, "Film One");
+    }),
+    // Work: check 2.b, Reader's delete of M2 sent by hand; the server says no.
+    ("reader-delete", |s| {
+        as_reader(s);
+        open_movie(s, "Film Two");
+        let m2 = s.app.location().entity.clone();
+        s.app.gesture("MovieClient", Gesture::Choose { action: "delete", entity: m2 });
+        settle(s);
     }),
 ];
 
 fn spec() -> AppSpec<Ui> {
-    AppSpec { scenes: SCENES, poll: Some(render::poll), ..AppSpec::new("Filmology", (1000.0, 760.0), init, render::view) }
+    AppSpec {
+        scenes: SCENES,
+        poll: Some(render::poll),
+        // HTTP answers arrive on the worker thread, which wakes the window to deliver them.
+        setup: Some(|s: &mut Ui, waker| s.app.set_wake(waker)),
+        ..AppSpec::new("Filmology", (1000.0, 760.0), init, render::view)
+    }
 }
 
 fn main() {

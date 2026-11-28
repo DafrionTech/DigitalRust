@@ -32,10 +32,6 @@
                 ],
                 "children": [
                   {
-                    "actions": [
-                      "click",
-                      "focus"
-                    ],
                     "bounds": [
                       10.0,
                       10.0,
@@ -43,7 +39,10 @@
                       24.0
                     ],
                     "name": "Back",
-                    "role": "button"
+                    "role": "button",
+                    "states": [
+                      "disabled"
+                    ]
                   },
                   {
                     "bounds": [
@@ -146,11 +145,26 @@
                         "bounds": [
                           20.0,
                           64.0,
-                          960.0,
+                          857.8,
                           25.0
                         ],
                         "name": "Movies",
                         "role": "heading"
+                      },
+                      {
+                        "actions": [
+                          "click",
+                          "focus",
+                          "scroll-into-view"
+                        ],
+                        "bounds": [
+                          889.8,
+                          64.5,
+                          90.2,
+                          24.0
+                        ],
+                        "name": "Add movie",
+                        "role": "button"
                       },
                       {
                         "actions": [
@@ -454,7 +468,7 @@
                                         "role": "grid-cell"
                                       }
                                     ],
-                                    "key": "18ec4e46acdbdbcc-4",
+                                    "key": "18ec50b618c04341-4",
                                     "name": "Film One Director One 1927 none",
                                     "position": 1,
                                     "role": "row"
@@ -588,7 +602,7 @@
                                         "role": "grid-cell"
                                       }
                                     ],
-                                    "key": "18ec4e46acdbdbcc-6",
+                                    "key": "18ec50b618c04341-6",
                                     "name": "Film Two Director One 1984 1927",
                                     "position": 2,
                                     "role": "row"
@@ -771,11 +785,11 @@
       "blur": 0.0,
       "fill": "#00000000",
       "focusVisible": false,
-      "focusable": true,
+      "focusable": false,
       "focused": false,
       "inert": false,
       "label": "Back",
-      "layerOpacity": 1.0,
+      "layerOpacity": 0.5,
       "loopPhase": null,
       "opacity": 1.0,
       "path": "kit-root/shell/nav/#0",
@@ -809,7 +823,7 @@
       "focused": false,
       "inert": false,
       "key": "label",
-      "layerOpacity": 1.0,
+      "layerOpacity": 0.5,
       "loopPhase": null,
       "opacity": 1.0,
       "path": "kit-root/shell/nav/#0/label",
@@ -1155,7 +1169,6 @@
     {
       "backdropBlur": 0.0,
       "blur": 0.0,
-      "color": "#f3f4f6ff",
       "fill": "#00000000",
       "focusVisible": false,
       "focusable": false,
@@ -1172,6 +1185,29 @@
         960.0,
         25.0
       ],
+      "role": "group",
+      "scale": 1.0
+    },
+    {
+      "backdropBlur": 0.0,
+      "blur": 0.0,
+      "color": "#f3f4f6ff",
+      "fill": "#00000000",
+      "focusVisible": false,
+      "focusable": false,
+      "focused": false,
+      "inert": false,
+      "layerOpacity": 1.0,
+      "loopPhase": null,
+      "opacity": 1.0,
+      "path": "kit-root/shell/main/list-report/#0/#0",
+      "radius": 0.0,
+      "rect": [
+        20.0,
+        64.0,
+        857.81,
+        25.0
+      ],
       "role": "heading",
       "scale": 1.0,
       "text": "Movies",
@@ -1182,6 +1218,72 @@
         "size": 20.0,
         "tracking": 0.0,
         "weight": 600.0
+      }
+    },
+    {
+      "backdropBlur": 0.0,
+      "blur": 0.0,
+      "fill": "#a78bfaff",
+      "focusVisible": false,
+      "focusable": true,
+      "focused": false,
+      "inert": false,
+      "label": "Add movie",
+      "layerOpacity": 1.0,
+      "loopPhase": null,
+      "opacity": 1.0,
+      "path": "kit-root/shell/main/list-report/#0/#1",
+      "radius": 6.0,
+      "rect": [
+        889.81,
+        64.5,
+        90.19,
+        24.0
+      ],
+      "role": "button",
+      "scale": 1.0,
+      "shadows": [
+        {
+          "blur": 1.5,
+          "color": "#0000004d",
+          "inset": false,
+          "spread": 0.0,
+          "x": 0.0,
+          "y": 1.0
+        }
+      ]
+    },
+    {
+      "backdropBlur": 0.0,
+      "blur": 0.0,
+      "color": "#111827ff",
+      "fill": "#00000000",
+      "focusVisible": false,
+      "focusable": false,
+      "focused": false,
+      "inert": false,
+      "key": "label",
+      "layerOpacity": 1.0,
+      "loopPhase": null,
+      "opacity": 1.0,
+      "path": "kit-root/shell/main/list-report/#0/#1/label",
+      "radius": 0.0,
+      "rect": [
+        901.81,
+        66.5,
+        66.19,
+        20.0
+      ],
+      "role": "text",
+      "scale": 1.0,
+      "text": "Add movie",
+      "textStyle": {
+        "family": "Inter",
+        "italic": false,
+        "lineHeight": 20.0,
+        "size": 13.0,
+        "tracking": 0.0,
+        "weight": 500.0
       }
     },
     {
@@ -1816,11 +1918,11 @@
       "focusable": false,
       "focused": false,
       "inert": false,
-      "key": "18ec4e46acdbdbcc-4",
+      "key": "18ec50b618c04341-4",
       "layerOpacity": 1.0,
       "loopPhase": null,
       "opacity": 1.0,
-      "path": "kit-root/shell/main/list-report/list/viewport/rows/18ec4e46acdbdbcc-4",
+      "path": "kit-root/shell/main/list-report/list/viewport/rows/18ec50b618c04341-4",
       "radius": 0.0,
       "rect": [
         20.0,
@@ -1843,7 +1945,7 @@
       "layerOpacity": 1.0,
       "loopPhase": null,
       "opacity": 1.0,
-      "path": "kit-root/shell/main/list-report/list/viewport/rows/18ec4e46acdbdbcc-4/name",
+      "path": "kit-root/shell/main/list-report/list/viewport/rows/18ec50b618c04341-4/name",
       "radius": 0.0,
       "rect": [
         20.0,
@@ -1866,7 +1968,7 @@
       "layerOpacity": 1.0,
       "loopPhase": null,
       "opacity": 1.0,
-      "path": "kit-root/shell/main/list-report/list/viewport/rows/18ec4e46acdbdbcc-4/name/#0",
+      "path": "kit-root/shell/main/list-report/list/viewport/rows/18ec50b618c04341-4/name/#0",
       "radius": 0.0,
       "rect": [
         30.0,
@@ -1898,7 +2000,7 @@
       "layerOpacity": 1.0,
       "loopPhase": null,
       "opacity": 1.0,
-      "path": "kit-root/shell/main/list-report/list/viewport/rows/18ec4e46acdbdbcc-4/directorName",
+      "path": "kit-root/shell/main/list-report/list/viewport/rows/18ec50b618c04341-4/directorName",
       "radius": 0.0,
       "rect": [
         470.0,
@@ -1921,7 +2023,7 @@
       "layerOpacity": 1.0,
       "loopPhase": null,
       "opacity": 1.0,
-      "path": "kit-root/shell/main/list-report/list/viewport/rows/18ec4e46acdbdbcc-4/directorName/#0",
+      "path": "kit-root/shell/main/list-report/list/viewport/rows/18ec50b618c04341-4/directorName/#0",
       "radius": 0.0,
       "rect": [
         480.0,
@@ -1953,7 +2055,7 @@
       "layerOpacity": 1.0,
       "loopPhase": null,
       "opacity": 1.0,
-      "path": "kit-root/shell/main/list-report/list/viewport/rows/18ec4e46acdbdbcc-4/@releaseDate",
+      "path": "kit-root/shell/main/list-report/list/viewport/rows/18ec50b618c04341-4/@releaseDate",
       "radius": 0.0,
       "rect": [
         640.0,
@@ -1976,7 +2078,7 @@
       "layerOpacity": 1.0,
       "loopPhase": null,
       "opacity": 1.0,
-      "path": "kit-root/shell/main/list-report/list/viewport/rows/18ec4e46acdbdbcc-4/@releaseDate/#0",
+      "path": "kit-root/shell/main/list-report/list/viewport/rows/18ec50b618c04341-4/@releaseDate/#0",
       "radius": 0.0,
       "rect": [
         650.0,
@@ -2008,7 +2110,7 @@
       "layerOpacity": 1.0,
       "loopPhase": null,
       "opacity": 1.0,
-      "path": "kit-root/shell/main/list-report/list/viewport/rows/18ec4e46acdbdbcc-4/@premiereDate",
+      "path": "kit-root/shell/main/list-report/list/viewport/rows/18ec50b618c04341-4/@premiereDate",
       "radius": 0.0,
       "rect": [
         810.0,
@@ -2031,7 +2133,7 @@
       "layerOpacity": 1.0,
       "loopPhase": null,
       "opacity": 1.0,
-      "path": "kit-root/shell/main/list-report/list/viewport/rows/18ec4e46acdbdbcc-4/@premiereDate/#0",
+      "path": "kit-root/shell/main/list-report/list/viewport/rows/18ec50b618c04341-4/@premiereDate/#0",
       "radius": 0.0,
       "rect": [
         820.0,
@@ -2059,11 +2161,11 @@
       "focusable": false,
       "focused": false,
       "inert": false,
-      "key": "18ec4e46acdbdbcc-6",
+      "key": "18ec50b618c04341-6",
       "layerOpacity": 1.0,
       "loopPhase": null,
       "opacity": 1.0,
-      "path": "kit-root/shell/main/list-report/list/viewport/rows/18ec4e46acdbdbcc-6",
+      "path": "kit-root/shell/main/list-report/list/viewport/rows/18ec50b618c04341-6",
       "radius": 0.0,
       "rect": [
         20.0,
@@ -2086,7 +2188,7 @@
       "layerOpacity": 1.0,
       "loopPhase": null,
       "opacity": 1.0,
-      "path": "kit-root/shell/main/list-report/list/viewport/rows/18ec4e46acdbdbcc-6/name",
+      "path": "kit-root/shell/main/list-report/list/viewport/rows/18ec50b618c04341-6/name",
       "radius": 0.0,
       "rect": [
         20.0,
@@ -2109,7 +2211,7 @@
       "layerOpacity": 1.0,
       "loopPhase": null,
       "opacity": 1.0,
-      "path": "kit-root/shell/main/list-report/list/viewport/rows/18ec4e46acdbdbcc-6/name/#0",
+      "path": "kit-root/shell/main/list-report/list/viewport/rows/18ec50b618c04341-6/name/#0",
       "radius": 0.0,
       "rect": [
         30.0,
@@ -2141,7 +2243,7 @@
       "layerOpacity": 1.0,
       "loopPhase": null,
       "opacity": 1.0,
-      "path": "kit-root/shell/main/list-report/list/viewport/rows/18ec4e46acdbdbcc-6/directorName",
+      "path": "kit-root/shell/main/list-report/list/viewport/rows/18ec50b618c04341-6/directorName",
       "radius": 0.0,
       "rect": [
         470.0,
@@ -2164,7 +2266,7 @@
       "layerOpacity": 1.0,
       "loopPhase": null,
       "opacity": 1.0,
-      "path": "kit-root/shell/main/list-report/list/viewport/rows/18ec4e46acdbdbcc-6/directorName/#0",
+      "path": "kit-root/shell/main/list-report/list/viewport/rows/18ec50b618c04341-6/directorName/#0",
       "radius": 0.0,
       "rect": [
         480.0,
@@ -2196,7 +2298,7 @@
       "layerOpacity": 1.0,
       "loopPhase": null,
       "opacity": 1.0,
-      "path": "kit-root/shell/main/list-report/list/viewport/rows/18ec4e46acdbdbcc-6/@releaseDate",
+      "path": "kit-root/shell/main/list-report/list/viewport/rows/18ec50b618c04341-6/@releaseDate",
       "radius": 0.0,
       "rect": [
         640.0,
@@ -2219,7 +2321,7 @@
       "layerOpacity": 1.0,
       "loopPhase": null,
       "opacity": 1.0,
-      "path": "kit-root/shell/main/list-report/list/viewport/rows/18ec4e46acdbdbcc-6/@releaseDate/#0",
+      "path": "kit-root/shell/main/list-report/list/viewport/rows/18ec50b618c04341-6/@releaseDate/#0",
       "radius": 0.0,
       "rect": [
         650.0,
@@ -2251,7 +2353,7 @@
       "layerOpacity": 1.0,
       "loopPhase": null,
       "opacity": 1.0,
-      "path": "kit-root/shell/main/list-report/list/viewport/rows/18ec4e46acdbdbcc-6/@premiereDate",
+      "path": "kit-root/shell/main/list-report/list/viewport/rows/18ec50b618c04341-6/@premiereDate",
       "radius": 0.0,
       "rect": [
         810.0,
@@ -2274,7 +2376,7 @@
       "layerOpacity": 1.0,
       "loopPhase": null,
       "opacity": 1.0,
-      "path": "kit-root/shell/main/list-report/list/viewport/rows/18ec4e46acdbdbcc-6/@premiereDate/#0",
+      "path": "kit-root/shell/main/list-report/list/viewport/rows/18ec50b618c04341-6/@premiereDate/#0",
       "radius": 0.0,
       "rect": [
         820.0,
