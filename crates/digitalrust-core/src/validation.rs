@@ -59,6 +59,13 @@ pub enum Refusal {
     NoSuchEntity(Id),
     /// Building the defaults an entity needs did not end (1.7).
     DefaultCycle(String),
+    /// A rule would read or change an entity it does not declare (1.16).
+    OutOfScope {
+        rule: String,
+        entity: String,
+    },
+    /// Rules kept triggering each other past the bound.
+    RuleCycle(String),
 }
 
 impl fmt::Display for Refusal {
@@ -106,6 +113,10 @@ impl fmt::Display for Refusal {
             Self::NotCreatable { role } => write!(f, "entities cannot be created through `{role}`"),
             Self::NoSuchEntity(id) => write!(f, "no entity `{id}`"),
             Self::DefaultCycle(t) => write!(f, "the defaults of `{t}` do not end"),
+            Self::OutOfScope { rule, entity } => {
+                write!(f, "rule `{rule}` does not declare `{entity}`")
+            }
+            Self::RuleCycle(rule) => write!(f, "rule `{rule}` keeps triggering rules"),
         }
     }
 }
