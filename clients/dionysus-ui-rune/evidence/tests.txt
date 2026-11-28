@@ -1,0 +1,16 @@
+test tests::a_slow_answer_leaves_the_client_usable ... 3 x Tab to button Dates
+test tests::each_ending_looks_distinct ... ok
+test tests::every_movie_widget_is_reached_by_tab_and_named ... ok
+test tests::following_m1s_relationships_shows_what_the_server_holds ... 20 x Tab to button 1927
+15 x Tab to button 1927
+16 x Tab to button Director One
+17 x Tab to button Actor One
+test tests::keyboard_walks_list_movie_director_and_back ... 6 x Tab to grid Movies
+1 x Tab to button Director
+11 x Tab to button Back
+test tests::primary_actions_carry_the_accent ... ok
+test tests::read_only_values_cannot_be_edited ... 15 x Tab to textbox created
+4 x Tab to textbox directorName
+16 x Tab to textbox name
+test tests::views_emit_gestures_only ... ok
+test result: ok. 8 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 20.57s
