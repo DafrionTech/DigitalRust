@@ -51,3 +51,7 @@ cargo test --locked --manifest-path adapters/seaorm-sqlite/Cargo.toml --all-targ
 ## License
 
 [Eclipse Public License 2.0](LICENSE).
+
+## Client applications: Dionysus UI Kit
+
+The proposed [Dionysus UI Kit specification](docs/Dionysus_UI_Kit_Specification.md) extends DigitalRust to native generated Rust clients. Rune is the primary renderer; GPUI + GPUI Kit is the secondary target. Client implementation and Filmology conformance are pending.
