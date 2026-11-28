@@ -2,6 +2,7 @@
 
 pub mod digest;
 pub mod events;
+pub mod evidence;
 pub mod json;
 pub mod manifest;
 pub mod registry;
