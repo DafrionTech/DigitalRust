@@ -134,3 +134,181 @@ async fn the_change_route_hands_the_package_to_the_handler() {
         .unwrap();
     assert_eq!(unconfigured.status(), StatusCode::NOT_IMPLEMENTED);
 }
+
+/// The customer-inquiry T2 scenario over HTTP (reference §5; Step 5 reviewer checks 1 and 5): the
+/// pinned package sets `retry_after_seconds` to 30, the contention answer says so, a repeat is
+/// answered with the first outcome, a stale package is refused, and a second change sets it back.
+#[tokio::test]
+async fn customer_inquiry_t2_changes_the_retry_after_over_http() {
+    use digitalrust_codecs::package::{EXAMPLE_KEY, example_seal, example_verifier};
+    use digitalrust_codecs::{evidence, manifest};
+    use digitalrust_core::event::Event;
+    use digitalrust_runtime::change::ChangeEngine;
+    use digitalrust_runtime::components::{self, Digests};
+    use digitalrust_runtime::configuration::{LiveSettings, SettingsRegistry};
+    use digitalrust_runtime::reporting::{self, Lifecycle, Meter};
+
+    const EXAMPLES: &str = concat!(
+        env!("CARGO_MANIFEST_DIR"),
+        "/../digitalrust-conformance/aphrodites/Aphrodites_3_Schemas/examples/valid/"
+    );
+    let example = |name: &str| std::fs::read(format!("{EXAMPLES}{name}")).unwrap();
+
+    let store = MemoryStore::new(&customer_inquiry::MODEL);
+    customer_inquiry::seed(&store).await.unwrap();
+    let declared = SettingsRegistry::load(
+        &customer_inquiry::SETTINGS,
+        std::iter::empty::<(&str, &str)>(),
+    )
+    .unwrap();
+    let live = Arc::new(LiveSettings::new(declared, "revision-1"));
+    let reading = live.clone();
+    let component = Arc::new(
+        customer_inquiry::component(store)
+            .with_retry_after(move || reading.current().integer("retry_after_seconds")),
+    );
+    let deployment =
+        SettingsRegistry::load(&components::SETTINGS, [("deployment", "lab-1")]).unwrap();
+    let manager = Arc::new(ComponentManager::new(&deployment));
+    manager.on_warning(|_| {});
+    // The digest of the published manifest, which the pinned package names as its binding.
+    let digests = Digests {
+        build: customer_inquiry::binding().build_digest,
+        manifest: "sha256:5ce2d8d72ce65c20ab735805c80047f2fc566171790149ff06c75ae31e78d979".into(),
+    };
+    manager
+        .install_with(customer_inquiry::manifest(), digests, component.clone())
+        .unwrap();
+
+    // 2026-11-23T12:00:00Z, before every package's `valid_until`.
+    let source = SettingsRegistry::load(
+        &reporting::SETTINGS,
+        [("source", "urn:example:source:customer-inquiry-lab")],
+    )
+    .unwrap();
+    let meter = Arc::new(
+        Meter::new(
+            &manager,
+            customer_inquiry::COMPONENT,
+            &source,
+            3_600_000,
+            Arc::new(|| 1_795_435_200_000),
+            Arc::new(|_| {}),
+        )
+        .unwrap_or_else(|_| panic!("customer-inquiry is bound")),
+    );
+    let (_, control) =
+        manifest::read_with_control(&example("manifest-customer-inquiry.json")).unwrap();
+    let engine = Arc::new(ChangeEngine::new(
+        meter.clone(),
+        live.clone(),
+        control.unwrap(),
+        example_verifier(EXAMPLE_KEY),
+    ));
+    let reports = Arc::new(Mutex::new(Vec::<Event>::new()));
+    let sink = reports.clone();
+    let handler = digitalrust_axum::change_handler(
+        customer_inquiry::COMPONENT,
+        engine,
+        Arc::new(move |e| sink.lock().unwrap().push(e)),
+    );
+    let r = router(&manager, Some(handler));
+
+    let send = |bytes: Vec<u8>| {
+        let r = r.clone();
+        async move {
+            let request = Request::post("/components/customer-inquiry/changes")
+                .header(header::CONTENT_TYPE, "application/json")
+                .body(Body::from(bytes))
+                .unwrap();
+            let response = r.oneshot(request).await.unwrap();
+            let status = response.status();
+            let body: Value =
+                serde_json::from_slice(&to_bytes(response.into_body(), usize::MAX).await.unwrap())
+                    .unwrap();
+            (status, body)
+        }
+    };
+    let retry_after = || {
+        let r = r.clone();
+        let store = component.dispatcher.store();
+        store.fail_with(Some(StorageFailure::Busy));
+        async move {
+            let busy = r.oneshot(inquire()).await.unwrap();
+            assert_eq!(busy.status(), StatusCode::SERVICE_UNAVAILABLE);
+            busy.headers()[header::RETRY_AFTER]
+                .to_str()
+                .unwrap()
+                .to_owned()
+        }
+    };
+    // A later package the twin approves: the pinned one with other values, sealed with the example key.
+    let package = |change: &str, expects: &str, brings: &str, seconds: i64| {
+        let mut p: Value = serde_json::from_slice(&example("package-l1-setting.json")).unwrap();
+        p["change"] = json!(change);
+        p["expects"] = json!(expects);
+        p["brings"] = json!(brings);
+        p["content"]["settings"]["retry_after_seconds"] = json!(seconds);
+        example_seal(
+            &mut p,
+            "example-approver",
+            "2026-11-23T12:00:00Z",
+            EXAMPLE_KEY,
+        );
+        serde_json::to_vec(&p).unwrap()
+    };
+
+    // 1. Revision 1.
+    assert_eq!(
+        meter.lifecycle(Lifecycle::Running, None).data["revision"],
+        digitalrust_core::concept::Value::text("revision-1")
+    );
+    // 2. The pinned L1 package: 5 → 30, revision 1 → 2.
+    let (status, body) = send(example("package-l1-setting.json")).await;
+    assert_eq!(
+        (status, body["step"].as_str(), body["revision"].as_str()),
+        (StatusCode::OK, Some("applied"), Some("revision-2"))
+    );
+    // 3. The contention answer says 30.
+    assert_eq!(retry_after().await, "30");
+    // 4. The same package again: the first outcome; revision 2 stays.
+    let (status, again) = send(example("package-l1-setting.json")).await;
+    assert_eq!(
+        (status, again["step"].as_str()),
+        (StatusCode::OK, Some("applied"))
+    );
+    assert_eq!(live.revision(), "revision-2");
+    // 5. A package that expects revision 1: refused, revision 2 stays.
+    let (status, stale) = send(package("change-0003", "revision-1", "revision-9", 60)).await;
+    assert_eq!(
+        (status, stale["step"].as_str()),
+        (StatusCode::UNPROCESSABLE_ENTITY, Some("refused"))
+    );
+    assert!(
+        stale["reason"].as_str().unwrap().contains("revision-2"),
+        "{stale}"
+    );
+    assert_eq!(live.revision(), "revision-2");
+    assert_eq!(retry_after().await, "30");
+    // 6. Back to 5: revision 2 → 3.
+    let (status, back) = send(package("change-0002", "revision-2", "revision-3", 5)).await;
+    assert_eq!(
+        (status, back["revision"].as_str()),
+        (StatusCode::OK, Some("revision-3"))
+    );
+    assert_eq!(
+        meter.lifecycle(Lifecycle::Running, None).data["revision"],
+        digitalrust_core::concept::Value::text("revision-3")
+    );
+    // 7. The contention answer says 5 again.
+    assert_eq!(retry_after().await, "5");
+
+    // Each package gave a change report, written per the evidence schema (5.5).
+    let reports = reports.lock().unwrap();
+    assert_eq!(reports.len(), 4);
+    for report in reports.iter() {
+        let wire: Value =
+            serde_json::from_slice(&evidence::encode(report, "example-twin")).unwrap();
+        assert_eq!(wire["type"], "org.freetakteam.aphrodites.change.v1");
+    }
+}

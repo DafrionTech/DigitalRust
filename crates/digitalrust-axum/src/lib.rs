@@ -41,9 +41,11 @@ use axum::response::{IntoResponse, Response};
 use axum::routing::{get, post};
 use axum::{BoxError, Router};
 use digitalrust_codecs::{Codec, CodecRegistry};
+use digitalrust_core::event::Event;
 use digitalrust_core::manifest::Binding;
 use digitalrust_core::operation::Input;
 use digitalrust_core::operation::{Ending, FieldType, Invalid, Operation, OutputType, Refused};
+use digitalrust_runtime::change::{ChangeEngine, Step};
 use digitalrust_runtime::components::{ComponentManager, State as ComponentState};
 use digitalrust_runtime::dispatcher::Dispatcher;
 use digitalrust_runtime::iam::Caller;
@@ -124,6 +126,41 @@ async fn call<S: Outbox + Send + Sync + 'static>(
 /// Reads and applies one change package for a component, and says what happened (§11). The
 /// change engine behind it, not this channel, checks the package.
 pub type ChangeHandler = Arc<dyn Fn(&str, &[u8]) -> (StatusCode, Json) + Send + Sync>;
+
+/// The change route's handler for one component's change engine (Aphrodites 5.2–5.5). Each
+/// outcome's change report goes to `report`, so the host stages it in the outbox like any other
+/// report. Applied answers 200, pending 202, refused 422, failed 500; bytes that are not a change
+/// package answer 400 with no report.
+pub fn change_handler(
+    component: &str,
+    engine: Arc<ChangeEngine>,
+    report: Arc<dyn Fn(Event) + Send + Sync>,
+) -> ChangeHandler {
+    let component = component.to_owned();
+    Arc::new(move |target: &str, body: &[u8]| {
+        if target != component {
+            return (StatusCode::NOT_FOUND, Json::Null);
+        }
+        let package = match digitalrust_codecs::package::read(body) {
+            Ok(package) => package,
+            Err(reason) => return (StatusCode::BAD_REQUEST, json!({"reason": reason})),
+        };
+        let outcome = engine.apply(&package);
+        let (status, step, reason) = match &outcome.step {
+            Step::Applied => (StatusCode::OK, "applied", None),
+            Step::Pending => (StatusCode::ACCEPTED, "pending", None),
+            Step::Refused(r) => (StatusCode::UNPROCESSABLE_ENTITY, "refused", Some(r)),
+            Step::Failed(r) => (StatusCode::INTERNAL_SERVER_ERROR, "failed", Some(r)),
+        };
+        let mut body =
+            json!({"change": outcome.change, "step": step, "revision": outcome.revision});
+        if let Some(reason) = reason {
+            body["reason"] = json!(reason);
+        }
+        report(outcome.report);
+        (status, body)
+    })
+}
 
 struct Components {
     manager: Arc<ComponentManager>,
