@@ -145,6 +145,20 @@ pub struct Package {
     pub digest: String,
     pub approval: Option<Approval>,
     pub proof: Option<Proof>,
+    /// For L3, the new component. None for L1 and L2.
+    pub replacement: Option<Replacement>,
+}
+
+/// The new component an L3 package names (7.3). In an L3 package `expects` and `brings` are the
+/// component versions in effect and brought.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Replacement {
+    /// Where the new component is found; how is the framework's choice.
+    pub reference: String,
+    /// The digest of the new component as found at `reference`.
+    pub digest: String,
+    /// The digest of the manifest inside the new component.
+    pub brings_binding: String,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]

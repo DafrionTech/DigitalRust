@@ -10,8 +10,12 @@
 //! Nothing here reaches the twin host, so a component that cannot reach it keeps its last approved
 //! settings (5.6). Nothing here writes to the model either: the engine changes only the component's
 //! own live settings, and a difference is only ever reported (5.7).
+//!
+//! A class L3 package replaces the component instead: [`crate::replacement`], once the engine is
+//! [`ChangeEngine::replacing`].
 
 use crate::configuration::{LiveSettings, SettingsRegistry};
+use crate::replacement::{self, Replacer};
 use crate::reporting::Meter;
 use digitalrust_core::concept::Value;
 use digitalrust_core::event::Event;
@@ -29,7 +33,7 @@ pub enum Step {
     Pending,
     Refused(String),
     /// A change that was allowed and did not take effect. An L1 change cannot fail once its values
-    /// are type-checked; Step 7 fails a replacement.
+    /// are type-checked; a replacement fails when its new build does not start.
     Failed(String),
 }
 
@@ -78,6 +82,7 @@ pub struct ChangeEngine {
     control: Control,
     verifier: Verifier,
     state: Mutex<State>,
+    replacer: Option<Replacer>,
 }
 
 impl ChangeEngine {
@@ -100,7 +105,14 @@ impl ChangeEngine {
             control,
             verifier: Box::new(verifier),
             state: Mutex::default(),
+            replacer: None,
         }
+    }
+
+    /// Takes class L3 packages too, replacing the component as `replacer` says (Step 7).
+    pub fn replacing(mut self, replacer: Replacer) -> Self {
+        self.replacer = Some(replacer);
+        self
     }
 
     /// Checks `package` and applies it, or refuses it with nothing changed. The same authentic
@@ -115,6 +127,18 @@ impl ChangeEngine {
         let mut state = self.state.lock().unwrap_or_else(|e| e.into_inner());
         if let Some(first) = state.done.get(&package.change) {
             return first.clone();
+        }
+        if package.class == Class::L3 {
+            let step = replacement::replace(
+                self.replacer.as_ref(),
+                &self.meter,
+                &self.control,
+                package,
+                state.pending.as_ref(),
+            );
+            let outcome = self.outcome(package, step, self.live.revision());
+            state.done.insert(package.change.clone(), outcome.clone());
+            return outcome;
         }
         let outcome = match self.allowed(package, &state) {
             Err(reason) => self.outcome(package, Step::Refused(reason), self.live.revision()),

@@ -9,7 +9,7 @@ use crate::digest::{approval_digest, example_proof, package_digest};
 use crate::events::parse_rfc3339;
 use crate::manifest::{digest, object, only, text};
 use digitalrust_core::concept::Value;
-use digitalrust_core::manifest::{Approval, Class, Package, Proof};
+use digitalrust_core::manifest::{Approval, Class, Package, Proof, Replacement};
 use serde_json::{Map, Value as Json};
 
 pub const EXAMPLE_PROOF: &str = "example-hmac-sha256";
@@ -17,7 +17,7 @@ pub const EXAMPLE_PROOF: &str = "example-hmac-sha256";
 pub const EXAMPLE_KEY: &[u8] = b"aphrodites-example-key";
 
 /// The package, or why it cannot be read at all.
-// shortcut: L2 and L3 content is not read, since the engine refuses those classes until Steps 6 and 7; read it there.
+// shortcut: L2 content is not read, since the engine refuses that class until Step 6; read it there.
 pub fn read(body: &[u8]) -> Result<Package, String> {
     let json: Json =
         serde_json::from_slice(body).map_err(|_| "a change package is one JSON object")?;
@@ -94,6 +94,10 @@ pub fn read(body: &[u8]) -> Result<Package, String> {
         digest: package_digest(&json),
         approval,
         proof,
+        replacement: match class {
+            Class::L3 => Some(replacement(content)?),
+            Class::L1 | Class::L2 => None,
+        },
     })
 }
 
@@ -141,6 +145,19 @@ pub fn example_seal(package: &mut Json, approved_by: &str, approved_at: &str, ke
         "kind": EXAMPLE_PROOF,
         "value": example_proof(&approval, key),
     });
+}
+
+/// The content of an L3 package: the new component's reference and digest, and its manifest's
+/// digest (7.3).
+fn replacement(content: &Map<String, Json>) -> Result<Replacement, String> {
+    only(content, "content", &["package", "brings_binding"])?;
+    let package = object(content, "package")?;
+    only(package, "content.package", &["reference", "digest"])?;
+    Ok(Replacement {
+        reference: text(package, "reference")?,
+        digest: digest(package, "digest")?,
+        brings_binding: digest(content, "brings_binding")?,
+    })
 }
 
 #[cfg(test)]
