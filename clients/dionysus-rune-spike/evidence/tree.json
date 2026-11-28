@@ -1,0 +1,2121 @@
+{
+  "accessibility": {
+    "bounds": [
+      0.0,
+      0.0,
+      560.0,
+      520.0
+    ],
+    "children": [
+      {
+        "bounds": [
+          0.0,
+          0.0,
+          560.0,
+          520.0
+        ],
+        "children": [
+          {
+            "bounds": [
+              0.0,
+              0.0,
+              560.0,
+              520.0
+            ],
+            "children": [
+              {
+                "bounds": [
+                  20.0,
+                  20.0,
+                  520.0,
+                  21.0
+                ],
+                "name": "Dionysus UI Kit: Rune Phase 0",
+                "role": "label"
+              },
+              {
+                "bounds": [
+                  20.0,
+                  81.0,
+                  520.0,
+                  32.0
+                ],
+                "children": [
+                  {
+                    "actions": [
+                      "click",
+                      "focus",
+                      "set-value",
+                      "replace-selected-text",
+                      "set-text-selection"
+                    ],
+                    "bounds": [
+                      32.0,
+                      86.5,
+                      496.0,
+                      21.0
+                    ],
+                    "key": "input",
+                    "name": "Title",
+                    "placeholder": "Film title",
+                    "role": "text-input",
+                    "selection": [
+                      1,
+                      7,
+                      1,
+                      7
+                    ],
+                    "value": "Stalker"
+                  }
+                ],
+                "key": "wrapper",
+                "role": "group"
+              },
+              {
+                "bounds": [
+                  20.0,
+                  127.0,
+                  520.0,
+                  52.0
+                ],
+                "children": [
+                  {
+                    "bounds": [
+                      20.0,
+                      151.0,
+                      512.0,
+                      28.0
+                    ],
+                    "children": [
+                      {
+                        "actions": [
+                          "click"
+                        ],
+                        "bounds": [
+                          28.0,
+                          157.0,
+                          504.0,
+                          16.0
+                        ],
+                        "key": "input",
+                        "name": "Film id",
+                        "role": "text-input",
+                        "selection": [
+                          1,
+                          2,
+                          1,
+                          2
+                        ],
+                        "states": [
+                          "read-only"
+                        ],
+                        "value": "f2"
+                      }
+                    ],
+                    "key": "value",
+                    "role": "group"
+                  }
+                ],
+                "name": "Film id (read-only)",
+                "role": "group"
+              },
+              {
+                "actions": [
+                  "click",
+                  "focus",
+                  "expand"
+                ],
+                "bounds": [
+                  20.0,
+                  193.0,
+                  124.4,
+                  24.0
+                ],
+                "hasPopup": "listbox",
+                "key": "genre-trigger",
+                "name": "Genre",
+                "role": "combo-box",
+                "states": [
+                  "collapsed"
+                ],
+                "value": "Science fiction"
+              },
+              {
+                "actions": [
+                  "click",
+                  "focus"
+                ],
+                "bounds": [
+                  156.4,
+                  193.0,
+                  54.4,
+                  24.0
+                ],
+                "name": "Save",
+                "role": "button"
+              },
+              {
+                "bounds": [
+                  222.8,
+                  196.9,
+                  86.8,
+                  16.3
+                ],
+                "name": "Saved 0 times",
+                "role": "label"
+              },
+              {
+                "actions": [
+                  "focus"
+                ],
+                "bounds": [
+                  20.0,
+                  231.0,
+                  520.0,
+                  170.0
+                ],
+                "children": [
+                  {
+                    "bounds": [
+                      20.0,
+                      231.0,
+                      520.0,
+                      30.0
+                    ],
+                    "children": [
+                      {
+                        "bounds": [
+                          20.0,
+                          231.0,
+                          456.0,
+                          30.0
+                        ],
+                        "children": [
+                          {
+                            "bounds": [
+                              471.0,
+                              237.0,
+                              9.0,
+                              18.0
+                            ],
+                            "key": "resize",
+                            "name": "Resize Title",
+                            "role": "splitter"
+                          }
+                        ],
+                        "key": "title",
+                        "name": "Title",
+                        "role": "column-header"
+                      },
+                      {
+                        "bounds": [
+                          476.0,
+                          231.0,
+                          64.0,
+                          30.0
+                        ],
+                        "children": [
+                          {
+                            "bounds": [
+                              535.0,
+                              237.0,
+                              9.0,
+                              18.0
+                            ],
+                            "key": "resize",
+                            "name": "Resize Year",
+                            "role": "splitter"
+                          }
+                        ],
+                        "key": "year",
+                        "name": "Year",
+                        "role": "column-header"
+                      }
+                    ],
+                    "key": "header",
+                    "name": "Title Year",
+                    "role": "row"
+                  },
+                  {
+                    "actions": [
+                      "scroll-up",
+                      "scroll-down",
+                      "set-scroll-offset"
+                    ],
+                    "bounds": [
+                      20.0,
+                      261.0,
+                      520.0,
+                      140.0
+                    ],
+                    "children": [
+                      {
+                        "actions": [
+                          "scroll-into-view"
+                        ],
+                        "bounds": [
+                          20.0,
+                          261.0,
+                          520.0,
+                          112.0
+                        ],
+                        "children": [
+                          {
+                            "actions": [
+                              "click",
+                              "scroll-into-view"
+                            ],
+                            "bounds": [
+                              20.0,
+                              261.0,
+                              520.0,
+                              28.0
+                            ],
+                            "children": [
+                              {
+                                "actions": [
+                                  "scroll-into-view"
+                                ],
+                                "bounds": [
+                                  20.0,
+                                  261.0,
+                                  456.0,
+                                  28.0
+                                ],
+                                "children": [
+                                  {
+                                    "actions": [
+                                      "scroll-into-view"
+                                    ],
+                                    "bounds": [
+                                      30.0,
+                                      265.3,
+                                      65.0,
+                                      19.5
+                                    ],
+                                    "name": "Metropolis",
+                                    "role": "label"
+                                  }
+                                ],
+                                "key": "title",
+                                "name": "Metropolis",
+                                "role": "grid-cell"
+                              },
+                              {
+                                "actions": [
+                                  "scroll-into-view"
+                                ],
+                                "bounds": [
+                                  476.0,
+                                  261.0,
+                                  64.0,
+                                  28.0
+                                ],
+                                "children": [
+                                  {
+                                    "actions": [
+                                      "scroll-into-view"
+                                    ],
+                                    "bounds": [
+                                      486.0,
+                                      265.3,
+                                      28.7,
+                                      19.5
+                                    ],
+                                    "name": "1927",
+                                    "role": "label"
+                                  }
+                                ],
+                                "key": "year",
+                                "name": "1927",
+                                "role": "grid-cell"
+                              }
+                            ],
+                            "key": "f1",
+                            "name": "Metropolis 1927",
+                            "position": 1,
+                            "role": "row"
+                          },
+                          {
+                            "actions": [
+                              "click",
+                              "scroll-into-view"
+                            ],
+                            "bounds": [
+                              20.0,
+                              289.0,
+                              520.0,
+                              28.0
+                            ],
+                            "children": [
+                              {
+                                "actions": [
+                                  "scroll-into-view"
+                                ],
+                                "bounds": [
+                                  20.0,
+                                  289.0,
+                                  456.0,
+                                  28.0
+                                ],
+                                "children": [
+                                  {
+                                    "actions": [
+                                      "scroll-into-view"
+                                    ],
+                                    "bounds": [
+                                      30.0,
+                                      293.3,
+                                      42.4,
+                                      19.5
+                                    ],
+                                    "name": "Stalker",
+                                    "role": "label"
+                                  }
+                                ],
+                                "key": "title",
+                                "name": "Stalker",
+                                "role": "grid-cell"
+                              },
+                              {
+                                "actions": [
+                                  "scroll-into-view"
+                                ],
+                                "bounds": [
+                                  476.0,
+                                  289.0,
+                                  64.0,
+                                  28.0
+                                ],
+                                "children": [
+                                  {
+                                    "actions": [
+                                      "scroll-into-view"
+                                    ],
+                                    "bounds": [
+                                      486.0,
+                                      293.3,
+                                      28.4,
+                                      19.5
+                                    ],
+                                    "name": "1979",
+                                    "role": "label"
+                                  }
+                                ],
+                                "key": "year",
+                                "name": "1979",
+                                "role": "grid-cell"
+                              }
+                            ],
+                            "key": "f2",
+                            "name": "Stalker 1979",
+                            "position": 2,
+                            "role": "row"
+                          },
+                          {
+                            "actions": [
+                              "click",
+                              "scroll-into-view"
+                            ],
+                            "bounds": [
+                              20.0,
+                              317.0,
+                              520.0,
+                              28.0
+                            ],
+                            "children": [
+                              {
+                                "actions": [
+                                  "scroll-into-view"
+                                ],
+                                "bounds": [
+                                  20.0,
+                                  317.0,
+                                  456.0,
+                                  28.0
+                                ],
+                                "children": [
+                                  {
+                                    "actions": [
+                                      "scroll-into-view"
+                                    ],
+                                    "bounds": [
+                                      30.0,
+                                      321.3,
+                                      41.6,
+                                      19.5
+                                    ],
+                                    "name": "Solaris",
+                                    "role": "label"
+                                  }
+                                ],
+                                "key": "title",
+                                "name": "Solaris",
+                                "role": "grid-cell"
+                              },
+                              {
+                                "actions": [
+                                  "scroll-into-view"
+                                ],
+                                "bounds": [
+                                  476.0,
+                                  317.0,
+                                  64.0,
+                                  28.0
+                                ],
+                                "children": [
+                                  {
+                                    "actions": [
+                                      "scroll-into-view"
+                                    ],
+                                    "bounds": [
+                                      486.0,
+                                      321.3,
+                                      28.4,
+                                      19.5
+                                    ],
+                                    "name": "1972",
+                                    "role": "label"
+                                  }
+                                ],
+                                "key": "year",
+                                "name": "1972",
+                                "role": "grid-cell"
+                              }
+                            ],
+                            "key": "f3",
+                            "name": "Solaris 1972",
+                            "position": 3,
+                            "role": "row"
+                          },
+                          {
+                            "actions": [
+                              "click",
+                              "scroll-into-view"
+                            ],
+                            "bounds": [
+                              20.0,
+                              345.0,
+                              520.0,
+                              28.0
+                            ],
+                            "children": [
+                              {
+                                "actions": [
+                                  "scroll-into-view"
+                                ],
+                                "bounds": [
+                                  20.0,
+                                  345.0,
+                                  456.0,
+                                  28.0
+                                ],
+                                "children": [
+                                  {
+                                    "actions": [
+                                      "scroll-into-view"
+                                    ],
+                                    "bounds": [
+                                      30.0,
+                                      349.3,
+                                      52.4,
+                                      19.5
+                                    ],
+                                    "name": "Playtime",
+                                    "role": "label"
+                                  }
+                                ],
+                                "key": "title",
+                                "name": "Playtime",
+                                "role": "grid-cell"
+                              },
+                              {
+                                "actions": [
+                                  "scroll-into-view"
+                                ],
+                                "bounds": [
+                                  476.0,
+                                  345.0,
+                                  64.0,
+                                  28.0
+                                ],
+                                "children": [
+                                  {
+                                    "actions": [
+                                      "scroll-into-view"
+                                    ],
+                                    "bounds": [
+                                      486.0,
+                                      349.3,
+                                      28.8,
+                                      19.5
+                                    ],
+                                    "name": "1967",
+                                    "role": "label"
+                                  }
+                                ],
+                                "key": "year",
+                                "name": "1967",
+                                "role": "grid-cell"
+                              }
+                            ],
+                            "key": "f4",
+                            "name": "Playtime 1967",
+                            "position": 4,
+                            "role": "row"
+                          }
+                        ],
+                        "key": "rows",
+                        "role": "group",
+                        "setSize": 4
+                      }
+                    ],
+                    "key": "viewport",
+                    "role": "scroll-view",
+                    "scroll": [
+                      0.0,
+                      0.0,
+                      0.0
+                    ],
+                    "states": [
+                      "clips"
+                    ]
+                  }
+                ],
+                "key": "films",
+                "name": "Films",
+                "role": "grid"
+              }
+            ],
+            "key": "gallery",
+            "role": "group"
+          }
+        ],
+        "key": "kit-root",
+        "role": "group"
+      },
+      {
+        "bounds": [
+          0.0,
+          0.0,
+          1.0,
+          1.0
+        ],
+        "role": "status",
+        "states": [
+          "live-polite"
+        ]
+      }
+    ],
+    "name": "DUK Rune gallery",
+    "role": "window"
+  },
+  "anim_t": 0.0,
+  "animating": false,
+  "dark_system": true,
+  "elements": [
+    {
+      "backdropBlur": 0.0,
+      "blur": 0.0,
+      "fill": "#00000000",
+      "focusVisible": false,
+      "focusable": false,
+      "focused": false,
+      "inert": false,
+      "key": "kit-root",
+      "layerOpacity": 1.0,
+      "loopPhase": null,
+      "opacity": 1.0,
+      "path": "kit-root",
+      "radius": 0.0,
+      "rect": [
+        0.0,
+        0.0,
+        560.0,
+        520.0
+      ],
+      "role": "group",
+      "scale": 1.0
+    },
+    {
+      "backdropBlur": 0.0,
+      "blur": 0.0,
+      "fill": "#111827ff",
+      "focusVisible": false,
+      "focusable": false,
+      "focused": false,
+      "inert": false,
+      "key": "gallery",
+      "layerOpacity": 1.0,
+      "loopPhase": null,
+      "opacity": 1.0,
+      "path": "kit-root/gallery",
+      "radius": 0.0,
+      "rect": [
+        0.0,
+        0.0,
+        560.0,
+        520.0
+      ],
+      "role": "group",
+      "scale": 1.0
+    },
+    {
+      "backdropBlur": 0.0,
+      "blur": 0.0,
+      "color": "#f3f4f6ff",
+      "fill": "#00000000",
+      "focusVisible": false,
+      "focusable": false,
+      "focused": false,
+      "inert": false,
+      "layerOpacity": 1.0,
+      "loopPhase": null,
+      "opacity": 1.0,
+      "path": "kit-root/gallery/#0",
+      "radius": 0.0,
+      "rect": [
+        20.0,
+        20.0,
+        520.0,
+        21.0
+      ],
+      "role": "text",
+      "scale": 1.0,
+      "text": "Dionysus UI Kit: Rune Phase 0",
+      "textStyle": {
+        "family": "Inter",
+        "italic": false,
+        "lineHeight": 21.0,
+        "size": 14.0,
+        "tracking": 0.0,
+        "weight": 500.0
+      }
+    },
+    {
+      "backdropBlur": 0.0,
+      "blur": 0.0,
+      "fill": "#00000000",
+      "focusVisible": false,
+      "focusable": false,
+      "focused": false,
+      "inert": false,
+      "layerOpacity": 1.0,
+      "loopPhase": null,
+      "opacity": 1.0,
+      "path": "kit-root/gallery/#1",
+      "radius": 0.0,
+      "rect": [
+        20.0,
+        55.0,
+        520.0,
+        58.0
+      ],
+      "role": "textbox",
+      "scale": 1.0
+    },
+    {
+      "backdropBlur": 0.0,
+      "blur": 0.0,
+      "color": "#a6b0c4ff",
+      "fill": "#00000000",
+      "focusVisible": false,
+      "focusable": false,
+      "focused": false,
+      "inert": false,
+      "key": "label",
+      "layerOpacity": 1.0,
+      "loopPhase": null,
+      "opacity": 1.0,
+      "path": "kit-root/gallery/#1/label",
+      "radius": 0.0,
+      "rect": [
+        20.0,
+        55.0,
+        520.0,
+        18.0
+      ],
+      "role": "text",
+      "scale": 1.0,
+      "text": "Title",
+      "textStyle": {
+        "family": "Inter",
+        "italic": false,
+        "lineHeight": 18.0,
+        "size": 12.0,
+        "tracking": 0.0,
+        "weight": 500.0
+      }
+    },
+    {
+      "backdropBlur": 0.0,
+      "blur": 0.0,
+      "borderColor": "#2d3546ff",
+      "fill": "#00000000",
+      "focusVisible": false,
+      "focusable": false,
+      "focused": false,
+      "inert": false,
+      "key": "wrapper",
+      "layerOpacity": 1.0,
+      "loopPhase": null,
+      "opacity": 1.0,
+      "path": "kit-root/gallery/#1/wrapper",
+      "radius": 6.0,
+      "rect": [
+        20.0,
+        81.0,
+        520.0,
+        32.0
+      ],
+      "role": "group",
+      "scale": 1.0
+    },
+    {
+      "backdropBlur": 0.0,
+      "blur": 0.0,
+      "color": "#f3f4f6ff",
+      "fill": "#00000000",
+      "focusVisible": false,
+      "focusable": true,
+      "focused": false,
+      "inert": false,
+      "key": "input",
+      "label": "Title",
+      "layerOpacity": 1.0,
+      "loopPhase": null,
+      "opacity": 1.0,
+      "path": "kit-root/gallery/#1/wrapper/input",
+      "radius": 0.0,
+      "rect": [
+        32.0,
+        86.5,
+        496.0,
+        21.0
+      ],
+      "role": "textbox",
+      "scale": 1.0,
+      "text": "Stalker",
+      "textStyle": {
+        "family": "Inter",
+        "italic": false,
+        "lineHeight": 21.0,
+        "size": 14.0,
+        "tracking": 0.0,
+        "weight": 400.0
+      }
+    },
+    {
+      "backdropBlur": 0.0,
+      "blur": 0.0,
+      "fill": "#00000000",
+      "focusVisible": false,
+      "focusable": false,
+      "focused": false,
+      "inert": false,
+      "label": "Film id (read-only)",
+      "layerOpacity": 1.0,
+      "loopPhase": null,
+      "opacity": 1.0,
+      "path": "kit-root/gallery/#2",
+      "radius": 0.0,
+      "rect": [
+        20.0,
+        127.0,
+        520.0,
+        52.0
+      ],
+      "role": "group",
+      "scale": 1.0
+    },
+    {
+      "backdropBlur": 0.0,
+      "blur": 0.0,
+      "fill": "#00000000",
+      "focusVisible": false,
+      "focusable": false,
+      "focused": false,
+      "inert": false,
+      "key": "label",
+      "layerOpacity": 1.0,
+      "loopPhase": null,
+      "opacity": 1.0,
+      "path": "kit-root/gallery/#2/label",
+      "radius": 0.0,
+      "rect": [
+        20.0,
+        127.0,
+        520.0,
+        16.0
+      ],
+      "role": "group",
+      "scale": 1.0
+    },
+    {
+      "backdropBlur": 0.0,
+      "blur": 0.0,
+      "color": "#f3f4f6ff",
+      "fill": "#00000000",
+      "focusVisible": false,
+      "focusable": false,
+      "focused": false,
+      "inert": false,
+      "key": "text",
+      "layerOpacity": 1.0,
+      "loopPhase": null,
+      "opacity": 1.0,
+      "path": "kit-root/gallery/#2/label/text",
+      "radius": 0.0,
+      "rect": [
+        20.0,
+        127.0,
+        114.16,
+        16.0
+      ],
+      "role": "text",
+      "scale": 1.0,
+      "text": "Film id (read-only)",
+      "textStyle": {
+        "family": "Inter",
+        "italic": false,
+        "lineHeight": 16.0,
+        "size": 13.0,
+        "tracking": 0.0,
+        "weight": 500.0
+      }
+    },
+    {
+      "backdropBlur": 0.0,
+      "blur": 0.0,
+      "fill": "#111827ff",
+      "focusVisible": false,
+      "focusable": false,
+      "focused": false,
+      "inert": false,
+      "layerOpacity": 1.0,
+      "loopPhase": null,
+      "opacity": 1.0,
+      "path": "kit-root/gallery/#2/#1",
+      "radius": 6.0,
+      "rect": [
+        20.0,
+        151.0,
+        520.0,
+        28.0
+      ],
+      "role": "textbox",
+      "scale": 1.0,
+      "shadows": [
+        {
+          "blur": 0.0,
+          "color": "#f3f4f61c",
+          "inset": false,
+          "spread": 0.5,
+          "x": 0.0,
+          "y": 0.0
+        },
+        {
+          "blur": 1.5,
+          "color": "#0000004d",
+          "inset": false,
+          "spread": 0.0,
+          "x": 0.0,
+          "y": 1.0
+        }
+      ]
+    },
+    {
+      "backdropBlur": 0.0,
+      "blur": 0.0,
+      "fill": "#00000000",
+      "focusVisible": false,
+      "focusable": false,
+      "focused": false,
+      "inert": false,
+      "key": "value",
+      "layerOpacity": 1.0,
+      "loopPhase": null,
+      "opacity": 1.0,
+      "path": "kit-root/gallery/#2/#1/value",
+      "radius": 0.0,
+      "rect": [
+        20.0,
+        151.0,
+        512.0,
+        28.0
+      ],
+      "role": "group",
+      "scale": 1.0
+    },
+    {
+      "backdropBlur": 0.0,
+      "blur": 0.0,
+      "fill": "#00000000",
+      "focusVisible": false,
+      "focusable": false,
+      "focused": false,
+      "inert": false,
+      "layerOpacity": 1.0,
+      "loopPhase": null,
+      "opacity": 1.0,
+      "path": "kit-root/gallery/#2/#1/value/#0",
+      "radius": 0.0,
+      "rect": [
+        20.0,
+        165.0,
+        2.0,
+        0.0
+      ],
+      "role": "group",
+      "scale": 1.0
+    },
+    {
+      "backdropBlur": 0.0,
+      "blur": 0.0,
+      "color": "#f3f4f6ff",
+      "fill": "#00000000",
+      "focusVisible": false,
+      "focusable": false,
+      "focused": false,
+      "inert": false,
+      "key": "input",
+      "label": "Film id",
+      "layerOpacity": 1.0,
+      "loopPhase": null,
+      "opacity": 1.0,
+      "path": "kit-root/gallery/#2/#1/value/input",
+      "radius": 0.0,
+      "rect": [
+        28.0,
+        157.0,
+        504.0,
+        16.0
+      ],
+      "role": "textbox",
+      "scale": 1.0,
+      "text": "f2",
+      "textStyle": {
+        "family": "Inter",
+        "italic": false,
+        "lineHeight": 16.0,
+        "size": 13.0,
+        "tracking": 0.0,
+        "weight": 400.0
+      }
+    },
+    {
+      "backdropBlur": 0.0,
+      "blur": 0.0,
+      "fill": "#00000000",
+      "focusVisible": false,
+      "focusable": false,
+      "focused": false,
+      "inert": false,
+      "layerOpacity": 1.0,
+      "loopPhase": null,
+      "opacity": 1.0,
+      "path": "kit-root/gallery/#3",
+      "radius": 0.0,
+      "rect": [
+        20.0,
+        193.0,
+        520.0,
+        24.0
+      ],
+      "role": "group",
+      "scale": 1.0
+    },
+    {
+      "backdropBlur": 0.0,
+      "blur": 0.0,
+      "expanded": false,
+      "fill": "#00000000",
+      "focusVisible": false,
+      "focusable": true,
+      "focused": false,
+      "inert": false,
+      "key": "genre-trigger",
+      "label": "Genre",
+      "layerOpacity": 1.0,
+      "loopPhase": null,
+      "opacity": 1.0,
+      "path": "kit-root/gallery/#3/genre-trigger",
+      "radius": 4.0,
+      "rect": [
+        20.0,
+        193.0,
+        124.36,
+        24.0
+      ],
+      "role": "combobox",
+      "scale": 1.0
+    },
+    {
+      "backdropBlur": 0.0,
+      "blur": 0.0,
+      "color": "#f3f4f6ff",
+      "fill": "#00000000",
+      "focusVisible": false,
+      "focusable": false,
+      "focused": false,
+      "inert": false,
+      "key": "value",
+      "layerOpacity": 1.0,
+      "loopPhase": null,
+      "opacity": 1.0,
+      "path": "kit-root/gallery/#3/genre-trigger/value",
+      "radius": 0.0,
+      "rect": [
+        28.0,
+        197.0,
+        92.36,
+        16.0
+      ],
+      "role": "text",
+      "scale": 1.0,
+      "text": "Science fiction",
+      "textStyle": {
+        "family": "Inter",
+        "italic": false,
+        "lineHeight": 16.0,
+        "size": 13.0,
+        "tracking": 0.0,
+        "weight": 500.0
+      }
+    },
+    {
+      "backdropBlur": 0.0,
+      "blur": 0.0,
+      "color": "#a6b0c4ff",
+      "fill": "#00000000",
+      "focusVisible": false,
+      "focusable": false,
+      "focused": false,
+      "inert": false,
+      "key": "chevron",
+      "layerOpacity": 1.0,
+      "loopPhase": null,
+      "opacity": 1.0,
+      "path": "kit-root/gallery/#3/genre-trigger/chevron",
+      "radius": 0.0,
+      "rect": [
+        124.36,
+        197.0,
+        16.0,
+        16.0
+      ],
+      "role": "icon",
+      "scale": 1.0
+    },
+    {
+      "backdropBlur": 0.0,
+      "blur": 0.0,
+      "fill": "#f3f4f6ff",
+      "focusVisible": false,
+      "focusable": true,
+      "focused": false,
+      "inert": false,
+      "label": "Save",
+      "layerOpacity": 1.0,
+      "loopPhase": null,
+      "opacity": 1.0,
+      "path": "kit-root/gallery/#3/#1",
+      "radius": 6.0,
+      "rect": [
+        156.36,
+        193.0,
+        54.44,
+        24.0
+      ],
+      "role": "button",
+      "scale": 1.0,
+      "shadows": [
+        {
+          "blur": 1.5,
+          "color": "#0000004d",
+          "inset": false,
+          "spread": 0.0,
+          "x": 0.0,
+          "y": 1.0
+        }
+      ]
+    },
+    {
+      "backdropBlur": 0.0,
+      "blur": 0.0,
+      "color": "#111827ff",
+      "fill": "#00000000",
+      "focusVisible": false,
+      "focusable": false,
+      "focused": false,
+      "inert": false,
+      "key": "label",
+      "layerOpacity": 1.0,
+      "loopPhase": null,
+      "opacity": 1.0,
+      "path": "kit-root/gallery/#3/#1/label",
+      "radius": 0.0,
+      "rect": [
+        168.36,
+        195.0,
+        30.44,
+        20.0
+      ],
+      "role": "text",
+      "scale": 1.0,
+      "text": "Save",
+      "textStyle": {
+        "family": "Inter",
+        "italic": false,
+        "lineHeight": 20.0,
+        "size": 13.0,
+        "tracking": 0.0,
+        "weight": 500.0
+      }
+    },
+    {
+      "backdropBlur": 0.0,
+      "blur": 0.0,
+      "color": "#a6b0c4ff",
+      "fill": "#00000000",
+      "focusVisible": false,
+      "focusable": false,
+      "focused": false,
+      "inert": false,
+      "layerOpacity": 1.0,
+      "loopPhase": null,
+      "opacity": 1.0,
+      "path": "kit-root/gallery/#3/#2",
+      "radius": 0.0,
+      "rect": [
+        222.8,
+        196.88,
+        86.79,
+        16.25
+      ],
+      "role": "text",
+      "scale": 1.0,
+      "text": "Saved 0 times",
+      "textStyle": {
+        "family": "Inter",
+        "italic": false,
+        "lineHeight": 16.25,
+        "size": 13.0,
+        "tracking": 0.0,
+        "weight": 400.0
+      }
+    },
+    {
+      "backdropBlur": 0.0,
+      "blur": 0.0,
+      "fill": "#00000000",
+      "focusVisible": false,
+      "focusable": true,
+      "focused": false,
+      "inert": false,
+      "key": "films",
+      "label": "Films",
+      "layerOpacity": 1.0,
+      "loopPhase": null,
+      "opacity": 1.0,
+      "path": "kit-root/gallery/films",
+      "radius": 0.0,
+      "rect": [
+        20.0,
+        231.0,
+        520.0,
+        170.0
+      ],
+      "role": "grid",
+      "scale": 1.0
+    },
+    {
+      "backdropBlur": 0.0,
+      "blur": 0.0,
+      "fill": "#00000000",
+      "focusVisible": false,
+      "focusable": false,
+      "focused": false,
+      "inert": false,
+      "key": "header",
+      "layerOpacity": 1.0,
+      "loopPhase": null,
+      "opacity": 1.0,
+      "path": "kit-root/gallery/films/header",
+      "radius": 0.0,
+      "rect": [
+        20.0,
+        231.0,
+        520.0,
+        30.0
+      ],
+      "role": "row",
+      "scale": 1.0
+    },
+    {
+      "backdropBlur": 0.0,
+      "blur": 0.0,
+      "fill": "#2d3546ff",
+      "focusVisible": false,
+      "focusable": false,
+      "focused": false,
+      "inert": false,
+      "key": "rule",
+      "layerOpacity": 1.0,
+      "loopPhase": null,
+      "opacity": 1.0,
+      "path": "kit-root/gallery/films/header/rule",
+      "radius": 0.0,
+      "rect": [
+        20.0,
+        260.0,
+        520.0,
+        1.0
+      ],
+      "role": "group",
+      "scale": 1.0
+    },
+    {
+      "backdropBlur": 0.0,
+      "blur": 0.0,
+      "fill": "#00000000",
+      "focusVisible": false,
+      "focusable": false,
+      "focused": false,
+      "inert": false,
+      "key": "title",
+      "label": "Title",
+      "layerOpacity": 1.0,
+      "loopPhase": null,
+      "opacity": 1.0,
+      "path": "kit-root/gallery/films/header/title",
+      "radius": 0.0,
+      "rect": [
+        20.0,
+        231.0,
+        456.0,
+        30.0
+      ],
+      "role": "columnheader",
+      "scale": 1.0
+    },
+    {
+      "backdropBlur": 0.0,
+      "blur": 0.0,
+      "fill": "#00000000",
+      "focusVisible": false,
+      "focusable": false,
+      "focused": false,
+      "inert": false,
+      "key": "inner",
+      "layerOpacity": 1.0,
+      "loopPhase": null,
+      "opacity": 1.0,
+      "path": "kit-root/gallery/films/header/title/inner",
+      "radius": 0.0,
+      "rect": [
+        30.0,
+        236.25,
+        27.12,
+        19.5
+      ],
+      "role": "group",
+      "scale": 1.0
+    },
+    {
+      "backdropBlur": 0.0,
+      "blur": 0.0,
+      "color": "#a6b0c4ff",
+      "fill": "#00000000",
+      "focusVisible": false,
+      "focusable": false,
+      "focused": false,
+      "inert": false,
+      "key": "title",
+      "layerOpacity": 1.0,
+      "loopPhase": null,
+      "opacity": 1.0,
+      "path": "kit-root/gallery/films/header/title/inner/title",
+      "radius": 0.0,
+      "rect": [
+        30.0,
+        236.25,
+        27.12,
+        19.5
+      ],
+      "role": "text",
+      "scale": 1.0,
+      "text": "Title",
+      "textStyle": {
+        "family": "Inter",
+        "italic": false,
+        "lineHeight": 19.5,
+        "size": 13.0,
+        "tracking": 0.0,
+        "weight": 500.0
+      }
+    },
+    {
+      "backdropBlur": 0.0,
+      "blur": 0.0,
+      "fill": "#00000000",
+      "focusVisible": false,
+      "focusable": false,
+      "focused": false,
+      "inert": false,
+      "key": "resize",
+      "label": "Resize Title",
+      "layerOpacity": 1.0,
+      "loopPhase": null,
+      "opacity": 1.0,
+      "path": "kit-root/gallery/films/header/title/resize",
+      "radius": 0.0,
+      "rect": [
+        471.0,
+        237.0,
+        9.0,
+        18.0
+      ],
+      "role": "separator",
+      "scale": 1.0
+    },
+    {
+      "backdropBlur": 0.0,
+      "blur": 0.0,
+      "fill": "#2d3546ff",
+      "focusVisible": false,
+      "focusable": false,
+      "focused": false,
+      "inert": false,
+      "key": "line",
+      "layerOpacity": 1.0,
+      "loopPhase": null,
+      "opacity": 1.0,
+      "path": "kit-root/gallery/films/header/title/resize/line",
+      "radius": 0.0,
+      "rect": [
+        475.0,
+        237.0,
+        1.0,
+        18.0
+      ],
+      "role": "group",
+      "scale": 1.0
+    },
+    {
+      "backdropBlur": 0.0,
+      "blur": 0.0,
+      "fill": "#00000000",
+      "focusVisible": false,
+      "focusable": false,
+      "focused": false,
+      "inert": false,
+      "key": "year",
+      "label": "Year",
+      "layerOpacity": 1.0,
+      "loopPhase": null,
+      "opacity": 1.0,
+      "path": "kit-root/gallery/films/header/year",
+      "radius": 0.0,
+      "rect": [
+        476.0,
+        231.0,
+        64.0,
+        30.0
+      ],
+      "role": "columnheader",
+      "scale": 1.0
+    },
+    {
+      "backdropBlur": 0.0,
+      "blur": 0.0,
+      "fill": "#00000000",
+      "focusVisible": false,
+      "focusable": false,
+      "focused": false,
+      "inert": false,
+      "key": "inner",
+      "layerOpacity": 1.0,
+      "loopPhase": null,
+      "opacity": 1.0,
+      "path": "kit-root/gallery/films/header/year/inner",
+      "radius": 0.0,
+      "rect": [
+        486.0,
+        236.25,
+        28.09,
+        19.5
+      ],
+      "role": "group",
+      "scale": 1.0
+    },
+    {
+      "backdropBlur": 0.0,
+      "blur": 0.0,
+      "color": "#a6b0c4ff",
+      "fill": "#00000000",
+      "focusVisible": false,
+      "focusable": false,
+      "focused": false,
+      "inert": false,
+      "key": "title",
+      "layerOpacity": 1.0,
+      "loopPhase": null,
+      "opacity": 1.0,
+      "path": "kit-root/gallery/films/header/year/inner/title",
+      "radius": 0.0,
+      "rect": [
+        486.0,
+        236.25,
+        28.09,
+        19.5
+      ],
+      "role": "text",
+      "scale": 1.0,
+      "text": "Year",
+      "textStyle": {
+        "family": "Inter",
+        "italic": false,
+        "lineHeight": 19.5,
+        "size": 13.0,
+        "tracking": 0.0,
+        "weight": 500.0
+      }
+    },
+    {
+      "backdropBlur": 0.0,
+      "blur": 0.0,
+      "fill": "#00000000",
+      "focusVisible": false,
+      "focusable": false,
+      "focused": false,
+      "inert": false,
+      "key": "resize",
+      "label": "Resize Year",
+      "layerOpacity": 1.0,
+      "loopPhase": null,
+      "opacity": 1.0,
+      "path": "kit-root/gallery/films/header/year/resize",
+      "radius": 0.0,
+      "rect": [
+        535.0,
+        237.0,
+        9.0,
+        18.0
+      ],
+      "role": "separator",
+      "scale": 1.0
+    },
+    {
+      "backdropBlur": 0.0,
+      "blur": 0.0,
+      "fill": "#00000000",
+      "focusVisible": false,
+      "focusable": false,
+      "focused": false,
+      "inert": false,
+      "key": "line",
+      "layerOpacity": 1.0,
+      "loopPhase": null,
+      "opacity": 1.0,
+      "path": "kit-root/gallery/films/header/year/resize/line",
+      "radius": 0.0,
+      "rect": [
+        539.0,
+        237.0,
+        1.0,
+        18.0
+      ],
+      "role": "group",
+      "scale": 1.0
+    },
+    {
+      "backdropBlur": 0.0,
+      "blur": 0.0,
+      "fill": "#00000000",
+      "focusVisible": false,
+      "focusable": false,
+      "focused": false,
+      "inert": false,
+      "key": "viewport",
+      "layerOpacity": 1.0,
+      "loopPhase": null,
+      "opacity": 1.0,
+      "path": "kit-root/gallery/films/viewport",
+      "radius": 0.0,
+      "rect": [
+        20.0,
+        261.0,
+        520.0,
+        140.0
+      ],
+      "role": "group",
+      "scale": 1.0
+    },
+    {
+      "backdropBlur": 0.0,
+      "blur": 0.0,
+      "fill": "#00000000",
+      "focusVisible": false,
+      "focusable": false,
+      "focused": false,
+      "inert": false,
+      "key": "rows",
+      "layerOpacity": 1.0,
+      "loopPhase": null,
+      "opacity": 1.0,
+      "path": "kit-root/gallery/films/viewport/rows",
+      "radius": 0.0,
+      "rect": [
+        20.0,
+        261.0,
+        520.0,
+        112.0
+      ],
+      "role": "group",
+      "scale": 1.0
+    },
+    {
+      "backdropBlur": 0.0,
+      "blur": 0.0,
+      "fill": "#00000000",
+      "focusVisible": false,
+      "focusable": false,
+      "focused": false,
+      "inert": false,
+      "key": "f1",
+      "layerOpacity": 1.0,
+      "loopPhase": null,
+      "opacity": 1.0,
+      "path": "kit-root/gallery/films/viewport/rows/f1",
+      "radius": 0.0,
+      "rect": [
+        20.0,
+        261.0,
+        520.0,
+        28.0
+      ],
+      "role": "row",
+      "scale": 1.0
+    },
+    {
+      "backdropBlur": 0.0,
+      "blur": 0.0,
+      "fill": "#00000000",
+      "focusVisible": false,
+      "focusable": false,
+      "focused": false,
+      "inert": false,
+      "key": "title",
+      "layerOpacity": 1.0,
+      "loopPhase": null,
+      "opacity": 1.0,
+      "path": "kit-root/gallery/films/viewport/rows/f1/title",
+      "radius": 0.0,
+      "rect": [
+        20.0,
+        261.0,
+        456.0,
+        28.0
+      ],
+      "role": "gridcell",
+      "scale": 1.0
+    },
+    {
+      "backdropBlur": 0.0,
+      "blur": 0.0,
+      "color": "#f3f4f6ff",
+      "fill": "#00000000",
+      "focusVisible": false,
+      "focusable": false,
+      "focused": false,
+      "inert": false,
+      "layerOpacity": 1.0,
+      "loopPhase": null,
+      "opacity": 1.0,
+      "path": "kit-root/gallery/films/viewport/rows/f1/title/#0",
+      "radius": 0.0,
+      "rect": [
+        30.0,
+        265.25,
+        64.97,
+        19.5
+      ],
+      "role": "text",
+      "scale": 1.0,
+      "text": "Metropolis",
+      "textStyle": {
+        "family": "Inter",
+        "italic": false,
+        "lineHeight": 19.5,
+        "size": 13.0,
+        "tracking": 0.0,
+        "weight": 400.0
+      }
+    },
+    {
+      "backdropBlur": 0.0,
+      "blur": 0.0,
+      "fill": "#00000000",
+      "focusVisible": false,
+      "focusable": false,
+      "focused": false,
+      "inert": false,
+      "key": "year",
+      "layerOpacity": 1.0,
+      "loopPhase": null,
+      "opacity": 1.0,
+      "path": "kit-root/gallery/films/viewport/rows/f1/year",
+      "radius": 0.0,
+      "rect": [
+        476.0,
+        261.0,
+        64.0,
+        28.0
+      ],
+      "role": "gridcell",
+      "scale": 1.0
+    },
+    {
+      "backdropBlur": 0.0,
+      "blur": 0.0,
+      "color": "#f3f4f6ff",
+      "fill": "#00000000",
+      "focusVisible": false,
+      "focusable": false,
+      "focused": false,
+      "inert": false,
+      "layerOpacity": 1.0,
+      "loopPhase": null,
+      "opacity": 1.0,
+      "path": "kit-root/gallery/films/viewport/rows/f1/year/#0",
+      "radius": 0.0,
+      "rect": [
+        486.0,
+        265.25,
+        28.64,
+        19.5
+      ],
+      "role": "text",
+      "scale": 1.0,
+      "text": "1927",
+      "textStyle": {
+        "family": "Inter",
+        "italic": false,
+        "lineHeight": 19.5,
+        "size": 13.0,
+        "tracking": 0.0,
+        "weight": 400.0
+      }
+    },
+    {
+      "backdropBlur": 0.0,
+      "blur": 0.0,
+      "fill": "#00000000",
+      "focusVisible": false,
+      "focusable": false,
+      "focused": false,
+      "inert": false,
+      "key": "f2",
+      "layerOpacity": 1.0,
+      "loopPhase": null,
+      "opacity": 1.0,
+      "path": "kit-root/gallery/films/viewport/rows/f2",
+      "radius": 0.0,
+      "rect": [
+        20.0,
+        289.0,
+        520.0,
+        28.0
+      ],
+      "role": "row",
+      "scale": 1.0
+    },
+    {
+      "backdropBlur": 0.0,
+      "blur": 0.0,
+      "fill": "#00000000",
+      "focusVisible": false,
+      "focusable": false,
+      "focused": false,
+      "inert": false,
+      "key": "title",
+      "layerOpacity": 1.0,
+      "loopPhase": null,
+      "opacity": 1.0,
+      "path": "kit-root/gallery/films/viewport/rows/f2/title",
+      "radius": 0.0,
+      "rect": [
+        20.0,
+        289.0,
+        456.0,
+        28.0
+      ],
+      "role": "gridcell",
+      "scale": 1.0
+    },
+    {
+      "backdropBlur": 0.0,
+      "blur": 0.0,
+      "color": "#f3f4f6ff",
+      "fill": "#00000000",
+      "focusVisible": false,
+      "focusable": false,
+      "focused": false,
+      "inert": false,
+      "layerOpacity": 1.0,
+      "loopPhase": null,
+      "opacity": 1.0,
+      "path": "kit-root/gallery/films/viewport/rows/f2/title/#0",
+      "radius": 0.0,
+      "rect": [
+        30.0,
+        293.25,
+        42.42,
+        19.5
+      ],
+      "role": "text",
+      "scale": 1.0,
+      "text": "Stalker",
+      "textStyle": {
+        "family": "Inter",
+        "italic": false,
+        "lineHeight": 19.5,
+        "size": 13.0,
+        "tracking": 0.0,
+        "weight": 400.0
+      }
+    },
+    {
+      "backdropBlur": 0.0,
+      "blur": 0.0,
+      "fill": "#00000000",
+      "focusVisible": false,
+      "focusable": false,
+      "focused": false,
+      "inert": false,
+      "key": "year",
+      "layerOpacity": 1.0,
+      "loopPhase": null,
+      "opacity": 1.0,
+      "path": "kit-root/gallery/films/viewport/rows/f2/year",
+      "radius": 0.0,
+      "rect": [
+        476.0,
+        289.0,
+        64.0,
+        28.0
+      ],
+      "role": "gridcell",
+      "scale": 1.0
+    },
+    {
+      "backdropBlur": 0.0,
+      "blur": 0.0,
+      "color": "#f3f4f6ff",
+      "fill": "#00000000",
+      "focusVisible": false,
+      "focusable": false,
+      "focused": false,
+      "inert": false,
+      "layerOpacity": 1.0,
+      "loopPhase": null,
+      "opacity": 1.0,
+      "path": "kit-root/gallery/films/viewport/rows/f2/year/#0",
+      "radius": 0.0,
+      "rect": [
+        486.0,
+        293.25,
+        28.39,
+        19.5
+      ],
+      "role": "text",
+      "scale": 1.0,
+      "text": "1979",
+      "textStyle": {
+        "family": "Inter",
+        "italic": false,
+        "lineHeight": 19.5,
+        "size": 13.0,
+        "tracking": 0.0,
+        "weight": 400.0
+      }
+    },
+    {
+      "backdropBlur": 0.0,
+      "blur": 0.0,
+      "fill": "#00000000",
+      "focusVisible": false,
+      "focusable": false,
+      "focused": false,
+      "inert": false,
+      "key": "f3",
+      "layerOpacity": 1.0,
+      "loopPhase": null,
+      "opacity": 1.0,
+      "path": "kit-root/gallery/films/viewport/rows/f3",
+      "radius": 0.0,
+      "rect": [
+        20.0,
+        317.0,
+        520.0,
+        28.0
+      ],
+      "role": "row",
+      "scale": 1.0
+    },
+    {
+      "backdropBlur": 0.0,
+      "blur": 0.0,
+      "fill": "#00000000",
+      "focusVisible": false,
+      "focusable": false,
+      "focused": false,
+      "inert": false,
+      "key": "title",
+      "layerOpacity": 1.0,
+      "loopPhase": null,
+      "opacity": 1.0,
+      "path": "kit-root/gallery/films/viewport/rows/f3/title",
+      "radius": 0.0,
+      "rect": [
+        20.0,
+        317.0,
+        456.0,
+        28.0
+      ],
+      "role": "gridcell",
+      "scale": 1.0
+    },
+    {
+      "backdropBlur": 0.0,
+      "blur": 0.0,
+      "color": "#f3f4f6ff",
+      "fill": "#00000000",
+      "focusVisible": false,
+      "focusable": false,
+      "focused": false,
+      "inert": false,
+      "layerOpacity": 1.0,
+      "loopPhase": null,
+      "opacity": 1.0,
+      "path": "kit-root/gallery/films/viewport/rows/f3/title/#0",
+      "radius": 0.0,
+      "rect": [
+        30.0,
+        321.25,
+        41.62,
+        19.5
+      ],
+      "role": "text",
+      "scale": 1.0,
+      "text": "Solaris",
+      "textStyle": {
+        "family": "Inter",
+        "italic": false,
+        "lineHeight": 19.5,
+        "size": 13.0,
+        "tracking": 0.0,
+        "weight": 400.0
+      }
+    },
+    {
+      "backdropBlur": 0.0,
+      "blur": 0.0,
+      "fill": "#00000000",
+      "focusVisible": false,
+      "focusable": false,
+      "focused": false,
+      "inert": false,
+      "key": "year",
+      "layerOpacity": 1.0,
+      "loopPhase": null,
+      "opacity": 1.0,
+      "path": "kit-root/gallery/films/viewport/rows/f3/year",
+      "radius": 0.0,
+      "rect": [
+        476.0,
+        317.0,
+        64.0,
+        28.0
+      ],
+      "role": "gridcell",
+      "scale": 1.0
+    },
+    {
+      "backdropBlur": 0.0,
+      "blur": 0.0,
+      "color": "#f3f4f6ff",
+      "fill": "#00000000",
+      "focusVisible": false,
+      "focusable": false,
+      "focused": false,
+      "inert": false,
+      "layerOpacity": 1.0,
+      "loopPhase": null,
+      "opacity": 1.0,
+      "path": "kit-root/gallery/films/viewport/rows/f3/year/#0",
+      "radius": 0.0,
+      "rect": [
+        486.0,
+        321.25,
+        28.38,
+        19.5
+      ],
+      "role": "text",
+      "scale": 1.0,
+      "text": "1972",
+      "textStyle": {
+        "family": "Inter",
+        "italic": false,
+        "lineHeight": 19.5,
+        "size": 13.0,
+        "tracking": 0.0,
+        "weight": 400.0
+      }
+    },
+    {
+      "backdropBlur": 0.0,
+      "blur": 0.0,
+      "fill": "#00000000",
+      "focusVisible": false,
+      "focusable": false,
+      "focused": false,
+      "inert": false,
+      "key": "f4",
+      "layerOpacity": 1.0,
+      "loopPhase": null,
+      "opacity": 1.0,
+      "path": "kit-root/gallery/films/viewport/rows/f4",
+      "radius": 0.0,
+      "rect": [
+        20.0,
+        345.0,
+        520.0,
+        28.0
+      ],
+      "role": "row",
+      "scale": 1.0
+    },
+    {
+      "backdropBlur": 0.0,
+      "blur": 0.0,
+      "fill": "#00000000",
+      "focusVisible": false,
+      "focusable": false,
+      "focused": false,
+      "inert": false,
+      "key": "title",
+      "layerOpacity": 1.0,
+      "loopPhase": null,
+      "opacity": 1.0,
+      "path": "kit-root/gallery/films/viewport/rows/f4/title",
+      "radius": 0.0,
+      "rect": [
+        20.0,
+        345.0,
+        456.0,
+        28.0
+      ],
+      "role": "gridcell",
+      "scale": 1.0
+    },
+    {
+      "backdropBlur": 0.0,
+      "blur": 0.0,
+      "color": "#f3f4f6ff",
+      "fill": "#00000000",
+      "focusVisible": false,
+      "focusable": false,
+      "focused": false,
+      "inert": false,
+      "layerOpacity": 1.0,
+      "loopPhase": null,
+      "opacity": 1.0,
+      "path": "kit-root/gallery/films/viewport/rows/f4/title/#0",
+      "radius": 0.0,
+      "rect": [
+        30.0,
+        349.25,
+        52.43,
+        19.5
+      ],
+      "role": "text",
+      "scale": 1.0,
+      "text": "Playtime",
+      "textStyle": {
+        "family": "Inter",
+        "italic": false,
+        "lineHeight": 19.5,
+        "size": 13.0,
+        "tracking": 0.0,
+        "weight": 400.0
+      }
+    },
+    {
+      "backdropBlur": 0.0,
+      "blur": 0.0,
+      "fill": "#00000000",
+      "focusVisible": false,
+      "focusable": false,
+      "focused": false,
+      "inert": false,
+      "key": "year",
+      "layerOpacity": 1.0,
+      "loopPhase": null,
+      "opacity": 1.0,
+      "path": "kit-root/gallery/films/viewport/rows/f4/year",
+      "radius": 0.0,
+      "rect": [
+        476.0,
+        345.0,
+        64.0,
+        28.0
+      ],
+      "role": "gridcell",
+      "scale": 1.0
+    },
+    {
+      "backdropBlur": 0.0,
+      "blur": 0.0,
+      "color": "#f3f4f6ff",
+      "fill": "#00000000",
+      "focusVisible": false,
+      "focusable": false,
+      "focused": false,
+      "inert": false,
+      "layerOpacity": 1.0,
+      "loopPhase": null,
+      "opacity": 1.0,
+      "path": "kit-root/gallery/films/viewport/rows/f4/year/#0",
+      "radius": 0.0,
+      "rect": [
+        486.0,
+        349.25,
+        28.77,
+        19.5
+      ],
+      "role": "text",
+      "scale": 1.0,
+      "text": "1967",
+      "textStyle": {
+        "family": "Inter",
+        "italic": false,
+        "lineHeight": 19.5,
+        "size": 13.0,
+        "tracking": 0.0,
+        "weight": 400.0
+      }
+    }
+  ],
+  "reduced_motion": false,
+  "scale": 2.0,
+  "t": 0.0,
+  "time_scale": 1.0,
+  "title": "DUK Rune gallery",
+  "viewport": [
+    560.0,
+    520.0
+  ],
+  "warnings": []
+}
