@@ -32,6 +32,12 @@ pub trait Component: Send + Sync {
         operation: &'a str,
         input: Input,
     ) -> Pin<Box<dyn Future<Output = Ending> + Send + 'a>>;
+
+    /// How many seconds a caller given `ending` should wait before trying again, read when the
+    /// answer is made, so a changed setting shows in the next answer. None: say nothing.
+    fn retry_after(&self, _ending: &Ending) -> Option<u64> {
+        None
+    }
 }
 
 impl<S: Outbox + Send + Sync + 'static> Component for Dispatcher<S> {
@@ -215,6 +221,12 @@ impl ComponentManager {
         read(&self.installed)
             .get(component)
             .and_then(|i| i.manifest.binding.clone())
+    }
+
+    /// What the installed `component` says about waiting after `ending` ([`Component::retry_after`]).
+    pub fn retry_after(&self, component: &str, ending: &Ending) -> Option<u64> {
+        let found = read(&self.installed).get(component)?.component.clone();
+        found.retry_after(ending)
     }
 
     /// Releases the component's registration. Requests already running in it finish.

@@ -136,6 +136,10 @@ impl Component for Metered {
             ending
         })
     }
+
+    fn retry_after(&self, ending: &Ending) -> Option<u64> {
+        self.inner.retry_after(ending)
+    }
 }
 
 /// Counts executions per measure binding key and per period, and makes the reports of one bound

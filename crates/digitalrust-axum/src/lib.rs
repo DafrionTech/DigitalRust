@@ -25,6 +25,13 @@
 //!   `{"component","version","build_digest","manifest_digest","deployment","instance","binding"}`,
 //!   where `binding` is the manifest's binding as the schema writes it, without `control`, or null
 //!   when unbound. 404 with no body when it is not installed.
+//! - An answer carries `Retry-After` when its component names a wait for that ending
+//!   ([`Component::retry_after`](digitalrust_runtime::components::Component::retry_after)), read at
+//!   answer time: Customer Inquiry's `contention` answer says `retry_after_seconds` (reference §5).
+//! - `POST /components/{component}/changes` with a change package as the body (§11): the bytes and
+//!   the component go to the host's [`ChangeHandler`], whose status and JSON body are the answer.
+//!   404 with no body when the component is not installed, 501 with no body when the host gave no
+//!   handler ([`components`]; [`components_with`] gives one).
 
 use axum::body::Bytes;
 use axum::error_handling::HandleErrorLayer;
@@ -109,13 +116,19 @@ async fn call<S: Outbox + Send + Sync + 'static>(
         &headers,
         &body,
         |input| async move { dispatcher.dispatch(&operation, input).await },
+        |_| None,
     )
     .await
 }
 
+/// Reads and applies one change package for a component, and says what happened (§11). The
+/// change engine behind it, not this channel, checks the package.
+pub type ChangeHandler = Arc<dyn Fn(&str, &[u8]) -> (StatusCode, Json) + Send + Sync>;
+
 struct Components {
     manager: Arc<ComponentManager>,
     codecs: Arc<CodecRegistry>,
+    changes: Option<ChangeHandler>,
 }
 
 impl Clone for Components {
@@ -123,6 +136,7 @@ impl Clone for Components {
         Self {
             manager: self.manager.clone(),
             codecs: self.codecs.clone(),
+            changes: self.changes.clone(),
         }
     }
 }
@@ -137,10 +151,24 @@ pub fn components<H>(
 where
     H: Clone + Send + Sync + 'static,
 {
+    components_with(manager, codecs, max_in_flight, None)
+}
+
+/// [`components`], with `changes` answering `POST /components/{component}/changes`.
+pub fn components_with<H>(
+    manager: Arc<ComponentManager>,
+    codecs: Arc<CodecRegistry>,
+    max_in_flight: usize,
+    changes: Option<ChangeHandler>,
+) -> Router<H>
+where
+    H: Clone + Send + Sync + 'static,
+{
     // shortcut: no per-component service description yet; serve one at /components/{component}/openapi.json when a client needs it.
     Router::new()
         .route("/components", get(list))
         .route("/components/{component}/identity", get(identity))
+        .route("/components/{component}/changes", post(change))
         .route(
             "/components/{component}/operations/{name}",
             post(call_component),
@@ -153,7 +181,11 @@ where
                 .load_shed()
                 .concurrency_limit(max_in_flight),
         )
-        .with_state(Components { manager, codecs })
+        .with_state(Components {
+            manager,
+            codecs,
+            changes,
+        })
 }
 
 async fn list(State(c): State<Components>) -> Response {
@@ -200,6 +232,26 @@ async fn identity(State(c): State<Components>, Path(component): Path<String>) ->
         .into_response()
 }
 
+async fn change(
+    State(c): State<Components>,
+    Path(component): Path<String>,
+    body: Bytes,
+) -> Response {
+    let Some(handler) = c.changes else {
+        return StatusCode::NOT_IMPLEMENTED.into_response();
+    };
+    if c.manager.identity(&component).is_none() {
+        return StatusCode::NOT_FOUND.into_response();
+    }
+    let (status, answer) = handler(&component, &body);
+    (
+        status,
+        [(header::CONTENT_TYPE, "application/json")],
+        answer.to_string(),
+    )
+        .into_response()
+}
+
 fn binding(b: &Binding) -> Json {
     let measures: Vec<Json> = b
         .measures
@@ -229,6 +281,7 @@ async fn call_component(
     let label = format!("{component}/{name}");
     let manager = c.manager.clone();
     let who = caller(&headers);
+    let answering = component.clone();
     serve(
         &c.codecs,
         known,
@@ -236,11 +289,13 @@ async fn call_component(
         &headers,
         &body,
         |input| async move { manager.call_as(&who, &component, &name, input).await },
+        |ending| c.manager.retry_after(&answering, ending),
     )
     .await
 }
 
-/// Refuses an unknown operation, then picks the codec, decodes, runs and answers.
+/// Refuses an unknown operation, then picks the codec, decodes, runs and answers, with the
+/// `Retry-After` that `retry_after` names for the ending.
 async fn serve<F: Future<Output = Ending>>(
     codecs: &CodecRegistry,
     known: bool,
@@ -248,6 +303,7 @@ async fn serve<F: Future<Output = Ending>>(
     headers: &HeaderMap,
     body: &[u8],
     run: impl FnOnce(Input) -> F,
+    retry_after: impl FnOnce(&Ending) -> Option<u64>,
 ) -> Response {
     let refuse = |r| Ending::Refused(r);
     if !known {
@@ -275,7 +331,13 @@ async fn serve<F: Future<Output = Ending>>(
         Ok(input) => run(input).await,
         Err(invalid) => refuse(Refused::InvalidInput(invalid)),
     };
-    answer(Some(codec), &ending)
+    let mut response = answer(Some(codec), &ending);
+    if let Some(seconds) = retry_after(&ending) {
+        response
+            .headers_mut()
+            .insert(header::RETRY_AFTER, seconds.into());
+    }
+    response
 }
 
 /// The header that names the caller of an operation.
