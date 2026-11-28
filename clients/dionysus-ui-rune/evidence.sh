@@ -20,3 +20,14 @@ snap --scene not-allowed --snap $e/not-allowed.png
 snap --scene unknown-operation --snap $e/unknown-operation.png
 # Keyboard only: list -> Film One -> Director -> Director One -> Back.
 snap --script $e/keyboard.json --snap $e/keyboard-end.png --tree $e/tree-keyboard-end.json
+# Work (Dionysus step 2).
+snap --scene refused-field --snap $e/work-refused-field.png --tree $e/tree-work-refused-field.json
+snap --scene refused-early --snap $e/work-refused-early.png
+snap --scene delete-confirm --snap $e/work-delete-confirm.png --tree $e/tree-work-delete-confirm.json
+snap --scene saved --snap $e/work-saved.png
+snap --scene create-movie --snap $e/work-create-movie.png --tree $e/tree-work-form.json
+snap --scene reader --snap $e/work-reader.png
+snap --scene reader-delete --snap $e/work-reader-not-allowed.png
+# Keyboard only: list -> Film Two -> Edit -> runtime 30 -> Return saves.
+snap --script $e/keyboard-edit.json --snap $e/work-keyboard-edit-end.png --tree $e/tree-work-keyboard-edit-end.json
+cargo test 2>&1 | grep -E '^test |test result' > $e/tests.txt

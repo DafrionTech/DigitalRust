@@ -309,7 +309,10 @@ async fn no_server_and_no_answer_in_time_are_unreachable() {
     let dispatched = c.dispatch(save);
     send(&mut c, &Http::new(address), dispatched).await;
     assert!(matches!(c.reachability(), Reachability::Unreachable { .. }));
-    assert_eq!(c.status(&edit), Status::Pending, "kept, never retried");
+    assert!(
+        matches!(c.status(&edit), Status::Pending(_)),
+        "kept, never retried"
+    );
 
     // Accepts the connection, never answers.
     let silent = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
@@ -321,4 +324,59 @@ async fn no_server_and_no_answer_in_time_are_unreachable() {
         input: Fields::new(),
     };
     assert_eq!(http.call(call).await, Err(Unreachable));
+}
+
+/// Through the component router the caller header reaches the access filter (Aphrodites 2.13).
+#[tokio::test]
+async fn the_caller_is_named_and_a_forbidden_call_is_not_allowed() {
+    use digitalrust_core::manifest::{Level, Manifest, Needs};
+    use digitalrust_runtime::components::ComponentManager;
+    use digitalrust_runtime::iam::{AccessFilter, Caller};
+
+    let dispatcher = filmology_app::dispatcher(MemoryStore::new(&MODEL));
+    let manifest = Manifest {
+        id: "filmology".into(),
+        name: "Filmology".into(),
+        version: "1".into(),
+        needs: Needs {
+            specification: "3.0".into(),
+            level: Level::C,
+        },
+        operations: dispatcher.operations().map(|o| o.name.clone()).collect(),
+    };
+    let manager = Arc::new(ComponentManager::default());
+    manager.install(manifest, Arc::new(dispatcher)).unwrap();
+    let codecs = Arc::new(CodecRegistry::default().with(JsonCodec));
+    let router: Router = digitalrust_axum::components(manager.clone(), codecs, 8);
+    let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let address = listener.local_addr().unwrap().to_string();
+    tokio::spawn(async move { axum::serve(listener, router).await.unwrap() });
+    let as_caller = |who| {
+        Http::new(address.clone())
+            .component("filmology")
+            .caller(who)
+    };
+
+    assert_eq!(
+        as_caller("Reader").unrestricted("filmology").await,
+        Ok(true)
+    );
+    manager.set_access(AccessFilter::new().grant(
+        Caller::named("Editor"),
+        "filmology",
+        "create_date",
+    ));
+    assert_eq!(
+        as_caller("Reader").unrestricted("filmology").await,
+        Ok(false)
+    );
+    let year = [("year", Value::Int(1927))];
+    assert_eq!(
+        call(&as_caller("Reader"), "create_date", &year).await,
+        Outcome::Refused(Refused::NotAllowed)
+    );
+    assert!(matches!(
+        call(&as_caller("Editor"), "create_date", &year).await,
+        Outcome::Found(Answer::Id(_))
+    ));
 }

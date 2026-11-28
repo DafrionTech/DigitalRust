@@ -2,7 +2,7 @@ use super::*;
 use rune::{Env, Key, KeyEvent, Mods, Runtime};
 
 fn runtime(scene: Scene) -> Runtime<Ui> {
-    let mut ui = init();
+    let mut ui = start();
     scene(&mut ui);
     let mut rt = Runtime::new(ui, render::view, (1000.0, 760.0), Env { system_dark: true, scale: 1.0 });
     settle(&mut rt);
@@ -194,4 +194,364 @@ fn views_emit_gestures_only() {
     assert!(!app.contains("rune"), "the app and its controllers do not name Rune");
     let core = include_str!("../../../crates/digitalrust-client-core/Cargo.toml");
     assert!(!core.contains("rune"), "controller contracts have no renderer dependency");
+}
+
+// ---- Work (Dionysus step 2) ----
+
+use app::{Offer, Pick};
+use digitalrust_client_runtime::{Ending, Permission, Status};
+
+fn on(state: Ui) -> Runtime<Ui> {
+    let mut rt = Runtime::new(state, render::view, (1000.0, 900.0), Env { system_dark: true, scale: 1.0 });
+    settle(&mut rt);
+    rt
+}
+
+fn type_in(rt: &mut Runtime<Ui>, field: &str, text: &str) {
+    rt.update(|s, _| s.type_text(field, text));
+    settle(rt);
+}
+
+/// Runs `f` on the app as a gesture handler would, then lets the answers arrive.
+fn act(rt: &mut Runtime<Ui>, f: impl FnOnce(&mut State)) {
+    rt.update(|s, _| f(&mut s.app));
+    settle(rt);
+}
+
+fn list(rt: &mut Runtime<Ui>, client: &'static str) {
+    act(rt, |a| a.gesture(client, Gesture::Choose { action: "list", entity: None }));
+}
+
+/// Fills the create form of `client`'s list and sends it; returns the entity it opened.
+fn add(rt: &mut Runtime<Ui>, client: &'static str, typed: &[(&str, &str)], picks: &[(&str, &Id)]) -> Id {
+    list(rt, client);
+    act(rt, |a| a.gesture(client, Gesture::Choose { action: "add", entity: None }));
+    for (field, text) in typed {
+        type_in(rt, field, text);
+    }
+    for (field, id) in picks {
+        let far = app::kind_of_type(digitalrust_conformance::filmology::MODEL.side(rt.state.app.kind().ty, field).unwrap().far.entity_type).unwrap();
+        act(rt, |a| a.pick(Pick::Field((*field).into()), far));
+        act(rt, |a| a.picked((*id).clone()));
+    }
+    act(rt, State::submit);
+    assert_eq!(here(rt), (client, ViewKind::Detail), "{:?}", rt.state.app.client.status(rt.state.app.location()));
+    rt.state.app.location().entity.clone().unwrap()
+}
+
+fn open(rt: &mut Runtime<Ui>, ty: &str, id: &Id) {
+    let k = app::kind_of_type(ty).unwrap();
+    act(rt, |a| a.open(k.client, k, id.clone()));
+}
+
+/// The labels under `role` of the entity on screen, as the server's answer has them.
+fn role_labels(rt: &Runtime<Ui>, role: &str) -> Vec<String> {
+    let at = rt.state.app.location();
+    let record = &rt.state.app.client.entity(at.entity.as_ref().unwrap()).unwrap().data;
+    let mut l: Vec<String> = transport::related(record, role).unwrap().into_iter().map(|(_, l)| l).collect();
+    l.sort();
+    l
+}
+
+fn value(rt: &Runtime<Ui>, name: &str) -> String {
+    rt.state.app.shown_values().get(name).cloned().unwrap_or_default()
+}
+
+fn pick_role(rt: &mut Runtime<Ui>, role: &'static str, offer: Offer, far: &Id) {
+    let ty = digitalrust_conformance::filmology::MODEL.side(rt.state.app.kind().ty, role).unwrap().far.entity_type;
+    act(rt, |a| a.pick(Pick::Role(role, offer), app::kind_of_type(ty).unwrap()));
+    act(rt, |a| a.picked(far.clone()));
+}
+
+fn listed(rt: &Runtime<Ui>) -> Vec<String> {
+    let ids = rt.state.app.client.list(rt.state.app.location()).unwrap().data.clone();
+    let mut l: Vec<String> = ids.iter().filter_map(|id| transport::label(&rt.state.app.client.entity(id)?.data.values)).collect();
+    l.sort();
+    l
+}
+
+/// Every request of one change, sent: one request to one public operation (Dionysus 2.3).
+fn sent_once(rt: &mut Runtime<Ui>, f: impl FnOnce(&mut State)) -> Vec<&'static str> {
+    rt.state.app.set_delay(1e9);
+    rt.update(|s, _| f(&mut s.app));
+    let sent: Vec<_> = rt.state.app.inflight.iter().map(|(_, c, _)| c.operation.method).collect();
+    rt.state.app.set_delay(0.0);
+    settle(rt);
+    sent
+}
+
+/// The Work scenario of reference section 6, steps 1 to 20, as Editor on an empty store.
+#[test]
+fn work_scenario_as_editor() {
+    let mut rt = on(Ui::new(State::new(InProcess::empty())));
+    // 1. Date 1927 appears in the date list.
+    let d1 = add(&mut rt, "DateClient", &[("year", "1927")], &[]);
+    act(&mut rt, State::back);
+    assert_eq!(here(&rt), ("DateClient", ViewKind::List), "Back skips the sent form");
+    assert_eq!(listed(&rt), ["1927"]);
+
+    // 2. Year 927: refused before sending, the form keeps 927; past the early check the server refuses it too.
+    act(&mut rt, |a| a.gesture("DateClient", Gesture::Choose { action: "add", entity: None }));
+    type_in(&mut rt, "year", "927");
+    assert_eq!(sent_once(&mut rt, State::submit), Vec::<&str>::new(), "nothing is sent");
+    let (early, true) = rt.state.app.refusal().map(|(i, e)| (i.clone(), e)).unwrap() else { panic!("early") };
+    assert_eq!((early.check.as_str(), early.field.as_deref()), ("restriction", Some("year")));
+    assert_eq!(rt.state.fields["year"].text.as_str(), "927");
+    assert!(shows(&rt, "Checked before sending"), "{:#?}", names(&rt));
+    rt.state.app.early_checks = false;
+    assert_eq!(sent_once(&mut rt, State::submit), ["create_date"]);
+    let (server, false) = rt.state.app.refusal().map(|(i, e)| (i.clone(), e)).unwrap() else { panic!("server") };
+    assert_eq!((server.check, server.field), (early.check, early.field), "the same kind of message, next to the year");
+    assert_eq!(rt.state.fields["year"].text.as_str(), "927");
+    assert!(shows(&rt, "Refused by the server"));
+    rt.state.app.early_checks = true;
+    act(&mut rt, State::back);
+
+    // 3. Director One.
+    let p1 = add(&mut rt, "DirectorClient", &[("name", "Director One")], &[]);
+    // 4. Film One: empty colour, poster, D1, P1. The server's rule colours it.
+    let typed = [("name", "Film One"), ("primaryPoster.fileName", "film-one.png")];
+    let m1 = add(&mut rt, "MovieClient", &typed, &[("releaseDate", &d1), ("director", &p1)]);
+    assert_eq!(value(&rt, "color"), "black and white", "{:?}", rt.state.app.client.entity(&m1));
+    assert_eq!(role_labels(&rt, "primaryPoster"), ["film-one.png"]);
+
+    // 5. Film X with only its name: defaults, offered to complete; its delete warns of the poster.
+    let fx = add(&mut rt, "MovieClient", &[("name", "Film X")], &[]);
+    for role in ["primaryPoster", "releaseDate", "director"] {
+        assert_eq!(role_labels(&rt, role).len(), 1, "{role} by default");
+    }
+    assert!(shows(&rt, "Change releaseDate") && shows(&rt, "Change director"), "{:#?}", names(&rt));
+    act(&mut rt, State::ask_delete);
+    assert!(shows(&rt, "Its primaryPoster") && shows(&rt, "is deleted with it"), "{:#?}", names(&rt));
+    assert_eq!(sent_once(&mut rt, State::confirm_delete), ["delete_movie"]);
+    assert_eq!(here(&rt), ("MovieClient", ViewKind::List));
+    assert_eq!(listed(&rt), ["Film One"]);
+    open(&mut rt, "Movie", &fx);
+    assert_eq!(rt.state.app.client.status(rt.state.app.location()), Status::Ended(&Ending::NotFound));
+    list(&mut rt, "DateClient");
+    assert_eq!(listed(&rt).len(), 2, "the default date stays: {:?}", listed(&rt));
+    list(&mut rt, "DirectorClient");
+    assert_eq!(listed(&rt).len(), 2, "the default director stays");
+
+    // 6. Actor One, attached to M1's cast.
+    let a1 = add(&mut rt, "ActorClient", &[("name", "Actor One")], &[]);
+    open(&mut rt, "Movie", &m1);
+    pick_role(&mut rt, "cast", Offer::Attach, &a1);
+    assert_eq!(role_labels(&rt, "cast"), ["Actor One"]);
+    open(&mut rt, "Actor", &a1);
+    assert_eq!(role_labels(&rt, "appearsIn"), ["Film One"]);
+
+    // 7. Date 1984, and Film Two with colour "color".
+    let d2 = add(&mut rt, "DateClient", &[("year", "1984")], &[]);
+    let typed = [("name", "Film Two"), ("color", "color"), ("primaryPoster.fileName", "film-two.png")];
+    let m2 = add(&mut rt, "MovieClient", &typed, &[("releaseDate", &d2), ("director", &p1)]);
+    assert_eq!(value(&rt, "color"), "color");
+    list(&mut rt, "DateClient");
+    assert!(listed(&rt).contains(&"1984".to_owned()));
+
+    // 8, 9. P1 has M1 and M2; its delete is refused with the server's reason, and nothing changes.
+    open(&mut rt, "Director", &p1);
+    assert_eq!(role_labels(&rt, "movies"), ["Film One", "Film Two"]);
+    act(&mut rt, State::ask_delete);
+    assert!(!shows(&rt, "is deleted with it"), "a director owns nothing");
+    act(&mut rt, State::confirm_delete);
+    let Status::Ended(Ending::Refused(digitalrust_client_core::transport::Refused::InvalidInput(why))) = rt.state.app.client.status(rt.state.app.location()) else {
+        panic!("{:?}", rt.state.app.client.status(rt.state.app.location()))
+    };
+    println!("step 9 refused: {} {:?} {}", why.check, why.field, why.message);
+    assert!(shows(&rt, "Invalid input"));
+    open(&mut rt, "Director", &p1);
+    assert_eq!(role_labels(&rt, "movies"), ["Film One", "Film Two"]);
+
+    // 10. M2's premiere date D1: two widgets on D1.
+    open(&mut rt, "Movie", &m2);
+    assert_eq!(sent_once(&mut rt, |a| a.pick(Pick::Role("premiereDate", Offer::Select), &KINDS[1])), ["list_date"]);
+    assert_eq!(sent_once(&mut rt, |a| a.picked(d1.clone())), ["set_premiere_date"]);
+    assert_eq!(role_labels(&rt, "premiereDate"), ["1927"], "reread after the change");
+    open(&mut rt, "Date", &d1);
+    assert_eq!((role_labels(&rt, "released"), role_labels(&rt, "premiered")), (vec!["Film One".to_owned()], vec!["Film Two".to_owned()]));
+
+    // 11. M2's release date D1: its colour stays.
+    open(&mut rt, "Movie", &m2);
+    pick_role(&mut rt, "releaseDate", Offer::Select, &d1);
+    assert_eq!(value(&rt, "color"), "color");
+    open(&mut rt, "Date", &d1);
+    assert_eq!(role_labels(&rt, "released"), ["Film One", "Film Two"]);
+
+    // 12. No way to detach M1's poster.
+    open(&mut rt, "Movie", &m1);
+    assert!(!shows(&rt, "Detach film-one.png") && !shows(&rt, "Change primaryPoster"), "{:#?}", names(&rt));
+    assert!(shows(&rt, "Detach Actor One"), "the cast offers detach");
+
+    // 13. Delete M1: the poster goes with it; D1, P1, A1 stay; A1 has no movie.
+    act(&mut rt, State::ask_delete);
+    assert!(shows(&rt, "Its primaryPoster film-one.png is deleted with it"), "{:#?}", names(&rt));
+    act(&mut rt, State::confirm_delete);
+    assert_eq!(listed(&rt), ["Film Two"]);
+    open(&mut rt, "Actor", &a1);
+    assert_eq!(role_labels(&rt, "appearsIn"), Vec::<String>::new());
+    for (ty, id) in [("Date", &d1), ("Director", &p1)] {
+        open(&mut rt, ty, id);
+        assert_eq!(rt.state.app.client.status(rt.state.app.location()), Status::Ended(&Ending::Found), "{ty} stays");
+    }
+
+    // 14. M1 from its old address: not found, not a failure.
+    open(&mut rt, "Movie", &m1);
+    assert!(shows(&rt, "Not found") && !shows(&rt, "Failure"));
+
+    // 15, 16. M2's directorName shows Director One, and no form edits it.
+    open(&mut rt, "Movie", &m2);
+    assert_eq!(value(&rt, "directorName"), "Director One");
+    act(&mut rt, |a| a.gesture("MovieClient", Gesture::Choose { action: "edit", entity: Some(m2.clone()) }));
+    let field = rt.state.app.form_fields().into_iter().find(|f| f.name == "directorName").unwrap();
+    assert!(!field.editable, "read-only in the Edit Form too");
+    act(&mut rt, State::back);
+
+    // 17. Director: through the server to P1.
+    act(&mut rt, |a| a.gesture("MovieClient", Gesture::Choose { action: "show_director", entity: Some(m2.clone()) }));
+    assert_eq!(rt.state.app.location().entity.as_ref(), Some(&p1));
+
+    // 18. M2 runtime 30: the server's rule sets the description and alias; one request.
+    open(&mut rt, "Movie", &m2);
+    act(&mut rt, |a| a.gesture("MovieClient", Gesture::Choose { action: "edit", entity: Some(m2.clone()) }));
+    type_in(&mut rt, "runtime", "30");
+    assert_eq!(sent_once(&mut rt, State::submit), ["update_movie"]);
+    assert_eq!(here(&rt), ("MovieClient", ViewKind::Detail));
+    assert_eq!((value(&rt, "runtime"), value(&rt, "description"), value(&rt, "alias")), ("30".into(), "short film".into(), "Film Two (short)".into()));
+
+    // 19. M3 with empty description and alias.
+    let typed = [("name", "The Longest Film Name"), ("primaryPoster.fileName", "m3.png")];
+    let m3 = add(&mut rt, "MovieClient", &typed, &[("releaseDate", &d2), ("director", &p1)]);
+    assert_eq!((value(&rt, "description"), value(&rt, "alias")), (String::new(), String::new()));
+
+    // 20. M3 runtime 30: refused for the alias; the form keeps 30; the server shows what it stored.
+    act(&mut rt, |a| a.gesture("MovieClient", Gesture::Choose { action: "edit", entity: Some(m3.clone()) }));
+    type_in(&mut rt, "runtime", "30");
+    act(&mut rt, State::submit);
+    let (refused, false) = rt.state.app.refusal().map(|(i, e)| (i.clone(), e)).unwrap() else { panic!("server refusal") };
+    println!("step 20 refused: {} {:?} {}", refused.check, refused.field, refused.message);
+    assert_eq!(refused.field.as_deref(), Some("alias"));
+    assert_eq!((value(&rt, "runtime"), value(&rt, "description"), value(&rt, "alias")), ("30".into(), String::new(), String::new()));
+    act(&mut rt, State::back);
+    println!("step 20: the server shows runtime {:?}", value(&rt, "runtime"));
+    assert_eq!((value(&rt, "description"), value(&rt, "alias")), (String::new(), String::new()));
+}
+
+/// Reviewer check 5: every field of a refused movie form still holds what was typed.
+#[test]
+fn a_refused_movie_form_keeps_every_typed_field() {
+    let mut rt = runtime(|s| open_movie(s, "Film One"));
+    let m1 = rt.state.app.location().entity.clone();
+    act(&mut rt, |a| a.gesture("MovieClient", Gesture::Choose { action: "edit", entity: m1 }));
+    rt.state.app.early_checks = false;
+    let typed = [("name", "Renamed"), ("country", "Italy"), ("plot", "A plot"), ("alias", "an alias well over twenty characters")];
+    for (field, text) in typed {
+        type_in(&mut rt, field, text);
+    }
+    act(&mut rt, State::submit);
+    assert!(matches!(rt.state.app.refusal(), Some((i, false)) if i.field.as_deref() == Some("alias")));
+    for (field, text) in typed {
+        assert_eq!(rt.state.fields[field].text.as_str(), text, "{field}");
+    }
+    assert!(shows(&rt, "Invalid input: restriction · alias"), "{:#?}", names(&rt));
+}
+
+/// Checks 2.a and 2.b: Reader is offered no change anywhere; a delete sent by hand is refused.
+#[test]
+fn reader_is_offered_no_change_and_the_server_refuses_a_delete() {
+    let mut rt = runtime(as_reader);
+    let changes = ["Add ", "Edit", "Delete", "Change ", "Attach", "Detach", "Clear "];
+    let mut seen = 0;
+    for k in &KINDS {
+        list(&mut rt, k.client);
+        let ids = rt.state.app.client.list(rt.state.app.location()).unwrap().data.clone();
+        for id in ids {
+            open(&mut rt, k.ty, &id);
+            seen += 1;
+            let offered: Vec<_> = names(&rt).into_iter().filter(|n| n.starts_with("Button") && changes.iter().any(|c| n.contains(c))).collect();
+            assert!(offered.is_empty(), "{} offers {offered:?}", k.ty);
+        }
+        list(&mut rt, k.client);
+        assert!(!shows(&rt, "Add "), "{} list offers no add", k.plural);
+    }
+    assert_eq!(seen, 6, "two movies, two dates, a director and an actor, opened");
+    list(&mut rt, "MovieClient");
+    let m2 = movie(&mut rt.state, "Film Two");
+    open(&mut rt, "Movie", &m2);
+    act(&mut rt, |a| a.gesture("MovieClient", Gesture::Choose { action: "delete", entity: Some(m2.clone()) }));
+    assert!(shows(&rt, "Not allowed"), "{:#?}", names(&rt));
+    assert_eq!(rt.state.app.client.permission("MovieClient", "delete"), Permission::Forbidden);
+    open(&mut rt, "Movie", &m2);
+    assert_eq!(value(&rt, "name"), "Film Two", "M2 unchanged");
+}
+
+/// A keyboard-only edit: open Film Two, Edit, type a runtime, Return saves (DUK-10).
+#[test]
+fn keyboard_only_edit() {
+    let mut rt = runtime(|_| {});
+    tab_to(&mut rt, "grid Movies");
+    press(&mut rt, Key::Down);
+    press(&mut rt, Key::Down);
+    press(&mut rt, Key::Enter);
+    assert!(shows(&rt, "Film Two"));
+    tab_to(&mut rt, "button Edit");
+    press(&mut rt, Key::Enter);
+    assert_eq!(here(&rt), ("MovieClient", ViewKind::Edit));
+    tab_to(&mut rt, "runtime");
+    press(&mut rt, Key::Text("30".into()));
+    println!("focused after typing: {}", focused(&rt));
+    press(&mut rt, Key::Enter);
+    assert_eq!(here(&rt), ("MovieClient", ViewKind::Detail), "Return saved: {:?} {:?} {:?}", rt.state.app.refusal(), rt.state.app.client.draft(rt.state.app.location()), rt.state.app.client.status(rt.state.app.location()));
+    assert_eq!(value(&rt, "runtime"), "30");
+    assert_eq!(value(&rt, "alias"), "Film Two (short)", "from the server's rule");
+}
+
+/// HTTP mode: calls leave the UI thread and come back through the waker; the caller is sent.
+#[test]
+fn over_http_off_the_ui_thread() {
+    use std::sync::Arc;
+    use std::sync::atomic::{AtomicUsize, Ordering};
+    let woken = Arc::new(AtomicUsize::new(0));
+    let w = woken.clone();
+    let state = State::over_http(InProcess::seeded(), transport::EDITOR);
+    state.set_wake(Arc::new(move || {
+        w.fetch_add(1, Ordering::SeqCst);
+    }));
+    let mut rt = Runtime::new(Ui::new(state), render::view, (1000.0, 760.0), Env { system_dark: true, scale: 1.0 });
+    let wait = |rt: &mut Runtime<Ui>, done: &dyn Fn(&Runtime<Ui>) -> bool| {
+        for _ in 0..200 {
+            settle(rt);
+            if done(rt) {
+                return;
+            }
+            std::thread::sleep(std::time::Duration::from_millis(10));
+        }
+        panic!("no answer over HTTP: {:#?}", names(rt));
+    };
+    wait(&mut rt, &|rt| shows(rt, "Film One"));
+    let m2 = movie(&mut rt.state, "Film Two");
+    rt.update(|s, _| s.app.open("MovieClient", &KINDS[0], m2.clone()));
+    assert!(matches!(rt.state.app.client.status(rt.state.app.location()), Status::Pending(_)), "the gesture returned before the answer");
+    wait(&mut rt, &|rt| rt.state.app.client.entity(&m2).is_some() && shows(rt, "Director One"));
+    assert!(woken.load(Ordering::SeqCst) > 0, "the worker woke the UI");
+
+    // A refused field over the wire: check and field from the server's body.
+    act(&mut rt, |a| a.gesture("DateClient", Gesture::Choose { action: "add", entity: None }));
+    rt.state.app.early_checks = false;
+    type_in(&mut rt, "year", "927");
+    act(&mut rt, State::submit);
+    wait(&mut rt, &|rt| rt.state.app.refusal().is_some());
+    let (i, false) = rt.state.app.refusal().unwrap() else { panic!() };
+    assert_eq!((i.check.as_str(), i.field.as_deref()), ("restriction", Some("year")));
+
+    // Reader over HTTP: the server answers 403, shown as not allowed.
+    let server = InProcess::seeded();
+    server.restrict();
+    let mut rt = Runtime::new(Ui::new(State::over_http(server, READER)), render::view, (1000.0, 760.0), Env { system_dark: true, scale: 1.0 });
+    wait(&mut rt, &|rt| shows(rt, "Film Two"));
+    let m2 = movie(&mut rt.state, "Film Two");
+    assert_eq!(rt.state.app.client.permission("MovieClient", "delete"), Permission::Unknown, "not offered: unknown fails closed");
+    act(&mut rt, |a| a.gesture("MovieClient", Gesture::Choose { action: "delete", entity: Some(m2) }));
+    wait(&mut rt, &|rt| shows(rt, "Not allowed"));
+    assert_eq!(rt.state.app.client.permission("MovieClient", "delete"), Permission::Forbidden);
 }

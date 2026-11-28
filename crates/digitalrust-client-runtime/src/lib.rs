@@ -76,7 +76,8 @@ pub enum Ending {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Status<'a> {
     Idle,
-    Pending,
+    /// The request in flight from this location, so a view can say whether it saves or loads.
+    Pending(&'a Pending),
     Ended(&'a Ending),
 }
 
@@ -150,7 +151,12 @@ impl<C: Clock> Client<C> {
 
     /// Back to the previous view; false on the first one (Dionysus 3.5).
     pub fn back(&mut self) -> bool {
-        self.navigation.len() > 1 && self.navigation.pop().is_some()
+        self.can_go_back() && self.navigation.pop().is_some()
+    }
+
+    /// Whether [`Client::back`] has a previous view to go to.
+    pub fn can_go_back(&self) -> bool {
+        self.navigation.len() > 1
     }
 
     /// Routes an action by its key (Dionysus 3.3).
@@ -203,11 +209,19 @@ impl<C: Clock> Client<C> {
         self.reachability = Reachability::Reachable;
         let ending = match outcome {
             Outcome::Found(answer) => {
-                // Success: the server's state replaces the draft (Dionysus 2.5).
-                self.drafts.remove(&request.origin);
+                // A sent change succeeded: the server's state replaces the draft (Dionysus 2.5).
+                // A read from the same view (a picker's list, a reread) leaves what was typed.
+                if !request.call.input.is_empty() {
+                    self.drafts.remove(&request.origin);
+                }
                 let opened = self.apply(&request.origin, answer);
                 if let (Some(target), true) = (request.then, *self.current() == request.origin) {
-                    self.go(target, opened);
+                    // A form that went through is done: where it leads replaces it, so Back skips it.
+                    if request.origin.view == ViewKind::Edit && self.can_go_back() {
+                        self.navigation.pop();
+                    }
+                    // An answer naming no entity (an update's) leads to the entity the call was on.
+                    self.go(target, opened.or(request.call.entity));
                     self.endings.insert(self.current().clone(), Ending::Found);
                 }
                 Ending::Found
@@ -254,19 +268,22 @@ impl<C: Clock> Client<C> {
         }
     }
 
+    /// Opens `target`; going where the person already is adds no step to Back.
     fn go(&mut self, target: ClientTarget, entity: Option<Id>) {
-        self.navigation.push(Location {
+        let next = Location {
             controller: target.controller,
             view: target.view,
             entity,
-        });
+        };
+        if *self.current() != next {
+            self.navigation.push(next);
+        }
     }
 
     pub fn status(&self, at: &Location) -> Status<'_> {
-        if self.pending.values().any(|p| p.origin == *at) {
-            Status::Pending
-        } else {
-            self.endings.get(at).map_or(Status::Idle, Status::Ended)
+        match self.pending.values().find(|p| p.origin == *at) {
+            Some(pending) => Status::Pending(pending),
+            None => self.endings.get(at).map_or(Status::Idle, Status::Ended),
         }
     }
 

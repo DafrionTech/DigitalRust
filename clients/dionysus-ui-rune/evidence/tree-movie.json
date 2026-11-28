@@ -136,7 +136,7 @@
                       20.0,
                       64.0,
                       960.0,
-                      633.5
+                      761.5
                     ],
                     "children": [
                       {
@@ -190,6 +190,36 @@
                             ],
                             "name": "Director",
                             "role": "button"
+                          },
+                          {
+                            "actions": [
+                              "click",
+                              "focus",
+                              "scroll-into-view"
+                            ],
+                            "bounds": [
+                              101.8,
+                              117.0,
+                              47.6,
+                              24.0
+                            ],
+                            "name": "Edit",
+                            "role": "button"
+                          },
+                          {
+                            "actions": [
+                              "click",
+                              "focus",
+                              "scroll-into-view"
+                            ],
+                            "bounds": [
+                              157.3,
+                              117.0,
+                              63.9,
+                              24.0
+                            ],
+                            "name": "Delete",
+                            "role": "button"
                           }
                         ],
                         "key": "actions",
@@ -203,7 +233,7 @@
                           20.0,
                           155.0,
                           584.0,
-                          542.5
+                          670.5
                         ],
                         "children": [
                           {
@@ -214,7 +244,7 @@
                               22.0,
                               155.0,
                               582.0,
-                              542.5
+                              670.5
                             ],
                             "children": [
                               {
@@ -1117,7 +1147,7 @@
                           620.0,
                           155.0,
                           360.0,
-                          542.5
+                          670.5
                         ],
                         "children": [
                           {
@@ -1214,7 +1244,7 @@
                               620.0,
                               261.3,
                               360.0,
-                              102.0
+                              134.0
                             ],
                             "children": [
                               {
@@ -1225,7 +1255,7 @@
                                   622.0,
                                   261.3,
                                   358.0,
-                                  102.0
+                                  134.0
                                 ],
                                 "children": [
                                   {
@@ -1285,6 +1315,21 @@
                                     "description": "Open date 1927",
                                     "name": "1927",
                                     "role": "button"
+                                  },
+                                  {
+                                    "actions": [
+                                      "click",
+                                      "focus",
+                                      "scroll-into-view"
+                                    ],
+                                    "bounds": [
+                                      630.0,
+                                      361.3,
+                                      149.9,
+                                      24.0
+                                    ],
+                                    "name": "Change releaseDate",
+                                    "role": "button"
                                   }
                                 ],
                                 "key": "body",
@@ -1301,9 +1346,9 @@
                             ],
                             "bounds": [
                               620.0,
-                              375.3,
+                              407.3,
                               360.0,
-                              94.3
+                              126.3
                             ],
                             "children": [
                               {
@@ -1312,9 +1357,9 @@
                                 ],
                                 "bounds": [
                                   622.0,
-                                  375.3,
+                                  407.3,
                                   358.0,
-                                  94.3
+                                  126.3
                                 ],
                                 "children": [
                                   {
@@ -1323,7 +1368,7 @@
                                     ],
                                     "bounds": [
                                       630.0,
-                                      385.3,
+                                      417.3,
                                       338.0,
                                       21.0
                                     ],
@@ -1334,7 +1379,7 @@
                                         ],
                                         "bounds": [
                                           654.0,
-                                          385.3,
+                                          417.3,
                                           90.5,
                                           21.0
                                         ],
@@ -1351,7 +1396,7 @@
                                     ],
                                     "bounds": [
                                       630.0,
-                                      414.3,
+                                      446.3,
                                       338.0,
                                       21.0
                                     ],
@@ -1365,12 +1410,27 @@
                                     ],
                                     "bounds": [
                                       630.0,
-                                      443.3,
+                                      475.3,
                                       32.8,
                                       16.3
                                     ],
                                     "name": "None",
                                     "role": "label"
+                                  },
+                                  {
+                                    "actions": [
+                                      "click",
+                                      "focus",
+                                      "scroll-into-view"
+                                    ],
+                                    "bounds": [
+                                      630.0,
+                                      499.5,
+                                      159.8,
+                                      24.0
+                                    ],
+                                    "name": "Change premiereDate",
+                                    "role": "button"
                                   }
                                 ],
                                 "key": "body",
@@ -1387,9 +1447,9 @@
                             ],
                             "bounds": [
                               620.0,
-                              481.5,
+                              545.5,
                               360.0,
-                              102.0
+                              134.0
                             ],
                             "children": [
                               {
@@ -1398,9 +1458,9 @@
                                 ],
                                 "bounds": [
                                   622.0,
-                                  481.5,
+                                  545.5,
                                   358.0,
-                                  102.0
+                                  134.0
                                 ],
                                 "children": [
                                   {
@@ -1409,7 +1469,7 @@
                                     ],
                                     "bounds": [
                                       630.0,
-                                      491.5,
+                                      555.5,
                                       338.0,
                                       21.0
                                     ],
@@ -1420,7 +1480,7 @@
                                         ],
                                         "bounds": [
                                           654.0,
-                                          491.5,
+                                          555.5,
                                           52.1,
                                           21.0
                                         ],
@@ -1437,7 +1497,7 @@
                                     ],
                                     "bounds": [
                                       630.0,
-                                      520.5,
+                                      584.5,
                                       338.0,
                                       21.0
                                     ],
@@ -1453,12 +1513,27 @@
                                     ],
                                     "bounds": [
                                       630.0,
-                                      549.5,
+                                      613.5,
                                       102.7,
                                       24.0
                                     ],
                                     "description": "Open director Director One",
                                     "name": "Director One",
+                                    "role": "button"
+                                  },
+                                  {
+                                    "actions": [
+                                      "click",
+                                      "focus",
+                                      "scroll-into-view"
+                                    ],
+                                    "bounds": [
+                                      630.0,
+                                      645.5,
+                                      124.1,
+                                      24.0
+                                    ],
+                                    "name": "Change director",
                                     "role": "button"
                                   }
                                 ],
@@ -1476,9 +1551,9 @@
                             ],
                             "bounds": [
                               620.0,
-                              595.5,
+                              691.5,
                               360.0,
-                              102.0
+                              134.0
                             ],
                             "children": [
                               {
@@ -1487,9 +1562,9 @@
                                 ],
                                 "bounds": [
                                   622.0,
-                                  595.5,
+                                  691.5,
                                   358.0,
-                                  102.0
+                                  134.0
                                 ],
                                 "children": [
                                   {
@@ -1498,7 +1573,7 @@
                                     ],
                                     "bounds": [
                                       630.0,
-                                      605.5,
+                                      701.5,
                                       338.0,
                                       21.0
                                     ],
@@ -1509,7 +1584,7 @@
                                         ],
                                         "bounds": [
                                           654.0,
-                                          605.5,
+                                          701.5,
                                           28.5,
                                           21.0
                                         ],
@@ -1526,7 +1601,7 @@
                                     ],
                                     "bounds": [
                                       630.0,
-                                      634.5,
+                                      730.5,
                                       338.0,
                                       21.0
                                     ],
@@ -1542,12 +1617,42 @@
                                     ],
                                     "bounds": [
                                       630.0,
-                                      663.5,
+                                      759.5,
                                       86.7,
                                       24.0
                                     ],
                                     "description": "Open actor Actor One",
                                     "name": "Actor One",
+                                    "role": "button"
+                                  },
+                                  {
+                                    "actions": [
+                                      "click",
+                                      "focus",
+                                      "scroll-into-view"
+                                    ],
+                                    "bounds": [
+                                      718.7,
+                                      759.5,
+                                      134.4,
+                                      24.0
+                                    ],
+                                    "name": "Detach Actor One",
+                                    "role": "button"
+                                  },
+                                  {
+                                    "actions": [
+                                      "click",
+                                      "focus",
+                                      "scroll-into-view"
+                                    ],
+                                    "bounds": [
+                                      630.0,
+                                      791.5,
+                                      110.0,
+                                      24.0
+                                    ],
+                                    "name": "Attach to cast",
                                     "role": "button"
                                   }
                                 ],
@@ -1573,7 +1678,7 @@
                 "scroll": [
                   0.0,
                   0.0,
-                  0.0
+                  89.5
                 ],
                 "states": [
                   "clips"
@@ -2064,7 +2169,7 @@
         20.0,
         64.0,
         960.0,
-        633.5
+        761.5
       ],
       "role": "group",
       "scale": 1.0
@@ -2249,6 +2354,138 @@
       "blur": 0.0,
       "fill": "#00000000",
       "focusVisible": false,
+      "focusable": true,
+      "focused": false,
+      "inert": false,
+      "label": "Edit",
+      "layerOpacity": 1.0,
+      "loopPhase": null,
+      "opacity": 1.0,
+      "path": "kit-root/shell/main/object-page/actions/#1",
+      "radius": 6.0,
+      "rect": [
+        101.76,
+        117.0,
+        47.58,
+        24.0
+      ],
+      "role": "button",
+      "scale": 1.0,
+      "shadows": [
+        {
+          "blur": 0.0,
+          "color": "#f3f4f614",
+          "inset": true,
+          "spread": 1.0,
+          "x": 0.0,
+          "y": 0.0
+        }
+      ]
+    },
+    {
+      "backdropBlur": 0.0,
+      "blur": 0.0,
+      "color": "#f3f4f6ff",
+      "fill": "#00000000",
+      "focusVisible": false,
+      "focusable": false,
+      "focused": false,
+      "inert": false,
+      "key": "label",
+      "layerOpacity": 1.0,
+      "loopPhase": null,
+      "opacity": 1.0,
+      "path": "kit-root/shell/main/object-page/actions/#1/label",
+      "radius": 0.0,
+      "rect": [
+        113.76,
+        119.0,
+        23.58,
+        20.0
+      ],
+      "role": "text",
+      "scale": 1.0,
+      "text": "Edit",
+      "textStyle": {
+        "family": "Inter",
+        "italic": false,
+        "lineHeight": 20.0,
+        "size": 13.0,
+        "tracking": 0.0,
+        "weight": 500.0
+      }
+    },
+    {
+      "backdropBlur": 0.0,
+      "blur": 0.0,
+      "fill": "#00000000",
+      "focusVisible": false,
+      "focusable": true,
+      "focused": false,
+      "inert": false,
+      "label": "Delete",
+      "layerOpacity": 1.0,
+      "loopPhase": null,
+      "opacity": 1.0,
+      "path": "kit-root/shell/main/object-page/actions/#2",
+      "radius": 6.0,
+      "rect": [
+        157.34,
+        117.0,
+        63.87,
+        24.0
+      ],
+      "role": "button",
+      "scale": 1.0,
+      "shadows": [
+        {
+          "blur": 0.0,
+          "color": "#f3f4f614",
+          "inset": true,
+          "spread": 1.0,
+          "x": 0.0,
+          "y": 0.0
+        }
+      ]
+    },
+    {
+      "backdropBlur": 0.0,
+      "blur": 0.0,
+      "color": "#f3f4f6ff",
+      "fill": "#00000000",
+      "focusVisible": false,
+      "focusable": false,
+      "focused": false,
+      "inert": false,
+      "key": "label",
+      "layerOpacity": 1.0,
+      "loopPhase": null,
+      "opacity": 1.0,
+      "path": "kit-root/shell/main/object-page/actions/#2/label",
+      "radius": 0.0,
+      "rect": [
+        169.34,
+        119.0,
+        39.87,
+        20.0
+      ],
+      "role": "text",
+      "scale": 1.0,
+      "text": "Delete",
+      "textStyle": {
+        "family": "Inter",
+        "italic": false,
+        "lineHeight": 20.0,
+        "size": 13.0,
+        "tracking": 0.0,
+        "weight": 500.0
+      }
+    },
+    {
+      "backdropBlur": 0.0,
+      "blur": 0.0,
+      "fill": "#00000000",
+      "focusVisible": false,
       "focusable": false,
       "focused": false,
       "inert": false,
@@ -2261,7 +2498,7 @@
         20.0,
         155.0,
         960.0,
-        542.5
+        670.5
       ],
       "role": "group",
       "scale": 1.0
@@ -2284,7 +2521,7 @@
         20.0,
         155.0,
         584.0,
-        542.5
+        670.5
       ],
       "role": "group",
       "scale": 1.0
@@ -2307,7 +2544,7 @@
         20.0,
         163.0,
         2.0,
-        526.5
+        654.5
       ],
       "role": "group",
       "scale": 1.0
@@ -2330,7 +2567,7 @@
         22.0,
         155.0,
         582.0,
-        542.5
+        670.5
       ],
       "role": "group",
       "scale": 1.0
@@ -5439,7 +5676,7 @@
         620.0,
         155.0,
         360.0,
-        542.5
+        670.5
       ],
       "role": "group",
       "scale": 1.0
@@ -5720,7 +5957,7 @@
         620.0,
         261.25,
         360.0,
-        102.0
+        134.0
       ],
       "role": "group",
       "scale": 1.0
@@ -5743,7 +5980,7 @@
         620.0,
         269.25,
         2.0,
-        86.0
+        118.0
       ],
       "role": "group",
       "scale": 1.0
@@ -5766,7 +6003,7 @@
         622.0,
         261.25,
         358.0,
-        102.0
+        134.0
       ],
       "role": "group",
       "scale": 1.0
@@ -6002,6 +6239,94 @@
       "focusable": false,
       "focused": false,
       "inert": false,
+      "layerOpacity": 1.0,
+      "loopPhase": null,
+      "opacity": 1.0,
+      "path": "kit-root/shell/main/object-page/#2/relationships/role-releaseDate/body/#3",
+      "radius": 0.0,
+      "rect": [
+        630.0,
+        361.25,
+        338.0,
+        24.0
+      ],
+      "role": "group",
+      "scale": 1.0
+    },
+    {
+      "backdropBlur": 0.0,
+      "blur": 0.0,
+      "fill": "#00000000",
+      "focusVisible": false,
+      "focusable": true,
+      "focused": false,
+      "inert": false,
+      "label": "Change releaseDate",
+      "layerOpacity": 1.0,
+      "loopPhase": null,
+      "opacity": 1.0,
+      "path": "kit-root/shell/main/object-page/#2/relationships/role-releaseDate/body/#3/#0",
+      "radius": 6.0,
+      "rect": [
+        630.0,
+        361.25,
+        149.89,
+        24.0
+      ],
+      "role": "button",
+      "scale": 1.0,
+      "shadows": [
+        {
+          "blur": 0.0,
+          "color": "#f3f4f614",
+          "inset": true,
+          "spread": 1.0,
+          "x": 0.0,
+          "y": 0.0
+        }
+      ]
+    },
+    {
+      "backdropBlur": 0.0,
+      "blur": 0.0,
+      "color": "#f3f4f6ff",
+      "fill": "#00000000",
+      "focusVisible": false,
+      "focusable": false,
+      "focused": false,
+      "inert": false,
+      "key": "label",
+      "layerOpacity": 1.0,
+      "loopPhase": null,
+      "opacity": 1.0,
+      "path": "kit-root/shell/main/object-page/#2/relationships/role-releaseDate/body/#3/#0/label",
+      "radius": 0.0,
+      "rect": [
+        642.0,
+        363.25,
+        125.89,
+        20.0
+      ],
+      "role": "text",
+      "scale": 1.0,
+      "text": "Change releaseDate",
+      "textStyle": {
+        "family": "Inter",
+        "italic": false,
+        "lineHeight": 20.0,
+        "size": 13.0,
+        "tracking": 0.0,
+        "weight": 500.0
+      }
+    },
+    {
+      "backdropBlur": 0.0,
+      "blur": 0.0,
+      "fill": "#00000000",
+      "focusVisible": false,
+      "focusable": false,
+      "focused": false,
+      "inert": false,
       "key": "role-premiereDate",
       "label": "premiereDate",
       "layerOpacity": 1.0,
@@ -6011,9 +6336,9 @@
       "radius": 6.0,
       "rect": [
         620.0,
-        375.25,
+        407.25,
         360.0,
-        94.25
+        126.25
       ],
       "role": "group",
       "scale": 1.0
@@ -6034,9 +6359,9 @@
       "radius": 2.0,
       "rect": [
         620.0,
-        383.25,
+        415.25,
         2.0,
-        78.25
+        110.25
       ],
       "role": "group",
       "scale": 1.0
@@ -6057,9 +6382,9 @@
       "radius": 0.0,
       "rect": [
         622.0,
-        375.25,
+        407.25,
         358.0,
-        94.25
+        126.25
       ],
       "role": "group",
       "scale": 1.0
@@ -6080,7 +6405,7 @@
       "radius": 0.0,
       "rect": [
         630.0,
-        385.25,
+        417.25,
         338.0,
         21.0
       ],
@@ -6102,7 +6427,7 @@
       "radius": 0.0,
       "rect": [
         630.0,
-        387.75,
+        419.75,
         16.0,
         16.0
       ],
@@ -6125,7 +6450,7 @@
       "radius": 0.0,
       "rect": [
         631.0,
-        388.75,
+        420.75,
         14.0,
         14.0
       ],
@@ -6148,7 +6473,7 @@
       "radius": 0.0,
       "rect": [
         654.0,
-        385.25,
+        417.25,
         90.49,
         21.0
       ],
@@ -6181,7 +6506,7 @@
       "radius": 0.0,
       "rect": [
         630.0,
-        414.25,
+        446.25,
         338.0,
         21.0
       ],
@@ -6212,7 +6537,7 @@
       "radius": 0.0,
       "rect": [
         630.0,
-        443.25,
+        475.25,
         338.0,
         16.25
       ],
@@ -6235,7 +6560,7 @@
       "radius": 0.0,
       "rect": [
         630.0,
-        443.25,
+        475.25,
         32.85,
         16.25
       ],
@@ -6259,6 +6584,94 @@
       "focusable": false,
       "focused": false,
       "inert": false,
+      "layerOpacity": 1.0,
+      "loopPhase": null,
+      "opacity": 1.0,
+      "path": "kit-root/shell/main/object-page/#2/relationships/role-premiereDate/body/#3",
+      "radius": 0.0,
+      "rect": [
+        630.0,
+        499.5,
+        338.0,
+        24.0
+      ],
+      "role": "group",
+      "scale": 1.0
+    },
+    {
+      "backdropBlur": 0.0,
+      "blur": 0.0,
+      "fill": "#00000000",
+      "focusVisible": false,
+      "focusable": true,
+      "focused": false,
+      "inert": false,
+      "label": "Change premiereDate",
+      "layerOpacity": 1.0,
+      "loopPhase": null,
+      "opacity": 1.0,
+      "path": "kit-root/shell/main/object-page/#2/relationships/role-premiereDate/body/#3/#0",
+      "radius": 6.0,
+      "rect": [
+        630.0,
+        499.5,
+        159.74,
+        24.0
+      ],
+      "role": "button",
+      "scale": 1.0,
+      "shadows": [
+        {
+          "blur": 0.0,
+          "color": "#f3f4f614",
+          "inset": true,
+          "spread": 1.0,
+          "x": 0.0,
+          "y": 0.0
+        }
+      ]
+    },
+    {
+      "backdropBlur": 0.0,
+      "blur": 0.0,
+      "color": "#f3f4f6ff",
+      "fill": "#00000000",
+      "focusVisible": false,
+      "focusable": false,
+      "focused": false,
+      "inert": false,
+      "key": "label",
+      "layerOpacity": 1.0,
+      "loopPhase": null,
+      "opacity": 1.0,
+      "path": "kit-root/shell/main/object-page/#2/relationships/role-premiereDate/body/#3/#0/label",
+      "radius": 0.0,
+      "rect": [
+        642.0,
+        501.5,
+        135.74,
+        20.0
+      ],
+      "role": "text",
+      "scale": 1.0,
+      "text": "Change premiereDate",
+      "textStyle": {
+        "family": "Inter",
+        "italic": false,
+        "lineHeight": 20.0,
+        "size": 13.0,
+        "tracking": 0.0,
+        "weight": 500.0
+      }
+    },
+    {
+      "backdropBlur": 0.0,
+      "blur": 0.0,
+      "fill": "#00000000",
+      "focusVisible": false,
+      "focusable": false,
+      "focused": false,
+      "inert": false,
       "key": "role-director",
       "label": "director",
       "layerOpacity": 1.0,
@@ -6268,9 +6681,9 @@
       "radius": 6.0,
       "rect": [
         620.0,
-        481.5,
+        545.5,
         360.0,
-        102.0
+        134.0
       ],
       "role": "group",
       "scale": 1.0
@@ -6291,9 +6704,9 @@
       "radius": 2.0,
       "rect": [
         620.0,
-        489.5,
+        553.5,
         2.0,
-        86.0
+        118.0
       ],
       "role": "group",
       "scale": 1.0
@@ -6314,9 +6727,9 @@
       "radius": 0.0,
       "rect": [
         622.0,
-        481.5,
+        545.5,
         358.0,
-        102.0
+        134.0
       ],
       "role": "group",
       "scale": 1.0
@@ -6337,7 +6750,7 @@
       "radius": 0.0,
       "rect": [
         630.0,
-        491.5,
+        555.5,
         338.0,
         21.0
       ],
@@ -6359,7 +6772,7 @@
       "radius": 0.0,
       "rect": [
         630.0,
-        494.0,
+        558.0,
         16.0,
         16.0
       ],
@@ -6382,7 +6795,7 @@
       "radius": 0.0,
       "rect": [
         631.0,
-        495.0,
+        559.0,
         14.0,
         14.0
       ],
@@ -6405,7 +6818,7 @@
       "radius": 0.0,
       "rect": [
         654.0,
-        491.5,
+        555.5,
         52.13,
         21.0
       ],
@@ -6438,7 +6851,7 @@
       "radius": 0.0,
       "rect": [
         630.0,
-        520.5,
+        584.5,
         338.0,
         21.0
       ],
@@ -6469,7 +6882,7 @@
       "radius": 0.0,
       "rect": [
         630.0,
-        549.5,
+        613.5,
         338.0,
         24.0
       ],
@@ -6494,7 +6907,7 @@
       "radius": 6.0,
       "rect": [
         630.0,
-        549.5,
+        613.5,
         102.64,
         24.0
       ],
@@ -6528,13 +6941,101 @@
       "radius": 0.0,
       "rect": [
         642.0,
-        551.5,
+        615.5,
         78.64,
         20.0
       ],
       "role": "text",
       "scale": 1.0,
       "text": "Director One",
+      "textStyle": {
+        "family": "Inter",
+        "italic": false,
+        "lineHeight": 20.0,
+        "size": 13.0,
+        "tracking": 0.0,
+        "weight": 500.0
+      }
+    },
+    {
+      "backdropBlur": 0.0,
+      "blur": 0.0,
+      "fill": "#00000000",
+      "focusVisible": false,
+      "focusable": false,
+      "focused": false,
+      "inert": false,
+      "layerOpacity": 1.0,
+      "loopPhase": null,
+      "opacity": 1.0,
+      "path": "kit-root/shell/main/object-page/#2/relationships/role-director/body/#3",
+      "radius": 0.0,
+      "rect": [
+        630.0,
+        645.5,
+        338.0,
+        24.0
+      ],
+      "role": "group",
+      "scale": 1.0
+    },
+    {
+      "backdropBlur": 0.0,
+      "blur": 0.0,
+      "fill": "#00000000",
+      "focusVisible": false,
+      "focusable": true,
+      "focused": false,
+      "inert": false,
+      "label": "Change director",
+      "layerOpacity": 1.0,
+      "loopPhase": null,
+      "opacity": 1.0,
+      "path": "kit-root/shell/main/object-page/#2/relationships/role-director/body/#3/#0",
+      "radius": 6.0,
+      "rect": [
+        630.0,
+        645.5,
+        124.13,
+        24.0
+      ],
+      "role": "button",
+      "scale": 1.0,
+      "shadows": [
+        {
+          "blur": 0.0,
+          "color": "#f3f4f614",
+          "inset": true,
+          "spread": 1.0,
+          "x": 0.0,
+          "y": 0.0
+        }
+      ]
+    },
+    {
+      "backdropBlur": 0.0,
+      "blur": 0.0,
+      "color": "#f3f4f6ff",
+      "fill": "#00000000",
+      "focusVisible": false,
+      "focusable": false,
+      "focused": false,
+      "inert": false,
+      "key": "label",
+      "layerOpacity": 1.0,
+      "loopPhase": null,
+      "opacity": 1.0,
+      "path": "kit-root/shell/main/object-page/#2/relationships/role-director/body/#3/#0/label",
+      "radius": 0.0,
+      "rect": [
+        642.0,
+        647.5,
+        100.13,
+        20.0
+      ],
+      "role": "text",
+      "scale": 1.0,
+      "text": "Change director",
       "textStyle": {
         "family": "Inter",
         "italic": false,
@@ -6561,9 +7062,9 @@
       "radius": 6.0,
       "rect": [
         620.0,
-        595.5,
+        691.5,
         360.0,
-        102.0
+        134.0
       ],
       "role": "group",
       "scale": 1.0
@@ -6584,9 +7085,9 @@
       "radius": 2.0,
       "rect": [
         620.0,
-        603.5,
+        699.5,
         2.0,
-        86.0
+        118.0
       ],
       "role": "group",
       "scale": 1.0
@@ -6607,9 +7108,9 @@
       "radius": 0.0,
       "rect": [
         622.0,
-        595.5,
+        691.5,
         358.0,
-        102.0
+        134.0
       ],
       "role": "group",
       "scale": 1.0
@@ -6630,7 +7131,7 @@
       "radius": 0.0,
       "rect": [
         630.0,
-        605.5,
+        701.5,
         338.0,
         21.0
       ],
@@ -6652,7 +7153,7 @@
       "radius": 0.0,
       "rect": [
         630.0,
-        608.0,
+        704.0,
         16.0,
         16.0
       ],
@@ -6675,7 +7176,7 @@
       "radius": 0.0,
       "rect": [
         631.0,
-        609.0,
+        705.0,
         14.0,
         14.0
       ],
@@ -6698,7 +7199,7 @@
       "radius": 0.0,
       "rect": [
         654.0,
-        605.5,
+        701.5,
         28.48,
         21.0
       ],
@@ -6731,7 +7232,7 @@
       "radius": 0.0,
       "rect": [
         630.0,
-        634.5,
+        730.5,
         338.0,
         21.0
       ],
@@ -6762,8 +7263,30 @@
       "radius": 0.0,
       "rect": [
         630.0,
-        663.5,
+        759.5,
         338.0,
+        24.0
+      ],
+      "role": "group",
+      "scale": 1.0
+    },
+    {
+      "backdropBlur": 0.0,
+      "blur": 0.0,
+      "fill": "#00000000",
+      "focusVisible": false,
+      "focusable": false,
+      "focused": false,
+      "inert": false,
+      "layerOpacity": 1.0,
+      "loopPhase": null,
+      "opacity": 1.0,
+      "path": "kit-root/shell/main/object-page/#2/relationships/role-cast/body/#2/#0",
+      "radius": 0.0,
+      "rect": [
+        630.0,
+        759.5,
+        223.05,
         24.0
       ],
       "role": "group",
@@ -6783,11 +7306,11 @@
       "layerOpacity": 1.0,
       "loopPhase": null,
       "opacity": 1.0,
-      "path": "kit-root/shell/main/object-page/#2/relationships/role-cast/body/#2/#0",
+      "path": "kit-root/shell/main/object-page/#2/relationships/role-cast/body/#2/#0/#0",
       "radius": 6.0,
       "rect": [
         630.0,
-        663.5,
+        759.5,
         86.69,
         24.0
       ],
@@ -6817,17 +7340,161 @@
       "layerOpacity": 1.0,
       "loopPhase": null,
       "opacity": 1.0,
-      "path": "kit-root/shell/main/object-page/#2/relationships/role-cast/body/#2/#0/label",
+      "path": "kit-root/shell/main/object-page/#2/relationships/role-cast/body/#2/#0/#0/label",
       "radius": 0.0,
       "rect": [
         642.0,
-        665.5,
+        761.5,
         62.69,
         20.0
       ],
       "role": "text",
       "scale": 1.0,
       "text": "Actor One",
+      "textStyle": {
+        "family": "Inter",
+        "italic": false,
+        "lineHeight": 20.0,
+        "size": 13.0,
+        "tracking": 0.0,
+        "weight": 500.0
+      }
+    },
+    {
+      "backdropBlur": 0.0,
+      "blur": 0.0,
+      "fill": "#00000000",
+      "focusVisible": false,
+      "focusable": true,
+      "focused": false,
+      "inert": false,
+      "label": "Detach Actor One",
+      "layerOpacity": 1.0,
+      "loopPhase": null,
+      "opacity": 1.0,
+      "path": "kit-root/shell/main/object-page/#2/relationships/role-cast/body/#2/#0/#1",
+      "radius": 6.0,
+      "rect": [
+        718.69,
+        759.5,
+        134.37,
+        24.0
+      ],
+      "role": "button",
+      "scale": 1.0
+    },
+    {
+      "backdropBlur": 0.0,
+      "blur": 0.0,
+      "color": "#f3f4f6ff",
+      "fill": "#00000000",
+      "focusVisible": false,
+      "focusable": false,
+      "focused": false,
+      "inert": false,
+      "key": "label",
+      "layerOpacity": 1.0,
+      "loopPhase": null,
+      "opacity": 1.0,
+      "path": "kit-root/shell/main/object-page/#2/relationships/role-cast/body/#2/#0/#1/label",
+      "radius": 0.0,
+      "rect": [
+        730.69,
+        761.5,
+        110.37,
+        20.0
+      ],
+      "role": "text",
+      "scale": 1.0,
+      "text": "Detach Actor One",
+      "textStyle": {
+        "family": "Inter",
+        "italic": false,
+        "lineHeight": 20.0,
+        "size": 13.0,
+        "tracking": 0.0,
+        "weight": 500.0
+      }
+    },
+    {
+      "backdropBlur": 0.0,
+      "blur": 0.0,
+      "fill": "#00000000",
+      "focusVisible": false,
+      "focusable": false,
+      "focused": false,
+      "inert": false,
+      "layerOpacity": 1.0,
+      "loopPhase": null,
+      "opacity": 1.0,
+      "path": "kit-root/shell/main/object-page/#2/relationships/role-cast/body/#3",
+      "radius": 0.0,
+      "rect": [
+        630.0,
+        791.5,
+        338.0,
+        24.0
+      ],
+      "role": "group",
+      "scale": 1.0
+    },
+    {
+      "backdropBlur": 0.0,
+      "blur": 0.0,
+      "fill": "#00000000",
+      "focusVisible": false,
+      "focusable": true,
+      "focused": false,
+      "inert": false,
+      "label": "Attach to cast",
+      "layerOpacity": 1.0,
+      "loopPhase": null,
+      "opacity": 1.0,
+      "path": "kit-root/shell/main/object-page/#2/relationships/role-cast/body/#3/#0",
+      "radius": 6.0,
+      "rect": [
+        630.0,
+        791.5,
+        110.02,
+        24.0
+      ],
+      "role": "button",
+      "scale": 1.0,
+      "shadows": [
+        {
+          "blur": 0.0,
+          "color": "#f3f4f614",
+          "inset": true,
+          "spread": 1.0,
+          "x": 0.0,
+          "y": 0.0
+        }
+      ]
+    },
+    {
+      "backdropBlur": 0.0,
+      "blur": 0.0,
+      "color": "#f3f4f6ff",
+      "fill": "#00000000",
+      "focusVisible": false,
+      "focusable": false,
+      "focused": false,
+      "inert": false,
+      "key": "label",
+      "layerOpacity": 1.0,
+      "loopPhase": null,
+      "opacity": 1.0,
+      "path": "kit-root/shell/main/object-page/#2/relationships/role-cast/body/#3/#0/label",
+      "radius": 0.0,
+      "rect": [
+        642.0,
+        793.5,
+        86.02,
+        20.0
+      ],
+      "role": "text",
+      "scale": 1.0,
+      "text": "Attach to cast",
       "textStyle": {
         "family": "Inter",
         "italic": false,
