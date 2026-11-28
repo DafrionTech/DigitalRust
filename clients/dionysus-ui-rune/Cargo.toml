@@ -1,4 +1,4 @@
-# DUK Phase 1 "Show": the Rune renderer and the Filmology client.
+# DUK Phases 1 "Show" and 2 "Work": the Rune renderer and the Filmology client.
 # Its own workspace and lockfile, so Rune's [patch.crates-io] forks never reach the main workspace.
 [workspace]
 resolver = "3"
@@ -17,9 +17,15 @@ unsafe_code = "forbid"
 digitalrust-core = { path = "../../crates/digitalrust-core" }
 digitalrust-client-core = { path = "../../crates/digitalrust-client-core" }
 digitalrust-client-runtime = { path = "../../crates/digitalrust-client-runtime" }
-# The in-process server: a test device and a demo until digitalrust-client-http lands.
+# The Filmology server, in process: the default for evidence runs, and what HTTP mode serves.
 digitalrust-conformance = { path = "../../crates/digitalrust-conformance" }
 digitalrust-runtime = { path = "../../crates/digitalrust-runtime" }
+# HTTP mode (`--http`): the server on a local port, called off the UI thread.
+digitalrust-client-http = { path = "../../crates/digitalrust-client-http" }
+digitalrust-axum = { path = "../../crates/digitalrust-axum" }
+digitalrust-codecs = { path = "../../crates/digitalrust-codecs" }
+axum = { version = "0.8", default-features = false, features = ["http1", "tokio"] }
+tokio = { version = "1", features = ["net", "rt", "sync", "time"] }
 # Same pinned Rune `dev` revision as the Phase 0 spike (PHASE0.md). Bump all ten together.
 rune = { git = "https://github.com/anomalyco/rune", rev = "c8424ac797a2a7097a3530607c9ecadef37deec6" }
 rune-kit = { git = "https://github.com/anomalyco/rune", rev = "c8424ac797a2a7097a3530607c9ecadef37deec6", default-features = false }

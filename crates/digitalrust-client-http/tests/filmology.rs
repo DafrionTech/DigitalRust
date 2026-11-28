@@ -28,6 +28,7 @@ const fn op(controller: &'static str, method: &'static str) -> OperationRef {
 const READ_MOVIE: OperationRef = op("MovieController", "read_movie");
 const READ_MOVIE_DIRECTOR: OperationRef = op("MovieController", "read_movie_director");
 const UPDATE_MOVIE: OperationRef = op("MovieController", "update_movie");
+const LIST_MOVIE: OperationRef = op("MovieController", "list_movie");
 
 const MOVIE_CLIENT: EntityController = EntityController {
     name: "MovieClient",
@@ -58,9 +59,7 @@ fn keys() -> Keys {
             Target::Client(view("MovieClient", ViewKind::Edit)),
         ),
         (("MovieClient", "save"), server(UPDATE_MOVIE, None)),
-        // shortcut: the server has no list operation yet, so the list loads one movie; key it to
-        // the list operation once the dispatcher offers one.
-        (("MovieClient", "load"), server(READ_MOVIE, None)),
+        (("MovieClient", "load"), server(LIST_MOVIE, None)),
     ])
 }
 
@@ -214,14 +213,78 @@ async fn browse_follow_the_director_and_keep_a_refused_draft() {
 }
 
 #[tokio::test]
+async fn the_list_loads_what_the_server_holds() {
+    let (_, http) = serve().await;
+    let p1 = create(
+        &http,
+        "create_director",
+        &[("name", Value::text("Director One"))],
+    )
+    .await;
+    let m1 = create(
+        &http,
+        "create_movie",
+        &[
+            ("name", Value::text("Film One")),
+            ("director", Value::text(p1.as_str())),
+        ],
+    )
+    .await;
+    create(&http, "create_movie", &[("name", Value::text("Film Two"))]).await;
+
+    let found = call(
+        &http,
+        "list_movie",
+        &[("director.name", Value::text("Director One"))],
+    )
+    .await;
+    let Outcome::Found(Answer::Many(records)) = found else {
+        panic!("{found:?}")
+    };
+    assert_eq!(records.len(), 1);
+    assert_eq!(records[0].id, m1);
+    assert_eq!(records[0].related["director"], vec![p1]);
+    let none = call(
+        &http,
+        "list_movie",
+        &[("name", Value::text("No Such Film"))],
+    )
+    .await;
+    assert_eq!(none, Outcome::Found(Answer::Many(vec![])));
+
+    let list = at("MovieClient", ViewKind::List, None);
+    let mut c = Client::new(SystemClock, keys(), list.clone());
+    let load = MOVIE_CLIENT
+        .raise(Gesture::Choose {
+            action: "load",
+            entity: None,
+        })
+        .unwrap();
+    let dispatched = c.dispatch(load);
+    send(&mut c, &http, dispatched).await;
+    assert_eq!(c.list(&list).unwrap().data.len(), 2);
+    assert_eq!(
+        c.entity(&m1).unwrap().data.values["name"],
+        Value::text("Film One")
+    );
+}
+
+#[tokio::test]
 async fn an_unavailable_store_is_a_failure_not_an_empty_list() {
     let (dispatcher, http) = serve().await;
     let m1 = create(&http, "create_movie", &[("name", Value::text("Film One"))]).await;
     dispatcher.store().fail_with(Some(StorageFailure::Failed));
+    assert_eq!(call(&http, "list_movie", &[]).await, Outcome::Failed);
 
     let list = at("MovieClient", ViewKind::List, None);
     let mut c = Client::new(SystemClock, keys(), list.clone());
-    let dispatched = c.dispatch(choose("load", &m1));
+    let load = MOVIE_CLIENT
+        .raise(Gesture::Choose {
+            action: "load",
+            entity: None,
+        })
+        .unwrap();
+    let dispatched = c.dispatch(load);
     send(&mut c, &http, dispatched).await;
     assert_eq!(c.status(&list), Status::Ended(&Ending::Failed));
     assert!(c.list(&list).is_none());
@@ -246,7 +309,10 @@ async fn no_server_and_no_answer_in_time_are_unreachable() {
     let dispatched = c.dispatch(save);
     send(&mut c, &Http::new(address), dispatched).await;
     assert!(matches!(c.reachability(), Reachability::Unreachable { .. }));
-    assert_eq!(c.status(&edit), Status::Pending, "kept, never retried");
+    assert!(
+        matches!(c.status(&edit), Status::Pending(_)),
+        "kept, never retried"
+    );
 
     // Accepts the connection, never answers.
     let silent = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
@@ -258,4 +324,60 @@ async fn no_server_and_no_answer_in_time_are_unreachable() {
         input: Fields::new(),
     };
     assert_eq!(http.call(call).await, Err(Unreachable));
+}
+
+/// Through the component router the caller header reaches the access filter (Aphrodites 2.13).
+#[tokio::test]
+async fn the_caller_is_named_and_a_forbidden_call_is_not_allowed() {
+    use digitalrust_core::manifest::{Level, Manifest, Needs};
+    use digitalrust_runtime::components::ComponentManager;
+    use digitalrust_runtime::iam::{AccessFilter, Caller};
+
+    let dispatcher = filmology_app::dispatcher(MemoryStore::new(&MODEL));
+    let manifest = Manifest {
+        id: "filmology".into(),
+        name: "Filmology".into(),
+        version: "1".into(),
+        needs: Needs {
+            specification: "3.0".into(),
+            level: Level::C,
+        },
+        operations: dispatcher.operations().map(|o| o.name.clone()).collect(),
+        binding: None,
+    };
+    let manager = Arc::new(ComponentManager::default());
+    manager.install(manifest, Arc::new(dispatcher)).unwrap();
+    let codecs = Arc::new(CodecRegistry::default().with(JsonCodec));
+    let router: Router = digitalrust_axum::components(manager.clone(), codecs, 8);
+    let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let address = listener.local_addr().unwrap().to_string();
+    tokio::spawn(async move { axum::serve(listener, router).await.unwrap() });
+    let as_caller = |who| {
+        Http::new(address.clone())
+            .component("filmology")
+            .caller(who)
+    };
+
+    assert_eq!(
+        as_caller("Reader").unrestricted("filmology").await,
+        Ok(true)
+    );
+    manager.set_access(AccessFilter::new().grant(
+        Caller::named("Editor"),
+        "filmology",
+        "create_date",
+    ));
+    assert_eq!(
+        as_caller("Reader").unrestricted("filmology").await,
+        Ok(false)
+    );
+    let year = [("year", Value::Int(1927))];
+    assert_eq!(
+        call(&as_caller("Reader"), "create_date", &year).await,
+        Outcome::Refused(Refused::NotAllowed)
+    );
+    assert!(matches!(
+        call(&as_caller("Editor"), "create_date", &year).await,
+        Outcome::Found(Answer::Id(_))
+    ));
 }

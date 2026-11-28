@@ -1,9 +1,10 @@
-//! Component management and registration (Aphrodites 2.1–2.3), and references to entities that
-//! another component owns (2.14).
+//! Component management and registration (Aphrodites 2.1–2.3), the identity of a running component
+//! (3.3, 3.4), and references to entities that another component owns (2.14).
 //!
 //! Each installed component has its own dispatcher and store. From outside, and from another
 //! component, only the operations its manifest lists are reachable (2.1).
 
+use crate::configuration::{Setting, SettingType, SettingsRegistry};
 use crate::dispatcher::Dispatcher;
 use crate::iam::{AccessFilter, Caller};
 use crate::network::{Answer, Call, Network, Unreachable};
@@ -11,7 +12,7 @@ use crate::persistence::Outbox;
 use digitalrust_core::concept::Value;
 use digitalrust_core::graph::Graph;
 use digitalrust_core::id::Id;
-use digitalrust_core::manifest::{Level, Manifest};
+use digitalrust_core::manifest::{Binding, Level, Manifest};
 use digitalrust_core::operation::{Ending, Input, Operation, Refused};
 use std::collections::BTreeMap;
 use std::future::Future;
@@ -69,13 +70,47 @@ pub struct Listing {
     pub state: State,
     /// No permission of this component is configured, so every public operation is allowed (2.13).
     pub unrestricted: bool,
+    pub identity: Identity,
+}
+
+impl Listing {
+    /// Unbound when false: it reports nothing to the twin (3.3).
+    pub fn bound(&self) -> bool {
+        self.manifest.binding.is_some()
+    }
+}
+
+/// The settings the manager reads, each known by its own name (3.6).
+pub static SETTINGS: [Setting; 1] = [Setting::new("deployment", SettingType::Text, "")];
+
+/// The digests of a build and of its manifest, as opaque `sha256:` texts the host hands over (3.4).
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct Digests {
+    pub build: String,
+    pub manifest: String,
+}
+
+/// What a running instance states about itself (3.4).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Identity {
+    pub component: String,
+    pub version: String,
+    pub build_digest: String,
+    pub manifest_digest: String,
+    pub deployment: String,
+    /// Fresh at each start, so two instances of one build differ.
+    pub instance: Id,
 }
 
 #[derive(Clone)]
 struct Installed {
     manifest: Manifest,
     component: Arc<dyn Component>,
+    identity: Identity,
 }
+
+/// Where warnings go that an operator must see, such as a component running unbound.
+pub type Warnings = Arc<dyn Fn(&str) + Send + Sync>;
 
 enum Reach {
     Absent,
@@ -89,28 +124,97 @@ pub struct ComponentManager {
     installed: RwLock<BTreeMap<String, Installed>>,
     networks: RwLock<BTreeMap<String, Arc<dyn Network>>>,
     access: RwLock<AccessFilter>,
+    deployment: String,
+    warnings: RwLock<Option<Warnings>>,
 }
 
 impl ComponentManager {
-    /// Registers the component's identity and public operations in one step, or nothing (2.1, 2.2).
+    /// A manager for the deployment that `settings`, loaded from [`SETTINGS`] and the host's own, names.
+    pub fn new(settings: &SettingsRegistry) -> Self {
+        Self {
+            deployment: settings.text("deployment").to_owned(),
+            ..Self::default()
+        }
+    }
+
+    /// Sends warnings to `sink` instead of standard error.
+    pub fn on_warning(&self, sink: impl Fn(&str) + Send + Sync + 'static) {
+        *write(&self.warnings) = Some(Arc::new(sink));
+    }
+
+    /// [`Self::install_with`] for a component whose build has no digests.
+    // shortcut: its identity states empty digests; drop this once every host digests its builds.
     pub fn install(
         &self,
         manifest: Manifest,
         component: Arc<dyn Component>,
     ) -> Result<(), NotInstalled> {
+        self.install_with(manifest, Digests::default(), component)
+            .map(drop)
+    }
+
+    /// Registers the component's identity and public operations in one step, or nothing (2.1, 2.2),
+    /// and starts it as a new instance. A component with no valid binding still starts, unbound, with
+    /// a warning (3.3).
+    pub fn install_with(
+        &self,
+        manifest: Manifest,
+        digests: Digests,
+        component: Arc<dyn Component>,
+    ) -> Result<Identity, NotInstalled> {
         check(&manifest, &component.operations())?;
-        let mut installed = write(&self.installed);
-        if installed.contains_key(&manifest.id) {
-            return Err(NotInstalled::Taken(manifest.id));
+        let identity = Identity {
+            component: manifest.id.clone(),
+            version: manifest.version.clone(),
+            build_digest: digests.build,
+            manifest_digest: digests.manifest,
+            deployment: self.deployment.clone(),
+            instance: Id::generate(),
+        };
+        let unbound = manifest.binding.is_none();
+        {
+            let mut installed = write(&self.installed);
+            if installed.contains_key(&manifest.id) {
+                return Err(NotInstalled::Taken(manifest.id));
+            }
+            installed.insert(
+                manifest.id.clone(),
+                Installed {
+                    manifest,
+                    component,
+                    identity: identity.clone(),
+                },
+            );
         }
-        installed.insert(
-            manifest.id.clone(),
-            Installed {
-                manifest,
-                component,
-            },
-        );
-        Ok(())
+        if unbound {
+            self.warn(&format!(
+                "component `{}` {} runs unbound: its manifest has no valid binding, so it reports nothing to the twin",
+                identity.component, identity.version
+            ));
+        }
+        Ok(identity)
+    }
+
+    fn warn(&self, message: &str) {
+        match read(&self.warnings).as_ref() {
+            Some(sink) => sink(message),
+            None => eprintln!("warning: {message}"),
+        }
+    }
+
+    /// What the installed `component` states about itself (3.4).
+    pub fn identity(&self, component: &str) -> Option<Identity> {
+        read(&self.installed)
+            .get(component)
+            .map(|i| i.identity.clone())
+    }
+
+    /// The binding of an installed `component`; None when it is unbound or not installed, and then
+    /// it reports nothing (3.3).
+    pub fn binding(&self, component: &str) -> Option<Binding> {
+        read(&self.installed)
+            .get(component)
+            .and_then(|i| i.manifest.binding.clone())
     }
 
     /// Releases the component's registration. Requests already running in it finish.
@@ -126,6 +230,7 @@ impl ComponentManager {
                 manifest: i.manifest.clone(),
                 state: State::Serving,
                 unrestricted: access.unrestricted(&i.manifest.id),
+                identity: i.identity.clone(),
             })
             .collect()
     }

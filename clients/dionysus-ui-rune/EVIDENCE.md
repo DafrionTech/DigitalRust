@@ -1,14 +1,24 @@
-# DUK Phase 1 "Show" on Rune: evidence
+# DUK Phases 1 "Show" and 2 "Work" on Rune: evidence
 
 Date: 2026-11-28. Host: Linux x86_64, rustc 1.99.1, Intel Arc (Meteor Lake). Rune and rune-kit at
 `c8424ac797a2a7097a3530607c9ecadef37deec6` with the same eight patched forks as the Phase 0 spike.
-Server: the Filmology dispatcher on a `MemoryStore`, in process (`src/transport.rs`), loaded with the
-step 1 data of the Filmology client reference (section 6) through the server's own create operations.
+Server: the Filmology dispatcher on a `MemoryStore`, installed as component `filmology` of a
+`ComponentManager` in process (`src/transport.rs`), so every call passes the server's access filter.
+Show and the screenshots use the step 1 data of the Filmology client reference (section 6), loaded
+through the server's own create operations; the Work scenario starts from an empty store.
 This is evidence, not a conformance claim.
 
-Reproduce: `cargo test` (8 tests, `evidence/tests.txt`) and `bash evidence.sh` (all screenshots and
+Reproduce: `cargo test` (13 tests, `evidence/tests.txt`) and `bash evidence.sh` (all screenshots and
 trees, headless). AT-SPI: `dbus-run-session -- bash ../dionysus-rune-spike/a11y_probe.sh <wrapper>`, where
-the wrapper runs `target/debug/dionysus-ui-rune --scene movie`.
+the wrapper runs `target/debug/dionysus-ui-rune --scene movie` (or `--scene refused-field`).
+Modes: `cargo run` (in process, every operation allowed), `cargo run -- --http` (the app serves the
+component with `digitalrust-axum` on a free 127.0.0.1 port and calls it with `digitalrust-client-http`),
+`-- --as Reader` or `-- --as Editor` (the server grants reference section 6's permissions; the client
+calls as that person, in the `x-digitalrust-caller` header over HTTP). Screenshots are in process: the
+headless capture runs on virtual time, which an HTTP answer on a real socket does not follow.
+
+Since Work, the Show screenshots also show the Edit and Delete actions and the Add button (every
+operation is allowed in process), and Back is disabled on the first view.
 
 ## Show checks of the Filmology client reference (section 6)
 
@@ -38,21 +48,93 @@ the wrapper runs `target/debug/dionysus-ui-rune --scene movie`.
 | DUK-10 Keyboard | **Shown** | 1.f. |
 | DUK-10 Screen reader exposure | **Partly shown** | AccessKit tree in `tree-list.json`, `tree-movie.json` (the `accessibility` section). Real AT-SPI tree of the movie page, read over a private a11y bus as Orca would (`atspi-tree-movie.txt`): heading "Film One", button "Director", entries named per value, one panel per role. The probe prints only focusable/focused states, so the read-only state is checked in AccessKit, not over AT-SPI. |
 | DUK-10 Real screen-reader check | **Not checked: needs a person** | Orca, NVDA/Narrator, VoiceOver and TalkBack with a person listening. |
-| DUK-11 Screenshots of each reference state | **Shown for Show's states, dark only** | `list.png`, `movie.png`, `director.png`, `empty-list.png`, `pending-list.png`, `pending.png`, `pending-answered.png`, `not-found.png`, `failure.png`, `not-allowed.png`, `unknown-operation.png`. No design review, no light theme, no dense or narrow layout. |
+| DUK-11 Screenshots of each reference state | **Shown for Show's and Work's states, dark only** | Work: `work-*.png`. Show: `list.png`, `movie.png`, `director.png`, `empty-list.png`, `pending-list.png`, `pending.png`, `pending-answered.png`, `not-found.png`, `failure.png`, `not-allowed.png`, `unknown-operation.png`. No design review, no light theme, no dense or narrow layout. |
 | DUK-13 Headless scripted interaction, stable capture | **Shown** | `--scene`, `--snap`, `--tree`, `--script` with no display. Two captures of `movie.png` on this machine are byte-identical. Cross-GPU tolerance is still open (PHASE0.md). |
+
+## Work checks of the Filmology client reference (section 6)
+
+Scenario steps 1 to 20 run in order as one test, `work_scenario_as_editor`, on an empty store, through
+the same calls the views make (`State::gesture`, `submit`, `pick`, `picked`, `relate`, `ask_delete`,
+`confirm_delete`), and assert on the server's answers and on the AccessKit names a screen reader gets.
+"Editor" here is the person on a server with no permission configured, which the server itself reports
+as allowing every operation (see "Permissions" below).
+
+| Check | Result | Evidence |
+|---|---|---|
+| Step 1 Add date 1927 | **Shown** | The create form of `create_date`; the date opens, Back skips the sent form, the date list shows 1927. |
+| Step 2 Year 927 | **Shown** | DateClient refuses it: `restriction` on `year`, "Checked before sending; nothing was sent", no request queued, the input keeps 927 (`work-refused-early.png`). With `early_checks` off the server refuses it with the same `check` and `field`, next to the year, and the input still holds 927. |
+| Step 3 Add Director One | **Shown** | |
+| Step 4 Add Film One | **Shown** | Create form with values, `primaryPoster.fileName`, and pickers for `releaseDate` and `director` (`work-create-movie.png`). M1 opens with color "black and white" from the server's rule and poster "film-one.png". |
+| Step 5 Film X, then delete | **Shown, with a gap** | Film X opens with a default poster, release date and director; *Change releaseDate* and *Change director* offer to complete them. The poster's file name cannot be completed: no public operation changes a poster (gap below). The delete dialog says "Its primaryPoster … is deleted with it"; afterwards Film X reads as not found and the default date and director stay in their lists. |
+| Step 6 Attach Actor One | **Shown** | *Attach to cast* opens a picker of actors; one `add_cast` request; M1's cast shows Actor One, A1's `appearsIn` shows Film One. |
+| Step 7 Date 1984, Film Two | **Shown** | M2 opens with color "color". |
+| Step 8 Open P1 | **Shown** | `movies`: Film One, Film Two. |
+| Step 9 Delete P1 | **Shown, with a caveat** | Refused: `multiplicity` on `director`, shown as "Invalid input" with the server's message; P1 still has M1 and M2. Caveat: the server's message names a movie by its raw identifier (rule 1.7); the client shows it as sent. |
+| Step 10 Premiere date D1 | **Shown** | *Change premiereDate* sends `list_date` for the picker, then exactly one `set_premiere_date`; M2 is read again; D1 shows Released: Film One and Premiered: Film Two in two widgets. |
+| Step 11 Release date D1 | **Shown** | One `update_movie` with `releaseDate`; M2's colour stays "color"; D1 Released: Film One, Film Two. |
+| Step 12 Detach M1's poster | **Shown** | No detach or change on `primaryPoster`; the cast offers *Detach Actor One*. |
+| Step 13 Delete M1 | **Shown** | `work-delete-confirm.png`: "Its primaryPoster film-one.png is deleted with it: the movie owns it by composition", *Delete Film One* / *Keep*. Afterwards the list shows only Film Two; D1 and P1 read as found; A1 has no movie. |
+| Step 14 M1 from its old address | **Shown** | "Not found", no failure. |
+| Step 15 M2's directorName | **Shown** | "Director One". |
+| Step 16 Edit directorName | **Shown** | Read-only on the object page and in the Edit Form (`directorName`, "value reference, read-only"). |
+| Step 17 *Director* in M2 | **Shown** | Through `read_movie_director` to P1. |
+| Step 18 M2 runtime 30 | **Shown** | One `update_movie`; the form gives way to M2 read again: runtime 30, description "short film", alias "Film Two (short)" (`work-saved.png`). |
+| Step 19 Add The Longest Film Name | **Shown** | M3 opens with empty description and alias. |
+| Step 20 M3 runtime 30 | **Shown** | Refused: `restriction` on `alias`, "`alias` breaks MaxChars(20)", next to `alias` and in the ValidationSummary (`work-refused-field.png`, `tree-work-refused-field.json`: the alias input has state `invalid` and the message in its description; `atspi-tree-work-refused-field.txt`). The form keeps runtime 30, description and alias stay empty. **Written down:** the runtime was not stored; read again, the server shows runtime 0. |
+| 2.a Reader opens every view | **Shown** | Test `reader_is_offered_no_change_and_the_server_refuses_a_delete`: every list and all six entities, no Add, Edit, Delete, Change, Attach, Detach or Clear anywhere (`work-reader.png`). Over HTTP too (test `over_http_off_the_ui_thread`: delete's permission is unknown, so not offered). |
+| 2.b Reader deletes M2 by hand | **Shown** | The server's access filter refuses it; "Not allowed" (`work-reader-not-allowed.png`); M2 is unchanged; the client records the operation as forbidden. Over HTTP the server answers 403 and the client shows the same. |
+
+Reviewer checks of Dionysus step 2:
+
+| Check | Result | Evidence |
+|---|---|---|
+| 1 The scenario as the person allowed everything | **Shown** | As above, on a server with no permission configured. As "Editor" on a server that grants Editor every operation by name, see 2.1 below. |
+| 2 Reader opens every view | **Shown** | 2.a. |
+| 3 A forbidden change sent by hand | **Shown** | 2.b, in process and over HTTP. |
+| 4 Year 927, early check on and off | **Shown** | Step 2. |
+| 5 A refused movie form keeps every field | **Shown** | Test `a_refused_movie_form_keeps_every_typed_field`: name, country, plot and alias typed, the server refuses alias; each input still holds what was typed. |
+
+Rules of Dionysus step 2:
+
+| Rule | Result | Evidence |
+|---|---|---|
+| 2.1 Every allowed operation can be performed | **Partly shown; fails on a restricted server** | Every Filmology operation is reachable: create, update and delete for the four types (forms and Delete), `add_cast`, `remove_cast`, `set_premiere_date`, `clear_premiere_date`, and `update_movie`'s three roles (relationship widgets), `read_movie_director` (*Director*). On a server that restricts the component, the server gives no list of allowed operations (open decision 3), so an operation is offered only after a call of it was allowed: Editor is offered no change until then. |
+| 2.2 Forbidden not offered; "not allowed" shown | **Shown** | PermissionGuard: an action shows only when its operation is known to be allowed; unknown fails closed. 2.a, 2.b. |
+| 2.3 One request per change | **Shown** | `sent_once` in the scenario: Save is one `update_movie`, Select one `set_premiere_date`, Delete one `delete_movie`; a picker's list is a read. |
+| 2.4 Early checks, the server decides | **Shown** | Step 2; `alias` and `year` restrictions and whole-number types come from the model through `EntityController::raise`. Turning the early check off is a switch for this check only (`State::early_checks`). |
+| 2.5 The entity as the server has it | **Shown** | After every successful change the view is read again: steps 4, 7, 10, 11, 18. |
+| 2.6 Relationship widgets by kind and multiplicity | **Partly shown** | Aggregation: select (release date, premiere date, director), clear only on the optional premiere date. Association: attach and detach cast. Composition: no detach, no remove. Not offered: *add* a child from the parent end (a movie from a date's `released`), the far ends' attach and select (an actor's `appearsIn`), and completing the default poster: no public operation does these from that end (gap). |
+| 2.7 A refused change keeps the form and names the check | **Shown** | Steps 2 and 20, reviewer check 5. |
+| 2.8 A cascading delete says so | **Shown** | Steps 5 and 13. The warning comes from the view descriptor: every composition role where the entity is the parent. |
+| DUK-10 Keyboard-only edit | **Shown** | Test `keyboard_only_edit` and `keyboard-edit.json` (headless script): 6 × Tab to the movie table, Arrow Down twice, Return opens Film Two; 2 × Tab, Return on *Edit*; 6 × Tab to `runtime`, type 30, Return saves. End state `work-keyboard-edit-end.png` and `tree-work-keyboard-edit-end.json`: runtime 30, alias "Film Two (short)". |
+| DUK-10 Accessibility tree of a form | **Shown** | `tree-work-form.json` (create form), `tree-work-refused-field.json` (Edit Form with a refusal), and the AT-SPI tree of the same form over a private a11y bus (`atspi-tree-work-refused-field.txt`): heading, the ValidationSummary's three labels, each input an `entry` named by its value, its kind and the refusal next to it. |
+| DUK-10 Real screen-reader check | **Not checked: needs a person** | |
+| Work over HTTP, off the UI thread | **Shown by test** | Test `over_http_off_the_ui_thread`: the app serves the component on a local port; a gesture returns with the request pending; the answer arrives on the worker thread, which calls the waker; a server refusal carries `check` and `field` over the wire; Reader's delete is answered 403 and shown as not allowed. |
+
+## Permissions: what this client does
+
+The Dionysus permission answer is an open decision (DUK §10, Dionysus open decision 3), so the client
+invents no shape. It uses only what the server already says:
+
+- `unrestricted` in the component listing (`GET /components`, or `ComponentManager::list` in process):
+  when no permission of the component is configured, every operation counts as allowed.
+- Each answer to a call: "not allowed" records that operation as forbidden; any other ending that
+  the access filter let through (a result, not found, invalid input) records it as allowed.
+- Everything else stays unknown, which hides the action.
 
 ## Not checked, and why
 
 - A real screen reader with a person (condition 1 of Phase 0 still open).
-- "As Reader" in 1.a and the forbidden-operation checks: Aphrodites step 1 has no access filter; that is Step 2 (Work).
-- Real network delay and lost answers: no HTTP transport yet; the delay is simulated in the client's request queue.
+- Editor on a server that restricts the component: no change is offered until the permission answer exists (2.1 above).
+- Screenshots over HTTP: headless capture runs on virtual time; HTTP is shown by test.
+- Lost answers and stale snapshots: Step 4.
 - Windows, Android, macOS: Linux only.
 - Light theme, reduced motion, dense and narrow layouts, design review (Phase 5).
 
 ## Known limits in this client (marked `shortcut:` in the code)
 
-- No public `find_*` on the server (reference addition S1): the in-process transport lists the store itself.
-- `Record` has no related identifiers or labels: the in-process transport packs them into `@role` values, read by `transport::related`.
-- No permission answer (S3): reads and finds are recorded as allowed by hand.
-- Answers are run to completion on the UI thread when due; an HTTP transport needs a worker that wakes Rune.
-- Back is always offered: the runtime cannot say whether there is somewhere to go back to.
+- Lists use the server's generated `list_<type>` operations through the access filter, in process and in HTTP mode. Reader is granted the `read_*` and `list_*` operations.
+- `Record` has no labels for related entities: the in-process transport packs them into `@role` values; in HTTP mode they come from the store of the server this app started, so against another server they would be missing.
+- The type table, the relationship-offer table and the entity-input names for HTTP are written by hand; the generator emits them (DUK §7).
+- The caller is named in a header the server trusts as sent.
+- After a save, focus goes to the window's header, not to the saved entity.

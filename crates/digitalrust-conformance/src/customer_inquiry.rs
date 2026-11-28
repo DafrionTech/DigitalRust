@@ -3,13 +3,14 @@
 //!
 //! Outcomes: `found` and `not_found` are results; `contention` is the failure
 //! [`Ending::Unavailable`](digitalrust_core::operation::Ending::Unavailable) a busy store gives,
-//! and `storage_error` the plain failure. The binding (§3) is Step 3.
+//! and `storage_error` the plain failure. The binding (§3) is the worked manifest's, at level C
+//! and without `control` (Aphrodites §9).
 
 use digitalrust_core::concept::Value;
 use digitalrust_core::entity::{EntityType, Model, Restriction, ValueDescriptor as V};
 use digitalrust_core::graph::Graph;
 use digitalrust_core::id::Id;
-use digitalrust_core::manifest::{Level, Manifest, Needs};
+use digitalrust_core::manifest::{Binding, Level, Manifest, Measure, Metamodel, Needs};
 use digitalrust_core::operation::{Field, FieldType, Operation, Output, OutputType, View};
 use digitalrust_runtime::dispatcher::{Controller, Dispatcher};
 use digitalrust_runtime::persistence::{Outbox, Store, WorkError};
@@ -51,6 +52,46 @@ pub fn manifest() -> Manifest {
             level: Level::C,
         },
         operations: vec!["inquire_customer".into()],
+        binding: Some(binding()),
+    }
+}
+
+/// The binding of `Aphrodites_3_Schemas/examples/valid/manifest-customer-inquiry.json`.
+pub fn binding() -> Binding {
+    let count = |key: &str, element: &str| Measure {
+        key: key.into(),
+        element: element.into(),
+        property: "urn:example:property#CurrentLevel".into(),
+        unit: "{inquiry}".into(),
+        datatype: "http://www.w3.org/2001/XMLSchema#decimal".into(),
+    };
+    Binding {
+        twin: "example-twin".into(),
+        metamodel: Metamodel {
+            name: "DAF".into(),
+            version: "7.0.0-beta.6".into(),
+        },
+        model_revision: "example-revision-1".into(),
+        element: "urn:example:model#component-customer-inquiry".into(),
+        input_digest: "sha256:bbd19a39dfb68f9849c8a8e5f6d36fd7ea0f2a4cbbfe96759305c31ce1c7fd00"
+            .into(),
+        build_digest: "sha256:b8ef41ef7feeecaa96a42f634028eba54be943fc6b705c99d13a5899488c6f1d"
+            .into(),
+        measures: vec![
+            count("inquire.found.count", "urn:example:model#indicator-found"),
+            count(
+                "inquire.not_found.count",
+                "urn:example:model#indicator-not-found",
+            ),
+            count(
+                "inquire.contention.count",
+                "urn:example:model#indicator-contention",
+            ),
+            count(
+                "inquire.storage_error.count",
+                "urn:example:model#indicator-storage-error",
+            ),
+        ],
     }
 }
 

@@ -11,9 +11,10 @@ use crate::events::{Bus, Event};
 use crate::network::{Call, Network, Unreachable};
 use crate::persistence::{Outbox, StorageFailure, WorkError};
 use digitalrust_core::action_key::ActionKey;
-use digitalrust_core::concept::Fields;
+use digitalrust_core::concept::{Fields, Value};
 use digitalrust_core::entity::{Kind, Model, Side, ValueType};
 use digitalrust_core::graph::{Graph, Related};
+use digitalrust_core::id::Id;
 use digitalrust_core::operation::{
     Ending, Field, FieldType, Input, Operation, Output, OutputType, Refused, View, id,
 };
@@ -71,9 +72,11 @@ impl Controller {
         this
     }
 
-    /// `create_`, `read_`, `update_` and `delete_` for `ty`, typed from the model, so no storage code
-    /// is written per type (1.8). Create takes the values, an identifier for each to-one role, and
-    /// `role.value` for the values of an owned child; update takes the writable values and to-one roles.
+    /// `create_`, `read_`, `list_`, `update_` and `delete_` for `ty`, typed from the model, so no
+    /// storage code is written per type (1.8). Create takes the values, an identifier for each to-one
+    /// role, and `role.value` for the values of an owned child; update takes the writable values and
+    /// to-one roles. List takes the values, and `role` (an identifier) and `role.value` for each
+    /// navigable to-one role; every given field must match, and none lists every entity of the type.
     pub fn crud(self, model: &'static Model, ty: &'static str) -> Self {
         let name = snake(ty);
         let to_one: Vec<Side> = model.sides(ty).filter(|s| s.far.max == Some(1)).collect();
@@ -108,6 +111,18 @@ impl Controller {
             } else {
                 create_input.push(Field::optional(s.far.role, FieldType::Id));
             }
+        }
+        let mut list_input: Vec<Field> = model
+            .values(ty)
+            .map(|d| field(d.name.into(), d.ty))
+            .collect();
+        for s in to_one.iter().filter(|s| s.far.navigable) {
+            list_input.push(Field::optional(s.far.role, FieldType::Id));
+            list_input.extend(
+                model
+                    .values(s.far.entity_type)
+                    .map(|d| field(format!("{}.{}", s.far.role, d.name), d.ty)),
+            );
         }
         let changeable: Vec<Side> = to_one
             .iter()
@@ -160,6 +175,36 @@ impl Controller {
             |w, input| Ok(Output::Entity(View::of(w.graph, &the_id(input)))),
         )
         .operation(
+            op("list", list_input, OutputType::Entities(ty)),
+            move |w, input| {
+                let g: &Graph = w.graph;
+                // Checked input names only values and navigable roles, so `related` cannot refuse here.
+                let matches = |e: &Id| {
+                    input.iter().all(|(name, wanted)| {
+                        let (role, value) = match name.split_once('.') {
+                            Some((role, value)) => (role, Some(value)),
+                            None if model.values(ty).any(|d| d.name == name) => {
+                                return g.read(e).and_then(|e| e.get(name)) == Some(wanted);
+                            }
+                            None => (name.as_str(), None),
+                        };
+                        let related = g.related(e, role).unwrap_or_default();
+                        related.iter().any(|r| match value {
+                            None => *wanted == Value::text(r.as_str()),
+                            Some(v) => g.read(r).and_then(|r| r.get(v)) == Some(wanted),
+                        })
+                    })
+                };
+                // shortcut: scans every entity and answers every match unpaged; add paging and an index when stores grow.
+                let views = g
+                    .entities()
+                    .filter(|e| model.is_a(e.entity_type(), ty) && matches(e.id()))
+                    .filter_map(|e| View::of(g, e.id()))
+                    .collect();
+                Ok(Output::Entities(views))
+            },
+        )
+        .operation(
             op("update", update_input, OutputType::Nothing),
             move |w, input| {
                 let target = the_id(input);
@@ -187,7 +232,7 @@ impl Controller {
 }
 
 /// The required `id` of checked input.
-fn the_id(input: &Input) -> digitalrust_core::id::Id {
+fn the_id(input: &Input) -> Id {
     id(input, "id").expect("checked input has its required `id`")
 }
 

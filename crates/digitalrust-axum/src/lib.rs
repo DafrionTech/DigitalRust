@@ -19,7 +19,12 @@
 //! [`components`] serves every component a [`ComponentManager`] has installed (2.3):
 //! - `POST /components/{component}/operations/{name}`: as above. A component that is not installed,
 //!   or an operation its manifest does not list, is refused as unknown operation (404).
-//! - `GET /components`: `[{"id","name","version","state":"serving","operations":[names]}]`.
+//! - `GET /components`: `[{"id","name","version","state":"serving","operations":[names],"unrestricted","bound"}]`.
+//!   `bound` false means it runs unbound and reports nothing to the twin (3.3).
+//! - `GET /components/{component}/identity`: what the running instance states (3.4),
+//!   `{"component","version","build_digest","manifest_digest","deployment","instance","binding"}`,
+//!   where `binding` is the manifest's binding as the schema writes it, without `control`, or null
+//!   when unbound. 404 with no body when it is not installed.
 
 use axum::body::Bytes;
 use axum::error_handling::HandleErrorLayer;
@@ -29,6 +34,7 @@ use axum::response::{IntoResponse, Response};
 use axum::routing::{get, post};
 use axum::{BoxError, Router};
 use digitalrust_codecs::{Codec, CodecRegistry};
+use digitalrust_core::manifest::Binding;
 use digitalrust_core::operation::Input;
 use digitalrust_core::operation::{Ending, FieldType, Invalid, Operation, OutputType, Refused};
 use digitalrust_runtime::components::{ComponentManager, State as ComponentState};
@@ -134,6 +140,7 @@ where
     // shortcut: no per-component service description yet; serve one at /components/{component}/openapi.json when a client needs it.
     Router::new()
         .route("/components", get(list))
+        .route("/components/{component}/identity", get(identity))
         .route(
             "/components/{component}/operations/{name}",
             post(call_component),
@@ -162,6 +169,7 @@ async fn list(State(c): State<Components>) -> Response {
                 "state": match l.state { ComponentState::Serving => "serving" },
                 "operations": l.manifest.operations,
                 "unrestricted": l.unrestricted,
+                "bound": l.bound(),
             })
         })
         .collect();
@@ -170,6 +178,45 @@ async fn list(State(c): State<Components>) -> Response {
         Json::Array(listed).to_string(),
     )
         .into_response()
+}
+
+async fn identity(State(c): State<Components>, Path(component): Path<String>) -> Response {
+    let Some(i) = c.manager.identity(&component) else {
+        return StatusCode::NOT_FOUND.into_response();
+    };
+    let body = json!({
+        "component": i.component,
+        "version": i.version,
+        "build_digest": i.build_digest,
+        "manifest_digest": i.manifest_digest,
+        "deployment": i.deployment,
+        "instance": i.instance.as_str(),
+        "binding": c.manager.binding(&component).map(|b| binding(&b)),
+    });
+    (
+        [(header::CONTENT_TYPE, "application/json")],
+        body.to_string(),
+    )
+        .into_response()
+}
+
+fn binding(b: &Binding) -> Json {
+    let measures: Vec<Json> = b
+        .measures
+        .iter()
+        .map(|m| {
+            json!({"key": m.key, "element": m.element, "property": m.property, "unit": m.unit, "datatype": m.datatype})
+        })
+        .collect();
+    json!({
+        "twin": b.twin,
+        "metamodel": {"name": b.metamodel.name, "version": b.metamodel.version},
+        "model_revision": b.model_revision,
+        "element": b.element,
+        "input_digest": b.input_digest,
+        "build_digest": b.build_digest,
+        "measures": measures,
+    })
 }
 
 async fn call_component(
@@ -358,12 +405,14 @@ fn output(ty: OutputType) -> Json {
             "properties": {"ending": {"const": "result"}, "outcome": {"const": "ok"}, "value": value},
         })
     };
+    let entity = |name| json!({"$ref": "#/components/schemas/Entity", "properties": {"type": {"const": name}}});
     match ty {
         OutputType::Nothing => ok(json!({"type": "null"})),
         OutputType::Id => ok(json!({"type": "string", "format": "digitalrust-id"})),
         // shortcut: entity values are typed only by the entity schema's name; emit per-type schemas from the model with the generator.
+        OutputType::Entities(name) => ok(json!({"type": "array", "items": entity(name)})),
         OutputType::Entity(name) => json!({"oneOf": [
-            ok(json!({"$ref": "#/components/schemas/Entity", "properties": {"type": {"const": name}}})),
+            ok(entity(name)),
             {
                 "type": "object",
                 "required": ["ending", "outcome"],
