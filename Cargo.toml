@@ -16,3 +16,5 @@ unsafe_code = "forbid"
 [workspace.dependencies]
 digitalrust-core = { path = "crates/digitalrust-core" }
 digitalrust-runtime = { path = "crates/digitalrust-runtime" }
+digitalrust-codecs = { path = "crates/digitalrust-codecs" }
+digitalrust-conformance = { path = "crates/digitalrust-conformance" }

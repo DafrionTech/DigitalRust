@@ -2,3 +2,6 @@
 
 pub mod json;
 pub mod registry;
+
+pub use json::JsonCodec;
+pub use registry::{Codec, CodecRegistry};
