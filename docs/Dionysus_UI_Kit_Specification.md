@@ -128,8 +128,11 @@ Tokens: surface, foreground, accent, border, selection; success/warning/failure/
 | R3AKT | High-contrast field UI, readable outdoors in direct sunlight | #F5F7F2 / #24591A (brand tint #92CB79) |
 | Enterprise Light | Conventional business applications | #F0F3F8 / #355CC9 |
 | Aurora | Advanced visual demonstrations | #0A1523 / #4ED9E3 |
+| Yara | First adopting application; night-ops field coordination | #06142F / #64BEFF (primary action gradient #00A8FF → #14F0FF) |
 
 Contrast targets (WCAG 2.x ratio): text at least 4.5:1 and borders that identify a control at least 3:1 in every theme. R3AKT is light because glare washes out dark surfaces outdoors; its text, including text on the accent, is at least 7:1, and its field borders are 2 px at at least 4.5:1. Its brand green #92CB79 is only a tint behind dark text, never text or a control boundary on the light surface (1.8:1).
+
+Yara is the first application built on DUK. Its theme maps DUK tokens onto the REM design system's "Night ops" tokens: navy glass panels over a 26 px grid, Rajdhani for headings and labels, Chakra Petch for body text, and the cyan gradient reserved for the one primary action in a region. Like REM it is dark only, so its reference screenshots cover dark states only; outdoor use stays with R3AKT. It departs from REM in two places to meet the contrast targets: control borders are solid #4F78B5 (4.0:1) instead of REM's translucent border, and status pills use dark text on lightened gradients (at least 4.7:1). REM's frosted-glass backdrop blur is not a DUK token; Yara drops it where the renderer cannot draw it.
 
 Motion: spring-based transitions, smooth zoom/pan, responsive charts, overlays and loading feedback. Reduced-motion and energy-saving modes are mandatory for visual certification. Never use animation to delay information or imply unconfirmed success. Reference screenshots: empty/loading/populated/error/forbidden/stale states, both light and dark, dense and narrow layouts. Review typography, alignment, visual hierarchy, contrast and motion recordings; screenshot tests alone cannot certify aesthetic quality.
 
