@@ -1,0 +1,11 @@
+synchronization 1
+
+rule notify-team-on-completion 1
+  trace model:sync-checklist-notify
+  when checklist.complete ok
+  then notify.send(team=output.team, task=output.task, text="Task completed")
+
+rule reopen-when-unnotified 1
+  trace model:sync-checklist-reopen
+  when notify.send err no_recipients
+  then checklist.reopen(task=input.task)
