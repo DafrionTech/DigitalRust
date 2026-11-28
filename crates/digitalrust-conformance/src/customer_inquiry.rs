@@ -5,16 +5,25 @@
 //! [`Ending::Unavailable`](digitalrust_core::operation::Ending::Unavailable) a busy store gives,
 //! and `storage_error` the plain failure. The binding (§3) is the worked manifest's, at level C
 //! and without `control` (Aphrodites §9).
+//!
+//! [`component`] is the installable form: its `contention` answer names how long to wait, from
+//! the setting `retry_after_seconds` (§3, §5).
 
 use digitalrust_core::concept::Value;
 use digitalrust_core::entity::{EntityType, Model, Restriction, ValueDescriptor as V};
 use digitalrust_core::graph::Graph;
 use digitalrust_core::id::Id;
 use digitalrust_core::manifest::{Binding, Level, Manifest, Measure, Metamodel, Needs};
-use digitalrust_core::operation::{Ending, Field, FieldType, Operation, Output, OutputType, View};
+use digitalrust_core::operation::{
+    Ending, Field, FieldType, Input, Operation, Output, OutputType, View,
+};
+use digitalrust_runtime::components::Component;
+use digitalrust_runtime::configuration::{Setting, SettingType, SettingsRegistry};
 use digitalrust_runtime::dispatcher::{Controller, Dispatcher};
 use digitalrust_runtime::persistence::{Outbox, Store, WorkError};
 use std::collections::BTreeMap;
+use std::future::Future;
+use std::pin::Pin;
 
 pub const COMPONENT: &str = "customer-inquiry";
 
@@ -125,6 +134,60 @@ pub fn dispatcher<S: Outbox>(store: S) -> Dispatcher<S> {
             Ok(Output::Entity(View::of(w.graph, &Id::from_text(number))))
         },
     ))
+}
+
+/// The settings the twin may change (§3; the manifest's `control.settings`).
+pub static SETTINGS: [Setting; 1] = [Setting::new(
+    "retry_after_seconds",
+    SettingType::Integer,
+    "5",
+)];
+
+/// Customer Inquiry as installed: its dispatcher, and where its wait comes from.
+pub struct CustomerInquiry<S> {
+    pub dispatcher: Dispatcher<S>,
+    retry_after: Box<dyn Fn() -> i64 + Send + Sync>,
+}
+
+/// Customer Inquiry over `store`, waiting the declared default of `retry_after_seconds`.
+pub fn component<S: Outbox>(store: S) -> CustomerInquiry<S> {
+    let declared = SettingsRegistry::load(&SETTINGS, None::<(&str, &str)>)
+        .expect("the declared default is an integer")
+        .integer("retry_after_seconds");
+    CustomerInquiry {
+        dispatcher: dispatcher(store),
+        retry_after: Box::new(move || declared),
+    }
+}
+
+impl<S> CustomerInquiry<S> {
+    /// Reads the wait from `seconds` at each `contention` answer, such as a live setting.
+    pub fn with_retry_after(mut self, seconds: impl Fn() -> i64 + Send + Sync + 'static) -> Self {
+        self.retry_after = Box::new(seconds);
+        self
+    }
+}
+
+impl<S: Outbox + Send + Sync + 'static> Component for CustomerInquiry<S> {
+    fn operations(&self) -> Vec<Operation> {
+        Component::operations(&self.dispatcher)
+    }
+
+    fn serve<'a>(
+        &'a self,
+        operation: &'a str,
+        input: Input,
+    ) -> Pin<Box<dyn Future<Output = Ending> + Send + 'a>> {
+        self.dispatcher.serve(operation, input)
+    }
+
+    fn retry_after(&self, ending: &Ending) -> Option<u64> {
+        match ending {
+            // A negative wait is no wait to state.
+            Ending::Unavailable(o) if o == "contention" => u64::try_from((self.retry_after)()).ok(),
+            _ => None,
+        }
+    }
 }
 
 /// Replaces whatever `store` holds with the three customers.

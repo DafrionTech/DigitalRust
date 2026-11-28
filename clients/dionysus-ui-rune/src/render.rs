@@ -12,8 +12,10 @@ use digitalrust_client_runtime::{Ending, Reachability, Status};
 use digitalrust_core::entity::Kind as RelKind;
 use digitalrust_core::id::Id;
 use rune::{Color, Cx, El, LiveRegion, ScrollSpec, TextEdit, TextStyle, Tx, col, row, text};
-use rune_kit::{Button, ButtonVariant, Card, Cell, Dialog, Kit, PaletteSeed, Spinner, Table, TableColumn, TableState, TextInput};
+use rune_kit::{Button, ButtonVariant, Card, Cell, Dialog, FieldMetrics, Kit, PaletteFocus, PaletteSeed, Spinner, Table, TableColumn, TableState, TextInput};
+use dionysus_theme::{Density, Look, Motion};
 use std::borrow::Cow;
+use std::ops::Deref;
 use std::collections::BTreeMap;
 use std::time::{SystemTime, UNIX_EPOCH};
 
@@ -24,13 +26,31 @@ pub struct Ui {
     pub table: TableState,
     /// Where `fields` were filled: a form's text is the person's from then on.
     filled_at: Option<digitalrust_client_runtime::Location>,
+    /// How it is painted (DUK §5). Not in `app`: no controller, descriptor or gesture sees it.
+    pub look: Look,
+    /// The gallery's current entry in [`crate::SCENES`]; `None` outside the gallery.
+    pub gallery: Option<usize>,
 }
 
 impl Ui {
     pub fn new(app: State) -> Self {
-        let mut ui = Ui { app, fields: BTreeMap::new(), table: TableState::new().key("list"), filled_at: None };
+        let mut ui = Ui { app, fields: BTreeMap::new(), table: TableState::new().key("list"), filled_at: None, look: Look::default(), gallery: None };
         ui.sync();
         ui
+    }
+
+    /// A new client in place of this one, painted the same way.
+    pub fn reset(&mut self, app: State) {
+        let (look, gallery) = (self.look, self.gallery);
+        *self = Ui { look, gallery, ..Ui::new(app) };
+    }
+
+    /// The gallery shows entry `i` of [`crate::SCENES`] on a freshly seeded server.
+    pub fn show_scene(&mut self, i: usize) {
+        let i = i % crate::SCENES.len();
+        self.reset(State::new(crate::transport::InProcess::seeded()));
+        self.gallery = Some(i);
+        (crate::SCENES[i].1)(self);
     }
 
     /// Types `text` into the form's input `name`, as the keyboard does.
@@ -66,23 +86,84 @@ pub fn poll(s: &mut Ui, now: f64, tx: &mut Tx) -> bool {
     delivered || changed
 }
 
-/// DUK §5 "Dafrion": surface #111827, accent #A78BFA.
-pub fn dafrion() -> Kit {
-    let c = |h| rune::color::hex(h).expect("valid hex");
-    let (bg, accent) = (c("#111827"), c("#A78BFA"));
-    let mut k = Kit::from_palette(PaletteSeed { bg, fg: c("#F3F4F6"), accent });
+/// A [`Look`] mapped onto rune-kit's token schema (`Kit`), with what the kit has no slot for.
+pub struct Skin {
+    pub kit: Kit,
+    pub look: Look,
+    pub motion: Motion,
+    /// StaleDataIndicator's colour; rune-kit has no "stale" state.
+    pub stale: Color,
+}
+
+impl Deref for Skin {
+    type Target = Kit;
+    fn deref(&self) -> &Kit {
+        &self.kit
+    }
+}
+
+impl Skin {
+    pub fn new(look: Look) -> Skin {
+        let stale = hex(look.palette().stale);
+        Skin { kit: kit(&look), look, motion: look.motion(), stale }
+    }
+
+    /// A gap or padding at the look's density.
+    fn s(&self, points: f32) -> f32 {
+        self.look.density.space(points)
+    }
+}
+
+fn hex(h: &str) -> Color {
+    rune::color::hex(h).expect("theme colours are #RRGGBB")
+}
+
+/// The DUK tokens on rune-kit's schema (the mapping table is in EVIDENCE.md).
+pub fn kit(look: &Look) -> Kit {
+    let (p, g, m) = (look.palette(), look.theme.geometry(), look.motion());
+    let (bg, accent, on_accent, border) = (hex(p.surface), hex(p.accent), hex(p.on_accent), hex(p.border));
+    let mut k = Kit::from_palette_focus(PaletteSeed { bg, fg: hex(p.foreground), accent }, PaletteFocus::Custom(hex(p.focus)));
     // rune-kit paints its primary (Contrast) button in the foreground colour, so Phase 0's Save
-    // showed no accent. Primary actions carry the accent, with surface-coloured ink (6.2:1).
+    // showed no accent. Primary actions carry the accent, with the theme's ink on it.
     k.c.bg_contrast = accent;
-    k.c.text_contrast = bg;
-    k.c.icon_contrast = bg;
+    k.c.bg_accent = accent;
+    k.c.text_contrast = on_accent;
+    k.c.icon_contrast = on_accent;
+    // Edges that identify a control; the kit's default is the foreground at low alpha (< 3:1).
+    // A text input's edge is its elevation ring, which is painted in `border_base`.
+    k.c.border_base = border;
+    k.c.border_weak = border;
+    k.c.border_strong = border;
+    k.c.border_muted = border;
+    k.c.std_border = border;
+    // rune-kit floors secondary text at 4.5:1 on the surface only, not on its tinted layers.
+    k.c.text_weak = hex(p.muted);
+    k.c.text_muted = hex(p.muted);
+    // A text input's placeholder ("empty" on a value the server left empty) is `text_faint`.
+    k.c.text_faint = hex(p.muted);
+    k.c.success.fg = hex(p.success);
+    k.c.warning.fg = hex(p.warning);
+    k.c.danger.fg = hex(p.failure);
+    k.c.info.fg = hex(p.pending);
+    k.radius.md = g.radius;
+    k.radius.sm = (g.radius * 0.75).round();
+    // Text fields default to a 1 pt ring inside the edge; DUK's focus is a 2 pt ring outside it.
+    k.metrics.field = Some(FieldMetrics { radius: g.radius, focus_width: g.focus_width, focus_offset: g.focus_offset, ..FieldMetrics::kit(&k) });
+    let spring = |seconds: f32| if seconds > 0.0 { rune::Spring::new(seconds, 0.0) } else { rune::Spring::NONE };
+    k.motion.control = spring(m.control);
+    k.motion.overlay = spring(m.overlay);
+    k.motion.disclosure = spring(m.overlay);
     k
 }
 
 const PRIMARY: ButtonVariant = ButtonVariant::Contrast;
 
-pub fn view(s: &Ui, _: &mut Cx<Ui>) -> El {
-    let k = &dafrion();
+pub fn view(s: &Ui, cx: &mut Cx<Ui>) -> El {
+    let mut look = s.look;
+    look.motion.reduced |= cx.system_reduced_motion();
+    let k = &Skin::new(look);
+    // Under either preference travel jumps; rune-kit's own controls follow this.
+    cx.reduced_motion(look.motion.reduced || look.motion.energy_saving);
     let at = s.app.location();
     let main = match at.view {
         ViewKind::List => list_report(s, k),
@@ -94,21 +175,48 @@ pub fn view(s: &Ui, _: &mut Cx<Ui>) -> El {
         .w_full()
         .h_full()
         .fill(k.c.bg_base)
+        .children(s.gallery.map(|i| gallery_bar(s, i, k)))
         .child(header(s, k))
-        .child(col().key("main").w_full().grow(1.0).shrink().padding(20.0).gap(14.0).scroll(ScrollSpec { stick_bottom: false }).child(main))
+        .child(col().key("main").w_full().grow(1.0).shrink().padding(k.s(20.0)).gap(k.s(14.0)).scroll(ScrollSpec { stick_bottom: false }).child(main))
         .child(status_bar(s, k));
     let mut layer = Vec::new();
     delete_dialog(s, k, &mut layer);
     rune_kit::root(body, layer)
 }
 
-fn heading(t: impl Into<String>, k: &Kit) -> El {
+/// `dionysus-gallery`'s bar: steps through the reference states and changes the look at run
+/// time. Only `Ui::look` changes for a look; the client and its controllers stay as they are.
+fn gallery_bar(s: &Ui, i: usize, k: &Skin) -> El {
+    let n = crate::SCENES.len();
+    let b = |label: String, f: fn(&mut Ui)| Button::new(label).variant(ButtonVariant::Outline).on_press(f).build(k).press_on_return();
+    let flag = |on: bool| if on { "on" } else { "off" };
+    let look = s.look;
+    row()
+        .key("gallery")
+        .w_full()
+        .flex_wrap()
+        .gap(k.s(6.0))
+        .padding(k.s(8.0))
+        .center_y()
+        .fill(k.c.layer_02)
+        .child(text(format!("Gallery {}/{n}: {}", i + 1, crate::SCENES[i].0)).font(k.ty.body_medium).color(k.c.text_strong))
+        .child(b("Previous state".into(), |s| s.show_scene(s.gallery.unwrap_or(0) + crate::SCENES.len() - 1)))
+        .child(b("Next state".into(), |s| s.show_scene(s.gallery.unwrap_or(0) + 1)))
+        .child(b(format!("Theme: {}", look.name()), |s| s.look = s.look.next()))
+        .child(b(format!("Dense: {}", flag(look.density == Density::Dense)), |s| {
+            s.look.density = if s.look.density == Density::Dense { Density::Regular } else { Density::Dense }
+        }))
+        .child(b(format!("Reduced motion: {}", flag(look.motion.reduced)), |s| s.look.motion.reduced ^= true))
+        .child(b(format!("Energy saving: {}", flag(look.motion.energy_saving)), |s| s.look.motion.energy_saving ^= true))
+}
+
+fn heading(t: impl Into<String>, k: &Skin) -> El {
     text(t).font(TextStyle::new(20.0, 600.0)).color(k.c.text_strong).role("heading")
 }
 
-fn header(s: &Ui, k: &Kit) -> El {
+fn header(s: &Ui, k: &Skin) -> El {
     let here = s.app.location();
-    let mut bar = row().key("nav").w_full().gap(6.0).padding(10.0).center_y().fill(k.c.layer_01).child(
+    let mut bar = row().key("nav").w_full().flex_wrap().gap(k.s(6.0)).padding(k.s(10.0)).center_y().fill(k.c.layer_01).child(
         Button::new("Back")
             .variant(ButtonVariant::Outline)
             .disabled(!s.app.client.can_go_back())
@@ -116,7 +224,7 @@ fn header(s: &Ui, k: &Kit) -> El {
             .build(k)
             .press_on_return(),
     );
-    bar = bar.child(text("Filmology").font(k.ty.body_medium).color(k.c.text_strong).px(10.0));
+    bar = bar.child(text("Filmology").font(k.ty.body_medium).color(k.c.text_strong).px(k.s(10.0)));
     // The shell's navigation raises "list" on the controller that governs each list.
     for kind in &KINDS {
         let current = here.view == ViewKind::List && here.controller == kind.client;
@@ -130,25 +238,25 @@ fn header(s: &Ui, k: &Kit) -> El {
     bar
 }
 
-fn status_bar(s: &Ui, k: &Kit) -> El {
+fn status_bar(s: &Ui, k: &Skin) -> El {
     let n = s.app.client.pending().len();
     let server = s.app.remote.as_ref().map_or_else(|| "in-process Filmology".to_owned(), |r| format!("Filmology over HTTP at {}", r.address));
     let mut msg = if n == 0 { format!("Server: {server}. No request in flight.") } else { format!("Server: {server}. {n} request(s) in flight.") };
     if let Reachability::Unreachable { since } = s.app.client.reachability() {
         msg = format!("Server: {server}. Out of reach since {}. Earlier data is marked with its time. {n} request(s) waiting for an answer.", clock(since));
     }
-    row().key("status").w_full().px(14.0).py(6.0).fill(k.c.layer_01).child(text(msg).font(k.ty.small).color(k.c.text_weak).live_region(LiveRegion::Polite))
+    row().key("status").w_full().px(k.s(14.0)).py(k.s(6.0)).fill(k.c.layer_01).child(text(msg).font(k.ty.small).color(k.c.text_weak).live_region(LiveRegion::Polite))
 }
 
 /// RequestBoundary (DUK §3): pending, not found, refusal and failure each with its own look and words.
-fn boundary(status: Status<'_>, what: &str, have_data: bool, k: &Kit) -> Option<El> {
+fn boundary(status: Status<'_>, what: &str, have_data: bool, k: &Skin) -> Option<El> {
     let panel = |key: &str, title: String, detail: String, tone: Color, live: LiveRegion| {
         col()
             .key(key)
             .w_full()
-            .gap(4.0)
-            .padding(14.0)
-            .radius(8.0)
+            .gap(k.s(4.0))
+            .padding(k.s(14.0))
+            .radius(k.radius.md)
             .fill(k.c.layer_02)
             .border(1.5, tone)
             .live_region(live)
@@ -175,16 +283,16 @@ fn boundary(status: Status<'_>, what: &str, have_data: bool, k: &Kit) -> Option<
             Some(
                 row()
                     .key("pending")
-                    .gap(10.0)
+                    .gap(k.s(10.0))
                     .center_y()
-                    .padding(14.0)
-                    .radius(8.0)
+                    .padding(k.s(14.0))
+                    .radius(k.radius.md)
                     .fill(k.c.layer_02)
                     .border(1.0, k.c.info.fg)
                     .busy(true)
                     .live_region(LiveRegion::Polite)
-                    .child(Spinner::new().build(k))
-                    .child(col().gap(2.0).child(text(title).font(k.ty.body_medium).color(k.c.info.fg)).child(text("The request is in flight. You can keep working.").color(k.c.text_weak))),
+                    .children(k.motion.continuous.then(|| Spinner::new().build(k)))
+                    .child(col().gap(k.s(2.0)).child(text(title).font(k.ty.body_medium).color(k.c.info.fg)).child(text("The request is in flight. You can keep working.").color(k.c.text_weak))),
             )
         }
         Status::Ended(Ending::NotFound) => Some(panel("not-found", "Not found".into(), format!("The server has no such {what}."), k.c.text_muted, LiveRegion::Polite)),
@@ -215,7 +323,7 @@ fn clock(t: SystemTime) -> String {
 
 /// Data from an earlier answer is never shown as current (Dionysus 4.3): it says when it was
 /// received. With nothing received and the server out of reach, it says that instead.
-fn earlier(s: &Ui, snapshot: Option<(SystemTime, bool)>, k: &Kit) -> Option<El> {
+fn earlier(s: &Ui, snapshot: Option<(SystemTime, bool)>, k: &Skin) -> Option<El> {
     let since = match s.app.client.reachability() {
         Reachability::Unreachable { since } => Some(since),
         Reachability::Reachable => None,
@@ -230,13 +338,13 @@ fn earlier(s: &Ui, snapshot: Option<(SystemTime, bool)>, k: &Kit) -> Option<El> 
         col()
             .key(key)
             .w_full()
-            .gap(4.0)
-            .padding(14.0)
-            .radius(8.0)
+            .gap(k.s(4.0))
+            .padding(k.s(14.0))
+            .radius(k.radius.md)
             .fill(k.c.layer_02)
-            .border(1.5, k.c.warning.fg)
+            .border(1.5, k.stale)
             .live_region(LiveRegion::Polite)
-            .child(text(title).font(k.ty.body_medium).color(k.c.warning.fg))
+            .child(text(title).font(k.ty.body_medium).color(k.stale))
             .child(text(detail).color(k.c.text_weak).wrap()),
     )
 }
@@ -273,12 +381,12 @@ fn list_ids(s: &Ui) -> &[Id] {
     s.app.client.list(s.app.location()).map_or(&[], |l| l.data.as_slice())
 }
 
-fn list_report(s: &Ui, k: &Kit) -> El {
+fn list_report(s: &Ui, k: &Skin) -> El {
     let v = s.app.view();
     let kind = kind_of_client(v.controller);
     let at = s.app.location();
     let list = s.app.client.list(at);
-    let mut top = row().w_full().gap(12.0).center_y().child(heading(kind.plural, k).grow(1.0));
+    let mut top = row().w_full().gap(k.s(12.0)).center_y().child(heading(kind.plural, k).grow(1.0));
     if s.app.client.permission(kind.client, "create").offered() {
         let client = kind.client;
         top = top.child(
@@ -289,7 +397,7 @@ fn list_report(s: &Ui, k: &Kit) -> El {
                 .press_on_return(),
         );
     }
-    let mut page = col().key("list-report").w_full().gap(14.0).child(top);
+    let mut page = col().key("list-report").w_full().gap(k.s(14.0)).child(top);
     page = page.children(earlier(s, list.map(|l| (l.received, l.earlier)), k));
     if let Some(b) = boundary(s.app.client.status(at), &kind.plural.to_lowercase(), list.is_some(), k) {
         page = page.child(b);
@@ -297,7 +405,7 @@ fn list_report(s: &Ui, k: &Kit) -> El {
     let Some(list) = list else { return page };
     if list.data.is_empty() {
         return page.child(
-            col().key("empty").padding(14.0).radius(8.0).fill(k.c.layer_02).child(text(format!("No {} on the server.", kind.plural.to_lowercase())).color(k.c.text_strong)).child(
+            col().key("empty").padding(k.s(14.0)).radius(k.radius.md).fill(k.c.layer_02).child(text(format!("No {} on the server.", kind.plural.to_lowercase())).color(k.c.text_strong)).child(
                 text("The server answered with an empty list.").color(k.c.text_weak),
             ),
         );
@@ -310,7 +418,8 @@ fn list_report(s: &Ui, k: &Kit) -> El {
         .on_open(move |s: &mut Ui, id: &str, _: &mut Tx| s.app.gesture(controller, Gesture::Choose { action: open, entity: Some(Id::from_text(id)) }));
     for (i, (id, title)) in cols.iter().enumerate() {
         let c = TableColumn::new(id.clone(), title.clone());
-        table = table.column(if i == 0 { c.flex(1.0) } else { c.width(170.0) });
+        // Shares, not fixed widths, so a narrow window keeps every column readable.
+        table = table.column(c.flex(if i == 0 { 1.5 } else { 1.0 }));
     }
     let table = table.cell(|s: &Ui, i, column| {
         let text = s.app.client.entity(&list_ids(s)[i]).map(|r| cell_text(&r.data, column)).unwrap_or_default();
@@ -320,13 +429,13 @@ fn list_report(s: &Ui, k: &Kit) -> El {
     page.child(table.build(s, k).h(40.0 + 34.0 * rows.min(12.0))).child(text("Arrow keys move, Return opens.").font(k.ty.small).color(k.c.text_weak))
 }
 
-fn object_page(s: &Ui, k: &Kit) -> El {
+fn object_page(s: &Ui, k: &Skin) -> El {
     let v = s.app.view();
     let kind = kind_of_client(v.controller);
     let at = s.app.location();
     let record = at.entity.as_ref().and_then(|id| s.app.client.entity(id));
     let what = kind.ty.to_lowercase();
-    let mut page = col().key("object-page").w_full().gap(14.0);
+    let mut page = col().key("object-page").w_full().gap(k.s(14.0));
     let banner = boundary(s.app.client.status(at), &what, record.is_some(), k);
     let stale = earlier(s, record.map(|r| (r.received, r.earlier)), k);
     let Some(record) = record else {
@@ -335,7 +444,7 @@ fn object_page(s: &Ui, k: &Kit) -> El {
     };
     let record = &record.data;
     page = page.child(
-        col().gap(2.0).child(heading(label(&record.values).unwrap_or_else(|| format!("Unnamed {what}")), k)).child(text(kind.ty).font(k.ty.small).color(k.c.text_weak)),
+        col().gap(k.s(2.0)).child(heading(label(&record.values).unwrap_or_else(|| format!("Unnamed {what}")), k)).child(text(kind.ty).font(k.ty.small).color(k.c.text_weak)),
     );
     page = page.children(stale).children(banner);
     page = page.child(actions(s, v, record, k));
@@ -344,16 +453,18 @@ fn object_page(s: &Ui, k: &Kit) -> El {
     page.child(
         row()
             .w_full()
-            .gap(16.0)
+            .flex_wrap()
+            .gap(k.s(16.0))
             .align_y(rune::Align::Start)
-            .child(Card::new().title("Properties", None).child(col().gap(6.0).children(props)).build(k).grow(1.0).shrink())
-            .child(col().key("relationships").w(360.0).gap(12.0).children(roles)),
+            // Below 680 points the relationships wrap under the properties (the narrow layout).
+            .child(Card::new().title("Properties", None).child(col().gap(k.s(6.0)).children(props)).build(k).grow(1.0).shrink().min_w(300.0))
+            .child(col().key("relationships").w(360.0).gap(k.s(12.0)).children(roles)),
     )
 }
 
 /// PermissionGuard: an action is offered only when the server allowed it (unknown fails closed).
-fn actions(s: &Ui, v: &ViewDescriptor, record: &Record, k: &Kit) -> El {
-    let mut bar = row().key("actions").gap(8.0);
+fn actions(s: &Ui, v: &ViewDescriptor, record: &Record, k: &Skin) -> El {
+    let mut bar = row().key("actions").gap(k.s(8.0));
     for (controller, action, title) in PAGE_ACTIONS {
         if controller != v.controller || !s.app.client.permission(controller, action).offered() {
             continue;
@@ -385,7 +496,7 @@ fn actions(s: &Ui, v: &ViewDescriptor, record: &Record, k: &Kit) -> El {
 }
 
 /// ReadOnlyField / ValueReferenceWidget: shown, focusable, never editable.
-fn property(s: &Ui, w: &Widget, k: &Kit) -> El {
+fn property(s: &Ui, w: &Widget, k: &Skin) -> El {
     let name = w.name;
     let what = match w.component {
         Component::ValueReference => "value reference, read-only",
@@ -403,13 +514,13 @@ fn property(s: &Ui, w: &Widget, k: &Kit) -> El {
         .width(None)
         .on_edit(move |s: &mut Ui| s.fields.entry(name.to_owned()).or_default())
         .build(k);
-    row().gap(10.0).center_y().child(col().w(150.0).child(text(name).color(k.c.text_strong)).child(text(what).font(k.ty.small).color(k.c.text_weak))).child(input.grow(1.0))
+    row().gap(k.s(10.0)).center_y().child(col().w(150.0).child(text(name).color(k.c.text_strong)).child(text(what).font(k.ty.small).color(k.c.text_weak))).child(input.grow(1.0))
 }
 
 /// RelationshipPanel: one panel per role, under its role name, even between the same two types.
 /// It offers what the role's kind and multiplicity allow (Dionysus 2.6), where the server has an
 /// operation for it and has allowed it; each offer is one request.
-fn relationship(s: &Ui, controller: &'static str, w: &Widget, record: &Record, k: &Kit) -> El {
+fn relationship(s: &Ui, controller: &'static str, w: &Widget, record: &Record, k: &Skin) -> El {
     let Source::Role(side) = w.source else { unreachable!("only role widgets") };
     let far = side.far;
     let many = match (far.min, far.max) {
@@ -462,11 +573,11 @@ fn relationship(s: &Ui, controller: &'static str, w: &Widget, record: &Record, k
                     .on_press(move |s: &mut Ui| s.app.relate(role, Offer::Detach, Some(id.clone())))
                     .build(k)
                     .press_on_return();
-                row().gap(2.0).center_y().child(open).child(detach)
+                row().gap(k.s(2.0)).center_y().child(open).child(detach)
             })
             .collect(),
     };
-    let mut offers = row().gap(6.0).flex_wrap();
+    let mut offers = row().gap(k.s(6.0)).flex_wrap();
     let mut any = false;
     for (offer, title) in [(Offer::Select, format!("Change {role}")), (Offer::Attach, format!("Attach to {role}"))] {
         if let (true, Some(t)) = (offered(offer), target) {
@@ -490,7 +601,7 @@ fn relationship(s: &Ui, controller: &'static str, w: &Widget, record: &Record, k
                 .press_on_return(),
         );
     }
-    let mut card = Card::new().title(role, None).description(kind).child(row().gap(6.0).flex_wrap().children(items));
+    let mut card = Card::new().title(role, None).description(kind).child(row().gap(k.s(6.0)).flex_wrap().children(items));
     if any {
         card = card.child(offers);
     }
@@ -501,13 +612,13 @@ fn relationship(s: &Ui, controller: &'static str, w: &Widget, record: &Record, k
 }
 
 /// EntityPicker: the far type's entities, by label, as the server listed them for this view.
-fn picker(s: &Ui, what: &str, k: &Kit) -> El {
+fn picker(s: &Ui, what: &str, k: &Skin) -> El {
     let at = s.app.location();
     let mut panel = col()
         .key(format!("picker-{what}"))
-        .gap(6.0)
-        .padding(8.0)
-        .radius(6.0)
+        .gap(k.s(6.0))
+        .padding(k.s(8.0))
+        .radius(k.radius.sm)
         .fill(k.c.layer_02)
         .child(text(format!("Choose for {what}")).font(k.ty.body_medium).color(k.c.text_strong));
     match s.app.client.list(at) {
@@ -515,7 +626,7 @@ fn picker(s: &Ui, what: &str, k: &Kit) -> El {
         None => panel = panel.child(text("Waiting for the list…").color(k.c.text_weak)),
         Some(list) if list.data.is_empty() => panel = panel.child(text("None to choose from.").color(k.c.text_weak)),
         Some(list) => {
-            let mut options = row().gap(6.0).flex_wrap();
+            let mut options = row().gap(k.s(6.0)).flex_wrap();
             for id in &list.data {
                 let l = s.app.client.entity(id).and_then(|r| label(&r.data.values)).unwrap_or_else(|| "unnamed".into());
                 let id = id.clone();
@@ -540,7 +651,7 @@ fn picker(s: &Ui, what: &str, k: &Kit) -> El {
 }
 
 /// ValidationSummary: the check that refused, before sending or by the server (Dionysus 2.4, 2.7).
-fn validation_summary(s: &Ui, k: &Kit) -> Option<El> {
+fn validation_summary(s: &Ui, k: &Skin) -> Option<El> {
     let (invalid, early) = s.app.refusal()?;
     let source = if early { "Checked before sending; nothing was sent." } else { "Refused by the server; nothing was changed." };
     let concerns = invalid.field.as_deref().map_or_else(String::new, |f| format!(" · {f}"));
@@ -548,9 +659,9 @@ fn validation_summary(s: &Ui, k: &Kit) -> Option<El> {
         col()
             .key("validation-summary")
             .w_full()
-            .gap(4.0)
-            .padding(14.0)
-            .radius(8.0)
+            .gap(k.s(4.0))
+            .padding(k.s(14.0))
+            .radius(k.radius.md)
             .fill(k.c.layer_02)
             .border(1.5, k.c.warning.fg)
             .live_region(LiveRegion::Assertive)
@@ -563,7 +674,7 @@ fn validation_summary(s: &Ui, k: &Kit) -> Option<El> {
 /// EntityEditView (with an entity: its Edit view's widgets, sent to `update_*`) or the create
 /// operation's parameter form (`create_*`'s inputs). The draft stays as typed until the server
 /// accepts it; Save is one request (Dionysus 2.3, 2.7).
-fn form(s: &Ui, k: &Kit) -> El {
+fn form(s: &Ui, k: &Skin) -> El {
     let kind = s.app.kind();
     let at = s.app.location();
     let record = at.entity.as_ref().and_then(|id| s.app.client.entity(id));
@@ -574,7 +685,7 @@ fn form(s: &Ui, k: &Kit) -> El {
     };
     let status = s.app.client.status(at);
     let sending = matches!(status, Status::Pending(p) if is_change(p.call.operation.method));
-    let mut page = col().key("form").w_full().gap(14.0).child(heading(title, k));
+    let mut page = col().key("form").w_full().gap(k.s(14.0)).child(heading(title, k));
     if !matches!(status, Status::Ended(Ending::Refused(Refused::InvalidInput(_)))) {
         page = page.children(boundary(status, &kind.ty.to_lowercase(), record.is_some(), k));
     }
@@ -594,13 +705,13 @@ fn form(s: &Ui, k: &Kit) -> El {
         .press_on_return();
     let cancel = Button::new("Cancel").variant(ButtonVariant::Outline).on_press(|s: &mut Ui| s.app.back()).build(k).press_on_return();
     let note = if at.entity.is_some() { "Return in a field saves. Relationships change on the entity's page, one request each." } else { "Return in a field sends the form." };
-    page.child(Card::new().title("Properties", None).child(col().gap(8.0).children(fields)).build(k).w_full())
-        .child(row().key("form-actions").gap(8.0).child(submit).child(cancel))
+    page.child(Card::new().title("Properties", None).child(col().gap(k.s(8.0)).children(fields)).build(k).w_full())
+        .child(row().key("form-actions").gap(k.s(8.0)).child(submit).child(cancel))
         .child(text(note).font(k.ty.small).color(k.c.text_weak))
 }
 
 /// One input: a TextField or IntegerField, read-only where the model says so, or an EntityPicker.
-fn form_field(s: &Ui, f: &FormField, refused: bool, k: &Kit) -> El {
+fn form_field(s: &Ui, f: &FormField, refused: bool, k: &Skin) -> El {
     // The refused check, next to the widget it concerns (Dionysus 2.7).
     let message = if refused { s.app.refusal().map(|(i, _)| i.message.clone()) } else { None };
     let mut caption = col().w(170.0).child(text(f.name.clone()).color(k.c.text_strong)).child(text(f.about.clone()).font(k.ty.small).color(k.c.text_weak));
@@ -615,8 +726,8 @@ fn form_field(s: &Ui, f: &FormField, refused: bool, k: &Kit) -> El {
             Some(id) => s.app.client.entity(&Id::from_text(id)).and_then(|r| label(&r.data.values)).unwrap_or_else(|| "chosen".into()),
         };
         let name = f.name.clone();
-        let mut c = col().gap(6.0).grow(1.0).child(
-            row().gap(8.0).center_y().child(text(shown).color(k.c.text_strong)).child(
+        let mut c = col().gap(k.s(6.0)).grow(1.0).child(
+            row().gap(k.s(8.0)).center_y().child(text(shown).color(k.c.text_strong)).child(
                 Button::new(format!("Choose {}", f.name))
                     .variant(ButtonVariant::Outline)
                     .on_press(move |s: &mut Ui| s.app.pick(Pick::Field(name.clone()), t))
@@ -653,16 +764,16 @@ fn form_field(s: &Ui, f: &FormField, refused: bool, k: &Kit) -> El {
         }
         col().grow(1.0).child(input.build(k))
     };
-    row().key(format!("field-{}", f.name)).gap(10.0).center_y().child(caption).child(control)
+    row().key(format!("field-{}", f.name)).gap(k.s(10.0)).center_y().child(caption).child(control)
 }
 
 /// Dialog: a delete waits for confirmation, and says what the server deletes with it (Dionysus 2.8).
-fn delete_dialog(s: &Ui, k: &Kit, layer: &mut Vec<El>) {
+fn delete_dialog(s: &Ui, k: &Skin, layer: &mut Vec<El>) {
     let Some(id) = &s.app.confirm else { return };
     let kind = s.app.kind();
     let record = s.app.client.entity(id).map(|r| &r.data);
     let name = record.and_then(|r| label(&r.values)).unwrap_or_else(|| kind.ty.to_lowercase());
-    let mut body = col().gap(10.0).padding(16.0).w_full();
+    let mut body = col().gap(k.s(10.0)).padding(k.s(16.0)).w_full();
     for role in s.app.cascade() {
         let children: Vec<String> = record.and_then(|r| related(r, role)).unwrap_or_default().into_iter().map(|(_, l)| l).collect();
         let what = if children.is_empty() { role.to_owned() } else { format!("{role} {}", children.join(", ")) };
@@ -674,7 +785,7 @@ fn delete_dialog(s: &Ui, k: &Kit, layer: &mut Vec<El>) {
         );
     }
     let actions = row()
-        .gap(8.0)
+        .gap(k.s(8.0))
         .child(Button::new(format!("Delete {name}")).variant(ButtonVariant::Danger).on_press(|s: &mut Ui| s.app.confirm_delete()).build(k).press_on_return())
         .child(Button::new("Keep").variant(ButtonVariant::Outline).on_press(|s: &mut Ui| s.app.confirm = None).build(k).press_on_return());
     body = body.child(text("The server decides, and may refuse.").color(k.c.text_weak)).child(actions);

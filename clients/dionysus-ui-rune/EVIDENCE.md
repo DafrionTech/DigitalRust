@@ -1,4 +1,4 @@
-# DUK Phases 1 "Show", 2 "Work", 3 "Navigate" and 4 "Stay current" on Rune: evidence
+# DUK Phases 1 "Show", 2 "Work", 3 "Navigate", 4 "Stay current" and 5 "Visual certification" on Rune: evidence
 
 Date: 2026-11-28. Host: Linux x86_64, rustc 1.99.1, Intel Arc (Meteor Lake). Rune and rune-kit at
 `c8424ac797a2a7097a3530607c9ecadef37deec6` with the same eight patched forks as the Phase 0 spike.
@@ -8,7 +8,7 @@ Show and the screenshots use the step 1 data of the Filmology client reference (
 through the server's own create operations; the Work scenario starts from an empty store.
 This is evidence, not a conformance claim.
 
-Reproduce: `cargo test` (20 tests, `evidence/tests.txt`; the runtime's own in `crates/digitalrust-client-runtime/tests/filmology.rs`) and `bash evidence.sh` (all screenshots and
+Reproduce: `cargo test` (32 tests: 25 in the client, 6 in `dionysus-theme`, 1 screenshot regression; `evidence/tests.txt`; the runtime's own in `crates/digitalrust-client-runtime/tests/filmology.rs`) and `bash evidence.sh` (all screenshots and
 trees, headless). AT-SPI: `dbus-run-session -- bash ../dionysus-rune-spike/a11y_probe.sh <wrapper>`, where
 the wrapper runs `target/debug/dionysus-ui-rune --scene movie` (or `--scene refused-field`).
 Modes: `cargo run` (in process, every operation allowed), `cargo run -- --http` (the app serves the
@@ -44,12 +44,12 @@ operation is allowed in process), and Back is disabled on the first view.
 | 1.7 Labels, not raw identifiers | **Shown** | No identifier is shown or used as an accessible name (table rows carry it only as the internal element key in the `--tree` dumps): lists and panels use `name`, `year` or `fileName`. The label value is chosen in the client (`transport::LABELS`) because the model declares none. |
 | DUK-04 Views emit typed gestures to their one controller; no renderer handles in contracts | **Shown** | Every handler calls `State::gesture(view.controller, Gesture)`, which raises on that controller and dispatches the action. Test `views_emit_gestures_only`: `render.rs` never dispatches, completes or touches the transport; `app.rs` and `client-core` do not name Rune. |
 | DUK-05 Delayed and faulted server, distinct outcomes, UI not blocked | **Shown** for delay, store failure and prepared refusals | As 1.b–1.e. Lost answers (`Unreachable`): see Stay current, 4.c and 4.d. |
-| DUK-09 Theme | **Shown for Dafrion only** | `render::dafrion()`: surface #111827, accent #A78BFA. The accent is on the primary action (*Director*, `movie.png`): rune-kit paints its Contrast button in the foreground colour, which is why Phase 0's Save showed no accent; the theme now sets that token to the accent with surface-coloured ink. Test `primary_actions_carry_the_accent`. No second theme, no switching (not in Show). |
+| DUK-09 Theme | **Shown** (Phase 5, below) | At Show: Dafrion only, surface #111827, accent #A78BFA. The accent is on the primary action (*Director*, `movie.png`): rune-kit paints its Contrast button in the foreground colour, which is why Phase 0's Save showed no accent; the theme now sets that token to the accent with surface-coloured ink. Test `primary_actions_carry_the_accent`. Switching: see Visual certification. |
 | DUK-10 Keyboard | **Shown** | 1.f. |
 | DUK-10 Screen reader exposure | **Partly shown** | AccessKit tree in `tree-list.json`, `tree-movie.json` (the `accessibility` section). Real AT-SPI tree of the movie page, read over a private a11y bus as Orca would (`atspi-tree-movie.txt`): heading "Film One", button "Director", entries named per value, one panel per role. The probe prints only focusable/focused states, so the read-only state is checked in AccessKit, not over AT-SPI. |
 | DUK-10 Real screen-reader check | **Not checked: needs a person** | Orca, NVDA/Narrator, VoiceOver and TalkBack with a person listening. |
-| DUK-11 Screenshots of each reference state | **Shown for Show's and Work's states, dark only** | Work: `work-*.png`. Show: `list.png`, `movie.png`, `director.png`, `empty-list.png`, `pending-list.png`, `pending.png`, `pending-answered.png`, `not-found.png`, `failure.png`, `not-allowed.png`, `unknown-operation.png`. No design review, no light theme, no dense or narrow layout. |
-| DUK-13 Headless scripted interaction, stable capture | **Shown** | `--scene`, `--snap`, `--tree`, `--script` with no display. Two captures of `movie.png` on this machine are byte-identical. Cross-GPU tolerance is still open (PHASE0.md). |
+| DUK-11 Screenshots of each reference state | **Shown for Show's and Work's states, dark only** | Work: `work-*.png`. Show: `list.png`, `movie.png`, `director.png`, `empty-list.png`, `pending-list.png`, `pending.png`, `pending-answered.png`, `not-found.png`, `failure.png`, `not-allowed.png`, `unknown-operation.png`. Light, dense and narrow: see Visual certification. No design review. |
+| DUK-13 Headless scripted interaction, stable capture | **Shown** | `--scene`, `--snap`, `--tree`, `--script` with no display. Two captures of `movie.png` on this machine are byte-identical. Regression check with a tolerance: see Visual certification. |
 
 ## Work checks of the Filmology client reference (section 6)
 
@@ -165,6 +165,98 @@ Rules of Dionysus step 4 and DUK-08:
 | DUK §6 Cache scoped by server and identity | **By construction, not tested** | One `Client` per `State`, and each `State` has one server and one caller; changing either builds a new `State` (`--as`, `--http`). |
 | DUK §6 Never retry automatically | **Shown** | 4.d. The HTTP poll only reads. |
 
+## Visual certification (DUK Phase 5)
+
+Date: 2026-11-28, same host and Rune revision as above. Every screenshot is the client's own views,
+captured headless on the Intel GPU; nothing is mocked for the camera.
+
+What was built:
+
+- **`dionysus-theme`** (`crates/dionysus-theme`, no dependency, no renderer): the semantic palette
+  (surface, foreground, muted text, accent, ink on accent, border, focus, selection, success,
+  warning, failure, pending, stale), geometry (radius, border width, focus ring width and offset),
+  density, motion preferences and motion lengths, the contrast floors each theme promises, and the
+  WCAG 2.x luminance and contrast arithmetic. Themes: Dafrion dark and light, R3AKT light,
+  Enterprise Light light, Aurora dark (R3AKT is light only for glare, §5; Enterprise Light is light
+  by name; Aurora is a dark showcase). In this client's own workspace, so the main workspace never
+  sees Rune.
+- **The mapping onto rune-kit's `Kit`** (`render::kit`, the Rune side). `Kit::from_palette_focus`
+  takes surface, foreground, accent and the focus colour; then:
+
+  | DUK token | rune-kit token |
+  |---|---|
+  | accent | `c.bg_contrast` (the primary button), `c.bg_accent` |
+  | on accent | `c.text_contrast`, `c.icon_contrast` |
+  | muted | `c.text_weak`, `c.text_muted`, `c.text_faint` (a text input's placeholder; the kit floors these at 4.5:1 on the surface only, not on its tinted layers; Dafrion light, Enterprise and R3AKT failed there) |
+  | border | `c.border_base` (a text input's edge is its elevation ring in this colour), `c.border_weak`, `c.border_strong`, `c.border_muted`, `c.std_border` |
+  | success, warning, failure, pending | `c.success.fg`, `c.warning.fg`, `c.danger.fg`, `c.info.fg` |
+  | stale | no kit slot: `Skin::stale`, used by StaleDataIndicator |
+  | focus, focus width and offset | `c.border_focus`; `metrics.field` focus 2 pt, 2 pt outside (the kit's field default is 1 pt inside) |
+  | radius | `radius.md`, `radius.sm`, `metrics.field.radius` |
+  | motion control and overlay | `motion.control`, `motion.overlay`, `motion.disclosure` (`Spring::NONE` at 0) |
+  | density | the renderer's own gaps and paddings (`Skin::s`), halved when dense |
+  | selection, typography, elevation, glow, icon sizes | **not mapped**: the kit derives selection from the accent; type, shadows and icons stay the kit's |
+
+- **Run-time look** in `Ui::look` (not in `State`), set by `--duk-theme`, `--appearance`, `--dense`,
+  `--reduced-motion`, `--energy-saving`; the system's reduced-motion preference also counts.
+- **`dionysus-gallery`** (`cargo run --bin dionysus-gallery`): the client with a bar that steps
+  through the 20 named states (`SCENES`, the list first) and switches theme, density, reduced motion
+  and energy saving while it runs. A binary of this package, not a separate crate: the showcase is
+  the renderer's own views, and Rune handlers are typed on this app's state.
+- **Reference screenshots** in `evidence/visual/` (21 PNGs, 2.6 MB), captured and compared by
+  `tests/visual.rs`. `DUK_BLESS=1 cargo test --test visual` (or `bash evidence.sh`) rewrites them.
+  `DIONYSUS_CLOCK` fixes the clock, because earlier data shows the time it was received.
+- **Narrow layout fixes** found by the narrow captures: the shell's navigation wraps, list columns
+  share the width instead of 170 pt each, and the Object Page puts the relationships under the
+  properties when there is no room beside them.
+
+Contrast, from the theme's tokens (`cargo test -p dionysus-theme -- --nocapture`), WCAG 2.x ratio
+and the floor it must meet; R3AKT's floors are 7:1 for text and 4.5:1 for borders (§5):
+
+| Look | text | muted text | ink on accent | accent vs surface | border | focus | status text (lowest) | text on selection |
+|---|---|---|---|---|---|---|---|---|
+| Dafrion dark | 16.1 | 7.0 | 6.5 | 6.5 | 4.7 | 9.8 | 6.4 | 10.4 |
+| Dafrion light | 17.0 | 7.2 | 7.1 | 6.8 | 4.6 | 6.4 | 5.2 | 14.9 |
+| R3AKT light | 16.7 | 11.0 | 8.3 | 7.7 | 6.9 | 9.3 | 8.0 | 9.5 |
+| Enterprise Light | 14.3 | 6.8 | 6.0 | 5.4 | 4.3 | 7.8 | 5.8 | 12.5 |
+| Aurora dark | 16.0 | 8.5 | 10.8 | 10.8 | 4.5 | 10.4 | 6.8 | 10.5 |
+
+As painted (test `every_look_meets_its_contrast_floors_as_painted`): the kit's tokens after the
+mapping, every text colour (strong, base, weak, muted, faint, the four statuses and stale) on the surface
+and on both raised layers it sits on, ink on the primary button, control edges and the focus ring.
+The lowest of each:
+
+| Look | lowest text | lowest control edge or focus ring |
+|---|---|---|
+| Dafrion dark | 5.27 (failure on layer 2) | 3.88 (control edge on layer 2) |
+| Dafrion light | 4.58 (success on layer 2) | 4.04 (control edge on layer 2) |
+| R3AKT light | 7.09 (warning on layer 2) | 6.05 (control edge on layer 2) |
+| Enterprise Light | 5.07 (failure on layer 2) | 3.74 (control edge on layer 2) |
+| Aurora dark | 5.68 (failure on layer 2) | 3.72 (control edge on layer 2) |
+
+| Item | Result | Evidence |
+|---|---|---|
+| DUK-09 Theme switching without controller or semantics changes | **Shown** | Test `switching_theme_changes_no_controller_or_semantics`: with M2's read in flight, the look is switched through all five looks and dense; after each, the view descriptor, the location, the requests in flight and every element's path, role, name and focusability are the same as before, and the answer still arrives. Same code path: `render.rs` never names a theme (`ThemeId`), and `app.rs` (the controllers' side) never sees the look; themes differ only in the tokens `render::kit` reads. At run time: the gallery's Theme button. |
+| DUK-11 Screenshot gallery for every reference state | **Shown; review not done** | `evidence/visual/`: empty, loading, populated (list and movie), error, forbidden, stale in Dafrion dark and Enterprise Light light (`<look>-<state>.png`); the movie page in Dafrion light, R3AKT and Aurora; dense (`dafrion-dark-dense-populated-list.png`); narrow at 420 pt (`enterprise-light-narrow-populated-*.png`); loading under energy saving (no spinner). Forbidden is the server refusing Reader's delete (`reader-delete`), error is the store failing (`failure`), stale is the network cut with earlier data (`out-of-reach`). The Phase 1–4 screenshots in `evidence/` are regenerated in the new Dafrion tokens. Only these combinations are committed; the gallery shows the rest. |
+| DUK-11 Design review evidence | **Not checked: needs a design review** | Typography, alignment, visual hierarchy and motion need a person (§5: screenshot tests cannot certify aesthetic quality). |
+| DUK-13 Stable screenshot regression | **Shown** | `tests/visual.rs` (part of `cargo test`) captures all 21 with the client binary and compares them with the committed PNGs: identical bytes pass; otherwise at most 0.02 % of RGBA bytes may differ (ten times the 0.002 % Phase 0 measured between lavapipe and this GPU). On this machine all 21 are byte-identical run to run. It caught a real instability on its first run: the stale panel showed the wall-clock time (fixed with `DIONYSUS_CLOCK`). Not run on lavapipe or another GPU here, so the tolerance is from Phase 0's measurement, not a new one. |
+| §5 Tokens and four themes, surface and accent | **Shown** | `dionysus-theme`: Dafrion #111827 / #A78BFA, R3AKT #F5F7F2 / #24591A, Enterprise Light #F0F3F8 / #355CC9, Aurora #0A1523 / #4ED9E3, each accent on the primary action (test `primary_actions_carry_the_accent`). Yara (§5's fifth row) is not built. |
+| §5 Text contrast ≥ 4.5:1, control borders ≥ 3:1 | **Shown** (tables above) | Tests `every_theme_meets_its_contrast_floors` (tokens) and `every_look_meets_its_contrast_floors_as_painted` (the kit after mapping). Placeholder text ("empty" on a value the server left empty) is the kit's `text_faint` (3:1 by default), mapped to muted and held to the text floor. |
+| §5 R3AKT: text ≥ 7:1, borders ≥ 4.5:1, tint #92CB79 only behind text | **Shown, one gap** | Same tests, with R3AKT's floors; test `r3akt_is_light_with_2pt_borders_and_its_tint_only_behind_text`. Gap: §5 asks 2 pt field borders; the token says 2 but rune-kit draws a text input's edge as a 1 pt ring and has no width slot, so R3AKT fields still have a 1 pt edge (`r3akt-light-populated-movie.png`). **Fails** until the kit exposes it or the renderer draws its own edge. |
+| §5 Focus independent of colour | **Shown** | Every rune-kit focus indicator is a 2 pt ring offset outside the control (buttons, switches, checkboxes; text fields now mapped to 2 pt outside), a change of shape; the focused element is also flagged `focused` to assistive technology (`tree-keyboard-end.json`). Ring contrast ≥ 3:1 on every surface (tables). Test `focus_is_shape_not_only_colour` checks the tokens; `keyboard-end.png` shows the ring on Back. Not measured in pixels. |
+| §5 Status not by colour alone | **Shown** (since Show) | Each ending has its own words (test `each_ending_looks_distinct`); stale says "Earlier data, received at …". |
+| §5 Reduced motion and energy saving | **Shown** | Test `reduced_motion_and_energy_saving_remove_continuous_animation`: under either, no spinner (pending is said in words and marked busy); `Cx::reduced_motion` makes Rune's travel jump; the kit's control and overlay springs shorten to 0.1 s (reduced) or none (energy saving), test `reduced_motion_and_energy_saving_shorten_or_remove_animation`. `dafrion-dark-energy-saving-loading.png` against `dafrion-dark-loading.png`. Energy saving removes animation only; it does not change polling (5 s over HTTP) or frame pacing. |
+| §5 Animation never delays information | **Shown** | Test `animation_never_delays_an_answer_or_implies_success`: under each motion preference the answer is in the tree in the frame it is delivered. No data enters with an animation; the only animation is the spinner and the kit's hover and press. |
+| §5 Animation never implies unconfirmed success | **Shown** | Same test: a change whose answer was lost says "not known to be done" and nothing says saved; a save is shown only as the server's answer (Work 2.5). |
+| §5 Light and dark, dense and narrow | **Shown** | As DUK-11. Narrow at 420 pt was broken before this phase (navigation and the name column cut off) and is fixed. Dense halves spacing only; control sizes stay. |
+| §5 Typeface, weight, size, line height; elevation; gradients, glow; icon sizes | **Not checked** | Not mapped: the kit's own type ramp, shadows and icons in every theme. Aurora has no glow. |
+| §5 Motion recordings reviewed | **Not checked: needs a design review** | No recording made. |
+
+Not checked in Phase 5: design review of the gallery and the screenshots (a person); Yara; the
+R3AKT 2 pt field border (fails, above); fonts per theme; capture on lavapipe or a second GPU; the
+system reduced-motion preference read live on a desktop (only the flag and the `Cx` override are
+exercised); high-contrast system themes (`Kit::forced`); performance under energy saving (DUK-12).
+
 ## Permissions: what this client does
 
 The Dionysus permission answer is an open decision (DUK §10, Dionysus open decision 3), so the client
@@ -182,7 +274,7 @@ invents no shape. It uses only what the server already says:
 - Editor on a server that restricts the component: no change is offered until the permission answer exists (2.1 above).
 - Screenshots over HTTP: headless capture runs on virtual time; HTTP is shown by test.
 - Windows, Android, macOS: Linux only.
-- Light theme, reduced motion, dense and narrow layouts, design review (Phase 5).
+- Design review of the screenshots and the gallery (Phase 5, below).
 - Navigate after regenerating from a model: no generator exists (3.a removes the key by hand).
 - Two clients in two processes, or over HTTP with events: no client event wire exists. Over HTTP only the poll is shown.
 - A real network cut over HTTP: the cut is simulated at the in-process transport; screenshots of Stay current are in process.

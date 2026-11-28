@@ -1,5 +1,6 @@
 //! DigitalRust runtime: everything a request passes through (spec §2).
 
+pub mod change;
 pub mod components;
 pub mod configuration;
 pub mod dispatcher;

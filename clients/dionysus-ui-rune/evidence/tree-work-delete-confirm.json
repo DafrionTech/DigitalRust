@@ -263,7 +263,7 @@
       "loopPhase": null,
       "opacity": 1.0,
       "path": "kit-root/shell/nav/#0",
-      "radius": 6.0,
+      "radius": 8.0,
       "rect": [
         10.0,
         10.0,
@@ -275,7 +275,7 @@
       "shadows": [
         {
           "blur": 0.0,
-          "color": "#f3f4f614",
+          "color": "#7c8494ff",
           "inset": true,
           "spread": 1.0,
           "x": 0.0,
@@ -361,7 +361,7 @@
       "loopPhase": null,
       "opacity": 1.0,
       "path": "kit-root/shell/nav/#2",
-      "radius": 6.0,
+      "radius": 8.0,
       "rect": [
         161.61,
         10.0,
@@ -417,7 +417,7 @@
       "loopPhase": null,
       "opacity": 1.0,
       "path": "kit-root/shell/nav/#3",
-      "radius": 6.0,
+      "radius": 8.0,
       "rect": [
         236.47,
         10.0,
@@ -473,7 +473,7 @@
       "loopPhase": null,
       "opacity": 1.0,
       "path": "kit-root/shell/nav/#4",
-      "radius": 6.0,
+      "radius": 8.0,
       "rect": [
         302.17,
         10.0,
@@ -529,7 +529,7 @@
       "loopPhase": null,
       "opacity": 1.0,
       "path": "kit-root/shell/nav/#5",
-      "radius": 6.0,
+      "radius": 8.0,
       "rect": [
         388.93,
         10.0,
@@ -675,7 +675,7 @@
     {
       "backdropBlur": 0.0,
       "blur": 0.0,
-      "color": "#a6b0c4ff",
+      "color": "#9ca3afff",
       "fill": "#00000000",
       "focusVisible": false,
       "focusable": false,
@@ -740,7 +740,7 @@
       "loopPhase": null,
       "opacity": 1.0,
       "path": "kit-root/shell/main/object-page/actions/#0",
-      "radius": 6.0,
+      "radius": 8.0,
       "rect": [
         20.0,
         117.0,
@@ -806,7 +806,7 @@
       "loopPhase": null,
       "opacity": 1.0,
       "path": "kit-root/shell/main/object-page/actions/#1",
-      "radius": 6.0,
+      "radius": 8.0,
       "rect": [
         101.76,
         117.0,
@@ -818,7 +818,7 @@
       "shadows": [
         {
           "blur": 0.0,
-          "color": "#f3f4f614",
+          "color": "#7c8494ff",
           "inset": true,
           "spread": 1.0,
           "x": 0.0,
@@ -872,7 +872,7 @@
       "loopPhase": null,
       "opacity": 1.0,
       "path": "kit-root/shell/main/object-page/actions/#2",
-      "radius": 6.0,
+      "radius": 8.0,
       "rect": [
         157.34,
         117.0,
@@ -884,7 +884,7 @@
       "shadows": [
         {
           "blur": 0.0,
-          "color": "#f3f4f614",
+          "color": "#7c8494ff",
           "inset": true,
           "spread": 1.0,
           "x": 0.0,
@@ -960,7 +960,7 @@
       "loopPhase": null,
       "opacity": 1.0,
       "path": "kit-root/shell/main/object-page/#2/#0",
-      "radius": 6.0,
+      "radius": 8.0,
       "rect": [
         20.0,
         155.0,
@@ -1064,7 +1064,7 @@
     {
       "backdropBlur": 0.0,
       "blur": 0.0,
-      "color": "#7c869aff",
+      "color": "#9ca3afff",
       "fill": "#00000000",
       "focusVisible": false,
       "focusable": false,
@@ -1217,7 +1217,7 @@
     {
       "backdropBlur": 0.0,
       "blur": 0.0,
-      "color": "#a6b0c4ff",
+      "color": "#9ca3afff",
       "fill": "#00000000",
       "focusVisible": false,
       "focusable": false,
@@ -1258,7 +1258,7 @@
       "loopPhase": null,
       "opacity": 1.0,
       "path": "kit-root/shell/main/object-page/#2/#0/body/#1/#0/#1",
-      "radius": 6.0,
+      "radius": 8.0,
       "rect": [
         190.0,
         194.13,
@@ -1270,7 +1270,7 @@
       "shadows": [
         {
           "blur": 0.0,
-          "color": "#f3f4f61c",
+          "color": "#7c8494ff",
           "inset": false,
           "spread": 0.5,
           "x": 0.0,
@@ -1445,7 +1445,7 @@
     {
       "backdropBlur": 0.0,
       "blur": 0.0,
-      "color": "#a6b0c4ff",
+      "color": "#9ca3afff",
       "fill": "#00000000",
       "focusVisible": false,
       "focusable": false,
@@ -1486,7 +1486,7 @@
       "loopPhase": null,
       "opacity": 1.0,
       "path": "kit-root/shell/main/object-page/#2/#0/body/#1/#1/#1",
-      "radius": 6.0,
+      "radius": 8.0,
       "rect": [
         190.0,
         228.38,
@@ -1498,7 +1498,7 @@
       "shadows": [
         {
           "blur": 0.0,
-          "color": "#f3f4f61c",
+          "color": "#7c8494ff",
           "inset": false,
           "spread": 0.5,
           "x": 0.0,
@@ -1673,7 +1673,7 @@
     {
       "backdropBlur": 0.0,
       "blur": 0.0,
-      "color": "#a6b0c4ff",
+      "color": "#9ca3afff",
       "fill": "#00000000",
       "focusVisible": false,
       "focusable": false,
@@ -1714,7 +1714,7 @@
       "loopPhase": null,
       "opacity": 1.0,
       "path": "kit-root/shell/main/object-page/#2/#0/body/#1/#2/#1",
-      "radius": 6.0,
+      "radius": 8.0,
       "rect": [
         190.0,
         262.63,
@@ -1726,7 +1726,7 @@
       "shadows": [
         {
           "blur": 0.0,
-          "color": "#f3f4f61c",
+          "color": "#7c8494ff",
           "inset": false,
           "spread": 0.5,
           "x": 0.0,
@@ -1901,7 +1901,7 @@
     {
       "backdropBlur": 0.0,
       "blur": 0.0,
-      "color": "#a6b0c4ff",
+      "color": "#9ca3afff",
       "fill": "#00000000",
       "focusVisible": false,
       "focusable": false,
@@ -1942,7 +1942,7 @@
       "loopPhase": null,
       "opacity": 1.0,
       "path": "kit-root/shell/main/object-page/#2/#0/body/#1/#3/#1",
-      "radius": 6.0,
+      "radius": 8.0,
       "rect": [
         190.0,
         296.88,
@@ -1954,7 +1954,7 @@
       "shadows": [
         {
           "blur": 0.0,
-          "color": "#f3f4f61c",
+          "color": "#7c8494ff",
           "inset": false,
           "spread": 0.5,
           "x": 0.0,
@@ -2129,7 +2129,7 @@
     {
       "backdropBlur": 0.0,
       "blur": 0.0,
-      "color": "#a6b0c4ff",
+      "color": "#9ca3afff",
       "fill": "#00000000",
       "focusVisible": false,
       "focusable": false,
@@ -2170,7 +2170,7 @@
       "loopPhase": null,
       "opacity": 1.0,
       "path": "kit-root/shell/main/object-page/#2/#0/body/#1/#4/#1",
-      "radius": 6.0,
+      "radius": 8.0,
       "rect": [
         190.0,
         331.13,
@@ -2182,7 +2182,7 @@
       "shadows": [
         {
           "blur": 0.0,
-          "color": "#f3f4f61c",
+          "color": "#7c8494ff",
           "inset": false,
           "spread": 0.5,
           "x": 0.0,
@@ -2357,7 +2357,7 @@
     {
       "backdropBlur": 0.0,
       "blur": 0.0,
-      "color": "#a6b0c4ff",
+      "color": "#9ca3afff",
       "fill": "#00000000",
       "focusVisible": false,
       "focusable": false,
@@ -2398,7 +2398,7 @@
       "loopPhase": null,
       "opacity": 1.0,
       "path": "kit-root/shell/main/object-page/#2/#0/body/#1/#5/#1",
-      "radius": 6.0,
+      "radius": 8.0,
       "rect": [
         190.0,
         365.38,
@@ -2410,7 +2410,7 @@
       "shadows": [
         {
           "blur": 0.0,
-          "color": "#f3f4f61c",
+          "color": "#7c8494ff",
           "inset": false,
           "spread": 0.5,
           "x": 0.0,
@@ -2585,7 +2585,7 @@
     {
       "backdropBlur": 0.0,
       "blur": 0.0,
-      "color": "#a6b0c4ff",
+      "color": "#9ca3afff",
       "fill": "#00000000",
       "focusVisible": false,
       "focusable": false,
@@ -2626,7 +2626,7 @@
       "loopPhase": null,
       "opacity": 1.0,
       "path": "kit-root/shell/main/object-page/#2/#0/body/#1/#6/#1",
-      "radius": 6.0,
+      "radius": 8.0,
       "rect": [
         190.0,
         399.63,
@@ -2638,7 +2638,7 @@
       "shadows": [
         {
           "blur": 0.0,
-          "color": "#f3f4f61c",
+          "color": "#7c8494ff",
           "inset": false,
           "spread": 0.5,
           "x": 0.0,
@@ -2813,7 +2813,7 @@
     {
       "backdropBlur": 0.0,
       "blur": 0.0,
-      "color": "#a6b0c4ff",
+      "color": "#9ca3afff",
       "fill": "#00000000",
       "focusVisible": false,
       "focusable": false,
@@ -2854,7 +2854,7 @@
       "loopPhase": null,
       "opacity": 1.0,
       "path": "kit-root/shell/main/object-page/#2/#0/body/#1/#7/#1",
-      "radius": 6.0,
+      "radius": 8.0,
       "rect": [
         190.0,
         433.88,
@@ -2866,7 +2866,7 @@
       "shadows": [
         {
           "blur": 0.0,
-          "color": "#f3f4f61c",
+          "color": "#7c8494ff",
           "inset": false,
           "spread": 0.5,
           "x": 0.0,
@@ -3041,7 +3041,7 @@
     {
       "backdropBlur": 0.0,
       "blur": 0.0,
-      "color": "#a6b0c4ff",
+      "color": "#9ca3afff",
       "fill": "#00000000",
       "focusVisible": false,
       "focusable": false,
@@ -3082,7 +3082,7 @@
       "loopPhase": null,
       "opacity": 1.0,
       "path": "kit-root/shell/main/object-page/#2/#0/body/#1/#8/#1",
-      "radius": 6.0,
+      "radius": 8.0,
       "rect": [
         190.0,
         468.13,
@@ -3094,7 +3094,7 @@
       "shadows": [
         {
           "blur": 0.0,
-          "color": "#f3f4f61c",
+          "color": "#7c8494ff",
           "inset": false,
           "spread": 0.5,
           "x": 0.0,
@@ -3269,7 +3269,7 @@
     {
       "backdropBlur": 0.0,
       "blur": 0.0,
-      "color": "#a6b0c4ff",
+      "color": "#9ca3afff",
       "fill": "#00000000",
       "focusVisible": false,
       "focusable": false,
@@ -3310,7 +3310,7 @@
       "loopPhase": null,
       "opacity": 1.0,
       "path": "kit-root/shell/main/object-page/#2/#0/body/#1/#9/#1",
-      "radius": 6.0,
+      "radius": 8.0,
       "rect": [
         190.0,
         502.38,
@@ -3322,7 +3322,7 @@
       "shadows": [
         {
           "blur": 0.0,
-          "color": "#f3f4f61c",
+          "color": "#7c8494ff",
           "inset": false,
           "spread": 0.5,
           "x": 0.0,
@@ -3497,7 +3497,7 @@
     {
       "backdropBlur": 0.0,
       "blur": 0.0,
-      "color": "#a6b0c4ff",
+      "color": "#9ca3afff",
       "fill": "#00000000",
       "focusVisible": false,
       "focusable": false,
@@ -3538,7 +3538,7 @@
       "loopPhase": null,
       "opacity": 1.0,
       "path": "kit-root/shell/main/object-page/#2/#0/body/#1/#10/#1",
-      "radius": 6.0,
+      "radius": 8.0,
       "rect": [
         190.0,
         536.63,
@@ -3550,7 +3550,7 @@
       "shadows": [
         {
           "blur": 0.0,
-          "color": "#f3f4f61c",
+          "color": "#7c8494ff",
           "inset": false,
           "spread": 0.5,
           "x": 0.0,
@@ -3725,7 +3725,7 @@
     {
       "backdropBlur": 0.0,
       "blur": 0.0,
-      "color": "#a6b0c4ff",
+      "color": "#9ca3afff",
       "fill": "#00000000",
       "focusVisible": false,
       "focusable": false,
@@ -3766,7 +3766,7 @@
       "loopPhase": null,
       "opacity": 1.0,
       "path": "kit-root/shell/main/object-page/#2/#0/body/#1/#11/#1",
-      "radius": 6.0,
+      "radius": 8.0,
       "rect": [
         190.0,
         570.88,
@@ -3778,7 +3778,7 @@
       "shadows": [
         {
           "blur": 0.0,
-          "color": "#f3f4f61c",
+          "color": "#7c8494ff",
           "inset": false,
           "spread": 0.5,
           "x": 0.0,
@@ -3953,7 +3953,7 @@
     {
       "backdropBlur": 0.0,
       "blur": 0.0,
-      "color": "#a6b0c4ff",
+      "color": "#9ca3afff",
       "fill": "#00000000",
       "focusVisible": false,
       "focusable": false,
@@ -3994,7 +3994,7 @@
       "loopPhase": null,
       "opacity": 1.0,
       "path": "kit-root/shell/main/object-page/#2/#0/body/#1/#12/#1",
-      "radius": 6.0,
+      "radius": 8.0,
       "rect": [
         190.0,
         605.13,
@@ -4006,7 +4006,7 @@
       "shadows": [
         {
           "blur": 0.0,
-          "color": "#f3f4f61c",
+          "color": "#7c8494ff",
           "inset": false,
           "spread": 0.5,
           "x": 0.0,
@@ -4139,7 +4139,7 @@
       "loopPhase": null,
       "opacity": 1.0,
       "path": "kit-root/shell/main/object-page/#2/relationships/role-primaryPoster",
-      "radius": 6.0,
+      "radius": 8.0,
       "rect": [
         620.0,
         155.0,
@@ -4243,7 +4243,7 @@
     {
       "backdropBlur": 0.0,
       "blur": 0.0,
-      "color": "#7c869aff",
+      "color": "#9ca3afff",
       "fill": "#00000000",
       "focusVisible": false,
       "focusable": false,
@@ -4298,7 +4298,7 @@
     {
       "backdropBlur": 0.0,
       "blur": 0.0,
-      "color": "#a6b0c4ff",
+      "color": "#9ca3afff",
       "fill": "#00000000",
       "focusVisible": false,
       "focusable": false,
@@ -4396,7 +4396,7 @@
       "loopPhase": null,
       "opacity": 1.0,
       "path": "kit-root/shell/main/object-page/#2/relationships/role-releaseDate",
-      "radius": 6.0,
+      "radius": 8.0,
       "rect": [
         620.0,
         261.25,
@@ -4500,7 +4500,7 @@
     {
       "backdropBlur": 0.0,
       "blur": 0.0,
-      "color": "#7c869aff",
+      "color": "#9ca3afff",
       "fill": "#00000000",
       "focusVisible": false,
       "focusable": false,
@@ -4555,7 +4555,7 @@
     {
       "backdropBlur": 0.0,
       "blur": 0.0,
-      "color": "#a6b0c4ff",
+      "color": "#9ca3afff",
       "fill": "#00000000",
       "focusVisible": false,
       "focusable": false,
@@ -4622,7 +4622,7 @@
       "loopPhase": null,
       "opacity": 1.0,
       "path": "kit-root/shell/main/object-page/#2/relationships/role-releaseDate/body/#2/#0",
-      "radius": 6.0,
+      "radius": 8.0,
       "rect": [
         630.0,
         329.25,
@@ -4634,7 +4634,7 @@
       "shadows": [
         {
           "blur": 0.0,
-          "color": "#f3f4f614",
+          "color": "#7c8494ff",
           "inset": true,
           "spread": 1.0,
           "x": 0.0,
@@ -4710,7 +4710,7 @@
       "loopPhase": null,
       "opacity": 1.0,
       "path": "kit-root/shell/main/object-page/#2/relationships/role-releaseDate/body/#3/#0",
-      "radius": 6.0,
+      "radius": 8.0,
       "rect": [
         630.0,
         361.25,
@@ -4722,7 +4722,7 @@
       "shadows": [
         {
           "blur": 0.0,
-          "color": "#f3f4f614",
+          "color": "#7c8494ff",
           "inset": true,
           "spread": 1.0,
           "x": 0.0,
@@ -4777,7 +4777,7 @@
       "loopPhase": null,
       "opacity": 1.0,
       "path": "kit-root/shell/main/object-page/#2/relationships/role-premiereDate",
-      "radius": 6.0,
+      "radius": 8.0,
       "rect": [
         620.0,
         407.25,
@@ -4881,7 +4881,7 @@
     {
       "backdropBlur": 0.0,
       "blur": 0.0,
-      "color": "#7c869aff",
+      "color": "#9ca3afff",
       "fill": "#00000000",
       "focusVisible": false,
       "focusable": false,
@@ -4936,7 +4936,7 @@
     {
       "backdropBlur": 0.0,
       "blur": 0.0,
-      "color": "#a6b0c4ff",
+      "color": "#9ca3afff",
       "fill": "#00000000",
       "focusVisible": false,
       "focusable": false,
@@ -4991,7 +4991,7 @@
     {
       "backdropBlur": 0.0,
       "blur": 0.0,
-      "color": "#a6b0c4ff",
+      "color": "#9ca3afff",
       "fill": "#00000000",
       "focusVisible": false,
       "focusable": false,
@@ -5055,7 +5055,7 @@
       "loopPhase": null,
       "opacity": 1.0,
       "path": "kit-root/shell/main/object-page/#2/relationships/role-premiereDate/body/#3/#0",
-      "radius": 6.0,
+      "radius": 8.0,
       "rect": [
         630.0,
         499.5,
@@ -5067,7 +5067,7 @@
       "shadows": [
         {
           "blur": 0.0,
-          "color": "#f3f4f614",
+          "color": "#7c8494ff",
           "inset": true,
           "spread": 1.0,
           "x": 0.0,
@@ -5122,7 +5122,7 @@
       "loopPhase": null,
       "opacity": 1.0,
       "path": "kit-root/shell/main/object-page/#2/relationships/role-director",
-      "radius": 6.0,
+      "radius": 8.0,
       "rect": [
         620.0,
         545.5,
@@ -5226,7 +5226,7 @@
     {
       "backdropBlur": 0.0,
       "blur": 0.0,
-      "color": "#7c869aff",
+      "color": "#9ca3afff",
       "fill": "#00000000",
       "focusVisible": false,
       "focusable": false,
@@ -5281,7 +5281,7 @@
     {
       "backdropBlur": 0.0,
       "blur": 0.0,
-      "color": "#a6b0c4ff",
+      "color": "#9ca3afff",
       "fill": "#00000000",
       "focusVisible": false,
       "focusable": false,
@@ -5348,7 +5348,7 @@
       "loopPhase": null,
       "opacity": 1.0,
       "path": "kit-root/shell/main/object-page/#2/relationships/role-director/body/#2/#0",
-      "radius": 6.0,
+      "radius": 8.0,
       "rect": [
         630.0,
         613.5,
@@ -5360,7 +5360,7 @@
       "shadows": [
         {
           "blur": 0.0,
-          "color": "#f3f4f614",
+          "color": "#7c8494ff",
           "inset": true,
           "spread": 1.0,
           "x": 0.0,
@@ -5436,7 +5436,7 @@
       "loopPhase": null,
       "opacity": 1.0,
       "path": "kit-root/shell/main/object-page/#2/relationships/role-director/body/#3/#0",
-      "radius": 6.0,
+      "radius": 8.0,
       "rect": [
         630.0,
         645.5,
@@ -5448,7 +5448,7 @@
       "shadows": [
         {
           "blur": 0.0,
-          "color": "#f3f4f614",
+          "color": "#7c8494ff",
           "inset": true,
           "spread": 1.0,
           "x": 0.0,
@@ -5503,7 +5503,7 @@
       "loopPhase": null,
       "opacity": 1.0,
       "path": "kit-root/shell/main/object-page/#2/relationships/role-cast",
-      "radius": 6.0,
+      "radius": 8.0,
       "rect": [
         620.0,
         691.5,
@@ -5607,7 +5607,7 @@
     {
       "backdropBlur": 0.0,
       "blur": 0.0,
-      "color": "#7c869aff",
+      "color": "#9ca3afff",
       "fill": "#00000000",
       "focusVisible": false,
       "focusable": false,
@@ -5662,7 +5662,7 @@
     {
       "backdropBlur": 0.0,
       "blur": 0.0,
-      "color": "#a6b0c4ff",
+      "color": "#9ca3afff",
       "fill": "#00000000",
       "focusVisible": false,
       "focusable": false,
@@ -5751,7 +5751,7 @@
       "loopPhase": null,
       "opacity": 1.0,
       "path": "kit-root/shell/main/object-page/#2/relationships/role-cast/body/#2/#0/#0",
-      "radius": 6.0,
+      "radius": 8.0,
       "rect": [
         630.0,
         759.5,
@@ -5763,7 +5763,7 @@
       "shadows": [
         {
           "blur": 0.0,
-          "color": "#f3f4f614",
+          "color": "#7c8494ff",
           "inset": true,
           "spread": 1.0,
           "x": 0.0,
@@ -5817,7 +5817,7 @@
       "loopPhase": null,
       "opacity": 1.0,
       "path": "kit-root/shell/main/object-page/#2/relationships/role-cast/body/#2/#0/#1",
-      "radius": 6.0,
+      "radius": 8.0,
       "rect": [
         718.69,
         759.5,
@@ -5895,7 +5895,7 @@
       "loopPhase": null,
       "opacity": 1.0,
       "path": "kit-root/shell/main/object-page/#2/relationships/role-cast/body/#3/#0",
-      "radius": 6.0,
+      "radius": 8.0,
       "rect": [
         630.0,
         791.5,
@@ -5907,7 +5907,7 @@
       "shadows": [
         {
           "blur": 0.0,
-          "color": "#f3f4f614",
+          "color": "#7c8494ff",
           "inset": true,
           "spread": 1.0,
           "x": 0.0,
@@ -5974,7 +5974,7 @@
     {
       "backdropBlur": 0.0,
       "blur": 0.0,
-      "color": "#a6b0c4ff",
+      "color": "#9ca3afff",
       "fill": "#00000000",
       "focusVisible": false,
       "focusable": false,
@@ -6064,7 +6064,7 @@
       "loopPhase": null,
       "opacity": 1.0,
       "path": "kit-root/delete-layer/delete-dialog",
-      "radius": 6.0,
+      "radius": 8.0,
       "rect": [
         260.0,
         279.63,
@@ -6076,7 +6076,7 @@
       "shadows": [
         {
           "blur": 0.0,
-          "color": "#f3f4f61c",
+          "color": "#7c8494ff",
           "inset": false,
           "spread": 0.5,
           "x": 0.0,
@@ -6172,7 +6172,7 @@
     {
       "backdropBlur": 0.0,
       "blur": 0.0,
-      "color": "#a6b0c4ff",
+      "color": "#9ca3afff",
       "fill": "#00000000",
       "focusVisible": false,
       "focusable": false,
@@ -6215,7 +6215,7 @@
       "loopPhase": null,
       "opacity": 1.0,
       "path": "kit-root/delete-layer/delete-dialog/header/close",
-      "radius": 6.0,
+      "radius": 8.0,
       "rect": [
         706.0,
         293.63,
@@ -6297,7 +6297,7 @@
     {
       "backdropBlur": 0.0,
       "blur": 0.0,
-      "color": "#dfa11aff",
+      "color": "#fbbf24ff",
       "fill": "#00000000",
       "focusVisible": false,
       "focusable": false,
@@ -6329,7 +6329,7 @@
     {
       "backdropBlur": 0.0,
       "blur": 0.0,
-      "color": "#a6b0c4ff",
+      "color": "#9ca3afff",
       "fill": "#00000000",
       "focusVisible": false,
       "focusable": false,
@@ -6393,7 +6393,7 @@
       "loopPhase": null,
       "opacity": 1.0,
       "path": "kit-root/delete-layer/delete-dialog/body/#0/#2/#0",
-      "radius": 6.0,
+      "radius": 8.0,
       "rect": [
         276.0,
         440.38,
@@ -6405,7 +6405,7 @@
       "shadows": [
         {
           "blur": 0.0,
-          "color": "#f3f4f61c",
+          "color": "#7c8494ff",
           "inset": false,
           "spread": 0.5,
           "x": 0.0,
@@ -6424,7 +6424,7 @@
     {
       "backdropBlur": 0.0,
       "blur": 0.0,
-      "color": "#ff847dff",
+      "color": "#f87171ff",
       "fill": "#00000000",
       "focusVisible": false,
       "focusable": false,
@@ -6467,7 +6467,7 @@
       "loopPhase": null,
       "opacity": 1.0,
       "path": "kit-root/delete-layer/delete-dialog/body/#0/#2/#1",
-      "radius": 6.0,
+      "radius": 8.0,
       "rect": [
         405.98,
         440.38,
@@ -6479,7 +6479,7 @@
       "shadows": [
         {
           "blur": 0.0,
-          "color": "#f3f4f614",
+          "color": "#7c8494ff",
           "inset": true,
           "spread": 1.0,
           "x": 0.0,
