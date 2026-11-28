@@ -1,0 +1,110 @@
+AT-SPI applications on the bus: 2
+application 'dionysus-ui-rune'
+  frame 'Filmology' focusable
+    panel ''
+      panel ''
+        panel ''
+          button 'Back' focusable
+          label 'Filmology'
+          button 'Movies' focusable
+          button 'Dates' focusable
+          button 'Directors' focusable
+          button 'Actors' focusable
+        panel ''
+          panel ''
+            heading 'Film One'
+            label 'Movie'
+            panel ''
+              button 'Director' focusable
+            panel 'Properties'
+              panel ''
+                panel ''
+                  label 'Properties'
+                label 'alias'
+                label 'text'
+                panel ''
+                  entry 'alias' focusable
+                label 'color'
+                label 'text'
+                panel ''
+                  entry 'color' focusable
+                label 'country'
+                label 'text'
+                panel ''
+                  entry 'country' focusable
+                label 'URL'
+                label 'text'
+                panel ''
+                  entry 'URL' focusable
+                label 'plot'
+                label 'text'
+                panel ''
+                  entry 'plot' focusable
+                label 'runtime'
+                label 'whole number'
+                panel ''
+                  entry 'runtime' focusable
+                label 'name'
+                label 'text'
+                panel ''
+                  entry 'name' focusable
+                label 'description'
+                label 'text'
+                panel ''
+                  entry 'description' focusable
+                label 'created'
+                label 'read-only'
+                panel ''
+                  entry 'created' focusable
+                label 'creator'
+                label 'read-only'
+                panel ''
+                  entry 'creator' focusable
+                label 'lastEditor'
+                label 'text'
+                panel ''
+                  entry 'lastEditor' focusable
+                label 'modified'
+                label 'text'
+                panel ''
+                  entry 'modified' focusable
+                label 'directorName'
+                label 'value reference, read-only'
+                panel ''
+                  entry 'directorName' focusable
+            panel ''
+              panel 'primaryPoster'
+                panel ''
+                  panel ''
+                    label 'primaryPoster'
+                  label 'Composition · Poster · exactly one'
+                  label 'film-one.png'
+              panel 'releaseDate'
+                panel ''
+                  panel ''
+                    label 'releaseDate'
+                  label 'Aggregation · Date · exactly one'
+                  button '1927' focusable
+              panel 'premiereDate'
+                panel ''
+                  panel ''
+                    label 'premiereDate'
+                  label 'Aggregation · Date · at most one'
+                  label 'None'
+              panel 'director'
+                panel ''
+                  panel ''
+                    label 'director'
+                  label 'Aggregation · Director · exactly one'
+                  button 'Director One' focusable
+              panel 'cast'
+                panel ''
+                  panel ''
+                    label 'cast'
+                  label 'Association · Actor · any number'
+                  button 'Actor One' focusable
+        panel ''
+          label 'Server: in-process Filmology. No request in flight.'
+    status bar ''
+application 'xdg-desktop-portal-gtk'
+accessible objects: 108
