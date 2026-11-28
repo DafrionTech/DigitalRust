@@ -3,6 +3,8 @@
 Date: 2026-11-28. Host: Linux x86_64, rustc 1.99.1, 22 cores, Intel Arc (Meteor Lake) GPU, GNOME Wayland.
 This is evidence, not the product. It makes no conformance claim.
 
+**Decision (owner, 2026-11-28): go.** Rune at the pinned revision is the primary DUK renderer. The conditions under "Recommendation" stay open and must be met before the platforms or certification they cover are claimed. GPUI stays the secondary renderer (DUK §10, Phase 7).
+
 ## What Rune is
 
 - Repository: https://github.com/anomalyco/rune (MIT, © Anomaly). It is the UI framework the spec means.
