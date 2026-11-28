@@ -1,10 +1,12 @@
-//! Configuration component: typed settings, refused at start, secrets redacted (Aphrodites 2.11, 2.12).
+//! Configuration component: typed settings, refused at start, secrets redacted (Aphrodites 2.11, 2.12),
+//! and live settings the twin changes while the component runs (5.4).
 //!
 //! A component declares its settings as `'static` descriptors and loads them once, before it serves
 //! anything. Every value, given or default, is parsed then, so a wrong type never reaches a method.
 
 use digitalrust_core::concept::Value;
 use std::fmt;
+use std::sync::{Arc, RwLock};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum SettingType {
@@ -22,6 +24,8 @@ pub struct Setting {
     pub ty: SettingType,
     pub default: &'static str,
     pub secret: bool,
+    /// A change to it takes effect at the next start, and is pending until then (5.4).
+    pub restart: bool,
 }
 
 impl Setting {
@@ -31,11 +35,17 @@ impl Setting {
             ty,
             default,
             secret: false,
+            restart: false,
         }
     }
 
     pub const fn secret(mut self) -> Self {
         self.secret = true;
+        self
+    }
+
+    pub const fn restart(mut self) -> Self {
+        self.restart = true;
         self
     }
 }
@@ -134,6 +144,36 @@ impl SettingsRegistry {
         }
     }
 
+    /// A copy with `changes` made, each type-checked as at start (2.11); `self` is left as it is.
+    pub fn changed(&self, changes: &[(String, Value)]) -> Result<Self, SettingError> {
+        let mut values = self.values.clone();
+        for (name, value) in changes {
+            let (setting, slot) = values
+                .iter_mut()
+                .find(|(s, _)| s.name == name)
+                .ok_or_else(|| SettingError::Unknown(name.clone()))?;
+            let fits = matches!(
+                (setting.ty, value),
+                (SettingType::Text, Value::Text(_))
+                    | (SettingType::Integer, Value::Int(_))
+                    | (SettingType::Bool, Value::Bool(_))
+            );
+            if !fits {
+                return Err(SettingError::WrongType {
+                    setting: setting.name,
+                    expected: setting.ty,
+                });
+            }
+            *slot = value.clone();
+        }
+        Ok(Self { values })
+    }
+
+    /// The declared setting with this name.
+    pub fn setting(&self, name: &str) -> Option<&'static Setting> {
+        self.values.iter().map(|(s, _)| *s).find(|s| s.name == name)
+    }
+
     fn get(&self, name: &str) -> &Value {
         self.values
             .iter()
@@ -174,6 +214,40 @@ impl fmt::Debug for SettingsRegistry {
         f.debug_map()
             .entries(self.listing().into_iter().map(|(n, _, v)| (n, v)))
             .finish()
+    }
+}
+
+/// The settings a running component reads at use time, with the revision they belong to (5.4, 5.5).
+/// A change replaces both at once, so a reader sees the old state or the new one, never a mix.
+pub struct LiveSettings {
+    current: RwLock<(String, Arc<SettingsRegistry>)>,
+}
+
+impl LiveSettings {
+    /// Starts at `revision`, the configured initial revision.
+    pub fn new(settings: SettingsRegistry, revision: impl Into<String>) -> Self {
+        Self {
+            current: RwLock::new((revision.into(), Arc::new(settings))),
+        }
+    }
+
+    /// The settings in effect now. Read them once per use, so one use sees one state.
+    pub fn current(&self) -> Arc<SettingsRegistry> {
+        self.read().1.clone()
+    }
+
+    /// The revision in effect now.
+    pub fn revision(&self) -> String {
+        self.read().0.clone()
+    }
+
+    pub(crate) fn replace(&self, revision: String, settings: SettingsRegistry) {
+        *self.current.write().unwrap_or_else(|e| e.into_inner()) = (revision, Arc::new(settings));
+    }
+
+    fn read(&self) -> std::sync::RwLockReadGuard<'_, (String, Arc<SettingsRegistry>)> {
+        // A replace is one assignment, so a poisoned lock still holds a whole state.
+        self.current.read().unwrap_or_else(|e| e.into_inner())
     }
 }
 

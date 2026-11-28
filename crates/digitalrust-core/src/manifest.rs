@@ -1,5 +1,6 @@
 //! A component's manifest (`Aphrodites_3_Schemas/manifest.schema.json`): the component part
-//! (Aphrodites 2.2) and the binding part (3.1, 3.2, 3.6).
+//! (Aphrodites 2.2) and the binding part (3.1, 3.2, 3.6); what the twin may change
+//! (`binding.control`) and the change package it sends (`change-package.schema.json`; 5.2).
 //!
 //! Every text here is opaque (3.5): kept exactly as written, never shortened, built or interpreted.
 
@@ -46,7 +47,6 @@ pub struct Manifest {
 
 /// Which model element of which model revision the component is the deployed form of (3.1). It
 /// refers to the model and does not copy it.
-// shortcut: `control` (what the twin may change, and the rule keys under it) is not read; read it at Step 5.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Binding {
     pub twin: String,
@@ -75,4 +75,90 @@ pub struct Measure {
     pub property: String,
     pub unit: String,
     pub datatype: String,
+}
+
+/// A change class (5.2): L1 a setting, L2 a rule (Step 6), L3 the component itself (Step 7).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Class {
+    L1,
+    L2,
+    L3,
+}
+
+impl Class {
+    pub fn parse(text: &str) -> Option<Self> {
+        Some(match text {
+            "L1" => Self::L1,
+            "L2" => Self::L2,
+            "L3" => Self::L3,
+            _ => return None,
+        })
+    }
+
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::L1 => "L1",
+            Self::L2 => "L2",
+            Self::L3 => "L3",
+        }
+    }
+}
+
+/// What the twin may change (`binding.control`).
+// shortcut: read beside `Binding`, not inside it, so hand-written bindings stay as they are; move it into `Binding` when no struct literal of it is left.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Control {
+    pub classes: Vec<Class>,
+    /// Names of the settings the twin may change.
+    pub settings: Vec<String>,
+    pub rules: Vec<ControlRule>,
+    /// The kind of proof the component accepts on a change package.
+    pub proof: String,
+}
+
+/// A rule the twin may change, by its binding key.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct ControlRule {
+    pub key: String,
+    pub element: String,
+    /// `production`, `integrity`, `derivation` or `reaction`.
+    pub kind: String,
+}
+
+/// A change package as read (5.2). The reader computes the digests from the original JSON, so no
+/// check needs the JSON again.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Package {
+    /// Unique for the twin host.
+    pub change: String,
+    pub class: Class,
+    pub component: String,
+    /// Digest of the manifest the package is for.
+    pub binding: String,
+    pub expects: String,
+    pub brings: String,
+    /// For L1, each setting and its new value. Empty for L2 and L3.
+    pub settings: Vec<(String, crate::concept::Value)>,
+    /// Milliseconds since the Unix epoch, UTC.
+    pub valid_until: i64,
+    /// The digest of this package without `approval` and `proof`, as computed.
+    pub digest: String,
+    pub approval: Option<Approval>,
+    pub proof: Option<Proof>,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Approval {
+    /// The package digest that was approved, as written.
+    pub package_digest: String,
+    pub approved_by: String,
+    pub approved_at: String,
+    /// The digest of the `approval` member, as computed: what the proof is over.
+    pub digest: String,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Proof {
+    pub kind: String,
+    pub value: String,
 }
