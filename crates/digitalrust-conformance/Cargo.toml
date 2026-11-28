@@ -12,3 +12,4 @@ workspace = true
 
 [dependencies]
 digitalrust-runtime.workspace = true
+digitalrust-core.workspace = true

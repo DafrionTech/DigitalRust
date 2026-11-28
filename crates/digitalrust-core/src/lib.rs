@@ -5,6 +5,7 @@ pub mod action_key;
 pub mod clock;
 pub mod concept;
 pub mod entity;
+pub mod graph;
 pub mod id;
 pub mod operation;
 pub mod rule;
