@@ -68,6 +68,8 @@ pub fn manifest() -> Manifest {
             level: Level::C,
         },
         operations: vec!["inquire_policy".into()],
+        // The reference names no model element for it, and a binding is never guessed (3.3).
+        binding: None,
     }
 }
 
