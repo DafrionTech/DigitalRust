@@ -5,6 +5,7 @@
 use crate::concept::Value;
 use crate::graph::Graph;
 use crate::id::Id;
+use crate::validation::Refusal;
 use std::collections::BTreeMap;
 
 /// The type of one input field. An identifier travels as text.
@@ -62,21 +63,31 @@ pub type Input = BTreeMap<String, Value>;
 impl Operation {
     /// Checks input against the declared types before the method runs (1.13).
     pub fn check(&self, input: &Input) -> Result<(), Refused> {
-        let invalid = |msg: String| Err(Refused::InvalidInput(msg));
+        let invalid = |check, field: &str, message: String| {
+            Err(Refused::InvalidInput(Invalid::new(
+                check,
+                Some(field),
+                message,
+            )))
+        };
         for name in input.keys() {
             if !self.input.iter().any(|f| &f.name == name) {
-                return invalid(format!("`{}` has no input `{name}`", self.name));
+                let message = format!("`{}` has no input `{name}`", self.name);
+                return invalid("unknown_input", name, message);
             }
         }
         for field in &self.input {
-            match (input.get(&field.name), field.ty) {
+            let name = &field.name;
+            match (input.get(name), field.ty) {
                 (None, _) if field.required => {
-                    return invalid(format!("`{}` is required", field.name));
+                    return invalid("required", name, format!("`{name}` is required"));
                 }
                 (None, _)
                 | (Some(Value::Text(_)), FieldType::Text | FieldType::Id)
                 | (Some(Value::Int(_)), FieldType::Integer) => {}
-                (Some(_), ty) => return invalid(format!("`{}` must be {ty:?}", field.name)),
+                (Some(_), ty) => {
+                    return invalid("wrong_type", name, format!("`{name}` must be {ty:?}"));
+                }
             }
         }
         Ok(())
@@ -138,11 +149,35 @@ pub enum Output {
     Entity(Option<View>),
 }
 
+/// Input refused as invalid: which check refused it, the value or role it concerns, and a message.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Invalid {
+    /// A stable code, such as `restriction` or `required` (Dionysus 2.7).
+    pub check: &'static str,
+    pub field: Option<String>,
+    pub message: String,
+}
+
+impl Invalid {
+    pub fn new(check: &'static str, field: Option<&str>, message: impl Into<String>) -> Self {
+        Self {
+            check,
+            field: field.map(str::to_owned),
+            message: message.into(),
+        }
+    }
+}
+
+impl From<Refusal> for Invalid {
+    fn from(refusal: Refusal) -> Self {
+        Self::new(refusal.check(), refusal.field(), refusal.to_string())
+    }
+}
+
 /// The three refusals of 1.14. A refusal changes nothing.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Refused {
-    /// The message names the check and the field.
-    InvalidInput(String),
+    InvalidInput(Invalid),
     NotAllowed,
     UnknownOperation(String),
 }
@@ -154,6 +189,9 @@ pub enum Ending {
     Refused(Refused),
     /// Undoes the request and carries no stored data and no technical detail.
     Failure,
+    /// A failure that may pass when tried again, named by a stable outcome such as `contention` or
+    /// `holder_unavailable` (Policy Inquiry reference §2). Like [`Ending::Failure`] it undoes the request.
+    Unavailable(String),
 }
 
 #[cfg(test)]

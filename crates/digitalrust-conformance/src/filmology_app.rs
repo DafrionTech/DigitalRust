@@ -7,7 +7,7 @@ use digitalrust_core::concept::Value;
 use digitalrust_core::id::Id;
 use digitalrust_core::operation::{Field, FieldType, Input, Operation, Output, OutputType, id};
 use digitalrust_runtime::dispatcher::{Controller, Dispatcher};
-use digitalrust_runtime::persistence::Store;
+use digitalrust_runtime::persistence::Outbox;
 use digitalrust_runtime::rules;
 
 /// From MovieController to CatalogueController: `read_director` runs the method of that name.
@@ -16,6 +16,8 @@ pub const READ_DIRECTOR: ActionKey = ActionKey {
     context: "",
     target: "CatalogueController",
     method: "",
+    component: "",
+    decorator: "",
 };
 
 fn op(name: &str, ids: &[&str], output: OutputType) -> Operation {
@@ -98,7 +100,7 @@ pub fn catalogue_controller() -> Controller {
 }
 
 /// Filmology on `store`, with its two production rules.
-pub fn dispatcher<S: Store>(store: S) -> Dispatcher<S> {
+pub fn dispatcher<S: Outbox>(store: S) -> Dispatcher<S> {
     Dispatcher::new(store)
         .controller(movie_controller())
         .controller(catalogue_controller())

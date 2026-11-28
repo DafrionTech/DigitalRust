@@ -3,6 +3,7 @@
 pub mod components;
 pub mod configuration;
 pub mod dispatcher;
+pub mod events;
 pub mod iam;
 pub mod network;
 pub mod persistence;

@@ -1,6 +1,6 @@
 [package]
 name = "digitalrust-codecs"
-description = "DigitalRust codec registry and codecs"
+description = "DigitalRust codec registry, codecs, and the CloudEvents and AsyncAPI forms of events"
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true

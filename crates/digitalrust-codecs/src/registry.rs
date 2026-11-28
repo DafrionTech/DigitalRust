@@ -1,12 +1,13 @@
 //! Serialization component: picks the codec by media type; unknown formats are refused (supports Aphrodites 1.13).
 
+use digitalrust_core::operation::Invalid;
 use digitalrust_core::operation::{Ending, Input};
 
 /// Turns a request body into operation input, and an ending into an answer body.
 pub trait Codec: Send + Sync {
     fn media_type(&self) -> &'static str;
     /// The message says what does not fit; it never repeats the body.
-    fn decode(&self, body: &[u8]) -> Result<Input, String>;
+    fn decode(&self, body: &[u8]) -> Result<Input, Invalid>;
     fn encode(&self, ending: &Ending) -> Vec<u8>;
 }
 
