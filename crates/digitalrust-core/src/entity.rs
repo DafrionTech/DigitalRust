@@ -181,9 +181,12 @@ impl Model {
     }
 
     pub fn value_reference(&self, ty: &str, name: &str) -> Option<&'static ValueReference> {
-        self.lineage(ty)
-            .flat_map(|t| t.value_references.iter())
-            .find(|r| r.name == name)
+        self.value_references(ty).find(|r| r.name == name)
+    }
+
+    /// Own and inherited value references.
+    pub fn value_references(&self, ty: &str) -> impl Iterator<Item = &'static ValueReference> + '_ {
+        self.lineage(ty).flat_map(|t| t.value_references.iter())
     }
 
     /// Every relationship an entity of `ty` takes part in, own and inherited.

@@ -1,1 +1,56 @@
-//! Action keys between controllers and components (Aphrodites 1.15, 2.4, 2.5).
+//! Action keys between controllers (Aphrodites 1.15). Between components (2.4, 2.5) from Step 2.
+
+/// When `action` happens in `context`, `method` of the `target` controller runs.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct ActionKey {
+    /// Empty fits any action.
+    pub action: &'static str,
+    /// The controller the action happens in. Empty fits any.
+    pub context: &'static str,
+    pub target: &'static str,
+    /// Empty means the method named like the action.
+    pub method: &'static str,
+}
+
+impl ActionKey {
+    pub fn fits(&self, action: &str, context: &str) -> bool {
+        (self.action.is_empty() || self.action == action)
+            && (self.context.is_empty() || self.context == context)
+    }
+
+    /// The method that runs for `action`.
+    pub fn method<'a>(&self, action: &'a str) -> &'a str {
+        if self.method.is_empty() {
+            action
+        } else {
+            self.method
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::ActionKey;
+
+    #[test]
+    fn empty_fields_fit_any_and_name_the_method_after_the_action() {
+        let key = ActionKey {
+            action: "read_director",
+            context: "",
+            target: "CatalogueController",
+            method: "",
+        };
+        assert!(key.fits("read_director", "MovieController"));
+        assert!(!key.fits("read_actor", "MovieController"));
+        assert_eq!(key.method("read_director"), "read_director");
+        let any = ActionKey {
+            action: "",
+            context: "MovieController",
+            method: "lookup",
+            ..key
+        };
+        assert!(any.fits("whatever", "MovieController"));
+        assert!(!any.fits("whatever", "CatalogueController"));
+        assert_eq!(any.method("whatever"), "lookup");
+    }
+}
