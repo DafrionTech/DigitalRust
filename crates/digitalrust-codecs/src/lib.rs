@@ -2,6 +2,7 @@
 
 pub mod events;
 pub mod json;
+pub mod manifest;
 pub mod registry;
 
 pub use json::JsonCodec;

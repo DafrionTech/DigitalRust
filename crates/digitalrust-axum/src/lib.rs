@@ -6,13 +6,20 @@
 //! - `POST /operations/{name}` with the input as the body. Each ending has its own status (1.22):
 //!   200 result (including "not found", told apart by the body's `outcome`), 422 refused as invalid
 //!   input, 415 refused because the body's media type has no codec, 403 refused as not allowed,
-//!   404 refused as unknown operation, 500 failure. 503 means admission turned the request away
-//!   before it became an operation. Body shapes: [`digitalrust_codecs::JsonCodec`].
+//!   404 refused as unknown operation, 500 failure. 503 with a body is a failure worth trying again,
+//!   named by its `outcome`: `contention` (the store is busy) or `<role>_unavailable` (the owner of a
+//!   referenced entity cannot be reached, 2.14). 503 without a body means admission turned the
+//!   request away before it became an operation. Body shapes: [`digitalrust_codecs::JsonCodec`].
 //! - A refusal as invalid input (422, 415) also names its check, so a form shows it next to the
 //!   widget (Dionysus 2.7): `check` is a stable code, `field` the value or role it concerns, when
 //!   one. Both sit beside `message`, so a body without them stays valid:
 //!   ``{"ending":"refused","reason":"invalid_input","check":"restriction","field":"year","message":"`year` breaks Digits(4)"}``.
 //! - `GET /openapi.json`: the service description, generated from the operation descriptors (1.21).
+//!
+//! [`components`] serves every component a [`ComponentManager`] has installed (2.3):
+//! - `POST /components/{component}/operations/{name}`: as above. A component that is not installed,
+//!   or an operation its manifest does not list, is refused as unknown operation (404).
+//! - `GET /components`: `[{"id","name","version","state":"serving","operations":[names]}]`.
 
 use axum::body::Bytes;
 use axum::error_handling::HandleErrorLayer;
@@ -22,11 +29,14 @@ use axum::response::{IntoResponse, Response};
 use axum::routing::{get, post};
 use axum::{BoxError, Router};
 use digitalrust_codecs::{Codec, CodecRegistry};
+use digitalrust_core::operation::Input;
 use digitalrust_core::operation::{Ending, FieldType, Operation, OutputType, Refused};
+use digitalrust_runtime::components::{ComponentManager, State as ComponentState};
 use digitalrust_runtime::dispatcher::Dispatcher;
 use digitalrust_runtime::iam::Caller;
 use digitalrust_runtime::persistence::Store;
 use serde_json::{Map, Value as Json, json};
+use std::future::Future;
 use std::sync::Arc;
 use tower::ServiceBuilder;
 
@@ -84,27 +94,133 @@ async fn call<S: Store + Send + Sync + 'static>(
     headers: HeaderMap,
     body: Bytes,
 ) -> Response {
+    let known = channel.dispatcher.operations().any(|o| o.name == name);
+    let (dispatcher, operation) = (channel.dispatcher.clone(), name.clone());
+    serve(
+        &channel.codecs,
+        known,
+        &name,
+        &headers,
+        &body,
+        |input| async move { dispatcher.dispatch(&operation, input).await },
+    )
+    .await
+}
+
+struct Components {
+    manager: Arc<ComponentManager>,
+    codecs: Arc<CodecRegistry>,
+}
+
+impl Clone for Components {
+    fn clone(&self) -> Self {
+        Self {
+            manager: self.manager.clone(),
+            codecs: self.codecs.clone(),
+        }
+    }
+}
+
+/// Every component `manager` has installed, over HTTP, looked up at each request so that
+/// installing and removing needs no new router. Admission as in [`router`].
+pub fn components<H>(
+    manager: Arc<ComponentManager>,
+    codecs: Arc<CodecRegistry>,
+    max_in_flight: usize,
+) -> Router<H>
+where
+    H: Clone + Send + Sync + 'static,
+{
+    // shortcut: no per-component service description yet; serve one at /components/{component}/openapi.json when a client needs it.
+    Router::new()
+        .route("/components", get(list))
+        .route(
+            "/components/{component}/operations/{name}",
+            post(call_component),
+        )
+        .layer(
+            ServiceBuilder::new()
+                .layer(HandleErrorLayer::new(|_: BoxError| async {
+                    StatusCode::SERVICE_UNAVAILABLE
+                }))
+                .load_shed()
+                .concurrency_limit(max_in_flight),
+        )
+        .with_state(Components { manager, codecs })
+}
+
+async fn list(State(c): State<Components>) -> Response {
+    let listed: Vec<Json> = c
+        .manager
+        .list()
+        .into_iter()
+        .map(|l| {
+            json!({
+                "id": l.manifest.id,
+                "name": l.manifest.name,
+                "version": l.manifest.version,
+                "state": match l.state { ComponentState::Serving => "serving" },
+                "operations": l.manifest.operations,
+            })
+        })
+        .collect();
+    (
+        [(header::CONTENT_TYPE, "application/json")],
+        Json::Array(listed).to_string(),
+    )
+        .into_response()
+}
+
+async fn call_component(
+    State(c): State<Components>,
+    Path((component, name)): Path<(String, String)>,
+    headers: HeaderMap,
+    body: Bytes,
+) -> Response {
+    let known = c.manager.offers(&component, &name);
+    let label = format!("{component}/{name}");
+    let manager = c.manager.clone();
+    serve(
+        &c.codecs,
+        known,
+        &label,
+        &headers,
+        &body,
+        |input| async move { manager.call(&component, &name, input).await },
+    )
+    .await
+}
+
+/// Refuses an unknown operation, then picks the codec, decodes, runs and answers.
+async fn serve<F: Future<Output = Ending>>(
+    codecs: &CodecRegistry,
+    known: bool,
+    name: &str,
+    headers: &HeaderMap,
+    body: &[u8],
+    run: impl FnOnce(Input) -> F,
+) -> Response {
     let refuse = |r| Ending::Refused(r);
-    if !channel.dispatcher.operations().any(|o| o.name == name) {
+    if !known {
         return answer(
-            channel.codecs.fallback(),
-            &refuse(Refused::UnknownOperation(name)),
+            codecs.fallback(),
+            &refuse(Refused::UnknownOperation(name.to_owned())),
         );
     }
     let content_type = headers
         .get(header::CONTENT_TYPE)
         .and_then(|v| v.to_str().ok())
         .unwrap_or("");
-    let Some(codec) = channel.codecs.find(content_type) else {
+    let Some(codec) = codecs.find(content_type) else {
         let ending = refuse(Refused::InvalidInput(format!(
             "no codec for media type `{content_type}`"
         )));
-        let mut response = answer(channel.codecs.fallback(), &ending);
+        let mut response = answer(codecs.fallback(), &ending);
         *response.status_mut() = StatusCode::UNSUPPORTED_MEDIA_TYPE;
         return response;
     };
-    let ending = match codec.decode(&body) {
-        Ok(input) => channel.dispatcher.dispatch(&name, input).await,
+    let ending = match codec.decode(body) {
+        Ok(input) => run(input).await,
         Err(message) => refuse(Refused::InvalidInput(message)),
     };
     answer(Some(codec), &ending)
@@ -129,6 +245,7 @@ fn answer(codec: Option<&dyn Codec>, ending: &Ending) -> Response {
         Ending::Refused(Refused::NotAllowed) => StatusCode::FORBIDDEN,
         Ending::Refused(Refused::UnknownOperation(_)) => StatusCode::NOT_FOUND,
         Ending::Failure => StatusCode::INTERNAL_SERVER_ERROR,
+        Ending::Unavailable(_) => StatusCode::SERVICE_UNAVAILABLE,
     };
     match codec {
         Some(codec) => (
@@ -186,7 +303,7 @@ pub fn description<'a>(operations: impl Iterator<Item = &'a Operation>) -> Json 
                     "415": with("Refused: no codec for the media type", refused()),
                     "422": with("Refused: invalid input", refused()),
                     "500": with("Failure", json!({"$ref": "#/components/schemas/Failure"})),
-                    "503": {"description": "Unavailable: turned away before it ran"},
+                    "503": {"description": "Unavailable: a failure naming its `outcome`, or, without a body, turned away before it ran"},
                 },
             });
             (format!("/operations/{}", op.name), json!({ "post": post }))

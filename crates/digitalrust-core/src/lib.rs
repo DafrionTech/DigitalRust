@@ -7,6 +7,7 @@ pub mod concept;
 pub mod entity;
 pub mod graph;
 pub mod id;
+pub mod manifest;
 pub mod operation;
 pub mod rule;
 pub mod sync_rule;

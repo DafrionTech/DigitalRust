@@ -16,6 +16,8 @@ pub const READ_DIRECTOR: ActionKey = ActionKey {
     context: "",
     target: "CatalogueController",
     method: "",
+    component: "",
+    decorator: "",
 };
 
 fn op(name: &str, ids: &[&str], output: OutputType) -> Operation {
