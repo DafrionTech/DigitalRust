@@ -115,6 +115,7 @@ dependencies = [
  "digitalrust-codecs",
  "digitalrust-conformance",
  "digitalrust-core",
+ "digitalrust-host",
  "digitalrust-runtime",
  "serde_json",
  "tokio",

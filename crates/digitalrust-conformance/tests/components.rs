@@ -297,3 +297,42 @@ fn a_policy_stores_only_who_owns_its_holder_and_which_one_it_is() {
         Ending::Unavailable("holder_unavailable".into())
     );
 }
+
+/// Rule 7.1 at the framework: an operator replaces Customer Inquiry 1.0.0 by 1.0.1 over the same
+/// store while Policy Inquiry keeps serving; only an installed component can be replaced.
+#[test]
+fn an_operator_replaces_a_component_while_the_others_serve() {
+    use digitalrust_runtime::components::Digests;
+    let (manager, customers) = both();
+    let digests = Digests {
+        build: "sha256:1".into(),
+        manifest: "sha256:2".into(),
+    };
+    let store = Arc::new(MemoryStore::new(&customer_inquiry::MODEL));
+    now(customer_inquiry::seed(&store)).unwrap();
+    let new = Arc::new(customer_inquiry::dispatcher(store));
+    let identity = manager
+        .replace(customer_inquiry::manifest_1_0_1(), digests.clone(), new)
+        .unwrap();
+    assert_eq!(identity.version, "1.0.1");
+    assert_eq!(identity.build_digest, "sha256:1");
+    assert_eq!(
+        manager.identity(customer_inquiry::COMPONENT),
+        Some(identity)
+    );
+    assert!(matches!(
+        inquire_policy(&manager, "0000000301"),
+        Ending::Result(Output::Entity(Some(_)))
+    ));
+    // The old build still answers whoever holds it, as a request in flight does.
+    assert!(matches!(
+        now(customers.dispatch("inquire_customer", input("customerNumber", "0000000042"))),
+        Ending::Result(Output::Entity(Some(_)))
+    ));
+    let absent =
+        ComponentManager::default().replace(customer_inquiry::manifest_1_0_1(), digests, customers);
+    assert_eq!(
+        absent,
+        Err(NotInstalled::Absent(customer_inquiry::COMPONENT.into()))
+    );
+}

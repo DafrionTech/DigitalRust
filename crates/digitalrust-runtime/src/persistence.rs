@@ -67,6 +67,38 @@ pub trait Outbox: Store {
     fn mark_sent(&self, event: &Event) -> impl Future<Output = Result<(), StorageFailure>> + Send;
 }
 
+/// One store shared, such as by the old and the new build of a replaced component (7.2).
+impl<S: Store + Sync + Send> Store for std::sync::Arc<S> {
+    fn transaction<T, W>(&self, work: W) -> impl Future<Output = Result<T, WorkError>> + Send
+    where
+        T: Send,
+        W: FnOnce(&mut Graph) -> Result<T, WorkError> + Send,
+    {
+        (**self).transaction(work)
+    }
+}
+
+impl<S: Outbox + Sync + Send> Outbox for std::sync::Arc<S> {
+    fn transaction_with_events<T, W>(
+        &self,
+        work: W,
+    ) -> impl Future<Output = Result<(T, Vec<Event>), WorkError>> + Send
+    where
+        T: Send,
+        W: FnOnce(&mut Graph, &mut Vec<Event>) -> Result<T, WorkError> + Send,
+    {
+        (**self).transaction_with_events(work)
+    }
+
+    fn pending(&self) -> impl Future<Output = Result<Vec<Event>, StorageFailure>> + Send {
+        (**self).pending()
+    }
+
+    fn mark_sent(&self, event: &Event) -> impl Future<Output = Result<(), StorageFailure>> + Send {
+        (**self).mark_sent(event)
+    }
+}
+
 /// A store in memory, for embedded hosts and tests. [`MemoryStore::fail_with`] injects a store fault.
 #[derive(Debug)]
 pub struct MemoryStore {

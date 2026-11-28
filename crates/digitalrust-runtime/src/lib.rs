@@ -9,6 +9,7 @@ pub mod iam;
 pub mod network;
 pub mod persistence;
 pub mod queries;
+pub mod replacement;
 pub mod reporting;
 pub mod rule_change;
 pub mod rules;
