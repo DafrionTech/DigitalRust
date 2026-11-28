@@ -12,8 +12,6 @@
 //!   role it names, when it names one.
 //! - `{"ending":"failure"}`: nothing else, so no stored data or technical detail leaves (1.14).
 //! - `{"ending":"failure","outcome":"contention"|"<role>_unavailable"}`: a failure worth trying again.
-//!
-//! shortcut: no RFC 8785 canonical bytes yet; add them when digests need them (Step 2).
 
 use crate::registry::Codec;
 use digitalrust_core::concept::Value;
