@@ -246,7 +246,10 @@ mod tests {
         assert_eq!(release.component, Component::Aggregation);
         assert_eq!(premiere.component, Component::Aggregation);
         assert!(release.offers.select && release.offers.add && !release.offers.clear);
-        assert!(w("director").offers.add, "a new director can be created from the movie");
+        assert!(
+            w("director").offers.add,
+            "a new director can be created from the movie"
+        );
         assert!(premiere.offers.select && premiere.offers.clear);
 
         let poster = w("primaryPoster");
