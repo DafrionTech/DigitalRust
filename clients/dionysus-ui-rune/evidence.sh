@@ -4,6 +4,8 @@
 set -euo pipefail
 cd "$(dirname "$0")"
 cargo build
+# Earlier data shows the time it was received; a fixed clock keeps those screenshots' bytes stable.
+export DIONYSUS_CLOCK=1795867200
 app=target/debug/dionysus-ui-rune
 e=evidence
 snap() { env -u DISPLAY -u WAYLAND_DISPLAY "$app" "$@" --settle > /dev/null; }
@@ -36,4 +38,6 @@ snap --scene no-key --snap $e/navigate-no-key.png
 # Stay current (Dionysus step 4): earlier data marked with its time (4.c); a lost change waiting (4.d).
 snap --scene out-of-reach --snap $e/stale-list.png --tree $e/tree-stale-list.json
 snap --scene lost-change --snap $e/lost-change.png
+# Visual certification (Phase 5): the reference screenshots in evidence/visual/ (tests/visual.rs).
+DUK_BLESS=1 cargo test --test visual
 cargo test 2>&1 | grep -E '^test |test result' > $e/tests.txt

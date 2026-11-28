@@ -1,0 +1,11 @@
+# DUK §2 `dionysus-theme`: semantic tokens, the §5 themes and motion preferences. No renderer and
+# no dependency, so the Rune renderer maps it today and GPUI (Phase 7) can map the same tokens.
+[package]
+name = "dionysus-theme"
+version = "0.0.0"
+edition = "2024"
+license = "EPL-2.0"
+publish = false
+
+[lints.rust]
+unsafe_code = "forbid"

@@ -1,0 +1,103 @@
+//! DUK-11 and DUK-13: the reference screenshots, captured headless by the client binary and
+//! compared with the committed ones in `evidence/visual/`. Same input gives the same bytes on one
+//! machine; another rasterizer (lavapipe against a GPU, PHASE0.md) may differ in a few
+//! antialiased pixels, so a capture passes if at most `TOLERANCE` of its RGBA bytes differ.
+//! `DUK_BLESS=1 cargo test --test visual` writes the captures in place of the committed ones.
+//! Needs a Vulkan device (lavapipe is enough).
+
+use std::path::{Path, PathBuf};
+use std::process::Command;
+
+/// Share of RGBA bytes that may differ. Phase 0 measured 89 of 4.66 M (0.002 %) between lavapipe
+/// and an Intel GPU; this allows ten times that.
+const TOLERANCE: f64 = 0.0002;
+
+const STATES: [(&str, &str); 7] = [
+    ("empty", "empty"),
+    ("loading", "loading"),
+    ("populated-list", ""),
+    ("populated-movie", "movie"),
+    ("error", "failure"),
+    ("forbidden", "reader-delete"),
+    ("stale", "out-of-reach"),
+];
+
+/// Every reference state in one dark and one light theme; the movie page in the other looks;
+/// dense and narrow layouts; the loading state under energy saving.
+fn set() -> Vec<(String, Vec<&'static str>)> {
+    let mut set = Vec::new();
+    for (look, args) in [("dafrion-dark", ["--duk-theme", "dafrion", "--appearance", "dark"]), ("enterprise-light", ["--duk-theme", "enterprise", "--appearance", "light"])] {
+        for (state, scene) in STATES {
+            let mut a = args.to_vec();
+            if !scene.is_empty() {
+                a.extend(["--scene", scene]);
+            }
+            set.push((format!("{look}-{state}"), a));
+        }
+    }
+    for (look, theme, appearance) in [("dafrion-light", "dafrion", "light"), ("r3akt-light", "r3akt", "light"), ("aurora-dark", "aurora", "dark")] {
+        set.push((format!("{look}-populated-movie"), vec!["--duk-theme", theme, "--appearance", appearance, "--scene", "movie"]));
+    }
+    set.push(("dafrion-dark-dense-populated-list".into(), vec!["--dense"]));
+    set.push(("enterprise-light-narrow-populated-list".into(), vec!["--duk-theme", "enterprise", "--size", "420x760"]));
+    set.push(("enterprise-light-narrow-populated-movie".into(), vec!["--duk-theme", "enterprise", "--size", "420x760", "--scene", "movie"]));
+    set.push(("dafrion-dark-energy-saving-loading".into(), vec!["--energy-saving", "--scene", "loading"]));
+    set
+}
+
+fn capture(args: &[&str], out: &Path) {
+    let status = Command::new(env!("CARGO_BIN_EXE_dionysus-ui-rune"))
+        .args(args)
+        .args(["--settle", "--snap"])
+        .arg(out)
+        .env_remove("DISPLAY")
+        .env_remove("WAYLAND_DISPLAY")
+        // 2026-11-28 12:00:00 UTC, so earlier data shows the same time in every run.
+        .env("DIONYSUS_CLOCK", "1795867200")
+        .stdout(std::process::Stdio::null())
+        .status()
+        .expect("run the client");
+    assert!(status.success(), "capture {args:?} failed (no Vulkan device?)");
+}
+
+fn rgba(path: &Path) -> (u32, u32, Vec<u8>) {
+    let decoder = png::Decoder::new(std::io::BufReader::new(std::fs::File::open(path).unwrap_or_else(|e| panic!("{}: {e}", path.display()))));
+    let mut reader = decoder.read_info().expect("a PNG");
+    let mut buf = vec![0; reader.output_buffer_size().expect("fits in memory")];
+    let info = reader.next_frame(&mut buf).expect("a frame");
+    buf.truncate(info.buffer_size());
+    (info.width, info.height, buf)
+}
+
+#[test]
+fn reference_screenshots_are_stable() {
+    let committed = Path::new(env!("CARGO_MANIFEST_DIR")).join("evidence/visual");
+    let bless = std::env::var_os("DUK_BLESS").is_some();
+    let fresh: PathBuf = std::env::temp_dir().join(format!("duk-visual-{}", std::process::id()));
+    std::fs::create_dir_all(if bless { &committed } else { &fresh }).unwrap();
+    let mut report = Vec::new();
+    for (name, args) in set() {
+        let file = format!("{name}.png");
+        if bless {
+            capture(&args, &committed.join(&file));
+            continue;
+        }
+        let new = fresh.join(&file);
+        capture(&args, &new);
+        let old = committed.join(&file);
+        if std::fs::read(&new).ok() == std::fs::read(&old).ok() {
+            println!("{name}: same bytes");
+            continue;
+        }
+        let ((w0, h0, a), (w1, h1, b)) = (rgba(&old), rgba(&new));
+        assert_eq!((w0, h0), (w1, h1), "{name}: size changed");
+        let differing = a.iter().zip(&b).filter(|(x, y)| x != y).count();
+        let share = differing as f64 / a.len() as f64;
+        println!("{name}: {differing} of {} bytes differ ({:.4} %)", a.len(), share * 100.0);
+        if share > TOLERANCE {
+            report.push(format!("{name}: {:.4} % of bytes differ (new capture: {})", share * 100.0, new.display()));
+        }
+    }
+    assert!(report.is_empty(), "screenshots changed beyond tolerance; rerun with DUK_BLESS=1 if intended:\n{}", report.join("\n"));
+    let _ = std::fs::remove_dir_all(&fresh);
+}

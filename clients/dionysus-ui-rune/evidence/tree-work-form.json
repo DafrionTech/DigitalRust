@@ -1491,7 +1491,7 @@
       "loopPhase": null,
       "opacity": 1.0,
       "path": "kit-root/shell/nav/#0",
-      "radius": 6.0,
+      "radius": 8.0,
       "rect": [
         10.0,
         10.0,
@@ -1503,7 +1503,7 @@
       "shadows": [
         {
           "blur": 0.0,
-          "color": "#f3f4f614",
+          "color": "#7c8494ff",
           "inset": true,
           "spread": 1.0,
           "x": 0.0,
@@ -1589,7 +1589,7 @@
       "loopPhase": null,
       "opacity": 1.0,
       "path": "kit-root/shell/nav/#2",
-      "radius": 6.0,
+      "radius": 8.0,
       "rect": [
         161.61,
         10.0,
@@ -1645,7 +1645,7 @@
       "loopPhase": null,
       "opacity": 1.0,
       "path": "kit-root/shell/nav/#3",
-      "radius": 6.0,
+      "radius": 8.0,
       "rect": [
         236.47,
         10.0,
@@ -1701,7 +1701,7 @@
       "loopPhase": null,
       "opacity": 1.0,
       "path": "kit-root/shell/nav/#4",
-      "radius": 6.0,
+      "radius": 8.0,
       "rect": [
         302.17,
         10.0,
@@ -1757,7 +1757,7 @@
       "loopPhase": null,
       "opacity": 1.0,
       "path": "kit-root/shell/nav/#5",
-      "radius": 6.0,
+      "radius": 8.0,
       "rect": [
         388.93,
         10.0,
@@ -1891,7 +1891,7 @@
       "loopPhase": null,
       "opacity": 1.0,
       "path": "kit-root/shell/main/form/#1",
-      "radius": 6.0,
+      "radius": 8.0,
       "rect": [
         20.0,
         103.0,
@@ -1995,7 +1995,7 @@
     {
       "backdropBlur": 0.0,
       "blur": 0.0,
-      "color": "#7c869aff",
+      "color": "#9ca3afff",
       "fill": "#00000000",
       "focusVisible": false,
       "focusable": false,
@@ -2149,7 +2149,7 @@
     {
       "backdropBlur": 0.0,
       "blur": 0.0,
-      "color": "#a6b0c4ff",
+      "color": "#9ca3afff",
       "fill": "#00000000",
       "focusVisible": false,
       "focusable": false,
@@ -2212,7 +2212,7 @@
       "loopPhase": null,
       "opacity": 1.0,
       "path": "kit-root/shell/main/form/#1/body/#1/field-alias/#1/#0",
-      "radius": 6.0,
+      "radius": 8.0,
       "rect": [
         210.0,
         142.13,
@@ -2224,7 +2224,7 @@
       "shadows": [
         {
           "blur": 0.0,
-          "color": "#f3f4f61c",
+          "color": "#7c8494ff",
           "inset": false,
           "spread": 0.5,
           "x": 0.0,
@@ -2400,7 +2400,7 @@
     {
       "backdropBlur": 0.0,
       "blur": 0.0,
-      "color": "#a6b0c4ff",
+      "color": "#9ca3afff",
       "fill": "#00000000",
       "focusVisible": false,
       "focusable": false,
@@ -2463,7 +2463,7 @@
       "loopPhase": null,
       "opacity": 1.0,
       "path": "kit-root/shell/main/form/#1/body/#1/field-color/#1/#0",
-      "radius": 6.0,
+      "radius": 8.0,
       "rect": [
         210.0,
         178.38,
@@ -2475,7 +2475,7 @@
       "shadows": [
         {
           "blur": 0.0,
-          "color": "#f3f4f61c",
+          "color": "#7c8494ff",
           "inset": false,
           "spread": 0.5,
           "x": 0.0,
@@ -2651,7 +2651,7 @@
     {
       "backdropBlur": 0.0,
       "blur": 0.0,
-      "color": "#a6b0c4ff",
+      "color": "#9ca3afff",
       "fill": "#00000000",
       "focusVisible": false,
       "focusable": false,
@@ -2714,7 +2714,7 @@
       "loopPhase": null,
       "opacity": 1.0,
       "path": "kit-root/shell/main/form/#1/body/#1/field-country/#1/#0",
-      "radius": 6.0,
+      "radius": 8.0,
       "rect": [
         210.0,
         214.63,
@@ -2726,7 +2726,7 @@
       "shadows": [
         {
           "blur": 0.0,
-          "color": "#f3f4f61c",
+          "color": "#7c8494ff",
           "inset": false,
           "spread": 0.5,
           "x": 0.0,
@@ -2902,7 +2902,7 @@
     {
       "backdropBlur": 0.0,
       "blur": 0.0,
-      "color": "#a6b0c4ff",
+      "color": "#9ca3afff",
       "fill": "#00000000",
       "focusVisible": false,
       "focusable": false,
@@ -2965,7 +2965,7 @@
       "loopPhase": null,
       "opacity": 1.0,
       "path": "kit-root/shell/main/form/#1/body/#1/field-URL/#1/#0",
-      "radius": 6.0,
+      "radius": 8.0,
       "rect": [
         210.0,
         250.88,
@@ -2977,7 +2977,7 @@
       "shadows": [
         {
           "blur": 0.0,
-          "color": "#f3f4f61c",
+          "color": "#7c8494ff",
           "inset": false,
           "spread": 0.5,
           "x": 0.0,
@@ -3153,7 +3153,7 @@
     {
       "backdropBlur": 0.0,
       "blur": 0.0,
-      "color": "#a6b0c4ff",
+      "color": "#9ca3afff",
       "fill": "#00000000",
       "focusVisible": false,
       "focusable": false,
@@ -3216,7 +3216,7 @@
       "loopPhase": null,
       "opacity": 1.0,
       "path": "kit-root/shell/main/form/#1/body/#1/field-plot/#1/#0",
-      "radius": 6.0,
+      "radius": 8.0,
       "rect": [
         210.0,
         287.13,
@@ -3228,7 +3228,7 @@
       "shadows": [
         {
           "blur": 0.0,
-          "color": "#f3f4f61c",
+          "color": "#7c8494ff",
           "inset": false,
           "spread": 0.5,
           "x": 0.0,
@@ -3404,7 +3404,7 @@
     {
       "backdropBlur": 0.0,
       "blur": 0.0,
-      "color": "#a6b0c4ff",
+      "color": "#9ca3afff",
       "fill": "#00000000",
       "focusVisible": false,
       "focusable": false,
@@ -3467,7 +3467,7 @@
       "loopPhase": null,
       "opacity": 1.0,
       "path": "kit-root/shell/main/form/#1/body/#1/field-runtime/#1/#0",
-      "radius": 6.0,
+      "radius": 8.0,
       "rect": [
         210.0,
         323.38,
@@ -3479,7 +3479,7 @@
       "shadows": [
         {
           "blur": 0.0,
-          "color": "#f3f4f61c",
+          "color": "#7c8494ff",
           "inset": false,
           "spread": 0.5,
           "x": 0.0,
@@ -3655,7 +3655,7 @@
     {
       "backdropBlur": 0.0,
       "blur": 0.0,
-      "color": "#a6b0c4ff",
+      "color": "#9ca3afff",
       "fill": "#00000000",
       "focusVisible": false,
       "focusable": false,
@@ -3718,7 +3718,7 @@
       "loopPhase": null,
       "opacity": 1.0,
       "path": "kit-root/shell/main/form/#1/body/#1/field-name/#1/#0",
-      "radius": 6.0,
+      "radius": 8.0,
       "rect": [
         210.0,
         359.63,
@@ -3730,7 +3730,7 @@
       "shadows": [
         {
           "blur": 0.0,
-          "color": "#f3f4f61c",
+          "color": "#7c8494ff",
           "inset": false,
           "spread": 0.5,
           "x": 0.0,
@@ -3906,7 +3906,7 @@
     {
       "backdropBlur": 0.0,
       "blur": 0.0,
-      "color": "#a6b0c4ff",
+      "color": "#9ca3afff",
       "fill": "#00000000",
       "focusVisible": false,
       "focusable": false,
@@ -3969,7 +3969,7 @@
       "loopPhase": null,
       "opacity": 1.0,
       "path": "kit-root/shell/main/form/#1/body/#1/field-description/#1/#0",
-      "radius": 6.0,
+      "radius": 8.0,
       "rect": [
         210.0,
         395.88,
@@ -3981,7 +3981,7 @@
       "shadows": [
         {
           "blur": 0.0,
-          "color": "#f3f4f61c",
+          "color": "#7c8494ff",
           "inset": false,
           "spread": 0.5,
           "x": 0.0,
@@ -4157,7 +4157,7 @@
     {
       "backdropBlur": 0.0,
       "blur": 0.0,
-      "color": "#a6b0c4ff",
+      "color": "#9ca3afff",
       "fill": "#00000000",
       "focusVisible": false,
       "focusable": false,
@@ -4220,7 +4220,7 @@
       "loopPhase": null,
       "opacity": 1.0,
       "path": "kit-root/shell/main/form/#1/body/#1/field-lastEditor/#1/#0",
-      "radius": 6.0,
+      "radius": 8.0,
       "rect": [
         210.0,
         432.13,
@@ -4232,7 +4232,7 @@
       "shadows": [
         {
           "blur": 0.0,
-          "color": "#f3f4f61c",
+          "color": "#7c8494ff",
           "inset": false,
           "spread": 0.5,
           "x": 0.0,
@@ -4408,7 +4408,7 @@
     {
       "backdropBlur": 0.0,
       "blur": 0.0,
-      "color": "#a6b0c4ff",
+      "color": "#9ca3afff",
       "fill": "#00000000",
       "focusVisible": false,
       "focusable": false,
@@ -4471,7 +4471,7 @@
       "loopPhase": null,
       "opacity": 1.0,
       "path": "kit-root/shell/main/form/#1/body/#1/field-modified/#1/#0",
-      "radius": 6.0,
+      "radius": 8.0,
       "rect": [
         210.0,
         468.38,
@@ -4483,7 +4483,7 @@
       "shadows": [
         {
           "blur": 0.0,
-          "color": "#f3f4f61c",
+          "color": "#7c8494ff",
           "inset": false,
           "spread": 0.5,
           "x": 0.0,
@@ -4659,7 +4659,7 @@
     {
       "backdropBlur": 0.0,
       "blur": 0.0,
-      "color": "#a6b0c4ff",
+      "color": "#9ca3afff",
       "fill": "#00000000",
       "focusVisible": false,
       "focusable": false,
@@ -4722,7 +4722,7 @@
       "loopPhase": null,
       "opacity": 1.0,
       "path": "kit-root/shell/main/form/#1/body/#1/field-primaryPoster.fileName/#1/#0",
-      "radius": 6.0,
+      "radius": 8.0,
       "rect": [
         210.0,
         504.63,
@@ -4734,7 +4734,7 @@
       "shadows": [
         {
           "blur": 0.0,
-          "color": "#f3f4f61c",
+          "color": "#7c8494ff",
           "inset": false,
           "spread": 0.5,
           "x": 0.0,
@@ -4910,7 +4910,7 @@
     {
       "backdropBlur": 0.0,
       "blur": 0.0,
-      "color": "#a6b0c4ff",
+      "color": "#9ca3afff",
       "fill": "#00000000",
       "focusVisible": false,
       "focusable": false,
@@ -5028,7 +5028,7 @@
       "loopPhase": null,
       "opacity": 1.0,
       "path": "kit-root/shell/main/form/#1/body/#1/field-releaseDate/#1/#0/#1",
-      "radius": 6.0,
+      "radius": 8.0,
       "rect": [
         297.42,
         542.88,
@@ -5040,7 +5040,7 @@
       "shadows": [
         {
           "blur": 0.0,
-          "color": "#f3f4f614",
+          "color": "#7c8494ff",
           "inset": true,
           "spread": 1.0,
           "x": 0.0,
@@ -5161,7 +5161,7 @@
     {
       "backdropBlur": 0.0,
       "blur": 0.0,
-      "color": "#a6b0c4ff",
+      "color": "#9ca3afff",
       "fill": "#00000000",
       "focusVisible": false,
       "focusable": false,
@@ -5279,7 +5279,7 @@
       "loopPhase": null,
       "opacity": 1.0,
       "path": "kit-root/shell/main/form/#1/body/#1/field-premiereDate/#1/#0/#1",
-      "radius": 6.0,
+      "radius": 8.0,
       "rect": [
         297.42,
         579.13,
@@ -5291,7 +5291,7 @@
       "shadows": [
         {
           "blur": 0.0,
-          "color": "#f3f4f614",
+          "color": "#7c8494ff",
           "inset": true,
           "spread": 1.0,
           "x": 0.0,
@@ -5412,7 +5412,7 @@
     {
       "backdropBlur": 0.0,
       "blur": 0.0,
-      "color": "#a6b0c4ff",
+      "color": "#9ca3afff",
       "fill": "#00000000",
       "focusVisible": false,
       "focusable": false,
@@ -5530,7 +5530,7 @@
       "loopPhase": null,
       "opacity": 1.0,
       "path": "kit-root/shell/main/form/#1/body/#1/field-director/#1/#0/#1",
-      "radius": 6.0,
+      "radius": 8.0,
       "rect": [
         297.42,
         615.38,
@@ -5542,7 +5542,7 @@
       "shadows": [
         {
           "blur": 0.0,
-          "color": "#f3f4f614",
+          "color": "#7c8494ff",
           "inset": true,
           "spread": 1.0,
           "x": 0.0,
@@ -5621,7 +5621,7 @@
       "loopPhase": null,
       "opacity": 1.0,
       "path": "kit-root/shell/main/form/form-actions/#0",
-      "radius": 6.0,
+      "radius": 8.0,
       "rect": [
         20.0,
         665.5,
@@ -5687,7 +5687,7 @@
       "loopPhase": null,
       "opacity": 1.0,
       "path": "kit-root/shell/main/form/form-actions/#1",
-      "radius": 6.0,
+      "radius": 8.0,
       "rect": [
         93.4,
         665.5,
@@ -5699,7 +5699,7 @@
       "shadows": [
         {
           "blur": 0.0,
-          "color": "#f3f4f614",
+          "color": "#7c8494ff",
           "inset": true,
           "spread": 1.0,
           "x": 0.0,
@@ -5743,7 +5743,7 @@
     {
       "backdropBlur": 0.0,
       "blur": 0.0,
-      "color": "#a6b0c4ff",
+      "color": "#9ca3afff",
       "fill": "#00000000",
       "focusVisible": false,
       "focusable": false,
@@ -5798,7 +5798,7 @@
     {
       "backdropBlur": 0.0,
       "blur": 0.0,
-      "color": "#a6b0c4ff",
+      "color": "#9ca3afff",
       "fill": "#00000000",
       "focusVisible": false,
       "focusable": false,

@@ -177,10 +177,13 @@ fn following_m1s_relationships_shows_what_the_server_holds() {
 
 #[test]
 fn primary_actions_carry_the_accent() {
-    let k = render::dafrion();
-    let accent = rune::color::hex("#A78BFA").unwrap();
-    assert_eq!(k.c.bg_contrast, accent, "the Contrast (primary) button fill is the accent");
-    assert_eq!(k.c.bg_accent, accent);
+    assert_eq!(dionysus_theme::Look::default().palette().accent, "#A78BFA", "Dafrion's accent (§5)");
+    for look in Look::all() {
+        let k = render::kit(&look);
+        let accent = rune::color::hex(look.palette().accent).unwrap();
+        assert_eq!(k.c.bg_contrast, accent, "{}: the Contrast (primary) button fill is the accent", look.name());
+        assert_eq!(k.c.bg_accent, accent);
+    }
 }
 
 /// DUK-04: views reach the runtime only through gestures on their governing controller.
@@ -768,4 +771,163 @@ fn a_change_with_a_lost_answer_stays_waiting() {
     assert!(rt.state.app.inflight.is_empty(), "never sent again");
     assert_eq!(rt.state.app.client.pending().len(), 1, "still waiting, not done");
     assert_eq!(server_movie(&rt.state.app.server, &m2)["runtime"], "0", "the cut network delivered nothing");
+}
+
+// ---- Visual certification (DUK Phase 5) ----
+
+use dionysus_theme::{Look, MotionPrefs, contrast};
+
+/// `c` as painted on the opaque `under`, as `#rrggbb` (sRGB blending, the window's default).
+fn painted(c: rune::Color, under: rune::Color) -> String {
+    let (top, bottom) = (c.hex(), under.hex());
+    let ch = |h: &str, i: usize| f64::from(u8::from_str_radix(&h[i..i + 2], 16).unwrap());
+    let a = ch(&top, 7) / 255.0;
+    let mix: Vec<String> = [1, 3, 5].iter().map(|&i| format!("{:02x}", (ch(&top, i) * a + ch(&bottom, i) * (1.0 - a)).round() as u8)).collect();
+    format!("#{}", mix.concat())
+}
+
+/// §5 contrast on the tokens rune-kit actually paints with, after the mapping: every text colour
+/// on every surface it sits on, ink on the primary action, status and stale text, control edges
+/// and the focus ring. `--nocapture` prints the lowest ratio per look.
+#[test]
+fn every_look_meets_its_contrast_floors_as_painted() {
+    let mut failed = Vec::new();
+    for look in Look::all() {
+        let (skin, floors) = (render::Skin::new(look), look.theme.floors());
+        let c = &skin.c;
+        let surfaces = [("surface", c.bg_base), ("layer 1", c.layer_01), ("layer 2", c.layer_02)];
+        let mut checks = Vec::new();
+        for (sn, s) in surfaces {
+            for (tn, t) in [("text_strong", c.text_strong), ("text_base", c.text_base), ("text_weak", c.text_weak), ("text_muted", c.text_muted), ("text_faint", c.text_faint)] {
+                checks.push((format!("{tn} on {sn}"), painted(t, s), painted(s, s), floors.text));
+            }
+            for (tn, t) in [("success", c.success.fg), ("warning", c.warning.fg), ("failure", c.danger.fg), ("pending", c.info.fg), ("stale", skin.stale)] {
+                checks.push((format!("{tn} on {sn}"), painted(t, s), painted(s, s), floors.text));
+            }
+            checks.push((format!("control edge on {sn}"), painted(c.border_base, s), painted(s, s), floors.border));
+            checks.push((format!("focus ring on {sn}"), painted(c.border_focus, s), painted(s, s), 3.0));
+        }
+        checks.push(("ink on primary action".into(), painted(c.text_contrast, c.bg_contrast), painted(c.bg_contrast, c.bg_contrast), floors.text));
+        // Lowest text (and ink) ratio, and lowest edge or ring ratio, for EVIDENCE.md.
+        let mut lowest = [(String::new(), f64::MAX), (String::new(), f64::MAX)];
+        for (what, fg, bg, min) in checks {
+            let r = contrast(&fg, &bg);
+            let slot = &mut lowest[usize::from(what.contains("edge") || what.contains("ring"))];
+            if r < slot.1 {
+                *slot = (what.clone(), r);
+            }
+            if r < min {
+                failed.push(format!("{}: {what} {fg} on {bg} is {r:.2} < {min}", look.name()));
+            }
+        }
+        println!("{}: text {:.2} ({}); edges {:.2} ({})", look.name(), lowest[0].1, lowest[0].0, lowest[1].1, lowest[1].0);
+    }
+    assert!(failed.is_empty(), "{failed:#?}");
+}
+
+/// What a person and a screen reader get from the screen: each element's place, role and name.
+fn structure(rt: &Runtime<Ui>) -> Vec<String> {
+    rt.elements().iter().map(|e| format!("{} {} {:?} {}", e.path, e.role, e.label, e.focusable)).collect()
+}
+
+/// DUK-09: switching the theme at run time, even with a request in flight, changes no
+/// controller, descriptor, navigation or request, and the views build the same elements.
+#[test]
+fn switching_theme_changes_no_controller_or_semantics() {
+    let mut rt = runtime(|s| {
+        let id = movie(s, "Film Two");
+        s.app.set_delay(1.0);
+        s.app.open("MovieClient", &KINDS[0], id);
+    });
+    let before = (format!("{:?}", rt.state.app.view()), rt.state.app.location().clone(), rt.state.app.client.pending().len(), structure(&rt));
+    assert_eq!(before.2, 1, "the movie's read is in flight");
+    for look in Look::all().chain([Look { density: dionysus_theme::Density::Dense, ..Look::default() }]) {
+        rt.update(|s, _| s.look = look);
+        rt.frame(0.0);
+        let now = (format!("{:?}", rt.state.app.view()), rt.state.app.location().clone(), rt.state.app.client.pending().len(), structure(&rt));
+        assert_eq!(now, before, "{} changed something besides paint", look.name());
+    }
+    for _ in 0..5 {
+        settle(&mut rt);
+    }
+    assert!(shows(&rt, "Film Two") && shows(&rt, "color"), "the answer still arrives: {:#?}", names(&rt));
+    // The same code path for every theme: nothing outside the token mapping names a theme.
+    let renderer = include_str!("render.rs");
+    assert!(!renderer.contains("ThemeId") && !renderer.contains("theme =="), "render.rs branches on a theme");
+    let app = include_str!("app.rs");
+    assert!(!app.contains("dionysus_theme") && !app.contains("look"), "the controllers' side never sees the look");
+}
+
+fn with_motion(prefs: MotionPrefs, scene: Scene) -> Runtime<Ui> {
+    let mut ui = start();
+    ui.look.motion = prefs;
+    scene(&mut ui);
+    let mut rt = Runtime::new(ui, render::view, (1000.0, 760.0), Env { system_dark: true, scale: 1.0 });
+    settle(&mut rt);
+    rt
+}
+
+const PREFS: [MotionPrefs; 3] = [
+    MotionPrefs { reduced: false, energy_saving: false },
+    MotionPrefs { reduced: true, energy_saving: false },
+    MotionPrefs { reduced: false, energy_saving: true },
+];
+
+/// §5: reduced motion and energy saving remove the spinner's continuous animation; the pending
+/// state is still said in words and marked busy.
+#[test]
+fn reduced_motion_and_energy_saving_remove_continuous_animation() {
+    for prefs in PREFS {
+        let rt = with_motion(prefs, |s| s.app.set_delay(1e9));
+        let spinners = rt.elements().iter().filter(|e| e.role == "progressbar").count();
+        assert_eq!(spinners, usize::from(prefs == PREFS[0]), "{prefs:?}");
+        assert!(shows(&rt, "Loading movies"), "{prefs:?}: pending is still said");
+    }
+}
+
+/// §5: no animation delays information: an answer is on screen in the frame it is delivered,
+/// under every motion preference. Nor does any look imply a success the server has not
+/// confirmed: a change whose answer was lost says so.
+#[test]
+fn animation_never_delays_an_answer_or_implies_success() {
+    for prefs in PREFS {
+        let mut rt = with_motion(prefs, |s| {
+            let id = movie(s, "Film Two");
+            s.app.set_delay(1.0);
+            s.app.open("MovieClient", &KINDS[0], id);
+        });
+        let mut frames = 0;
+        while matches!(rt.state.app.client.status(rt.state.app.location()), Status::Pending(_)) {
+            let now = rt.state.app.now + 1.0 / 60.0;
+            rt.update(|s, tx| {
+                render::poll(s, now, tx);
+            });
+            rt.frame(1.0 / 60.0);
+            frames += 1;
+            assert!(frames < 200, "the answer arrives");
+        }
+        assert!(shows(&rt, "black and white") || shows(&rt, "color"), "{prefs:?}: shown in the frame it arrived: {:#?}", names(&rt));
+
+        let rt = with_motion(prefs, scene("lost-change"));
+        assert!(shows(&rt, "not known to be done"), "{prefs:?}: {:#?}", names(&rt));
+        assert!(!shows(&rt, "Saved") && !shows(&rt, "Success"), "{prefs:?}: no success is shown");
+    }
+}
+
+/// `dionysus-gallery`: every reference state builds in every look, through the bar's own calls.
+#[test]
+fn the_gallery_shows_every_state_in_every_look() {
+    let mut ui = start();
+    ui.gallery = Some(0);
+    let mut rt = Runtime::new(ui, render::view, (1000.0, 760.0), Env { system_dark: true, scale: 1.0 });
+    for (i, (name, _)) in SCENES.iter().enumerate() {
+        for _ in 0..Look::all().count() {
+            rt.update(|s, _| s.look = s.look.next());
+            settle(&mut rt);
+            // A modal dialog (delete-confirm) hides the bar from the tree, as it should.
+            let bar = shows(&rt, &format!("Gallery {}/{}: {name}", i + 1, SCENES.len()));
+            assert!(rt.state.gallery == Some(i) && (bar || shows(&rt, "Dialog")), "{:#?}", names(&rt));
+        }
+        rt.update(|s, _| s.show_scene(i + 1));
+    }
 }

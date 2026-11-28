@@ -3,7 +3,7 @@
 
 use crate::http::{Remote, Wake};
 use crate::transport::{InProcess, LISTS, MOVIE_CHANGED, show};
-use digitalrust_client_core::SystemClock;
+use digitalrust_client_core::Clock;
 use digitalrust_client_core::controller::{Action, Controller, EntityController, Gesture};
 use digitalrust_client_core::transport::{Call, Invalid, OperationRef, Outcome, Refused, Transport, Unreachable};
 use digitalrust_client_core::view::{Component, Source, ViewDescriptor, ViewKind, views};
@@ -21,6 +21,19 @@ use std::sync::{Arc, mpsc};
 // shortcut: poll instead of events over HTTP; Dionysus specifies no client event wire. Replace
 // with a subscription once Aphrodites names one (SSE, WebSocket or the mesh).
 pub const POLL: f64 = 5.0;
+
+/// The wall clock, or the Unix second in `DIONYSUS_CLOCK` when set: reference screenshots of
+/// earlier data show a time, and a fixed one keeps their bytes the same from run to run.
+pub struct AppClock;
+
+impl Clock for AppClock {
+    fn now(&self) -> std::time::SystemTime {
+        match std::env::var("DIONYSUS_CLOCK").ok().and_then(|s| s.parse().ok()) {
+            Some(secs) => std::time::UNIX_EPOCH + std::time::Duration::from_secs(secs),
+            None => std::time::SystemTime::now(),
+        }
+    }
+}
 
 /// One entity type with views: its client controller, its server controller and operations, and
 /// the actions that open one of its entities and list its entities for a picker, from any view.
@@ -157,7 +170,7 @@ pub struct FormField {
 }
 
 pub struct State {
-    pub client: Client<SystemClock>,
+    pub client: Client<AppClock>,
     pub server: Arc<InProcess>,
     /// Set in HTTP mode: calls go over HTTP on a worker thread.
     pub remote: Option<Remote>,
@@ -206,7 +219,7 @@ impl State {
 
     fn with(server: Arc<InProcess>, remote: Option<Remote>, keys: Keys) -> Self {
         let start = Location { controller: "MovieClient", view: ViewKind::List, entity: None };
-        let mut client = Client::new(SystemClock, keys.clone(), start);
+        let mut client = Client::new(AppClock, keys.clone(), start);
         // The only permission answer the server gives: no permission is configured for the
         // component, so every operation is allowed. Otherwise each stays unknown, offered only
         // once a call shows the server allowed it (the answer's shape is Dionysus open decision 3).
