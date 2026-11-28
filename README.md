@@ -2,7 +2,7 @@
 
 DigitalRust is a Rust framework intended to conform to [Aphrodites 3.0](https://github.com/FreeTAKTeam/DigitalArchitectureFramework/tree/master/Aphrodites). You write a component once. It can then run as a standalone generated application, embedded in a twin host, or inside an R3AKT server.
 
-**Status: structure only.** The crates and modules are in place. No component is implemented yet, and nothing here conforms to anything. Step 1 (Filmology) is next. The plan is in [docs/DigitalRust_Implementation_Specification.md](docs/DigitalRust_Implementation_Specification.md).
+**Status:** The standalone SQLite persistence adapter uses SeaORM. Its runnable Filmology example stores the required release date and optional premiere date in distinct relationships. The rest of the Step 1 application and its certification suite are still under development. The plan is in [docs/DigitalRust_Implementation_Specification.md](docs/DigitalRust_Implementation_Specification.md).
 
 ## Layout
 
@@ -35,6 +35,15 @@ Check that the portable crates still build at their minimum Rust version:
 
 ```bash
 cargo +1.85 check -p digitalrust-core -p digitalrust-codecs
+```
+
+### Standalone SQLite persistence
+
+The [SeaORM adapter](adapters/seaorm-sqlite) has its own Cargo workspace and lockfile. This keeps its native SQLite dependency out of embedded applications. Generated repositories run their entity operations inside one `SqliteStore::transaction` callback per request. The example bootstraps a fresh database for the two date roles.
+
+```bash
+cargo run --locked --manifest-path adapters/seaorm-sqlite/Cargo.toml --example filmology_dates
+cargo test --locked --manifest-path adapters/seaorm-sqlite/Cargo.toml --all-targets
 ```
 
 ## License

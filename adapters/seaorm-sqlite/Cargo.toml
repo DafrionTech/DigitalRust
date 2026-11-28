@@ -1,0 +1,21 @@
+[workspace]
+resolver = "3"
+
+[package]
+name = "digitalrust-seaorm-sqlite"
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.88"
+license = "EPL-2.0"
+publish = false
+
+[dependencies]
+digitalrust-runtime = { path = "../../crates/digitalrust-runtime" }
+sea-orm = { version = "1.1.20", default-features = false, features = ["macros", "runtime-tokio", "sqlx-sqlite"] }
+
+[dev-dependencies]
+tempfile = "3"
+tokio = { version = "1", features = ["macros", "rt"] }
+
+[lints.rust]
+unsafe_code = "forbid"
