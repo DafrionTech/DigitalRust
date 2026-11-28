@@ -2,14 +2,13 @@
 //! A test device and a demo until `digitalrust-client-http` lands; it maps the server's endings
 //! onto the client's outcomes the way a wire adapter would.
 
-use digitalrust_client_core::transport::{Answer, Call, Outcome, Record, Refused, Transport, Unreachable};
+use digitalrust_client_core::transport::{Answer, Call, Invalid, Outcome, Record, Refused, Transport, Unreachable};
 use digitalrust_conformance::filmology::MODEL;
 use digitalrust_conformance::filmology_app::dispatcher;
 use digitalrust_core::concept::{Fields, Value};
 use digitalrust_core::graph::Graph;
 use digitalrust_core::id::Id;
 use digitalrust_core::operation::{Ending, FieldType, Input, Output, View};
-use digitalrust_core::validation::Refusal;
 use digitalrust_runtime::dispatcher::Dispatcher;
 use digitalrust_runtime::persistence::{MemoryStore, StorageFailure, Store};
 use std::future::Future;
@@ -119,16 +118,14 @@ impl InProcess {
                 labelled.map_or(Outcome::Failed, |r| Outcome::Found(Answer::One(r)))
             }
             Ending::Result(Output::Entity(None)) => Outcome::NotFound,
-            // shortcut: client-core has no answer for a created identifier; Show creates nothing.
-            Ending::Result(Output::Nothing | Output::Id(_)) => Outcome::Found(Answer::Done),
-            // shortcut: the server's invalid-input refusal is text, the client's a typed Refusal
-            // (gap); the text rides in UnknownValue. Fix when the two agree on one shape.
-            Ending::Refused(digitalrust_core::operation::Refused::InvalidInput(text)) => {
-                Outcome::Refused(Refused::InvalidInput(Refusal::UnknownValue { entity_type: String::new(), value: text }))
+            Ending::Result(Output::Nothing) => Outcome::Found(Answer::Done),
+            Ending::Result(Output::Id(id)) => Outcome::Found(Answer::Id(id)),
+            Ending::Refused(digitalrust_core::operation::Refused::InvalidInput(invalid)) => {
+                Outcome::Refused(Refused::InvalidInput(Invalid { check: invalid.check.to_owned(), field: invalid.field, message: invalid.message }))
             }
             Ending::Refused(digitalrust_core::operation::Refused::NotAllowed) => Outcome::Refused(Refused::NotAllowed),
             Ending::Refused(digitalrust_core::operation::Refused::UnknownOperation(_)) => Outcome::Refused(Refused::UnknownOperation),
-            Ending::Failure => Outcome::Failed,
+            Ending::Failure | Ending::Unavailable(_) => Outcome::Failed,
         }
     }
 }
@@ -151,11 +148,11 @@ fn id(id: &Id) -> Value {
 const ROLE: &str = "@";
 
 /// The server's view as a client record, each readable role packed with its related labels.
-// shortcut: Record has no related identifiers or labels (client-core gap); they ride in
-// `@role` values. Drop this once Record carries them.
+// shortcut: Record carries related identifiers but no labels; the labels ride in `@role` values.
+// Drop this once Record carries labels.
 fn record(g: &Graph, view: View) -> Record {
     let mut values = view.values;
-    for (role, ids) in view.related {
+    for (role, ids) in &view.related {
         let packed: Vec<String> = ids
             .iter()
             .map(|id| {
@@ -165,7 +162,7 @@ fn record(g: &Graph, view: View) -> Record {
             .collect();
         values.insert(format!("{ROLE}{role}"), Value::Text(packed.join("\n")));
     }
-    Record { id: view.id, entity_type: view.entity_type.to_owned(), values }
+    Record { id: view.id, entity_type: view.entity_type.to_owned(), values, related: view.related }
 }
 
 /// The entities related to `record` under `role`, with their labels. None: the answer had no such role.

@@ -158,7 +158,7 @@ fn boundary(status: Status<'_>, what: &str, have_data: bool, k: &Kit) -> Option<
             let (title, detail) = match r {
                 Refused::NotAllowed => ("Not allowed".to_owned(), "The server does not allow you this operation.".to_owned()),
                 Refused::UnknownOperation => ("Unknown operation".to_owned(), "The server does not offer this operation.".to_owned()),
-                Refused::InvalidInput(check) => ("Invalid input".to_owned(), format!("Refused by the check: {check}.")),
+                Refused::InvalidInput(invalid) => ("Invalid input".to_owned(), format!("Refused by the check: {}.", invalid.message)),
             };
             Some(panel("refused", title, detail, k.c.warning.fg, LiveRegion::Assertive))
         }
