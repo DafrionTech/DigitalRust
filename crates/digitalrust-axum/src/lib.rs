@@ -20,6 +20,7 @@ use axum::{BoxError, Router};
 use digitalrust_codecs::{Codec, CodecRegistry};
 use digitalrust_core::operation::{Ending, FieldType, Operation, OutputType, Refused};
 use digitalrust_runtime::dispatcher::Dispatcher;
+use digitalrust_runtime::iam::Caller;
 use digitalrust_runtime::persistence::Store;
 use serde_json::{Map, Value as Json, json};
 use std::sync::Arc;
@@ -103,6 +104,18 @@ async fn call<S: Store + Send + Sync + 'static>(
         Err(message) => refuse(Refused::InvalidInput(message)),
     };
     answer(Some(codec), &ending)
+}
+
+/// The header that names the caller of an operation.
+pub const CALLER_HEADER: &str = "x-digitalrust-caller";
+
+/// The caller a request names, or [`Caller::Anonymous`] when it names none.
+// shortcut: the header is trusted as sent, so serve only behind a proxy that authenticates and sets it; verify a token when OIDC lands (Phase 4).
+pub fn caller(headers: &HeaderMap) -> Caller {
+    match headers.get(CALLER_HEADER).and_then(|v| v.to_str().ok()) {
+        Some(name) if !name.is_empty() => Caller::named(name),
+        _ => Caller::Anonymous,
+    }
 }
 
 fn answer(codec: Option<&dyn Codec>, ending: &Ending) -> Response {
@@ -229,5 +242,18 @@ fn output(ty: OutputType) -> Json {
                 "properties": {"ending": {"const": "result"}, "outcome": {"const": "not_found"}},
             },
         ]}),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_caller_comes_from_its_header() {
+        let mut headers = HeaderMap::new();
+        assert_eq!(caller(&headers), Caller::Anonymous);
+        headers.insert(CALLER_HEADER, "alice".parse().unwrap());
+        assert_eq!(caller(&headers), Caller::named("alice"));
     }
 }
