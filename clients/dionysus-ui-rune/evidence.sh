@@ -38,6 +38,12 @@ snap --scene no-key --snap $e/navigate-no-key.png
 # Stay current (Dionysus step 4): earlier data marked with its time (4.c); a lost change waiting (4.d).
 snap --scene out-of-reach --snap $e/stale-list.png --tree $e/tree-stale-list.json
 snap --scene lost-change --snap $e/lost-change.png
+# Advanced visualization (Phase 6): fitted, zoomed and node-selected diagrams are reference
+# screenshots (evidence/visual/dafrion-dark-diagram*.png); here the edge in dark and the list alternative.
+snap --scene diagram-edge --snap $e/diagram-edge.png --tree $e/tree-diagram-edge.json
+snap --scene diagram-list --snap $e/diagram-list.png --tree $e/tree-diagram-list.json
+# Keyboard only: Model -> 10 Tab to Movie, Return selects -> + + zooms, Up pans -> 14 Tab to R4, Space selects.
+snap --script $e/keyboard-diagram.json --snap $e/keyboard-diagram-end.png --tree $e/tree-keyboard-diagram-end.json
 # Visual certification (Phase 5): the reference screenshots in evidence/visual/ (tests/visual.rs).
 DUK_BLESS=1 cargo test --test visual
 cargo test 2>&1 | grep -E '^test |test result' > $e/tests.txt

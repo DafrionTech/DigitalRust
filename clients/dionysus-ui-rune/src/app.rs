@@ -62,6 +62,27 @@ pub const KINDS: [Kind; 4] = [
     Kind { ty: "Actor", client: "ActorClient", server: "CatalogueController", read: "read_actor", list: LISTS[3].0, create: "create_actor", update: "update_actor", delete: "delete_actor", open: "open_actor", pick: "pick_actor", plural: "Actors" },
 ];
 
+/// The model diagram's controller (DUK §8). Read-only: its keys lead only to client views, never
+/// to a server operation, because the model changes through the twin, not from the diagram.
+pub const DIAGRAM: &str = "ModelDiagram";
+
+/// Governs the diagram view: turns its gestures into actions, as every controller does.
+pub struct DiagramController;
+
+impl Controller for DiagramController {
+    fn name(&self) -> &'static str {
+        DIAGRAM
+    }
+
+    fn raise(&self, gesture: Gesture) -> Result<Action, digitalrust_core::validation::Refusal> {
+        let (name, entity, input) = match gesture {
+            Gesture::Choose { action, entity } => (action, entity, Fields::new()),
+            Gesture::Submit { action, entity, draft } => (action, entity, draft),
+        };
+        Ok(Action { controller: DIAGRAM, name, entity, input })
+    }
+}
+
 pub fn kind_of_type(ty: &str) -> Option<&'static Kind> {
     KINDS.iter().find(|k| k.ty == ty)
 }
@@ -133,6 +154,12 @@ pub fn keys() -> Keys {
             keys.insert((from.client, k.open), client(k.client, ViewKind::Detail));
             keys.insert((from.client, k.pick), server(k.list, None));
         }
+    }
+    // The diagram, from any view's shell; from it, each entity type's List Report by the type's
+    // `list_*` name (model-driven: one per entity type with views).
+    keys.insert((DIAGRAM, "show"), client(DIAGRAM, ViewKind::Diagram));
+    for k in &KINDS {
+        keys.insert((DIAGRAM, k.list), client(k.client, ViewKind::List));
     }
     for a in &ROLE_ACTIONS {
         keys.insert((a.client, a.action), Target::Server { operation: a.operation, then: None });
@@ -288,7 +315,7 @@ impl State {
 
     /// A gesture in a view goes to that view's one governing controller (Dionysus 3.1, DUK-04).
     pub fn gesture(&mut self, controller: &'static str, gesture: Gesture) {
-        let c = self.controllers.iter().find(|c| c.name() == controller).expect("a view's controller exists");
+        let c: &dyn Controller = if controller == DIAGRAM { &DiagramController } else { self.controllers.iter().find(|c| c.name() == controller).expect("a view's controller exists") };
         let action = match (gesture, self.early_checks) {
             // Reviewer check 4 only: past the controller, so the server's own check answers.
             (Gesture::Submit { action, entity, draft }, false) => Action { controller, name: action, entity, input: draft },

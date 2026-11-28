@@ -2,8 +2,8 @@
 # Its own workspace and lockfile, so Rune's [patch.crates-io] forks never reach the main workspace.
 [workspace]
 resolver = "3"
-members = [".", "crates/dionysus-theme"]
-default-members = [".", "crates/dionysus-theme"]
+members = [".", "crates/dionysus-theme", "crates/dionysus-visualization"]
+default-members = [".", "crates/dionysus-theme", "crates/dionysus-visualization"]
 
 [package]
 name = "dionysus-ui-rune"
@@ -19,6 +19,7 @@ unsafe_code = "forbid"
 [dependencies]
 digitalrust-core = { path = "../../crates/digitalrust-core" }
 dionysus-theme = { path = "crates/dionysus-theme" }
+dionysus-visualization = { path = "crates/dionysus-visualization" }
 digitalrust-client-core = { path = "../../crates/digitalrust-client-core" }
 digitalrust-client-runtime = { path = "../../crates/digitalrust-client-runtime" }
 # The Filmology server, in process: the default for evidence runs, and what HTTP mode serves.

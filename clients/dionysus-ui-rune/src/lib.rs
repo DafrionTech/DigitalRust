@@ -6,6 +6,7 @@
 #![forbid(unsafe_code)]
 
 pub mod app;
+pub mod diagram;
 mod http;
 pub mod render;
 pub mod transport;
@@ -119,6 +120,17 @@ fn without_director_key() -> State {
     State::in_process(std::sync::Arc::new(InProcess::seeded()), keys)
 }
 
+/// The model diagram, as the shell's Model button opens it (DUK §8).
+fn open_diagram(s: &mut Ui) {
+    settle(s);
+    s.app.gesture(app::DIAGRAM, Gesture::Choose { action: "show", entity: None });
+}
+
+fn select_in_diagram(s: &mut Ui, item: Option<dionysus_visualization::Item>) {
+    open_diagram(s);
+    s.diagram.select(item);
+}
+
 /// Named states for headless evidence (`--scene NAME`), each a reference check of Show or Work.
 /// A named change to the starting state.
 pub type Scene = fn(&mut Ui);
@@ -219,6 +231,29 @@ pub const SCENES: &[(&str, Scene)] = &[
         let m2 = s.app.location().entity.clone();
         s.app.gesture("MovieClient", Gesture::Choose { action: "delete", entity: m2 });
         settle(s);
+    }),
+    // Advanced visualization (Phase 6): the model diagram, fitted.
+    ("diagram", open_diagram),
+    // Zoomed in twice on Movie.
+    ("diagram-zoomed", |s| {
+        open_diagram(s);
+        let d = &mut s.diagram;
+        let at = d.view.to_screen(d.layout.nodes[d.node("Movie").expect("Movie")].center());
+        d.view.zoom_at(1.25 * 1.25, at, &d.layout.bounds);
+    }),
+    ("diagram-node", |s| {
+        let movie = s.diagram.node("Movie").map(dionysus_visualization::Item::Node);
+        select_in_diagram(s, movie);
+    }),
+    ("diagram-edge", |s| {
+        let r4 = s.diagram.edge("R4", "Movie").map(dionysus_visualization::Item::Edge);
+        select_in_diagram(s, r4);
+    }),
+    // The list alternative, with the same selection.
+    ("diagram-list", |s| {
+        let movie = s.diagram.node("Movie").map(dionysus_visualization::Item::Node);
+        select_in_diagram(s, movie);
+        s.diagram.as_list = true;
     }),
 ];
 

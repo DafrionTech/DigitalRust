@@ -30,11 +30,13 @@ pub struct Ui {
     pub look: Look,
     /// The gallery's current entry in [`crate::SCENES`]; `None` outside the gallery.
     pub gallery: Option<usize>,
+    /// The model diagram's view state: camera, selection, list or drawing (DUK §8).
+    pub diagram: crate::diagram::Diagram,
 }
 
 impl Ui {
     pub fn new(app: State) -> Self {
-        let mut ui = Ui { app, fields: BTreeMap::new(), table: TableState::new().key("list"), filled_at: None, look: Look::default(), gallery: None };
+        let mut ui = Ui { app, fields: BTreeMap::new(), table: TableState::new().key("list"), filled_at: None, look: Look::default(), gallery: None, diagram: crate::diagram::Diagram::new() };
         ui.sync();
         ui
     }
@@ -109,7 +111,7 @@ impl Skin {
     }
 
     /// A gap or padding at the look's density.
-    fn s(&self, points: f32) -> f32 {
+    pub(crate) fn s(&self, points: f32) -> f32 {
         self.look.density.space(points)
     }
 }
@@ -156,7 +158,7 @@ pub fn kit(look: &Look) -> Kit {
     k
 }
 
-const PRIMARY: ButtonVariant = ButtonVariant::Contrast;
+pub(crate) const PRIMARY: ButtonVariant = ButtonVariant::Contrast;
 
 pub fn view(s: &Ui, cx: &mut Cx<Ui>) -> El {
     let mut look = s.look;
@@ -169,6 +171,7 @@ pub fn view(s: &Ui, cx: &mut Cx<Ui>) -> El {
         ViewKind::List => list_report(s, k),
         ViewKind::Detail => object_page(s, k),
         ViewKind::Edit => form(s, k),
+        ViewKind::Diagram => crate::diagram::page(s, k),
     };
     let body = col()
         .key("shell")
@@ -210,7 +213,7 @@ fn gallery_bar(s: &Ui, i: usize, k: &Skin) -> El {
         .child(b(format!("Energy saving: {}", flag(look.motion.energy_saving)), |s| s.look.motion.energy_saving ^= true))
 }
 
-fn heading(t: impl Into<String>, k: &Skin) -> El {
+pub(crate) fn heading(t: impl Into<String>, k: &Skin) -> El {
     text(t).font(TextStyle::new(20.0, 600.0)).color(k.c.text_strong).role("heading")
 }
 
@@ -235,7 +238,15 @@ fn header(s: &Ui, k: &Skin) -> El {
             .press_on_return();
         bar = bar.child(b);
     }
-    bar
+    let on_diagram = here.view == ViewKind::Diagram;
+    bar.child(
+        Button::new("Model")
+            .variant(if on_diagram { ButtonVariant::Neutral } else { ButtonVariant::Ghost })
+            .help("The model diagram: entity types and relationships")
+            .on_press(|s: &mut Ui| s.app.gesture(crate::app::DIAGRAM, Gesture::Choose { action: "show", entity: None }))
+            .build(k)
+            .press_on_return(),
+    )
 }
 
 fn status_bar(s: &Ui, k: &Skin) -> El {

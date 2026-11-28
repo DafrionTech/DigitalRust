@@ -1,0 +1,19 @@
+# DUK §2 `dionysus-visualization`: renderer-independent graph data and interaction algorithms
+# (layout, hit-testing, selection, zoom and pan, the property view model). No renderer: Rune
+# draws it today, GPUI (Phase 7) can draw the same.
+[package]
+name = "dionysus-visualization"
+version = "0.0.0"
+edition = "2024"
+license = "EPL-2.0"
+publish = false
+
+[lints.rust]
+unsafe_code = "forbid"
+
+[dependencies]
+# The DAF model descriptors the model graph is built from.
+digitalrust-core = { path = "../../../../crates/digitalrust-core" }
+
+[dev-dependencies]
+digitalrust-conformance = { path = "../../../../crates/digitalrust-conformance" }
