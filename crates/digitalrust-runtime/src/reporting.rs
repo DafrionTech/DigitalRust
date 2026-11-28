@@ -22,13 +22,17 @@
 //! one (4.7).
 // shortcut: traces and technical metrics to the deployer's collector (4.7) are not built; add them in digitalrust-host's telemetry component, never through this module.
 
-use crate::components::{ComponentManager, Identity, Warnings};
+use crate::components::{Component, ComponentManager, Identity, Warnings};
 use crate::configuration::{Setting, SettingType, SettingsRegistry};
 use digitalrust_core::concept::{Fields, Value};
 use digitalrust_core::event::Event;
 use digitalrust_core::id::Id;
 use digitalrust_core::manifest::Binding;
+use digitalrust_core::operation::{Ending, Input, Operation};
 use std::collections::BTreeMap;
+use std::future::Future;
+use std::pin::Pin;
+use std::sync::OnceLock;
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::{SystemTime, UNIX_EPOCH};
@@ -78,6 +82,59 @@ impl Lifecycle {
             Self::Degraded => "degraded",
             Self::Stopped => "stopped",
         }
+    }
+}
+
+/// The measure an execution of `operation` counts toward, from how it ended; `None` counts nothing.
+/// Which outcome a measure counts is the application's business (Aphrodites §10).
+pub type Outcome = fn(&str, &Ending) -> Option<&'static str>;
+
+/// A component whose every execution is counted under its one outcome, once a meter is attached
+/// (4.1). It is installed first, because a meter needs the installed instance's identity and binding.
+pub struct Metered {
+    inner: Arc<dyn Component>,
+    outcome: Outcome,
+    meter: OnceLock<Arc<Meter>>,
+}
+
+impl Metered {
+    pub fn new(inner: Arc<dyn Component>, outcome: Outcome) -> Self {
+        Self {
+            inner,
+            outcome,
+            meter: OnceLock::new(),
+        }
+    }
+
+    /// Starts counting. False when a meter is already attached.
+    pub fn attach(&self, meter: Arc<Meter>) -> bool {
+        self.meter.set(meter).is_ok()
+    }
+
+    /// The attached meter, to close its periods on a timer.
+    pub fn meter(&self) -> Option<&Arc<Meter>> {
+        self.meter.get()
+    }
+}
+
+impl Component for Metered {
+    fn operations(&self) -> Vec<Operation> {
+        self.inner.operations()
+    }
+
+    fn serve<'a>(
+        &'a self,
+        operation: &'a str,
+        input: Input,
+    ) -> Pin<Box<dyn Future<Output = Ending> + Send + 'a>> {
+        Box::pin(async move {
+            let ending = self.inner.serve(operation, input).await;
+            if let (Some(meter), Some(key)) = (self.meter.get(), (self.outcome)(operation, &ending))
+            {
+                meter.count(key);
+            }
+            ending
+        })
     }
 }
 

@@ -336,3 +336,121 @@ async fn a_rejected_report_is_admitted_but_not_recorded() {
     );
     assert!(warned.lock().unwrap()[0].contains("refused"));
 }
+
+/// The customer-inquiry T1 scenario end to end (reference §4; reviewer checks 1 and 3): four
+/// inquiries through the component manager, counted under their outcomes, reported when the period
+/// ends, relayed through the outbox to the twin host and confirmed by reading the receipts back.
+#[tokio::test]
+async fn customer_inquiry_t1_counts_reach_the_twin_host() {
+    use digitalrust_codecs::evidence;
+    use digitalrust_conformance::customer_inquiry;
+    use digitalrust_core::operation::{Ending, Input};
+    use digitalrust_runtime::components::{self, Component, ComponentManager, Digests};
+    use digitalrust_runtime::configuration::SettingsRegistry;
+    use digitalrust_runtime::dispatcher::Dispatcher;
+    use digitalrust_runtime::persistence::StorageFailure;
+    use digitalrust_runtime::reporting::{self, Meter, Metered};
+    use std::sync::atomic::{AtomicI64, Ordering};
+
+    const HOUR: i64 = 3_600_000;
+    let settings =
+        SettingsRegistry::load(&components::SETTINGS, [("deployment", "lab-1")]).unwrap();
+    let manager = ComponentManager::new(&settings);
+    let store = MemoryStore::new(&customer_inquiry::MODEL);
+    customer_inquiry::seed(&store).await.unwrap();
+    let customers: Arc<Dispatcher<MemoryStore>> = Arc::new(customer_inquiry::dispatcher(store));
+    let metered = Arc::new(Metered::new(customers.clone(), customer_inquiry::outcome));
+    let digests = Digests {
+        build: format!("sha256:{}", "b".repeat(64)),
+        manifest: format!("sha256:{}", "a".repeat(64)),
+    };
+    manager
+        .install_with(
+            customer_inquiry::manifest(),
+            digests,
+            metered.clone() as Arc<dyn Component>,
+        )
+        .unwrap();
+
+    let time = Arc::new(AtomicI64::new(489_971 * HOUR));
+    let clock = time.clone();
+    let source = SettingsRegistry::load(&reporting::SETTINGS, [("source", SOURCE)]).unwrap();
+    let meter = Meter::new(
+        &manager,
+        "customer-inquiry",
+        &source,
+        HOUR,
+        Arc::new(move || clock.load(Ordering::SeqCst)),
+        Arc::new(|_| {}),
+    )
+    .unwrap_or_else(|_| panic!("the customer-inquiry component is bound"));
+    assert!(metered.attach(Arc::new(meter)));
+    let meter = metered.meter().unwrap().clone();
+
+    let inquire = |number: &str| {
+        let input = Input::from([("customerNumber".to_owned(), Value::text(number))]);
+        let manager = &manager;
+        async move {
+            manager
+                .call("customer-inquiry", "inquire_customer", input)
+                .await
+        }
+    };
+    let (twin, authority) = mock(false).await;
+    let (warned, warn) = warnings();
+    let host = TwinHost::new(
+        authority,
+        Arc::new(|e: &Event| evidence::encode(e, "example-twin")),
+        warn,
+    );
+
+    // Steps 1–4: the four outcomes, one each.
+    assert!(matches!(inquire("0000000042").await, Ending::Result(_)));
+    assert!(matches!(inquire("0000000999").await, Ending::Result(_)));
+    customers.store().fail_with(Some(StorageFailure::Busy));
+    assert!(matches!(
+        inquire("0000000042").await,
+        Ending::Unavailable(_)
+    ));
+    customers.store().fail_with(Some(StorageFailure::Failed));
+    assert!(matches!(inquire("0000000042").await, Ending::Failure));
+    customers.store().fail_with(None);
+
+    // Step 5: end the period, relay, and read each report's receipt back.
+    time.fetch_add(HOUR, Ordering::SeqCst);
+    let reports = meter.close();
+    assert_eq!(reports.len(), 4);
+    for report in &reports {
+        stage(customers.store(), report).await;
+    }
+    assert_eq!(relay(customers.store(), &host).await, Ok(4));
+    for report in &reports {
+        let receipt = host.receipt(&report.id).await.unwrap();
+        assert_eq!(receipt.status, Status::Processed, "{}", report.id);
+    }
+    for outcome in OUTCOMES {
+        let metric = format!("inquire.{outcome}.count");
+        assert_eq!(twin.lock().unwrap().recorded(&metric), ["1"], "{metric}");
+    }
+
+    // Check 3: with the twin host unreachable the inquiry is answered at once; the count waits.
+    twin.lock().unwrap().unreachable = true;
+    assert!(matches!(inquire("0000000042").await, Ending::Result(_)));
+    time.fetch_add(HOUR, Ordering::SeqCst);
+    let later = meter.close();
+    assert_eq!(later.len(), 1);
+    stage(customers.store(), &later[0]).await;
+    assert_eq!(relay(customers.store(), &host).await, Ok(0));
+    assert_eq!(customers.store().pending().await.unwrap().len(), 1);
+    assert!(
+        !warned.lock().unwrap().is_empty(),
+        "the waiting report is warned about"
+    );
+    twin.lock().unwrap().unreachable = false;
+    assert_eq!(relay(customers.store(), &host).await, Ok(1));
+    assert_eq!(relay(customers.store(), &host).await, Ok(0), "sent once");
+    assert_eq!(
+        twin.lock().unwrap().recorded("inquire.found.count"),
+        ["1", "1"]
+    );
+}

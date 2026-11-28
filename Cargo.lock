@@ -187,6 +187,7 @@ version = "0.1.0"
 dependencies = [
  "axum",
  "digitalrust-codecs",
+ "digitalrust-conformance",
  "digitalrust-core",
  "digitalrust-runtime",
  "http-body-util",
