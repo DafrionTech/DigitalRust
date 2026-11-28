@@ -47,6 +47,8 @@ pub enum OutputType {
     Id,
     /// One entity of this type, or "not found".
     Entity(&'static str),
+    /// Every entity of this type that matches, possibly none.
+    Entities(&'static str),
 }
 
 /// An operation: a name unique in its component, typed input and output (1.12).
@@ -147,6 +149,8 @@ pub enum Output {
     Id(Id),
     /// `None` is the outcome "not found", a result and not a failure (1.14).
     Entity(Option<View>),
+    /// An empty list is a result too; a failing store is a failure, never an empty list (1.10).
+    Entities(Vec<View>),
 }
 
 /// Input refused as invalid: which check refused it, the value or role it concerns, and a message.
