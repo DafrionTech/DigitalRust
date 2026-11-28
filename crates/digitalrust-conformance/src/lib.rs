@@ -2,3 +2,4 @@
 //! fault injection, fixtures and release evidence (spec §1).
 
 pub mod filmology;
+pub mod scenario;

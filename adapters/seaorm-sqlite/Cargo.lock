@@ -187,6 +187,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "digitalrust-conformance"
+version = "0.1.0"
+dependencies = [
+ "digitalrust-core",
+ "digitalrust-runtime",
+]
+
+[[package]]
 name = "digitalrust-core"
 version = "0.1.0"
 
@@ -201,6 +209,8 @@ dependencies = [
 name = "digitalrust-seaorm-sqlite"
 version = "0.1.0"
 dependencies = [
+ "digitalrust-conformance",
+ "digitalrust-core",
  "digitalrust-runtime",
  "sea-orm",
  "tempfile",

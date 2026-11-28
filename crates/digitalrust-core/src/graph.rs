@@ -19,11 +19,12 @@ pub enum Related {
     New(Vec<(&'static str, Value)>),
 }
 
-#[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
-struct Link {
-    relationship: &'static str,
-    parent: Id,
-    child: Id,
+/// One link of a relationship, between its parent end and its child end.
+#[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
+pub struct Link {
+    pub relationship: &'static str,
+    pub parent: Id,
+    pub child: Id,
 }
 
 #[derive(Clone, Debug)]
@@ -42,8 +43,29 @@ impl Graph {
         }
     }
 
+    /// Rebuilds a graph from what a store holds. The store's adapter has already checked the values.
+    pub fn restore(
+        model: &'static Model,
+        entities: impl IntoIterator<Item = Entity>,
+        links: impl IntoIterator<Item = Link>,
+    ) -> Self {
+        Self {
+            model,
+            entities: entities.into_iter().map(|e| (e.id().clone(), e)).collect(),
+            links: links.into_iter().collect(),
+        }
+    }
+
     pub fn model(&self) -> &'static Model {
         self.model
+    }
+
+    pub fn entities(&self) -> impl Iterator<Item = &Entity> {
+        self.entities.values()
+    }
+
+    pub fn links(&self) -> impl Iterator<Item = &Link> {
+        self.links.iter()
     }
 
     pub fn read(&self, id: &Id) -> Option<&Entity> {
@@ -155,6 +177,28 @@ impl Graph {
             .filter(|e| self.model.is_a(e.entity_type(), ty) && e.get(name) == Some(value))
             .map(|e| e.id().clone())
             .collect()
+    }
+
+    /// Entities of `ty` related on `role` to an entity whose value `name` equals `value` (1.8).
+    pub fn find_related(
+        &self,
+        ty: &str,
+        role: &str,
+        name: &str,
+        value: &Value,
+    ) -> Result<Vec<Id>, Refusal> {
+        let side = self.model.side(ty, role)?;
+        Ok(self
+            .entities
+            .values()
+            .filter(|e| self.model.is_a(e.entity_type(), ty))
+            .filter(|e| {
+                self.related_on(&side, e.id())
+                    .iter()
+                    .any(|r| self.entities.get(r).and_then(|r| r.get(name)) == Some(value))
+            })
+            .map(|e| e.id().clone())
+            .collect())
     }
 
     /// A value of the entity, or the value a value reference shows (1.2).

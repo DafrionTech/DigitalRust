@@ -1,5 +1,9 @@
 //! Request-scoped SQLite transactions for standalone SeaORM repositories.
 
+mod graph_store;
+
+pub use graph_store::GraphStore;
+
 use digitalrust_runtime::persistence::StorageFailure;
 use std::fmt;
 use std::future::Future;
@@ -68,6 +72,11 @@ impl SqliteStore {
         Ok(Self {
             connection: Database::connect(options).await.map_err(StoreError)?,
         })
+    }
+
+    /// Open a request transaction. Dropping it without `commit` rolls it back.
+    pub async fn begin(&self) -> Result<DatabaseTransaction, StoreError> {
+        self.connection.begin().await.map_err(StoreError)
     }
 
     /// Commit a successful request and roll back a failed one.

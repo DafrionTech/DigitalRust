@@ -249,6 +249,42 @@ impl Model {
         })
     }
 
+    /// Rebuilds a stored entity: a concrete type and every value present and valid.
+    /// Read-only values may be restored; nothing is defaulted.
+    pub fn restore(
+        &self,
+        ty: &str,
+        id: Id,
+        mut stored: BTreeMap<String, Value>,
+    ) -> Result<Entity, Refusal> {
+        let entity_type = self.entity_type(ty)?;
+        if entity_type.is_abstract {
+            return Err(Refusal::AbstractType(ty.to_owned()));
+        }
+        let mut values = BTreeMap::new();
+        for descriptor in self.values(ty) {
+            let value = stored
+                .remove(descriptor.name)
+                .ok_or_else(|| Refusal::UnknownValue {
+                    entity_type: ty.to_owned(),
+                    value: descriptor.name.to_owned(),
+                })?;
+            check_value(descriptor, &value)?;
+            values.insert(descriptor.name.to_owned(), value);
+        }
+        if let Some(extra) = stored.into_keys().next() {
+            return Err(Refusal::UnknownValue {
+                entity_type: ty.to_owned(),
+                value: extra,
+            });
+        }
+        Ok(Entity {
+            id,
+            entity_type: entity_type.name,
+            values,
+        })
+    }
+
     /// Changes one value. A refusal leaves the entity as it was (1.2, 1.3).
     pub fn set(&self, entity: &mut Entity, name: &str, value: Value) -> Result<(), Refusal> {
         let descriptor = self.descriptor(entity.entity_type, name)?;
