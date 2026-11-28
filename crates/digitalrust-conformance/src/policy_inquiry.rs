@@ -16,7 +16,7 @@ use digitalrust_core::manifest::{Level, Manifest, Needs};
 use digitalrust_core::operation::{Field, FieldType, Input, Operation, Output, OutputType, View};
 use digitalrust_runtime::components::Reference;
 use digitalrust_runtime::dispatcher::{Controller, Dispatcher};
-use digitalrust_runtime::persistence::{StorageFailure, Store, WorkError};
+use digitalrust_runtime::persistence::{Outbox, StorageFailure, Store, WorkError};
 use std::collections::BTreeMap;
 
 pub const COMPONENT: &str = "policy-inquiry";
@@ -105,7 +105,7 @@ pub fn policy_controller() -> Controller {
 
 /// Policy Inquiry on `store`. Give it the network its holder's owner is reached by with
 /// [`Dispatcher::network`].
-pub fn dispatcher<S: Store>(store: S) -> Dispatcher<S> {
+pub fn dispatcher<S: Outbox>(store: S) -> Dispatcher<S> {
     Dispatcher::new(store)
         .controller(policy_controller())
         .action_key(INQUIRE_HOLDER)

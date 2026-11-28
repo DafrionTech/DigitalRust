@@ -12,7 +12,7 @@ use digitalrust_core::id::Id;
 use digitalrust_core::manifest::{Level, Manifest, Needs};
 use digitalrust_core::operation::{Field, FieldType, Operation, Output, OutputType, View};
 use digitalrust_runtime::dispatcher::{Controller, Dispatcher};
-use digitalrust_runtime::persistence::{Store, WorkError};
+use digitalrust_runtime::persistence::{Outbox, Store, WorkError};
 use std::collections::BTreeMap;
 
 pub const COMPONENT: &str = "customer-inquiry";
@@ -55,7 +55,7 @@ pub fn manifest() -> Manifest {
 }
 
 /// A customer's identifier is its customer number (reference §2).
-pub fn dispatcher<S: Store>(store: S) -> Dispatcher<S> {
+pub fn dispatcher<S: Outbox>(store: S) -> Dispatcher<S> {
     let inquire = Operation {
         name: "inquire_customer".into(),
         input: vec![Field::required("customerNumber", FieldType::Text)],

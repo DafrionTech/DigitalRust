@@ -79,23 +79,5 @@ pub trait Transport {
 
 /// The value or role an early, local refusal concerns, so a form shows it next to that widget (Dionysus 2.7).
 pub fn refused_field(refusal: &Refusal) -> Option<&str> {
-    match refusal {
-        Refusal::UnknownValue { value, .. }
-        | Refusal::WrongType { value, .. }
-        | Refusal::Restriction { value, .. }
-        | Refusal::ReadOnly { value }
-        | Refusal::ValueReference { value } => Some(value),
-        Refusal::UnknownRole { role, .. }
-        | Refusal::NotNavigable { role }
-        | Refusal::WrongRelatedType { role, .. }
-        | Refusal::Multiplicity { role, .. }
-        | Refusal::Composition { role }
-        | Refusal::NotCreatable { role } => Some(role),
-        Refusal::UnknownType(_)
-        | Refusal::AbstractType(_)
-        | Refusal::NoSuchEntity(_)
-        | Refusal::DefaultCycle(_)
-        | Refusal::OutOfScope { .. }
-        | Refusal::RuleCycle(_) => None,
-    }
+    refusal.field()
 }

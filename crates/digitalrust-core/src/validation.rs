@@ -123,6 +123,54 @@ impl fmt::Display for Refusal {
 
 impl std::error::Error for Refusal {}
 
+impl Refusal {
+    /// A stable code for the check that refused, for answers on the network (1.22).
+    pub fn check(&self) -> &'static str {
+        match self {
+            Self::UnknownType(_) => "unknown_type",
+            Self::AbstractType(_) => "abstract_type",
+            Self::UnknownValue { .. } => "unknown_value",
+            Self::WrongType { .. } => "wrong_type",
+            Self::Restriction { .. } => "restriction",
+            Self::ReadOnly { .. } => "read_only",
+            Self::ValueReference { .. } => "value_reference",
+            Self::UnknownRole { .. } => "unknown_role",
+            Self::NotNavigable { .. } => "not_navigable",
+            Self::WrongRelatedType { .. } => "wrong_related_type",
+            Self::Multiplicity { .. } => "multiplicity",
+            Self::Composition { .. } => "composition",
+            Self::NotCreatable { .. } => "not_creatable",
+            Self::NoSuchEntity(_) => "no_such_entity",
+            Self::DefaultCycle(_) => "default_cycle",
+            Self::OutOfScope { .. } => "out_of_scope",
+            Self::RuleCycle(_) => "rule_cycle",
+        }
+    }
+
+    /// The value or role the refusal concerns, where it has one.
+    pub fn field(&self) -> Option<&str> {
+        match self {
+            Self::UnknownValue { value, .. }
+            | Self::WrongType { value, .. }
+            | Self::Restriction { value, .. }
+            | Self::ReadOnly { value }
+            | Self::ValueReference { value } => Some(value),
+            Self::UnknownRole { role, .. }
+            | Self::NotNavigable { role }
+            | Self::WrongRelatedType { role, .. }
+            | Self::Multiplicity { role, .. }
+            | Self::Composition { role }
+            | Self::NotCreatable { role } => Some(role),
+            Self::UnknownType(_)
+            | Self::AbstractType(_)
+            | Self::NoSuchEntity(_)
+            | Self::DefaultCycle(_)
+            | Self::OutOfScope { .. }
+            | Self::RuleCycle(_) => None,
+        }
+    }
+}
+
 /// Checks one value against its declared type and restrictions.
 pub fn check_value(descriptor: &ValueDescriptor, value: &Value) -> Result<(), Refusal> {
     let name = || descriptor.name.to_owned();

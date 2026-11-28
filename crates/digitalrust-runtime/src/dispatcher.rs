@@ -1,14 +1,17 @@
 //! Logic component: runs every request in the order of spec §2 (Aphrodites 1.12–1.15, 2.4, 2.14).
 //!
-//! Order: resolve the operation, check its input, permission (everything allowed), open the unit of
-//! work, run the method and its action sequence, evaluate the rules, commit, translate the ending.
-//! Action keys may lead into other components (2.4). The access filter (step 2) and events
-//! (steps 4, 6, 7) are marked as hooks in [`Dispatcher::dispatch`] and not wired yet.
+//! Order: resolve the operation, check its input, open the unit of work, run the method and its
+//! action sequence (staging events), evaluate the rules, commit the changes with an outbox row per
+//! event, publish the events, translate the ending. Action keys may lead into other components
+//! (2.4). The access filter (step 2) is asked by [`crate::components::ComponentManager`] before
+//! a request reaches this dispatcher.
 
 use crate::components::Reference;
+use crate::events::{Bus, Event};
 use crate::network::{Call, Network, Unreachable};
-use crate::persistence::{StorageFailure, Store, WorkError};
+use crate::persistence::{Outbox, StorageFailure, WorkError};
 use digitalrust_core::action_key::ActionKey;
+use digitalrust_core::concept::Fields;
 use digitalrust_core::entity::{Kind, Model, Side, ValueType};
 use digitalrust_core::graph::{Graph, Related};
 use digitalrust_core::operation::{
@@ -241,6 +244,8 @@ enum NoAnswer {
 /// What a method sees while it runs: the request's staged graph, and the actions it may raise.
 pub struct Work<'a> {
     pub graph: &'a mut Graph,
+    staged: &'a mut Vec<Event>,
+    source: &'a str,
     controller: &'static str,
     routes: &'a Routes,
     calls: &'a mut Calls,
@@ -255,6 +260,8 @@ impl<'a> Work<'a> {
             Route::Local(controller, method) => method(
                 &mut Work {
                     graph: &mut *self.graph,
+                    staged: &mut *self.staged,
+                    source: self.source,
                     controller,
                     routes: self.routes,
                     calls: &mut *self.calls,
@@ -263,6 +270,12 @@ impl<'a> Work<'a> {
             ),
             Route::Peer(call) => self.answer(call).map_err(|_| StorageFailure::Failed.into()),
         }
+    }
+
+    /// Stages an event. It is stored with the request's changes and published to subscribers only
+    /// if they commit; otherwise it is discarded with them (2.6, 2.7).
+    pub fn publish(&mut self, ty: &str, data: Fields) {
+        self.staged.push(Event::new(self.source, ty, data));
     }
 
     /// Reads the entity `reference` leads to, through the public operation an action key gives
@@ -343,9 +356,11 @@ pub struct Dispatcher<S> {
     routes: Routes,
     rules: RulesHook,
     network: Option<Weak<dyn Network>>,
+    source: String,
+    bus: Option<Arc<Bus>>,
 }
 
-impl<S: Store> Dispatcher<S> {
+impl<S: Outbox> Dispatcher<S> {
     pub fn new(store: S) -> Self {
         Self {
             store,
@@ -355,7 +370,17 @@ impl<S: Store> Dispatcher<S> {
             },
             rules: Box::new(|_, _| Ok(())),
             network: None,
+            source: String::new(),
+            bus: None,
         }
+    }
+
+    /// Names this component as the source of its events and publishes them on `bus` after each
+    /// commit. Without a bus, committed events wait in the outbox for the relay only.
+    pub fn events(mut self, source: impl Into<String>, bus: Arc<Bus>) -> Self {
+        self.source = source.into();
+        self.bus = Some(bus);
+        self
     }
 
     /// Where action keys into other components lead, usually the [`crate::components::ComponentManager`]
@@ -418,28 +443,21 @@ impl<S: Store> Dispatcher<S> {
             return Ending::Refused(refused);
         }
 
-        // ── §2 step 2: ACCESS FILTER HOOK (2.13) ──────────────────────────────────────────────
-        // Not wired yet: every operation is allowed. Ask the access filter here, with the caller
-        // and `op.name`; a "no" returns `Ending::Refused(Refused::NotAllowed)` before any method runs.
-        // ──────────────────────────────────────────────────────────────────────────────────────
-
         let method = &controller.methods[&op.name];
-        let (routes, rules) = (&self.routes, &self.rules);
+        let (routes, rules, source) = (&self.routes, &self.rules, self.source.as_str());
         let mut calls = Calls::default();
         let ended = loop {
             (calls.asked, calls.unavailable) = (0, None);
             let ended = self
                 .store
-                .transaction(|graph| {
+                .transaction_with_events(|graph, staged| {
                     // shortcut: the rules compare against a full copy of the graph; keep a change log instead when graphs grow.
                     let before = graph.clone();
-                    // ── §2 step 4: EVENT STAGING HOOK (2.6, 2.7) ──────────────────────────────
-                    // Not wired yet. Give `Work` the request's staged events here, so a method can
-                    // stage them beside its changes.
-                    // ──────────────────────────────────────────────────────────────────────────
                     let output = method(
                         &mut Work {
                             graph: &mut *graph,
+                            staged,
+                            source,
                             controller: controller.name,
                             routes,
                             calls: &mut calls,
@@ -452,10 +470,6 @@ impl<S: Store> Dispatcher<S> {
                     }
                     let output = output?;
                     rules(&before, graph)?;
-                    // ── §2 step 6: OUTBOX HOOK (1.9) ──────────────────────────────────────────
-                    // Not wired yet. Write an outbox row for each staged event into this same
-                    // transaction; a failure from here on discards the events with the changes.
-                    // ──────────────────────────────────────────────────────────────────────────
                     Ok(output)
                 })
                 .await;
@@ -472,15 +486,16 @@ impl<S: Store> Dispatcher<S> {
             calls.answered.push((call, answer));
         };
 
-        // ── §2 step 7: EVENT PUBLICATION HOOK (2.7, 2.8) ──────────────────────────────────────
-        // Not wired yet. When `ended` is `Ok`, the commit succeeded: publish the staged events to
-        // subscribers by type here, isolating a failing subscriber. On `Err` they are discarded.
-        // ──────────────────────────────────────────────────────────────────────────────────────
-
         match ended {
-            Ok(output) => Ending::Result(output),
+            Ok((output, events)) => {
+                // Only committed events are published; a failing subscriber is isolated by the bus (2.7, 2.8).
+                if let Some(bus) = &self.bus {
+                    events.iter().for_each(|e| bus.publish(e));
+                }
+                Ending::Result(output)
+            }
             Err(WorkError::Refused(refusal)) => {
-                Ending::Refused(Refused::InvalidInput(refusal.to_string()))
+                Ending::Refused(Refused::InvalidInput(refusal.into()))
             }
             Err(WorkError::Storage(_)) if calls.unavailable.is_some() => {
                 Ending::Unavailable(calls.unavailable.unwrap_or_default())

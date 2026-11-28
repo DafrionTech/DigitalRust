@@ -3,8 +3,8 @@
 
 use digitalrust_core::concept::{Fields, Value};
 use digitalrust_core::entity::ValueType;
+use digitalrust_core::event::{Event, EventType};
 use digitalrust_core::id::Id;
-use digitalrust_runtime::events::{Event, EventType};
 use serde_json::{Map, Value as Json, json};
 
 pub const CLOUDEVENTS_MEDIA_TYPE: &str = "application/cloudevents+json";

@@ -30,11 +30,11 @@ use axum::routing::{get, post};
 use axum::{BoxError, Router};
 use digitalrust_codecs::{Codec, CodecRegistry};
 use digitalrust_core::operation::Input;
-use digitalrust_core::operation::{Ending, FieldType, Operation, OutputType, Refused};
+use digitalrust_core::operation::{Ending, FieldType, Invalid, Operation, OutputType, Refused};
 use digitalrust_runtime::components::{ComponentManager, State as ComponentState};
 use digitalrust_runtime::dispatcher::Dispatcher;
 use digitalrust_runtime::iam::Caller;
-use digitalrust_runtime::persistence::Store;
+use digitalrust_runtime::persistence::Outbox;
 use serde_json::{Map, Value as Json, json};
 use std::future::Future;
 use std::sync::Arc;
@@ -62,7 +62,7 @@ pub fn router<S, H>(
     max_in_flight: usize,
 ) -> Router<H>
 where
-    S: Store + Send + Sync + 'static,
+    S: Outbox + Send + Sync + 'static,
     H: Clone + Send + Sync + 'static,
 {
     let description = Arc::new(description(dispatcher.operations()).to_string());
@@ -88,7 +88,7 @@ where
         .with_state(Channel { dispatcher, codecs })
 }
 
-async fn call<S: Store + Send + Sync + 'static>(
+async fn call<S: Outbox + Send + Sync + 'static>(
     State(channel): State<Channel<S>>,
     Path(name): Path<String>,
     headers: HeaderMap,
@@ -161,6 +161,7 @@ async fn list(State(c): State<Components>) -> Response {
                 "version": l.manifest.version,
                 "state": match l.state { ComponentState::Serving => "serving" },
                 "operations": l.manifest.operations,
+                "unrestricted": l.unrestricted,
             })
         })
         .collect();
@@ -180,13 +181,14 @@ async fn call_component(
     let known = c.manager.offers(&component, &name);
     let label = format!("{component}/{name}");
     let manager = c.manager.clone();
+    let who = caller(&headers);
     serve(
         &c.codecs,
         known,
         &label,
         &headers,
         &body,
-        |input| async move { manager.call(&component, &name, input).await },
+        |input| async move { manager.call_as(&who, &component, &name, input).await },
     )
     .await
 }
@@ -212,8 +214,11 @@ async fn serve<F: Future<Output = Ending>>(
         .and_then(|v| v.to_str().ok())
         .unwrap_or("");
     let Some(codec) = codecs.find(content_type) else {
-        let ending = refuse(Refused::InvalidInput(format!(
-            "no codec for media type `{content_type}`"
+        let message = format!("no codec for media type `{content_type}`");
+        let ending = refuse(Refused::InvalidInput(Invalid::new(
+            "media_type",
+            None,
+            message,
         )));
         let mut response = answer(codecs.fallback(), &ending);
         *response.status_mut() = StatusCode::UNSUPPORTED_MEDIA_TYPE;
@@ -221,7 +226,7 @@ async fn serve<F: Future<Output = Ending>>(
     };
     let ending = match codec.decode(body) {
         Ok(input) => run(input).await,
-        Err(message) => refuse(Refused::InvalidInput(message)),
+        Err(invalid) => refuse(Refused::InvalidInput(invalid)),
     };
     answer(Some(codec), &ending)
 }

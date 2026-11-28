@@ -5,8 +5,9 @@
 //! component, only the operations its manifest lists are reachable (2.1).
 
 use crate::dispatcher::Dispatcher;
+use crate::iam::{AccessFilter, Caller};
 use crate::network::{Answer, Call, Network, Unreachable};
-use crate::persistence::Store;
+use crate::persistence::Outbox;
 use digitalrust_core::concept::Value;
 use digitalrust_core::graph::Graph;
 use digitalrust_core::id::Id;
@@ -32,7 +33,7 @@ pub trait Component: Send + Sync {
     ) -> Pin<Box<dyn Future<Output = Ending> + Send + 'a>>;
 }
 
-impl<S: Store + Send + Sync + 'static> Component for Dispatcher<S> {
+impl<S: Outbox + Send + Sync + 'static> Component for Dispatcher<S> {
     fn operations(&self) -> Vec<Operation> {
         Dispatcher::operations(self).cloned().collect()
     }
@@ -66,6 +67,8 @@ pub enum State {
 pub struct Listing {
     pub manifest: Manifest,
     pub state: State,
+    /// No permission of this component is configured, so every public operation is allowed (2.13).
+    pub unrestricted: bool,
 }
 
 #[derive(Clone)]
@@ -85,6 +88,7 @@ enum Reach {
 pub struct ComponentManager {
     installed: RwLock<BTreeMap<String, Installed>>,
     networks: RwLock<BTreeMap<String, Arc<dyn Network>>>,
+    access: RwLock<AccessFilter>,
 }
 
 impl ComponentManager {
@@ -115,13 +119,20 @@ impl ComponentManager {
     }
 
     pub fn list(&self) -> Vec<Listing> {
+        let access = read(&self.access);
         read(&self.installed)
             .values()
             .map(|i| Listing {
                 manifest: i.manifest.clone(),
                 state: State::Serving,
+                unrestricted: access.unrestricted(&i.manifest.id),
             })
             .collect()
+    }
+
+    /// Replaces who may perform which public operation (2.13). Until set, every component is unrestricted.
+    pub fn set_access(&self, filter: AccessFilter) {
+        *write(&self.access) = filter;
     }
 
     /// Calls with this `decorator` go over `network` (2.5).
@@ -129,14 +140,33 @@ impl ComponentManager {
         write(&self.networks).insert(decorator.to_owned(), network);
     }
 
-    /// A request from outside. A component that is not installed has no operations.
+    /// A request from outside, by an anonymous caller.
     pub async fn call(&self, component: &str, operation: &str, input: Input) -> Ending {
-        match self.reach(component, operation) {
-            Ok(target) => target.serve(operation, input).await,
-            Err(_) => Ending::Refused(Refused::UnknownOperation(format!(
-                "{component}/{operation}"
-            ))),
+        self.call_as(&Caller::Anonymous, component, operation, input)
+            .await
+    }
+
+    /// A request from outside. A component that is not installed has no operations. The access
+    /// filter is asked before any method runs; a "no" ends the request as not allowed (2.13).
+    pub async fn call_as(
+        &self,
+        caller: &Caller,
+        component: &str,
+        operation: &str,
+        input: Input,
+    ) -> Ending {
+        let target = match self.reach(component, operation) {
+            Ok(target) => target,
+            Err(_) => {
+                return Ending::Refused(Refused::UnknownOperation(format!(
+                    "{component}/{operation}"
+                )));
+            }
+        };
+        if let Err(refused) = read(&self.access).check(caller, component, operation) {
+            return Ending::Refused(refused);
         }
+        target.serve(operation, input).await
     }
 
     /// Whether `operation` is a public operation of an installed `component`.
@@ -169,7 +199,18 @@ impl Network for ComponentManager {
                 return network.call(arrived).await;
             }
             match self.reach(&call.component, &call.operation) {
-                Ok(target) => Ok(target.serve(&call.operation, call.input).await),
+                Ok(target) => {
+                    // shortcut: a call does not name the component that makes it, so flows run as an anonymous caller; add the source component to `Call` when a deployment restricts flows between components.
+                    let allowed = read(&self.access).check(
+                        &Caller::Anonymous,
+                        &call.component,
+                        &call.operation,
+                    );
+                    match allowed {
+                        Ok(()) => Ok(target.serve(&call.operation, call.input).await),
+                        Err(refused) => Ok(Ending::Refused(refused)),
+                    }
+                }
                 Err(Reach::Absent) => Err(Unreachable),
                 Err(Reach::NotPublic) => Ok(Ending::Refused(Refused::UnknownOperation(
                     call.operation.clone(),

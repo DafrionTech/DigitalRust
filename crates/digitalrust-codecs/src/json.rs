@@ -8,7 +8,7 @@
 //! - `{"ending":"refused","reason":"invalid_input"|"not_allowed"|"unknown_operation","message":".."}`;
 //!   an invalid input adds `"check"`, a stable code for the check that refused it (the
 //!   [`Refusal`](digitalrust_core::validation::Refusal) case in snake case, or `required`,
-//!   `unknown_input`, `not_an_object`, `media_type`, else `other`), and `"field"`, the value or
+//!   `unknown_input`, `not_an_object`, `media_type`), and `"field"`, the value or
 //!   role it names, when it names one.
 //! - `{"ending":"failure"}`: nothing else, so no stored data or technical detail leaves (1.14).
 //! - `{"ending":"failure","outcome":"contention"|"<role>_unavailable"}`: a failure worth trying again.
@@ -17,7 +17,7 @@
 
 use crate::registry::Codec;
 use digitalrust_core::concept::Value;
-use digitalrust_core::operation::{Ending, Input, Output, Refused};
+use digitalrust_core::operation::{Ending, Input, Invalid, Output, Refused};
 use serde_json::{Map, Value as Json, json};
 
 pub struct JsonCodec;
@@ -27,9 +27,10 @@ impl Codec for JsonCodec {
         "application/json"
     }
 
-    fn decode(&self, body: &[u8]) -> Result<Input, String> {
+    fn decode(&self, body: &[u8]) -> Result<Input, Invalid> {
         let Ok(Json::Object(fields)) = serde_json::from_slice(body) else {
-            return Err("the body must be one JSON object".into());
+            let message = "the body must be one JSON object";
+            return Err(Invalid::new("not_an_object", None, message));
         };
         fields
             .into_iter()
@@ -38,7 +39,10 @@ impl Codec for JsonCodec {
                     Json::String(t) => Value::Text(t),
                     Json::Number(n) if n.is_i64() => Value::Int(n.as_i64().unwrap_or_default()),
                     Json::Bool(b) => Value::Bool(b),
-                    _ => return Err(format!("`{name}` must be text or a whole number")),
+                    _ => {
+                        let message = format!("`{name}` must be text or a whole number");
+                        return Err(Invalid::new("wrong_type", Some(&name), message));
+                    }
                 };
                 Ok((name, value))
             })
@@ -68,17 +72,16 @@ impl Codec for JsonCodec {
             }
             Ending::Refused(refused) => {
                 let (reason, message) = match refused {
-                    Refused::InvalidInput(m) => ("invalid_input", m.clone()),
+                    Refused::InvalidInput(invalid) => ("invalid_input", invalid.message.clone()),
                     Refused::NotAllowed => ("not_allowed", "not allowed".into()),
                     Refused::UnknownOperation(op) => {
                         ("unknown_operation", format!("no operation `{op}`"))
                     }
                 };
                 let mut answer = json!({"ending": "refused", "reason": reason, "message": message});
-                if let Refused::InvalidInput(m) = refused {
-                    let (check, field) = check(m);
-                    answer["check"] = json!(check);
-                    if let Some(field) = field {
+                if let Refused::InvalidInput(invalid) = refused {
+                    answer["check"] = json!(invalid.check);
+                    if let Some(field) = &invalid.field {
                         answer["field"] = json!(field);
                     }
                 }
@@ -89,55 +92,6 @@ impl Codec for JsonCodec {
         };
         answer.to_string().into_bytes()
     }
-}
-
-/// Message shapes: the text before the first name, how the text after it starts, the check, and
-/// which backticked part is the field.
-// shortcut: recovers the check from the message because `Refused::InvalidInput` keeps only text;
-// carry the `Refusal` in it once the dispatcher can (Step 2), and drop this table.
-const CHECKS: &[(&str, &str, &str, Option<usize>)] = &[
-    ("", " has no value ", "unknown_value", Some(3)),
-    ("", " must be ", "wrong_type", Some(1)),
-    ("", " breaks ", "restriction", Some(1)),
-    ("", " is read-only", "read_only", Some(1)),
-    ("", " is a value reference", "value_reference", Some(1)),
-    ("", " has no role ", "unknown_role", Some(3)),
-    ("role ", " cannot be followed", "not_navigable", Some(1)),
-    ("role ", " needs ", "wrong_related_type", Some(1)),
-    ("", " needs ", "multiplicity", Some(3)),
-    ("", " is an owned child", "composition", Some(1)),
-    (
-        "entities cannot be created through ",
-        "",
-        "not_creatable",
-        Some(1),
-    ),
-    ("unknown entity type ", "", "unknown_type", None),
-    ("", " is abstract", "abstract_type", None),
-    ("no entity ", "", "no_such_entity", None),
-    ("the defaults of ", " do not end", "default_cycle", None),
-    ("rule ", " does not declare ", "out_of_scope", None),
-    ("rule ", " keeps triggering", "rule_cycle", None),
-    ("", " has no input ", "unknown_input", Some(3)),
-    ("", " is required", "required", Some(1)),
-    ("no codec for media type ", "", "media_type", None),
-    (
-        "the body must be one JSON object",
-        "",
-        "not_an_object",
-        None,
-    ),
-];
-
-fn check(message: &str) -> (&'static str, Option<&str>) {
-    let parts: Vec<&str> = message.split('`').collect();
-    let after = parts.get(2).copied().unwrap_or("");
-    CHECKS
-        .iter()
-        .find(|(before, starts, ..)| parts[0] == *before && after.starts_with(starts))
-        .map_or(("other", None), |&(_, _, check, field)| {
-            (check, field.and_then(|i| parts.get(i).copied()))
-        })
 }
 
 fn value(v: &Value) -> Json {
@@ -169,7 +123,7 @@ mod tests {
         }
     }
 
-    /// Guards the message table: every `Refusal` message gives its check and field.
+    /// Every `Refusal` answers with its own check and field.
     #[test]
     fn an_invalid_input_names_its_check_and_field() {
         use digitalrust_core::entity::{Restriction, ValueType};
@@ -263,24 +217,19 @@ mod tests {
             (R::RuleCycle(s("x")), "rule_cycle", None),
         ];
         for (refusal, check, field) in cases {
-            let ending = Ending::Refused(Refused::InvalidInput(refusal.to_string()));
+            let ending = Ending::Refused(Refused::InvalidInput(refusal.clone().into()));
             let body: Json = serde_json::from_slice(&JsonCodec.encode(&ending)).unwrap();
             assert_eq!(body["message"], refusal.to_string());
             assert_eq!(body["check"], check, "{refusal:?}");
             assert_eq!(body["field"].as_str(), field, "{refusal:?}");
         }
         let decode = JsonCodec.decode(br#"{"year":1.5}"#).unwrap_err();
-        assert_eq!(super::check(&decode), ("wrong_type", Some("year")));
-        let unknown_input = "`create_date` has no input `month`";
         assert_eq!(
-            super::check(unknown_input),
-            ("unknown_input", Some("month"))
+            (decode.check, decode.field.as_deref()),
+            ("wrong_type", Some("year"))
         );
-        assert_eq!(
-            super::check("`year` is required"),
-            ("required", Some("year"))
-        );
-        assert_eq!(super::check("odd"), ("other", None));
+        let decode = JsonCodec.decode(b"[]").unwrap_err();
+        assert_eq!((decode.check, decode.field), ("not_an_object", None));
         let not_allowed = JsonCodec.encode(&Ending::Refused(Refused::NotAllowed));
         assert_eq!(
             not_allowed,

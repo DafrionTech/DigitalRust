@@ -309,3 +309,44 @@ async fn a_manifest_without_a_version_is_refused_and_has_no_routes() {
     assert_eq!(status, StatusCode::NOT_FOUND);
     assert_eq!(body["reason"], "unknown_operation");
 }
+
+/// Reviewer check 6 over HTTP: open and listed as unrestricted until a permission is granted;
+/// then only its holder is allowed, and another caller is refused as not allowed (403).
+#[tokio::test]
+async fn access_is_open_until_a_permission_is_granted() {
+    use digitalrust_runtime::iam::{AccessFilter, Caller};
+
+    let manager = Arc::new(ComponentManager::default());
+    manager
+        .install(customer_inquiry::manifest(), customers().await)
+        .unwrap();
+    let router = router(&manager);
+    let as_caller = |who: &str| {
+        let mut request = post(
+            "customer-inquiry",
+            "inquire_customer",
+            json!({"customerNumber": "0000000042"}),
+        );
+        let value = header::HeaderValue::from_str(who).unwrap();
+        request
+            .headers_mut()
+            .insert(digitalrust_axum::CALLER_HEADER, value);
+        request
+    };
+    let unrestricted = |body: &Value| body[0]["unrestricted"].clone();
+    let list = || Request::get("/components").body(Body::empty()).unwrap();
+
+    assert_eq!(send(&router, as_caller("bob")).await.0, StatusCode::OK);
+    assert_eq!(unrestricted(&send(&router, list()).await.1), json!(true));
+
+    manager.set_access(AccessFilter::new().grant(
+        Caller::named("alice"),
+        "customer-inquiry",
+        "inquire_customer",
+    ));
+    assert_eq!(unrestricted(&send(&router, list()).await.1), json!(false));
+    assert_eq!(send(&router, as_caller("alice")).await.0, StatusCode::OK);
+    let (status, body) = send(&router, as_caller("bob")).await;
+    assert_eq!(status, StatusCode::FORBIDDEN);
+    assert_eq!(body["reason"], "not_allowed");
+}

@@ -12,5 +12,4 @@ workspace = true
 
 [dependencies]
 digitalrust-core.workspace = true
-digitalrust-runtime.workspace = true
 serde_json = "1"
