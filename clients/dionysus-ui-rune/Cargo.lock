@@ -898,10 +898,19 @@ dependencies = [
  "digitalrust-core",
  "digitalrust-runtime",
  "dionysus-theme",
+ "dionysus-visualization",
  "png 0.18.1",
  "rune",
  "rune-kit",
  "tokio",
+]
+
+[[package]]
+name = "dionysus-visualization"
+version = "0.0.0"
+dependencies = [
+ "digitalrust-conformance",
+ "digitalrust-core",
 ]
 
 [[package]]

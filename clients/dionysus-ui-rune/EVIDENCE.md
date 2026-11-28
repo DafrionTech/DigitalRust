@@ -1,4 +1,4 @@
-# DUK Phases 1 "Show", 2 "Work", 3 "Navigate", 4 "Stay current" and 5 "Visual certification" on Rune: evidence
+# DUK Phases 1 "Show", 2 "Work", 3 "Navigate", 4 "Stay current", 5 "Visual certification" and 6 "Advanced visualization" on Rune: evidence
 
 Date: 2026-11-28. Host: Linux x86_64, rustc 1.99.1, Intel Arc (Meteor Lake). Rune and rune-kit at
 `c8424ac797a2a7097a3530607c9ecadef37deec6` with the same eight patched forks as the Phase 0 spike.
@@ -8,7 +8,7 @@ Show and the screenshots use the step 1 data of the Filmology client reference (
 through the server's own create operations; the Work scenario starts from an empty store.
 This is evidence, not a conformance claim.
 
-Reproduce: `cargo test` (32 tests: 25 in the client, 6 in `dionysus-theme`, 1 screenshot regression; `evidence/tests.txt`; the runtime's own in `crates/digitalrust-client-runtime/tests/filmology.rs`) and `bash evidence.sh` (all screenshots and
+Reproduce: `cargo test` (50 tests: 30 in the client, 6 in `dionysus-theme`, 13 in `dionysus-visualization`, 1 screenshot regression; `evidence/tests.txt`; the runtime's own in `crates/digitalrust-client-runtime/tests/filmology.rs`) and `bash evidence.sh` (all screenshots and
 trees, headless). AT-SPI: `dbus-run-session -- bash ../dionysus-rune-spike/a11y_probe.sh <wrapper>`, where
 the wrapper runs `target/debug/dionysus-ui-rune --scene movie` (or `--scene refused-field`).
 Modes: `cargo run` (in process, every operation allowed), `cargo run -- --http` (the app serves the
@@ -256,6 +256,99 @@ Not checked in Phase 5: design review of the gallery and the screenshots (a pers
 R3AKT 2 pt field border (fails, above); fonts per theme; capture on lavapipe or a second GPU; the
 system reduced-motion preference read live on a desktop (only the flag and the `Cx` override are
 exercised); high-contrast system themes (`Kit::forced`); performance under energy saving (DUK-12).
+
+## Advanced visualization (DUK Phase 6): the model diagram
+
+Date: 2026-11-28, same host and Rune revision as above. One diagram editor, read-only, proven on
+Filmology's own model descriptors (`digitalrust_conformance::filmology::MODEL`: 9 entity types, 5
+relationships). No BPMN, maps or charts.
+
+What was built:
+
+- **`dionysus-visualization`** (`crates/dionysus-visualization`, depends only on `digitalrust-core`;
+  no renderer): `Graph::from_model` (entity types as nodes; 6 inheritance and 5 relationship edges
+  with kind, roles and UML multiplicity), ports (where an edge leaves its node), a deterministic
+  layered layout (supertypes above subtypes, composition parents above parts, aggregations and
+  associations unranked; barycentre ordering; parallel edges spread apart), edge-label placement
+  that avoids nodes and earlier labels, hit-testing (nodes over edges, edges within a screen-constant
+  tolerance), selection, a `Viewport` (zoom about a point between 25 % and 300 %, pan that always
+  keeps 48 points of the diagram in view, fit, reveal), edge heads, and the inspector's property
+  view model. 13 unit tests.
+- **The diagram view** (`src/diagram.rs`): drawn with Rune's `Shape` (lines and heads) under
+  absolutely placed elements (nodes, edge labels, role and multiplicity labels), in the look's
+  tokens. Composition: filled diamond at the parent; aggregation: hollow diamond; inheritance:
+  hollow triangle at the supertype; association: a thinner plain line. Every edge's label also says
+  its kind. Its location is `ModelDiagram` / `ViewKind::Diagram`, reached by the shell's *Model*
+  button; Back works as for every view.
+- **One controller** (`app::DiagramController`, `DIAGRAM`): the view's commands are gestures on it,
+  routed by action key. Its keys are `show` (the diagram) and one `list_<type>` per entity type with
+  views, leading to that type's List Report: the inspector's *Open the movies list* (and dates,
+  directors, actors). No key leads to a server operation, so the diagram cannot change the model.
+  Zoom, pan, selection and list-or-drawing are the view's own state in `Ui::diagram`, not the
+  controller's, and send nothing.
+- **Client-core change**: `ViewKind::Diagram` (`crates/digitalrust-client-core/src/view.rs`), so the
+  runtime's navigation and Back cover a handwritten view. Nothing in the main workspace matches on
+  `ViewKind` exhaustively.
+- **Header**: the shell gained the *Model* button, so every Phase 1–5 screenshot and reference
+  screenshot was regenerated (`bash evidence.sh`, `DUK_BLESS=1`).
+
+| Check | Result | Evidence |
+|---|---|---|
+| Nodes are entity types, built from the server's `Model` | **Shown** | Test `the_diagram_shows_filmologys_model_as_named_focusable_elements`: one focusable node per type in `MODEL.types`, named "Movie, concrete" (and "selected" when it is); `filmology_becomes_nine_nodes_six_inheritance_and_five_relationship_edges`. |
+| Inheritance shown | **Shown** | Six "X extends Y" edges with hollow triangles at the supertype; abstract types say "abstract" (`visual/dafrion-dark-diagram.png`). |
+| Edges labelled with kind, roles and multiplicity; composition, aggregation, association drawn distinctly | **Shown** | R4 is named "R4 aggregation: Director director 1, Movie movies 0..*"; labels "director 1" and "movies 0..*" beside the ends. Distinct heads and widths as above, plus the word on every label, so the kind is never by shape alone either. Test `every_edge_is_labelled_and_names_cover_no_node_or_other_name`. |
+| Zoom and pan, mouse | **Shown** | Test `the_mouse_selects_pans_and_zooms`: a drag on the background pans by its travel; the wheel zooms about the pointer and stops at 300 %. Pan and zoom limits: `panning_never_loses_the_diagram`, `zoom_keeps_the_anchor_and_stays_within_limits`. `visual/dafrion-dark-diagram-zoomed.png` (131 %). |
+| Zoom and pan, keyboard | **Shown** | Arrow keys pan by 40 pt, + and − zoom by 1.25, 0 fits; also *Zoom in*, *Zoom out*, *Fit* buttons. Test `keyboard_drives_the_diagram_and_its_command`. |
+| Select nodes and edges, mouse | **Shown** | Same mouse test: a press on Movie selects it, on R1's line selects R1, on empty space clears. `selection_follows_presses_at_any_zoom`. |
+| Select nodes and edges, keyboard; focus visible, not by colour alone | **Shown** | Tab reaches every node (reading order) and edge label; Return or Space selects; Escape clears. Focus is the theme's 2 pt ring outside the element (`evidence/keyboard-diagram-end.png`, on R4). Selection is a 3 pt border (nodes) or 3.5 pt line and 2.5 pt label border with bold words (edges), plus "selected" in the node's text and in every selected element's accessible name. |
+| Property inspector | **Shown** | Node: entity type, kind, extends chain, own values with type and restrictions, inherited values, value references, roles. Edge: relationship, kind, both ends with role and multiplicity, and *Select* buttons for its ends. `visual/dafrion-dark-diagram-node.png`, `visual/enterprise-light-diagram-edge.png`, `evidence/diagram-edge.png`. `the_property_view_model_shows_own_and_inherited_values`. |
+| Model-driven command through the view's one controller (DUK-04) | **Shown** | *Open the movies list* raises `Choose { action: "list_movie" }` on `ModelDiagram`; the key leads to MovieClient's List Report, which loads Film One; Back returns to the diagram (keyboard test). Test `the_diagram_has_one_controller_and_changes_nothing`: every `ModelDiagram` key is a client view; `diagram.rs` reaches the app only through `s.app.gesture(DIAGRAM, …)` and never the client, server or transport; selecting sends nothing; `dionysus-visualization`'s manifest names no renderer. |
+| Read-only | **Shown** | No key from the diagram reaches a server operation (same test); no edit affordance exists. |
+| Renderer-native drawing within the themes | **Shown** | Colours are the kit tokens mapped from `dionysus-theme` (`render::kit`); dark and light references above. |
+| Accessible structure: named, focusable nodes and edges | **Shown** | AccessKit tree (`evidence/tree-diagram-edge.json`) and over AT-SPI (`evidence/atspi-tree-diagram.txt`, the Phase 0 probe on Xvfb): a panel "Filmology model diagram: 9 entity types, 11 edges" holding 9 node buttons and 11 edge buttons, each named in words. Found on the way: `El::role_description` made every such element answer AT-SPI with "Unknown method GetRoleName", so the diagram does not use it. |
+| List alternative | **Shown** | *Show as list*: every type and edge as a named button, same selection and inspector (`evidence/diagram-list.png`, `tree-diagram-list.json`, test `the_list_alternative_names_every_node_and_edge`). |
+| Keyboard script (DUK-13) | **Shown** | `evidence/keyboard-diagram.json`: from the movie list, 5 Tab to *Model*, Return; 10 Tab to Movie, Return; + +; Up; 14 Tab to R4, Space. End state `keyboard-diagram-end.png`, `tree-keyboard-diagram-end.json`. |
+| Screenshot regression (DUK-13) | **Shown** | Four entries added to `tests/visual.rs` (25 in all): `dafrion-dark-diagram`, `-diagram-zoomed`, `-diagram-node`, `enterprise-light-diagram-edge`; byte-identical run to run here. |
+| DUK-12 60 FPS, frame-time distribution, startup, RSS, binary size | **Shown headless, with caveats; windowed not measured** | Table below. |
+| Real screen reader on the diagram | **Not checked** | Needs a person with Orca or NVDA. |
+| Reuse of existing Dafrion or R3AKT diagram algorithms (§8) | **Not checked** | Their interfaces were not reviewed; the algorithms here are new and small. |
+
+DUK-12, the diagram. Workload: `--scene diagram`, then 7.5 s of scripted input at 60 Hz on the
+drawing, so nearly every frame changes: 2 s of notched-wheel zoom in and out about the pointer,
+2 s of trackpad pans, then a press and arrow-key pans with + and − zooms (generated script, 273
+events). Named resolution: 1000 × 760 pt at device scale 2 (2000 × 1520 px), Intel Arc (Meteor
+Lake) over Vulkan, Linux x86_64. Release build with `--features rune/tooling` (Rune's headless
+tooling in a release binary; no other change), headless on the GPU, virtual 60 fps clock, three runs:
+
+| Measure | Run 1 | Run 2 | Run 3 |
+|---|---|---|---|
+| Frames | 452 | 452 | 452 |
+| UI-thread CPU per frame, p50 | 0.31 ms | 0.40 ms | 0.34 ms |
+| p95 | 3.26 ms | 3.42 ms | 2.91 ms |
+| p99 | 5.19 ms | 6.25 ms | 4.10 ms |
+| max (the first frame) | 18.3 ms | 18.6 ms | 17.8 ms |
+| Frames over 16.67 ms after the first | 0 of 451 | 0 of 451 | 0 of 451 |
+| Peak RSS | 185 MiB | 184 MiB | 184 MiB |
+
+Startup, three bare starts on the diagram (process start to the PNG written, one frame): wall
+0.29 to 0.30 s; Rune reports GPU init 125 to 139 ms and first frame 17.7 to 18.7 ms; peak RSS
+165 MiB. Binary: release `dionysus-ui-rune` 39.2 MB (37.4 MiB) without `rune/tooling`, the way it
+ships (stripping removes nothing further). Release build of the client from cold: 2 min 32 s, peak
+RSS 2.9 GiB. For comparison, the debug build on the same workload: p50 4.3 ms, p95 40.2 ms, p99
+46.3 ms, 35 of 451 frames over budget (zoom frames re-shape every label at the new size).
+
+Caveats: these are CPU times per frame on the UI thread (view, layout, text, paint, submit), not
+present-to-present intervals, and GPU time is not included; Phase 0's windowed interval figure is
+the other measure. The windowed measure was attempted (`--window-script` on Wayland and on X11 here)
+and failed: in this session the window never drew a frame and printed nothing (Vulkan
+initialised; cause not found), so frame intervals on a real display, Raspberry
+Pi and Android are **not measured**. The same headless run under energy saving was not made.
+
+Not checked in Phase 6: windowed frame intervals and the display's vsync; a real screen reader on
+the diagram; Dafrion or R3AKT algorithm reuse; layouts of models larger than Filmology (no dummy
+nodes for long edges, `shortcut:` in `layout`); a resizable diagram (fixed 600 × 480 pt viewport,
+`shortcut:` in `diagram.rs`); narrow windows (the inspector wraps under the drawing, not
+screenshotted); touch pinch (only `on_wheel` is handled); a design review of the diagram.
 
 ## Permissions: what this client does
 

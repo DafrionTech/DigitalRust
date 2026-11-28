@@ -9,6 +9,9 @@ pub enum ViewKind {
     List,
     Detail,
     Edit,
+    /// The model diagram (DUK §8): a handwritten view of the model itself, with no descriptor
+    /// generated from an entity type. Its controller still routes by action key.
+    Diagram,
 }
 
 /// DUK semantic component chosen for one widget.

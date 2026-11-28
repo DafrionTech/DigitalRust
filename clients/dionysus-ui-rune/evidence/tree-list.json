@@ -109,6 +109,21 @@
                     ],
                     "name": "Actors",
                     "role": "button"
+                  },
+                  {
+                    "actions": [
+                      "click",
+                      "focus"
+                    ],
+                    "bounds": [
+                      459.7,
+                      10.0,
+                      62.7,
+                      24.0
+                    ],
+                    "description": "The model diagram: entity types and relationships",
+                    "name": "Model",
+                    "role": "button"
                   }
                 ],
                 "key": "nav",
@@ -468,7 +483,7 @@
                                         "role": "grid-cell"
                                       }
                                     ],
-                                    "key": "18ec55816df24da0-5",
+                                    "key": "18ec57d741771ac2-5",
                                     "name": "Film One Director One 1927 none",
                                     "position": 1,
                                     "role": "row"
@@ -602,7 +617,7 @@
                                         "role": "grid-cell"
                                       }
                                     ],
-                                    "key": "18ec55816df24da0-7",
+                                    "key": "18ec57d741771ac2-7",
                                     "name": "Film Two Director One 1984 1927",
                                     "position": 2,
                                     "role": "row"
@@ -1111,6 +1126,64 @@
       "role": "text",
       "scale": 1.0,
       "text": "Actors",
+      "textStyle": {
+        "family": "Inter",
+        "italic": false,
+        "lineHeight": 20.0,
+        "size": 13.0,
+        "tracking": 0.0,
+        "weight": 500.0
+      }
+    },
+    {
+      "backdropBlur": 0.0,
+      "blur": 0.0,
+      "description": "The model diagram: entity types and relationships",
+      "fill": "#00000000",
+      "focusVisible": false,
+      "focusable": true,
+      "focused": false,
+      "help": "The model diagram: entity types and relationships",
+      "inert": false,
+      "label": "Model",
+      "layerOpacity": 1.0,
+      "loopPhase": null,
+      "opacity": 1.0,
+      "path": "kit-root/shell/nav/#6",
+      "radius": 8.0,
+      "rect": [
+        459.73,
+        10.0,
+        62.66,
+        24.0
+      ],
+      "role": "button",
+      "scale": 1.0
+    },
+    {
+      "backdropBlur": 0.0,
+      "blur": 0.0,
+      "color": "#f3f4f6ff",
+      "fill": "#00000000",
+      "focusVisible": false,
+      "focusable": false,
+      "focused": false,
+      "inert": false,
+      "key": "label",
+      "layerOpacity": 1.0,
+      "loopPhase": null,
+      "opacity": 1.0,
+      "path": "kit-root/shell/nav/#6/label",
+      "radius": 0.0,
+      "rect": [
+        471.73,
+        12.0,
+        38.66,
+        20.0
+      ],
+      "role": "text",
+      "scale": 1.0,
+      "text": "Model",
       "textStyle": {
         "family": "Inter",
         "italic": false,
@@ -1918,11 +1991,11 @@
       "focusable": false,
       "focused": false,
       "inert": false,
-      "key": "18ec55816df24da0-5",
+      "key": "18ec57d741771ac2-5",
       "layerOpacity": 1.0,
       "loopPhase": null,
       "opacity": 1.0,
-      "path": "kit-root/shell/main/list-report/list/viewport/rows/18ec55816df24da0-5",
+      "path": "kit-root/shell/main/list-report/list/viewport/rows/18ec57d741771ac2-5",
       "radius": 0.0,
       "rect": [
         20.0,
@@ -1945,7 +2018,7 @@
       "layerOpacity": 1.0,
       "loopPhase": null,
       "opacity": 1.0,
-      "path": "kit-root/shell/main/list-report/list/viewport/rows/18ec55816df24da0-5/name",
+      "path": "kit-root/shell/main/list-report/list/viewport/rows/18ec57d741771ac2-5/name",
       "radius": 0.0,
       "rect": [
         20.0,
@@ -1968,7 +2041,7 @@
       "layerOpacity": 1.0,
       "loopPhase": null,
       "opacity": 1.0,
-      "path": "kit-root/shell/main/list-report/list/viewport/rows/18ec55816df24da0-5/name/#0",
+      "path": "kit-root/shell/main/list-report/list/viewport/rows/18ec57d741771ac2-5/name/#0",
       "radius": 0.0,
       "rect": [
         30.0,
@@ -2000,7 +2073,7 @@
       "layerOpacity": 1.0,
       "loopPhase": null,
       "opacity": 1.0,
-      "path": "kit-root/shell/main/list-report/list/viewport/rows/18ec55816df24da0-5/directorName",
+      "path": "kit-root/shell/main/list-report/list/viewport/rows/18ec57d741771ac2-5/directorName",
       "radius": 0.0,
       "rect": [
         333.34,
@@ -2023,7 +2096,7 @@
       "layerOpacity": 1.0,
       "loopPhase": null,
       "opacity": 1.0,
-      "path": "kit-root/shell/main/list-report/list/viewport/rows/18ec55816df24da0-5/directorName/#0",
+      "path": "kit-root/shell/main/list-report/list/viewport/rows/18ec57d741771ac2-5/directorName/#0",
       "radius": 0.0,
       "rect": [
         343.34,
@@ -2055,7 +2128,7 @@
       "layerOpacity": 1.0,
       "loopPhase": null,
       "opacity": 1.0,
-      "path": "kit-root/shell/main/list-report/list/viewport/rows/18ec55816df24da0-5/@releaseDate",
+      "path": "kit-root/shell/main/list-report/list/viewport/rows/18ec57d741771ac2-5/@releaseDate",
       "radius": 0.0,
       "rect": [
         548.89,
@@ -2078,7 +2151,7 @@
       "layerOpacity": 1.0,
       "loopPhase": null,
       "opacity": 1.0,
-      "path": "kit-root/shell/main/list-report/list/viewport/rows/18ec55816df24da0-5/@releaseDate/#0",
+      "path": "kit-root/shell/main/list-report/list/viewport/rows/18ec57d741771ac2-5/@releaseDate/#0",
       "radius": 0.0,
       "rect": [
         558.89,
@@ -2110,7 +2183,7 @@
       "layerOpacity": 1.0,
       "loopPhase": null,
       "opacity": 1.0,
-      "path": "kit-root/shell/main/list-report/list/viewport/rows/18ec55816df24da0-5/@premiereDate",
+      "path": "kit-root/shell/main/list-report/list/viewport/rows/18ec57d741771ac2-5/@premiereDate",
       "radius": 0.0,
       "rect": [
         764.45,
@@ -2133,7 +2206,7 @@
       "layerOpacity": 1.0,
       "loopPhase": null,
       "opacity": 1.0,
-      "path": "kit-root/shell/main/list-report/list/viewport/rows/18ec55816df24da0-5/@premiereDate/#0",
+      "path": "kit-root/shell/main/list-report/list/viewport/rows/18ec57d741771ac2-5/@premiereDate/#0",
       "radius": 0.0,
       "rect": [
         774.45,
@@ -2161,11 +2234,11 @@
       "focusable": false,
       "focused": false,
       "inert": false,
-      "key": "18ec55816df24da0-7",
+      "key": "18ec57d741771ac2-7",
       "layerOpacity": 1.0,
       "loopPhase": null,
       "opacity": 1.0,
-      "path": "kit-root/shell/main/list-report/list/viewport/rows/18ec55816df24da0-7",
+      "path": "kit-root/shell/main/list-report/list/viewport/rows/18ec57d741771ac2-7",
       "radius": 0.0,
       "rect": [
         20.0,
@@ -2188,7 +2261,7 @@
       "layerOpacity": 1.0,
       "loopPhase": null,
       "opacity": 1.0,
-      "path": "kit-root/shell/main/list-report/list/viewport/rows/18ec55816df24da0-7/name",
+      "path": "kit-root/shell/main/list-report/list/viewport/rows/18ec57d741771ac2-7/name",
       "radius": 0.0,
       "rect": [
         20.0,
@@ -2211,7 +2284,7 @@
       "layerOpacity": 1.0,
       "loopPhase": null,
       "opacity": 1.0,
-      "path": "kit-root/shell/main/list-report/list/viewport/rows/18ec55816df24da0-7/name/#0",
+      "path": "kit-root/shell/main/list-report/list/viewport/rows/18ec57d741771ac2-7/name/#0",
       "radius": 0.0,
       "rect": [
         30.0,
@@ -2243,7 +2316,7 @@
       "layerOpacity": 1.0,
       "loopPhase": null,
       "opacity": 1.0,
-      "path": "kit-root/shell/main/list-report/list/viewport/rows/18ec55816df24da0-7/directorName",
+      "path": "kit-root/shell/main/list-report/list/viewport/rows/18ec57d741771ac2-7/directorName",
       "radius": 0.0,
       "rect": [
         333.34,
@@ -2266,7 +2339,7 @@
       "layerOpacity": 1.0,
       "loopPhase": null,
       "opacity": 1.0,
-      "path": "kit-root/shell/main/list-report/list/viewport/rows/18ec55816df24da0-7/directorName/#0",
+      "path": "kit-root/shell/main/list-report/list/viewport/rows/18ec57d741771ac2-7/directorName/#0",
       "radius": 0.0,
       "rect": [
         343.34,
@@ -2298,7 +2371,7 @@
       "layerOpacity": 1.0,
       "loopPhase": null,
       "opacity": 1.0,
-      "path": "kit-root/shell/main/list-report/list/viewport/rows/18ec55816df24da0-7/@releaseDate",
+      "path": "kit-root/shell/main/list-report/list/viewport/rows/18ec57d741771ac2-7/@releaseDate",
       "radius": 0.0,
       "rect": [
         548.89,
@@ -2321,7 +2394,7 @@
       "layerOpacity": 1.0,
       "loopPhase": null,
       "opacity": 1.0,
-      "path": "kit-root/shell/main/list-report/list/viewport/rows/18ec55816df24da0-7/@releaseDate/#0",
+      "path": "kit-root/shell/main/list-report/list/viewport/rows/18ec57d741771ac2-7/@releaseDate/#0",
       "radius": 0.0,
       "rect": [
         558.89,
@@ -2353,7 +2426,7 @@
       "layerOpacity": 1.0,
       "loopPhase": null,
       "opacity": 1.0,
-      "path": "kit-root/shell/main/list-report/list/viewport/rows/18ec55816df24da0-7/@premiereDate",
+      "path": "kit-root/shell/main/list-report/list/viewport/rows/18ec57d741771ac2-7/@premiereDate",
       "radius": 0.0,
       "rect": [
         764.45,
@@ -2376,7 +2449,7 @@
       "layerOpacity": 1.0,
       "loopPhase": null,
       "opacity": 1.0,
-      "path": "kit-root/shell/main/list-report/list/viewport/rows/18ec55816df24da0-7/@premiereDate/#0",
+      "path": "kit-root/shell/main/list-report/list/viewport/rows/18ec57d741771ac2-7/@premiereDate/#0",
       "radius": 0.0,
       "rect": [
         774.45,
