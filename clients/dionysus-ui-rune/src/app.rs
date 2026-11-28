@@ -5,8 +5,8 @@ use crate::http::{Remote, Wake};
 use crate::transport::{InProcess, LISTS, MOVIE_CHANGED, show};
 use digitalrust_client_core::Clock;
 use digitalrust_client_core::controller::{Action, Controller, EntityController, Gesture};
-use digitalrust_client_core::transport::{Call, Invalid, OperationRef, Outcome, Refused, Transport, Unreachable};
-use digitalrust_client_core::view::{Component, Source, ViewDescriptor, ViewKind, views};
+use digitalrust_client_core::transport::{Answer, Call, Invalid, OperationRef, Outcome, Refused, Transport, Unreachable};
+use digitalrust_client_core::view::{Component, Source, ViewDescriptor, ViewKind, Widget, views};
 use digitalrust_client_runtime::{Client, ClientTarget, Dispatched, Keys, Location, RequestId, Target};
 use digitalrust_conformance::filmology::MODEL;
 use digitalrust_core::concept::{Fields, Value};
@@ -51,15 +51,17 @@ pub struct Kind {
     pub delete: &'static str,
     pub open: &'static str,
     pub pick: &'static str,
+    /// Opens this type's create form from any view, to create one for a relationship widget.
+    pub new: &'static str,
     pub plural: &'static str,
 }
 
 /// Poster has no public operation, so no views (reference section 4).
 pub const KINDS: [Kind; 4] = [
-    Kind { ty: "Movie", client: "MovieClient", server: "MovieController", read: "read_movie", list: LISTS[0].0, create: "create_movie", update: "update_movie", delete: "delete_movie", open: "open_movie", pick: "pick_movie", plural: "Movies" },
-    Kind { ty: "Date", client: "DateClient", server: "CatalogueController", read: "read_date", list: LISTS[1].0, create: "create_date", update: "update_date", delete: "delete_date", open: "open_date", pick: "pick_date", plural: "Dates" },
-    Kind { ty: "Director", client: "DirectorClient", server: "CatalogueController", read: "read_director", list: LISTS[2].0, create: "create_director", update: "update_director", delete: "delete_director", open: "open_director", pick: "pick_director", plural: "Directors" },
-    Kind { ty: "Actor", client: "ActorClient", server: "CatalogueController", read: "read_actor", list: LISTS[3].0, create: "create_actor", update: "update_actor", delete: "delete_actor", open: "open_actor", pick: "pick_actor", plural: "Actors" },
+    Kind { ty: "Movie", client: "MovieClient", server: "MovieController", read: "read_movie", list: LISTS[0].0, create: "create_movie", update: "update_movie", delete: "delete_movie", open: "open_movie", pick: "pick_movie", new: "new_movie", plural: "Movies" },
+    Kind { ty: "Date", client: "DateClient", server: "CatalogueController", read: "read_date", list: LISTS[1].0, create: "create_date", update: "update_date", delete: "delete_date", open: "open_date", pick: "pick_date", new: "new_date", plural: "Dates" },
+    Kind { ty: "Director", client: "DirectorClient", server: "CatalogueController", read: "read_director", list: LISTS[2].0, create: "create_director", update: "update_director", delete: "delete_director", open: "open_director", pick: "pick_director", new: "new_director", plural: "Directors" },
+    Kind { ty: "Actor", client: "ActorClient", server: "CatalogueController", read: "read_actor", list: LISTS[3].0, create: "create_actor", update: "update_actor", delete: "delete_actor", open: "open_actor", pick: "pick_actor", new: "new_actor", plural: "Actors" },
 ];
 
 /// The model diagram's controller (DUK §8). Read-only: its keys lead only to client views, never
@@ -105,7 +107,8 @@ pub enum Offer {
 }
 
 /// A relationship widget's offer and the one public operation that performs it (Dionysus 2.6).
-/// The call's entity is the near one; `far` names the input the chosen far entity goes in.
+/// The call's entity is the near one; `far` names the input the chosen far entity goes in. With
+/// `near`, from the parent's end, the call is on the chosen far entity and this one goes in `near`.
 pub struct RoleAction {
     pub client: &'static str,
     pub role: &'static str,
@@ -113,6 +116,7 @@ pub struct RoleAction {
     pub action: &'static str,
     pub operation: OperationRef,
     pub far: Option<&'static str>,
+    pub near: Option<&'static str>,
 }
 
 const fn movie_op(method: &'static str) -> OperationRef {
@@ -120,14 +124,17 @@ const fn movie_op(method: &'static str) -> OperationRef {
 }
 
 // shortcut: by hand from Filmology's operations; the generator pairs offers with operations from
-// the descriptors (DUK §7). Only the movie's ends have operations; the far ends offer nothing.
-pub const ROLE_ACTIONS: [RoleAction; 6] = [
-    RoleAction { client: "MovieClient", role: "releaseDate", offer: Offer::Select, action: "select_releaseDate", operation: movie_op("update_movie"), far: Some("releaseDate") },
-    RoleAction { client: "MovieClient", role: "director", offer: Offer::Select, action: "select_director", operation: movie_op("update_movie"), far: Some("director") },
-    RoleAction { client: "MovieClient", role: "premiereDate", offer: Offer::Select, action: "select_premiereDate", operation: movie_op("set_premiere_date"), far: Some("date") },
-    RoleAction { client: "MovieClient", role: "premiereDate", offer: Offer::Clear, action: "clear_premiereDate", operation: movie_op("clear_premiere_date"), far: None },
-    RoleAction { client: "MovieClient", role: "cast", offer: Offer::Attach, action: "attach_cast", operation: movie_op("add_cast"), far: Some("actor") },
-    RoleAction { client: "MovieClient", role: "cast", offer: Offer::Detach, action: "detach_cast", operation: movie_op("remove_cast"), far: Some("actor") },
+// the descriptors (DUK §7). From a date's or director's end, selecting a movie updates that movie.
+pub const ROLE_ACTIONS: [RoleAction; 9] = [
+    RoleAction { client: "MovieClient", role: "releaseDate", offer: Offer::Select, action: "select_releaseDate", operation: movie_op("update_movie"), far: Some("releaseDate"), near: None },
+    RoleAction { client: "MovieClient", role: "director", offer: Offer::Select, action: "select_director", operation: movie_op("update_movie"), far: Some("director"), near: None },
+    RoleAction { client: "MovieClient", role: "premiereDate", offer: Offer::Select, action: "select_premiereDate", operation: movie_op("set_premiere_date"), far: Some("date"), near: None },
+    RoleAction { client: "MovieClient", role: "premiereDate", offer: Offer::Clear, action: "clear_premiereDate", operation: movie_op("clear_premiere_date"), far: None, near: None },
+    RoleAction { client: "MovieClient", role: "cast", offer: Offer::Attach, action: "attach_cast", operation: movie_op("add_cast"), far: Some("actor"), near: None },
+    RoleAction { client: "MovieClient", role: "cast", offer: Offer::Detach, action: "detach_cast", operation: movie_op("remove_cast"), far: Some("actor"), near: None },
+    RoleAction { client: "DateClient", role: "released", offer: Offer::Select, action: "select_released", operation: movie_op("update_movie"), far: None, near: Some("releaseDate") },
+    RoleAction { client: "DateClient", role: "premiered", offer: Offer::Select, action: "select_premiered", operation: movie_op("update_movie"), far: None, near: Some("premiereDate") },
+    RoleAction { client: "DirectorClient", role: "movies", offer: Offer::Select, action: "select_movies", operation: movie_op("update_movie"), far: None, near: Some("director") },
 ];
 
 pub fn role_action(client: &str, role: &str, offer: Offer) -> Option<&'static RoleAction> {
@@ -153,6 +160,7 @@ pub fn keys() -> Keys {
         for from in &KINDS {
             keys.insert((from.client, k.open), client(k.client, ViewKind::Detail));
             keys.insert((from.client, k.pick), server(k.list, None));
+            keys.insert((from.client, k.new), client(k.client, ViewKind::Edit));
         }
     }
     // The diagram, from any view's shell; from it, each entity type's List Report by the type's
@@ -214,6 +222,9 @@ pub struct State {
     /// Off only for reviewer check 4: the server, not the controller, refuses the year.
     pub early_checks: bool,
     pub picking: Option<Pick>,
+    /// A related entity's create form opened from a form's widget: (that form, the widget's input,
+    /// the create form). Its success selects the new entity in the first form's draft and returns there.
+    pub returning: Option<(Location, String, Location)>,
     /// The entity a delete waits on the person's confirmation for (Dionysus 2.8).
     pub confirm: Option<Id>,
     /// Events from the in-process server's bus, taken at the next delivery. None over HTTP.
@@ -281,6 +292,7 @@ impl State {
             early: None,
             early_checks: true,
             picking: None,
+            returning: None,
             confirm: None,
             events: None,
             next_poll: POLL,
@@ -341,6 +353,8 @@ impl State {
     }
 
     pub fn back(&mut self) {
+        // Cancelling a create form opened from a widget returns to its form, the draft unchanged.
+        self.returning = None;
         if self.client.back() {
             self.refresh();
         }
@@ -418,7 +432,11 @@ impl State {
     }
 
     pub(crate) fn answered(&mut self, id: RequestId, answer: Result<Outcome, Unreachable>) {
-        let Some(operation) = self.client.pending().get(&id).map(|p| p.call.operation) else { return };
+        let Some((operation, origin)) = self.client.pending().get(&id).map(|p| (p.call.operation, p.origin.clone())) else { return };
+        let created = match &answer {
+            Ok(Outcome::Found(Answer::Id(new))) => Some(new.clone()),
+            _ => None,
+        };
         // What the server did with this caller's call is its answer on the operation (Dionysus 2.1).
         match &answer {
             Ok(Outcome::Refused(Refused::NotAllowed)) => self.client.set_permission(operation, false),
@@ -433,6 +451,18 @@ impl State {
         // waiting and is never sent again (Dionysus 4.4).
         if lost_read {
             self.client.abandon(id);
+        }
+        if let (Some(new), Some((to, field, form))) = (created, self.returning.clone())
+            && origin == form
+        {
+            // The create went through and opened the new entity; back to the form it was for.
+            self.returning = None;
+            self.client.back();
+            self.client.draft_mut(&to).insert(field, Value::text(new.as_str()));
+            self.refresh();
+            // The new entity's label, from the same list a Select shows (a read, so the draft stays).
+            self.gesture(to.controller, Gesture::Choose { action: kind_of_client(form.controller).pick, entity: None });
+            return;
         }
         // After a change the client shows the entity as the server has it: it reads it again (2.5).
         if *self.location() != before || changed {
@@ -464,12 +494,16 @@ impl State {
             words.join(", ")
         };
         if self.location().entity.is_some() {
+            let update = self.operation(k.update);
             return self
                 .view()
                 .widgets
                 .iter()
-                .filter(|w| !matches!(w.source, Source::Role(_)))
+                .filter(|w| !matches!(w.source, Source::Role(_)) || self.aggregation_input(w, &update.input))
                 .map(|w| {
+                    if let Source::Role(side) = w.source {
+                        return FormField { name: w.name.to_owned(), ty: FieldType::Id, editable: true, about: about(w.name, FieldType::Id), far: kind_of_type(side.far.entity_type) };
+                    }
                     let ty = if w.component == Component::IntegerField { FieldType::Integer } else { FieldType::Text };
                     let about = if w.editable { about(w.name, ty) } else if w.component == Component::ValueReference { "value reference, read-only".into() } else { "read-only".into() };
                     FormField { name: w.name.to_owned(), ty, editable: w.editable, about, far: None }
@@ -489,6 +523,44 @@ impl State {
                 far: (f.ty == FieldType::Id).then(|| MODEL.side(k.ty, &f.name).ok().and_then(|s| kind_of_type(s.far.entity_type))).flatten(),
             })
             .collect()
+    }
+
+    /// An aggregation widget the update operation takes an identifier for: the form selects it.
+    fn aggregation_input(&self, w: &Widget, input: &[digitalrust_core::operation::Field]) -> bool {
+        w.component == Component::Aggregation && input.iter().any(|f| f.name == w.name && f.ty == FieldType::Id)
+    }
+
+    /// Whether the edit form of the entity on screen selects for the aggregation widget `role`.
+    pub fn form_selects(&self, role: &str) -> bool {
+        let input = &self.operation(self.kind().update).input;
+        self.view_of(ViewKind::Edit).widget(role).is_some_and(|w| self.aggregation_input(w, input))
+    }
+
+    /// Whether the server allowed creating a `far` (PermissionGuard).
+    pub fn can_create(&self, far: &Kind) -> bool {
+        self.client.permission(far.client, "create").offered()
+    }
+
+    /// New… on the form's widget `field`: opens `far`'s create form; its success comes back here.
+    pub fn new_related(&mut self, field: &str, far: &'static Kind) {
+        let at = self.location().clone();
+        self.gesture(at.controller, Gesture::Choose { action: far.new, entity: None });
+        let form = self.location().clone();
+        if form != at {
+            self.returning = Some((at, field.to_owned(), form));
+        }
+    }
+
+    /// New… on the parent's end `role` of the entity on screen: the child's create form, with this
+    /// entity already set in its draft. Its create is the usual one request.
+    pub fn new_child(&mut self, role: &str, far: &'static Kind) {
+        let at = self.location().clone();
+        let (Some(near), Ok(side)) = (at.entity.clone(), MODEL.side(self.kind().ty, role)) else { return };
+        self.gesture(at.controller, Gesture::Choose { action: far.new, entity: None });
+        let form = self.location().clone();
+        if form != at {
+            *self.client.draft_mut(&form) = Fields::from([(side.near.role.to_owned(), Value::text(near.as_str()))]);
+        }
     }
 
     pub fn operation(&self, name: &str) -> &Operation {
@@ -541,8 +613,12 @@ impl State {
     pub fn relate(&mut self, role: &str, offer: Offer, far: Option<Id>) {
         let at = self.location().clone();
         let Some(a) = role_action(at.controller, role, offer) else { return };
-        let draft = a.far.zip(far).map(|(input, id)| (input.to_owned(), Value::text(id.as_str()))).into_iter().collect();
-        self.gesture(at.controller, Gesture::Submit { action: a.action, entity: at.entity, draft });
+        let (entity, draft) = match a.near {
+            // From the parent's end: one request on the chosen far entity, naming this one.
+            Some(input) => (far, at.entity.map(|id| (input.to_owned(), Value::text(id.as_str()))).into_iter().collect()),
+            None => (at.entity, a.far.zip(far).map(|(input, id)| (input.to_owned(), Value::text(id.as_str()))).into_iter().collect()),
+        };
+        self.gesture(at.controller, Gesture::Submit { action: a.action, entity, draft });
     }
 
     /// What a delete of the entity on screen takes with it: each child it owns by composition.

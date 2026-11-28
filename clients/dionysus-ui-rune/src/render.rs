@@ -590,7 +590,8 @@ fn relationship(s: &Ui, controller: &'static str, w: &Widget, record: &Record, k
     };
     let mut offers = row().gap(k.s(6.0)).flex_wrap();
     let mut any = false;
-    for (offer, title) in [(Offer::Select, format!("Change {role}")), (Offer::Attach, format!("Attach to {role}"))] {
+    let select = if far.max == Some(1) { format!("Change {role}") } else { format!("Select {}", far.entity_type.to_lowercase()) };
+    for (offer, title) in [(Offer::Select, select), (Offer::Attach, format!("Attach to {role}"))] {
         if let (true, Some(t)) = (offered(offer), target) {
             any = true;
             offers = offers.child(
@@ -600,6 +601,25 @@ fn relationship(s: &Ui, controller: &'static str, w: &Widget, record: &Record, k
                     .build(k)
                     .press_on_return(),
             );
+        }
+    }
+    // New…: from the parent's end, the child's create form with this entity set; from the child's
+    // end, through the edit form, so the new entity is selected in its draft (Aphrodites 1.5).
+    if let Some(t) = target.filter(|t| w.component == Component::Aggregation && w.offers.add && s.app.can_create(t)) {
+        let new = if side.near_is_parent {
+            Some(Button::new(format!("New {}…", t.ty.to_lowercase())).on_press(move |s: &mut Ui| s.app.new_child(role, t)))
+        } else if s.app.form_selects(role) && s.app.client.permission(controller, "save").offered() {
+            let id = record.id.clone();
+            Some(Button::new(format!("New {}…", t.ty.to_lowercase())).on_press(move |s: &mut Ui| {
+                s.app.gesture(controller, Gesture::Choose { action: "edit", entity: Some(id.clone()) });
+                s.app.new_related(role, t);
+            }))
+        } else {
+            None
+        };
+        if let Some(b) = new {
+            any = true;
+            offers = offers.child(b.variant(ButtonVariant::Outline).build(k).press_on_return());
         }
     }
     if offered(Offer::Clear) && listed.as_ref().is_some_and(|l| !l.is_empty()) {
@@ -632,8 +652,10 @@ fn picker(s: &Ui, what: &str, k: &Skin) -> El {
         .radius(k.radius.sm)
         .fill(k.c.layer_02)
         .child(text(format!("Choose for {what}")).font(k.ty.body_medium).color(k.c.text_strong));
+    let failed = matches!(s.app.client.status(at), Status::Ended(Ending::Failed | Ending::Refused(Refused::NotAllowed | Refused::UnknownOperation)));
     match s.app.client.list(at) {
-        // Not listed yet, or the list failed: the boundary says which. Never an empty list.
+        // The list failed: say so, never an empty list.
+        _ if failed => panel = panel.child(text("The list could not be read; nothing to choose from yet.").color(k.c.danger.fg).live_region(LiveRegion::Assertive)),
         None => panel = panel.child(text("Waiting for the list…").color(k.c.text_weak)),
         Some(list) if list.data.is_empty() => panel = panel.child(text("None to choose from.").color(k.c.text_weak)),
         Some(list) => {
@@ -715,7 +737,7 @@ fn form(s: &Ui, k: &Skin) -> El {
         .build(k)
         .press_on_return();
     let cancel = Button::new("Cancel").variant(ButtonVariant::Outline).on_press(|s: &mut Ui| s.app.back()).build(k).press_on_return();
-    let note = if at.entity.is_some() { "Return in a field saves. Relationships change on the entity's page, one request each." } else { "Return in a field sends the form." };
+    let note = if at.entity.is_some() { "Return in a field saves; Save sends the selections too. Other relationships change on the entity's page." } else { "Return in a field sends the form." };
     page.child(Card::new().title("Properties", None).child(col().gap(k.s(8.0)).children(fields)).build(k).w_full())
         .child(row().key("form-actions").gap(k.s(8.0)).child(submit).child(cancel))
         .child(text(note).font(k.ty.small).color(k.c.text_weak))
@@ -731,21 +753,34 @@ fn form_field(s: &Ui, f: &FormField, refused: bool, k: &Skin) -> El {
     }
     let control = if f.ty == FieldType::Id {
         let Some(t) = f.far else { return row() };
-        let chosen = s.app.client.draft(s.app.location()).and_then(|d| d.get(&f.name)).map(show);
+        let at = s.app.location();
+        let chosen = s.app.client.draft(at).and_then(|d| d.get(&f.name)).map(show);
+        // Nothing chosen in the draft: the edit form shows what the server has now.
+        let current = || at.entity.as_ref().and_then(|id| s.app.client.entity(id)).and_then(|r| related(&r.data, &f.name)).and_then(|l| l.into_iter().next()).map(|(_, l)| l);
         let shown = match chosen {
-            None => "none chosen".to_owned(),
+            None => current().unwrap_or_else(|| "none chosen".to_owned()),
             Some(id) => s.app.client.entity(&Id::from_text(id)).and_then(|r| label(&r.data.values)).unwrap_or_else(|| "chosen".into()),
         };
-        let name = f.name.clone();
-        let mut c = col().gap(k.s(6.0)).grow(1.0).child(
-            row().gap(k.s(8.0)).center_y().child(text(shown).color(k.c.text_strong)).child(
-                Button::new(format!("Choose {}", f.name))
+        let (name, new) = (f.name.clone(), f.name.clone());
+        let mut choose = row().gap(k.s(8.0)).center_y().child(text(shown).color(k.c.text_strong)).child(
+            Button::new(format!("Select {}", f.name))
+                .variant(ButtonVariant::Outline)
+                .on_press(move |s: &mut Ui| s.app.pick(Pick::Field(name.clone()), t))
+                .build(k)
+                .press_on_return(),
+        );
+        // An aggregation always offers a new element too (Aphrodites 1.5).
+        if s.app.can_create(t) {
+            choose = choose.child(
+                Button::new(format!("New {}…", t.ty.to_lowercase()))
                     .variant(ButtonVariant::Outline)
-                    .on_press(move |s: &mut Ui| s.app.pick(Pick::Field(name.clone()), t))
+                    .help(format!("Create a {} for {}", t.ty.to_lowercase(), f.name))
+                    .on_press(move |s: &mut Ui| s.app.new_related(&new, t))
                     .build(k)
                     .press_on_return(),
-            ),
-        );
+            );
+        }
+        let mut c = col().gap(k.s(6.0)).grow(1.0).child(choose);
         if s.app.picking == Some(Pick::Field(f.name.clone())) {
             c = c.child(picker(s, &f.name, k));
         }

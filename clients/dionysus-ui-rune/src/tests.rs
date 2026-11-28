@@ -463,7 +463,7 @@ fn a_refused_movie_form_keeps_every_typed_field() {
 #[test]
 fn reader_is_offered_no_change_and_the_server_refuses_a_delete() {
     let mut rt = runtime(as_reader);
-    let changes = ["Add ", "Edit", "Delete", "Change ", "Attach", "Detach", "Clear "];
+    let changes = ["Add ", "Edit", "Delete", "Change ", "Attach", "Detach", "Clear ", "Select ", "New "];
     let mut seen = 0;
     for k in &KINDS {
         list(&mut rt, k.client);
@@ -1088,4 +1088,126 @@ fn the_diagram_has_one_controller_and_changes_nothing() {
     rt.update(|s, _| s.diagram.select(None));
     settle(&mut rt);
     assert!(rt.state.app.client.pending().is_empty());
+}
+
+use digitalrust_client_core::transport::Invalid;
+use digitalrust_client_runtime::Location;
+
+// ---- The owner's rule: an aggregation offers every candidate and a new element, from either end ----
+
+fn draft(rt: &Runtime<Ui>) -> Fields {
+    rt.state.app.client.draft(rt.state.app.location()).cloned().unwrap_or_default()
+}
+
+/// Film One's Edit Form with a runtime typed, on a server with a second director.
+fn editing_film_one() -> (Runtime<Ui>, Id) {
+    let mut rt = runtime(|s| {
+        s.app.server.create("create_director", &[("name", Value::text("Director Two"))]);
+        open_movie(s, "Film One");
+    });
+    let m1 = rt.state.app.location().entity.clone().unwrap();
+    act(&mut rt, |a| a.gesture("MovieClient", Gesture::Choose { action: "edit", entity: Some(m1.clone()) }));
+    type_in(&mut rt, "runtime", "95");
+    (rt, m1)
+}
+
+#[test]
+fn a_new_director_from_the_movie_form_is_selected_and_saved_with_the_movie() {
+    let (mut rt, m1) = editing_film_one();
+    assert!(shows(&rt, "Select director") && shows(&rt, "New director…"), "{:#?}", names(&rt));
+    assert!(shows(&rt, "Select releaseDate") && shows(&rt, "New date…") && shows(&rt, "Select premiereDate"), "{:#?}", names(&rt));
+    // Select lists every director from list_director, by label.
+    assert_eq!(sent_once(&mut rt, |a| a.pick(Pick::Field("director".into()), &KINDS[2])), ["list_director"]);
+    assert_eq!(listed(&rt), ["Director One", "Director Two"]);
+    assert!(shows(&rt, "Director Two"), "{:#?}", names(&rt));
+    rt.state.app.picking = None;
+    // New…: the director's create form, saved as one create_director.
+    act(&mut rt, |a| a.new_related("director", &KINDS[2]));
+    assert_eq!(here(&rt), ("DirectorClient", ViewKind::Edit));
+    type_in(&mut rt, "name", "Director Three");
+    assert_eq!(sent_once(&mut rt, State::submit), ["create_director"]);
+    // Back on the movie's form: the new director selected, the typed runtime intact.
+    assert_eq!(rt.state.app.location().entity.as_ref(), Some(&m1));
+    assert_eq!(here(&rt), ("MovieClient", ViewKind::Edit));
+    assert_eq!(rt.state.fields["runtime"].text.as_str(), "95");
+    assert!(draft(&rt).contains_key("director"), "{:?}", draft(&rt));
+    assert!(shows(&rt, "Director Three"), "the new director's label: {:#?}", names(&rt));
+    // The movie's save is its own one request, and stores the new director.
+    assert_eq!(sent_once(&mut rt, State::submit), ["update_movie"]);
+    assert_eq!(here(&rt), ("MovieClient", ViewKind::Detail));
+    assert_eq!(role_labels(&rt, "director"), ["Director Three"]);
+    assert_eq!(value(&rt, "runtime"), "95");
+}
+
+#[test]
+fn cancelling_a_new_director_keeps_the_movie_draft() {
+    let (mut rt, _) = editing_film_one();
+    let before = draft(&rt);
+    act(&mut rt, |a| a.new_related("director", &KINDS[2]));
+    type_in(&mut rt, "name", "Never Sent");
+    assert!(!sent_once(&mut rt, State::back).into_iter().any(app::is_change), "cancel changes nothing");
+    assert_eq!(here(&rt), ("MovieClient", ViewKind::Edit));
+    assert_eq!(draft(&rt), before);
+    assert_eq!(rt.state.fields["runtime"].text.as_str(), "95");
+    assert!(rt.state.app.returning.is_none());
+}
+
+#[test]
+fn a_refused_new_director_keeps_both_drafts() {
+    let (mut rt, m1) = editing_film_one();
+    let movie_draft = draft(&rt);
+    act(&mut rt, |a| a.new_related("director", &KINDS[2]));
+    type_in(&mut rt, "name", "Director Three");
+    let invalid = Invalid { check: "restriction".into(), field: Some("name".into()), message: "no".into() };
+    rt.state.app.server.prepare(Outcome::Refused(Refused::InvalidInput(invalid)));
+    act(&mut rt, State::submit);
+    assert_eq!(here(&rt), ("DirectorClient", ViewKind::Edit), "the refused form stays");
+    assert_eq!(draft(&rt).get("name"), Some(&Value::text("Director Three")));
+    let movie_form = Location { controller: "MovieClient", view: ViewKind::Edit, entity: Some(m1) };
+    assert_eq!(rt.state.app.client.draft(&movie_form), Some(&movie_draft));
+    // Sent again and accepted, it still comes back to the movie's form.
+    act(&mut rt, State::submit);
+    assert_eq!(here(&rt), ("MovieClient", ViewKind::Edit));
+    assert_eq!(draft(&rt).get("runtime"), movie_draft.get("runtime"));
+    assert!(draft(&rt).contains_key("director"));
+}
+
+#[test]
+fn a_new_movie_from_a_directors_page_has_that_director() {
+    let mut rt = runtime(|s| open_movie(s, "Film One"));
+    act(&mut rt, |a| a.gesture("MovieClient", Gesture::Choose { action: "show_director", entity: a.location().entity.clone() }));
+    let p1 = rt.state.app.location().entity.clone().unwrap();
+    assert!(shows(&rt, "Select movie") && shows(&rt, "New movie…"), "{:#?}", names(&rt));
+    act(&mut rt, |a| a.new_child("movies", &KINDS[0]));
+    assert_eq!(here(&rt), ("MovieClient", ViewKind::Edit));
+    assert_eq!(draft(&rt).get("director"), Some(&Value::text(p1.as_str())));
+    assert!(shows(&rt, "Director One"), "{:#?}", names(&rt));
+    type_in(&mut rt, "name", "Film Three");
+    assert_eq!(sent_once(&mut rt, State::submit), ["create_movie"]);
+    assert_eq!(here(&rt), ("MovieClient", ViewKind::Detail));
+    assert_eq!(role_labels(&rt, "director"), ["Director One"]);
+}
+
+#[test]
+fn selecting_a_movie_from_a_directors_page_is_one_update() {
+    let mut rt = runtime(|s| {
+        s.app.server.create("create_director", &[("name", Value::text("Director Two"))]);
+    });
+    let m1 = movie(&mut rt.state, "Film One");
+    list(&mut rt, "DirectorClient");
+    let p2 = rt.state.app.client.list(rt.state.app.location()).unwrap().data.iter().find(|id| rt.state.app.client.entity(id).and_then(|r| transport::label(&r.data.values)).as_deref() == Some("Director Two")).cloned().unwrap();
+    open(&mut rt, "Director", &p2);
+    assert_eq!(sent_once(&mut rt, |a| a.pick(Pick::Role("movies", Offer::Select), &KINDS[0])), ["list_movie"]);
+    assert_eq!(listed(&rt), ["Film One", "Film Two"], "every movie");
+    assert_eq!(sent_once(&mut rt, |a| a.picked(m1.clone())), ["update_movie"]);
+    assert_eq!(role_labels(&rt, "movies"), ["Film One"]);
+}
+
+#[test]
+fn a_failed_candidate_list_is_shown_as_a_failure() {
+    let (mut rt, _) = editing_film_one();
+    rt.state.app.server.fail_with(Some(StorageFailure::Failed));
+    act(&mut rt, |a| a.pick(Pick::Field("director".into()), &KINDS[2]));
+    assert!(shows(&rt, "could not be read"), "{:#?}", names(&rt));
+    assert!(!shows(&rt, "None to choose from") && !shows(&rt, "Director Two"), "{:#?}", names(&rt));
 }

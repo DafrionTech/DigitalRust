@@ -103,6 +103,15 @@ fn edit_movie(s: &mut Ui, name: &str, typed: &[(&str, &str)]) {
     settle(s);
 }
 
+/// Film One's Edit Form, with a runtime typed into its draft.
+fn edit_film_one(s: &mut Ui) {
+    open_movie(s, "Film One");
+    let m1 = s.app.location().entity.clone();
+    s.app.gesture("MovieClient", Gesture::Choose { action: "edit", entity: m1 });
+    settle(s);
+    s.type_text("runtime", "95");
+}
+
 /// As Reader on a server that grants Reader only the reads (reference section 6).
 fn as_reader(s: &mut Ui) {
     let server = InProcess::seeded();
@@ -230,6 +239,14 @@ pub const SCENES: &[(&str, Scene)] = &[
         open_movie(s, "Film Two");
         let m2 = s.app.location().entity.clone();
         s.app.gesture("MovieClient", Gesture::Choose { action: "delete", entity: m2 });
+        settle(s);
+    }),
+    // The owner's rule: Film One's Edit Form, each aggregation offering Select and New….
+    ("aggregation", edit_film_one),
+    // Its director's New…: Director's create form, whose success comes back to the movie's form.
+    ("aggregation-new", |s| {
+        edit_film_one(s);
+        s.app.new_related("director", &KINDS[2]);
         settle(s);
     }),
     // Advanced visualization (Phase 6): the model diagram, fitted.
