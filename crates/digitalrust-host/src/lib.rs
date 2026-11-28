@@ -5,3 +5,4 @@ pub mod files;
 pub mod installation;
 pub mod security;
 pub mod telemetry;
+pub mod twin;
