@@ -1,0 +1,357 @@
+//! The Filmology client against a fake transport (Dionysus reference client §5–§6; DUK §6).
+
+use digitalrust_client_core::Clock;
+use digitalrust_client_core::controller::{Controller, EntityController, Gesture};
+use digitalrust_client_core::transport::{
+    Answer, Call, OperationRef, Outcome, Record, Refused, Transport, Unreachable, refused_field,
+};
+use digitalrust_client_core::view::ViewKind;
+use digitalrust_client_runtime::{
+    Client, ClientTarget, Dispatched, Ending, Keys, Location, Permission, Reachability, Status,
+    Target,
+};
+use digitalrust_conformance::filmology::MODEL;
+use digitalrust_core::concept::{Fields, Value};
+use digitalrust_core::entity::Restriction;
+use digitalrust_core::id::Id;
+use digitalrust_core::validation::Refusal;
+use std::cell::Cell;
+use std::collections::BTreeMap;
+use std::future::{Future, ready};
+use std::pin::pin;
+use std::rc::Rc;
+use std::task::{Context, Poll, Waker};
+use std::time::{Duration, SystemTime, UNIX_EPOCH};
+
+const READ_DIRECTOR: OperationRef = OperationRef {
+    controller: "MovieController",
+    method: "read_movie_director",
+};
+const UPDATE_MOVIE: OperationRef = OperationRef {
+    controller: "MovieController",
+    method: "update_movie",
+};
+const FIND_MOVIES: OperationRef = OperationRef {
+    controller: "MovieController",
+    method: "find_movies",
+};
+
+const MOVIE_CLIENT: EntityController = EntityController {
+    name: "MovieClient",
+    entity_type: "Movie",
+    model: &MODEL,
+};
+
+/// Answers each operation with a prepared outcome.
+struct Fake(BTreeMap<OperationRef, Result<Outcome, Unreachable>>);
+
+impl Transport for Fake {
+    fn call(&self, call: Call) -> impl Future<Output = Result<Outcome, Unreachable>> + Send {
+        ready(self.0[&call.operation].clone())
+    }
+}
+
+/// A fixed time the test moves by hand.
+#[derive(Clone)]
+struct TestClock(Rc<Cell<SystemTime>>);
+
+impl Clock for TestClock {
+    fn now(&self) -> SystemTime {
+        self.0.get()
+    }
+}
+
+fn block_on<F: Future>(future: F) -> F::Output {
+    let mut future = pin!(future);
+    let mut cx = Context::from_waker(Waker::noop());
+    loop {
+        if let Poll::Ready(output) = future.as_mut().poll(&mut cx) {
+            return output;
+        }
+    }
+}
+
+fn at(controller: &'static str, view: ViewKind, entity: Option<&Id>) -> Location {
+    Location {
+        controller,
+        view,
+        entity: entity.cloned(),
+    }
+}
+
+fn record(id: &Id, ty: &str, name: &str) -> Record {
+    Record {
+        id: id.clone(),
+        entity_type: ty.into(),
+        values: Fields::from([("name".into(), Value::text(name))]),
+    }
+}
+
+fn keys(then_director: bool) -> Keys {
+    Keys::from([
+        (
+            ("MovieClient", "show_director"),
+            Target::Server {
+                operation: READ_DIRECTOR,
+                then: then_director.then_some(ClientTarget {
+                    controller: "DirectorClient",
+                    view: ViewKind::Detail,
+                }),
+            },
+        ),
+        (
+            ("MovieClient", "save"),
+            Target::Server {
+                operation: UPDATE_MOVIE,
+                then: None,
+            },
+        ),
+        (
+            ("MovieClient", "load"),
+            Target::Server {
+                operation: FIND_MOVIES,
+                then: None,
+            },
+        ),
+    ])
+}
+
+fn client(keys: Keys, start: Location) -> (Client<TestClock>, Rc<Cell<SystemTime>>) {
+    let time = Rc::new(Cell::new(UNIX_EPOCH + Duration::from_secs(1_000)));
+    (Client::new(TestClock(time.clone()), keys, start), time)
+}
+
+/// Sends what the runtime dispatched, the way an application's executor would.
+fn send(client: &mut Client<TestClock>, transport: &Fake, dispatched: Dispatched) {
+    let Dispatched::Call(id, call) = dispatched else {
+        panic!("expected a call, got {dispatched:?}")
+    };
+    let answer = block_on(transport.call(call));
+    client.complete(id, answer);
+}
+
+#[test]
+fn show_director_goes_through_the_server_then_to_the_director() {
+    let (m2, p1) = (Id::from_text("M2"), Id::from_text("P1"));
+    let movie = at("MovieClient", ViewKind::Detail, Some(&m2));
+    let (mut c, _) = client(keys(true), movie.clone());
+
+    let action = MOVIE_CLIENT
+        .raise(Gesture::Choose {
+            action: "show_director",
+            entity: Some(m2.clone()),
+        })
+        .unwrap();
+    let dispatched = c.dispatch(action);
+    let Dispatched::Call(id, call) = dispatched else {
+        panic!("{dispatched:?}")
+    };
+    assert_eq!(call.operation, READ_DIRECTOR);
+    assert_eq!(call.entity.as_ref(), Some(&m2));
+    // In flight, the person is still on the movie and sees the request pending.
+    assert_eq!(c.current(), &movie);
+    assert_eq!(c.status(&movie), Status::Pending);
+
+    let fake = Fake(BTreeMap::from([(
+        READ_DIRECTOR,
+        Ok(Outcome::Found(Answer::One(record(
+            &p1,
+            "Director",
+            "Director One",
+        )))),
+    )]));
+    c.complete(id, block_on(fake.call(call)));
+
+    let director = at("DirectorClient", ViewKind::Detail, Some(&p1));
+    assert_eq!(c.current(), &director);
+    assert_eq!(c.status(&director), Status::Ended(&Ending::Found));
+    assert_eq!(
+        c.entity(&p1).unwrap().data.values["name"],
+        Value::text("Director One")
+    );
+    assert!(c.back());
+    assert_eq!(c.current(), &movie);
+    assert!(!c.back(), "the first view stays");
+}
+
+#[test]
+fn without_the_key_to_the_director_the_movie_view_stays() {
+    let (m2, p1) = (Id::from_text("M2"), Id::from_text("P1"));
+    let movie = at("MovieClient", ViewKind::Detail, Some(&m2));
+    let (mut c, _) = client(keys(false), movie.clone());
+    let fake = Fake(BTreeMap::from([(
+        READ_DIRECTOR,
+        Ok(Outcome::Found(Answer::One(record(
+            &p1,
+            "Director",
+            "Director One",
+        )))),
+    )]));
+    let action = MOVIE_CLIENT
+        .raise(Gesture::Choose {
+            action: "show_director",
+            entity: Some(m2),
+        })
+        .unwrap();
+    let dispatched = c.dispatch(action);
+    send(&mut c, &fake, dispatched);
+    assert_eq!(c.current(), &movie);
+
+    let unkeyed = MOVIE_CLIENT
+        .raise(Gesture::Choose {
+            action: "no_such_key",
+            entity: None,
+        })
+        .unwrap();
+    assert_eq!(c.dispatch(unkeyed), Dispatched::Stay);
+}
+
+#[test]
+fn a_refusal_keeps_the_draft_and_names_the_check() {
+    let m3 = Id::from_text("M3");
+    let edit = at("MovieClient", ViewKind::Edit, Some(&m3));
+    let (mut c, _) = client(keys(true), edit.clone());
+    c.draft_mut(&edit).insert("runtime".into(), Value::Int(30));
+
+    let refusal = Refusal::Restriction {
+        value: "alias".into(),
+        restriction: Restriction::MaxChars(20),
+    };
+    let fake = Fake(BTreeMap::from([(
+        UPDATE_MOVIE,
+        Ok(Outcome::Refused(Refused::InvalidInput(refusal.clone()))),
+    )]));
+    let action = MOVIE_CLIENT
+        .raise(Gesture::Submit {
+            action: "save",
+            entity: Some(m3),
+            draft: c.draft(&edit).unwrap().clone(),
+        })
+        .unwrap();
+    let dispatched = c.dispatch(action);
+    send(&mut c, &fake, dispatched);
+
+    let Status::Ended(Ending::Refused(Refused::InvalidInput(found))) = c.status(&edit) else {
+        panic!("{:?}", c.status(&edit))
+    };
+    assert_eq!(refused_field(found), Some("alias"));
+    assert_eq!(c.draft(&edit).unwrap()["runtime"], Value::Int(30));
+}
+
+#[test]
+fn an_early_check_refuses_before_anything_is_sent() {
+    let date_client = EntityController {
+        name: "DateClient",
+        entity_type: "Date",
+        model: &MODEL,
+    };
+    let refused = date_client.raise(Gesture::Submit {
+        action: "save",
+        entity: None,
+        draft: Fields::from([("year".into(), Value::Int(927))]),
+    });
+    assert!(matches!(refused, Err(Refusal::Restriction { ref value, .. }) if value == "year"));
+    let runtime = MOVIE_CLIENT.raise(Gesture::Submit {
+        action: "save",
+        entity: None,
+        draft: Fields::from([("runtime".into(), Value::text("thirty"))]),
+    });
+    assert!(matches!(runtime, Err(Refusal::WrongType { .. })));
+}
+
+#[test]
+fn each_ending_stays_distinct_and_a_failure_is_not_an_empty_list() {
+    let list = at("MovieClient", ViewKind::List, None);
+    for (outcome, expected) in [
+        (Outcome::Failed, Ending::Failed),
+        (Outcome::NotFound, Ending::NotFound),
+        (
+            Outcome::Refused(Refused::NotAllowed),
+            Ending::Refused(Refused::NotAllowed),
+        ),
+        (
+            Outcome::Refused(Refused::UnknownOperation),
+            Ending::Refused(Refused::UnknownOperation),
+        ),
+    ] {
+        let (mut c, _) = client(keys(true), list.clone());
+        let fake = Fake(BTreeMap::from([(FIND_MOVIES, Ok(outcome))]));
+        let action = MOVIE_CLIENT
+            .raise(Gesture::Choose {
+                action: "load",
+                entity: None,
+            })
+            .unwrap();
+        let dispatched = c.dispatch(action);
+        send(&mut c, &fake, dispatched);
+        assert_eq!(c.status(&list), Status::Ended(&expected));
+        assert!(c.list(&list).is_none(), "{expected:?} shown as a list");
+    }
+}
+
+#[test]
+fn unknown_permission_fails_closed() {
+    let (mut c, _) = client(keys(true), at("MovieClient", ViewKind::List, None));
+    assert_eq!(c.permission("MovieClient", "save"), Permission::Unknown);
+    assert!(!c.permission("MovieClient", "save").offered());
+    c.set_permission(UPDATE_MOVIE, false);
+    assert!(!c.permission("MovieClient", "save").offered());
+    c.set_permission(UPDATE_MOVIE, true);
+    assert!(c.permission("MovieClient", "save").offered());
+}
+
+#[test]
+fn out_of_reach_marks_earlier_data_and_keeps_the_change_waiting() {
+    let m1 = Id::from_text("M1");
+    let list = at("MovieClient", ViewKind::List, None);
+    let (mut c, time) = client(keys(true), list.clone());
+    let loaded = time.get();
+    let fake = Fake(BTreeMap::from([
+        (
+            FIND_MOVIES,
+            Ok(Outcome::Found(Answer::Many(vec![record(
+                &m1, "Movie", "Film One",
+            )]))),
+        ),
+        (UPDATE_MOVIE, Err(Unreachable)),
+    ]));
+    let load = MOVIE_CLIENT
+        .raise(Gesture::Choose {
+            action: "load",
+            entity: None,
+        })
+        .unwrap();
+    let dispatched = c.dispatch(load);
+    send(&mut c, &fake, dispatched);
+    assert!(!c.list(&list).unwrap().earlier);
+
+    time.set(loaded + Duration::from_secs(60));
+    let save = MOVIE_CLIENT
+        .raise(Gesture::Submit {
+            action: "save",
+            entity: Some(m1.clone()),
+            draft: Fields::from([("runtime".into(), Value::Int(95))]),
+        })
+        .unwrap();
+    let dispatched = c.dispatch(save);
+    send(&mut c, &fake, dispatched);
+
+    let shown = c.list(&list).unwrap();
+    assert_eq!(shown.data, vec![m1.clone()]);
+    assert!(shown.earlier && shown.received == loaded);
+    assert!(c.entity(&m1).unwrap().earlier);
+    assert_eq!(
+        c.reachability(),
+        Reachability::Unreachable { since: time.get() }
+    );
+    assert_eq!(c.pending().len(), 1, "waiting, never done");
+    assert_eq!(c.status(&list), Status::Pending);
+}
+
+#[test]
+fn a_repeated_event_is_taken_once() {
+    let (mut c, _) = client(keys(true), at("MovieClient", ViewKind::List, None));
+    assert!(c.event("MovieController", "movie_changed-1"));
+    assert!(!c.event("MovieController", "movie_changed-1"));
+    assert!(c.event("MovieController", "movie_changed-2"));
+}
