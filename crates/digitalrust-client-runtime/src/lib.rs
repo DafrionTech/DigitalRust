@@ -249,6 +249,7 @@ impl<C: Clock> Client<C> {
                 );
                 None
             }
+            Answer::Id(id) => Some(id),
             Answer::Done => None,
         }
     }

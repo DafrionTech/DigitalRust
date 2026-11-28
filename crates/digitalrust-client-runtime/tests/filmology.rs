@@ -3,7 +3,8 @@
 use digitalrust_client_core::Clock;
 use digitalrust_client_core::controller::{Controller, EntityController, Gesture};
 use digitalrust_client_core::transport::{
-    Answer, Call, OperationRef, Outcome, Record, Refused, Transport, Unreachable, refused_field,
+    Answer, Call, Invalid, OperationRef, Outcome, Record, Refused, Transport, Unreachable,
+    refused_field,
 };
 use digitalrust_client_core::view::ViewKind;
 use digitalrust_client_runtime::{
@@ -12,7 +13,6 @@ use digitalrust_client_runtime::{
 };
 use digitalrust_conformance::filmology::MODEL;
 use digitalrust_core::concept::{Fields, Value};
-use digitalrust_core::entity::Restriction;
 use digitalrust_core::id::Id;
 use digitalrust_core::validation::Refusal;
 use std::cell::Cell;
@@ -84,6 +84,7 @@ fn record(id: &Id, ty: &str, name: &str) -> Record {
         id: id.clone(),
         entity_type: ty.into(),
         values: Fields::from([("name".into(), Value::text(name))]),
+        related: BTreeMap::new(),
     }
 }
 
@@ -213,9 +214,10 @@ fn a_refusal_keeps_the_draft_and_names_the_check() {
     let (mut c, _) = client(keys(true), edit.clone());
     c.draft_mut(&edit).insert("runtime".into(), Value::Int(30));
 
-    let refusal = Refusal::Restriction {
-        value: "alias".into(),
-        restriction: Restriction::MaxChars(20),
+    let refusal = Invalid {
+        check: "restriction".into(),
+        field: Some("alias".into()),
+        message: "`alias` breaks MaxChars(20)".into(),
     };
     let fake = Fake(BTreeMap::from([(
         UPDATE_MOVIE,
@@ -234,7 +236,7 @@ fn a_refusal_keeps_the_draft_and_names_the_check() {
     let Status::Ended(Ending::Refused(Refused::InvalidInput(found))) = c.status(&edit) else {
         panic!("{:?}", c.status(&edit))
     };
-    assert_eq!(refused_field(found), Some("alias"));
+    assert_eq!(found, &refusal);
     assert_eq!(c.draft(&edit).unwrap()["runtime"], Value::Int(30));
 }
 
@@ -251,6 +253,7 @@ fn an_early_check_refuses_before_anything_is_sent() {
         draft: Fields::from([("year".into(), Value::Int(927))]),
     });
     assert!(matches!(refused, Err(Refusal::Restriction { ref value, .. }) if value == "year"));
+    assert_eq!(refused_field(&refused.unwrap_err()), Some("year"));
     let runtime = MOVIE_CLIENT.raise(Gesture::Submit {
         action: "save",
         entity: None,

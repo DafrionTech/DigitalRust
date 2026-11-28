@@ -1,0 +1,29 @@
+[package]
+name = "digitalrust-client-http"
+description = "Dionysus client transport over the HTTP wire of digitalrust-axum"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+digitalrust-core.workspace = true
+digitalrust-client-core = { path = "../digitalrust-client-core" }
+hyper = { version = "1", features = ["client", "http1"] }
+hyper-util = { version = "0.1", features = ["tokio"] }
+http-body-util = "0.1"
+tokio = { version = "1", features = ["net", "rt", "time"] }
+serde_json = "1"
+
+[dev-dependencies]
+digitalrust-axum = { path = "../digitalrust-axum" }
+digitalrust-codecs.workspace = true
+digitalrust-conformance.workspace = true
+digitalrust-runtime.workspace = true
+digitalrust-client-runtime = { path = "../digitalrust-client-runtime" }
+axum = { version = "0.8", default-features = false, features = ["http1", "tokio"] }
+tokio = { version = "1", features = ["macros", "net", "rt"] }

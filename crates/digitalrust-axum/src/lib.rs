@@ -8,6 +8,10 @@
 //!   input, 415 refused because the body's media type has no codec, 403 refused as not allowed,
 //!   404 refused as unknown operation, 500 failure. 503 means admission turned the request away
 //!   before it became an operation. Body shapes: [`digitalrust_codecs::JsonCodec`].
+//! - A refusal as invalid input (422, 415) also names its check, so a form shows it next to the
+//!   widget (Dionysus 2.7): `check` is a stable code, `field` the value or role it concerns, when
+//!   one. Both sit beside `message`, so a body without them stays valid:
+//!   ``{"ending":"refused","reason":"invalid_input","check":"restriction","field":"year","message":"`year` breaks Digits(4)"}``.
 //! - `GET /openapi.json`: the service description, generated from the operation descriptors (1.21).
 
 use axum::body::Bytes;
@@ -187,6 +191,8 @@ pub fn description<'a>(operations: impl Iterator<Item = &'a Operation>) -> Json 
                     "ending": {"const": "refused"},
                     "reason": {"enum": ["invalid_input", "not_allowed", "unknown_operation"]},
                     "message": {"type": "string"},
+                    "check": {"type": "string"},
+                    "field": {"type": "string"},
                 },
             },
             "Failure": {
