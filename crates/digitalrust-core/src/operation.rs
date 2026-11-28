@@ -154,6 +154,9 @@ pub enum Ending {
     Refused(Refused),
     /// Undoes the request and carries no stored data and no technical detail.
     Failure,
+    /// A failure that may pass when tried again, named by a stable outcome such as `contention` or
+    /// `holder_unavailable` (Policy Inquiry reference §2). Like [`Ending::Failure`] it undoes the request.
+    Unavailable(String),
 }
 
 #[cfg(test)]

@@ -1,9 +1,12 @@
-//! Logic component: runs every request in the order of spec §2 (Aphrodites 1.12–1.15).
+//! Logic component: runs every request in the order of spec §2 (Aphrodites 1.12–1.15, 2.4, 2.14).
 //!
-//! Step 1 order: resolve the operation, check its input, permission (everything allowed), open the
-//! unit of work, run the method and its action sequence, evaluate the rules, commit, translate the ending.
-//! Events (steps 6–7 of §2) and the access filter arrive at Step 2.
+//! Order: resolve the operation, check its input, permission (everything allowed), open the unit of
+//! work, run the method and its action sequence, evaluate the rules, commit, translate the ending.
+//! Action keys may lead into other components (2.4). The access filter (step 2) and events
+//! (steps 4, 6, 7) are marked as hooks in [`Dispatcher::dispatch`] and not wired yet.
 
+use crate::components::Reference;
+use crate::network::{Call, Network, Unreachable};
 use crate::persistence::{StorageFailure, Store, WorkError};
 use digitalrust_core::action_key::ActionKey;
 use digitalrust_core::entity::{Kind, Model, Side, ValueType};
@@ -13,7 +16,7 @@ use digitalrust_core::operation::{
 };
 use digitalrust_core::validation::Refusal;
 use std::collections::BTreeMap;
-use std::sync::Arc;
+use std::sync::{Arc, Weak};
 
 /// A controller method. It stages changes on the request's graph and may raise actions; it cannot commit.
 pub type Method = Arc<dyn Fn(&mut Work<'_>, &Input) -> Result<Output, WorkError> + Send + Sync>;
@@ -201,39 +204,136 @@ struct Routes {
     keys: Vec<ActionKey>,
 }
 
+/// How many calls into other components one request may make.
+const MAX_CALLS: usize = 16;
+
+/// The calls a request made into other components, and their answers.
+///
+/// A store's unit of work is synchronous, so a method cannot wait for another component inside it.
+/// When a method asks a call that has no answer yet, the unit of work is abandoned, keeping nothing;
+/// the dispatcher makes the call outside it and runs the method again, which then reads the answer.
+/// No transaction is held open while another component works (spec §2).
+// shortcut: a method with n calls runs n + 1 times; give methods an async form when one is expensive to repeat.
+#[derive(Default)]
+struct Calls {
+    answered: Vec<(Call, Result<Ending, Unreachable>)>,
+    asked: usize,
+    pending: Option<Call>,
+    /// Set when following a reference found its owner unreachable: the request ends with this outcome.
+    unavailable: Option<String>,
+}
+
+enum Route<'a> {
+    Local(&'static str, &'a Method),
+    Peer(Call),
+}
+
+/// A call into another component that did not end in a result.
+enum NoAnswer {
+    /// Not made yet, or the method's calls changed between runs.
+    Pending,
+    /// The target refused the call. The calling component built it, so this is its defect.
+    Refused,
+    /// The target cannot be reached, or failed.
+    Unreachable,
+}
+
 /// What a method sees while it runs: the request's staged graph, and the actions it may raise.
 pub struct Work<'a> {
     pub graph: &'a mut Graph,
     controller: &'static str,
     routes: &'a Routes,
+    calls: &'a mut Calls,
 }
 
-impl Work<'_> {
-    /// Raises `action` in this controller. The first action key that fits runs its method of the
-    /// target controller, in the same unit of work (1.15).
+impl<'a> Work<'a> {
+    /// Raises `action` in this controller. The first action key that fits runs its method: in
+    /// a controller of this component, in the same unit of work (1.15), or a public operation of
+    /// another component (2.4). A target that cannot be reached fails the request.
     pub fn raise(&mut self, action: &str, input: &Input) -> Result<Output, WorkError> {
-        let routes = self.routes;
-        let target = routes
+        match self.route(action, input)? {
+            Route::Local(controller, method) => method(
+                &mut Work {
+                    graph: &mut *self.graph,
+                    controller,
+                    routes: self.routes,
+                    calls: &mut *self.calls,
+                },
+                input,
+            ),
+            Route::Peer(call) => self.answer(call).map_err(|_| StorageFailure::Failed.into()),
+        }
+    }
+
+    /// Reads the entity `reference` leads to, through the public operation an action key gives
+    /// for `action`. It must lead to the reference's owner. When the owner cannot be reached the
+    /// request ends as the failure `<role>_unavailable`, never as "not found" (2.14).
+    pub fn follow(
+        &mut self,
+        reference: &Reference,
+        action: &str,
+        input: &Input,
+    ) -> Result<Output, WorkError> {
+        let failed = || Err(StorageFailure::Failed.into());
+        let Route::Peer(call) = self.route(action, input)? else {
+            return failed();
+        };
+        if call.component != reference.component {
+            return failed();
+        }
+        match self.answer(call) {
+            Ok(output) => Ok(output),
+            Err(NoAnswer::Unreachable) => {
+                self.calls.unavailable = Some(format!("{}_unavailable", reference.role));
+                failed()
+            }
+            Err(NoAnswer::Pending | NoAnswer::Refused) => failed(),
+        }
+    }
+
+    fn route(&self, action: &str, input: &Input) -> Result<Route<'a>, WorkError> {
+        let routes: &'a Routes = self.routes;
+        let route = routes
             .keys
             .iter()
             .filter(|k| k.fits(action, self.controller))
             .find_map(|k| {
+                if !k.component.is_empty() {
+                    return Some(Route::Peer(Call {
+                        decorator: k.decorator.to_owned(),
+                        component: k.component.to_owned(),
+                        operation: k.method(action).to_owned(),
+                        input: input.clone(),
+                    }));
+                }
                 let controller = routes.controllers.iter().find(|c| c.name == k.target)?;
-                Some((controller.name, controller.methods.get(k.method(action))?))
+                Some(Route::Local(
+                    controller.name,
+                    controller.methods.get(k.method(action))?,
+                ))
             });
         // An action no key leads anywhere is a defect of the application, not of the caller's
         // input, so the request fails and the caller learns nothing more.
-        let Some((controller, method)) = target else {
-            return Err(StorageFailure::Failed.into());
+        route.ok_or(StorageFailure::Failed.into())
+    }
+
+    fn answer(&mut self, call: Call) -> Result<Output, NoAnswer> {
+        let asked = self.calls.asked;
+        self.calls.asked += 1;
+        let Some((made, answer)) = self.calls.answered.get(asked) else {
+            self.calls.pending = Some(call);
+            return Err(NoAnswer::Pending);
         };
-        method(
-            &mut Work {
-                graph: &mut *self.graph,
-                controller,
-                routes,
-            },
-            input,
-        )
+        if *made != call {
+            return Err(NoAnswer::Pending);
+        }
+        match answer {
+            Ok(Ending::Result(output)) => Ok(output.clone()),
+            Ok(Ending::Refused(_)) => Err(NoAnswer::Refused),
+            Ok(Ending::Failure | Ending::Unavailable(_)) | Err(Unreachable) => {
+                Err(NoAnswer::Unreachable)
+            }
+        }
     }
 }
 
@@ -242,6 +342,7 @@ pub struct Dispatcher<S> {
     store: S,
     routes: Routes,
     rules: RulesHook,
+    network: Option<Weak<dyn Network>>,
 }
 
 impl<S: Store> Dispatcher<S> {
@@ -253,7 +354,17 @@ impl<S: Store> Dispatcher<S> {
                 keys: Vec::new(),
             },
             rules: Box::new(|_, _| Ok(())),
+            network: None,
         }
+    }
+
+    /// Where action keys into other components lead, usually the [`crate::components::ComponentManager`]
+    /// this component is installed in. It is held weakly, so the manager and its components do not
+    /// keep each other alive. Without one, every such key fails.
+    pub fn network<N: Network + 'static>(mut self, network: &Arc<N>) -> Self {
+        let network: Weak<dyn Network> = Arc::downgrade(network) as Weak<dyn Network>;
+        self.network = Some(network);
+        self
     }
 
     /// Panics when an operation name is already taken: names are unique in the component (1.12).
@@ -306,32 +417,78 @@ impl<S: Store> Dispatcher<S> {
         if let Err(refused) = op.check(&input) {
             return Ending::Refused(refused);
         }
-        // Permission: at Step 1 every operation is allowed. The access filter (2.13) goes here.
+
+        // ── §2 step 2: ACCESS FILTER HOOK (2.13) ──────────────────────────────────────────────
+        // Not wired yet: every operation is allowed. Ask the access filter here, with the caller
+        // and `op.name`; a "no" returns `Ending::Refused(Refused::NotAllowed)` before any method runs.
+        // ──────────────────────────────────────────────────────────────────────────────────────
+
         let method = &controller.methods[&op.name];
         let (routes, rules) = (&self.routes, &self.rules);
-        let ended = self
-            .store
-            .transaction(move |graph| {
-                // shortcut: the rules compare against a full copy of the graph; keep a change log instead when graphs grow.
-                let before = graph.clone();
-                let output = method(
-                    &mut Work {
-                        graph: &mut *graph,
-                        controller: controller.name,
-                        routes,
-                    },
-                    &input,
-                )?;
-                rules(&before, graph)?;
-                Ok(output)
-            })
-            .await;
+        let mut calls = Calls::default();
+        let ended = loop {
+            (calls.asked, calls.unavailable) = (0, None);
+            let ended = self
+                .store
+                .transaction(|graph| {
+                    // shortcut: the rules compare against a full copy of the graph; keep a change log instead when graphs grow.
+                    let before = graph.clone();
+                    // ── §2 step 4: EVENT STAGING HOOK (2.6, 2.7) ──────────────────────────────
+                    // Not wired yet. Give `Work` the request's staged events here, so a method can
+                    // stage them beside its changes.
+                    // ──────────────────────────────────────────────────────────────────────────
+                    let output = method(
+                        &mut Work {
+                            graph: &mut *graph,
+                            controller: controller.name,
+                            routes,
+                            calls: &mut calls,
+                        },
+                        &input,
+                    );
+                    // A method that asked a call without an answer keeps nothing, whatever it returned.
+                    if calls.pending.is_some() {
+                        return Err(StorageFailure::Failed.into());
+                    }
+                    let output = output?;
+                    rules(&before, graph)?;
+                    // ── §2 step 6: OUTBOX HOOK (1.9) ──────────────────────────────────────────
+                    // Not wired yet. Write an outbox row for each staged event into this same
+                    // transaction; a failure from here on discards the events with the changes.
+                    // ──────────────────────────────────────────────────────────────────────────
+                    Ok(output)
+                })
+                .await;
+            let Some(call) = calls.pending.take() else {
+                break ended;
+            };
+            if calls.answered.len() == MAX_CALLS {
+                return Ending::Failure;
+            }
+            let answer = match self.network.as_ref().and_then(Weak::upgrade) {
+                Some(network) => network.call(call.clone()).await,
+                None => Err(Unreachable),
+            };
+            calls.answered.push((call, answer));
+        };
+
+        // ── §2 step 7: EVENT PUBLICATION HOOK (2.7, 2.8) ──────────────────────────────────────
+        // Not wired yet. When `ended` is `Ok`, the commit succeeded: publish the staged events to
+        // subscribers by type here, isolating a failing subscriber. On `Err` they are discarded.
+        // ──────────────────────────────────────────────────────────────────────────────────────
+
         match ended {
             Ok(output) => Ending::Result(output),
             Err(WorkError::Refused(refusal)) => {
                 Ending::Refused(Refused::InvalidInput(refusal.to_string()))
             }
-            Err(WorkError::Storage(_)) => Ending::Failure,
+            Err(WorkError::Storage(_)) if calls.unavailable.is_some() => {
+                Ending::Unavailable(calls.unavailable.unwrap_or_default())
+            }
+            Err(WorkError::Storage(StorageFailure::Busy)) => {
+                Ending::Unavailable("contention".into())
+            }
+            Err(WorkError::Storage(StorageFailure::Failed)) => Ending::Failure,
         }
     }
 }

@@ -7,6 +7,7 @@
 //! - `{"ending":"result","outcome":"not_found"}`
 //! - `{"ending":"refused","reason":"invalid_input"|"not_allowed"|"unknown_operation","message":".."}`
 //! - `{"ending":"failure"}`: nothing else, so no stored data or technical detail leaves (1.14).
+//! - `{"ending":"failure","outcome":"contention"|"<role>_unavailable"}`: a failure worth trying again.
 //!
 //! shortcut: no RFC 8785 canonical bytes yet; add them when digests need them (Step 2).
 
@@ -72,6 +73,7 @@ impl Codec for JsonCodec {
                 json!({"ending": "refused", "reason": reason, "message": message})
             }
             Ending::Failure => json!({"ending": "failure"}),
+            Ending::Unavailable(outcome) => json!({"ending": "failure", "outcome": outcome}),
         };
         answer.to_string().into_bytes()
     }
