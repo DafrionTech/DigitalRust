@@ -1,4 +1,4 @@
-# DUK Phases 1 "Show" and 2 "Work": the Rune renderer and the Filmology client.
+# DUK Phases 1 "Show" to 4 "Stay current": the Rune renderer and the Filmology client.
 # Its own workspace and lockfile, so Rune's [patch.crates-io] forks never reach the main workspace.
 [workspace]
 resolver = "3"

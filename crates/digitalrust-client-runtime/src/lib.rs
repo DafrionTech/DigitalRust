@@ -61,6 +61,8 @@ pub struct Pending {
     pub origin: Location,
     pub call: Call,
     pub then: Option<ClientTarget>,
+    /// No answer arrived (the server was out of reach): still waiting, not known to be done.
+    pub lost: bool,
 }
 
 /// How the last answered request of a location ended.
@@ -87,6 +89,8 @@ pub struct Snapshot<T> {
     pub data: T,
     pub received: SystemTime,
     pub earlier: bool,
+    /// The request whose answer this is. An answer to an older request never replaces it (DUK-08).
+    pub request: RequestId,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -119,7 +123,8 @@ pub struct Client<C> {
     lists: BTreeMap<Location, Snapshot<Vec<Id>>>,
     drafts: BTreeMap<Location, Fields>,
     pending: BTreeMap<RequestId, Pending>,
-    endings: BTreeMap<Location, Ending>,
+    /// With the request it ended, so a late answer to an older request does not replace it.
+    endings: BTreeMap<Location, (RequestId, Ending)>,
     // shortcut: one answer per operation for this caller, not per entity (Dionysus open decision 3).
     permissions: BTreeMap<OperationRef, bool>,
     reachability: Reachability,
@@ -182,6 +187,7 @@ impl<C: Clock> Client<C> {
                         origin,
                         call: call.clone(),
                         then,
+                        lost: false,
                     },
                 );
                 Dispatched::Call(id, call)
@@ -194,6 +200,9 @@ impl<C: Clock> Client<C> {
     pub fn complete(&mut self, id: RequestId, answer: Result<Outcome, Unreachable>) {
         let outcome = match answer {
             Err(Unreachable) => {
+                if let Some(p) = self.pending.get_mut(&id) {
+                    p.lost = true;
+                }
                 self.reachability = Reachability::Unreachable {
                     since: self.clock.now(),
                 };
@@ -214,7 +223,7 @@ impl<C: Clock> Client<C> {
                 if !request.call.input.is_empty() {
                     self.drafts.remove(&request.origin);
                 }
-                let opened = self.apply(&request.origin, answer);
+                let opened = self.apply(id, &request.origin, answer);
                 if let (Some(target), true) = (request.then, *self.current() == request.origin) {
                     // A form that went through is done: where it leads replaces it, so Back skips it.
                     if request.origin.view == ViewKind::Edit && self.can_go_back() {
@@ -222,7 +231,7 @@ impl<C: Clock> Client<C> {
                     }
                     // An answer naming no entity (an update's) leads to the entity the call was on.
                     self.go(target, opened.or(request.call.entity));
-                    self.endings.insert(self.current().clone(), Ending::Found);
+                    self.end(self.current().clone(), id, Ending::Found);
                 }
                 Ending::Found
             }
@@ -231,36 +240,51 @@ impl<C: Clock> Client<C> {
             Outcome::Refused(refused) => Ending::Refused(refused),
             Outcome::Failed => Ending::Failed,
         };
-        self.endings.insert(request.origin, ending);
+        self.end(request.origin, id, ending);
     }
 
-    /// Stores an answer; returns the entity it names, if one.
-    fn apply(&mut self, origin: &Location, answer: Answer) -> Option<Id> {
+    /// Gives up waiting for a request whose answer was lost, such as a read nobody waits for any
+    /// more. Never for a change: that stays waiting, not known to be done (Dionysus 4.4).
+    pub fn abandon(&mut self, id: RequestId) -> Option<Pending> {
+        self.pending.remove(&id)
+    }
+
+    fn end(&mut self, at: Location, request: RequestId, ending: Ending) {
+        if self.endings.get(&at).is_none_or(|(r, _)| *r <= request) {
+            self.endings.insert(at, (request, ending));
+        }
+    }
+
+    /// Stores an answer to `request`; returns the entity it names, if one. Requests are numbered as
+    /// sent, so an answer arriving after one to a later request is older data and replaces nothing.
+    // shortcut: "newer" is the order this client sent its requests in, not a version from the
+    // server; use the server's version once answers carry one.
+    fn apply(&mut self, request: RequestId, origin: &Location, answer: Answer) -> Option<Id> {
         let received = self.clock.now();
+        fn fresh<T>(data: T, received: SystemTime, request: RequestId) -> Snapshot<T> {
+            Snapshot {
+                data,
+                received,
+                earlier: false,
+                request,
+            }
+        }
         let mut store = |record: Record| {
             let id = record.id.clone();
-            self.entities.insert(
-                id.clone(),
-                Snapshot {
-                    data: record,
-                    received,
-                    earlier: false,
-                },
-            );
+            if self.entities.get(&id).is_none_or(|s| s.request <= request) {
+                self.entities
+                    .insert(id.clone(), fresh(record, received, request));
+            }
             id
         };
         match answer {
             Answer::One(record) => Some(store(record)),
             Answer::Many(records) => {
-                let ids = records.into_iter().map(&mut store).collect();
-                self.lists.insert(
-                    origin.clone(),
-                    Snapshot {
-                        data: ids,
-                        received,
-                        earlier: false,
-                    },
-                );
+                let ids: Vec<Id> = records.into_iter().map(&mut store).collect();
+                if self.lists.get(origin).is_none_or(|s| s.request <= request) {
+                    self.lists
+                        .insert(origin.clone(), fresh(ids, received, request));
+                }
                 None
             }
             Answer::Id(id) => Some(id),
@@ -283,7 +307,10 @@ impl<C: Clock> Client<C> {
     pub fn status(&self, at: &Location) -> Status<'_> {
         match self.pending.values().find(|p| p.origin == *at) {
             Some(pending) => Status::Pending(pending),
-            None => self.endings.get(at).map_or(Status::Idle, Status::Ended),
+            None => self
+                .endings
+                .get(at)
+                .map_or(Status::Idle, |(_, e)| Status::Ended(e)),
         }
     }
 

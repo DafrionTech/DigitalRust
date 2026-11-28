@@ -1,14 +1,21 @@
+test tests::client_controllers_hold_no_business_rule ... ok
 test tests::primary_actions_carry_the_accent ... ok
 test tests::views_emit_gestures_only ... ok
+test tests::out_of_reach_marks_the_list_as_earlier_and_stays_usable ... ok
 test tests::each_ending_looks_distinct ... ok
+test tests::removing_the_director_key_keeps_the_movie_view ... ok
+test tests::an_out_of_order_answer_never_overwrites_newer_data ... ok
 test tests::a_refused_movie_form_keeps_every_typed_field ... ok
-test tests::over_http_off_the_ui_thread ... ok
-test tests::keyboard_walks_list_movie_director_and_back ... ok
+test tests::a_change_with_a_lost_answer_stays_waiting ... ok
 test tests::reader_is_offered_no_change_and_the_server_refuses_a_delete ... ok
+test tests::keyboard_walks_list_movie_director_and_back ... ok
+test tests::navigation_follows_action_keys_and_back_always_works ... ok
+test tests::over_http_off_the_ui_thread ... ok
 test tests::keyboard_only_edit ... ok
+test tests::two_clients_stay_current_by_events_taken_once ... ok
 test tests::a_slow_answer_leaves_the_client_usable ... ok
 test tests::every_movie_widget_is_reached_by_tab_and_named ... ok
 test tests::read_only_values_cannot_be_edited ... ok
 test tests::following_m1s_relationships_shows_what_the_server_holds ... ok
 test tests::work_scenario_as_editor ... ok
-test result: ok. 13 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 11.71s
+test result: ok. 20 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 13.29s

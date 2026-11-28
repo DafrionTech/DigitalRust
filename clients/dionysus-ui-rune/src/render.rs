@@ -8,13 +8,14 @@ use digitalrust_client_core::controller::Gesture;
 use digitalrust_client_core::transport::{Record, Refused};
 use digitalrust_client_core::view::{Component, Source, ViewDescriptor, ViewKind, Widget};
 use digitalrust_core::operation::FieldType;
-use digitalrust_client_runtime::{Ending, Status};
+use digitalrust_client_runtime::{Ending, Reachability, Status};
 use digitalrust_core::entity::Kind as RelKind;
 use digitalrust_core::id::Id;
 use rune::{Color, Cx, El, LiveRegion, ScrollSpec, TextEdit, TextStyle, Tx, col, row, text};
 use rune_kit::{Button, ButtonVariant, Card, Cell, Dialog, Kit, PaletteSeed, Spinner, Table, TableColumn, TableState, TextInput};
 use std::borrow::Cow;
 use std::collections::BTreeMap;
+use std::time::{SystemTime, UNIX_EPOCH};
 
 /// The app state plus what only Rune needs: the inputs' text and the list's table.
 pub struct Ui {
@@ -132,7 +133,10 @@ fn header(s: &Ui, k: &Kit) -> El {
 fn status_bar(s: &Ui, k: &Kit) -> El {
     let n = s.app.client.pending().len();
     let server = s.app.remote.as_ref().map_or_else(|| "in-process Filmology".to_owned(), |r| format!("Filmology over HTTP at {}", r.address));
-    let msg = if n == 0 { format!("Server: {server}. No request in flight.") } else { format!("Server: {server}. {n} request(s) in flight.") };
+    let mut msg = if n == 0 { format!("Server: {server}. No request in flight.") } else { format!("Server: {server}. {n} request(s) in flight.") };
+    if let Reachability::Unreachable { since } = s.app.client.reachability() {
+        msg = format!("Server: {server}. Out of reach since {}. Earlier data is marked with its time. {n} request(s) waiting for an answer.", clock(since));
+    }
     row().key("status").w_full().px(14.0).py(6.0).fill(k.c.layer_01).child(text(msg).font(k.ty.small).color(k.c.text_weak).live_region(LiveRegion::Polite))
 }
 
@@ -153,6 +157,13 @@ fn boundary(status: Status<'_>, what: &str, have_data: bool, k: &Kit) -> Option<
     };
     match status {
         Status::Idle | Status::Ended(Ending::Found) => None,
+        Status::Pending(p) if p.lost => Some(panel(
+            "lost",
+            "Waiting for the server's answer".into(),
+            "No answer arrived: the server is out of reach. The change is not known to be done, and it is not sent again.".into(),
+            k.c.info.fg,
+            LiveRegion::Polite,
+        )),
         Status::Pending(p) => {
             let title = if is_change(p.call.operation.method) {
                 "Sending the change…".to_owned()
@@ -193,6 +204,41 @@ fn boundary(status: Status<'_>, what: &str, have_data: bool, k: &Kit) -> Option<
             LiveRegion::Assertive,
         )),
     }
+}
+
+/// A time as the person reads it: hours, minutes and seconds, UTC.
+// shortcut: UTC, no date and no locale; use the person's time zone once the client has a locale.
+fn clock(t: SystemTime) -> String {
+    let s = t.duration_since(UNIX_EPOCH).map_or(0, |d| d.as_secs()) % 86_400;
+    format!("{:02}:{:02}:{:02} UTC", s / 3600, s / 60 % 60, s % 60)
+}
+
+/// Data from an earlier answer is never shown as current (Dionysus 4.3): it says when it was
+/// received. With nothing received and the server out of reach, it says that instead.
+fn earlier(s: &Ui, snapshot: Option<(SystemTime, bool)>, k: &Kit) -> Option<El> {
+    let since = match s.app.client.reachability() {
+        Reachability::Unreachable { since } => Some(since),
+        Reachability::Reachable => None,
+    };
+    let (key, title, detail) = match (snapshot, since) {
+        (Some((received, true)), Some(since)) => ("earlier", format!("Earlier data, received at {}", clock(received)), format!("The server is out of reach since {}. This is what it last sent; it may have changed since.", clock(since))),
+        (Some((received, true)), None) => ("earlier", format!("Earlier data, received at {}", clock(received)), "Not read again since the server was out of reach; it may have changed since.".to_owned()),
+        (None, Some(since)) => ("out-of-reach", "Out of reach".to_owned(), format!("The server is out of reach since {}. Nothing was received for this view.", clock(since))),
+        _ => return None,
+    };
+    Some(
+        col()
+            .key(key)
+            .w_full()
+            .gap(4.0)
+            .padding(14.0)
+            .radius(8.0)
+            .fill(k.c.layer_02)
+            .border(1.5, k.c.warning.fg)
+            .live_region(LiveRegion::Polite)
+            .child(text(title).font(k.ty.body_medium).color(k.c.warning.fg))
+            .child(text(detail).color(k.c.text_weak).wrap()),
+    )
 }
 
 /// The value an entity is shown by in a list: its label, never its identifier.
@@ -244,6 +290,7 @@ fn list_report(s: &Ui, k: &Kit) -> El {
         );
     }
     let mut page = col().key("list-report").w_full().gap(14.0).child(top);
+    page = page.children(earlier(s, list.map(|l| (l.received, l.earlier)), k));
     if let Some(b) = boundary(s.app.client.status(at), &kind.plural.to_lowercase(), list.is_some(), k) {
         page = page.child(b);
     }
@@ -281,15 +328,16 @@ fn object_page(s: &Ui, k: &Kit) -> El {
     let what = kind.ty.to_lowercase();
     let mut page = col().key("object-page").w_full().gap(14.0);
     let banner = boundary(s.app.client.status(at), &what, record.is_some(), k);
+    let stale = earlier(s, record.map(|r| (r.received, r.earlier)), k);
     let Some(record) = record else {
         // Nothing arrived: no title, no empty fields, only what the boundary says.
-        return page.child(heading(kind.ty, k)).children(banner);
+        return page.child(heading(kind.ty, k)).children(stale).children(banner);
     };
     let record = &record.data;
     page = page.child(
         col().gap(2.0).child(heading(label(&record.values).unwrap_or_else(|| format!("Unnamed {what}")), k)).child(text(kind.ty).font(k.ty.small).color(k.c.text_weak)),
     );
-    page = page.children(banner);
+    page = page.children(stale).children(banner);
     page = page.child(actions(s, v, record, k));
     let props = v.widgets.iter().filter(|w| !matches!(w.source, Source::Role(_))).map(|w| property(s, w, k));
     let roles = v.widgets.iter().filter(|w| matches!(w.source, Source::Role(_))).map(|w| relationship(s, v.controller, w, record, k));
