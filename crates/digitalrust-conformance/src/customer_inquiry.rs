@@ -11,7 +11,7 @@ use digitalrust_core::entity::{EntityType, Model, Restriction, ValueDescriptor a
 use digitalrust_core::graph::Graph;
 use digitalrust_core::id::Id;
 use digitalrust_core::manifest::{Binding, Level, Manifest, Measure, Metamodel, Needs};
-use digitalrust_core::operation::{Field, FieldType, Operation, Output, OutputType, View};
+use digitalrust_core::operation::{Ending, Field, FieldType, Operation, Output, OutputType, View};
 use digitalrust_runtime::dispatcher::{Controller, Dispatcher};
 use digitalrust_runtime::persistence::{Outbox, Store, WorkError};
 use std::collections::BTreeMap;
@@ -96,6 +96,20 @@ pub fn binding() -> Binding {
 }
 
 /// A customer's identifier is its customer number (reference §2).
+/// The measure each inquiry counts toward: one of the reference's four outcomes (§2).
+pub fn outcome(operation: &str, ending: &Ending) -> Option<&'static str> {
+    if operation != "inquire_customer" {
+        return None;
+    }
+    match ending {
+        Ending::Result(Output::Entity(Some(_))) => Some("inquire.found.count"),
+        Ending::Result(Output::Entity(None)) => Some("inquire.not_found.count"),
+        Ending::Unavailable(o) if o == "contention" => Some("inquire.contention.count"),
+        Ending::Failure => Some("inquire.storage_error.count"),
+        _ => None,
+    }
+}
+
 pub fn dispatcher<S: Outbox>(store: S) -> Dispatcher<S> {
     let inquire = Operation {
         name: "inquire_customer".into(),

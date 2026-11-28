@@ -2,7 +2,7 @@
 //! runtime and the transport. Renderer-free: nothing here names the renderer.
 
 use crate::http::{Remote, Wake};
-use crate::transport::{InProcess, LISTS, show};
+use crate::transport::{InProcess, LISTS, MOVIE_CHANGED, show};
 use digitalrust_client_core::SystemClock;
 use digitalrust_client_core::controller::{Action, Controller, EntityController, Gesture};
 use digitalrust_client_core::transport::{Call, Invalid, OperationRef, Outcome, Refused, Transport, Unreachable};
@@ -14,7 +14,13 @@ use digitalrust_core::entity::Restriction;
 use digitalrust_core::id::Id;
 use digitalrust_core::operation::{FieldType, Operation};
 use std::collections::BTreeMap;
-use std::sync::Arc;
+use digitalrust_runtime::events::Event;
+use std::sync::{Arc, mpsc};
+
+/// HTTP mode has no event wire: it reads the view again this often, in app seconds.
+// shortcut: poll instead of events over HTTP; Dionysus specifies no client event wire. Replace
+// with a subscription once Aphrodites names one (SSE, WebSocket or the mesh).
+pub const POLL: f64 = 5.0;
 
 /// One entity type with views: its client controller, its server controller and operations, and
 /// the actions that open one of its entities and list its entities for a picker, from any view.
@@ -170,23 +176,37 @@ pub struct State {
     pub picking: Option<Pick>,
     /// The entity a delete waits on the person's confirmation for (Dionysus 2.8).
     pub confirm: Option<Id>,
+    /// Events from the in-process server's bus, taken at the next delivery. None over HTTP.
+    events: Option<mpsc::Receiver<Event>>,
+    /// Over HTTP: when the view is read again next (see [`POLL`]).
+    pub next_poll: f64,
 }
 
 impl State {
     pub fn new(server: InProcess) -> Self {
-        Self::with(Arc::new(server), None)
+        Self::in_process(Arc::new(server), keys())
+    }
+
+    /// A client of `server` in this process with the action keys `keys`. Several may share one
+    /// server: each subscribes to its events (reference check 4.a).
+    pub fn in_process(server: Arc<InProcess>, keys: Keys) -> Self {
+        let (tx, rx) = mpsc::channel();
+        server.bus.subscribe(MOVIE_CHANGED, move |e| tx.send(e.clone()).map_err(|_| "client closed".to_owned()));
+        let mut s = Self::with(server, None, keys);
+        s.events = Some(rx);
+        s
     }
 
     /// `server` served over HTTP on a local port, called as `caller` (Work step 2).
     pub fn over_http(server: InProcess, caller: &str) -> Self {
         let server = Arc::new(server);
         let remote = Remote::start(server.clone(), caller);
-        Self::with(server, Some(remote))
+        Self::with(server, Some(remote), keys())
     }
 
-    fn with(server: Arc<InProcess>, remote: Option<Remote>) -> Self {
+    fn with(server: Arc<InProcess>, remote: Option<Remote>, keys: Keys) -> Self {
         let start = Location { controller: "MovieClient", view: ViewKind::List, entity: None };
-        let mut client = Client::new(SystemClock, keys(), start);
+        let mut client = Client::new(SystemClock, keys.clone(), start);
         // The only permission answer the server gives: no permission is configured for the
         // component, so every operation is allowed. Otherwise each stays unknown, offered only
         // once a call shows the server allowed it (the answer's shape is Dionysus open decision 3).
@@ -195,7 +215,7 @@ impl State {
             None => server.unrestricted(),
         };
         if unrestricted {
-            for target in keys().values() {
+            for target in keys.values() {
                 if let Target::Server { operation, .. } = target {
                     client.set_permission(*operation, true);
                 }
@@ -222,6 +242,8 @@ impl State {
             early_checks: true,
             picking: None,
             confirm: None,
+            events: None,
+            next_poll: POLL,
         };
         s.refresh();
         s
@@ -288,6 +310,11 @@ impl State {
     fn refresh(&mut self) {
         self.picking = None;
         self.confirm = None;
+        self.reread();
+    }
+
+    /// Reads what the view shows again, leaving open pickers and dialogs as they are.
+    fn reread(&mut self) {
         let at = self.location().clone();
         let action = match (at.view, &at.entity) {
             (ViewKind::List, _) => "load",
@@ -320,10 +347,37 @@ impl State {
         for (id, answer) in remote {
             self.answered(id, answer);
         }
-        delivered
+        let events: Vec<Event> = self.events.as_ref().map(|rx| rx.try_iter().collect()).unwrap_or_default();
+        for event in &events {
+            self.take_event(event);
+        }
+        if self.remote.is_some() && now >= self.next_poll {
+            self.next_poll = now + POLL;
+            if self.client.pending().values().all(|p| p.lost) {
+                self.reread();
+            }
+        }
+        delivered || !events.is_empty()
     }
 
-    fn answered(&mut self, id: RequestId, answer: Result<Outcome, Unreachable>) {
+    /// An event from the server: taken once per source and identifier (Dionysus 4.1). It says only
+    /// that a movie changed, so the client reads what it shows of that movie again from its owner,
+    /// the server, and ignores the event's data otherwise (4.2).
+    pub fn take_event(&mut self, event: &Event) {
+        if !self.client.event(&event.source, event.id.as_str()) {
+            return;
+        }
+        let Some(Value::Text(movie)) = event.data.get("id") else { return };
+        let at = self.location().clone();
+        let shown = at.controller == "MovieClient" && (at.view == ViewKind::List || at.entity.as_ref().is_some_and(|e| e.as_str() == movie));
+        // A read already on its way answers with the change too.
+        let reading = self.client.pending().values().any(|p| p.origin == at && !p.lost && !is_change(p.call.operation.method));
+        if shown && !reading {
+            self.reread();
+        }
+    }
+
+    pub(crate) fn answered(&mut self, id: RequestId, answer: Result<Outcome, Unreachable>) {
         let Some(operation) = self.client.pending().get(&id).map(|p| p.call.operation) else { return };
         // What the server did with this caller's call is its answer on the operation (Dionysus 2.1).
         match &answer {
@@ -333,7 +387,13 @@ impl State {
         }
         let before = self.location().clone();
         let changed = is_change(operation.method) && matches!(answer, Ok(Outcome::Found(_)));
+        let lost_read = !is_change(operation.method) && answer == Err(Unreachable);
         self.client.complete(id, answer);
+        // A lost read is given up: its view shows its earlier data, marked. A lost change stays
+        // waiting and is never sent again (Dionysus 4.4).
+        if lost_read {
+            self.client.abandon(id);
+        }
         // After a change the client shows the entity as the server has it: it reads it again (2.5).
         if *self.location() != before || changed {
             self.refresh();
@@ -342,7 +402,8 @@ impl State {
 
     /// When the next answer is due, if one is awaited.
     pub fn next_due(&self) -> Option<f64> {
-        self.inflight.iter().map(|(_, _, at)| *at).reduce(f64::min)
+        let poll = self.remote.is_some().then_some(self.next_poll);
+        self.inflight.iter().map(|(_, _, at)| *at).chain(poll).reduce(f64::min)
     }
 
     /// The inputs of the form on screen: the Edit view's widgets, or the create operation's inputs.

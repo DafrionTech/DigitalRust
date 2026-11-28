@@ -30,4 +30,10 @@ snap --scene reader --snap $e/work-reader.png
 snap --scene reader-delete --snap $e/work-reader-not-allowed.png
 # Keyboard only: list -> Film Two -> Edit -> runtime 30 -> Return saves.
 snap --script $e/keyboard-edit.json --snap $e/work-keyboard-edit-end.png --tree $e/tree-work-keyboard-edit-end.json
+# Navigate (Dionysus step 3): Director in M2 by the action key; the key removed (check 3.a).
+snap --scene navigate --snap $e/navigate-director.png --tree $e/tree-navigate-director.json
+snap --scene no-key --snap $e/navigate-no-key.png
+# Stay current (Dionysus step 4): earlier data marked with its time (4.c); a lost change waiting (4.d).
+snap --scene out-of-reach --snap $e/stale-list.png --tree $e/tree-stale-list.json
+snap --scene lost-change --snap $e/lost-change.png
 cargo test 2>&1 | grep -E '^test |test result' > $e/tests.txt

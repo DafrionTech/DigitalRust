@@ -14,11 +14,13 @@ use digitalrust_core::manifest::{Level, Manifest, Needs};
 use digitalrust_core::operation::{Ending, FieldType, Input, Output, View};
 use digitalrust_runtime::components::ComponentManager;
 use digitalrust_runtime::dispatcher::Dispatcher;
+use digitalrust_runtime::events::{Bus, Event};
 use digitalrust_runtime::iam::{AccessFilter, Caller};
 use digitalrust_runtime::persistence::{MemoryStore, StorageFailure, Store};
 use std::collections::BTreeMap;
 use std::future::Future;
 use std::pin::pin;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 use std::task::{Context, Poll, Waker};
 
@@ -52,7 +54,14 @@ pub struct InProcess {
     caller: Mutex<Caller>,
     /// Answers the next call with this instead of asking the server (reference check 1.e).
     prepared: Mutex<Option<Outcome>>,
+    /// The server's in-process event bus; clients in this process subscribe to it (Dionysus 4.1).
+    pub bus: Arc<Bus>,
+    /// The network is cut: no call reaches the server and none is answered (reference check 4.c).
+    cut: AtomicBool,
 }
+
+/// The event the test device publishes when a movie changed, with the movie's `id`.
+pub const MOVIE_CHANGED: &str = "movie_changed";
 
 impl InProcess {
     pub fn empty() -> Self {
@@ -67,7 +76,34 @@ impl InProcess {
         };
         let manager = Arc::new(ComponentManager::default());
         manager.install(manifest, server.clone()).expect("Filmology installs");
-        Self { server, manager, caller: Mutex::new(Caller::Anonymous), prepared: Mutex::new(None) }
+        let bus = Arc::new(Bus::new(|w| eprintln!("event bus: {w}")));
+        Self { server, manager, caller: Mutex::new(Caller::Anonymous), prepared: Mutex::new(None), bus, cut: AtomicBool::new(false) }
+    }
+
+    /// Cuts the network (true) or restores it (false).
+    pub fn cut(&self, cut: bool) {
+        self.cut.store(cut, Ordering::SeqCst);
+    }
+
+    /// Test device, not Filmology: after a committed change through MovieController, publish
+    /// `movie_changed` on the server's bus, as Filmology would with `Work::publish`.
+    // shortcut: Filmology's methods publish no event, and the server crates are not this client's to
+    // change; move the publish into Filmology's methods once the server reference names its events.
+    // Only changes made through this transport publish; seeding and other components do not.
+    fn publish_change(&self, call: &Call, outcome: &Outcome) {
+        if call.operation.controller != "MovieController" || call.operation.method.starts_with("read") || call.operation.method.starts_with("list_") {
+            return;
+        }
+        let movie = match outcome {
+            Outcome::Found(Answer::Id(id)) => id.clone(),
+            Outcome::Found(_) => match &call.entity {
+                Some(id) => id.clone(),
+                None => return,
+            },
+            _ => return,
+        };
+        let data = Fields::from([("id".to_owned(), Value::text(movie.as_str()))]);
+        self.bus.publish(&Event::new(COMPONENT, MOVIE_CHANGED, data));
     }
 
     /// Reference section 6: Editor may perform every public operation, Reader only the reads.
@@ -193,10 +229,17 @@ impl InProcess {
 
 impl Transport for InProcess {
     async fn call(&self, call: Call) -> Result<Outcome, Unreachable> {
+        if self.cut.load(Ordering::SeqCst) {
+            return Err(Unreachable);
+        }
         let prepared = self.prepared.lock().unwrap_or_else(|e| e.into_inner()).take();
         Ok(match prepared {
             Some(outcome) => outcome,
-            None => self.answer(call).await,
+            None => {
+                let outcome = self.answer(call.clone()).await;
+                self.publish_change(&call, &outcome);
+                outcome
+            }
         })
     }
 }

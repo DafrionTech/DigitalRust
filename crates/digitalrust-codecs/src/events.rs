@@ -119,7 +119,7 @@ pub fn asyncapi(title: &str, version: &str, types: &[EventType]) -> String {
 }
 
 /// `YYYY-MM-DDTHH:MM:SS.mmmZ` for milliseconds since the Unix epoch.
-fn rfc3339(ms: i64) -> String {
+pub(crate) fn rfc3339(ms: i64) -> String {
     let (days, ms) = (ms.div_euclid(86_400_000), ms.rem_euclid(86_400_000));
     let (y, m, d) = civil(days);
     let s = ms / 1000;
@@ -133,7 +133,7 @@ fn rfc3339(ms: i64) -> String {
 }
 
 /// RFC 3339 with an optional fraction (kept to milliseconds) and `Z` or a `±HH:MM` offset.
-fn parse_rfc3339(t: &str) -> Option<i64> {
+pub(crate) fn parse_rfc3339(t: &str) -> Option<i64> {
     let b = t.as_bytes();
     let num = |r: std::ops::Range<usize>| t.get(r)?.parse::<i64>().ok();
     if b.len() < 20 || b[4] != b'-' || b[7] != b'-' || !matches!(b[10], b'T' | b't') {

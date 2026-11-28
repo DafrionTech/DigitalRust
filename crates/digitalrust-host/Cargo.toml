@@ -15,3 +15,12 @@ digitalrust-runtime.workspace = true
 digitalrust-codecs.workspace = true
 digitalrust-core.workspace = true
 serde_json = "1"
+hyper = { version = "1", features = ["client", "http1"] }
+hyper-util = { version = "0.1", features = ["tokio"] }
+http-body-util = "0.1"
+tokio = { version = "1", features = ["net", "rt", "time"] }
+
+[dev-dependencies]
+axum = { version = "0.8", default-features = false, features = ["http1", "tokio", "json"] }
+tokio = { version = "1", features = ["macros", "net", "rt"] }
+digitalrust-conformance.workspace = true

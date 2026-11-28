@@ -351,6 +351,92 @@ fn out_of_reach_marks_earlier_data_and_keeps_the_change_waiting() {
     assert!(matches!(c.status(&list), Status::Pending(_)));
 }
 
+/// DUK-08: an answer to an older request that arrives late never replaces newer data or its ending.
+#[test]
+fn a_late_answer_to_an_older_request_overwrites_nothing() {
+    let m2 = Id::from_text("M2");
+    let list = at("MovieClient", ViewKind::List, None);
+    let (mut c, _) = client(keys(true), list.clone());
+    let load = || {
+        MOVIE_CLIENT
+            .raise(Gesture::Choose {
+                action: "load",
+                entity: None,
+            })
+            .unwrap()
+    };
+    let id = |d| match d {
+        Dispatched::Call(id, _) => id,
+        other => panic!("expected a call, got {other:?}"),
+    };
+    let (older, newer) = (id(c.dispatch(load())), id(c.dispatch(load())));
+    let with_runtime = |runtime| {
+        let mut r = record(&m2, "Movie", "Film Two");
+        r.values.insert("runtime".into(), Value::Int(runtime));
+        Ok(Outcome::Found(Answer::Many(vec![r])))
+    };
+    c.complete(newer, with_runtime(95));
+    c.complete(older, with_runtime(0));
+    assert_eq!(
+        c.entity(&m2).unwrap().data.values["runtime"],
+        Value::Int(95)
+    );
+    assert_eq!(c.list(&list).unwrap().request, newer);
+    assert!(matches!(c.status(&list), Status::Ended(Ending::Found)));
+
+    // A late failure of an older request does not turn the newer answer into a failure either.
+    let (older, newer) = (id(c.dispatch(load())), id(c.dispatch(load())));
+    c.complete(newer, with_runtime(96));
+    c.complete(older, Ok(Outcome::Failed));
+    assert!(matches!(c.status(&list), Status::Ended(Ending::Found)));
+    assert_eq!(
+        c.entity(&m2).unwrap().data.values["runtime"],
+        Value::Int(96)
+    );
+
+    // In arrival order, the later request's answer still wins.
+    let (older, newer) = (id(c.dispatch(load())), id(c.dispatch(load())));
+    c.complete(older, with_runtime(1));
+    c.complete(newer, with_runtime(97));
+    assert_eq!(
+        c.entity(&m2).unwrap().data.values["runtime"],
+        Value::Int(97)
+    );
+}
+
+#[test]
+fn a_lost_change_stays_waiting_and_an_abandoned_read_is_gone() {
+    let m1 = Id::from_text("M1");
+    let list = at("MovieClient", ViewKind::List, None);
+    let (mut c, _) = client(keys(true), list.clone());
+    let Dispatched::Call(save, _) = c.dispatch(
+        MOVIE_CLIENT
+            .raise(Gesture::Submit {
+                action: "save",
+                entity: Some(m1),
+                draft: Fields::from([("runtime".into(), Value::Int(95))]),
+            })
+            .unwrap(),
+    ) else {
+        panic!("save is a call")
+    };
+    c.complete(save, Err(Unreachable));
+    assert!(matches!(c.status(&list), Status::Pending(p) if p.lost));
+    let Dispatched::Call(read, _) = c.dispatch(
+        MOVIE_CLIENT
+            .raise(Gesture::Choose {
+                action: "load",
+                entity: None,
+            })
+            .unwrap(),
+    ) else {
+        panic!("load is a call")
+    };
+    c.complete(read, Err(Unreachable));
+    assert!(c.abandon(read).is_some());
+    assert_eq!(c.pending().keys().copied().collect::<Vec<_>>(), vec![save]);
+}
+
 #[test]
 fn a_repeated_event_is_taken_once() {
     let (mut c, _) = client(keys(true), at("MovieClient", ViewKind::List, None));
