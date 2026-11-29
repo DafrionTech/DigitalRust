@@ -2,7 +2,7 @@
 //! runtime and the transport. Renderer-free: nothing here names the renderer.
 
 use crate::http::{Remote, Wake};
-use crate::transport::{InProcess, LISTS, MOVIE_CHANGED, show};
+use crate::transport::{InProcess, LISTS, MOVIE_CHANGED, related, show};
 use digitalrust_client_core::Clock;
 use digitalrust_client_core::controller::{Action, Controller, EntityController, Gesture};
 use digitalrust_client_core::transport::{Answer, Call, Invalid, OperationRef, Outcome, Refused, Transport, Unreachable};
@@ -124,8 +124,9 @@ const fn movie_op(method: &'static str) -> OperationRef {
 }
 
 // shortcut: by hand from Filmology's operations; the generator pairs offers with operations from
-// the descriptors (DUK §7). From a date's or director's end, selecting a movie updates that movie.
-pub const ROLE_ACTIONS: [RoleAction; 9] = [
+// the descriptors (DUK §7). From a date's or director's end, selecting a movie updates that movie;
+// from an actor's end, attaching or detaching a movie is `add_cast` or `remove_cast` on that movie.
+pub const ROLE_ACTIONS: [RoleAction; 11] = [
     RoleAction { client: "MovieClient", role: "releaseDate", offer: Offer::Select, action: "select_releaseDate", operation: movie_op("update_movie"), far: Some("releaseDate"), near: None },
     RoleAction { client: "MovieClient", role: "director", offer: Offer::Select, action: "select_director", operation: movie_op("update_movie"), far: Some("director"), near: None },
     RoleAction { client: "MovieClient", role: "premiereDate", offer: Offer::Select, action: "select_premiereDate", operation: movie_op("set_premiere_date"), far: Some("date"), near: None },
@@ -135,6 +136,8 @@ pub const ROLE_ACTIONS: [RoleAction; 9] = [
     RoleAction { client: "DateClient", role: "released", offer: Offer::Select, action: "select_released", operation: movie_op("update_movie"), far: None, near: Some("releaseDate") },
     RoleAction { client: "DateClient", role: "premiered", offer: Offer::Select, action: "select_premiered", operation: movie_op("update_movie"), far: None, near: Some("premiereDate") },
     RoleAction { client: "DirectorClient", role: "movies", offer: Offer::Select, action: "select_movies", operation: movie_op("update_movie"), far: None, near: Some("director") },
+    RoleAction { client: "ActorClient", role: "appearsIn", offer: Offer::Attach, action: "attach_appearsIn", operation: movie_op("add_cast"), far: None, near: Some("actor") },
+    RoleAction { client: "ActorClient", role: "appearsIn", offer: Offer::Detach, action: "detach_appearsIn", operation: movie_op("remove_cast"), far: None, near: Some("actor") },
 ];
 
 pub fn role_action(client: &str, role: &str, offer: Offer) -> Option<&'static RoleAction> {
@@ -508,6 +511,18 @@ impl State {
                     let about = if w.editable { about(w.name, ty) } else if w.component == Component::ValueReference { "value reference, read-only".into() } else { "read-only".into() };
                     FormField { name: w.name.to_owned(), ty, editable: w.editable, about, far: None }
                 })
+                // The owned child's values the update takes (`primaryPoster.fileName`): scenario step 5.
+                // shortcut: the answer carries no child values, so these start empty, name the child's
+                // label, and only typed text is sent; prefill them once Record carries the child's values.
+                .chain(update.input.iter().filter(|f| f.name.contains('.')).map(|f| {
+                    let role = f.name.split('.').next().unwrap_or_default();
+                    let now = self.location().entity.as_ref().and_then(|id| self.client.entity(id)).and_then(|r| related(&r.data, role)).and_then(|l| l.into_iter().next()).map(|(_, l)| l);
+                    let about = match now {
+                        Some(l) => format!("{}; its {role} now: {l}", about(&f.name, f.ty)),
+                        None => about(&f.name, f.ty),
+                    };
+                    FormField { name: f.name.clone(), ty: f.ty, editable: true, about, far: None }
+                }))
                 .collect();
         }
         let read_only = |name: &str| MODEL.values(k.ty).any(|d| d.name == name && d.read_only);

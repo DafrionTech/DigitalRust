@@ -74,8 +74,8 @@ impl Controller {
 
     /// `create_`, `read_`, `list_`, `update_` and `delete_` for `ty`, typed from the model, so no
     /// storage code is written per type (1.8). Create takes the values, an identifier for each to-one
-    /// role, and `role.value` for the values of an owned child; update takes the writable values and
-    /// to-one roles. List takes the values, and `role` (an identifier) and `role.value` for each
+    /// role, and `role.value` for the values of an owned child; update takes the writable values,
+    /// to-one roles, and `role.value` for the writable values of an owned child. List takes the values, and `role` (an identifier) and `role.value` for each
     /// navigable to-one role; every given field must match, and none lists every entity of the type.
     pub fn crud(self, model: &'static Model, ty: &'static str) -> Self {
         let name = snake(ty);
@@ -141,6 +141,15 @@ impl Controller {
                 .iter()
                 .map(|s| Field::optional(s.far.role, FieldType::Id)),
         );
+        let owned: Vec<Side> = to_one.iter().copied().filter(owns).collect();
+        for s in &owned {
+            update_input.extend(
+                model
+                    .values(s.far.entity_type)
+                    .filter(|d| !d.read_only)
+                    .map(|d| field(format!("{}.{}", s.far.role, d.name), d.ty)),
+            );
+        }
 
         self.operation(
             op("create", create_input, OutputType::Id),
@@ -216,6 +225,33 @@ impl Controller {
                 for s in &changeable {
                     if let Some(other) = id(input, s.far.role) {
                         w.graph.replace(&target, s.far.role, &other)?;
+                    }
+                }
+                for s in &owned {
+                    let given: Vec<_> = model
+                        .values(s.far.entity_type)
+                        .filter(|d| !d.read_only)
+                        .filter_map(|d| {
+                            Some((
+                                d.name,
+                                input.get(&format!("{}.{}", s.far.role, d.name))?.clone(),
+                            ))
+                        })
+                        .collect();
+                    if given.is_empty() {
+                        continue;
+                    }
+                    match w.graph.related(&target, s.far.role)?.pop() {
+                        Some(child) => {
+                            for (name, value) in given {
+                                w.graph.update(&child, name, value)?;
+                            }
+                        }
+                        // An optional owned child not there yet is created under the entity.
+                        None => {
+                            let back = vec![(s.near.role, Related::Existing(target.clone()))];
+                            w.graph.create(s.far.entity_type, given, back)?;
+                        }
                     }
                 }
                 Ok(Output::Nothing)

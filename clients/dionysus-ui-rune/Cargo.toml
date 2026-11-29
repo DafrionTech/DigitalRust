@@ -46,6 +46,16 @@ accesskit_windows = { git = "https://github.com/anomalyco/rune", rev = "c8424ac7
 accesskit_macos = { git = "https://github.com/anomalyco/rune", rev = "c8424ac797a2a7097a3530607c9ecadef37deec6" }
 accesskit_atspi_common = { git = "https://github.com/anomalyco/rune", rev = "c8424ac797a2a7097a3530607c9ecadef37deec6" }
 
+# DUK-01: Rune's blake3 assembles C/asm SIMD objects; `pure` keeps them in Rust. Rune takes blake3
+# both as a dependency and as a build dependency, and cargo does not unify features across the two,
+# so it is named in both. Same version as the lockfile; nothing calls it directly.
+[dependencies.blake3]
+version = "1.8"
+features = ["pure"]
+
+[build-dependencies]
+blake3 = { version = "1.8", features = ["pure"] }
+
 [dev-dependencies]
 # Decodes screenshots for the regression check (tests/visual.rs); already in Rune's tree.
 png = "0.18"

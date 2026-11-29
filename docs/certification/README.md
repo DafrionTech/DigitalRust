@@ -18,7 +18,7 @@ Aphrodites publishes an official sheet for step 1 only. The sheets for steps 2 t
 | [Step 5, Change a setting](Step5_Change_a_setting.md) | Not compliant | 5.4 | 5.1, 5.2, 5.3, 5.6 |
 | [Step 6, Change a rule](Step6_Change_a_rule.md) | **Compliant** | none | none |
 | [Step 7, Replace a component](Step7_Replace_a_component.md) | Not compliant | 7.2 | reviewer checks 1, 2 |
-| [Dionysus UI Kit (client)](Dionysus_DUK.md) | Not compliant | DUK-01, DUK-06, DUK-07, DUK-11; Dionysus 2.1, 2.6, scenario 5, 4.1 | DUK-03, DUK-10, DUK-12, DUK-14, DUK-15, check 3.a |
+| [Dionysus UI Kit (client)](Dionysus_DUK.md) | Not compliant | DUK-06; Dionysus 2.1, 4.1 (DUK-01, DUK-07, 2.6, scenario 5 and the R3AKT border closed on branch `fix/duk`) | DUK-03, DUK-10, DUK-11, DUK-12, DUK-14, DUK-15, check 3.a |
 
 **What DigitalRust may state.** DigitalRust has demonstrated step 1. Level C, the first certifiable level, needs step 2 as well, and step 2 fails. The framework's `LEVEL` constant (`crates/digitalrust-runtime/src/components.rs`) says C. That is more than the evidence shows. There is no level below C to state instead, so this is a decision for the owner.
 
@@ -34,11 +34,8 @@ Aphrodites publishes an official sheet for step 1 only. The sheets for steps 2 t
 | A setting that needs a restart never takes effect; "at most once" holds only within a run | 5.4 | Apply pending settings at start. Store the revision and the remembered outcomes |
 | The operator path for replacement skips the way-back check and keeps nothing | 7.2 | Give operators the twin's replacement path, or make `ComponentManager::replace` private. Test on the same store |
 | Steps 1 and 2 of the T3 scenario, and reviewer check 1, assert HTTP 200 only | step 7 checks 1, 2 | Assert the answer body: customer `0000000042` found |
-| Client: the Phase 0 audit wrongly says no C or C++ is compiled (`cc`, `blake3`, `psm`); it audited the spike, not this client | DUK-01 | Correct the audit, re-run it on `clients/dionysus-ui-rune`, or turn on blake3's `pure` feature |
 | Client: Editor sees no change on a restricted server until a call is allowed | DUK-06, Dionysus 2.1 | A server answer that says which operations a caller may perform (Aphrodites 2.13). Dionysus has not specified its shape |
-| Client: an actor's `appearsIn` offers no attach or detach | DUK-07, Dionysus 2.6 | Offer `add_cast` and `remove_cast` from the actor's end |
-| No public operation changes a poster | Dionysus scenario 5 | Generated updates of composition children |
-| Client: R3AKT's 2 pt field border; Yara; unmapped tokens | DUK-11 | A 2 pt field edge in rune-kit or the renderer; build Yara; map fonts, elevation and glow |
+| Client: Yara; unmapped tokens | DUK-11 | Build Yara; map fonts, elevation and glow |
 | No client event wire over HTTP; Filmology publishes no events | Dionysus 4.1 | An event wire for clients and Filmology events. The specification has not chosen the wire |
 | Traces to a collector | 4.7 | The telemetry component, or the owner's reading that 4.7 only forbids traces in the twin |
 | No generator | DUK-03, DUK-15, check 3.a | The generator gate (implementation spec §6) |

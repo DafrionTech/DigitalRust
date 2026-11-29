@@ -261,6 +261,22 @@ mod tests {
         assert!(!w("director").offers.clear);
     }
 
+    /// Dionysus 2.6, DUK-07: the cast association offers attach and detach from the actor's end too.
+    #[test]
+    fn the_actors_appears_in_offers_what_the_movies_cast_offers() {
+        let actor = views(&MODEL, "Actor", "ActorClient", true).unwrap();
+        let detail = actor.iter().find(|v| v.kind == ViewKind::Detail).unwrap();
+        let appears_in = detail
+            .widget("appearsIn")
+            .expect("the actor's end is a widget");
+        assert_eq!(appears_in.component, Component::Association);
+        assert_eq!(
+            appears_in.offers,
+            movie(ViewKind::Detail).widget("cast").unwrap().offers
+        );
+        assert!(appears_in.offers.attach && appears_in.offers.detach);
+    }
+
     #[test]
     fn detail_shows_without_editing_and_list_has_no_roles() {
         let detail = movie(ViewKind::Detail);
