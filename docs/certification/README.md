@@ -1,6 +1,6 @@
 # DigitalRust certification, 28 November 2026
 
-Reviewed commit `0fff8db` (main after PR #28). Each sheet was filled in by a separate reviewer. The reviewer ran the tests that serve as evidence and read the code for the "look" rows. No code was changed during the review.
+Reviewed commit `0fff8db` (main after PR #28). The step 5 and step 7 rows were updated on branch `fix/step5-7`, which closed 5.4, 7.2 and step 7 checks 1 and 2; see each sheet's "Updated" line. Each sheet was filled in by a separate reviewer. The reviewer ran the tests that serve as evidence and read the code for the "look" rows. No code was changed during the review.
 
 Aphrodites publishes an official sheet for step 1 only. The sheets for steps 2 to 7 are DigitalRust's own. They follow the step 1 format and its verdict rules:
 - **Compliant:** every row is shown.
@@ -15,9 +15,9 @@ Aphrodites publishes an official sheet for step 1 only. The sheets for steps 2 t
 | [Step 2, Operate](Step2_Operate.md) | **Compliant** (was not compliant at `0fff8db`; 2.5, 2.9, 2.10 and check 5 closed by code) | none | none |
 | [Step 3, Identify](Step3_Identify.md) | **Compliant** (was not compliant at `0fff8db`; 3.2 and 3.5 closed by code) | none | none |
 | [Step 4, Report](Step4_Report.md) | Not certified | none | 4.7; reviewer check 1 |
-| [Step 5, Change a setting](Step5_Change_a_setting.md) | Not compliant | 5.4 | 5.1, 5.2, 5.3, 5.6 |
+| [Step 5, Change a setting](Step5_Change_a_setting.md) | Not certified (was not compliant at `0fff8db`; 5.4 and 5.6 closed by code) | none | 5.1, 5.2, 5.3 |
 | [Step 6, Change a rule](Step6_Change_a_rule.md) | **Compliant** | none | none |
-| [Step 7, Replace a component](Step7_Replace_a_component.md) | Not compliant | 7.2 | reviewer checks 1, 2 |
+| [Step 7, Replace a component](Step7_Replace_a_component.md) | **Compliant** (was not compliant at `0fff8db`; 7.2 and checks 1, 2 closed by code) | none | none |
 | [Dionysus UI Kit (client)](Dionysus_DUK.md) | Not compliant | DUK-01, DUK-06, DUK-07, DUK-11; Dionysus 2.1, 2.6, scenario 5, 4.1 | DUK-03, DUK-10, DUK-12, DUK-14, DUK-15, check 3.a |
 
 **What DigitalRust may state.** DigitalRust has demonstrated step 1. Level C, the first certifiable level, needs step 2 as well. Step 2 is shown on `fix/step2-network`, so once that branch is merged the framework's `LEVEL` constant (`crates/digitalrust-runtime/src/components.rs`), which says C, matches the evidence.
@@ -27,9 +27,6 @@ Aphrodites publishes an official sheet for step 1 only. The sheets for steps 2 t
 ### Needs code
 | Gap | Rule | Work |
 |---|---|---|
-| A setting that needs a restart never takes effect; "at most once" holds only within a run | 5.4 | Apply pending settings at start. Store the revision and the remembered outcomes |
-| The operator path for replacement skips the way-back check and keeps nothing | 7.2 | Give operators the twin's replacement path, or make `ComponentManager::replace` private. Test on the same store |
-| Steps 1 and 2 of the T3 scenario, and reviewer check 1, assert HTTP 200 only | step 7 checks 1, 2 | Assert the answer body: customer `0000000042` found |
 | Client: the Phase 0 audit wrongly says no C or C++ is compiled (`cc`, `blake3`, `psm`); it audited the spike, not this client | DUK-01 | Correct the audit, re-run it on `clients/dionysus-ui-rune`, or turn on blake3's `pure` feature |
 | Client: Editor sees no change on a restricted server until a call is allowed | DUK-06, Dionysus 2.1 | A server answer that says which operations a caller may perform (Aphrodites 2.13). Dionysus has not specified its shape |
 | Client: an actor's `appearsIn` offers no attach or detach | DUK-07, Dionysus 2.6 | Offer `add_cast` and `remove_cast` from the actor's end |
@@ -46,7 +43,6 @@ Aphrodites publishes an official sheet for step 1 only. The sheets for steps 2 t
 | T1 has run only against a mock whose routes DigitalRust proposed | 4 check 1 | The existing twin host's routes, a per-source credential, the four indicators, and a run against it |
 | The proof is the example HMAC with a public key | 5.2, 5.3 | Open decision 1: the twin host's signature and how a component trusts its key |
 | The proposer is not the approver | 5.1 | A rule of the twin. A component can't see the proposer |
-| Working on the last approved state | 5.6 | Holds while the process runs. Across a restart it depends on the 5.4 work |
 
 ### Needs a person or a device
 - A screen-reader run with Orca, NVDA or Narrator, VoiceOver and TalkBack (DUK-10; Phase 0 condition 1).

@@ -10,7 +10,7 @@ use digitalrust_conformance::filmology_rules::{RULES, SILENT_ERA_COLOR};
 use digitalrust_core::concept::Value;
 use digitalrust_core::manifest::{Control, Level};
 use digitalrust_core::operation::{Ending, Input, Output};
-use digitalrust_runtime::change::{ChangeEngine, Outcome, Step};
+use digitalrust_runtime::change::{ChangeEngine, MemoryChangeStore, Outcome, Step};
 use digitalrust_runtime::components::{self, ComponentManager, Digests};
 use digitalrust_runtime::configuration::{LiveSettings, SettingsRegistry};
 use digitalrust_runtime::dispatcher::Dispatcher;
@@ -49,6 +49,11 @@ struct Lab {
 
 impl Lab {
     fn new() -> Self {
+        Self::with(Arc::new(MemoryChangeStore::default()))
+    }
+
+    /// A fresh start, with the declared rule content and revision 1, over what `kept` holds.
+    fn with(kept: Arc<MemoryChangeStore>) -> Self {
         let bytes = example("valid/manifest-filmology.json");
         let (mut film_manifest, control) = manifest::read_with_control(&bytes).unwrap();
         let control: Control = control.unwrap();
@@ -99,7 +104,9 @@ impl Lab {
             live.clone(),
             control,
             package::example_verifier(EXAMPLE_KEY),
-        );
+            kept,
+        )
+        .unwrap();
         Self {
             engine,
             live,
@@ -181,6 +188,28 @@ fn refused(outcome: &Outcome) -> &str {
 }
 
 const BW: &str = "black and white";
+
+// Rule 5.4 for rules: a changed rule content and its revision are kept across a restart.
+#[test]
+fn a_changed_rule_is_in_effect_after_a_restart() {
+    let kept = Arc::new(MemoryChangeStore::default());
+    let first = Lab::with(kept.clone());
+    let to_1935 = l2(
+        "change-0010",
+        "revision-1",
+        "revision-2",
+        "silent_era_color",
+        silent_before(1935),
+    );
+    let applied = first.send(&to_1935);
+    assert_eq!(applied.step, Step::Applied);
+    drop(first);
+
+    let again = Lab::with(kept);
+    assert_eq!(again.lifecycle_revision(), "revision-2");
+    assert_eq!(again.color(&again.movie(1932)), Value::text(BW));
+    assert_eq!(again.send(&to_1935), applied);
+}
 
 #[test]
 fn reviewer_checks_1_to_4() {

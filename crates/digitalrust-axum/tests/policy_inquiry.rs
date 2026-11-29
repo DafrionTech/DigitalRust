@@ -244,11 +244,22 @@ async fn components_come_and_go_while_the_others_serve() {
         manager
             .install(policy_inquiry::manifest(), policies(&manager).await)
             .unwrap();
-        assert_eq!(policy(&r, "0000000301").await.0, StatusCode::OK);
-        assert_eq!(customer(&r, "0000000042").await.0, StatusCode::OK);
+        // `not_found` answers 200 too, so each answer must show the one found.
+        let (status, body) = policy(&r, "0000000301").await;
+        assert_eq!(status, StatusCode::OK);
+        assert_eq!(
+            body["value"]["related"]["holder"],
+            json!(["0000000042"]),
+            "{body}"
+        );
+        let (status, body) = customer(&r, "0000000042").await;
+        assert_eq!(status, StatusCode::OK);
+        assert_eq!(body["value"]["id"], "0000000042", "{body}");
         assert!(manager.remove(policy_inquiry::COMPONENT));
         assert_eq!(policy(&r, "0000000301").await.0, StatusCode::NOT_FOUND);
-        assert_eq!(customer(&r, "0000000203").await.0, StatusCode::OK);
+        let (status, body) = customer(&r, "0000000203").await;
+        assert_eq!(status, StatusCode::OK);
+        assert_eq!(body["value"]["id"], "0000000203", "{body}");
     }
 
     gated.release.notify_one();

@@ -7,6 +7,10 @@
 //! change report (5.5). The host stages the report like any other; delivering it is not proof that
 //! the change took effect, the report is.
 //!
+//! What must outlive the process, the revision, the twin's settings and rules, a pending change
+//! and every outcome, is kept in a [`ChangeStore`] the host gives, and put back in effect at the
+//! next start, where a pending change takes effect (5.4).
+//!
 //! Nothing here reaches the twin host, so a component that cannot reach it keeps its last approved
 //! settings (5.6). Nothing here writes to the model either: the engine changes only the component's
 //! own live settings, and a difference is only ever reported (5.7).
@@ -20,7 +24,7 @@ use crate::reporting::Meter;
 use crate::rule_change;
 use digitalrust_core::concept::Value;
 use digitalrust_core::event::Event;
-use digitalrust_core::manifest::{Class, Control, Package};
+use digitalrust_core::manifest::{Class, Control, Package, Replacement};
 use std::collections::BTreeMap;
 use std::sync::{Arc, Mutex};
 
@@ -68,12 +72,51 @@ pub struct Pending {
     pub settings: Vec<(String, Value)>,
 }
 
+/// What a change engine keeps across restarts, so that a change takes effect at most once and a
+/// pending one at the next start (5.4).
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct Kept {
+    /// The revision in effect; None until a change took effect, and then the host's configured one is.
+    pub revision: Option<String>,
+    /// Each setting the twin changed, with its value in effect.
+    pub settings: Vec<(String, Value)>,
+    /// Each rule the twin changed, by key, with its content in effect as its package wrote it.
+    pub rules: Vec<(String, String)>,
+    pub pending: Option<Pending>,
+    /// The outcome of every authentic package, by change ID: its first one, or `applied` once the
+    /// pending change took effect at a start.
+    pub done: BTreeMap<String, Outcome>,
+}
+
+/// Where a change engine keeps its [`Kept`] state. A host gives one that outlives its process.
+pub trait ChangeStore: Send + Sync {
+    /// The state saved last, or the default when nothing was saved yet.
+    fn load(&self) -> Result<Kept, String>;
+    /// Replaces the saved state whole, or fails and keeps the old one.
+    fn save(&self, kept: &Kept) -> Result<(), String>;
+}
+
+/// A [`ChangeStore`] in memory: it outlives an engine, not the process.
 #[derive(Default)]
-struct State {
-    /// The first outcome of every authentic package, by change ID.
-    // shortcut: held in memory, so a restart forgets it; a resent package is then stopped by `expects` alone. Persist it when packages are resent across restarts.
-    done: BTreeMap<String, Outcome>,
-    pending: Option<Pending>,
+pub struct MemoryChangeStore(Mutex<Kept>);
+
+impl ChangeStore for MemoryChangeStore {
+    fn load(&self) -> Result<Kept, String> {
+        Ok(self.0.lock().unwrap_or_else(|e| e.into_inner()).clone())
+    }
+
+    fn save(&self, kept: &Kept) -> Result<(), String> {
+        *self.0.lock().unwrap_or_else(|e| e.into_inner()) = kept.clone();
+        Ok(())
+    }
+}
+
+/// Sets `name` to `value` in `list`, in place or at its end.
+fn keep<V: Clone>(list: &mut Vec<(String, V)>, name: &str, value: &V) {
+    match list.iter_mut().find(|(n, _)| n == name) {
+        Some((_, v)) => *v = value.clone(),
+        None => list.push((name.to_owned(), value.clone())),
+    }
 }
 
 /// Applies the twin's changes to one bound, running component.
@@ -82,32 +125,95 @@ pub struct ChangeEngine {
     live: Arc<LiveSettings>,
     control: Control,
     verifier: Verifier,
-    state: Mutex<State>,
+    store: Arc<dyn ChangeStore>,
+    kept: Mutex<Kept>,
+    started: Option<Outcome>,
     replacer: Option<Replacer>,
 }
 
 impl ChangeEngine {
     /// An engine for the component `meter` reports on, changing `live` as `control`, from its
     /// manifest, allows. From now on the meter's lifecycle reports name `live`'s revision.
+    ///
+    /// What `store` kept is put in effect first: the revision, the twin's settings and rules, and
+    /// the outcomes. Then a change that waited for this start is applied and kept, and
+    /// [`Self::started`] answers its report (5.4). Refused, with the kept state left as it was,
+    /// when it cannot be read, put in effect or saved again; the host then does not start.
     /// Panics when the meter already has an engine: a component has one revision (5.5).
     pub fn new(
         meter: Arc<Meter>,
         live: Arc<LiveSettings>,
         control: Control,
         verifier: impl Fn(&str, &str) -> bool + Send + Sync + 'static,
-    ) -> Self {
+        store: Arc<dyn ChangeStore>,
+    ) -> Result<Self, String> {
         assert!(
-            meter.live.set(live.clone()).is_ok(),
+            meter.live.get().is_none(),
             "a component has one change engine"
         );
-        Self {
+        let kept = store.load()?;
+        let mut engine = Self {
             meter,
             live,
             control,
             verifier: Box::new(verifier),
-            state: Mutex::default(),
+            store,
+            kept: Mutex::default(),
+            started: None,
             replacer: None,
+        };
+        engine.started = engine.restore(kept)?;
+        assert!(
+            engine.meter.live.set(engine.live.clone()).is_ok(),
+            "a component has one change engine"
+        );
+        Ok(engine)
+    }
+
+    /// Puts `kept` in effect, then applies its pending change and answers that outcome.
+    fn restore(&self, mut kept: Kept) -> Result<Option<Outcome>, String> {
+        let unusable = |e: String| format!("the kept changes cannot be put in effect: {e}");
+        if let Some(revision) = &kept.revision {
+            let settings = self.live.current().changed(&kept.settings);
+            let settings = settings.map_err(|e| unusable(e.to_string()))?;
+            let mut rules = self.live.rules().to_vec();
+            for (key, content) in &kept.rules {
+                rule_change::restore(&self.live, &mut rules, key, content).map_err(unusable)?;
+            }
+            self.live.replace(revision.clone(), settings);
+            self.live
+                .current
+                .write()
+                .unwrap_or_else(|e| e.into_inner())
+                .rules = rules.into();
         }
+        if let Some(pending) = kept.pending.take() {
+            let settings = self.live.current().changed(&pending.settings);
+            let settings = settings.map_err(|e| unusable(e.to_string()))?;
+            for (name, value) in &pending.settings {
+                keep(&mut kept.settings, name, value);
+            }
+            kept.revision = Some(pending.brings.clone());
+            let outcome = self.outcome(
+                &pending.change,
+                Class::L1,
+                Step::Applied,
+                pending.brings.clone(),
+            );
+            kept.done.insert(pending.change, outcome.clone());
+            self.store.save(&kept)?;
+            self.live.replace(pending.brings, settings);
+            *self.kept.lock().unwrap_or_else(|e| e.into_inner()) = kept;
+            return Ok(Some(outcome));
+        }
+        *self.kept.lock().unwrap_or_else(|e| e.into_inner()) = kept;
+        Ok(None)
+    }
+
+    /// The change that waited for this start and took effect at it, with its `applied` report for
+    /// the host to stage.
+    pub fn started(&self) -> Option<Outcome> {
+        self.started.clone()
     }
 
     /// Takes class L3 packages too, replacing the component as `replacer` says (Step 7).
@@ -123,47 +229,88 @@ impl ChangeEngine {
         // the change ID of a real one.
         if let Err(reason) = self.authentic(package) {
             let revision = self.live.revision();
-            return self.outcome(package, Step::Refused(reason), revision);
+            return self.outcome_of(package, Step::Refused(reason), revision);
         }
-        let mut state = self.state.lock().unwrap_or_else(|e| e.into_inner());
-        if let Some(first) = state.done.get(&package.change) {
+        let mut kept = self.kept.lock().unwrap_or_else(|e| e.into_inner());
+        if let Some(first) = kept.done.get(&package.change) {
             return first.clone();
         }
-        if package.class == Class::L3 {
+        let before = self.live.read().clone();
+        let mut next = kept.clone();
+        // The settings to put in effect once `next` is kept.
+        let mut effect = None;
+        let outcome = if package.class == Class::L3 {
             let step = replacement::replace(
                 self.replacer.as_ref(),
                 &self.meter,
                 &self.control,
                 package,
-                state.pending.as_ref(),
+                kept.pending.as_ref(),
             );
-            let outcome = self.outcome(package, step, self.live.revision());
-            state.done.insert(package.change.clone(), outcome.clone());
-            return outcome;
-        }
-        let outcome = match self.allowed(package, &state) {
-            Err(reason) => self.outcome(package, Step::Refused(reason), self.live.revision()),
-            Ok((_, true)) => {
-                state.pending = Some(Pending {
-                    change: package.change.clone(),
-                    brings: package.brings.clone(),
-                    settings: package.settings.clone(),
-                });
-                self.outcome(package, Step::Pending, self.live.revision())
-            }
-            Ok((settings, false)) => {
-                self.live.replace(package.brings.clone(), settings);
-                self.outcome(package, Step::Applied, package.brings.clone())
+            self.outcome_of(package, step, before.revision.clone())
+        } else {
+            match self.allowed(package, &kept) {
+                Err(reason) => {
+                    self.outcome_of(package, Step::Refused(reason), before.revision.clone())
+                }
+                Ok((_, true)) => {
+                    next.pending = Some(Pending {
+                        change: package.change.clone(),
+                        brings: package.brings.clone(),
+                        settings: package.settings.clone(),
+                    });
+                    self.outcome_of(package, Step::Pending, before.revision.clone())
+                }
+                Ok((settings, false)) => {
+                    next.revision = Some(package.brings.clone());
+                    for (name, value) in &package.settings {
+                        keep(&mut next.settings, name, value);
+                    }
+                    if let Some(rule) = &package.rule {
+                        keep(&mut next.rules, &rule.key, &rule.content);
+                    }
+                    effect = Some(settings);
+                    self.outcome_of(package, Step::Applied, package.brings.clone())
+                }
             }
         };
-        state.done.insert(package.change.clone(), outcome.clone());
+        next.done.insert(package.change.clone(), outcome.clone());
+        if let Err(e) = self.store.save(&next) {
+            if package.class != Class::L3 && matches!(outcome.step, Step::Applied | Step::Pending) {
+                // An L2 change is in effect already: put its rules and revision back.
+                *self.live.current.write().unwrap_or_else(|e| e.into_inner()) = before.clone();
+                let reason = format!("the change could not be kept: {e}");
+                return self.outcome_of(package, Step::Failed(reason), before.revision);
+            }
+            // shortcut: a refusal or a replacement the store could not keep is remembered in memory only, so after a restart a resent one is checked again and `expects` stops it; report the store's failure once the engine has a warning sink.
+        }
+        if let Some(settings) = effect {
+            self.live.replace(package.brings.clone(), settings);
+        }
+        *kept = next;
         outcome
+    }
+
+    /// An operator replaces the component at the framework (7.1) by the new component
+    /// `replacement` names, at version `brings`. It takes the twin's way without the package: the
+    /// same checks and way-back check, the start over the same store and live settings, and the
+    /// old build active when anything fails (7.2, 7.4). The revision stays as it is, and no change
+    /// report is made, since no change package was sent.
+    pub fn replace_by_operator(&self, replacement: &Replacement, brings: &str) -> Step {
+        let kept = self.kept.lock().unwrap_or_else(|e| e.into_inner());
+        if let Some(pending) = &kept.pending {
+            return Step::Refused(format!("change `{}` waits for a restart", pending.change));
+        }
+        match replacement::swap(self.replacer.as_ref(), &self.meter, replacement, brings) {
+            Ok(()) => Step::Applied,
+            Err(step) => step,
+        }
     }
 
     /// The change waiting for the next start, if any.
     pub fn pending(&self) -> Option<Pending> {
-        let state = self.state.lock().unwrap_or_else(|e| e.into_inner());
-        state.pending.clone()
+        let kept = self.kept.lock().unwrap_or_else(|e| e.into_inner());
+        kept.pending.clone()
     }
 
     /// Checks 1 and 2 of 5.3: the proof is the twin host's, and the package is the one approved.
@@ -191,11 +338,7 @@ impl ChangeEngine {
 
     /// Checks 3 to 5 of 5.3, then the values' types: the new settings, and whether any of them
     /// waits for a restart.
-    fn allowed(
-        &self,
-        package: &Package,
-        state: &State,
-    ) -> Result<(SettingsRegistry, bool), String> {
+    fn allowed(&self, package: &Package, state: &Kept) -> Result<(SettingsRegistry, bool), String> {
         let identity = self.meter.identity();
         if package.component != identity.component {
             return Err(format!(
@@ -255,17 +398,17 @@ impl ChangeEngine {
         Ok((changed, restart))
     }
 
-    fn outcome(&self, package: &Package, step: Step, revision: String) -> Outcome {
+    fn outcome_of(&self, package: &Package, step: Step, revision: String) -> Outcome {
+        self.outcome(&package.change, package.class, step, revision)
+    }
+
+    fn outcome(&self, change: &str, class: Class, step: Step, revision: String) -> Outcome {
         let (name, reason) = step.parts();
-        let report = self.meter.change(
-            &package.change,
-            package.class.as_str(),
-            name,
-            &revision,
-            reason,
-        );
+        let report = self
+            .meter
+            .change(change, class.as_str(), name, &revision, reason);
         Outcome {
-            change: package.change.clone(),
+            change: change.to_owned(),
             step,
             revision,
             report,
