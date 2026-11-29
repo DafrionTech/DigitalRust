@@ -20,6 +20,8 @@ The Rune client also has a read-only model diagram (DUK Phase 6, `dionysus-visua
 
 Concepts coordinated by declarative synchronization rules also work. They are described in [docs/Concepts_and_Synchronization.md](docs/Concepts_and_Synchronization.md).
 
+**Certification (28 November 2026).** Step 1 and Step 6 are compliant. The other sheets name the rules still failing or unchecked, and what closes them: [docs/certification](docs/certification/README.md).
+
 ## Layout
 
 | Crate | Holds | Depends on |
