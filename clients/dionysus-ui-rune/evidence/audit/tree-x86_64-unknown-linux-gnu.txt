@@ -1,0 +1,1038 @@
+dionysus-theme v0.0.0 (/home/pgiuseppe/Documents/DigitalRust/.claude/worktrees/agent-aa8a6abb1df79b463/clients/dionysus-ui-rune/crates/dionysus-theme)
+
+dionysus-ui-rune v0.0.0 (/home/pgiuseppe/Documents/DigitalRust/.claude/worktrees/agent-aa8a6abb1df79b463/clients/dionysus-ui-rune)
+├── axum v0.8.9
+│   ├── axum-core v0.5.6
+│   │   ├── bytes v1.12.2
+│   │   ├── futures-core v0.3.34
+│   │   ├── http v1.5.0
+│   │   │   ├── bytes v1.12.2
+│   │   │   └── itoa v1.0.19
+│   │   ├── http-body v1.1.0
+│   │   │   ├── bytes v1.12.2
+│   │   │   └── http v1.5.0 (*)
+│   │   ├── http-body-util v0.1.5
+│   │   │   ├── bytes v1.12.2
+│   │   │   ├── futures-core v0.3.34
+│   │   │   ├── http v1.5.0 (*)
+│   │   │   ├── http-body v1.1.0 (*)
+│   │   │   └── pin-project-lite v0.2.18
+│   │   ├── mime v0.3.18
+│   │   ├── pin-project-lite v0.2.18
+│   │   ├── sync_wrapper v1.0.2
+│   │   ├── tower-layer v0.3.3
+│   │   └── tower-service v0.3.3
+│   ├── bytes v1.12.2
+│   ├── futures-util v0.3.34
+│   │   ├── futures-core v0.3.34
+│   │   ├── futures-macro v0.3.34 (proc-macro)
+│   │   │   ├── proc-macro2 v1.0.107
+│   │   │   │   └── unicode-ident v1.0.27
+│   │   │   ├── quote v1.0.47
+│   │   │   │   └── proc-macro2 v1.0.107 (*)
+│   │   │   └── syn v3.0.10
+│   │   │       ├── proc-macro2 v1.0.107 (*)
+│   │   │       ├── quote v1.0.47 (*)
+│   │   │       └── unicode-ident v1.0.27
+│   │   ├── futures-task v0.3.34
+│   │   ├── pin-project-lite v0.2.18
+│   │   └── slab v0.4.12
+│   ├── http v1.5.0 (*)
+│   ├── http-body v1.1.0 (*)
+│   ├── http-body-util v0.1.5 (*)
+│   ├── hyper v1.13.0
+│   │   ├── atomic-waker v1.1.2
+│   │   ├── bytes v1.12.2
+│   │   ├── futures-core v0.3.34
+│   │   ├── http v1.5.0 (*)
+│   │   ├── http-body v1.1.0 (*)
+│   │   ├── httparse v1.10.1
+│   │   ├── httpdate v1.0.3
+│   │   ├── itoa v1.0.19
+│   │   ├── pin-project-lite v0.2.18
+│   │   ├── smallvec v1.16.6
+│   │   ├── tokio v1.54.1
+│   │   │   ├── libc v0.2.191
+│   │   │   ├── mio v1.2.5
+│   │   │   │   └── libc v0.2.191
+│   │   │   ├── pin-project-lite v0.2.18
+│   │   │   ├── socket2 v0.6.5
+│   │   │   │   └── libc v0.2.191
+│   │   │   └── tokio-macros v2.7.2 (proc-macro)
+│   │   │       ├── proc-macro2 v1.0.107 (*)
+│   │   │       ├── quote v1.0.47 (*)
+│   │   │       └── syn v3.0.10 (*)
+│   │   └── want v0.3.2
+│   │       └── try-lock v0.2.5
+│   ├── hyper-util v0.1.21
+│   │   ├── bytes v1.12.2
+│   │   ├── http v1.5.0 (*)
+│   │   ├── http-body v1.1.0 (*)
+│   │   ├── hyper v1.13.0 (*)
+│   │   ├── pin-project-lite v0.2.18
+│   │   ├── tokio v1.54.1 (*)
+│   │   └── tower-service v0.3.3
+│   ├── itoa v1.0.19
+│   ├── matchit v0.8.4
+│   ├── memchr v2.8.3
+│   ├── mime v0.3.18
+│   ├── percent-encoding v2.3.2
+│   ├── pin-project-lite v0.2.18
+│   ├── serde_core v1.0.229
+│   ├── sync_wrapper v1.0.2
+│   ├── tokio v1.54.1 (*)
+│   ├── tower v0.5.3
+│   │   ├── futures-core v0.3.34
+│   │   ├── futures-util v0.3.34 (*)
+│   │   ├── pin-project-lite v0.2.18
+│   │   ├── sync_wrapper v1.0.2
+│   │   ├── tokio v1.54.1 (*)
+│   │   ├── tokio-util v0.7.20
+│   │   │   ├── bytes v1.12.2
+│   │   │   ├── futures-core v0.3.34
+│   │   │   ├── futures-sink v0.3.34
+│   │   │   ├── pin-project-lite v0.2.18
+│   │   │   └── tokio v1.54.1 (*)
+│   │   ├── tower-layer v0.3.3
+│   │   ├── tower-service v0.3.3
+│   │   └── tracing v0.1.44
+│   │       ├── pin-project-lite v0.2.18
+│   │       ├── tracing-attributes v0.1.31 (proc-macro)
+│   │       │   ├── proc-macro2 v1.0.107 (*)
+│   │       │   ├── quote v1.0.47 (*)
+│   │       │   └── syn v2.0.119
+│   │       │       ├── proc-macro2 v1.0.107 (*)
+│   │       │       ├── quote v1.0.47 (*)
+│   │       │       └── unicode-ident v1.0.27
+│   │       └── tracing-core v0.1.36
+│   │           └── once_cell v1.21.4
+│   ├── tower-layer v0.3.3
+│   └── tower-service v0.3.3
+├── blake3 v1.8.8
+│   ├── arrayvec v0.7.9
+│   ├── cfg-if v1.0.5
+│   ├── constant_time_eq v0.6.2
+│   │   [build-dependencies]
+│   │   └── rustversion v1.0.23 (proc-macro)
+│   └── cpufeatures v0.3.1
+│   [build-dependencies]
+│   └── cc v1.12.0
+│       ├── find-msvc-tools v0.1.16
+│       └── shlex v2.0.1
+├── digitalrust-axum v0.1.0 (/home/pgiuseppe/Documents/DigitalRust/.claude/worktrees/agent-aa8a6abb1df79b463/crates/digitalrust-axum)
+│   ├── axum v0.8.9 (*)
+│   ├── digitalrust-codecs v0.1.0 (/home/pgiuseppe/Documents/DigitalRust/.claude/worktrees/agent-aa8a6abb1df79b463/crates/digitalrust-codecs)
+│   │   ├── digitalrust-core v0.1.0 (/home/pgiuseppe/Documents/DigitalRust/.claude/worktrees/agent-aa8a6abb1df79b463/crates/digitalrust-core)
+│   │   ├── hmac v0.12.1
+│   │   │   └── digest v0.10.7
+│   │   │       ├── block-buffer v0.10.4
+│   │   │       │   └── generic-array v0.14.7
+│   │   │       │       └── typenum v1.20.1
+│   │   │       │       [build-dependencies]
+│   │   │       │       └── version_check v0.9.5
+│   │   │       ├── crypto-common v0.1.7
+│   │   │       │   ├── generic-array v0.14.7 (*)
+│   │   │       │   └── typenum v1.20.1
+│   │   │       └── subtle v2.6.1
+│   │   ├── serde_json v1.0.154
+│   │   │   ├── itoa v1.0.19
+│   │   │   ├── memchr v2.8.3
+│   │   │   ├── serde_core v1.0.229
+│   │   │   └── zmij v1.0.23
+│   │   └── sha2 v0.10.9
+│   │       ├── cfg-if v1.0.5
+│   │       ├── cpufeatures v0.2.17
+│   │       └── digest v0.10.7 (*)
+│   ├── digitalrust-core v0.1.0 (/home/pgiuseppe/Documents/DigitalRust/.claude/worktrees/agent-aa8a6abb1df79b463/crates/digitalrust-core)
+│   ├── digitalrust-runtime v0.1.0 (/home/pgiuseppe/Documents/DigitalRust/.claude/worktrees/agent-aa8a6abb1df79b463/crates/digitalrust-runtime)
+│   │   └── digitalrust-core v0.1.0 (/home/pgiuseppe/Documents/DigitalRust/.claude/worktrees/agent-aa8a6abb1df79b463/crates/digitalrust-core)
+│   ├── serde_json v1.0.154 (*)
+│   └── tower v0.5.3 (*)
+├── digitalrust-client-core v0.1.0 (/home/pgiuseppe/Documents/DigitalRust/.claude/worktrees/agent-aa8a6abb1df79b463/crates/digitalrust-client-core)
+│   └── digitalrust-core v0.1.0 (/home/pgiuseppe/Documents/DigitalRust/.claude/worktrees/agent-aa8a6abb1df79b463/crates/digitalrust-core)
+├── digitalrust-client-http v0.1.0 (/home/pgiuseppe/Documents/DigitalRust/.claude/worktrees/agent-aa8a6abb1df79b463/crates/digitalrust-client-http)
+│   ├── digitalrust-client-core v0.1.0 (/home/pgiuseppe/Documents/DigitalRust/.claude/worktrees/agent-aa8a6abb1df79b463/crates/digitalrust-client-core) (*)
+│   ├── digitalrust-core v0.1.0 (/home/pgiuseppe/Documents/DigitalRust/.claude/worktrees/agent-aa8a6abb1df79b463/crates/digitalrust-core)
+│   ├── http-body-util v0.1.5 (*)
+│   ├── hyper v1.13.0 (*)
+│   ├── hyper-util v0.1.21 (*)
+│   ├── serde_json v1.0.154 (*)
+│   └── tokio v1.54.1 (*)
+├── digitalrust-client-runtime v0.1.0 (/home/pgiuseppe/Documents/DigitalRust/.claude/worktrees/agent-aa8a6abb1df79b463/crates/digitalrust-client-runtime)
+│   ├── digitalrust-client-core v0.1.0 (/home/pgiuseppe/Documents/DigitalRust/.claude/worktrees/agent-aa8a6abb1df79b463/crates/digitalrust-client-core) (*)
+│   └── digitalrust-core v0.1.0 (/home/pgiuseppe/Documents/DigitalRust/.claude/worktrees/agent-aa8a6abb1df79b463/crates/digitalrust-core)
+├── digitalrust-codecs v0.1.0 (/home/pgiuseppe/Documents/DigitalRust/.claude/worktrees/agent-aa8a6abb1df79b463/crates/digitalrust-codecs) (*)
+├── digitalrust-conformance v0.1.0 (/home/pgiuseppe/Documents/DigitalRust/.claude/worktrees/agent-aa8a6abb1df79b463/crates/digitalrust-conformance)
+│   ├── digitalrust-core v0.1.0 (/home/pgiuseppe/Documents/DigitalRust/.claude/worktrees/agent-aa8a6abb1df79b463/crates/digitalrust-core)
+│   └── digitalrust-runtime v0.1.0 (/home/pgiuseppe/Documents/DigitalRust/.claude/worktrees/agent-aa8a6abb1df79b463/crates/digitalrust-runtime) (*)
+├── digitalrust-core v0.1.0 (/home/pgiuseppe/Documents/DigitalRust/.claude/worktrees/agent-aa8a6abb1df79b463/crates/digitalrust-core)
+├── digitalrust-runtime v0.1.0 (/home/pgiuseppe/Documents/DigitalRust/.claude/worktrees/agent-aa8a6abb1df79b463/crates/digitalrust-runtime) (*)
+├── dionysus-theme v0.0.0 (/home/pgiuseppe/Documents/DigitalRust/.claude/worktrees/agent-aa8a6abb1df79b463/clients/dionysus-ui-rune/crates/dionysus-theme)
+├── dionysus-visualization v0.0.0 (/home/pgiuseppe/Documents/DigitalRust/.claude/worktrees/agent-aa8a6abb1df79b463/clients/dionysus-ui-rune/crates/dionysus-visualization)
+│   └── digitalrust-core v0.1.0 (/home/pgiuseppe/Documents/DigitalRust/.claude/worktrees/agent-aa8a6abb1df79b463/crates/digitalrust-core)
+├── rune v0.0.1 (https://github.com/anomalyco/rune?rev=c8424ac797a2a7097a3530607c9ecadef37deec6#c8424ac7)
+│   ├── accesskit v0.25.2
+│   │   └── uuid v1.29.3
+│   │       └── serde_core v1.0.229
+│   ├── accesskit_unix v0.24.1
+│   │   ├── accesskit v0.25.2 (*)
+│   │   ├── accesskit_atspi_common v0.21.1 (https://github.com/anomalyco/rune?rev=c8424ac797a2a7097a3530607c9ecadef37deec6#c8424ac7)
+│   │   │   ├── accesskit v0.25.2 (*)
+│   │   │   ├── accesskit_consumer v0.39.2
+│   │   │   │   ├── accesskit v0.25.2 (*)
+│   │   │   │   └── hashbrown v0.17.2
+│   │   │   │       └── foldhash v0.2.0
+│   │   │   ├── atspi-common v0.13.0
+│   │   │   │   ├── enumflags2 v0.7.12
+│   │   │   │   │   ├── enumflags2_derive v0.7.12 (proc-macro)
+│   │   │   │   │   │   ├── proc-macro2 v1.0.107 (*)
+│   │   │   │   │   │   ├── quote v1.0.47 (*)
+│   │   │   │   │   │   └── syn v2.0.119 (*)
+│   │   │   │   │   └── serde v1.0.229
+│   │   │   │   │       ├── serde_core v1.0.229
+│   │   │   │   │       └── serde_derive v1.0.229 (proc-macro)
+│   │   │   │   │           ├── proc-macro2 v1.0.107 (*)
+│   │   │   │   │           ├── quote v1.0.47 (*)
+│   │   │   │   │           └── syn v3.0.10 (*)
+│   │   │   │   ├── serde v1.0.229 (*)
+│   │   │   │   ├── static_assertions v1.1.0
+│   │   │   │   ├── zbus v5.19.0
+│   │   │   │   │   ├── async-broadcast v0.7.2
+│   │   │   │   │   │   ├── event-listener v5.4.2
+│   │   │   │   │   │   │   ├── parking v2.2.1
+│   │   │   │   │   │   │   └── pin-project-lite v0.2.18
+│   │   │   │   │   │   ├── event-listener-strategy v0.5.4
+│   │   │   │   │   │   │   ├── event-listener v5.4.2 (*)
+│   │   │   │   │   │   │   └── pin-project-lite v0.2.18
+│   │   │   │   │   │   ├── futures-core v0.3.34
+│   │   │   │   │   │   └── pin-project-lite v0.2.18
+│   │   │   │   │   ├── async-executor v1.14.1
+│   │   │   │   │   │   ├── async-task v4.7.1
+│   │   │   │   │   │   ├── concurrent-queue v2.5.0
+│   │   │   │   │   │   │   └── crossbeam-utils v0.8.23
+│   │   │   │   │   │   ├── fastrand v2.5.0
+│   │   │   │   │   │   ├── futures-lite v2.6.1
+│   │   │   │   │   │   │   ├── fastrand v2.5.0
+│   │   │   │   │   │   │   ├── futures-core v0.3.34
+│   │   │   │   │   │   │   ├── futures-io v0.3.34
+│   │   │   │   │   │   │   ├── parking v2.2.1
+│   │   │   │   │   │   │   └── pin-project-lite v0.2.18
+│   │   │   │   │   │   ├── pin-project-lite v0.2.18
+│   │   │   │   │   │   └── slab v0.4.12
+│   │   │   │   │   ├── async-io v2.6.0
+│   │   │   │   │   │   ├── cfg-if v1.0.5
+│   │   │   │   │   │   ├── concurrent-queue v2.5.0 (*)
+│   │   │   │   │   │   ├── futures-io v0.3.34
+│   │   │   │   │   │   ├── futures-lite v2.6.1 (*)
+│   │   │   │   │   │   ├── parking v2.2.1
+│   │   │   │   │   │   ├── polling v3.11.0
+│   │   │   │   │   │   │   ├── cfg-if v1.0.5
+│   │   │   │   │   │   │   └── rustix v1.1.6
+│   │   │   │   │   │   │       ├── bitflags v2.13.2
+│   │   │   │   │   │   │       └── linux-raw-sys v0.12.1
+│   │   │   │   │   │   ├── rustix v1.1.6 (*)
+│   │   │   │   │   │   └── slab v0.4.12
+│   │   │   │   │   │   [build-dependencies]
+│   │   │   │   │   │   └── autocfg v1.5.1
+│   │   │   │   │   ├── async-lock v3.5.0
+│   │   │   │   │   │   ├── event-listener v5.4.2 (*)
+│   │   │   │   │   │   ├── event-listener-strategy v0.5.4 (*)
+│   │   │   │   │   │   └── pin-project-lite v0.2.18
+│   │   │   │   │   ├── async-process v2.5.0
+│   │   │   │   │   │   ├── async-channel v2.5.0
+│   │   │   │   │   │   │   ├── concurrent-queue v2.5.0 (*)
+│   │   │   │   │   │   │   ├── event-listener-strategy v0.5.4 (*)
+│   │   │   │   │   │   │   ├── futures-core v0.3.34
+│   │   │   │   │   │   │   └── pin-project-lite v0.2.18
+│   │   │   │   │   │   ├── async-io v2.6.0 (*)
+│   │   │   │   │   │   ├── async-lock v3.5.0 (*)
+│   │   │   │   │   │   ├── async-signal v0.2.14
+│   │   │   │   │   │   │   ├── async-io v2.6.0 (*)
+│   │   │   │   │   │   │   ├── cfg-if v1.0.5
+│   │   │   │   │   │   │   ├── futures-core v0.3.34
+│   │   │   │   │   │   │   ├── futures-io v0.3.34
+│   │   │   │   │   │   │   ├── rustix v1.1.6 (*)
+│   │   │   │   │   │   │   └── signal-hook-registry v1.4.8
+│   │   │   │   │   │   │       ├── errno v0.3.15
+│   │   │   │   │   │   │       │   └── libc v0.2.191
+│   │   │   │   │   │   │       └── libc v0.2.191
+│   │   │   │   │   │   ├── async-task v4.7.1
+│   │   │   │   │   │   ├── cfg-if v1.0.5
+│   │   │   │   │   │   ├── event-listener v5.4.2 (*)
+│   │   │   │   │   │   ├── futures-lite v2.6.1 (*)
+│   │   │   │   │   │   └── rustix v1.1.6 (*)
+│   │   │   │   │   ├── async-recursion v1.2.0 (proc-macro)
+│   │   │   │   │   │   ├── proc-macro2 v1.0.107 (*)
+│   │   │   │   │   │   ├── quote v1.0.47 (*)
+│   │   │   │   │   │   └── syn v3.0.10 (*)
+│   │   │   │   │   ├── async-task v4.7.1
+│   │   │   │   │   ├── async-trait v0.1.92 (proc-macro)
+│   │   │   │   │   │   ├── proc-macro2 v1.0.107 (*)
+│   │   │   │   │   │   ├── quote v1.0.47 (*)
+│   │   │   │   │   │   └── syn v3.0.10 (*)
+│   │   │   │   │   ├── blocking v1.7.0
+│   │   │   │   │   │   ├── async-channel v2.5.0 (*)
+│   │   │   │   │   │   ├── async-task v4.7.1
+│   │   │   │   │   │   ├── futures-io v0.3.34
+│   │   │   │   │   │   ├── futures-lite v2.6.1 (*)
+│   │   │   │   │   │   └── piper v0.2.5
+│   │   │   │   │   │       ├── atomic-waker v1.1.2
+│   │   │   │   │   │       ├── fastrand v2.5.0
+│   │   │   │   │   │       └── futures-io v0.3.34
+│   │   │   │   │   ├── enumflags2 v0.7.12 (*)
+│   │   │   │   │   ├── event-listener v5.4.2 (*)
+│   │   │   │   │   ├── futures-core v0.3.34
+│   │   │   │   │   ├── futures-lite v2.6.1 (*)
+│   │   │   │   │   ├── hex v0.4.3
+│   │   │   │   │   ├── libc v0.2.191
+│   │   │   │   │   ├── ordered-stream v0.2.0
+│   │   │   │   │   │   ├── futures-core v0.3.34
+│   │   │   │   │   │   └── pin-project-lite v0.2.18
+│   │   │   │   │   ├── rustix v1.1.6 (*)
+│   │   │   │   │   ├── serde v1.0.229 (*)
+│   │   │   │   │   ├── serde_repr v0.1.21 (proc-macro)
+│   │   │   │   │   │   ├── proc-macro2 v1.0.107 (*)
+│   │   │   │   │   │   ├── quote v1.0.47 (*)
+│   │   │   │   │   │   └── syn v3.0.10 (*)
+│   │   │   │   │   ├── tracing v0.1.44 (*)
+│   │   │   │   │   ├── uuid v1.29.3 (*)
+│   │   │   │   │   ├── winnow v1.0.5
+│   │   │   │   │   ├── zbus_macros v5.19.0 (proc-macro)
+│   │   │   │   │   │   ├── proc-macro-crate v3.5.0
+│   │   │   │   │   │   │   └── toml_edit v0.25.21+spec-1.1.0
+│   │   │   │   │   │   │       ├── indexmap v2.14.2
+│   │   │   │   │   │   │       │   ├── equivalent v1.0.3
+│   │   │   │   │   │   │       │   └── hashbrown v0.17.2
+│   │   │   │   │   │   │       ├── toml_datetime v1.1.3+spec-1.1.0
+│   │   │   │   │   │   │       ├── toml_parser v1.1.7+spec-1.1.0
+│   │   │   │   │   │   │       │   └── winnow v1.0.5
+│   │   │   │   │   │   │       └── winnow v1.0.5
+│   │   │   │   │   │   ├── proc-macro2 v1.0.107 (*)
+│   │   │   │   │   │   ├── quote v1.0.47 (*)
+│   │   │   │   │   │   ├── syn v3.0.10 (*)
+│   │   │   │   │   │   ├── zbus_names v4.3.5
+│   │   │   │   │   │   │   ├── serde v1.0.229
+│   │   │   │   │   │   │   │   ├── serde_core v1.0.229
+│   │   │   │   │   │   │   │   └── serde_derive v1.0.229 (proc-macro) (*)
+│   │   │   │   │   │   │   ├── winnow v1.0.5
+│   │   │   │   │   │   │   └── zvariant v5.15.1
+│   │   │   │   │   │   │       ├── endi v1.1.1
+│   │   │   │   │   │   │       ├── enumflags2 v0.7.12
+│   │   │   │   │   │   │       │   ├── enumflags2_derive v0.7.12 (proc-macro) (*)
+│   │   │   │   │   │   │       │   └── serde v1.0.229 (*)
+│   │   │   │   │   │   │       ├── serde v1.0.229 (*)
+│   │   │   │   │   │   │       ├── winnow v1.0.5
+│   │   │   │   │   │   │       ├── zcheapstr v1.4.0
+│   │   │   │   │   │   │       │   └── serde v1.0.229 (*)
+│   │   │   │   │   │   │       ├── zvariant_derive v5.15.1 (proc-macro)
+│   │   │   │   │   │   │       │   ├── proc-macro-crate v3.5.0 (*)
+│   │   │   │   │   │   │       │   ├── proc-macro2 v1.0.107 (*)
+│   │   │   │   │   │   │       │   ├── quote v1.0.47 (*)
+│   │   │   │   │   │   │       │   ├── syn v3.0.10 (*)
+│   │   │   │   │   │   │       │   └── zvariant_utils v4.2.0
+│   │   │   │   │   │   │       │       ├── proc-macro2 v1.0.107 (*)
+│   │   │   │   │   │   │       │       ├── quote v1.0.47 (*)
+│   │   │   │   │   │   │       │       ├── serde v1.0.229 (*)
+│   │   │   │   │   │   │       │       ├── syn v3.0.10 (*)
+│   │   │   │   │   │   │       │       └── winnow v1.0.5
+│   │   │   │   │   │   │       └── zvariant_utils v4.2.0 (*)
+│   │   │   │   │   │   ├── zvariant v5.15.1 (*)
+│   │   │   │   │   │   └── zvariant_utils v4.2.0 (*)
+│   │   │   │   │   ├── zbus_names v4.3.5
+│   │   │   │   │   │   ├── serde v1.0.229 (*)
+│   │   │   │   │   │   ├── winnow v1.0.5
+│   │   │   │   │   │   └── zvariant v5.15.1
+│   │   │   │   │   │       ├── endi v1.1.1
+│   │   │   │   │   │       ├── enumflags2 v0.7.12 (*)
+│   │   │   │   │   │       ├── serde v1.0.229 (*)
+│   │   │   │   │   │       ├── winnow v1.0.5
+│   │   │   │   │   │       ├── zcheapstr v1.4.0
+│   │   │   │   │   │       │   └── serde v1.0.229 (*)
+│   │   │   │   │   │       ├── zvariant_derive v5.15.1 (proc-macro) (*)
+│   │   │   │   │   │       └── zvariant_utils v4.2.0
+│   │   │   │   │   │           ├── proc-macro2 v1.0.107
+│   │   │   │   │   │           │   └── unicode-ident v1.0.27
+│   │   │   │   │   │           ├── quote v1.0.47
+│   │   │   │   │   │           │   └── proc-macro2 v1.0.107 (*)
+│   │   │   │   │   │           ├── serde v1.0.229 (*)
+│   │   │   │   │   │           ├── syn v3.0.10
+│   │   │   │   │   │           │   ├── proc-macro2 v1.0.107 (*)
+│   │   │   │   │   │           │   ├── quote v1.0.47 (*)
+│   │   │   │   │   │           │   └── unicode-ident v1.0.27
+│   │   │   │   │   │           └── winnow v1.0.5
+│   │   │   │   │   └── zvariant v5.15.1 (*)
+│   │   │   │   ├── zbus-lockstep v0.5.2
+│   │   │   │   │   ├── zbus_xml v5.2.1
+│   │   │   │   │   │   ├── serde v1.0.229 (*)
+│   │   │   │   │   │   ├── winnow v1.0.5
+│   │   │   │   │   │   ├── zbus_names v4.3.5 (*)
+│   │   │   │   │   │   └── zvariant v5.15.1 (*)
+│   │   │   │   │   └── zvariant v5.15.1 (*)
+│   │   │   │   ├── zbus-lockstep-macros v0.5.2 (proc-macro)
+│   │   │   │   │   ├── proc-macro2 v1.0.107 (*)
+│   │   │   │   │   ├── quote v1.0.47 (*)
+│   │   │   │   │   ├── syn v2.0.119 (*)
+│   │   │   │   │   ├── zbus-lockstep v0.5.2
+│   │   │   │   │   │   ├── zbus_xml v5.2.1
+│   │   │   │   │   │   │   ├── serde v1.0.229 (*)
+│   │   │   │   │   │   │   ├── winnow v1.0.5
+│   │   │   │   │   │   │   ├── zbus_names v4.3.5 (*)
+│   │   │   │   │   │   │   └── zvariant v5.15.1 (*)
+│   │   │   │   │   │   └── zvariant v5.15.1 (*)
+│   │   │   │   │   ├── zbus_xml v5.2.1 (*)
+│   │   │   │   │   └── zvariant v5.15.1 (*)
+│   │   │   │   ├── zbus_names v4.3.5 (*)
+│   │   │   │   └── zvariant v5.15.1 (*)
+│   │   │   ├── phf v0.14.0
+│   │   │   │   ├── phf_macros v0.14.0 (proc-macro)
+│   │   │   │   │   ├── phf_generator v0.14.0
+│   │   │   │   │   │   ├── fastrand v2.5.0
+│   │   │   │   │   │   └── phf_shared v0.14.0
+│   │   │   │   │   │       └── siphasher v1.0.4
+│   │   │   │   │   ├── phf_shared v0.14.0 (*)
+│   │   │   │   │   ├── proc-macro2 v1.0.107 (*)
+│   │   │   │   │   ├── quote v1.0.47 (*)
+│   │   │   │   │   └── syn v2.0.119 (*)
+│   │   │   │   └── phf_shared v0.14.0
+│   │   │   │       └── siphasher v1.0.4
+│   │   │   ├── serde v1.0.229 (*)
+│   │   │   └── zvariant v5.15.1 (*)
+│   │   ├── async-channel v2.5.0 (*)
+│   │   ├── async-executor v1.14.1 (*)
+│   │   ├── async-task v4.7.1
+│   │   ├── atspi v0.29.0
+│   │   │   ├── atspi-common v0.13.0 (*)
+│   │   │   └── atspi-proxies v0.13.0
+│   │   │       ├── atspi-common v0.13.0 (*)
+│   │   │       ├── serde v1.0.229 (*)
+│   │   │       └── zbus v5.19.0 (*)
+│   │   ├── futures-lite v2.6.1 (*)
+│   │   ├── futures-util v0.3.34 (*)
+│   │   ├── serde v1.0.229 (*)
+│   │   └── zbus v5.19.0 (*)
+│   ├── arboard v3.7.0
+│   │   ├── image v0.25.10
+│   │   │   ├── bytemuck v1.25.2
+│   │   │   │   └── bytemuck_derive v1.12.1 (proc-macro)
+│   │   │   │       ├── proc-macro2 v1.0.107 (*)
+│   │   │   │       ├── quote v1.0.47 (*)
+│   │   │   │       └── syn v3.0.10 (*)
+│   │   │   ├── byteorder-lite v0.1.0
+│   │   │   ├── color_quant v1.1.0
+│   │   │   ├── gif v0.14.2
+│   │   │   │   ├── color_quant v1.1.0
+│   │   │   │   └── weezl v0.1.12
+│   │   │   ├── image-webp v0.2.4
+│   │   │   │   ├── byteorder-lite v0.1.0
+│   │   │   │   └── quick-error v2.0.1
+│   │   │   ├── moxcms v0.8.1
+│   │   │   │   ├── num-traits v0.2.19
+│   │   │   │   │   └── libm v0.2.16
+│   │   │   │   │   [build-dependencies]
+│   │   │   │   │   └── autocfg v1.5.1
+│   │   │   │   └── pxfm v0.1.30
+│   │   │   ├── num-traits v0.2.19 (*)
+│   │   │   ├── png v0.18.1
+│   │   │   │   ├── bitflags v2.13.2
+│   │   │   │   ├── crc32fast v1.5.6
+│   │   │   │   │   └── cfg-if v1.0.5
+│   │   │   │   ├── fdeflate v0.3.7
+│   │   │   │   │   └── simd-adler32 v0.3.10
+│   │   │   │   ├── flate2 v1.1.11
+│   │   │   │   │   ├── crc32fast v1.5.6 (*)
+│   │   │   │   │   └── miniz_oxide v0.9.1
+│   │   │   │   │       ├── adler2 v2.0.1
+│   │   │   │   │       └── simd-adler32 v0.3.10
+│   │   │   │   └── miniz_oxide v0.8.9
+│   │   │   │       ├── adler2 v2.0.1
+│   │   │   │       └── simd-adler32 v0.3.10
+│   │   │   ├── zune-core v0.5.3
+│   │   │   └── zune-jpeg v0.5.15
+│   │   │       └── zune-core v0.5.3
+│   │   ├── log v0.4.35
+│   │   ├── parking_lot v0.12.5
+│   │   │   ├── lock_api v0.4.14
+│   │   │   │   └── scopeguard v1.2.0
+│   │   │   └── parking_lot_core v0.9.12
+│   │   │       ├── cfg-if v1.0.5
+│   │   │       ├── libc v0.2.191
+│   │   │       └── smallvec v1.16.6
+│   │   ├── percent-encoding v2.3.2
+│   │   ├── wl-clipboard-rs v0.9.5
+│   │   │   ├── libc v0.2.191
+│   │   │   ├── log v0.4.35
+│   │   │   ├── os_pipe v1.2.3
+│   │   │   │   └── libc v0.2.191
+│   │   │   ├── rustix v1.1.6 (*)
+│   │   │   ├── thiserror v2.0.21
+│   │   │   │   └── thiserror-impl v2.0.21 (proc-macro)
+│   │   │   │       ├── proc-macro2 v1.0.107 (*)
+│   │   │   │       ├── quote v1.0.47 (*)
+│   │   │   │       └── syn v3.0.10 (*)
+│   │   │   ├── tree_magic_mini v3.2.2
+│   │   │   │   ├── memchr v2.8.3
+│   │   │   │   ├── nom v8.0.0
+│   │   │   │   │   └── memchr v2.8.3
+│   │   │   │   └── petgraph v0.8.3
+│   │   │   │       ├── fixedbitset v0.5.9
+│   │   │   │       ├── hashbrown v0.15.5
+│   │   │   │       │   └── foldhash v0.1.5
+│   │   │   │       └── indexmap v2.14.2
+│   │   │   │           ├── equivalent v1.0.3
+│   │   │   │           └── hashbrown v0.17.2 (*)
+│   │   │   ├── wayland-backend v0.3.17
+│   │   │   │   ├── downcast-rs v1.2.1
+│   │   │   │   ├── rustix v1.1.6 (*)
+│   │   │   │   ├── scoped-tls v1.0.1
+│   │   │   │   ├── smallvec v1.16.6
+│   │   │   │   └── wayland-sys v0.31.11
+│   │   │   │       ├── dlib v0.5.3
+│   │   │   │       │   └── libloading v0.8.9
+│   │   │   │       │       └── cfg-if v1.0.5
+│   │   │   │       ├── log v0.4.35
+│   │   │   │       └── once_cell v1.21.4
+│   │   │   │       [build-dependencies]
+│   │   │   │       └── pkg-config v0.3.34
+│   │   │   │   [build-dependencies]
+│   │   │   │   └── cc v1.12.0 (*)
+│   │   │   ├── wayland-client v0.31.15
+│   │   │   │   ├── bitflags v2.13.2
+│   │   │   │   ├── rustix v1.1.6 (*)
+│   │   │   │   ├── wayland-backend v0.3.17 (*)
+│   │   │   │   └── wayland-scanner v0.31.11 (proc-macro)
+│   │   │   │       ├── proc-macro2 v1.0.107 (*)
+│   │   │   │       ├── quick-xml v0.41.0
+│   │   │   │       │   └── memchr v2.8.3
+│   │   │   │       └── quote v1.0.47 (*)
+│   │   │   ├── wayland-protocols v0.32.13
+│   │   │   │   ├── bitflags v2.13.2
+│   │   │   │   ├── wayland-backend v0.3.17 (*)
+│   │   │   │   ├── wayland-client v0.31.15 (*)
+│   │   │   │   └── wayland-scanner v0.31.11 (proc-macro) (*)
+│   │   │   └── wayland-protocols-wlr v0.3.12
+│   │   │       ├── bitflags v2.13.2
+│   │   │       ├── wayland-backend v0.3.17 (*)
+│   │   │       ├── wayland-client v0.31.15 (*)
+│   │   │       ├── wayland-protocols v0.32.13 (*)
+│   │   │       └── wayland-scanner v0.31.11 (proc-macro) (*)
+│   │   └── x11rb v0.13.2
+│   │       ├── as-raw-xcb-connection v1.0.1
+│   │       ├── gethostname v1.1.0
+│   │       │   └── rustix v1.1.6 (*)
+│   │       ├── libc v0.2.191
+│   │       ├── libloading v0.8.9 (*)
+│   │       ├── once_cell v1.21.4
+│   │       ├── rustix v1.1.6 (*)
+│   │       └── x11rb-protocol v0.13.2
+│   ├── async-channel v2.5.0 (*)
+│   ├── async-executor v1.14.1 (*)
+│   ├── async-io v2.6.0 (*)
+│   ├── blake3 v1.8.8 (*)
+│   ├── bytemuck v1.25.2 (*)
+│   ├── futures-lite v2.6.1 (*)
+│   ├── half v2.7.1
+│   │   ├── cfg-if v1.0.5
+│   │   ├── num-traits v0.2.19 (*)
+│   │   └── zerocopy v0.8.66
+│   │       └── zerocopy-derive v0.8.66 (proc-macro)
+│   │           ├── proc-macro2 v1.0.107 (*)
+│   │           ├── quote v1.0.47 (*)
+│   │           └── syn v2.0.119 (*)
+│   ├── image v0.25.10 (*)
+│   ├── libc v0.2.191
+│   ├── libloading v0.8.9 (*)
+│   ├── parley v0.12.0
+│   │   ├── fontique v0.12.0
+│   │   │   ├── hashbrown v0.17.2 (*)
+│   │   │   ├── linebender_resource_handle v0.1.1
+│   │   │   ├── memmap2 v0.9.12
+│   │   │   │   └── libc v0.2.191
+│   │   │   ├── parlance v0.1.1
+│   │   │   ├── read-fonts v0.41.0
+│   │   │   │   ├── bytemuck v1.25.2 (*)
+│   │   │   │   ├── font-types v0.12.7
+│   │   │   │   │   └── bytemuck v1.25.2 (*)
+│   │   │   │   └── once_cell v1.21.4
+│   │   │   ├── smallvec v1.16.6
+│   │   │   └── yeslogic-fontconfig-sys v6.0.2
+│   │   │       ├── dlib v0.5.3 (*)
+│   │   │       └── once_cell v1.21.4
+│   │   │       [build-dependencies]
+│   │   │       └── pkg-config v0.3.34
+│   │   ├── hashbrown v0.17.2 (*)
+│   │   ├── linebender_resource_handle v0.1.1
+│   │   ├── parlance v0.1.1
+│   │   ├── parley_engine v0.12.0 (https://github.com/anomalyco/rune?rev=c8424ac797a2a7097a3530607c9ecadef37deec6#c8424ac7)
+│   │   │   ├── fontique v0.12.0 (*)
+│   │   │   ├── harfrust v0.12.0
+│   │   │   │   ├── bitflags v2.13.2
+│   │   │   │   ├── bytemuck v1.25.2 (*)
+│   │   │   │   ├── read-fonts v0.41.0 (*)
+│   │   │   │   └── smallvec v1.16.6
+│   │   │   ├── hashbrown v0.17.2 (*)
+│   │   │   ├── icu_locale_core v2.4.0
+│   │   │   │   ├── displaydoc v0.2.7 (proc-macro)
+│   │   │   │   │   ├── proc-macro2 v1.0.107 (*)
+│   │   │   │   │   ├── quote v1.0.47 (*)
+│   │   │   │   │   └── syn v3.0.10 (*)
+│   │   │   │   ├── litemap v0.8.3
+│   │   │   │   ├── tinystr v0.8.5
+│   │   │   │   │   ├── displaydoc v0.2.7 (proc-macro) (*)
+│   │   │   │   │   └── zerovec v0.11.9
+│   │   │   │   │       ├── yoke v0.8.4
+│   │   │   │   │       │   ├── stable_deref_trait v1.2.1
+│   │   │   │   │       │   ├── yoke-derive v0.8.4 (proc-macro)
+│   │   │   │   │       │   │   ├── proc-macro2 v1.0.107 (*)
+│   │   │   │   │       │   │   ├── quote v1.0.47 (*)
+│   │   │   │   │       │   │   ├── syn v3.0.10 (*)
+│   │   │   │   │       │   │   └── synstructure v0.14.0
+│   │   │   │   │       │   │       ├── proc-macro2 v1.0.107 (*)
+│   │   │   │   │       │   │       ├── quote v1.0.47 (*)
+│   │   │   │   │       │   │       └── syn v3.0.10 (*)
+│   │   │   │   │       │   └── zerofrom v0.1.8
+│   │   │   │   │       │       └── zerofrom-derive v0.1.8 (proc-macro)
+│   │   │   │   │       │           ├── proc-macro2 v1.0.107 (*)
+│   │   │   │   │       │           ├── quote v1.0.47 (*)
+│   │   │   │   │       │           ├── syn v3.0.10 (*)
+│   │   │   │   │       │           └── synstructure v0.14.0 (*)
+│   │   │   │   │       ├── zerofrom v0.1.8 (*)
+│   │   │   │   │       └── zerovec-derive v0.11.7 (proc-macro)
+│   │   │   │   │           ├── proc-macro2 v1.0.107 (*)
+│   │   │   │   │           ├── quote v1.0.47 (*)
+│   │   │   │   │           └── syn v3.0.10 (*)
+│   │   │   │   ├── writeable v0.6.4
+│   │   │   │   └── zerovec v0.11.9 (*)
+│   │   │   ├── icu_normalizer v2.4.0
+│   │   │   │   ├── icu_collections v2.4.0
+│   │   │   │   │   ├── displaydoc v0.2.7 (proc-macro) (*)
+│   │   │   │   │   ├── potential_utf v0.1.6
+│   │   │   │   │   │   ├── writeable v0.6.4
+│   │   │   │   │   │   └── zerovec v0.11.9 (*)
+│   │   │   │   │   ├── utf8_iter v1.1.0
+│   │   │   │   │   │   └── utf_types v1.0.0
+│   │   │   │   │   ├── yoke v0.8.4 (*)
+│   │   │   │   │   ├── zerofrom v0.1.8 (*)
+│   │   │   │   │   └── zerovec v0.11.9 (*)
+│   │   │   │   ├── icu_normalizer_data v2.4.0
+│   │   │   │   ├── icu_provider v2.4.0
+│   │   │   │   │   ├── displaydoc v0.2.7 (proc-macro) (*)
+│   │   │   │   │   ├── icu_locale_core v2.4.0 (*)
+│   │   │   │   │   ├── stable_deref_trait v1.2.1
+│   │   │   │   │   ├── writeable v0.6.4
+│   │   │   │   │   ├── yoke v0.8.4 (*)
+│   │   │   │   │   ├── zerofrom v0.1.8 (*)
+│   │   │   │   │   ├── zerotrie v0.2.5
+│   │   │   │   │   │   ├── displaydoc v0.2.7 (proc-macro) (*)
+│   │   │   │   │   │   ├── yoke v0.8.4 (*)
+│   │   │   │   │   │   └── zerofrom v0.1.8 (*)
+│   │   │   │   │   └── zerovec v0.11.9 (*)
+│   │   │   │   ├── smallvec v1.16.6
+│   │   │   │   └── zerovec v0.11.9 (*)
+│   │   │   ├── icu_properties v2.4.0
+│   │   │   │   ├── displaydoc v0.2.7 (proc-macro) (*)
+│   │   │   │   ├── icu_collections v2.4.0 (*)
+│   │   │   │   ├── icu_locale_core v2.4.0 (*)
+│   │   │   │   ├── icu_properties_data v2.4.0
+│   │   │   │   ├── icu_provider v2.4.0 (*)
+│   │   │   │   ├── zerotrie v0.2.5 (*)
+│   │   │   │   └── zerovec v0.11.9 (*)
+│   │   │   ├── icu_segmenter v2.4.0
+│   │   │   │   ├── icu_collections v2.4.0 (*)
+│   │   │   │   ├── icu_locale_fallback v2.4.0
+│   │   │   │   │   ├── icu_locale_core v2.4.0 (*)
+│   │   │   │   │   ├── icu_locale_fallback_data v2.4.0
+│   │   │   │   │   ├── icu_provider v2.4.0 (*)
+│   │   │   │   │   ├── potential_utf v0.1.6 (*)
+│   │   │   │   │   ├── tinystr v0.8.5 (*)
+│   │   │   │   │   └── zerovec v0.11.9 (*)
+│   │   │   │   ├── icu_provider v2.4.0 (*)
+│   │   │   │   ├── icu_segmenter_data v2.4.0
+│   │   │   │   ├── potential_utf v0.1.6 (*)
+│   │   │   │   ├── smallvec v1.16.6
+│   │   │   │   ├── utf8_iter v1.1.0 (*)
+│   │   │   │   ├── zerotrie v0.2.5 (*)
+│   │   │   │   └── zerovec v0.11.9 (*)
+│   │   │   ├── linebender_resource_handle v0.1.1
+│   │   │   ├── parlance v0.1.1
+│   │   │   ├── parley_data v0.12.0
+│   │   │   │   ├── icu_collections v2.4.0 (*)
+│   │   │   │   └── icu_properties v2.4.0 (*)
+│   │   │   ├── parley_emoji v0.12.0
+│   │   │   └── skrifa v0.44.0
+│   │   │       ├── bytemuck v1.25.2 (*)
+│   │   │       └── read-fonts v0.41.0 (*)
+│   │   └── smallvec v1.16.6
+│   ├── png v0.18.1 (*)
+│   ├── pollster v1.0.3
+│   ├── raw-window-handle v0.6.2
+│   ├── rune-core v0.0.1 (https://github.com/anomalyco/rune?rev=c8424ac797a2a7097a3530607c9ecadef37deec6#c8424ac7)
+│   │   ├── libc v0.2.191
+│   │   ├── portable-atomic v1.15.0
+│   │   ├── rune-motion v0.1.0 (https://github.com/anomalyco/rune?rev=c8424ac797a2a7097a3530607c9ecadef37deec6#c8424ac7)
+│   │   ├── rustc-hash v2.1.3
+│   │   ├── serde v1.0.229 (*)
+│   │   └── serde_json v1.0.154 (*)
+│   ├── rune-edit v0.0.1 (https://github.com/anomalyco/rune?rev=c8424ac797a2a7097a3530607c9ecadef37deec6#c8424ac7)
+│   │   ├── parley v0.12.0 (*)
+│   │   ├── rune-core v0.0.1 (https://github.com/anomalyco/rune?rev=c8424ac797a2a7097a3530607c9ecadef37deec6#c8424ac7) (*)
+│   │   ├── rune-text v0.0.1 (https://github.com/anomalyco/rune?rev=c8424ac797a2a7097a3530607c9ecadef37deec6#c8424ac7)
+│   │   │   ├── bytemuck v1.25.2 (*)
+│   │   │   ├── fontique v0.12.0 (*)
+│   │   │   ├── icu_properties v2.4.0 (*)
+│   │   │   ├── icu_segmenter v2.4.0 (*)
+│   │   │   ├── parley v0.12.0 (*)
+│   │   │   ├── rune-core v0.0.1 (https://github.com/anomalyco/rune?rev=c8424ac797a2a7097a3530607c9ecadef37deec6#c8424ac7) (*)
+│   │   │   ├── rune-image v0.0.1 (https://github.com/anomalyco/rune?rev=c8424ac797a2a7097a3530607c9ecadef37deec6#c8424ac7)
+│   │   │   │   ├── blake3 v1.8.8 (*)
+│   │   │   │   ├── image v0.25.10 (*)
+│   │   │   │   ├── moxcms v0.8.1 (*)
+│   │   │   │   ├── resvg v0.45.1
+│   │   │   │   │   ├── log v0.4.35
+│   │   │   │   │   ├── pico-args v0.5.0
+│   │   │   │   │   ├── rgb v0.8.53
+│   │   │   │   │   │   └── bytemuck v1.25.2 (*)
+│   │   │   │   │   ├── svgtypes v0.15.3
+│   │   │   │   │   │   ├── kurbo v0.11.3
+│   │   │   │   │   │   │   ├── arrayvec v0.7.9
+│   │   │   │   │   │   │   └── smallvec v1.16.6
+│   │   │   │   │   │   └── siphasher v1.0.4
+│   │   │   │   │   ├── tiny-skia v0.11.4
+│   │   │   │   │   │   ├── arrayref v0.3.9
+│   │   │   │   │   │   ├── arrayvec v0.7.9
+│   │   │   │   │   │   ├── bytemuck v1.25.2 (*)
+│   │   │   │   │   │   ├── cfg-if v1.0.5
+│   │   │   │   │   │   ├── log v0.4.35
+│   │   │   │   │   │   ├── png v0.17.16
+│   │   │   │   │   │   │   ├── bitflags v1.3.2
+│   │   │   │   │   │   │   ├── crc32fast v1.5.6 (*)
+│   │   │   │   │   │   │   ├── fdeflate v0.3.7 (*)
+│   │   │   │   │   │   │   ├── flate2 v1.1.11 (*)
+│   │   │   │   │   │   │   └── miniz_oxide v0.8.9 (*)
+│   │   │   │   │   │   └── tiny-skia-path v0.11.4
+│   │   │   │   │   │       ├── arrayref v0.3.9
+│   │   │   │   │   │       ├── bytemuck v1.25.2 (*)
+│   │   │   │   │   │       └── strict-num v0.1.1
+│   │   │   │   │   │           └── float-cmp v0.9.0
+│   │   │   │   │   └── usvg v0.45.1
+│   │   │   │   │       ├── base64 v0.22.1
+│   │   │   │   │       ├── data-url v0.3.2
+│   │   │   │   │       ├── flate2 v1.1.11 (*)
+│   │   │   │   │       ├── imagesize v0.13.0
+│   │   │   │   │       ├── kurbo v0.11.3 (*)
+│   │   │   │   │       ├── log v0.4.35
+│   │   │   │   │       ├── pico-args v0.5.0
+│   │   │   │   │       ├── roxmltree v0.20.0
+│   │   │   │   │       ├── simplecss v0.2.2
+│   │   │   │   │       │   └── log v0.4.35
+│   │   │   │   │       ├── siphasher v1.0.4
+│   │   │   │   │       ├── strict-num v0.1.1 (*)
+│   │   │   │   │       ├── svgtypes v0.15.3 (*)
+│   │   │   │   │       ├── tiny-skia-path v0.11.4 (*)
+│   │   │   │   │       └── xmlwriter v0.1.0
+│   │   │   │   └── rune-core v0.0.1 (https://github.com/anomalyco/rune?rev=c8424ac797a2a7097a3530607c9ecadef37deec6#c8424ac7) (*)
+│   │   │   ├── rune-motion v0.1.0 (https://github.com/anomalyco/rune?rev=c8424ac797a2a7097a3530607c9ecadef37deec6#c8424ac7)
+│   │   │   ├── rune-tiny-skia-path v0.11.4 (https://github.com/anomalyco/rune?rev=c8424ac797a2a7097a3530607c9ecadef37deec6#c8424ac7)
+│   │   │   │   ├── arrayref v0.3.9
+│   │   │   │   ├── bytemuck v1.25.2 (*)
+│   │   │   │   └── strict-num v0.1.1 (*)
+│   │   │   ├── rustc-hash v2.1.3
+│   │   │   ├── skrifa v0.44.0 (*)
+│   │   │   ├── swash v0.2.10
+│   │   │   │   ├── skrifa v0.44.0 (*)
+│   │   │   │   ├── yazi v0.2.2
+│   │   │   │   └── zeno v0.3.3
+│   │   │   ├── unicode-segmentation v1.13.3
+│   │   │   └── zeroize v1.9.2
+│   │   ├── serde_json v1.0.154 (*)
+│   │   ├── unicode-segmentation v1.13.3
+│   │   └── zeroize v1.9.2
+│   ├── rune-gpu v0.0.1 (https://github.com/anomalyco/rune?rev=c8424ac797a2a7097a3530607c9ecadef37deec6#c8424ac7)
+│   │   ├── bytemuck v1.25.2 (*)
+│   │   ├── pollster v1.0.3
+│   │   ├── rune-core v0.0.1 (https://github.com/anomalyco/rune?rev=c8424ac797a2a7097a3530607c9ecadef37deec6#c8424ac7) (*)
+│   │   ├── rune-motion v0.1.0 (https://github.com/anomalyco/rune?rev=c8424ac797a2a7097a3530607c9ecadef37deec6#c8424ac7)
+│   │   ├── rune-staging v0.0.1 (https://github.com/anomalyco/rune?rev=c8424ac797a2a7097a3530607c9ecadef37deec6#c8424ac7)
+│   │   │   └── wgpu v30.0.2
+│   │   │       ├── arrayvec v0.7.9
+│   │   │       ├── bitflags v2.13.2
+│   │   │       ├── bytemuck v1.25.2 (*)
+│   │   │       ├── cfg-if v1.0.5
+│   │   │       ├── document-features v0.2.12 (proc-macro)
+│   │   │       │   └── litrs v1.1.0
+│   │   │       ├── hashbrown v0.17.2 (*)
+│   │   │       ├── log v0.4.35
+│   │   │       ├── parking_lot v0.12.5 (*)
+│   │   │       ├── profiling v1.0.18
+│   │   │       ├── raw-window-handle v0.6.2
+│   │   │       ├── smallvec v1.16.6
+│   │   │       ├── static_assertions v1.1.0
+│   │   │       ├── wgpu-core v30.0.2
+│   │   │       │   ├── arrayvec v0.7.9
+│   │   │       │   ├── bit-set v0.10.0
+│   │   │       │   │   └── bit-vec v0.9.1
+│   │   │       │   ├── bit-vec v0.9.1
+│   │   │       │   ├── bitflags v2.13.2
+│   │   │       │   ├── bytemuck v1.25.2 (*)
+│   │   │       │   ├── document-features v0.2.12 (proc-macro) (*)
+│   │   │       │   ├── hashbrown v0.17.2 (*)
+│   │   │       │   ├── indexmap v2.14.2 (*)
+│   │   │       │   ├── log v0.4.35
+│   │   │       │   ├── naga v30.0.1 (https://github.com/anomalyco/rune?rev=c8424ac797a2a7097a3530607c9ecadef37deec6#c8424ac7)
+│   │   │       │   │   ├── arrayvec v0.7.9
+│   │   │       │   │   ├── bit-set v0.10.0 (*)
+│   │   │       │   │   ├── bitflags v2.13.2
+│   │   │       │   │   ├── cfg-if v1.0.5
+│   │   │       │   │   ├── codespan-reporting v0.13.1
+│   │   │       │   │   │   └── unicode-width v0.2.3
+│   │   │       │   │   ├── half v2.7.1 (*)
+│   │   │       │   │   ├── hashbrown v0.17.2 (*)
+│   │   │       │   │   ├── indexmap v2.14.2 (*)
+│   │   │       │   │   ├── libm v0.2.16
+│   │   │       │   │   ├── log v0.4.35
+│   │   │       │   │   ├── naga-types v30.0.2
+│   │   │       │   │   │   ├── hashbrown v0.17.2 (*)
+│   │   │       │   │   │   ├── indexmap v2.14.2 (*)
+│   │   │       │   │   │   ├── rustc-hash v1.1.0
+│   │   │       │   │   │   └── thiserror v2.0.21 (*)
+│   │   │       │   │   ├── num-traits v0.2.19 (*)
+│   │   │       │   │   ├── once_cell v1.21.4
+│   │   │       │   │   ├── rustc-hash v1.1.0
+│   │   │       │   │   ├── spirv v0.4.0+sdk-1.4.341.0
+│   │   │       │   │   │   └── bitflags v2.13.2
+│   │   │       │   │   ├── thiserror v2.0.21 (*)
+│   │   │       │   │   └── unicode-ident v1.0.27
+│   │   │       │   │   [build-dependencies]
+│   │   │       │   │   └── cfg_aliases v0.2.2
+│   │   │       │   ├── naga-types v30.0.2 (*)
+│   │   │       │   ├── once_cell v1.21.4
+│   │   │       │   ├── parking_lot v0.12.5 (*)
+│   │   │       │   ├── profiling v1.0.18
+│   │   │       │   ├── raw-window-handle v0.6.2
+│   │   │       │   ├── rustc-hash v1.1.0
+│   │   │       │   ├── smallvec v1.16.6
+│   │   │       │   ├── thiserror v2.0.21 (*)
+│   │   │       │   ├── wgpu-core-deps-windows-linux-android v30.0.2
+│   │   │       │   │   └── wgpu-hal v30.0.1 (https://github.com/anomalyco/rune?rev=c8424ac797a2a7097a3530607c9ecadef37deec6#c8424ac7)
+│   │   │       │   │       ├── arrayvec v0.7.9
+│   │   │       │   │       ├── ash v0.38.0+1.3.281
+│   │   │       │   │       │   └── libloading v0.8.9 (*)
+│   │   │       │   │       ├── bitflags v2.13.2
+│   │   │       │   │       ├── bytemuck v1.25.2 (*)
+│   │   │       │   │       ├── cfg-if v1.0.5
+│   │   │       │   │       ├── gpu-allocator v0.28.0
+│   │   │       │   │       │   ├── ash v0.38.0+1.3.281 (*)
+│   │   │       │   │       │   ├── hashbrown v0.16.1
+│   │   │       │   │       │   │   ├── allocator-api2 v0.2.22
+│   │   │       │   │       │   │   ├── equivalent v1.0.3
+│   │   │       │   │       │   │   └── foldhash v0.2.0
+│   │   │       │   │       │   ├── log v0.4.35
+│   │   │       │   │       │   ├── presser v0.3.1
+│   │   │       │   │       │   └── thiserror v2.0.21 (*)
+│   │   │       │   │       ├── hashbrown v0.17.2 (*)
+│   │   │       │   │       ├── libc v0.2.191
+│   │   │       │   │       ├── libloading v0.8.9 (*)
+│   │   │       │   │       ├── log v0.4.35
+│   │   │       │   │       ├── naga v30.0.1 (https://github.com/anomalyco/rune?rev=c8424ac797a2a7097a3530607c9ecadef37deec6#c8424ac7) (*)
+│   │   │       │   │       ├── naga-types v30.0.2 (*)
+│   │   │       │   │       ├── ordered-float v5.5.1
+│   │   │       │   │       │   └── num-traits v0.2.19 (*)
+│   │   │       │   │       ├── parking_lot v0.12.5 (*)
+│   │   │       │   │       ├── profiling v1.0.18
+│   │   │       │   │       ├── raw-window-handle v0.6.2
+│   │   │       │   │       ├── renderdoc-sys v1.1.0
+│   │   │       │   │       ├── smallvec v1.16.6
+│   │   │       │   │       ├── static_assertions v1.1.0
+│   │   │       │   │       ├── thiserror v2.0.21 (*)
+│   │   │       │   │       ├── wgpu-naga-bridge v30.0.2
+│   │   │       │   │       │   ├── naga v30.0.1 (https://github.com/anomalyco/rune?rev=c8424ac797a2a7097a3530607c9ecadef37deec6#c8424ac7) (*)
+│   │   │       │   │       │   └── wgpu-types v30.0.2
+│   │   │       │   │       │       ├── bitflags v2.13.2
+│   │   │       │   │       │       ├── bytemuck v1.25.2 (*)
+│   │   │       │   │       │       ├── log v0.4.35
+│   │   │       │   │       │       ├── naga-types v30.0.2 (*)
+│   │   │       │   │       │       ├── raw-window-handle v0.6.2
+│   │   │       │   │       │       └── static_assertions v1.1.0
+│   │   │       │   │       └── wgpu-types v30.0.2 (*)
+│   │   │       │   │       [build-dependencies]
+│   │   │       │   │       └── cfg_aliases v0.2.2
+│   │   │       │   ├── wgpu-hal v30.0.1 (https://github.com/anomalyco/rune?rev=c8424ac797a2a7097a3530607c9ecadef37deec6#c8424ac7) (*)
+│   │   │       │   ├── wgpu-naga-bridge v30.0.2 (*)
+│   │   │       │   └── wgpu-types v30.0.2 (*)
+│   │   │       │   [build-dependencies]
+│   │   │       │   └── cfg_aliases v0.2.2
+│   │   │       ├── wgpu-hal v30.0.1 (https://github.com/anomalyco/rune?rev=c8424ac797a2a7097a3530607c9ecadef37deec6#c8424ac7) (*)
+│   │   │       └── wgpu-types v30.0.2 (*)
+│   │   │       [build-dependencies]
+│   │   │       └── cfg_aliases v0.2.2
+│   │   ├── wayland-client v0.31.15 (*)
+│   │   ├── wayland-protocols v0.32.13 (*)
+│   │   └── wgpu v30.0.2 (*)
+│   ├── rune-image v0.0.1 (https://github.com/anomalyco/rune?rev=c8424ac797a2a7097a3530607c9ecadef37deec6#c8424ac7) (*)
+│   ├── rune-media v0.0.1 (https://github.com/anomalyco/rune?rev=c8424ac797a2a7097a3530607c9ecadef37deec6#c8424ac7)
+│   │   ├── ash v0.38.0+1.3.281 (*)
+│   │   ├── bytemuck v1.25.2 (*)
+│   │   ├── libc v0.2.191
+│   │   ├── rune-core v0.0.1 (https://github.com/anomalyco/rune?rev=c8424ac797a2a7097a3530607c9ecadef37deec6#c8424ac7) (*)
+│   │   ├── rune-gpu v0.0.1 (https://github.com/anomalyco/rune?rev=c8424ac797a2a7097a3530607c9ecadef37deec6#c8424ac7) (*)
+│   │   ├── rune-image v0.0.1 (https://github.com/anomalyco/rune?rev=c8424ac797a2a7097a3530607c9ecadef37deec6#c8424ac7) (*)
+│   │   ├── rune-staging v0.0.1 (https://github.com/anomalyco/rune?rev=c8424ac797a2a7097a3530607c9ecadef37deec6#c8424ac7) (*)
+│   │   └── wgpu v30.0.2 (*)
+│   ├── rune-motion v0.1.0 (https://github.com/anomalyco/rune?rev=c8424ac797a2a7097a3530607c9ecadef37deec6#c8424ac7)
+│   ├── rune-spell v0.0.1 (https://github.com/anomalyco/rune?rev=c8424ac797a2a7097a3530607c9ecadef37deec6#c8424ac7)
+│   │   ├── rune-core v0.0.1 (https://github.com/anomalyco/rune?rev=c8424ac797a2a7097a3530607c9ecadef37deec6#c8424ac7) (*)
+│   │   ├── rustc-hash v2.1.3
+│   │   ├── spellbook v0.4.2
+│   │   │   ├── foldhash v0.2.0
+│   │   │   └── hashbrown v0.17.2 (*)
+│   │   └── unicode-segmentation v1.13.3
+│   ├── rune-staging v0.0.1 (https://github.com/anomalyco/rune?rev=c8424ac797a2a7097a3530607c9ecadef37deec6#c8424ac7) (*)
+│   ├── rune-taffy v0.0.1 (https://github.com/anomalyco/rune?rev=c8424ac797a2a7097a3530607c9ecadef37deec6#c8424ac7)
+│   │   ├── stacker v0.1.25
+│   │   │   ├── cfg-if v1.0.5
+│   │   │   ├── libc v0.2.191
+│   │   │   └── psm v0.1.32
+│   │   │       [build-dependencies]
+│   │   │       ├── ar_archive_writer v0.5.5
+│   │   │       │   └── object v0.39.1
+│   │   │       │       └── memchr v2.8.3
+│   │   │       └── cc v1.12.0 (*)
+│   │   │   [build-dependencies]
+│   │   │   └── cc v1.12.0 (*)
+│   │   └── taffy v0.15.1
+│   │       ├── slotmap v1.1.1
+│   │       │   [build-dependencies]
+│   │       │   └── version_check v0.9.5
+│   │       └── smallvec v1.16.6
+│   ├── rune-text v0.0.1 (https://github.com/anomalyco/rune?rev=c8424ac797a2a7097a3530607c9ecadef37deec6#c8424ac7) (*)
+│   ├── rustc-hash v2.1.3
+│   ├── serde v1.0.229 (*)
+│   ├── serde_json v1.0.154 (*)
+│   ├── taffy v0.15.1 (*)
+│   ├── unicode-segmentation v1.13.3
+│   ├── wayland-backend v0.3.17 (*)
+│   ├── wayland-client v0.31.15 (*)
+│   ├── wayland-protocols v0.32.13 (*)
+│   ├── wayland-protocols-plasma v0.3.12
+│   │   ├── bitflags v2.13.2
+│   │   ├── wayland-backend v0.3.17 (*)
+│   │   ├── wayland-client v0.31.15 (*)
+│   │   ├── wayland-protocols v0.32.13 (*)
+│   │   └── wayland-scanner v0.31.11 (proc-macro) (*)
+│   ├── wayland-protocols-wlr v0.3.12 (*)
+│   ├── wgpu v30.0.2 (*)
+│   ├── winit v0.30.13 (https://github.com/anomalyco/rune?rev=c8424ac797a2a7097a3530607c9ecadef37deec6#c8424ac7)
+│   │   ├── ahash v0.8.15
+│   │   │   ├── cfg-if v1.0.5
+│   │   │   ├── getrandom v0.4.3
+│   │   │   │   ├── cfg-if v1.0.5
+│   │   │   │   └── libc v0.2.191
+│   │   │   ├── once_cell v1.21.4
+│   │   │   └── zerocopy v0.8.66 (*)
+│   │   │   [build-dependencies]
+│   │   │   └── version_check v0.9.5
+│   │   ├── bitflags v2.13.2
+│   │   ├── bytemuck v1.25.2 (*)
+│   │   ├── calloop v0.13.0
+│   │   │   ├── bitflags v2.13.2
+│   │   │   ├── log v0.4.35
+│   │   │   ├── polling v3.11.0 (*)
+│   │   │   ├── rustix v0.38.44
+│   │   │   │   ├── bitflags v2.13.2
+│   │   │   │   └── linux-raw-sys v0.4.15
+│   │   │   ├── slab v0.4.12
+│   │   │   └── thiserror v1.0.69
+│   │   │       └── thiserror-impl v1.0.69 (proc-macro)
+│   │   │           ├── proc-macro2 v1.0.107 (*)
+│   │   │           ├── quote v1.0.47 (*)
+│   │   │           └── syn v2.0.119 (*)
+│   │   ├── cursor-icon v1.2.0
+│   │   ├── dpi v0.1.2
+│   │   ├── libc v0.2.191
+│   │   ├── memmap2 v0.9.12 (*)
+│   │   ├── percent-encoding v2.3.2
+│   │   ├── raw-window-handle v0.6.2
+│   │   ├── rustix v0.38.44 (*)
+│   │   ├── sctk-adwaita v0.10.1 (https://github.com/anomalyco/rune?rev=c8424ac797a2a7097a3530607c9ecadef37deec6#c8424ac7)
+│   │   │   ├── ab_glyph v0.2.32
+│   │   │   │   ├── ab_glyph_rasterizer v0.1.10
+│   │   │   │   └── owned_ttf_parser v0.25.1
+│   │   │   │       └── ttf-parser v0.25.1
+│   │   │   ├── log v0.4.35
+│   │   │   ├── memmap2 v0.9.12 (*)
+│   │   │   ├── smithay-client-toolkit v0.19.2
+│   │   │   │   ├── bitflags v2.13.2
+│   │   │   │   ├── calloop v0.13.0 (*)
+│   │   │   │   ├── calloop-wayland-source v0.3.0
+│   │   │   │   │   ├── calloop v0.13.0 (*)
+│   │   │   │   │   ├── rustix v0.38.44 (*)
+│   │   │   │   │   ├── wayland-backend v0.3.17 (*)
+│   │   │   │   │   └── wayland-client v0.31.15 (*)
+│   │   │   │   ├── cursor-icon v1.2.0
+│   │   │   │   ├── libc v0.2.191
+│   │   │   │   ├── log v0.4.35
+│   │   │   │   ├── memmap2 v0.9.12 (*)
+│   │   │   │   ├── rustix v0.38.44 (*)
+│   │   │   │   ├── thiserror v1.0.69 (*)
+│   │   │   │   ├── wayland-backend v0.3.17 (*)
+│   │   │   │   ├── wayland-client v0.31.15 (*)
+│   │   │   │   ├── wayland-csd-frame v0.3.0
+│   │   │   │   │   ├── bitflags v2.13.2
+│   │   │   │   │   ├── cursor-icon v1.2.0
+│   │   │   │   │   └── wayland-backend v0.3.17 (*)
+│   │   │   │   ├── wayland-cursor v0.31.14
+│   │   │   │   │   ├── rustix v1.1.6 (*)
+│   │   │   │   │   ├── wayland-client v0.31.15 (*)
+│   │   │   │   │   └── xcursor v0.3.11
+│   │   │   │   ├── wayland-protocols v0.32.13 (*)
+│   │   │   │   ├── wayland-protocols-wlr v0.3.12 (*)
+│   │   │   │   ├── wayland-scanner v0.31.11 (proc-macro) (*)
+│   │   │   │   └── xkeysym v0.2.1
+│   │   │   └── tiny-skia v0.11.4 (*)
+│   │   ├── smithay-client-toolkit v0.19.2 (*)
+│   │   ├── smol_str v0.2.2
+│   │   ├── tracing v0.1.44 (*)
+│   │   ├── wayland-backend v0.3.17 (*)
+│   │   ├── wayland-client v0.31.15 (*)
+│   │   ├── wayland-protocols v0.32.13 (*)
+│   │   ├── wayland-protocols-plasma v0.3.12 (*)
+│   │   ├── x11-dl v2.21.0
+│   │   │   ├── libc v0.2.191
+│   │   │   └── once_cell v1.21.4
+│   │   │   [build-dependencies]
+│   │   │   └── pkg-config v0.3.34
+│   │   ├── x11rb v0.13.2 (*)
+│   │   └── xkbcommon-dl v0.4.2
+│   │       ├── bitflags v2.13.2
+│   │       ├── dlib v0.5.3 (*)
+│   │       ├── log v0.4.35
+│   │       ├── once_cell v1.21.4
+│   │       └── xkeysym v0.2.1
+│   │   [build-dependencies]
+│   │   └── cfg_aliases v0.2.2
+│   ├── x11rb v0.13.2 (*)
+│   ├── xkbcommon v0.9.0
+│   │   ├── libc v0.2.191
+│   │   ├── memmap2 v0.9.12 (*)
+│   │   └── xkeysym v0.2.1
+│   ├── zbus v5.19.0 (*)
+│   └── zeroize v1.9.2
+│   [build-dependencies]
+│   └── blake3 v1.8.8
+│       ├── arrayvec v0.7.9
+│       ├── cfg-if v1.0.5
+│       ├── constant_time_eq v0.6.2
+│       │   [build-dependencies]
+│       │   └── rustversion v1.0.23 (proc-macro)
+│       └── cpufeatures v0.3.1
+│       [build-dependencies]
+│       └── cc v1.12.0 (*)
+├── rune-kit v0.0.1 (https://github.com/anomalyco/rune?rev=c8424ac797a2a7097a3530607c9ecadef37deec6#c8424ac7)
+│   ├── icu_normalizer v2.4.0 (*)
+│   ├── rune v0.0.1 (https://github.com/anomalyco/rune?rev=c8424ac797a2a7097a3530607c9ecadef37deec6#c8424ac7) (*)
+│   ├── rune-motion v0.1.0 (https://github.com/anomalyco/rune?rev=c8424ac797a2a7097a3530607c9ecadef37deec6#c8424ac7)
+│   └── unicode-segmentation v1.13.3
+└── tokio v1.54.1 (*)
+[build-dependencies]
+└── blake3 v1.8.8 (*)
+
+dionysus-visualization v0.0.0 (/home/pgiuseppe/Documents/DigitalRust/.claude/worktrees/agent-aa8a6abb1df79b463/clients/dionysus-ui-rune/crates/dionysus-visualization) (*)

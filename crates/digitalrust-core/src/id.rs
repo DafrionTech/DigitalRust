@@ -2,8 +2,8 @@
 
 use std::fmt;
 use std::hash::{BuildHasher, RandomState};
-use std::sync::OnceLock;
 use std::sync::atomic::{AtomicU64, Ordering};
+use std::sync::{Mutex, OnceLock};
 use std::time::{SystemTime, UNIX_EPOCH};
 
 /// An entity's identifier. Opaque text, kept exactly as given, leading zeros included.
@@ -27,9 +27,16 @@ impl Id {
         // gives 64 unpredictable bits per call without a dependency.
         let keys = KEYS.get_or_init(RandomState::new);
         let n = NEXT.fetch_add(1, Ordering::Relaxed);
-        let random = |salt: u64| keys.hash_one((n, salt));
-        let (a, b) = (random(0), random(1));
-        let high = (ms << 16) | 0x7000 | (a & 0x0fff);
+        let b = keys.hash_one(n);
+        // RFC 9562 method 3: the 12 bits after the time count up within a millisecond, so IDs
+        // from this process sort in the order they were made, as the old counter did.
+        static LAST: Mutex<u64> = Mutex::new(0);
+        let stamp = {
+            let mut last = LAST.lock().unwrap_or_else(|e| e.into_inner());
+            *last = (ms << 12).max(*last + 1);
+            *last
+        };
+        let high = ((stamp >> 12) << 16) | 0x7000 | (stamp & 0x0fff);
         let low = (b & 0x3fff_ffff_ffff_ffff) | 0x8000_0000_0000_0000;
         Self(format!(
             "{:08x}-{:04x}-{:04x}-{:04x}-{:012x}",
@@ -59,6 +66,11 @@ mod tests {
     #[test]
     fn generated_ids_differ_and_given_ids_keep_leading_zeros() {
         assert_ne!(Id::generate(), Id::generate());
+        let made: Vec<Id> = (0..10_000).map(|_| Id::generate()).collect();
+        assert!(
+            made.windows(2).all(|w| w[0] < w[1]),
+            "made in order, sorted in order"
+        );
         let id = Id::generate();
         let b = id.as_str().as_bytes();
         assert_eq!(

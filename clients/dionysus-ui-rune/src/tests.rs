@@ -324,6 +324,13 @@ fn work_scenario_as_editor() {
         assert_eq!(role_labels(&rt, role).len(), 1, "{role} by default");
     }
     assert!(shows(&rt, "Change releaseDate") && shows(&rt, "Change director"), "{:#?}", names(&rt));
+    // The default poster is completed from the edit form: one update_movie, the same poster kept.
+    let poster = transport::related(&rt.state.app.client.entity(&fx).unwrap().data, "primaryPoster").unwrap();
+    act(&mut rt, |a| a.gesture("MovieClient", Gesture::Choose { action: "edit", entity: Some(fx.clone()) }));
+    type_in(&mut rt, "primaryPoster.fileName", "film-x.png");
+    assert_eq!(sent_once(&mut rt, State::submit), ["update_movie"]);
+    let after = transport::related(&rt.state.app.client.entity(&fx).unwrap().data, "primaryPoster").unwrap();
+    assert_eq!(after, [(poster[0].0.clone(), "film-x.png".to_owned())]);
     act(&mut rt, State::ask_delete);
     assert!(shows(&rt, "Its primaryPoster") && shows(&rt, "is deleted with it"), "{:#?}", names(&rt));
     assert_eq!(sent_once(&mut rt, State::confirm_delete), ["delete_movie"]);
@@ -343,6 +350,13 @@ fn work_scenario_as_editor() {
     assert_eq!(role_labels(&rt, "cast"), ["Actor One"]);
     open(&mut rt, "Actor", &a1);
     assert_eq!(role_labels(&rt, "appearsIn"), ["Film One"]);
+    // From the actor's end too (Dionysus 2.6): detach and attach Film One, each one request.
+    assert_eq!(sent_once(&mut rt, |a| a.relate("appearsIn", Offer::Detach, Some(m1.clone()))), ["remove_cast"]);
+    assert_eq!(role_labels(&rt, "appearsIn"), Vec::<String>::new());
+    assert!(shows(&rt, "Attach to appearsIn"), "{:#?}", names(&rt));
+    pick_role(&mut rt, "appearsIn", Offer::Attach, &m1);
+    assert_eq!(role_labels(&rt, "appearsIn"), ["Film One"]);
+    assert!(shows(&rt, "Detach Film One"), "{:#?}", names(&rt));
 
     // 7. Date 1984, and Film Two with colour "color".
     let d2 = add(&mut rt, "DateClient", &[("year", "1984")], &[]);
@@ -1210,4 +1224,15 @@ fn a_failed_candidate_list_is_shown_as_a_failure() {
     act(&mut rt, |a| a.pick(Pick::Field("director".into()), &KINDS[2]));
     assert!(shows(&rt, "could not be read"), "{:#?}", names(&rt));
     assert!(!shows(&rt, "None to choose from") && !shows(&rt, "Director Two"), "{:#?}", names(&rt));
+}
+
+/// DUK-11, §5: R3AKT's text fields have a 2 pt edge; the 1 pt themes keep the kit's hairline.
+#[test]
+fn r3akt_fields_have_a_2pt_edge() {
+    let edge = |theme, appearance| {
+        let k = render::kit(&Look::new(theme, appearance));
+        k.elevation.input().iter().filter(|s| s.blur == 0.0).map(|s| s.spread).fold(0.0, f32::max)
+    };
+    assert_eq!(edge(ThemeId::R3akt, Appearance::Light), 2.0);
+    assert_eq!(edge(ThemeId::Dafrion, Appearance::Dark), 0.5);
 }

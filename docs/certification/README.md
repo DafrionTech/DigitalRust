@@ -1,6 +1,6 @@
 # DigitalRust certification, 28 November 2026
 
-Reviewed commit `0fff8db` (main after PR #28). The step 5 and step 7 rows were updated on branch `fix/step5-7`, which closed 5.4, 7.2 and step 7 checks 1 and 2; see each sheet's "Updated" line. Each sheet was filled in by a separate reviewer. The reviewer ran the tests that serve as evidence and read the code for the "look" rows. No code was changed during the review.
+Reviewed commit `0fff8db` (main after PR #28). The fixes of PR #30 (branches `fix/step2-network`, `fix/step3-identity`, `fix/step5-7`, `fix/duk`) then updated the rows they close; see each sheet's update line. Those updates were made by the fixing agents and have not had a second, independent review. Each sheet was filled in by a separate reviewer. The reviewer ran the tests that serve as evidence and read the code for the "look" rows. No code was changed during the review.
 
 Aphrodites publishes an official sheet for step 1 only. The sheets for steps 2 to 7 are DigitalRust's own. They follow the step 1 format and its verdict rules:
 - **Compliant:** every row is shown.
@@ -18,20 +18,17 @@ Aphrodites publishes an official sheet for step 1 only. The sheets for steps 2 t
 | [Step 5, Change a setting](Step5_Change_a_setting.md) | Not certified (was not compliant at `0fff8db`; 5.4 and 5.6 closed by code) | none | 5.1, 5.2, 5.3 |
 | [Step 6, Change a rule](Step6_Change_a_rule.md) | **Compliant** | none | none |
 | [Step 7, Replace a component](Step7_Replace_a_component.md) | **Compliant** (was not compliant at `0fff8db`; 7.2 and checks 1, 2 closed by code) | none | none |
-| [Dionysus UI Kit (client)](Dionysus_DUK.md) | Not compliant | DUK-01, DUK-06, DUK-07, DUK-11; Dionysus 2.1, 2.6, scenario 5, 4.1 | DUK-03, DUK-10, DUK-12, DUK-14, DUK-15, check 3.a |
+| [Dionysus UI Kit (client)](Dionysus_DUK.md) | Not compliant | DUK-06; Dionysus 2.1, 4.1 (was also DUK-01, DUK-07, DUK-11, 2.6 and scenario 5 at `0fff8db`; closed by code, DUK-11 now needs a design review and Yara) | DUK-03, DUK-10, DUK-11, DUK-12, DUK-14, DUK-15, check 3.a |
 
-**What DigitalRust may state.** DigitalRust has demonstrated step 1. Level C, the first certifiable level, needs step 2 as well. Step 2 is shown on `fix/step2-network`, so once that branch is merged the framework's `LEVEL` constant (`crates/digitalrust-runtime/src/components.rs`), which says C, matches the evidence.
+**What DigitalRust may state.** DigitalRust has demonstrated step 1. Level C, the first certifiable level, needs step 2 as well. Step 2 is now shown, so the framework's `LEVEL` constant (`crates/digitalrust-runtime/src/components.rs`), which says C, matches the evidence.
 
 ## What closes each gap
 
 ### Needs code
 | Gap | Rule | Work |
 |---|---|---|
-| Client: the Phase 0 audit wrongly says no C or C++ is compiled (`cc`, `blake3`, `psm`); it audited the spike, not this client | DUK-01 | Correct the audit, re-run it on `clients/dionysus-ui-rune`, or turn on blake3's `pure` feature |
 | Client: Editor sees no change on a restricted server until a call is allowed | DUK-06, Dionysus 2.1 | A server answer that says which operations a caller may perform (Aphrodites 2.13). Dionysus has not specified its shape |
-| Client: an actor's `appearsIn` offers no attach or detach | DUK-07, Dionysus 2.6 | Offer `add_cast` and `remove_cast` from the actor's end |
-| No public operation changes a poster | Dionysus scenario 5 | Generated updates of composition children |
-| Client: R3AKT's 2 pt field border; Yara; unmapped tokens | DUK-11 | A 2 pt field edge in rune-kit or the renderer; build Yara; map fonts, elevation and glow |
+| Client: Yara; unmapped tokens | DUK-11 | Build Yara; map fonts, elevation and glow |
 | No client event wire over HTTP; Filmology publishes no events | Dionysus 4.1 | An event wire for clients and Filmology events. The specification has not chosen the wire |
 | Traces to a collector | 4.7 | The telemetry component, or the owner's reading that 4.7 only forbids traces in the twin |
 | No generator | DUK-03, DUK-15, check 3.a | The generator gate (implementation spec §6) |
