@@ -1,39 +1,65 @@
 test tests::contrast_matches_known_values ... ok
 test tests::focus_is_shape_not_only_colour ... ok
 test tests::r3akt_is_light_with_2pt_borders_and_its_tint_only_behind_text ... ok
-test tests::reduced_motion_and_energy_saving_shorten_or_remove_animation ... ok
 test tests::looks_cycle_through_every_theme_and_keep_preferences ... ok
 test tests::every_theme_meets_its_contrast_floors ... ok
+test tests::reduced_motion_and_energy_saving_shorten_or_remove_animation ... ok
 test result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
 test tests::primary_actions_carry_the_accent ... ok
-test tests::every_look_meets_its_contrast_floors_as_painted ... ok
 test tests::client_controllers_hold_no_business_rule ... ok
-test tests::views_emit_gestures_only ... ok
-test tests::an_out_of_order_answer_never_overwrites_newer_data ... ok
+test tests::every_look_meets_its_contrast_floors_as_painted ... ok
 test tests::reduced_motion_and_energy_saving_remove_continuous_animation ... ok
-test tests::removing_the_director_key_keeps_the_movie_view ... ok
-test tests::out_of_reach_marks_the_list_as_earlier_and_stays_usable ... ok
 test tests::each_ending_looks_distinct ... ok
-test tests::a_change_with_a_lost_answer_stays_waiting ... ok
+test tests::out_of_reach_marks_the_list_as_earlier_and_stays_usable ... ok
+test tests::an_out_of_order_answer_never_overwrites_newer_data ... ok
+test tests::a_failed_candidate_list_is_shown_as_a_failure ... ok
+test tests::removing_the_director_key_keeps_the_movie_view ... ok
+test tests::the_diagram_has_one_controller_and_changes_nothing ... ok
+test tests::selecting_a_movie_from_a_directors_page_is_one_update ... ok
+test tests::the_diagram_shows_filmologys_model_as_named_focusable_elements ... ok
+test tests::a_refused_new_director_keeps_both_drafts ... ok
+test tests::views_emit_gestures_only ... ok
+test tests::the_list_alternative_names_every_node_and_edge ... ok
 test tests::a_refused_movie_form_keeps_every_typed_field ... ok
+test tests::a_change_with_a_lost_answer_stays_waiting ... ok
 test tests::reader_is_offered_no_change_and_the_server_refuses_a_delete ... ok
-test tests::over_http_off_the_ui_thread ... ok
+test tests::a_new_movie_from_a_directors_page_has_that_director ... ok
+test tests::cancelling_a_new_director_keeps_the_movie_draft ... ok
+test tests::a_new_director_from_the_movie_form_is_selected_and_saved_with_the_movie ... ok
+test tests::keyboard_walks_list_movie_director_and_back ... ok
+test tests::the_mouse_selects_pans_and_zooms ... ok
 test tests::animation_never_delays_an_answer_or_implies_success ... ok
 test tests::switching_theme_changes_no_controller_or_semantics ... ok
 test tests::navigation_follows_action_keys_and_back_always_works ... ok
 test tests::two_clients_stay_current_by_events_taken_once ... ok
-test tests::keyboard_walks_list_movie_director_and_back ... ok
 test tests::keyboard_only_edit ... ok
 test tests::a_slow_answer_leaves_the_client_usable ... ok
-test tests::read_only_values_cannot_be_edited ... ok
+test tests::over_http_off_the_ui_thread ... ok
 test tests::every_movie_widget_is_reached_by_tab_and_named ... ok
+test tests::read_only_values_cannot_be_edited ... ok
+test tests::keyboard_drives_the_diagram_and_its_command ... ok
 test tests::following_m1s_relationships_shows_what_the_server_holds ... ok
 test tests::work_scenario_as_editor ... ok
 test tests::the_gallery_shows_every_state_in_every_look ... ok
-test result: ok. 25 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 11.61s
+test result: ok. 36 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 21.02s
 test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
 test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
 test reference_screenshots_are_stable ... ok
-test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 22.60s
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 35.91s
+test tests::hit_testing_finds_nodes_then_edges_then_nothing ... ok
+test tests::markers_point_at_their_tip ... ok
+test tests::multiplicities_are_written_as_uml ... ok
+test tests::filmology_becomes_nine_nodes_six_inheritance_and_five_relationship_edges ... ok
+test tests::layout_is_deterministic_and_survives_a_cycle ... ok
+test tests::layers_put_supertypes_and_composition_parents_above ... ok
+test tests::ports_lie_on_the_node_edges_and_parallel_edges_are_apart ... ok
+test tests::reveal_brings_a_node_into_view ... ok
+test tests::panning_never_loses_the_diagram ... ok
+test tests::selection_follows_presses_at_any_zoom ... ok
+test tests::every_edge_is_labelled_and_names_cover_no_node_or_other_name ... ok
+test tests::the_property_view_model_shows_own_and_inherited_values ... ok
+test tests::zoom_keeps_the_anchor_and_stays_within_limits ... ok
+test result: ok. 13 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
 test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
 test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s

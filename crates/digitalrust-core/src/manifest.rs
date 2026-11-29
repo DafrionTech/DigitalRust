@@ -139,12 +139,28 @@ pub struct Package {
     pub brings: String,
     /// For L1, each setting and its new value. Empty for L2 and L3.
     pub settings: Vec<(String, crate::concept::Value)>,
+    /// For L2, the rule and its new content. None for L1 and L3.
+    pub rule: Option<crate::rule::RuleChange>,
     /// Milliseconds since the Unix epoch, UTC.
     pub valid_until: i64,
     /// The digest of this package without `approval` and `proof`, as computed.
     pub digest: String,
     pub approval: Option<Approval>,
     pub proof: Option<Proof>,
+    /// For L3, the new component. None for L1 and L2.
+    pub replacement: Option<Replacement>,
+}
+
+/// The new component an L3 package names (7.3). In an L3 package `expects` and `brings` are the
+/// component versions in effect and brought.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Replacement {
+    /// Where the new component is found; how is the framework's choice.
+    pub reference: String,
+    /// The digest of the new component as found at `reference`.
+    pub digest: String,
+    /// The digest of the manifest inside the new component.
+    pub brings_binding: String,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]

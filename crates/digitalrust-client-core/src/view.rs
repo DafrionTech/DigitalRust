@@ -9,6 +9,9 @@ pub enum ViewKind {
     List,
     Detail,
     Edit,
+    /// The model diagram (DUK §8): a handwritten view of the model itself, with no descriptor
+    /// generated from an entity type. Its controller still routes by action key.
+    Diagram,
 }
 
 /// DUK semantic component chosen for one widget.
@@ -179,8 +182,9 @@ fn role_widget(side: Side) -> Widget {
         ),
         Kind::Aggregation => (
             Component::Aggregation,
+            // From either end: pick among every existing entity, or create a new one (Aphrodites 1.5).
             Offers {
-                add: side.near_is_parent,
+                add: true,
                 select: true,
                 // Either end, clearing leaves the child without this parent.
                 clear: side.relationship.parent.min == 0,
@@ -241,7 +245,11 @@ mod tests {
         let premiere = w("premiereDate");
         assert_eq!(release.component, Component::Aggregation);
         assert_eq!(premiere.component, Component::Aggregation);
-        assert!(release.offers.select && !release.offers.clear && !release.offers.add);
+        assert!(release.offers.select && release.offers.add && !release.offers.clear);
+        assert!(
+            w("director").offers.add,
+            "a new director can be created from the movie"
+        );
         assert!(premiere.offers.select && premiere.offers.clear);
 
         let poster = w("primaryPoster");

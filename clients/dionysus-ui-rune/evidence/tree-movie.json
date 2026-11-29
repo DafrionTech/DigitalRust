@@ -110,6 +110,21 @@
                     ],
                     "name": "Actors",
                     "role": "button"
+                  },
+                  {
+                    "actions": [
+                      "click",
+                      "focus"
+                    ],
+                    "bounds": [
+                      459.7,
+                      10.0,
+                      62.7,
+                      24.0
+                    ],
+                    "description": "The model diagram: entity types and relationships",
+                    "name": "Model",
+                    "role": "button"
                   }
                 ],
                 "key": "nav",
@@ -2119,6 +2134,64 @@
       "role": "text",
       "scale": 1.0,
       "text": "Actors",
+      "textStyle": {
+        "family": "Inter",
+        "italic": false,
+        "lineHeight": 20.0,
+        "size": 13.0,
+        "tracking": 0.0,
+        "weight": 500.0
+      }
+    },
+    {
+      "backdropBlur": 0.0,
+      "blur": 0.0,
+      "description": "The model diagram: entity types and relationships",
+      "fill": "#00000000",
+      "focusVisible": false,
+      "focusable": true,
+      "focused": false,
+      "help": "The model diagram: entity types and relationships",
+      "inert": false,
+      "label": "Model",
+      "layerOpacity": 1.0,
+      "loopPhase": null,
+      "opacity": 1.0,
+      "path": "kit-root/shell/nav/#6",
+      "radius": 8.0,
+      "rect": [
+        459.73,
+        10.0,
+        62.66,
+        24.0
+      ],
+      "role": "button",
+      "scale": 1.0
+    },
+    {
+      "backdropBlur": 0.0,
+      "blur": 0.0,
+      "color": "#f3f4f6ff",
+      "fill": "#00000000",
+      "focusVisible": false,
+      "focusable": false,
+      "focused": false,
+      "inert": false,
+      "key": "label",
+      "layerOpacity": 1.0,
+      "loopPhase": null,
+      "opacity": 1.0,
+      "path": "kit-root/shell/nav/#6/label",
+      "radius": 0.0,
+      "rect": [
+        471.73,
+        12.0,
+        38.66,
+        20.0
+      ],
+      "role": "text",
+      "scale": 1.0,
+      "text": "Model",
       "textStyle": {
         "family": "Inter",
         "italic": false,

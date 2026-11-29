@@ -36,7 +36,7 @@ use std::future::Future;
 use std::pin::Pin;
 use std::sync::OnceLock;
 use std::sync::atomic::{AtomicU64, Ordering};
-use std::sync::{Arc, Mutex};
+use std::sync::{Arc, Mutex, RwLock};
 use std::time::{SystemTime, UNIX_EPOCH};
 
 pub const MEASURE: &str = "org.freetakteam.aphrodites.measure.v1";
@@ -148,8 +148,8 @@ impl Component for Metered {
 /// Counts executions per measure binding key and per period, and makes the reports of one bound
 /// component instance.
 pub struct Meter {
-    identity: Identity,
-    binding: Binding,
+    /// Changed only by a replacement (7.4), as one, so a report never mixes two builds.
+    bound: RwLock<Arc<(Identity, Binding)>>,
     source: String,
     origin: String,
     period: i64,
@@ -189,8 +189,7 @@ impl Meter {
             return Err(NoMeter::Setting("origin"));
         }
         Ok(Self {
-            identity,
-            binding,
+            bound: RwLock::new(Arc::new((identity, binding))),
             source: source.to_owned(),
             origin: origin.to_owned(),
             period: period_ms,
@@ -207,10 +206,11 @@ impl Meter {
     /// its one outcome. A key the manifest does not declare is a defect: it is warned about and
     /// nothing is sent for it.
     pub fn count(&self, key: &str) {
-        if !self.binding.measures.iter().any(|m| m.key == key) {
+        let bound = self.bound();
+        if !bound.1.measures.iter().any(|m| m.key == key) {
             (self.warn)(&format!(
                 "defect: component `{}` counted `{key}`, which its manifest declares no measure for; nothing is sent for it",
-                self.identity.component
+                bound.0.component
             ));
             return;
         }
@@ -237,11 +237,12 @@ impl Meter {
     }
 
     fn measure(&self, now: i64, start: i64, key: &str, n: i64) -> Event {
-        let declared = self.binding.measures.iter().find(|m| m.key == key);
+        let bound = self.bound();
+        let declared = bound.1.measures.iter().find(|m| m.key == key);
         let (unit, datatype) = declared.map_or(("", ""), |m| (&m.unit, &m.datatype));
         let end = start + self.period;
         // The instance keeps record IDs of two instances, or of one after a restart, apart.
-        let record = format!("{key}/{}/{start}", self.identity.instance);
+        let record = format!("{key}/{}/{start}", bound.0.instance);
         let mut data = self.common(end);
         data.extend([
             ("metric".to_owned(), Value::text(key)),
@@ -260,12 +261,10 @@ impl Meter {
     pub fn lifecycle(&self, state: Lifecycle, reason: Option<&str>) -> Event {
         let now = (self.clock)();
         let mut data = self.common(now);
+        let bound = self.bound();
         data.extend([
-            ("build".to_owned(), Value::text(&self.identity.build_digest)),
-            (
-                "deployment".to_owned(),
-                Value::text(&self.identity.deployment),
-            ),
+            ("build".to_owned(), Value::text(&bound.0.build_digest)),
+            ("deployment".to_owned(), Value::text(&bound.0.deployment)),
             ("state".to_owned(), Value::text(state.as_str())),
         ]);
         if let Some(reason) = reason {
@@ -301,7 +300,7 @@ impl Meter {
         }
         let n = self.changes.fetch_add(1, Ordering::Relaxed) + 1;
         self.event(
-            format!("change/{}/{n}", self.identity.instance),
+            format!("change/{}/{n}", self.identity().instance),
             CHANGE,
             now,
             data,
@@ -312,8 +311,18 @@ impl Meter {
         (self.clock)()
     }
 
-    pub(crate) fn identity(&self) -> &Identity {
-        &self.identity
+    pub(crate) fn identity(&self) -> Identity {
+        self.bound().0.clone()
+    }
+
+    /// From now on, reports are of the instance `identity` with `binding`: a replacement's (7.4).
+    pub(crate) fn rebind(&self, identity: Identity, binding: Binding) {
+        *self.bound.write().unwrap_or_else(|e| e.into_inner()) = Arc::new((identity, binding));
+    }
+
+    fn bound(&self) -> Arc<(Identity, Binding)> {
+        // A rebind is one assignment, so a poisoned lock still holds a whole pair.
+        self.bound.read().unwrap_or_else(|e| e.into_inner()).clone()
     }
 
     /// A new report that corrects `original`, named by what the twin host's `receipt` gave for it
@@ -357,14 +366,12 @@ impl Meter {
     }
 
     fn common(&self, observed_at: i64) -> Fields {
+        let bound = self.bound();
         Fields::from([
-            (
-                "binding".to_owned(),
-                Value::text(&self.identity.manifest_digest),
-            ),
+            ("binding".to_owned(), Value::text(&bound.0.manifest_digest)),
             (
                 "instance".to_owned(),
-                Value::text(self.identity.instance.as_str()),
+                Value::text(bound.0.instance.as_str()),
             ),
             ("observed_at".to_owned(), Value::Int(observed_at)),
             ("origin".to_owned(), Value::text(&self.origin)),
@@ -373,7 +380,7 @@ impl Meter {
 
     fn lifecycle_id(&self) -> String {
         let n = self.lifecycle.fetch_add(1, Ordering::Relaxed) + 1;
-        format!("lifecycle/{}/{n}", self.identity.instance)
+        format!("lifecycle/{}/{n}", self.identity().instance)
     }
 
     /// The ID is derived, not generated, so a report made again is recognised as a repeat (2.10).

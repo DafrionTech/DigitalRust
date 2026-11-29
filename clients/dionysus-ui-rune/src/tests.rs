@@ -463,7 +463,7 @@ fn a_refused_movie_form_keeps_every_typed_field() {
 #[test]
 fn reader_is_offered_no_change_and_the_server_refuses_a_delete() {
     let mut rt = runtime(as_reader);
-    let changes = ["Add ", "Edit", "Delete", "Change ", "Attach", "Detach", "Clear "];
+    let changes = ["Add ", "Edit", "Delete", "Change ", "Attach", "Detach", "Clear ", "Select ", "New "];
     let mut seen = 0;
     for k in &KINDS {
         list(&mut rt, k.client);
@@ -930,4 +930,284 @@ fn the_gallery_shows_every_state_in_every_look() {
         }
         rt.update(|s, _| s.show_scene(i + 1));
     }
+}
+
+// ---- Advanced visualization (DUK Phase 6): the model diagram ----
+
+use digitalrust_client_runtime::Target;
+use dionysus_visualization::{EdgeKind, Item, pt};
+
+fn selected(rt: &Runtime<Ui>) -> Option<Item> {
+    rt.state.diagram.selection.0
+}
+
+fn node_item(rt: &Runtime<Ui>, name: &str) -> Option<Item> {
+    rt.state.diagram.node(name).map(Item::Node)
+}
+
+/// The diagram is the server's own model descriptors: every entity type a named, focusable
+/// node; every inheritance and relationship a named, focusable edge saying kind, roles and how many.
+#[test]
+fn the_diagram_shows_filmologys_model_as_named_focusable_elements() {
+    let rt = runtime(scene("diagram"));
+    assert_eq!(here(&rt), (app::DIAGRAM, ViewKind::Diagram));
+    let focusable: Vec<String> = rt.elements().iter().filter(|e| e.focusable).filter_map(|e| e.label.clone()).collect();
+    let model = &digitalrust_conformance::filmology::MODEL;
+    for ty in model.types {
+        assert!(focusable.iter().any(|l| l.starts_with(&format!("{}, ", ty.name))), "node {} in {focusable:#?}", ty.name);
+    }
+    for r in model.relationships {
+        let words = format!("{} {}", r.name, format!("{:?}", r.kind).to_lowercase());
+        assert!(focusable.iter().any(|l| l.starts_with(&words)), "edge {words} in {focusable:#?}");
+    }
+    assert!(focusable.iter().any(|l| l == "R4 aggregation: Director director 1, Movie movies 0..*"), "{focusable:#?}");
+    assert_eq!(focusable.iter().filter(|l| l.contains(" extends ")).count(), 6);
+    assert!(shows(&rt, "Filmology model diagram: 9 entity types, 11 edges"), "{:#?}", names(&rt));
+    let kinds: Vec<EdgeKind> = rt.state.diagram.graph.edges.iter().map(|e| e.kind).collect();
+    for k in [EdgeKind::Inheritance, EdgeKind::Composition, EdgeKind::Aggregation, EdgeKind::Association] {
+        assert!(kinds.contains(&k));
+    }
+}
+
+/// The list alternative names every node and edge, with the same selection and inspector.
+#[test]
+fn the_list_alternative_names_every_node_and_edge() {
+    let rt = runtime(scene("diagram-list"));
+    let n = names(&rt);
+    assert!(n.iter().any(|l| l.contains("Movie: concrete, extends EntityBaseExtended (selected)")), "{n:#?}");
+    assert!(n.iter().any(|l| l.contains("R1 composition: Movie movie 1, Poster primaryPoster 1")), "{n:#?}");
+    assert_eq!(n.iter().filter(|l| l.contains(" extends ") && !l.contains(": ")).count(), 6, "{n:#?}");
+    assert!(shows(&rt, "Entity type Movie"), "{n:#?}");
+}
+
+/// Keyboard only: Model in the shell, Tab to Movie, select, zoom, pan, fit, select R4, back to
+/// Movie by the inspector, then the model-driven command opens the movie list; Back returns.
+#[test]
+fn keyboard_drives_the_diagram_and_its_command() {
+    let mut rt = runtime(scene("list"));
+    tab_to(&mut rt, "Model");
+    press(&mut rt, Key::Enter);
+    assert_eq!(here(&rt), (app::DIAGRAM, ViewKind::Diagram));
+    tab_to(&mut rt, "Movie, concrete");
+    press(&mut rt, Key::Enter);
+    assert_eq!(selected(&rt), node_item(&rt, "Movie"));
+    assert!(focused(&rt).ends_with("Movie, concrete, selected"), "{}", focused(&rt));
+    assert!(shows(&rt, "Entity type Movie") && shows(&rt, "Open the movies list"), "{:#?}", names(&rt));
+    let zoom = rt.state.diagram.view.zoom;
+    press(&mut rt, Key::Text("+".into()));
+    assert!(rt.state.diagram.view.zoom > zoom);
+    let pan = rt.state.diagram.view.pan;
+    press(&mut rt, Key::Left);
+    assert!(rt.state.diagram.view.pan.x > pan.x);
+    press(&mut rt, Key::Text("0".into()));
+    assert_eq!(rt.state.diagram.view.zoom, zoom);
+    tab_to(&mut rt, "R4 aggregation: Director director 1, Movie movies 0..*");
+    press(&mut rt, Key::Text(" ".into()));
+    assert_eq!(selected(&rt), rt.state.diagram.edge("R4", "Movie").map(Item::Edge));
+    assert!(shows(&rt, "Child end") && shows(&rt, "Movie as movies, 0..*"), "{:#?}", names(&rt));
+    press(&mut rt, Key::Escape);
+    assert_eq!(selected(&rt), None);
+    press(&mut rt, Key::Enter);
+    assert_eq!(selected(&rt), rt.state.diagram.edge("R4", "Movie").map(Item::Edge));
+    tab_to(&mut rt, "Select Movie");
+    press(&mut rt, Key::Enter);
+    assert_eq!(selected(&rt), node_item(&rt, "Movie"));
+    tab_to(&mut rt, "Open the movies list");
+    press(&mut rt, Key::Enter);
+    assert_eq!(here(&rt), ("MovieClient", ViewKind::List));
+    assert!(shows(&rt, "Film One"), "{:#?}", names(&rt));
+    rt.update(|s, _| s.app.back());
+    settle(&mut rt);
+    assert_eq!(here(&rt), (app::DIAGRAM, ViewKind::Diagram));
+}
+
+/// Mouse: a press on a node selects it, on an edge's line selects the edge, on empty space
+/// clears; a drag pans; the wheel zooms about the pointer, within the limits.
+#[test]
+fn the_mouse_selects_pans_and_zooms() {
+    let mut rt = runtime(scene("diagram"));
+    let e = rt.elements().into_iter().find(|e| e.key.as_deref() == Some("diagram")).expect("the drawing");
+    let [ox, oy] = [e.rect[0], e.rect[1]];
+    let click = |rt: &mut Runtime<Ui>, p: dionysus_visualization::Point| {
+        rt.pointer_down(ox + p.x, oy + p.y);
+        rt.pointer_up(ox + p.x, oy + p.y);
+        settle(rt);
+    };
+    let d = &rt.state.diagram;
+    let movie = d.node("Movie").unwrap();
+    let at = d.view.to_screen(d.layout.nodes[movie].center());
+    click(&mut rt, at);
+    assert_eq!(selected(&rt), Some(Item::Node(movie)));
+    // A point on R1's line, away from its labels.
+    let d = &rt.state.diagram;
+    let r1 = d.edge("R1", "Poster").unwrap();
+    let [a, b] = d.layout.edges[r1];
+    let on = d.view.to_screen(pt(a.x + (b.x - a.x) * 0.3, a.y + (b.y - a.y) * 0.3));
+    click(&mut rt, on);
+    assert_eq!(selected(&rt), Some(Item::Edge(r1)), "{on:?}");
+    click(&mut rt, pt(8.0, 8.0));
+    assert_eq!(selected(&rt), None);
+    let pan = rt.state.diagram.view.pan;
+    rt.pointer_down(ox + 10.0, oy + 200.0);
+    rt.pointer_move(ox + 40.0, oy + 220.0);
+    rt.pointer_move(ox + 70.0, oy + 240.0);
+    rt.pointer_up(ox + 70.0, oy + 240.0);
+    settle(&mut rt);
+    let moved = rt.state.diagram.view.pan;
+    assert!((moved.x - pan.x - 60.0).abs() < 1.0 && (moved.y - pan.y - 40.0).abs() < 1.0, "{pan:?} -> {moved:?}");
+    let zoom = rt.state.diagram.view.zoom;
+    rt.wheel_event(rune::WheelEvent::new(0.0, 120.0).at(ox + 300.0, oy + 240.0));
+    settle(&mut rt);
+    assert!(rt.state.diagram.view.zoom > zoom);
+    for _ in 0..30 {
+        rt.wheel_event(rune::WheelEvent::new(0.0, 400.0).at(ox + 300.0, oy + 240.0));
+    }
+    settle(&mut rt);
+    assert_eq!(rt.state.diagram.view.zoom, dionysus_visualization::MAX_ZOOM);
+}
+
+/// DUK-04 for the diagram: one controller governs it, its commands are gestures on it routed by
+/// action key, every key leads to a client view (never a server operation: read-only), and the
+/// drawing reaches the runtime only through that controller.
+#[test]
+fn the_diagram_has_one_controller_and_changes_nothing() {
+    let keys = app::keys();
+    let from_diagram: Vec<_> = keys.iter().filter(|((c, _), _)| *c == app::DIAGRAM).collect();
+    assert_eq!(from_diagram.len(), 1 + app::KINDS.len());
+    assert!(from_diagram.iter().all(|(_, t)| matches!(t, Target::Client(_))), "{from_diagram:#?}");
+    let drawing = include_str!("diagram.rs");
+    for forbidden in [".dispatch(", ".complete(", "Transport", "app.server", "app.client"] {
+        assert!(!drawing.contains(forbidden), "diagram.rs uses {forbidden}");
+    }
+    let calls: Vec<_> = drawing.match_indices("s.app.").map(|(i, _)| &drawing[i..i + 22]).collect();
+    assert!(!calls.is_empty() && calls.iter().all(|g| g.starts_with("s.app.gesture(DIAGRAM")), "{calls:#?}");
+    let vis = include_str!("../crates/dionysus-visualization/Cargo.toml");
+    assert!(!vis.contains("rune"), "the visualization crate has no renderer dependency");
+    let mut rt = runtime(scene("diagram-node"));
+    assert!(rt.state.app.inflight.is_empty() && rt.state.app.client.pending().is_empty(), "selecting in the diagram sends nothing");
+    rt.update(|s, _| s.diagram.select(None));
+    settle(&mut rt);
+    assert!(rt.state.app.client.pending().is_empty());
+}
+
+use digitalrust_client_core::transport::Invalid;
+use digitalrust_client_runtime::Location;
+
+// ---- The owner's rule: an aggregation offers every candidate and a new element, from either end ----
+
+fn draft(rt: &Runtime<Ui>) -> Fields {
+    rt.state.app.client.draft(rt.state.app.location()).cloned().unwrap_or_default()
+}
+
+/// Film One's Edit Form with a runtime typed, on a server with a second director.
+fn editing_film_one() -> (Runtime<Ui>, Id) {
+    let mut rt = runtime(|s| {
+        s.app.server.create("create_director", &[("name", Value::text("Director Two"))]);
+        open_movie(s, "Film One");
+    });
+    let m1 = rt.state.app.location().entity.clone().unwrap();
+    act(&mut rt, |a| a.gesture("MovieClient", Gesture::Choose { action: "edit", entity: Some(m1.clone()) }));
+    type_in(&mut rt, "runtime", "95");
+    (rt, m1)
+}
+
+#[test]
+fn a_new_director_from_the_movie_form_is_selected_and_saved_with_the_movie() {
+    let (mut rt, m1) = editing_film_one();
+    assert!(shows(&rt, "Select director") && shows(&rt, "New director…"), "{:#?}", names(&rt));
+    assert!(shows(&rt, "Select releaseDate") && shows(&rt, "New date…") && shows(&rt, "Select premiereDate"), "{:#?}", names(&rt));
+    // Select lists every director from list_director, by label.
+    assert_eq!(sent_once(&mut rt, |a| a.pick(Pick::Field("director".into()), &KINDS[2])), ["list_director"]);
+    assert_eq!(listed(&rt), ["Director One", "Director Two"]);
+    assert!(shows(&rt, "Director Two"), "{:#?}", names(&rt));
+    rt.state.app.picking = None;
+    // New…: the director's create form, saved as one create_director.
+    act(&mut rt, |a| a.new_related("director", &KINDS[2]));
+    assert_eq!(here(&rt), ("DirectorClient", ViewKind::Edit));
+    type_in(&mut rt, "name", "Director Three");
+    assert_eq!(sent_once(&mut rt, State::submit), ["create_director"]);
+    // Back on the movie's form: the new director selected, the typed runtime intact.
+    assert_eq!(rt.state.app.location().entity.as_ref(), Some(&m1));
+    assert_eq!(here(&rt), ("MovieClient", ViewKind::Edit));
+    assert_eq!(rt.state.fields["runtime"].text.as_str(), "95");
+    assert!(draft(&rt).contains_key("director"), "{:?}", draft(&rt));
+    assert!(shows(&rt, "Director Three"), "the new director's label: {:#?}", names(&rt));
+    // The movie's save is its own one request, and stores the new director.
+    assert_eq!(sent_once(&mut rt, State::submit), ["update_movie"]);
+    assert_eq!(here(&rt), ("MovieClient", ViewKind::Detail));
+    assert_eq!(role_labels(&rt, "director"), ["Director Three"]);
+    assert_eq!(value(&rt, "runtime"), "95");
+}
+
+#[test]
+fn cancelling_a_new_director_keeps_the_movie_draft() {
+    let (mut rt, _) = editing_film_one();
+    let before = draft(&rt);
+    act(&mut rt, |a| a.new_related("director", &KINDS[2]));
+    type_in(&mut rt, "name", "Never Sent");
+    assert!(!sent_once(&mut rt, State::back).into_iter().any(app::is_change), "cancel changes nothing");
+    assert_eq!(here(&rt), ("MovieClient", ViewKind::Edit));
+    assert_eq!(draft(&rt), before);
+    assert_eq!(rt.state.fields["runtime"].text.as_str(), "95");
+    assert!(rt.state.app.returning.is_none());
+}
+
+#[test]
+fn a_refused_new_director_keeps_both_drafts() {
+    let (mut rt, m1) = editing_film_one();
+    let movie_draft = draft(&rt);
+    act(&mut rt, |a| a.new_related("director", &KINDS[2]));
+    type_in(&mut rt, "name", "Director Three");
+    let invalid = Invalid { check: "restriction".into(), field: Some("name".into()), message: "no".into() };
+    rt.state.app.server.prepare(Outcome::Refused(Refused::InvalidInput(invalid)));
+    act(&mut rt, State::submit);
+    assert_eq!(here(&rt), ("DirectorClient", ViewKind::Edit), "the refused form stays");
+    assert_eq!(draft(&rt).get("name"), Some(&Value::text("Director Three")));
+    let movie_form = Location { controller: "MovieClient", view: ViewKind::Edit, entity: Some(m1) };
+    assert_eq!(rt.state.app.client.draft(&movie_form), Some(&movie_draft));
+    // Sent again and accepted, it still comes back to the movie's form.
+    act(&mut rt, State::submit);
+    assert_eq!(here(&rt), ("MovieClient", ViewKind::Edit));
+    assert_eq!(draft(&rt).get("runtime"), movie_draft.get("runtime"));
+    assert!(draft(&rt).contains_key("director"));
+}
+
+#[test]
+fn a_new_movie_from_a_directors_page_has_that_director() {
+    let mut rt = runtime(|s| open_movie(s, "Film One"));
+    act(&mut rt, |a| a.gesture("MovieClient", Gesture::Choose { action: "show_director", entity: a.location().entity.clone() }));
+    let p1 = rt.state.app.location().entity.clone().unwrap();
+    assert!(shows(&rt, "Select movie") && shows(&rt, "New movie…"), "{:#?}", names(&rt));
+    act(&mut rt, |a| a.new_child("movies", &KINDS[0]));
+    assert_eq!(here(&rt), ("MovieClient", ViewKind::Edit));
+    assert_eq!(draft(&rt).get("director"), Some(&Value::text(p1.as_str())));
+    assert!(shows(&rt, "Director One"), "{:#?}", names(&rt));
+    type_in(&mut rt, "name", "Film Three");
+    assert_eq!(sent_once(&mut rt, State::submit), ["create_movie"]);
+    assert_eq!(here(&rt), ("MovieClient", ViewKind::Detail));
+    assert_eq!(role_labels(&rt, "director"), ["Director One"]);
+}
+
+#[test]
+fn selecting_a_movie_from_a_directors_page_is_one_update() {
+    let mut rt = runtime(|s| {
+        s.app.server.create("create_director", &[("name", Value::text("Director Two"))]);
+    });
+    let m1 = movie(&mut rt.state, "Film One");
+    list(&mut rt, "DirectorClient");
+    let p2 = rt.state.app.client.list(rt.state.app.location()).unwrap().data.iter().find(|id| rt.state.app.client.entity(id).and_then(|r| transport::label(&r.data.values)).as_deref() == Some("Director Two")).cloned().unwrap();
+    open(&mut rt, "Director", &p2);
+    assert_eq!(sent_once(&mut rt, |a| a.pick(Pick::Role("movies", Offer::Select), &KINDS[0])), ["list_movie"]);
+    assert_eq!(listed(&rt), ["Film One", "Film Two"], "every movie");
+    assert_eq!(sent_once(&mut rt, |a| a.picked(m1.clone())), ["update_movie"]);
+    assert_eq!(role_labels(&rt, "movies"), ["Film One"]);
+}
+
+#[test]
+fn a_failed_candidate_list_is_shown_as_a_failure() {
+    let (mut rt, _) = editing_film_one();
+    rt.state.app.server.fail_with(Some(StorageFailure::Failed));
+    act(&mut rt, |a| a.pick(Pick::Field("director".into()), &KINDS[2]));
+    assert!(shows(&rt, "could not be read"), "{:#?}", names(&rt));
+    assert!(!shows(&rt, "None to choose from") && !shows(&rt, "Director Two"), "{:#?}", names(&rt));
 }

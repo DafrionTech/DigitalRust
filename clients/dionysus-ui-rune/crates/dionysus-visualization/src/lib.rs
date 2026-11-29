@@ -1,0 +1,562 @@
+//! DUK §2 and §8: renderer-independent diagram data and interaction algorithms. A [`Graph`] of
+//! nodes and edges (built here from a DAF [`Model`]), a deterministic layered [`layout`], ports,
+//! hit-testing, selection, a zoom and pan [`Viewport`] with limits, and the property view model
+//! an inspector shows. Coordinates are points: world points in the layout, screen points in
+//! the viewport. Nothing here names a renderer.
+
+use digitalrust_core::entity::{End, Kind, Model};
+
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub struct Point {
+    pub x: f32,
+    pub y: f32,
+}
+
+pub const fn pt(x: f32, y: f32) -> Point {
+    Point { x, y }
+}
+
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub struct Rect {
+    pub x: f32,
+    pub y: f32,
+    pub w: f32,
+    pub h: f32,
+}
+
+impl Rect {
+    pub fn contains(&self, p: Point) -> bool {
+        p.x >= self.x && p.x <= self.x + self.w && p.y >= self.y && p.y <= self.y + self.h
+    }
+
+    pub fn center(&self) -> Point {
+        pt(self.x + self.w / 2.0, self.y + self.h / 2.0)
+    }
+
+    /// The port an edge toward `toward` attaches at: where the line from the centre to `toward`
+    /// leaves this rectangle.
+    pub fn port(&self, toward: Point) -> Point {
+        let c = self.center();
+        let (dx, dy) = (toward.x - c.x, toward.y - c.y);
+        if dx == 0.0 && dy == 0.0 {
+            return c;
+        }
+        let t = (self.w / 2.0 / dx.abs()).min(self.h / 2.0 / dy.abs());
+        pt(c.x + dx * t, c.y + dy * t)
+    }
+
+    pub fn union(&self, o: &Rect) -> Rect {
+        let (x, y) = (self.x.min(o.x), self.y.min(o.y));
+        Rect { x, y, w: (self.x + self.w).max(o.x + o.w) - x, h: (self.y + self.h).max(o.y + o.h) - y }
+    }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum EdgeKind {
+    /// From the supertype to the subtype.
+    Inheritance,
+    Composition,
+    Aggregation,
+    Association,
+}
+
+impl EdgeKind {
+    pub fn word(self) -> &'static str {
+        match self {
+            EdgeKind::Inheritance => "inheritance",
+            EdgeKind::Composition => "composition",
+            EdgeKind::Aggregation => "aggregation",
+            EdgeKind::Association => "association",
+        }
+    }
+}
+
+/// One row of the inspector: the property view model.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Property {
+    pub name: &'static str,
+    pub value: String,
+}
+
+#[derive(Clone, Debug, PartialEq)]
+pub struct Node {
+    pub name: &'static str,
+    /// "abstract" or "concrete".
+    pub note: &'static str,
+    pub size: (f32, f32),
+    pub properties: Vec<Property>,
+}
+
+/// A relationship end as the diagram labels it: its role and how many.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct EndLabel {
+    pub role: &'static str,
+    pub multiplicity: String,
+}
+
+#[derive(Clone, Debug, PartialEq)]
+pub struct Edge {
+    /// The upper end: the parent, or the supertype.
+    pub from: usize,
+    /// The lower end: the child, or the subtype.
+    pub to: usize,
+    pub kind: EdgeKind,
+    /// The relationship's name, or "extends".
+    pub name: &'static str,
+    /// The labels at `from` and at `to`; none for inheritance.
+    pub ends: Option<(EndLabel, EndLabel)>,
+    pub properties: Vec<Property>,
+}
+
+impl Edge {
+    /// What the edge says in words, for its label and for assistive technology.
+    pub fn title(&self, g: &Graph) -> String {
+        let (a, b) = (g.nodes[self.from].name, g.nodes[self.to].name);
+        match &self.ends {
+            None => format!("{b} extends {a}"),
+            Some((p, c)) => format!("{} {}: {a} {} {}, {b} {} {}", self.name, self.kind.word(), p.role, p.multiplicity, c.role, c.multiplicity),
+        }
+    }
+}
+
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct Graph {
+    pub nodes: Vec<Node>,
+    pub edges: Vec<Edge>,
+}
+
+/// A diagram element: what is selected, hit or focused.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Item {
+    Node(usize),
+    Edge(usize),
+}
+
+pub fn multiplicity(e: &End) -> String {
+    match (e.min, e.max) {
+        (a, Some(b)) if a == b => a.to_string(),
+        (a, Some(b)) => format!("{a}..{b}"),
+        (a, None) => format!("{a}..*"),
+    }
+}
+
+fn end_text(e: &End) -> String {
+    format!("{} as {}, {}{}", e.entity_type, e.role, multiplicity(e), if e.navigable { "" } else { ", not navigable" })
+}
+
+/// Approximate node width for `name` at 13 pt (the renderer scales text and boxes together).
+fn node_size(name: &str) -> (f32, f32) {
+    ((name.chars().count() as f32 * 8.0 + 28.0).max(132.0), 46.0)
+}
+
+impl Graph {
+    /// Entity types as nodes; inheritance and relationships as edges, in model order.
+    pub fn from_model(model: &Model) -> Graph {
+        let index = |name: &str| model.types.iter().position(|t| t.name == name).expect("an entity type of the model");
+        let nodes = model
+            .types
+            .iter()
+            .map(|t| {
+                let own: Vec<String> = t
+                    .values
+                    .iter()
+                    .map(|v| {
+                        let mut s = format!("{} ({}", v.name, if v.ty == digitalrust_core::entity::ValueType::Integer { "whole number" } else { "text" });
+                        if v.read_only {
+                            s.push_str(", read-only");
+                        }
+                        for r in v.restrictions {
+                            s.push_str(&match r {
+                                digitalrust_core::entity::Restriction::MaxChars(n) => format!(", at most {n} characters"),
+                                digitalrust_core::entity::Restriction::Digits(n) => format!(", {n} digits"),
+                            });
+                        }
+                        s + ")"
+                    })
+                    .collect();
+                let inherited: Vec<&str> = model.values(t.name).skip(t.values.len()).map(|v| v.name).collect();
+                let lineage: Vec<&str> = std::iter::successors(t.extends, |p| model.entity_type(p).ok().and_then(|p| p.extends)).collect();
+                let roles: Vec<String> = model.sides(t.name).map(|s| format!("{} ({} {}, {})", s.far.role, s.far.entity_type, multiplicity(s.far), s.relationship.name)).collect();
+                let refs: Vec<String> = model.value_references(t.name).map(|r| format!("{} ({}.{})", r.name, r.role, r.value)).collect();
+                let list = |v: Vec<String>| if v.is_empty() { "none".to_owned() } else { v.join("; ") };
+                let note = if t.is_abstract { "abstract" } else { "concrete" };
+                Node {
+                    name: t.name,
+                    note,
+                    size: node_size(t.name),
+                    properties: vec![
+                        Property { name: "Entity type", value: t.name.to_owned() },
+                        Property { name: "Kind", value: note.to_owned() },
+                        Property { name: "Extends", value: if lineage.is_empty() { "nothing".into() } else { lineage.join(" → ") } },
+                        Property { name: "Own values", value: list(own) },
+                        Property { name: "Inherited values", value: list(inherited.iter().map(|s| s.to_string()).collect()) },
+                        Property { name: "Value references", value: list(refs) },
+                        Property { name: "Roles", value: list(roles) },
+                    ],
+                }
+            })
+            .collect();
+        let inheritance = model.types.iter().filter_map(|t| {
+            let sup = t.extends?;
+            Some(Edge {
+                from: index(sup),
+                to: index(t.name),
+                kind: EdgeKind::Inheritance,
+                name: "extends",
+                ends: None,
+                properties: vec![
+                    Property { name: "Edge", value: "inheritance".into() },
+                    Property { name: "Subtype", value: t.name.into() },
+                    Property { name: "Supertype", value: sup.into() },
+                ],
+            })
+        });
+        let relationships = model.relationships.iter().map(|r| {
+            let kind = match r.kind {
+                Kind::Composition => EdgeKind::Composition,
+                Kind::Aggregation => EdgeKind::Aggregation,
+                Kind::Association => EdgeKind::Association,
+            };
+            let (parent, child) = if kind == EdgeKind::Association { ("First end", "Second end") } else { ("Parent end", "Child end") };
+            Edge {
+                from: index(r.parent.entity_type),
+                to: index(r.child.entity_type),
+                kind,
+                name: r.name,
+                ends: Some((EndLabel { role: r.parent.role, multiplicity: multiplicity(&r.parent) }, EndLabel { role: r.child.role, multiplicity: multiplicity(&r.child) })),
+                properties: vec![
+                    Property { name: "Relationship", value: r.name.into() },
+                    Property { name: "Kind", value: kind.word().into() },
+                    Property { name: parent, value: end_text(&r.parent) },
+                    Property { name: child, value: end_text(&r.child) },
+                ],
+            }
+        });
+        Graph { nodes, edges: inheritance.chain(relationships).collect() }
+    }
+
+    /// The inspector's rows for `item`.
+    pub fn properties(&self, item: Item) -> &[Property] {
+        match item {
+            Item::Node(i) => &self.nodes[i].properties,
+            Item::Edge(i) => &self.edges[i].properties,
+        }
+    }
+}
+
+/// Where everything is, in world points.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct Layout {
+    pub nodes: Vec<Rect>,
+    /// Each edge from its `from` port to its `to` port.
+    pub edges: Vec<[Point; 2]>,
+    pub bounds: Rect,
+}
+
+pub const GAP_X: f32 = 48.0;
+pub const GAP_Y: f32 = 110.0;
+/// Space between parallel edges of the same two nodes.
+const PARALLEL: f32 = 18.0;
+
+/// A deterministic layered layout: supertypes above subtypes and composition parents above their
+/// parts; aggregations and associations do not rank, so the diagram stays shallow. Nodes are
+/// ordered within each layer by the barycentre of their neighbours.
+// shortcut: no dummy nodes for edges that skip layers, so a long edge may pass under a node;
+// add them (Sugiyama) when a model's diagram shows it.
+pub fn layout(g: &Graph) -> Layout {
+    let n = g.nodes.len();
+    let ranked: Vec<&Edge> = g.edges.iter().filter(|e| matches!(e.kind, EdgeKind::Inheritance | EdgeKind::Composition) && e.from != e.to).collect();
+    // Longest path from the top; at most n passes, so a cycle cannot loop forever.
+    let mut layer = vec![0usize; n];
+    for _ in 0..n {
+        let mut moved = false;
+        for e in &ranked {
+            if layer[e.to] <= layer[e.from] && layer[e.from] + 1 < n {
+                layer[e.to] = layer[e.from] + 1;
+                moved = true;
+            }
+        }
+        if !moved {
+            break;
+        }
+    }
+    // A node nothing ranks above sits just above its highest child, not at the top.
+    for i in 0..n {
+        if ranked.iter().any(|e| e.to == i) {
+            continue;
+        }
+        if let Some(min) = ranked.iter().filter(|e| e.from == i).map(|e| layer[e.to]).min() {
+            layer[i] = min.saturating_sub(1);
+        }
+    }
+    let neighbours = |i: usize| g.edges.iter().filter_map(move |e| if e.from == i { Some(e.to) } else if e.to == i { Some(e.from) } else { None });
+    // A node no edge ranks (only aggregations or associations) sits just above its highest neighbour.
+    for i in 0..n {
+        if ranked.iter().any(|e| e.from == i || e.to == i) {
+            continue;
+        }
+        if let Some(min) = neighbours(i).filter(|&j| j != i).map(|j| layer[j]).min() {
+            layer[i] = min.saturating_sub(1);
+        }
+    }
+    let depth = layer.iter().max().map_or(0, |m| m + 1);
+    let mut rows: Vec<Vec<usize>> = vec![Vec::new(); depth];
+    for (i, &l) in layer.iter().enumerate() {
+        rows[l].push(i);
+    }
+    // Barycentre sweeps, down then up; ties keep the current order (stable sort).
+    for sweep in 0..4 {
+        let down = sweep % 2 == 0;
+        let order: Vec<usize> = if down { (1..depth).collect() } else { (0..depth.saturating_sub(1)).rev().collect() };
+        for l in order {
+            let other = if down { l - 1 } else { l + 1 };
+            let pos = |j: usize| rows[other].iter().position(|&k| k == j);
+            let mut keyed: Vec<(f32, usize)> = rows[l]
+                .iter()
+                .enumerate()
+                .map(|(at, &i)| {
+                    let near: Vec<f32> = neighbours(i).filter_map(pos).map(|p| p as f32).collect();
+                    (if near.is_empty() { at as f32 } else { near.iter().sum::<f32>() / near.len() as f32 }, i)
+                })
+                .collect();
+            keyed.sort_by(|a, b| a.0.total_cmp(&b.0));
+            rows[l] = keyed.into_iter().map(|(_, i)| i).collect();
+        }
+    }
+    let mut nodes = vec![Rect::default(); n];
+    let mut y = 0.0;
+    for row in &rows {
+        let width: f32 = row.iter().map(|&i| g.nodes[i].size.0).sum::<f32>() + GAP_X * row.len().saturating_sub(1) as f32;
+        let height = row.iter().map(|&i| g.nodes[i].size.1).fold(0.0, f32::max);
+        let mut x = -width / 2.0;
+        for &i in row {
+            let (w, h) = g.nodes[i].size;
+            nodes[i] = Rect { x, y: y + (height - h) / 2.0, w, h };
+            x += w + GAP_X;
+        }
+        y += height + GAP_Y;
+    }
+    let edges = g
+        .edges
+        .iter()
+        .enumerate()
+        .map(|(k, e)| {
+            let (a, b) = (nodes[e.from], nodes[e.to]);
+            // Parallel edges of the same pair are spread side by side, in model order.
+            let pair = |f: &Edge| (f.from.min(f.to), f.from.max(f.to)) == (e.from.min(e.to), e.from.max(e.to));
+            let count = g.edges.iter().filter(|f| pair(f)).count();
+            let rank = g.edges[..k].iter().filter(|f| pair(f)).count();
+            let shift = (rank as f32 - (count as f32 - 1.0) / 2.0) * PARALLEL;
+            let (ca, cb) = (a.center(), b.center());
+            let (dx, dy) = (cb.x - ca.x, cb.y - ca.y);
+            let len = (dx * dx + dy * dy).sqrt().max(1.0);
+            let (ox, oy) = (-dy / len * shift, dx / len * shift);
+            let (ca, cb) = (pt(ca.x + ox, ca.y + oy), pt(cb.x + ox, cb.y + oy));
+            [shifted(&a, ca, cb), shifted(&b, cb, ca)]
+        })
+        .collect();
+    let bounds = nodes.iter().skip(1).fold(nodes.first().copied().unwrap_or_default(), |b, r| b.union(r));
+    Layout { nodes, edges, bounds }
+}
+
+/// The port on `r` of the line from `from` (inside `r`) toward `to`: where it leaves `r`.
+fn shifted(r: &Rect, from: Point, to: Point) -> Point {
+    let (dx, dy) = (to.x - from.x, to.y - from.y);
+    let exit = |p: f32, d: f32, lo: f32, hi: f32| if d > 0.0 { (hi - p) / d } else if d < 0.0 { (lo - p) / d } else { f32::INFINITY };
+    let t = exit(from.x, dx, r.x, r.x + r.w).min(exit(from.y, dy, r.y, r.y + r.h));
+    if !t.is_finite() {
+        return from;
+    }
+    pt((from.x + dx * t).clamp(r.x, r.x + r.w), (from.y + dy * t).clamp(r.y, r.y + r.h))
+}
+
+fn distance_to_segment(p: Point, a: Point, b: Point) -> f32 {
+    let (dx, dy) = (b.x - a.x, b.y - a.y);
+    let len2 = dx * dx + dy * dy;
+    let t = if len2 == 0.0 { 0.0 } else { (((p.x - a.x) * dx + (p.y - a.y) * dy) / len2).clamp(0.0, 1.0) };
+    let (cx, cy) = (a.x + t * dx - p.x, a.y + t * dy - p.y);
+    (cx * cx + cy * cy).sqrt()
+}
+
+/// What is at world point `p`: a node (they are drawn over edges), else the nearest edge
+/// within `tolerance` world points.
+pub fn hit(l: &Layout, p: Point, tolerance: f32) -> Option<Item> {
+    if let Some(i) = l.nodes.iter().rposition(|r| r.contains(p)) {
+        return Some(Item::Node(i));
+    }
+    l.edges
+        .iter()
+        .enumerate()
+        .map(|(i, [a, b])| (distance_to_segment(p, *a, *b), i))
+        .filter(|(d, _)| *d <= tolerance)
+        .min_by(|a, b| a.0.total_cmp(&b.0))
+        .map(|(_, i)| Item::Edge(i))
+}
+
+/// The selection: at most one item. A press selects what it hits and clears on empty space.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct Selection(pub Option<Item>);
+
+impl Selection {
+    pub fn press(&mut self, l: &Layout, v: &Viewport, screen: Point) -> Option<Item> {
+        // Edges are thin: a few screen points either side, whatever the zoom.
+        self.0 = hit(l, v.to_world(screen), 6.0 / v.zoom);
+        self.0
+    }
+}
+
+/// A head drawn at `tip` for an edge arriving from `from`: a diamond (composition and
+/// aggregation, at the parent) or a triangle (inheritance, at the supertype), as a polygon.
+pub fn marker(kind: EdgeKind, tip: Point, from: Point, size: f32) -> Vec<Point> {
+    let (dx, dy) = (from.x - tip.x, from.y - tip.y);
+    let len = (dx * dx + dy * dy).sqrt().max(1e-3);
+    let (ux, uy) = (dx / len, dy / len);
+    let (nx, ny) = (-uy, ux);
+    let at = |along: f32, across: f32| pt(tip.x + ux * along + nx * across, tip.y + uy * along + ny * across);
+    match kind {
+        EdgeKind::Composition | EdgeKind::Aggregation => vec![tip, at(size, size * 0.5), at(size * 2.0, 0.0), at(size, -size * 0.5)],
+        EdgeKind::Inheritance => vec![tip, at(size * 1.4, size * 0.7), at(size * 1.4, -size * 0.7)],
+        EdgeKind::Association => Vec::new(),
+    }
+}
+
+/// Which label of an edge: its name and kind on the line, or the role and multiplicity at an end.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Part {
+    Name,
+    From,
+    To,
+}
+
+#[derive(Clone, Debug, PartialEq)]
+pub struct EdgeLabel {
+    pub edge: usize,
+    pub part: Part,
+    pub text: String,
+    /// World points, at 10 pt text.
+    pub rect: Rect,
+}
+
+/// The area two rectangles share.
+fn cover(a: &Rect, b: &Rect) -> f32 {
+    let w = (a.x + a.w).min(b.x + b.w) - a.x.max(b.x);
+    let h = (a.y + a.h).min(b.y + b.h) - a.y.max(b.y);
+    w.max(0.0) * h.max(0.0)
+}
+
+/// Every edge's labels, placed greedily in edge order: each takes the first candidate spot along
+/// its edge that covers no node and no label placed before it, else the one that covers least.
+/// Deterministic; widths are estimated for 10 pt text.
+pub fn labels(g: &Graph, l: &Layout) -> Vec<EdgeLabel> {
+    let mut placed: Vec<EdgeLabel> = Vec::new();
+    for (i, e) in g.edges.iter().enumerate() {
+        let [a, b] = l.edges[i];
+        let (dx, dy) = (b.x - a.x, b.y - a.y);
+        let len = (dx * dx + dy * dy).sqrt().max(1.0);
+        let (nx, ny) = (-dy / len, dx / len);
+        let name = if e.kind == EdgeKind::Inheritance { "extends".to_owned() } else { format!("{} {}", e.name, e.kind.word()) };
+        let mut wants = vec![(Part::Name, name, 6.2, 14.0, vec![0.5, 0.4, 0.6, 0.3, 0.7, 0.2, 0.8])];
+        if let Some((p, c)) = &e.ends {
+            wants.push((Part::From, format!("{} {}", p.role, p.multiplicity), 5.6, 0.0, vec![0.12, 0.22, 0.32, 0.42]));
+            wants.push((Part::To, format!("{} {}", c.role, c.multiplicity), 5.6, 0.0, vec![0.88, 0.78, 0.68, 0.58]));
+        }
+        for (part, text, per_char, pad, ts) in wants {
+            let (w, h) = (text.chars().count() as f32 * per_char + pad, 16.0);
+            // The name sits on the line; an end label beside it, on either side.
+            let sides: &[f32] = if part == Part::Name { &[0.0] } else { &[1.0, -1.0] };
+            let spots: Vec<Rect> = ts
+                .iter()
+                .flat_map(|t| sides.iter().map(move |s| (t, s)))
+                .map(|(t, s)| {
+                    let off = s * (h / 2.0 + 2.0 + (w / 2.0) * nx.abs());
+                    let c = pt(a.x + dx * t + nx * off, a.y + dy * t + ny * off);
+                    Rect { x: c.x - w / 2.0, y: c.y - h / 2.0, w, h }
+                })
+                .collect();
+            // Covering a node costs more than covering a label; the first spot wins a tie.
+            let cost = |r: &Rect| l.nodes.iter().map(|n| 4.0 * cover(r, n)).chain(placed.iter().map(|p| cover(r, &p.rect))).sum::<f32>();
+            let rect = spots.iter().copied().min_by(|a, b| cost(a).total_cmp(&cost(b))).expect("at least one spot");
+            placed.push(EdgeLabel { edge: i, part, text, rect });
+        }
+    }
+    placed
+}
+
+pub const MIN_ZOOM: f32 = 0.25;
+pub const MAX_ZOOM: f32 = 3.0;
+/// Screen points of the diagram that always stay in view, so it cannot be panned away.
+pub const KEEP: f32 = 48.0;
+
+/// The camera: screen = world × zoom + pan, in a viewport of `size` screen points.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Viewport {
+    pub zoom: f32,
+    pub pan: Point,
+    pub size: (f32, f32),
+}
+
+impl Viewport {
+    pub fn to_screen(&self, p: Point) -> Point {
+        pt(p.x * self.zoom + self.pan.x, p.y * self.zoom + self.pan.y)
+    }
+
+    pub fn to_world(&self, s: Point) -> Point {
+        pt((s.x - self.pan.x) / self.zoom, (s.y - self.pan.y) / self.zoom)
+    }
+
+    pub fn rect(&self, r: &Rect) -> Rect {
+        let p = self.to_screen(pt(r.x, r.y));
+        Rect { x: p.x, y: p.y, w: r.w * self.zoom, h: r.h * self.zoom }
+    }
+
+    /// The whole of `bounds`, centred, with a margin; zoom held between the limits and at most 1.
+    pub fn fit(size: (f32, f32), bounds: &Rect) -> Viewport {
+        let margin = 24.0;
+        let zoom = ((size.0 - 2.0 * margin) / bounds.w).min((size.1 - 2.0 * margin) / bounds.h).clamp(MIN_ZOOM, 1.0);
+        let c = bounds.center();
+        Viewport { zoom, pan: pt(size.0 / 2.0 - c.x * zoom, size.1 / 2.0 - c.y * zoom), size }
+    }
+
+    /// Zooms by `factor` keeping the world point under `anchor` (screen) where it is.
+    pub fn zoom_at(&mut self, factor: f32, anchor: Point, bounds: &Rect) {
+        let world = self.to_world(anchor);
+        self.zoom = (self.zoom * factor).clamp(MIN_ZOOM, MAX_ZOOM);
+        self.pan = pt(anchor.x - world.x * self.zoom, anchor.y - world.y * self.zoom);
+        self.clamp(bounds);
+    }
+
+    pub fn pan_by(&mut self, dx: f32, dy: f32, bounds: &Rect) {
+        self.pan = pt(self.pan.x + dx, self.pan.y + dy);
+        self.clamp(bounds);
+    }
+
+    /// Keeps at least [`KEEP`] points of `bounds` on screen on each axis.
+    pub fn clamp(&mut self, bounds: &Rect) {
+        let b = self.rect(bounds);
+        let axis = |pan: f32, start: f32, len: f32, size: f32| {
+            let keep = KEEP.min(len);
+            // start + len >= keep and start <= size - keep
+            pan + (keep - (start + len)).max(0.0) - (start - (size - keep)).max(0.0)
+        };
+        self.pan = pt(axis(self.pan.x, b.x, b.w, self.size.0), axis(self.pan.y, b.y, b.h, self.size.1));
+    }
+
+    /// Pans the least needed so `r` (world) is wholly in view with a margin, when it fits.
+    pub fn reveal(&mut self, r: &Rect, bounds: &Rect) {
+        let s = self.rect(r);
+        let margin = 12.0;
+        let axis = |start: f32, len: f32, size: f32| {
+            if start < margin {
+                margin - start
+            } else if start + len > size - margin {
+                ((size - margin) - (start + len)).max(margin - start)
+            } else {
+                0.0
+            }
+        };
+        self.pan_by(axis(s.x, s.w, self.size.0), axis(s.y, s.h, self.size.1), bounds);
+    }
+}
+
+#[cfg(test)]
+mod tests;

@@ -1,0 +1,69 @@
+AT-SPI applications on the bus: 2
+application 'dionysus-ui-rune'
+  frame 'Filmology' focusable
+    panel ''
+      panel ''
+        panel ''
+          button 'Back' focusable
+          label 'Filmology'
+          button 'Movies' focusable
+          button 'Dates' focusable
+          button 'Directors' focusable
+          button 'Actors' focusable
+          button 'Model' focusable
+        panel ''
+          panel ''
+            heading 'Filmology model'
+            button 'Zoom in' focusable
+            button 'Zoom out' focusable
+            button 'Fit' focusable
+            button 'Show as list' focusable
+            panel 'Filmology model diagram: 9 entity types, 11 edges' focusable
+              button 'EntityBase, abstract' focusable
+              button 'EntityBaseExtended, abstract' focusable
+              button 'Date, concrete' focusable
+              button 'Person, abstract' focusable
+              button 'Movie, concrete, selected' focusable
+                label 'concrete · selected'
+              button 'Image, abstract' focusable
+              button 'Director, concrete' focusable
+              button 'Actor, concrete' focusable
+              button 'Poster, concrete' focusable
+              button 'EntityBaseExtended extends EntityBase' focusable
+              button 'Person extends EntityBaseExtended' focusable
+              button 'Movie extends EntityBaseExtended' focusable
+              button 'Poster extends Image' focusable
+              button 'Director extends Person' focusable
+              button 'Actor extends Person' focusable
+              button 'R1 composition: Movie movie 1, Poster primaryPoster 1' focusable
+              button 'R2 aggregation: Date releaseDate 1, Movie released 0..*' focusable
+              button 'R3 aggregation: Date premiereDate 0..1, Movie premiered 0..*' focusable
+              button 'R4 aggregation: Director director 1, Movie movies 0..*' focusable
+              button 'R5 association: Movie appearsIn 0..*, Actor cast 0..*' focusable
+              label 'Zoom 84 %'
+            panel 'Inspector'
+              panel ''
+                panel ''
+                  label 'Inspector'
+                label 'Entity type Movie'
+                label 'Entity type'
+                label 'Movie'
+                label 'Kind'
+                label 'concrete'
+                label 'Extends'
+                label 'EntityBaseExtended → EntityBase'
+                label 'Own values'
+                label 'alias (text, at most 20 characters); color (text); country (text); URL (text); plot (text); runtime (whole number)'
+                label 'Inherited values'
+                label 'name; description; created; creator; lastEditor; modified'
+                label 'Value references'
+                label 'directorName (director.name)'
+                label 'Roles'
+                label 'primaryPoster (Poster 1, R1); releaseDate (Date 1, R2); premiereDate (Date 0..1, R3); director (Director 1, R4); cast (Actor 0..*, R5)'
+                button 'Open the movies list' focusable
+            label 'Tab moves between nodes and edges; Return or Space selects. Arrow keys pan, + and − zoom, 0 fits, Escape clears. Drag to pan; the wheel zooms.'
+        panel ''
+          label 'Server: in-process Filmology. No request in flight.'
+    status bar ''
+application 'xdg-desktop-portal-gtk'
+accessible objects: 67

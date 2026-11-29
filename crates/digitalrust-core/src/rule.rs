@@ -121,3 +121,31 @@ fn collect_reads(condition: &Condition, out: &mut Vec<Scope>) {
         | Condition::TextEmpty(read) => out.push(read.on),
     }
 }
+
+/// New content for a declared rule (6.1): what it checks and what it sets. The rule's key, type,
+/// triggers, reads and may-change stay as declared, so only this part is changeable.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Content {
+    pub condition: Condition,
+    pub assignments: &'static [Assignment],
+}
+
+impl ProductionRule {
+    /// This rule with `content` in place of its own.
+    pub fn with(self, content: Content) -> Self {
+        Self {
+            condition: content.condition,
+            assignments: content.assignments,
+            ..self
+        }
+    }
+}
+
+/// The rule part of a class L2 package (6.2): the rule by its binding key, and its new content as
+/// written. The content is read only once the package is authentic and allowed (see
+/// `digitalrust_runtime::rule_change`), so a forged package never makes the component build a rule.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct RuleChange {
+    pub key: String,
+    pub content: String,
+}

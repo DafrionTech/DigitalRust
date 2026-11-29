@@ -6,9 +6,11 @@ use digitalrust_core::action_key::ActionKey;
 use digitalrust_core::concept::Value;
 use digitalrust_core::id::Id;
 use digitalrust_core::operation::{Field, FieldType, Input, Operation, Output, OutputType, id};
+use digitalrust_runtime::configuration::LiveSettings;
 use digitalrust_runtime::dispatcher::{Controller, Dispatcher};
 use digitalrust_runtime::persistence::Outbox;
 use digitalrust_runtime::rules;
+use std::sync::Arc;
 
 /// From MovieController to CatalogueController: `read_director` runs the method of that name.
 pub const READ_DIRECTOR: ActionKey = ActionKey {
@@ -99,11 +101,20 @@ pub fn catalogue_controller() -> Controller {
         .crud(&MODEL, "Actor")
 }
 
-/// Filmology on `store`, with its two production rules.
+/// Filmology on `store`, with its two production rules as declared.
 pub fn dispatcher<S: Outbox>(store: S) -> Dispatcher<S> {
+    controllers(store).rules(|before, after| rules::evaluate(&RULES, before, after))
+}
+
+/// Filmology on `store`, with the rules in effect in `live` (6.1). Each request takes the rules
+/// once, so it sees one rule version even while the twin changes one.
+pub fn live_dispatcher<S: Outbox>(store: S, live: Arc<LiveSettings>) -> Dispatcher<S> {
+    controllers(store).rules(move |before, after| rules::evaluate(&live.rules(), before, after))
+}
+
+fn controllers<S: Outbox>(store: S) -> Dispatcher<S> {
     Dispatcher::new(store)
         .controller(movie_controller())
         .controller(catalogue_controller())
         .action_key(READ_DIRECTOR)
-        .rules(|before, after| rules::evaluate(&RULES, before, after))
 }

@@ -63,6 +63,8 @@ pub enum NotInstalled {
     NeedsMore(String),
     /// A component with this identifier is installed.
     Taken(String),
+    /// No component with this identifier is installed, so none can be replaced.
+    Absent(String),
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -169,14 +171,7 @@ impl ComponentManager {
         component: Arc<dyn Component>,
     ) -> Result<Identity, NotInstalled> {
         check(&manifest, &component.operations())?;
-        let identity = Identity {
-            component: manifest.id.clone(),
-            version: manifest.version.clone(),
-            build_digest: digests.build,
-            manifest_digest: digests.manifest,
-            deployment: self.deployment.clone(),
-            instance: Id::generate(),
-        };
+        let identity = self.start(&manifest, digests);
         let unbound = manifest.binding.is_none();
         {
             let mut installed = write(&self.installed);
@@ -193,12 +188,61 @@ impl ComponentManager {
             );
         }
         if unbound {
-            self.warn(&format!(
-                "component `{}` {} runs unbound: its manifest has no valid binding, so it reports nothing to the twin",
-                identity.component, identity.version
-            ));
+            self.warn_unbound(&identity);
         }
         Ok(identity)
+    }
+
+    /// Replaces the installed component of `manifest.id` with `component`, a new instance of the
+    /// build `digests` names, started by the caller, in one step (7.1). The other components keep
+    /// serving, and requests already running in the old build finish there. Refused with nothing
+    /// changed when the component part is invalid or nothing of that identifier is installed.
+    /// A bound component's reports follow only a replacement made through its change engine
+    /// ([`crate::replacement`]); called directly, its meter keeps the old identity.
+    // shortcut: in process, so the old build's requests in flight and the new build's first ones share the store, which serialises them, instead of writes pausing during cutover; pause them when a build runs as its own process.
+    pub fn replace(
+        &self,
+        manifest: Manifest,
+        digests: Digests,
+        component: Arc<dyn Component>,
+    ) -> Result<Identity, NotInstalled> {
+        check(&manifest, &component.operations())?;
+        let identity = self.start(&manifest, digests);
+        let unbound = manifest.binding.is_none();
+        {
+            let mut installed = write(&self.installed);
+            let Some(entry) = installed.get_mut(&manifest.id) else {
+                return Err(NotInstalled::Absent(manifest.id));
+            };
+            *entry = Installed {
+                manifest,
+                component,
+                identity: identity.clone(),
+            };
+        }
+        if unbound {
+            self.warn_unbound(&identity);
+        }
+        Ok(identity)
+    }
+
+    /// The identity of a new instance (3.4).
+    fn start(&self, manifest: &Manifest, digests: Digests) -> Identity {
+        Identity {
+            component: manifest.id.clone(),
+            version: manifest.version.clone(),
+            build_digest: digests.build,
+            manifest_digest: digests.manifest,
+            deployment: self.deployment.clone(),
+            instance: Id::generate(),
+        }
+    }
+
+    fn warn_unbound(&self, identity: &Identity) {
+        self.warn(&format!(
+            "component `{}` {} runs unbound: its manifest has no valid binding, so it reports nothing to the twin",
+            identity.component, identity.version
+        ));
     }
 
     fn warn(&self, message: &str) {

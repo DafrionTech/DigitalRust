@@ -20,5 +20,6 @@ serde_json = "1"
 
 [dev-dependencies]
 digitalrust-conformance.workspace = true
+digitalrust-host = { path = "../digitalrust-host" }
 tokio = { version = "1", features = ["macros", "rt", "sync"] }
 tower = { version = "0.5", features = ["util"] }

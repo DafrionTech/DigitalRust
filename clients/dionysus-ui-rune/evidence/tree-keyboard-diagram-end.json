@@ -1,0 +1,4376 @@
+{
+  "accessibility": {
+    "bounds": [
+      0.0,
+      0.0,
+      1000.0,
+      760.0
+    ],
+    "children": [
+      {
+        "bounds": [
+          0.0,
+          0.0,
+          1000.0,
+          760.0
+        ],
+        "children": [
+          {
+            "bounds": [
+              0.0,
+              0.0,
+              1000.0,
+              760.0
+            ],
+            "children": [
+              {
+                "bounds": [
+                  0.0,
+                  0.0,
+                  1000.0,
+                  44.0
+                ],
+                "children": [
+                  {
+                    "actions": [
+                      "click",
+                      "focus"
+                    ],
+                    "bounds": [
+                      10.0,
+                      10.0,
+                      54.7,
+                      24.0
+                    ],
+                    "name": "Back",
+                    "role": "button"
+                  },
+                  {
+                    "bounds": [
+                      70.7,
+                      11.5,
+                      84.9,
+                      21.0
+                    ],
+                    "name": "Filmology",
+                    "role": "label"
+                  },
+                  {
+                    "actions": [
+                      "click",
+                      "focus"
+                    ],
+                    "bounds": [
+                      161.6,
+                      10.0,
+                      68.9,
+                      24.0
+                    ],
+                    "name": "Movies",
+                    "role": "button"
+                  },
+                  {
+                    "actions": [
+                      "click",
+                      "focus"
+                    ],
+                    "bounds": [
+                      236.5,
+                      10.0,
+                      59.7,
+                      24.0
+                    ],
+                    "name": "Dates",
+                    "role": "button"
+                  },
+                  {
+                    "actions": [
+                      "click",
+                      "focus"
+                    ],
+                    "bounds": [
+                      302.2,
+                      10.0,
+                      80.8,
+                      24.0
+                    ],
+                    "name": "Directors",
+                    "role": "button"
+                  },
+                  {
+                    "actions": [
+                      "click",
+                      "focus"
+                    ],
+                    "bounds": [
+                      388.9,
+                      10.0,
+                      64.8,
+                      24.0
+                    ],
+                    "name": "Actors",
+                    "role": "button"
+                  },
+                  {
+                    "actions": [
+                      "click",
+                      "focus"
+                    ],
+                    "bounds": [
+                      459.7,
+                      10.0,
+                      62.7,
+                      24.0
+                    ],
+                    "description": "The model diagram: entity types and relationships",
+                    "name": "Model",
+                    "role": "button"
+                  }
+                ],
+                "key": "nav",
+                "role": "group"
+              },
+              {
+                "actions": [
+                  "scroll-up",
+                  "scroll-down",
+                  "set-scroll-offset"
+                ],
+                "bounds": [
+                  0.0,
+                  44.0,
+                  1000.0,
+                  692.0
+                ],
+                "children": [
+                  {
+                    "actions": [
+                      "scroll-into-view"
+                    ],
+                    "bounds": [
+                      20.0,
+                      64.0,
+                      960.0,
+                      541.0
+                    ],
+                    "children": [
+                      {
+                        "actions": [
+                          "scroll-into-view"
+                        ],
+                        "bounds": [
+                          20.0,
+                          64.0,
+                          633.4,
+                          25.0
+                        ],
+                        "name": "Filmology model",
+                        "role": "heading"
+                      },
+                      {
+                        "actions": [
+                          "click",
+                          "focus",
+                          "scroll-into-view"
+                        ],
+                        "bounds": [
+                          661.4,
+                          64.5,
+                          74.2,
+                          24.0
+                        ],
+                        "name": "Zoom in",
+                        "role": "button"
+                      },
+                      {
+                        "actions": [
+                          "click",
+                          "focus",
+                          "scroll-into-view"
+                        ],
+                        "bounds": [
+                          743.6,
+                          64.5,
+                          83.2,
+                          24.0
+                        ],
+                        "name": "Zoom out",
+                        "role": "button"
+                      },
+                      {
+                        "actions": [
+                          "click",
+                          "focus",
+                          "scroll-into-view"
+                        ],
+                        "bounds": [
+                          834.7,
+                          64.5,
+                          39.4,
+                          24.0
+                        ],
+                        "name": "Fit",
+                        "role": "button"
+                      },
+                      {
+                        "actions": [
+                          "click",
+                          "focus",
+                          "scroll-into-view"
+                        ],
+                        "bounds": [
+                          882.1,
+                          64.5,
+                          97.9,
+                          24.0
+                        ],
+                        "name": "Show as list",
+                        "role": "button"
+                      },
+                      {
+                        "actions": [
+                          "focus",
+                          "scroll-into-view"
+                        ],
+                        "bounds": [
+                          20.0,
+                          101.0,
+                          600.0,
+                          480.0
+                        ],
+                        "children": [
+                          {
+                            "actions": [
+                              "click",
+                              "focus",
+                              "scroll-into-view"
+                            ],
+                            "bounds": [
+                              219.4,
+                              -12.8,
+                              173.3,
+                              60.4
+                            ],
+                            "key": "node-EntityBase",
+                            "name": "EntityBase, abstract",
+                            "role": "button"
+                          },
+                          {
+                            "actions": [
+                              "click",
+                              "focus",
+                              "scroll-into-view"
+                            ],
+                            "bounds": [
+                              74.9,
+                              192.1,
+                              225.9,
+                              60.4
+                            ],
+                            "key": "node-EntityBaseExtended",
+                            "name": "EntityBaseExtended, abstract",
+                            "role": "button"
+                          },
+                          {
+                            "actions": [
+                              "click",
+                              "focus",
+                              "scroll-into-view"
+                            ],
+                            "bounds": [
+                              363.8,
+                              192.1,
+                              173.3,
+                              60.4
+                            ],
+                            "key": "node-Date",
+                            "name": "Date, concrete",
+                            "role": "button"
+                          },
+                          {
+                            "actions": [
+                              "click",
+                              "focus",
+                              "scroll-into-view"
+                            ],
+                            "bounds": [
+                              -17.0,
+                              397.0,
+                              173.3,
+                              60.4
+                            ],
+                            "key": "node-Person",
+                            "name": "Person, abstract",
+                            "role": "button"
+                          },
+                          {
+                            "actions": [
+                              "click",
+                              "focus",
+                              "scroll-into-view"
+                            ],
+                            "bounds": [
+                              219.4,
+                              397.0,
+                              173.3,
+                              60.4
+                            ],
+                            "key": "node-Movie",
+                            "name": "Movie, concrete",
+                            "role": "button"
+                          },
+                          {
+                            "actions": [
+                              "click",
+                              "focus",
+                              "scroll-into-view"
+                            ],
+                            "bounds": [
+                              455.8,
+                              397.0,
+                              173.3,
+                              60.4
+                            ],
+                            "key": "node-Image",
+                            "name": "Image, abstract",
+                            "role": "button"
+                          },
+                          {
+                            "actions": [
+                              "click",
+                              "focus",
+                              "scroll-into-view"
+                            ],
+                            "bounds": [
+                              -17.0,
+                              601.8,
+                              173.3,
+                              60.4
+                            ],
+                            "key": "node-Director",
+                            "name": "Director, concrete",
+                            "role": "button"
+                          },
+                          {
+                            "actions": [
+                              "click",
+                              "focus",
+                              "scroll-into-view"
+                            ],
+                            "bounds": [
+                              219.4,
+                              601.8,
+                              173.3,
+                              60.4
+                            ],
+                            "key": "node-Actor",
+                            "name": "Actor, concrete",
+                            "role": "button"
+                          },
+                          {
+                            "actions": [
+                              "click",
+                              "focus",
+                              "scroll-into-view"
+                            ],
+                            "bounds": [
+                              455.8,
+                              601.8,
+                              173.3,
+                              60.4
+                            ],
+                            "key": "node-Poster",
+                            "name": "Poster, concrete",
+                            "role": "button"
+                          },
+                          {
+                            "actions": [
+                              "click",
+                              "focus",
+                              "scroll-into-view"
+                            ],
+                            "bounds": [
+                              209.3,
+                              109.4,
+                              75.4,
+                              21.0
+                            ],
+                            "key": "edge-0",
+                            "name": "EntityBaseExtended extends EntityBase",
+                            "role": "button"
+                          },
+                          {
+                            "actions": [
+                              "click",
+                              "focus",
+                              "scroll-into-view"
+                            ],
+                            "bounds": [
+                              91.1,
+                              314.3,
+                              75.4,
+                              21.0
+                            ],
+                            "key": "edge-1",
+                            "name": "Person extends EntityBaseExtended",
+                            "role": "button"
+                          },
+                          {
+                            "actions": [
+                              "click",
+                              "focus",
+                              "scroll-into-view"
+                            ],
+                            "bounds": [
+                              209.3,
+                              314.3,
+                              75.4,
+                              21.0
+                            ],
+                            "key": "edge-2",
+                            "name": "Movie extends EntityBaseExtended",
+                            "role": "button"
+                          },
+                          {
+                            "actions": [
+                              "click",
+                              "focus",
+                              "scroll-into-view"
+                            ],
+                            "bounds": [
+                              504.8,
+                              519.1,
+                              75.4,
+                              21.0
+                            ],
+                            "key": "edge-3",
+                            "name": "Poster extends Image",
+                            "role": "button"
+                          },
+                          {
+                            "actions": [
+                              "click",
+                              "focus",
+                              "scroll-into-view"
+                            ],
+                            "bounds": [
+                              32.0,
+                              519.1,
+                              75.4,
+                              21.0
+                            ],
+                            "key": "edge-4",
+                            "name": "Director extends Person",
+                            "role": "button"
+                          },
+                          {
+                            "actions": [
+                              "click",
+                              "focus",
+                              "scroll-into-view"
+                            ],
+                            "bounds": [
+                              150.2,
+                              519.1,
+                              75.4,
+                              21.0
+                            ],
+                            "key": "edge-5",
+                            "name": "Actor extends Person",
+                            "role": "button"
+                          },
+                          {
+                            "actions": [
+                              "click",
+                              "focus",
+                              "scroll-into-view"
+                            ],
+                            "bounds": [
+                              358.1,
+                              519.1,
+                              132.4,
+                              21.0
+                            ],
+                            "key": "edge-6",
+                            "name": "R1 composition: Movie movie 1, Poster primaryPoster 1",
+                            "role": "button"
+                          },
+                          {
+                            "actions": [
+                              "click",
+                              "focus",
+                              "scroll-into-view"
+                            ],
+                            "bounds": [
+                              326.6,
+                              314.3,
+                              132.4,
+                              21.0
+                            ],
+                            "key": "edge-7",
+                            "name": "R2 aggregation: Date releaseDate 1, Movie released 0..*",
+                            "role": "button"
+                          },
+                          {
+                            "actions": [
+                              "click",
+                              "focus",
+                              "scroll-into-view"
+                            ],
+                            "bounds": [
+                              328.2,
+                              270.9,
+                              132.4,
+                              21.0
+                            ],
+                            "key": "edge-8",
+                            "name": "R3 aggregation: Date premiereDate 0..1, Movie premiered 0..*",
+                            "role": "button"
+                          },
+                          {
+                            "actions": [
+                              "click",
+                              "focus",
+                              "scroll-into-view"
+                            ],
+                            "bounds": [
+                              88.4,
+                              548.0,
+                              132.4,
+                              21.0
+                            ],
+                            "key": "edge-9",
+                            "name": "R4 aggregation: Director director 1, Movie movies 0..*, selected",
+                            "role": "button",
+                            "states": [
+                              "focused"
+                            ]
+                          },
+                          {
+                            "actions": [
+                              "click",
+                              "focus",
+                              "scroll-into-view"
+                            ],
+                            "bounds": [
+                              239.9,
+                              548.0,
+                              132.4,
+                              21.0
+                            ],
+                            "key": "edge-10",
+                            "name": "R5 association: Movie appearsIn 0..*, Actor cast 0..*",
+                            "role": "button"
+                          },
+                          {
+                            "actions": [
+                              "scroll-into-view"
+                            ],
+                            "bounds": [
+                              34.0,
+                              557.0,
+                              62.5,
+                              12.0
+                            ],
+                            "name": "Zoom 131 %",
+                            "role": "label"
+                          }
+                        ],
+                        "key": "diagram",
+                        "name": "Filmology model diagram: 9 entity types, 11 edges",
+                        "role": "group"
+                      },
+                      {
+                        "actions": [
+                          "scroll-into-view"
+                        ],
+                        "bounds": [
+                          636.0,
+                          101.0,
+                          300.0,
+                          480.0
+                        ],
+                        "children": [
+                          {
+                            "actions": [
+                              "scroll-into-view"
+                            ],
+                            "bounds": [
+                              638.0,
+                              101.0,
+                              298.0,
+                              480.0
+                            ],
+                            "children": [
+                              {
+                                "actions": [
+                                  "scroll-into-view"
+                                ],
+                                "bounds": [
+                                  646.0,
+                                  111.0,
+                                  278.0,
+                                  21.0
+                                ],
+                                "children": [
+                                  {
+                                    "actions": [
+                                      "scroll-into-view"
+                                    ],
+                                    "bounds": [
+                                      670.0,
+                                      111.0,
+                                      63.3,
+                                      21.0
+                                    ],
+                                    "name": "Inspector",
+                                    "role": "label"
+                                  }
+                                ],
+                                "key": "title",
+                                "role": "group"
+                              },
+                              {
+                                "actions": [
+                                  "scroll-into-view"
+                                ],
+                                "bounds": [
+                                  646.0,
+                                  140.0,
+                                  278.0,
+                                  42.0
+                                ],
+                                "name": "R4 aggregation: Director director 1, Movie movies 0..*",
+                                "role": "label",
+                                "states": [
+                                  "live-polite"
+                                ]
+                              },
+                              {
+                                "actions": [
+                                  "scroll-into-view"
+                                ],
+                                "bounds": [
+                                  646.0,
+                                  190.0,
+                                  278.0,
+                                  12.0
+                                ],
+                                "name": "Relationship",
+                                "role": "label"
+                              },
+                              {
+                                "actions": [
+                                  "scroll-into-view"
+                                ],
+                                "bounds": [
+                                  646.0,
+                                  203.0,
+                                  278.0,
+                                  16.3
+                                ],
+                                "name": "R4",
+                                "role": "label"
+                              },
+                              {
+                                "actions": [
+                                  "scroll-into-view"
+                                ],
+                                "bounds": [
+                                  646.0,
+                                  227.3,
+                                  278.0,
+                                  12.0
+                                ],
+                                "name": "Kind",
+                                "role": "label"
+                              },
+                              {
+                                "actions": [
+                                  "scroll-into-view"
+                                ],
+                                "bounds": [
+                                  646.0,
+                                  240.3,
+                                  278.0,
+                                  16.3
+                                ],
+                                "name": "aggregation",
+                                "role": "label"
+                              },
+                              {
+                                "actions": [
+                                  "scroll-into-view"
+                                ],
+                                "bounds": [
+                                  646.0,
+                                  264.5,
+                                  278.0,
+                                  12.0
+                                ],
+                                "name": "Parent end",
+                                "role": "label"
+                              },
+                              {
+                                "actions": [
+                                  "scroll-into-view"
+                                ],
+                                "bounds": [
+                                  646.0,
+                                  277.5,
+                                  278.0,
+                                  16.3
+                                ],
+                                "name": "Director as director, 1",
+                                "role": "label"
+                              },
+                              {
+                                "actions": [
+                                  "scroll-into-view"
+                                ],
+                                "bounds": [
+                                  646.0,
+                                  301.8,
+                                  278.0,
+                                  12.0
+                                ],
+                                "name": "Child end",
+                                "role": "label"
+                              },
+                              {
+                                "actions": [
+                                  "scroll-into-view"
+                                ],
+                                "bounds": [
+                                  646.0,
+                                  314.8,
+                                  278.0,
+                                  16.3
+                                ],
+                                "name": "Movie as movies, 0..*",
+                                "role": "label"
+                              },
+                              {
+                                "actions": [
+                                  "click",
+                                  "focus",
+                                  "scroll-into-view"
+                                ],
+                                "bounds": [
+                                  646.0,
+                                  339.0,
+                                  278.0,
+                                  24.0
+                                ],
+                                "name": "Select Director",
+                                "role": "button"
+                              },
+                              {
+                                "actions": [
+                                  "click",
+                                  "focus",
+                                  "scroll-into-view"
+                                ],
+                                "bounds": [
+                                  646.0,
+                                  371.0,
+                                  278.0,
+                                  24.0
+                                ],
+                                "name": "Select Movie",
+                                "role": "button"
+                              }
+                            ],
+                            "key": "body",
+                            "role": "group"
+                          }
+                        ],
+                        "key": "inspector",
+                        "name": "Inspector",
+                        "role": "group"
+                      },
+                      {
+                        "actions": [
+                          "scroll-into-view"
+                        ],
+                        "bounds": [
+                          20.0,
+                          593.0,
+                          960.0,
+                          12.0
+                        ],
+                        "name": "Tab moves between nodes and edges; Return or Space selects. Arrow keys pan, + and − zoom, 0 fits, Escape clears. Drag to pan; the wheel zooms.",
+                        "role": "label"
+                      }
+                    ],
+                    "key": "diagram-page",
+                    "role": "group"
+                  }
+                ],
+                "key": "main",
+                "role": "scroll-view",
+                "scroll": [
+                  0.0,
+                  0.0,
+                  0.0
+                ],
+                "states": [
+                  "clips"
+                ]
+              },
+              {
+                "bounds": [
+                  0.0,
+                  736.0,
+                  1000.0,
+                  24.0
+                ],
+                "children": [
+                  {
+                    "bounds": [
+                      14.0,
+                      742.0,
+                      257.7,
+                      12.0
+                    ],
+                    "name": "Server: in-process Filmology. No request in flight.",
+                    "role": "label",
+                    "states": [
+                      "live-polite"
+                    ]
+                  }
+                ],
+                "key": "status",
+                "role": "group"
+              }
+            ],
+            "key": "shell",
+            "role": "group"
+          }
+        ],
+        "key": "kit-root",
+        "role": "group"
+      },
+      {
+        "bounds": [
+          0.0,
+          0.0,
+          1.0,
+          1.0
+        ],
+        "role": "status",
+        "states": [
+          "live-polite"
+        ]
+      }
+    ],
+    "name": "Filmology",
+    "role": "window"
+  },
+  "anim_t": 5.2999999999999865,
+  "animating": false,
+  "dark_system": true,
+  "elements": [
+    {
+      "backdropBlur": 0.0,
+      "blur": 0.0,
+      "fill": "#00000000",
+      "focusVisible": false,
+      "focusable": false,
+      "focused": false,
+      "inert": false,
+      "key": "kit-root",
+      "layerOpacity": 1.0,
+      "loopPhase": null,
+      "opacity": 1.0,
+      "path": "kit-root",
+      "radius": 0.0,
+      "rect": [
+        0.0,
+        0.0,
+        1000.0,
+        760.0
+      ],
+      "role": "group",
+      "scale": 1.0
+    },
+    {
+      "backdropBlur": 0.0,
+      "blur": 0.0,
+      "fill": "#111827ff",
+      "focusVisible": false,
+      "focusable": false,
+      "focused": false,
+      "inert": false,
+      "key": "shell",
+      "layerOpacity": 1.0,
+      "loopPhase": null,
+      "opacity": 1.0,
+      "path": "kit-root/shell",
+      "radius": 0.0,
+      "rect": [
+        0.0,
+        0.0,
+        1000.0,
+        760.0
+      ],
+      "role": "group",
+      "scale": 1.0
+    },
+    {
+      "backdropBlur": 0.0,
+      "blur": 0.0,
+      "fill": "#1a2131ff",
+      "focusVisible": false,
+      "focusable": false,
+      "focused": false,
+      "inert": false,
+      "key": "nav",
+      "layerOpacity": 1.0,
+      "loopPhase": null,
+      "opacity": 1.0,
+      "path": "kit-root/shell/nav",
+      "radius": 0.0,
+      "rect": [
+        0.0,
+        0.0,
+        1000.0,
+        44.0
+      ],
+      "role": "group",
+      "scale": 1.0
+    },
+    {
+      "backdropBlur": 0.0,
+      "blur": 0.0,
+      "fill": "#00000000",
+      "focusVisible": false,
+      "focusable": true,
+      "focused": false,
+      "inert": false,
+      "label": "Back",
+      "layerOpacity": 1.0,
+      "loopPhase": null,
+      "opacity": 1.0,
+      "path": "kit-root/shell/nav/#0",
+      "radius": 8.0,
+      "rect": [
+        10.0,
+        10.0,
+        54.7,
+        24.0
+      ],
+      "role": "button",
+      "scale": 1.0,
+      "shadows": [
+        {
+          "blur": 0.0,
+          "color": "#7c8494ff",
+          "inset": true,
+          "spread": 1.0,
+          "x": 0.0,
+          "y": 0.0
+        }
+      ]
+    },
+    {
+      "backdropBlur": 0.0,
+      "blur": 0.0,
+      "color": "#f3f4f6ff",
+      "fill": "#00000000",
+      "focusVisible": false,
+      "focusable": false,
+      "focused": false,
+      "inert": false,
+      "key": "label",
+      "layerOpacity": 1.0,
+      "loopPhase": null,
+      "opacity": 1.0,
+      "path": "kit-root/shell/nav/#0/label",
+      "radius": 0.0,
+      "rect": [
+        22.0,
+        12.0,
+        30.7,
+        20.0
+      ],
+      "role": "text",
+      "scale": 1.0,
+      "text": "Back",
+      "textStyle": {
+        "family": "Inter",
+        "italic": false,
+        "lineHeight": 20.0,
+        "size": 13.0,
+        "tracking": 0.0,
+        "weight": 500.0
+      }
+    },
+    {
+      "backdropBlur": 0.0,
+      "blur": 0.0,
+      "color": "#f3f4f6ff",
+      "fill": "#00000000",
+      "focusVisible": false,
+      "focusable": false,
+      "focused": false,
+      "inert": false,
+      "layerOpacity": 1.0,
+      "loopPhase": null,
+      "opacity": 1.0,
+      "path": "kit-root/shell/nav/#1",
+      "radius": 0.0,
+      "rect": [
+        70.7,
+        11.5,
+        84.91,
+        21.0
+      ],
+      "role": "text",
+      "scale": 1.0,
+      "text": "Filmology",
+      "textStyle": {
+        "family": "Inter",
+        "italic": false,
+        "lineHeight": 21.0,
+        "size": 14.0,
+        "tracking": 0.0,
+        "weight": 500.0
+      }
+    },
+    {
+      "backdropBlur": 0.0,
+      "blur": 0.0,
+      "fill": "#00000000",
+      "focusVisible": false,
+      "focusable": true,
+      "focused": false,
+      "inert": false,
+      "label": "Movies",
+      "layerOpacity": 1.0,
+      "loopPhase": null,
+      "opacity": 1.0,
+      "path": "kit-root/shell/nav/#2",
+      "radius": 8.0,
+      "rect": [
+        161.61,
+        10.0,
+        68.86,
+        24.0
+      ],
+      "role": "button",
+      "scale": 1.0
+    },
+    {
+      "backdropBlur": 0.0,
+      "blur": 0.0,
+      "color": "#f3f4f6ff",
+      "fill": "#00000000",
+      "focusVisible": false,
+      "focusable": false,
+      "focused": false,
+      "inert": false,
+      "key": "label",
+      "layerOpacity": 1.0,
+      "loopPhase": null,
+      "opacity": 1.0,
+      "path": "kit-root/shell/nav/#2/label",
+      "radius": 0.0,
+      "rect": [
+        173.61,
+        12.0,
+        44.86,
+        20.0
+      ],
+      "role": "text",
+      "scale": 1.0,
+      "text": "Movies",
+      "textStyle": {
+        "family": "Inter",
+        "italic": false,
+        "lineHeight": 20.0,
+        "size": 13.0,
+        "tracking": 0.0,
+        "weight": 500.0
+      }
+    },
+    {
+      "backdropBlur": 0.0,
+      "blur": 0.0,
+      "fill": "#00000000",
+      "focusVisible": false,
+      "focusable": true,
+      "focused": false,
+      "inert": false,
+      "label": "Dates",
+      "layerOpacity": 1.0,
+      "loopPhase": null,
+      "opacity": 1.0,
+      "path": "kit-root/shell/nav/#3",
+      "radius": 8.0,
+      "rect": [
+        236.47,
+        10.0,
+        59.7,
+        24.0
+      ],
+      "role": "button",
+      "scale": 1.0
+    },
+    {
+      "backdropBlur": 0.0,
+      "blur": 0.0,
+      "color": "#f3f4f6ff",
+      "fill": "#00000000",
+      "focusVisible": false,
+      "focusable": false,
+      "focused": false,
+      "inert": false,
+      "key": "label",
+      "layerOpacity": 1.0,
+      "loopPhase": null,
+      "opacity": 1.0,
+      "path": "kit-root/shell/nav/#3/label",
+      "radius": 0.0,
+      "rect": [
+        248.47,
+        12.0,
+        35.7,
+        20.0
+      ],
+      "role": "text",
+      "scale": 1.0,
+      "text": "Dates",
+      "textStyle": {
+        "family": "Inter",
+        "italic": false,
+        "lineHeight": 20.0,
+        "size": 13.0,
+        "tracking": 0.0,
+        "weight": 500.0
+      }
+    },
+    {
+      "backdropBlur": 0.0,
+      "blur": 0.0,
+      "fill": "#00000000",
+      "focusVisible": false,
+      "focusable": true,
+      "focused": false,
+      "inert": false,
+      "label": "Directors",
+      "layerOpacity": 1.0,
+      "loopPhase": null,
+      "opacity": 1.0,
+      "path": "kit-root/shell/nav/#4",
+      "radius": 8.0,
+      "rect": [
+        302.17,
+        10.0,
+        80.76,
+        24.0
+      ],
+      "role": "button",
+      "scale": 1.0
+    },
+    {
+      "backdropBlur": 0.0,
+      "blur": 0.0,
+      "color": "#f3f4f6ff",
+      "fill": "#00000000",
+      "focusVisible": false,
+      "focusable": false,
+      "focused": false,
+      "inert": false,
+      "key": "label",
+      "layerOpacity": 1.0,
+      "loopPhase": null,
+      "opacity": 1.0,
+      "path": "kit-root/shell/nav/#4/label",
+      "radius": 0.0,
+      "rect": [
+        314.17,
+        12.0,
+        56.76,
+        20.0
+      ],
+      "role": "text",
+      "scale": 1.0,
+      "text": "Directors",
+      "textStyle": {
+        "family": "Inter",
+        "italic": false,
+        "lineHeight": 20.0,
+        "size": 13.0,
+        "tracking": 0.0,
+        "weight": 500.0
+      }
+    },
+    {
+      "backdropBlur": 0.0,
+      "blur": 0.0,
+      "fill": "#00000000",
+      "focusVisible": false,
+      "focusable": true,
+      "focused": false,
+      "inert": false,
+      "label": "Actors",
+      "layerOpacity": 1.0,
+      "loopPhase": null,
+      "opacity": 1.0,
+      "path": "kit-root/shell/nav/#5",
+      "radius": 8.0,
+      "rect": [
+        388.93,
+        10.0,
+        64.8,
+        24.0
+      ],
+      "role": "button",
+      "scale": 1.0
+    },
+    {
+      "backdropBlur": 0.0,
+      "blur": 0.0,
+      "color": "#f3f4f6ff",
+      "fill": "#00000000",
+      "focusVisible": false,
+      "focusable": false,
+      "focused": false,
+      "inert": false,
+      "key": "label",
+      "layerOpacity": 1.0,
+      "loopPhase": null,
+      "opacity": 1.0,
+      "path": "kit-root/shell/nav/#5/label",
+      "radius": 0.0,
+      "rect": [
+        400.93,
+        12.0,
+        40.8,
+        20.0
+      ],
+      "role": "text",
+      "scale": 1.0,
+      "text": "Actors",
+      "textStyle": {
+        "family": "Inter",
+        "italic": false,
+        "lineHeight": 20.0,
+        "size": 13.0,
+        "tracking": 0.0,
+        "weight": 500.0
+      }
+    },
+    {
+      "backdropBlur": 0.0,
+      "blur": 0.0,
+      "description": "The model diagram: entity types and relationships",
+      "fill": "#1a2131ff",
+      "focusVisible": false,
+      "focusable": true,
+      "focused": false,
+      "help": "The model diagram: entity types and relationships",
+      "inert": false,
+      "label": "Model",
+      "layerOpacity": 1.0,
+      "loopPhase": null,
+      "opacity": 1.0,
+      "path": "kit-root/shell/nav/#6",
+      "radius": 8.0,
+      "rect": [
+        459.73,
+        10.0,
+        62.66,
+        24.0
+      ],
+      "role": "button",
+      "scale": 1.0,
+      "shadows": [
+        {
+          "blur": 0.0,
+          "color": "#7c8494ff",
+          "inset": false,
+          "spread": 0.5,
+          "x": 0.0,
+          "y": 0.0
+        },
+        {
+          "blur": 1.5,
+          "color": "#0000004d",
+          "inset": false,
+          "spread": 0.0,
+          "x": 0.0,
+          "y": 1.0
+        }
+      ]
+    },
+    {
+      "backdropBlur": 0.0,
+      "blur": 0.0,
+      "color": "#f3f4f6ff",
+      "fill": "#00000000",
+      "focusVisible": false,
+      "focusable": false,
+      "focused": false,
+      "inert": false,
+      "key": "label",
+      "layerOpacity": 1.0,
+      "loopPhase": null,
+      "opacity": 1.0,
+      "path": "kit-root/shell/nav/#6/label",
+      "radius": 0.0,
+      "rect": [
+        471.73,
+        12.0,
+        38.66,
+        20.0
+      ],
+      "role": "text",
+      "scale": 1.0,
+      "text": "Model",
+      "textStyle": {
+        "family": "Inter",
+        "italic": false,
+        "lineHeight": 20.0,
+        "size": 13.0,
+        "tracking": 0.0,
+        "weight": 500.0
+      }
+    },
+    {
+      "backdropBlur": 0.0,
+      "blur": 0.0,
+      "fill": "#00000000",
+      "focusVisible": false,
+      "focusable": false,
+      "focused": false,
+      "inert": false,
+      "key": "main",
+      "layerOpacity": 1.0,
+      "loopPhase": null,
+      "opacity": 1.0,
+      "path": "kit-root/shell/main",
+      "radius": 0.0,
+      "rect": [
+        0.0,
+        44.0,
+        1000.0,
+        692.0
+      ],
+      "role": "group",
+      "scale": 1.0
+    },
+    {
+      "backdropBlur": 0.0,
+      "blur": 0.0,
+      "fill": "#00000000",
+      "focusVisible": false,
+      "focusable": false,
+      "focused": false,
+      "inert": false,
+      "key": "diagram-page",
+      "layerOpacity": 1.0,
+      "loopPhase": null,
+      "opacity": 1.0,
+      "path": "kit-root/shell/main/diagram-page",
+      "radius": 0.0,
+      "rect": [
+        20.0,
+        64.0,
+        960.0,
+        541.0
+      ],
+      "role": "group",
+      "scale": 1.0
+    },
+    {
+      "backdropBlur": 0.0,
+      "blur": 0.0,
+      "fill": "#00000000",
+      "focusVisible": false,
+      "focusable": false,
+      "focused": false,
+      "inert": false,
+      "layerOpacity": 1.0,
+      "loopPhase": null,
+      "opacity": 1.0,
+      "path": "kit-root/shell/main/diagram-page/#0",
+      "radius": 0.0,
+      "rect": [
+        20.0,
+        64.0,
+        960.0,
+        25.0
+      ],
+      "role": "group",
+      "scale": 1.0
+    },
+    {
+      "backdropBlur": 0.0,
+      "blur": 0.0,
+      "color": "#f3f4f6ff",
+      "fill": "#00000000",
+      "focusVisible": false,
+      "focusable": false,
+      "focused": false,
+      "inert": false,
+      "layerOpacity": 1.0,
+      "loopPhase": null,
+      "opacity": 1.0,
+      "path": "kit-root/shell/main/diagram-page/#0/#0",
+      "radius": 0.0,
+      "rect": [
+        20.0,
+        64.0,
+        633.42,
+        25.0
+      ],
+      "role": "heading",
+      "scale": 1.0,
+      "text": "Filmology model",
+      "textStyle": {
+        "family": "Inter",
+        "italic": false,
+        "lineHeight": 25.0,
+        "size": 20.0,
+        "tracking": 0.0,
+        "weight": 600.0
+      }
+    },
+    {
+      "backdropBlur": 0.0,
+      "blur": 0.0,
+      "fill": "#00000000",
+      "focusVisible": false,
+      "focusable": true,
+      "focused": false,
+      "inert": false,
+      "label": "Zoom in",
+      "layerOpacity": 1.0,
+      "loopPhase": null,
+      "opacity": 1.0,
+      "path": "kit-root/shell/main/diagram-page/#0/#1",
+      "radius": 8.0,
+      "rect": [
+        661.42,
+        64.5,
+        74.14,
+        24.0
+      ],
+      "role": "button",
+      "scale": 1.0,
+      "shadows": [
+        {
+          "blur": 0.0,
+          "color": "#7c8494ff",
+          "inset": true,
+          "spread": 1.0,
+          "x": 0.0,
+          "y": 0.0
+        }
+      ]
+    },
+    {
+      "backdropBlur": 0.0,
+      "blur": 0.0,
+      "color": "#f3f4f6ff",
+      "fill": "#00000000",
+      "focusVisible": false,
+      "focusable": false,
+      "focused": false,
+      "inert": false,
+      "key": "label",
+      "layerOpacity": 1.0,
+      "loopPhase": null,
+      "opacity": 1.0,
+      "path": "kit-root/shell/main/diagram-page/#0/#1/label",
+      "radius": 0.0,
+      "rect": [
+        673.42,
+        66.5,
+        50.14,
+        20.0
+      ],
+      "role": "text",
+      "scale": 1.0,
+      "text": "Zoom in",
+      "textStyle": {
+        "family": "Inter",
+        "italic": false,
+        "lineHeight": 20.0,
+        "size": 13.0,
+        "tracking": 0.0,
+        "weight": 500.0
+      }
+    },
+    {
+      "backdropBlur": 0.0,
+      "blur": 0.0,
+      "fill": "#00000000",
+      "focusVisible": false,
+      "focusable": true,
+      "focused": false,
+      "inert": false,
+      "label": "Zoom out",
+      "layerOpacity": 1.0,
+      "loopPhase": null,
+      "opacity": 1.0,
+      "path": "kit-root/shell/main/diagram-page/#0/#2",
+      "radius": 8.0,
+      "rect": [
+        743.56,
+        64.5,
+        83.14,
+        24.0
+      ],
+      "role": "button",
+      "scale": 1.0,
+      "shadows": [
+        {
+          "blur": 0.0,
+          "color": "#7c8494ff",
+          "inset": true,
+          "spread": 1.0,
+          "x": 0.0,
+          "y": 0.0
+        }
+      ]
+    },
+    {
+      "backdropBlur": 0.0,
+      "blur": 0.0,
+      "color": "#f3f4f6ff",
+      "fill": "#00000000",
+      "focusVisible": false,
+      "focusable": false,
+      "focused": false,
+      "inert": false,
+      "key": "label",
+      "layerOpacity": 1.0,
+      "loopPhase": null,
+      "opacity": 1.0,
+      "path": "kit-root/shell/main/diagram-page/#0/#2/label",
+      "radius": 0.0,
+      "rect": [
+        755.56,
+        66.5,
+        59.14,
+        20.0
+      ],
+      "role": "text",
+      "scale": 1.0,
+      "text": "Zoom out",
+      "textStyle": {
+        "family": "Inter",
+        "italic": false,
+        "lineHeight": 20.0,
+        "size": 13.0,
+        "tracking": 0.0,
+        "weight": 500.0
+      }
+    },
+    {
+      "backdropBlur": 0.0,
+      "blur": 0.0,
+      "fill": "#00000000",
+      "focusVisible": false,
+      "focusable": true,
+      "focused": false,
+      "inert": false,
+      "label": "Fit",
+      "layerOpacity": 1.0,
+      "loopPhase": null,
+      "opacity": 1.0,
+      "path": "kit-root/shell/main/diagram-page/#0/#3",
+      "radius": 8.0,
+      "rect": [
+        834.7,
+        64.5,
+        39.37,
+        24.0
+      ],
+      "role": "button",
+      "scale": 1.0,
+      "shadows": [
+        {
+          "blur": 0.0,
+          "color": "#7c8494ff",
+          "inset": true,
+          "spread": 1.0,
+          "x": 0.0,
+          "y": 0.0
+        }
+      ]
+    },
+    {
+      "backdropBlur": 0.0,
+      "blur": 0.0,
+      "color": "#f3f4f6ff",
+      "fill": "#00000000",
+      "focusVisible": false,
+      "focusable": false,
+      "focused": false,
+      "inert": false,
+      "key": "label",
+      "layerOpacity": 1.0,
+      "loopPhase": null,
+      "opacity": 1.0,
+      "path": "kit-root/shell/main/diagram-page/#0/#3/label",
+      "radius": 0.0,
+      "rect": [
+        846.7,
+        66.5,
+        15.37,
+        20.0
+      ],
+      "role": "text",
+      "scale": 1.0,
+      "text": "Fit",
+      "textStyle": {
+        "family": "Inter",
+        "italic": false,
+        "lineHeight": 20.0,
+        "size": 13.0,
+        "tracking": 0.0,
+        "weight": 500.0
+      }
+    },
+    {
+      "backdropBlur": 0.0,
+      "blur": 0.0,
+      "fill": "#00000000",
+      "focusVisible": false,
+      "focusable": true,
+      "focused": false,
+      "inert": false,
+      "label": "Show as list",
+      "layerOpacity": 1.0,
+      "loopPhase": null,
+      "opacity": 1.0,
+      "path": "kit-root/shell/main/diagram-page/#0/#4",
+      "radius": 8.0,
+      "rect": [
+        882.07,
+        64.5,
+        97.93,
+        24.0
+      ],
+      "role": "button",
+      "scale": 1.0,
+      "shadows": [
+        {
+          "blur": 0.0,
+          "color": "#7c8494ff",
+          "inset": true,
+          "spread": 1.0,
+          "x": 0.0,
+          "y": 0.0
+        }
+      ]
+    },
+    {
+      "backdropBlur": 0.0,
+      "blur": 0.0,
+      "color": "#f3f4f6ff",
+      "fill": "#00000000",
+      "focusVisible": false,
+      "focusable": false,
+      "focused": false,
+      "inert": false,
+      "key": "label",
+      "layerOpacity": 1.0,
+      "loopPhase": null,
+      "opacity": 1.0,
+      "path": "kit-root/shell/main/diagram-page/#0/#4/label",
+      "radius": 0.0,
+      "rect": [
+        894.07,
+        66.5,
+        73.93,
+        20.0
+      ],
+      "role": "text",
+      "scale": 1.0,
+      "text": "Show as list",
+      "textStyle": {
+        "family": "Inter",
+        "italic": false,
+        "lineHeight": 20.0,
+        "size": 13.0,
+        "tracking": 0.0,
+        "weight": 500.0
+      }
+    },
+    {
+      "backdropBlur": 0.0,
+      "blur": 0.0,
+      "fill": "#00000000",
+      "focusVisible": false,
+      "focusable": false,
+      "focused": false,
+      "inert": false,
+      "layerOpacity": 1.0,
+      "loopPhase": null,
+      "opacity": 1.0,
+      "path": "kit-root/shell/main/diagram-page/#1",
+      "radius": 0.0,
+      "rect": [
+        20.0,
+        101.0,
+        960.0,
+        480.0
+      ],
+      "role": "group",
+      "scale": 1.0
+    },
+    {
+      "backdropBlur": 0.0,
+      "blur": 0.0,
+      "borderColor": "#7c8494ff",
+      "fill": "#1a2131ff",
+      "focusVisible": false,
+      "focusable": true,
+      "focused": false,
+      "inert": false,
+      "key": "diagram",
+      "label": "Filmology model diagram: 9 entity types, 11 edges",
+      "layerOpacity": 1.0,
+      "loopPhase": null,
+      "opacity": 1.0,
+      "path": "kit-root/shell/main/diagram-page/#1/diagram",
+      "radius": 8.0,
+      "rect": [
+        20.0,
+        101.0,
+        600.0,
+        480.0
+      ],
+      "role": "group",
+      "scale": 1.0
+    },
+    {
+      "backdropBlur": 0.0,
+      "blur": 0.0,
+      "fill": "#00000000",
+      "focusVisible": false,
+      "focusable": false,
+      "focused": false,
+      "inert": false,
+      "layerOpacity": 1.0,
+      "loopPhase": null,
+      "opacity": 1.0,
+      "path": "kit-root/shell/main/diagram-page/#1/diagram/#0",
+      "radius": 0.0,
+      "rect": [
+        20.0,
+        101.0,
+        600.0,
+        480.0
+      ],
+      "role": "image",
+      "scale": 1.0
+    },
+    {
+      "backdropBlur": 0.0,
+      "blur": 0.0,
+      "color": "#9ca3afff",
+      "fill": "#00000000",
+      "focusVisible": false,
+      "focusable": false,
+      "focused": false,
+      "inert": false,
+      "layerOpacity": 1.0,
+      "loopPhase": null,
+      "opacity": 1.0,
+      "path": "kit-root/shell/main/diagram-page/#1/diagram/#1",
+      "radius": 0.0,
+      "rect": [
+        315.55,
+        486.87,
+        51.48,
+        21.01
+      ],
+      "role": "text",
+      "scale": 1.0,
+      "text": "movie 1",
+      "textStyle": {
+        "family": "Inter",
+        "italic": false,
+        "lineHeight": 16.42,
+        "size": 13.13,
+        "tracking": 0.0,
+        "weight": 400.0
+      }
+    },
+    {
+      "backdropBlur": 0.0,
+      "blur": 0.0,
+      "color": "#9ca3afff",
+      "fill": "#00000000",
+      "focusVisible": false,
+      "focusable": false,
+      "focused": false,
+      "inert": false,
+      "layerOpacity": 1.0,
+      "loopPhase": null,
+      "opacity": 1.0,
+      "path": "kit-root/shell/main/diagram-page/#1/diagram/#2",
+      "radius": 0.0,
+      "rect": [
+        350.18,
+        567.88,
+        110.31,
+        21.01
+      ],
+      "role": "text",
+      "scale": 1.0,
+      "text": "primaryPoster 1",
+      "textStyle": {
+        "family": "Inter",
+        "italic": false,
+        "lineHeight": 16.42,
+        "size": 13.13,
+        "tracking": 0.0,
+        "weight": 400.0
+      }
+    },
+    {
+      "backdropBlur": 0.0,
+      "blur": 0.0,
+      "color": "#9ca3afff",
+      "fill": "#00000000",
+      "focusVisible": false,
+      "focusable": false,
+      "focused": false,
+      "inert": false,
+      "layerOpacity": 1.0,
+      "loopPhase": null,
+      "opacity": 1.0,
+      "path": "kit-root/shell/main/diagram-page/#1/diagram/#3",
+      "radius": 0.0,
+      "rect": [
+        426.33,
+        289.42,
+        95.6,
+        21.01
+      ],
+      "role": "text",
+      "scale": 1.0,
+      "text": "releaseDate 1",
+      "textStyle": {
+        "family": "Inter",
+        "italic": false,
+        "lineHeight": 16.42,
+        "size": 13.13,
+        "tracking": 0.0,
+        "weight": 400.0
+      }
+    },
+    {
+      "backdropBlur": 0.0,
+      "blur": 0.0,
+      "color": "#9ca3afff",
+      "fill": "#00000000",
+      "focusVisible": false,
+      "focusable": false,
+      "focused": false,
+      "inert": false,
+      "layerOpacity": 1.0,
+      "loopPhase": null,
+      "opacity": 1.0,
+      "path": "kit-root/shell/main/diagram-page/#1/diagram/#4",
+      "radius": 0.0,
+      "rect": [
+        263.59,
+        339.05,
+        95.6,
+        21.01
+      ],
+      "role": "text",
+      "scale": 1.0,
+      "text": "released 0..*",
+      "textStyle": {
+        "family": "Inter",
+        "italic": false,
+        "lineHeight": 16.42,
+        "size": 13.13,
+        "tracking": 0.0,
+        "weight": 400.0
+      }
+    },
+    {
+      "backdropBlur": 0.0,
+      "blur": 0.0,
+      "color": "#9ca3afff",
+      "fill": "#00000000",
+      "focusVisible": false,
+      "focusable": false,
+      "focused": false,
+      "inert": false,
+      "layerOpacity": 1.0,
+      "loopPhase": null,
+      "opacity": 1.0,
+      "path": "kit-root/shell/main/diagram-page/#1/diagram/#5",
+      "radius": 0.0,
+      "rect": [
+        361.96,
+        339.69,
+        125.02,
+        21.01
+      ],
+      "role": "text",
+      "scale": 1.0,
+      "text": "premiereDate 0..1",
+      "textStyle": {
+        "family": "Inter",
+        "italic": false,
+        "lineHeight": 16.42,
+        "size": 13.13,
+        "tracking": 0.0,
+        "weight": 400.0
+      }
+    },
+    {
+      "backdropBlur": 0.0,
+      "blur": 0.0,
+      "color": "#9ca3afff",
+      "fill": "#00000000",
+      "focusVisible": false,
+      "focusable": false,
+      "focused": false,
+      "inert": false,
+      "layerOpacity": 1.0,
+      "loopPhase": null,
+      "opacity": 1.0,
+      "path": "kit-root/shell/main/diagram-page/#1/diagram/#6",
+      "radius": 0.0,
+      "rect": [
+        339.14,
+        372.05,
+        102.96,
+        21.01
+      ],
+      "role": "text",
+      "scale": 1.0,
+      "text": "premiered 0..*",
+      "textStyle": {
+        "family": "Inter",
+        "italic": false,
+        "lineHeight": 16.42,
+        "size": 13.13,
+        "tracking": 0.0,
+        "weight": 400.0
+      }
+    },
+    {
+      "backdropBlur": 0.0,
+      "blur": 0.0,
+      "color": "#9ca3afff",
+      "fill": "#00000000",
+      "focusVisible": false,
+      "focusable": false,
+      "focused": false,
+      "inert": false,
+      "layerOpacity": 1.0,
+      "loopPhase": null,
+      "opacity": 1.0,
+      "path": "kit-root/shell/main/diagram-page/#1/diagram/#7",
+      "radius": 0.0,
+      "rect": [
+        145.48,
+        573.22,
+        73.54,
+        21.01
+      ],
+      "role": "text",
+      "scale": 1.0,
+      "text": "director 1",
+      "textStyle": {
+        "family": "Inter",
+        "italic": false,
+        "lineHeight": 16.42,
+        "size": 13.13,
+        "tracking": 0.0,
+        "weight": 700.0
+      }
+    },
+    {
+      "backdropBlur": 0.0,
+      "blur": 0.0,
+      "color": "#9ca3afff",
+      "fill": "#00000000",
+      "focusVisible": false,
+      "focusable": false,
+      "focused": false,
+      "inert": false,
+      "layerOpacity": 1.0,
+      "loopPhase": null,
+      "opacity": 1.0,
+      "path": "kit-root/shell/main/diagram-page/#1/diagram/#8",
+      "radius": 0.0,
+      "rect": [
+        151.48,
+        463.16,
+        80.9,
+        21.01
+      ],
+      "role": "text",
+      "scale": 1.0,
+      "text": "movies 0..*",
+      "textStyle": {
+        "family": "Inter",
+        "italic": false,
+        "lineHeight": 16.42,
+        "size": 13.13,
+        "tracking": 0.0,
+        "weight": 700.0
+      }
+    },
+    {
+      "backdropBlur": 0.0,
+      "blur": 0.0,
+      "color": "#9ca3afff",
+      "fill": "#00000000",
+      "focusVisible": false,
+      "focusable": false,
+      "focused": false,
+      "inert": false,
+      "layerOpacity": 1.0,
+      "loopPhase": null,
+      "opacity": 1.0,
+      "path": "kit-root/shell/main/diagram-page/#1/diagram/#9",
+      "radius": 0.0,
+      "rect": [
+        319.2,
+        464.2,
+        102.96,
+        21.01
+      ],
+      "role": "text",
+      "scale": 1.0,
+      "text": "appearsIn 0..*",
+      "textStyle": {
+        "family": "Inter",
+        "italic": false,
+        "lineHeight": 16.42,
+        "size": 13.13,
+        "tracking": 0.0,
+        "weight": 400.0
+      }
+    },
+    {
+      "backdropBlur": 0.0,
+      "blur": 0.0,
+      "color": "#9ca3afff",
+      "fill": "#00000000",
+      "focusVisible": false,
+      "focusable": false,
+      "focused": false,
+      "inert": false,
+      "layerOpacity": 1.0,
+      "loopPhase": null,
+      "opacity": 1.0,
+      "path": "kit-root/shell/main/diagram-page/#1/diagram/#10",
+      "radius": 0.0,
+      "rect": [
+        226.75,
+        573.99,
+        66.19,
+        21.01
+      ],
+      "role": "text",
+      "scale": 1.0,
+      "text": "cast 0..*",
+      "textStyle": {
+        "family": "Inter",
+        "italic": false,
+        "lineHeight": 16.42,
+        "size": 13.13,
+        "tracking": 0.0,
+        "weight": 400.0
+      }
+    },
+    {
+      "backdropBlur": 0.0,
+      "blur": 0.0,
+      "borderColor": "#7c8494ff",
+      "fill": "#212939ff",
+      "focusVisible": false,
+      "focusable": true,
+      "focused": false,
+      "inert": false,
+      "key": "node-EntityBase",
+      "label": "EntityBase, abstract",
+      "layerOpacity": 1.0,
+      "loopPhase": null,
+      "opacity": 1.0,
+      "path": "kit-root/shell/main/diagram-page/#1/diagram/node-EntityBase",
+      "radius": 7.88,
+      "rect": [
+        219.4,
+        -12.76,
+        173.34,
+        60.41
+      ],
+      "role": "button",
+      "scale": 1.0
+    },
+    {
+      "backdropBlur": 0.0,
+      "blur": 0.0,
+      "color": "#f3f4f6ff",
+      "fill": "#00000000",
+      "focusVisible": false,
+      "focusable": false,
+      "focused": false,
+      "inert": false,
+      "layerOpacity": 1.0,
+      "loopPhase": null,
+      "opacity": 1.0,
+      "path": "kit-root/shell/main/diagram-page/#1/diagram/node-EntityBase/#0",
+      "radius": 0.0,
+      "rect": [
+        261.92,
+        -3.16,
+        88.3,
+        21.34
+      ],
+      "role": "text",
+      "scale": 1.0,
+      "text": "EntityBase",
+      "textStyle": {
+        "family": "Inter",
+        "italic": false,
+        "lineHeight": 21.34,
+        "size": 17.07,
+        "tracking": 0.0,
+        "weight": 600.0
+      }
+    },
+    {
+      "backdropBlur": 0.0,
+      "blur": 0.0,
+      "color": "#9ca3afff",
+      "fill": "#00000000",
+      "focusVisible": false,
+      "focusable": false,
+      "focused": false,
+      "inert": false,
+      "layerOpacity": 1.0,
+      "loopPhase": null,
+      "opacity": 1.0,
+      "path": "kit-root/shell/main/diagram-page/#1/diagram/node-EntityBase/#1",
+      "radius": 0.0,
+      "rect": [
+        279.42,
+        20.81,
+        53.3,
+        17.23
+      ],
+      "role": "text",
+      "scale": 1.0,
+      "text": "abstract",
+      "textStyle": {
+        "family": "Inter",
+        "italic": false,
+        "lineHeight": 17.24,
+        "size": 13.79,
+        "tracking": 0.0,
+        "weight": 400.0
+      }
+    },
+    {
+      "backdropBlur": 0.0,
+      "blur": 0.0,
+      "borderColor": "#7c8494ff",
+      "fill": "#212939ff",
+      "focusVisible": false,
+      "focusable": true,
+      "focused": false,
+      "inert": false,
+      "key": "node-EntityBaseExtended",
+      "label": "EntityBaseExtended, abstract",
+      "layerOpacity": 1.0,
+      "loopPhase": null,
+      "opacity": 1.0,
+      "path": "kit-root/shell/main/diagram-page/#1/diagram/node-EntityBaseExtended",
+      "radius": 7.88,
+      "rect": [
+        74.95,
+        192.1,
+        225.88,
+        60.41
+      ],
+      "role": "button",
+      "scale": 1.0
+    },
+    {
+      "backdropBlur": 0.0,
+      "blur": 0.0,
+      "color": "#f3f4f6ff",
+      "fill": "#00000000",
+      "focusVisible": false,
+      "focusable": false,
+      "focused": false,
+      "inert": false,
+      "layerOpacity": 1.0,
+      "loopPhase": null,
+      "opacity": 1.0,
+      "path": "kit-root/shell/main/diagram-page/#1/diagram/node-EntityBaseExtended/#0",
+      "radius": 0.0,
+      "rect": [
+        104.67,
+        201.7,
+        166.42,
+        21.34
+      ],
+      "role": "text",
+      "scale": 1.0,
+      "text": "EntityBaseExtended",
+      "textStyle": {
+        "family": "Inter",
+        "italic": false,
+        "lineHeight": 21.34,
+        "size": 17.07,
+        "tracking": 0.0,
+        "weight": 600.0
+      }
+    },
+    {
+      "backdropBlur": 0.0,
+      "blur": 0.0,
+      "color": "#9ca3afff",
+      "fill": "#00000000",
+      "focusVisible": false,
+      "focusable": false,
+      "focused": false,
+      "inert": false,
+      "layerOpacity": 1.0,
+      "loopPhase": null,
+      "opacity": 1.0,
+      "path": "kit-root/shell/main/diagram-page/#1/diagram/node-EntityBaseExtended/#1",
+      "radius": 0.0,
+      "rect": [
+        161.23,
+        225.67,
+        53.3,
+        17.23
+      ],
+      "role": "text",
+      "scale": 1.0,
+      "text": "abstract",
+      "textStyle": {
+        "family": "Inter",
+        "italic": false,
+        "lineHeight": 17.24,
+        "size": 13.79,
+        "tracking": 0.0,
+        "weight": 400.0
+      }
+    },
+    {
+      "backdropBlur": 0.0,
+      "blur": 0.0,
+      "borderColor": "#7c8494ff",
+      "fill": "#212939ff",
+      "focusVisible": false,
+      "focusable": true,
+      "focused": false,
+      "inert": false,
+      "key": "node-Date",
+      "label": "Date, concrete",
+      "layerOpacity": 1.0,
+      "loopPhase": null,
+      "opacity": 1.0,
+      "path": "kit-root/shell/main/diagram-page/#1/diagram/node-Date",
+      "radius": 7.88,
+      "rect": [
+        363.85,
+        192.1,
+        173.34,
+        60.41
+      ],
+      "role": "button",
+      "scale": 1.0
+    },
+    {
+      "backdropBlur": 0.0,
+      "blur": 0.0,
+      "color": "#f3f4f6ff",
+      "fill": "#00000000",
+      "focusVisible": false,
+      "focusable": false,
+      "focused": false,
+      "inert": false,
+      "layerOpacity": 1.0,
+      "loopPhase": null,
+      "opacity": 1.0,
+      "path": "kit-root/shell/main/diagram-page/#1/diagram/node-Date/#0",
+      "radius": 0.0,
+      "rect": [
+        431.48,
+        201.7,
+        38.09,
+        21.34
+      ],
+      "role": "text",
+      "scale": 1.0,
+      "text": "Date",
+      "textStyle": {
+        "family": "Inter",
+        "italic": false,
+        "lineHeight": 21.34,
+        "size": 17.07,
+        "tracking": 0.0,
+        "weight": 600.0
+      }
+    },
+    {
+      "backdropBlur": 0.0,
+      "blur": 0.0,
+      "color": "#9ca3afff",
+      "fill": "#00000000",
+      "focusVisible": false,
+      "focusable": false,
+      "focused": false,
+      "inert": false,
+      "layerOpacity": 1.0,
+      "loopPhase": null,
+      "opacity": 1.0,
+      "path": "kit-root/shell/main/diagram-page/#1/diagram/node-Date/#1",
+      "radius": 0.0,
+      "rect": [
+        421.73,
+        225.67,
+        57.59,
+        17.23
+      ],
+      "role": "text",
+      "scale": 1.0,
+      "text": "concrete",
+      "textStyle": {
+        "family": "Inter",
+        "italic": false,
+        "lineHeight": 17.24,
+        "size": 13.79,
+        "tracking": 0.0,
+        "weight": 400.0
+      }
+    },
+    {
+      "backdropBlur": 0.0,
+      "blur": 0.0,
+      "borderColor": "#7c8494ff",
+      "fill": "#212939ff",
+      "focusVisible": false,
+      "focusable": true,
+      "focused": false,
+      "inert": false,
+      "key": "node-Person",
+      "label": "Person, abstract",
+      "layerOpacity": 1.0,
+      "loopPhase": null,
+      "opacity": 1.0,
+      "path": "kit-root/shell/main/diagram-page/#1/diagram/node-Person",
+      "radius": 7.88,
+      "rect": [
+        -16.98,
+        396.97,
+        173.34,
+        60.41
+      ],
+      "role": "button",
+      "scale": 1.0
+    },
+    {
+      "backdropBlur": 0.0,
+      "blur": 0.0,
+      "color": "#f3f4f6ff",
+      "fill": "#00000000",
+      "focusVisible": false,
+      "focusable": false,
+      "focused": false,
+      "inert": false,
+      "layerOpacity": 1.0,
+      "loopPhase": null,
+      "opacity": 1.0,
+      "path": "kit-root/shell/main/diagram-page/#1/diagram/node-Person/#0",
+      "radius": 0.0,
+      "rect": [
+        40.7,
+        406.57,
+        57.98,
+        21.34
+      ],
+      "role": "text",
+      "scale": 1.0,
+      "text": "Person",
+      "textStyle": {
+        "family": "Inter",
+        "italic": false,
+        "lineHeight": 21.34,
+        "size": 17.07,
+        "tracking": 0.0,
+        "weight": 600.0
+      }
+    },
+    {
+      "backdropBlur": 0.0,
+      "blur": 0.0,
+      "color": "#9ca3afff",
+      "fill": "#00000000",
+      "focusVisible": false,
+      "focusable": false,
+      "focused": false,
+      "inert": false,
+      "layerOpacity": 1.0,
+      "loopPhase": null,
+      "opacity": 1.0,
+      "path": "kit-root/shell/main/diagram-page/#1/diagram/node-Person/#1",
+      "radius": 0.0,
+      "rect": [
+        43.04,
+        430.54,
+        53.3,
+        17.23
+      ],
+      "role": "text",
+      "scale": 1.0,
+      "text": "abstract",
+      "textStyle": {
+        "family": "Inter",
+        "italic": false,
+        "lineHeight": 17.24,
+        "size": 13.79,
+        "tracking": 0.0,
+        "weight": 400.0
+      }
+    },
+    {
+      "backdropBlur": 0.0,
+      "blur": 0.0,
+      "borderColor": "#7c8494ff",
+      "fill": "#212939ff",
+      "focusVisible": false,
+      "focusable": true,
+      "focused": false,
+      "inert": false,
+      "key": "node-Movie",
+      "label": "Movie, concrete",
+      "layerOpacity": 1.0,
+      "loopPhase": null,
+      "opacity": 1.0,
+      "path": "kit-root/shell/main/diagram-page/#1/diagram/node-Movie",
+      "radius": 7.88,
+      "rect": [
+        219.4,
+        396.97,
+        173.34,
+        60.41
+      ],
+      "role": "button",
+      "scale": 1.0
+    },
+    {
+      "backdropBlur": 0.0,
+      "blur": 0.0,
+      "color": "#f3f4f6ff",
+      "fill": "#00000000",
+      "focusVisible": false,
+      "focusable": false,
+      "focused": false,
+      "inert": false,
+      "layerOpacity": 1.0,
+      "loopPhase": null,
+      "opacity": 1.0,
+      "path": "kit-root/shell/main/diagram-page/#1/diagram/node-Movie/#0",
+      "radius": 0.0,
+      "rect": [
+        280.87,
+        406.57,
+        50.41,
+        21.34
+      ],
+      "role": "text",
+      "scale": 1.0,
+      "text": "Movie",
+      "textStyle": {
+        "family": "Inter",
+        "italic": false,
+        "lineHeight": 21.34,
+        "size": 17.07,
+        "tracking": 0.0,
+        "weight": 600.0
+      }
+    },
+    {
+      "backdropBlur": 0.0,
+      "blur": 0.0,
+      "color": "#9ca3afff",
+      "fill": "#00000000",
+      "focusVisible": false,
+      "focusable": false,
+      "focused": false,
+      "inert": false,
+      "layerOpacity": 1.0,
+      "loopPhase": null,
+      "opacity": 1.0,
+      "path": "kit-root/shell/main/diagram-page/#1/diagram/node-Movie/#1",
+      "radius": 0.0,
+      "rect": [
+        277.28,
+        430.54,
+        57.59,
+        17.23
+      ],
+      "role": "text",
+      "scale": 1.0,
+      "text": "concrete",
+      "textStyle": {
+        "family": "Inter",
+        "italic": false,
+        "lineHeight": 17.24,
+        "size": 13.79,
+        "tracking": 0.0,
+        "weight": 400.0
+      }
+    },
+    {
+      "backdropBlur": 0.0,
+      "blur": 0.0,
+      "borderColor": "#7c8494ff",
+      "fill": "#212939ff",
+      "focusVisible": false,
+      "focusable": true,
+      "focused": false,
+      "inert": false,
+      "key": "node-Image",
+      "label": "Image, abstract",
+      "layerOpacity": 1.0,
+      "loopPhase": null,
+      "opacity": 1.0,
+      "path": "kit-root/shell/main/diagram-page/#1/diagram/node-Image",
+      "radius": 7.88,
+      "rect": [
+        455.78,
+        396.97,
+        173.34,
+        60.41
+      ],
+      "role": "button",
+      "scale": 1.0
+    },
+    {
+      "backdropBlur": 0.0,
+      "blur": 0.0,
+      "color": "#f3f4f6ff",
+      "fill": "#00000000",
+      "focusVisible": false,
+      "focusable": false,
+      "focused": false,
+      "inert": false,
+      "layerOpacity": 1.0,
+      "loopPhase": null,
+      "opacity": 1.0,
+      "path": "kit-root/shell/main/diagram-page/#1/diagram/node-Image/#0",
+      "radius": 0.0,
+      "rect": [
+        517.11,
+        406.57,
+        50.68,
+        21.34
+      ],
+      "role": "text",
+      "scale": 1.0,
+      "text": "Image",
+      "textStyle": {
+        "family": "Inter",
+        "italic": false,
+        "lineHeight": 21.34,
+        "size": 17.07,
+        "tracking": 0.0,
+        "weight": 600.0
+      }
+    },
+    {
+      "backdropBlur": 0.0,
+      "blur": 0.0,
+      "color": "#9ca3afff",
+      "fill": "#00000000",
+      "focusVisible": false,
+      "focusable": false,
+      "focused": false,
+      "inert": false,
+      "layerOpacity": 1.0,
+      "loopPhase": null,
+      "opacity": 1.0,
+      "path": "kit-root/shell/main/diagram-page/#1/diagram/node-Image/#1",
+      "radius": 0.0,
+      "rect": [
+        515.8,
+        430.54,
+        53.3,
+        17.23
+      ],
+      "role": "text",
+      "scale": 1.0,
+      "text": "abstract",
+      "textStyle": {
+        "family": "Inter",
+        "italic": false,
+        "lineHeight": 17.24,
+        "size": 13.79,
+        "tracking": 0.0,
+        "weight": 400.0
+      }
+    },
+    {
+      "backdropBlur": 0.0,
+      "blur": 0.0,
+      "borderColor": "#7c8494ff",
+      "fill": "#212939ff",
+      "focusVisible": false,
+      "focusable": true,
+      "focused": false,
+      "inert": false,
+      "key": "node-Director",
+      "label": "Director, concrete",
+      "layerOpacity": 1.0,
+      "loopPhase": null,
+      "opacity": 1.0,
+      "path": "kit-root/shell/main/diagram-page/#1/diagram/node-Director",
+      "radius": 7.88,
+      "rect": [
+        -16.98,
+        601.83,
+        173.34,
+        60.41
+      ],
+      "role": "button",
+      "scale": 1.0
+    },
+    {
+      "backdropBlur": 0.0,
+      "blur": 0.0,
+      "color": "#f3f4f6ff",
+      "fill": "#00000000",
+      "focusVisible": false,
+      "focusable": false,
+      "focused": false,
+      "inert": false,
+      "layerOpacity": 1.0,
+      "loopPhase": null,
+      "opacity": 1.0,
+      "path": "kit-root/shell/main/diagram-page/#1/diagram/node-Director/#0",
+      "radius": 0.0,
+      "rect": [
+        36.55,
+        611.43,
+        66.27,
+        21.34
+      ],
+      "role": "text",
+      "scale": 1.0,
+      "text": "Director",
+      "textStyle": {
+        "family": "Inter",
+        "italic": false,
+        "lineHeight": 21.34,
+        "size": 17.07,
+        "tracking": 0.0,
+        "weight": 600.0
+      }
+    },
+    {
+      "backdropBlur": 0.0,
+      "blur": 0.0,
+      "color": "#9ca3afff",
+      "fill": "#00000000",
+      "focusVisible": false,
+      "focusable": false,
+      "focused": false,
+      "inert": false,
+      "layerOpacity": 1.0,
+      "loopPhase": null,
+      "opacity": 1.0,
+      "path": "kit-root/shell/main/diagram-page/#1/diagram/node-Director/#1",
+      "radius": 0.0,
+      "rect": [
+        40.9,
+        635.41,
+        57.59,
+        17.23
+      ],
+      "role": "text",
+      "scale": 1.0,
+      "text": "concrete",
+      "textStyle": {
+        "family": "Inter",
+        "italic": false,
+        "lineHeight": 17.24,
+        "size": 13.79,
+        "tracking": 0.0,
+        "weight": 400.0
+      }
+    },
+    {
+      "backdropBlur": 0.0,
+      "blur": 0.0,
+      "borderColor": "#7c8494ff",
+      "fill": "#212939ff",
+      "focusVisible": false,
+      "focusable": true,
+      "focused": false,
+      "inert": false,
+      "key": "node-Actor",
+      "label": "Actor, concrete",
+      "layerOpacity": 1.0,
+      "loopPhase": null,
+      "opacity": 1.0,
+      "path": "kit-root/shell/main/diagram-page/#1/diagram/node-Actor",
+      "radius": 7.88,
+      "rect": [
+        219.4,
+        601.83,
+        173.34,
+        60.41
+      ],
+      "role": "button",
+      "scale": 1.0
+    },
+    {
+      "backdropBlur": 0.0,
+      "blur": 0.0,
+      "color": "#f3f4f6ff",
+      "fill": "#00000000",
+      "focusVisible": false,
+      "focusable": false,
+      "focused": false,
+      "inert": false,
+      "layerOpacity": 1.0,
+      "loopPhase": null,
+      "opacity": 1.0,
+      "path": "kit-root/shell/main/diagram-page/#1/diagram/node-Actor/#0",
+      "radius": 0.0,
+      "rect": [
+        283.5,
+        611.43,
+        45.14,
+        21.34
+      ],
+      "role": "text",
+      "scale": 1.0,
+      "text": "Actor",
+      "textStyle": {
+        "family": "Inter",
+        "italic": false,
+        "lineHeight": 21.34,
+        "size": 17.07,
+        "tracking": 0.0,
+        "weight": 600.0
+      }
+    },
+    {
+      "backdropBlur": 0.0,
+      "blur": 0.0,
+      "color": "#9ca3afff",
+      "fill": "#00000000",
+      "focusVisible": false,
+      "focusable": false,
+      "focused": false,
+      "inert": false,
+      "layerOpacity": 1.0,
+      "loopPhase": null,
+      "opacity": 1.0,
+      "path": "kit-root/shell/main/diagram-page/#1/diagram/node-Actor/#1",
+      "radius": 0.0,
+      "rect": [
+        277.28,
+        635.41,
+        57.59,
+        17.23
+      ],
+      "role": "text",
+      "scale": 1.0,
+      "text": "concrete",
+      "textStyle": {
+        "family": "Inter",
+        "italic": false,
+        "lineHeight": 17.24,
+        "size": 13.79,
+        "tracking": 0.0,
+        "weight": 400.0
+      }
+    },
+    {
+      "backdropBlur": 0.0,
+      "blur": 0.0,
+      "borderColor": "#7c8494ff",
+      "fill": "#212939ff",
+      "focusVisible": false,
+      "focusable": true,
+      "focused": false,
+      "inert": false,
+      "key": "node-Poster",
+      "label": "Poster, concrete",
+      "layerOpacity": 1.0,
+      "loopPhase": null,
+      "opacity": 1.0,
+      "path": "kit-root/shell/main/diagram-page/#1/diagram/node-Poster",
+      "radius": 7.88,
+      "rect": [
+        455.78,
+        601.83,
+        173.34,
+        60.41
+      ],
+      "role": "button",
+      "scale": 1.0
+    },
+    {
+      "backdropBlur": 0.0,
+      "blur": 0.0,
+      "color": "#f3f4f6ff",
+      "fill": "#00000000",
+      "focusVisible": false,
+      "focusable": false,
+      "focused": false,
+      "inert": false,
+      "layerOpacity": 1.0,
+      "loopPhase": null,
+      "opacity": 1.0,
+      "path": "kit-root/shell/main/diagram-page/#1/diagram/node-Poster/#0",
+      "radius": 0.0,
+      "rect": [
+        515.75,
+        611.43,
+        53.4,
+        21.34
+      ],
+      "role": "text",
+      "scale": 1.0,
+      "text": "Poster",
+      "textStyle": {
+        "family": "Inter",
+        "italic": false,
+        "lineHeight": 21.34,
+        "size": 17.07,
+        "tracking": 0.0,
+        "weight": 600.0
+      }
+    },
+    {
+      "backdropBlur": 0.0,
+      "blur": 0.0,
+      "color": "#9ca3afff",
+      "fill": "#00000000",
+      "focusVisible": false,
+      "focusable": false,
+      "focused": false,
+      "inert": false,
+      "layerOpacity": 1.0,
+      "loopPhase": null,
+      "opacity": 1.0,
+      "path": "kit-root/shell/main/diagram-page/#1/diagram/node-Poster/#1",
+      "radius": 0.0,
+      "rect": [
+        513.66,
+        635.41,
+        57.59,
+        17.23
+      ],
+      "role": "text",
+      "scale": 1.0,
+      "text": "concrete",
+      "textStyle": {
+        "family": "Inter",
+        "italic": false,
+        "lineHeight": 17.24,
+        "size": 13.79,
+        "tracking": 0.0,
+        "weight": 400.0
+      }
+    },
+    {
+      "backdropBlur": 0.0,
+      "blur": 0.0,
+      "borderColor": "#7c8494ff",
+      "fill": "#111827ff",
+      "focusVisible": false,
+      "focusable": true,
+      "focused": false,
+      "inert": false,
+      "key": "edge-0",
+      "label": "EntityBaseExtended extends EntityBase",
+      "layerOpacity": 1.0,
+      "loopPhase": null,
+      "opacity": 1.0,
+      "path": "kit-root/shell/main/diagram-page/#1/diagram/edge-0",
+      "radius": 10.51,
+      "rect": [
+        209.29,
+        109.37,
+        75.38,
+        21.01
+      ],
+      "role": "button",
+      "scale": 1.0
+    },
+    {
+      "backdropBlur": 0.0,
+      "blur": 0.0,
+      "color": "#f3f4f6ff",
+      "fill": "#00000000",
+      "focusVisible": false,
+      "focusable": false,
+      "focused": false,
+      "inert": false,
+      "layerOpacity": 1.0,
+      "loopPhase": null,
+      "opacity": 1.0,
+      "path": "kit-root/shell/main/diagram-page/#1/diagram/edge-0/#0",
+      "radius": 0.0,
+      "rect": [
+        222.3,
+        111.67,
+        49.34,
+        16.41
+      ],
+      "role": "text",
+      "scale": 1.0,
+      "text": "extends",
+      "textStyle": {
+        "family": "Inter",
+        "italic": false,
+        "lineHeight": 16.42,
+        "size": 13.13,
+        "tracking": 0.0,
+        "weight": 400.0
+      }
+    },
+    {
+      "backdropBlur": 0.0,
+      "blur": 0.0,
+      "borderColor": "#7c8494ff",
+      "fill": "#111827ff",
+      "focusVisible": false,
+      "focusable": true,
+      "focused": false,
+      "inert": false,
+      "key": "edge-1",
+      "label": "Person extends EntityBaseExtended",
+      "layerOpacity": 1.0,
+      "loopPhase": null,
+      "opacity": 1.0,
+      "path": "kit-root/shell/main/diagram-page/#1/diagram/edge-1",
+      "radius": 10.51,
+      "rect": [
+        91.09,
+        314.23,
+        75.38,
+        21.01
+      ],
+      "role": "button",
+      "scale": 1.0
+    },
+    {
+      "backdropBlur": 0.0,
+      "blur": 0.0,
+      "color": "#f3f4f6ff",
+      "fill": "#00000000",
+      "focusVisible": false,
+      "focusable": false,
+      "focused": false,
+      "inert": false,
+      "layerOpacity": 1.0,
+      "loopPhase": null,
+      "opacity": 1.0,
+      "path": "kit-root/shell/main/diagram-page/#1/diagram/edge-1/#0",
+      "radius": 0.0,
+      "rect": [
+        104.11,
+        316.53,
+        49.34,
+        16.41
+      ],
+      "role": "text",
+      "scale": 1.0,
+      "text": "extends",
+      "textStyle": {
+        "family": "Inter",
+        "italic": false,
+        "lineHeight": 16.42,
+        "size": 13.13,
+        "tracking": 0.0,
+        "weight": 400.0
+      }
+    },
+    {
+      "backdropBlur": 0.0,
+      "blur": 0.0,
+      "borderColor": "#7c8494ff",
+      "fill": "#111827ff",
+      "focusVisible": false,
+      "focusable": true,
+      "focused": false,
+      "inert": false,
+      "key": "edge-2",
+      "label": "Movie extends EntityBaseExtended",
+      "layerOpacity": 1.0,
+      "loopPhase": null,
+      "opacity": 1.0,
+      "path": "kit-root/shell/main/diagram-page/#1/diagram/edge-2",
+      "radius": 10.51,
+      "rect": [
+        209.29,
+        314.23,
+        75.38,
+        21.01
+      ],
+      "role": "button",
+      "scale": 1.0
+    },
+    {
+      "backdropBlur": 0.0,
+      "blur": 0.0,
+      "color": "#f3f4f6ff",
+      "fill": "#00000000",
+      "focusVisible": false,
+      "focusable": false,
+      "focused": false,
+      "inert": false,
+      "layerOpacity": 1.0,
+      "loopPhase": null,
+      "opacity": 1.0,
+      "path": "kit-root/shell/main/diagram-page/#1/diagram/edge-2/#0",
+      "radius": 0.0,
+      "rect": [
+        222.3,
+        316.53,
+        49.34,
+        16.41
+      ],
+      "role": "text",
+      "scale": 1.0,
+      "text": "extends",
+      "textStyle": {
+        "family": "Inter",
+        "italic": false,
+        "lineHeight": 16.42,
+        "size": 13.13,
+        "tracking": 0.0,
+        "weight": 400.0
+      }
+    },
+    {
+      "backdropBlur": 0.0,
+      "blur": 0.0,
+      "borderColor": "#7c8494ff",
+      "fill": "#111827ff",
+      "focusVisible": false,
+      "focusable": true,
+      "focused": false,
+      "inert": false,
+      "key": "edge-3",
+      "label": "Poster extends Image",
+      "layerOpacity": 1.0,
+      "loopPhase": null,
+      "opacity": 1.0,
+      "path": "kit-root/shell/main/diagram-page/#1/diagram/edge-3",
+      "radius": 10.51,
+      "rect": [
+        504.77,
+        519.09,
+        75.38,
+        21.01
+      ],
+      "role": "button",
+      "scale": 1.0
+    },
+    {
+      "backdropBlur": 0.0,
+      "blur": 0.0,
+      "color": "#f3f4f6ff",
+      "fill": "#00000000",
+      "focusVisible": false,
+      "focusable": false,
+      "focused": false,
+      "inert": false,
+      "layerOpacity": 1.0,
+      "loopPhase": null,
+      "opacity": 1.0,
+      "path": "kit-root/shell/main/diagram-page/#1/diagram/edge-3/#0",
+      "radius": 0.0,
+      "rect": [
+        517.78,
+        521.4,
+        49.34,
+        16.41
+      ],
+      "role": "text",
+      "scale": 1.0,
+      "text": "extends",
+      "textStyle": {
+        "family": "Inter",
+        "italic": false,
+        "lineHeight": 16.42,
+        "size": 13.13,
+        "tracking": 0.0,
+        "weight": 400.0
+      }
+    },
+    {
+      "backdropBlur": 0.0,
+      "blur": 0.0,
+      "borderColor": "#7c8494ff",
+      "fill": "#111827ff",
+      "focusVisible": false,
+      "focusable": true,
+      "focused": false,
+      "inert": false,
+      "key": "edge-4",
+      "label": "Director extends Person",
+      "layerOpacity": 1.0,
+      "loopPhase": null,
+      "opacity": 1.0,
+      "path": "kit-root/shell/main/diagram-page/#1/diagram/edge-4",
+      "radius": 10.51,
+      "rect": [
+        32.0,
+        519.09,
+        75.38,
+        21.01
+      ],
+      "role": "button",
+      "scale": 1.0
+    },
+    {
+      "backdropBlur": 0.0,
+      "blur": 0.0,
+      "color": "#f3f4f6ff",
+      "fill": "#00000000",
+      "focusVisible": false,
+      "focusable": false,
+      "focused": false,
+      "inert": false,
+      "layerOpacity": 1.0,
+      "loopPhase": null,
+      "opacity": 1.0,
+      "path": "kit-root/shell/main/diagram-page/#1/diagram/edge-4/#0",
+      "radius": 0.0,
+      "rect": [
+        45.02,
+        521.4,
+        49.34,
+        16.41
+      ],
+      "role": "text",
+      "scale": 1.0,
+      "text": "extends",
+      "textStyle": {
+        "family": "Inter",
+        "italic": false,
+        "lineHeight": 16.42,
+        "size": 13.13,
+        "tracking": 0.0,
+        "weight": 400.0
+      }
+    },
+    {
+      "backdropBlur": 0.0,
+      "blur": 0.0,
+      "borderColor": "#7c8494ff",
+      "fill": "#111827ff",
+      "focusVisible": false,
+      "focusable": true,
+      "focused": false,
+      "inert": false,
+      "key": "edge-5",
+      "label": "Actor extends Person",
+      "layerOpacity": 1.0,
+      "loopPhase": null,
+      "opacity": 1.0,
+      "path": "kit-root/shell/main/diagram-page/#1/diagram/edge-5",
+      "radius": 10.51,
+      "rect": [
+        150.19,
+        519.09,
+        75.38,
+        21.01
+      ],
+      "role": "button",
+      "scale": 1.0
+    },
+    {
+      "backdropBlur": 0.0,
+      "blur": 0.0,
+      "color": "#f3f4f6ff",
+      "fill": "#00000000",
+      "focusVisible": false,
+      "focusable": false,
+      "focused": false,
+      "inert": false,
+      "layerOpacity": 1.0,
+      "loopPhase": null,
+      "opacity": 1.0,
+      "path": "kit-root/shell/main/diagram-page/#1/diagram/edge-5/#0",
+      "radius": 0.0,
+      "rect": [
+        163.21,
+        521.4,
+        49.34,
+        16.41
+      ],
+      "role": "text",
+      "scale": 1.0,
+      "text": "extends",
+      "textStyle": {
+        "family": "Inter",
+        "italic": false,
+        "lineHeight": 16.42,
+        "size": 13.13,
+        "tracking": 0.0,
+        "weight": 400.0
+      }
+    },
+    {
+      "backdropBlur": 0.0,
+      "blur": 0.0,
+      "borderColor": "#7c8494ff",
+      "fill": "#111827ff",
+      "focusVisible": false,
+      "focusable": true,
+      "focused": false,
+      "inert": false,
+      "key": "edge-6",
+      "label": "R1 composition: Movie movie 1, Poster primaryPoster 1",
+      "layerOpacity": 1.0,
+      "loopPhase": null,
+      "opacity": 1.0,
+      "path": "kit-root/shell/main/diagram-page/#1/diagram/edge-6",
+      "radius": 10.51,
+      "rect": [
+        358.08,
+        519.09,
+        132.38,
+        21.01
+      ],
+      "role": "button",
+      "scale": 1.0
+    },
+    {
+      "backdropBlur": 0.0,
+      "blur": 0.0,
+      "color": "#f3f4f6ff",
+      "fill": "#00000000",
+      "focusVisible": false,
+      "focusable": false,
+      "focused": false,
+      "inert": false,
+      "layerOpacity": 1.0,
+      "loopPhase": null,
+      "opacity": 1.0,
+      "path": "kit-root/shell/main/diagram-page/#1/diagram/edge-6/#0",
+      "radius": 0.0,
+      "rect": [
+        377.51,
+        521.4,
+        93.51,
+        16.41
+      ],
+      "role": "text",
+      "scale": 1.0,
+      "text": "R1 composition",
+      "textStyle": {
+        "family": "Inter",
+        "italic": false,
+        "lineHeight": 16.42,
+        "size": 13.13,
+        "tracking": 0.0,
+        "weight": 400.0
+      }
+    },
+    {
+      "backdropBlur": 0.0,
+      "blur": 0.0,
+      "borderColor": "#7c8494ff",
+      "fill": "#111827ff",
+      "focusVisible": false,
+      "focusable": true,
+      "focused": false,
+      "inert": false,
+      "key": "edge-7",
+      "label": "R2 aggregation: Date releaseDate 1, Movie released 0..*",
+      "layerOpacity": 1.0,
+      "loopPhase": null,
+      "opacity": 1.0,
+      "path": "kit-root/shell/main/diagram-page/#1/diagram/edge-7",
+      "radius": 10.51,
+      "rect": [
+        326.57,
+        314.23,
+        132.38,
+        21.01
+      ],
+      "role": "button",
+      "scale": 1.0
+    },
+    {
+      "backdropBlur": 0.0,
+      "blur": 0.0,
+      "color": "#f3f4f6ff",
+      "fill": "#00000000",
+      "focusVisible": false,
+      "focusable": false,
+      "focused": false,
+      "inert": false,
+      "layerOpacity": 1.0,
+      "loopPhase": null,
+      "opacity": 1.0,
+      "path": "kit-root/shell/main/diagram-page/#1/diagram/edge-7/#0",
+      "radius": 0.0,
+      "rect": [
+        345.48,
+        316.53,
+        94.55,
+        16.41
+      ],
+      "role": "text",
+      "scale": 1.0,
+      "text": "R2 aggregation",
+      "textStyle": {
+        "family": "Inter",
+        "italic": false,
+        "lineHeight": 16.42,
+        "size": 13.13,
+        "tracking": 0.0,
+        "weight": 400.0
+      }
+    },
+    {
+      "backdropBlur": 0.0,
+      "blur": 0.0,
+      "borderColor": "#7c8494ff",
+      "fill": "#111827ff",
+      "focusVisible": false,
+      "focusable": true,
+      "focused": false,
+      "inert": false,
+      "key": "edge-8",
+      "label": "R3 aggregation: Date premiereDate 0..1, Movie premiered 0..*",
+      "layerOpacity": 1.0,
+      "loopPhase": null,
+      "opacity": 1.0,
+      "path": "kit-root/shell/main/diagram-page/#1/diagram/edge-8",
+      "radius": 10.51,
+      "rect": [
+        328.21,
+        270.9,
+        132.38,
+        21.01
+      ],
+      "role": "button",
+      "scale": 1.0
+    },
+    {
+      "backdropBlur": 0.0,
+      "blur": 0.0,
+      "color": "#f3f4f6ff",
+      "fill": "#00000000",
+      "focusVisible": false,
+      "focusable": false,
+      "focused": false,
+      "inert": false,
+      "layerOpacity": 1.0,
+      "loopPhase": null,
+      "opacity": 1.0,
+      "path": "kit-root/shell/main/diagram-page/#1/diagram/edge-8/#0",
+      "radius": 0.0,
+      "rect": [
+        347.06,
+        273.2,
+        94.66,
+        16.41
+      ],
+      "role": "text",
+      "scale": 1.0,
+      "text": "R3 aggregation",
+      "textStyle": {
+        "family": "Inter",
+        "italic": false,
+        "lineHeight": 16.42,
+        "size": 13.13,
+        "tracking": 0.0,
+        "weight": 400.0
+      }
+    },
+    {
+      "backdropBlur": 0.0,
+      "blur": 0.0,
+      "borderColor": "#a78bfaff",
+      "fill": "#111827ff",
+      "focusVisible": true,
+      "focusable": true,
+      "focused": true,
+      "inert": false,
+      "itemSelected": true,
+      "key": "edge-9",
+      "label": "R4 aggregation: Director director 1, Movie movies 0..*, selected",
+      "layerOpacity": 1.0,
+      "loopPhase": null,
+      "opacity": 1.0,
+      "path": "kit-root/shell/main/diagram-page/#1/diagram/edge-9",
+      "radius": 10.51,
+      "rect": [
+        88.36,
+        547.99,
+        132.38,
+        21.01
+      ],
+      "role": "button",
+      "scale": 1.0
+    },
+    {
+      "backdropBlur": 0.0,
+      "blur": 0.0,
+      "color": "#f3f4f6ff",
+      "fill": "#00000000",
+      "focusVisible": false,
+      "focusable": false,
+      "focused": false,
+      "inert": false,
+      "layerOpacity": 1.0,
+      "loopPhase": null,
+      "opacity": 1.0,
+      "path": "kit-root/shell/main/diagram-page/#1/diagram/edge-9/#0",
+      "radius": 0.0,
+      "rect": [
+        105.98,
+        550.29,
+        97.14,
+        16.41
+      ],
+      "role": "text",
+      "scale": 1.0,
+      "text": "R4 aggregation",
+      "textStyle": {
+        "family": "Inter",
+        "italic": false,
+        "lineHeight": 16.42,
+        "size": 13.13,
+        "tracking": 0.0,
+        "weight": 700.0
+      }
+    },
+    {
+      "backdropBlur": 0.0,
+      "blur": 0.0,
+      "borderColor": "#7c8494ff",
+      "fill": "#111827ff",
+      "focusVisible": false,
+      "focusable": true,
+      "focused": false,
+      "inert": false,
+      "key": "edge-10",
+      "label": "R5 association: Movie appearsIn 0..*, Actor cast 0..*",
+      "layerOpacity": 1.0,
+      "loopPhase": null,
+      "opacity": 1.0,
+      "path": "kit-root/shell/main/diagram-page/#1/diagram/edge-10",
+      "radius": 10.51,
+      "rect": [
+        239.88,
+        547.99,
+        132.38,
+        21.01
+      ],
+      "role": "button",
+      "scale": 1.0
+    },
+    {
+      "backdropBlur": 0.0,
+      "blur": 0.0,
+      "color": "#f3f4f6ff",
+      "fill": "#00000000",
+      "focusVisible": false,
+      "focusable": false,
+      "focused": false,
+      "inert": false,
+      "layerOpacity": 1.0,
+      "loopPhase": null,
+      "opacity": 1.0,
+      "path": "kit-root/shell/main/diagram-page/#1/diagram/edge-10/#0",
+      "radius": 0.0,
+      "rect": [
+        260.96,
+        550.29,
+        90.22,
+        16.41
+      ],
+      "role": "text",
+      "scale": 1.0,
+      "text": "R5 association",
+      "textStyle": {
+        "family": "Inter",
+        "italic": false,
+        "lineHeight": 16.42,
+        "size": 13.13,
+        "tracking": 0.0,
+        "weight": 400.0
+      }
+    },
+    {
+      "backdropBlur": 0.0,
+      "blur": 0.0,
+      "borderColor": "#7c8494ff",
+      "fill": "#1a2131ff",
+      "focusVisible": false,
+      "focusable": false,
+      "focused": false,
+      "inert": false,
+      "layerOpacity": 1.0,
+      "loopPhase": null,
+      "opacity": 1.0,
+      "path": "kit-root/shell/main/diagram-page/#1/diagram/#31",
+      "radius": 4.0,
+      "rect": [
+        28.0,
+        555.0,
+        74.48,
+        16.0
+      ],
+      "role": "group",
+      "scale": 1.0
+    },
+    {
+      "backdropBlur": 0.0,
+      "blur": 0.0,
+      "color": "#9ca3afff",
+      "fill": "#00000000",
+      "focusVisible": false,
+      "focusable": false,
+      "focused": false,
+      "inert": false,
+      "layerOpacity": 1.0,
+      "loopPhase": null,
+      "opacity": 1.0,
+      "path": "kit-root/shell/main/diagram-page/#1/diagram/#31/#0",
+      "radius": 0.0,
+      "rect": [
+        34.0,
+        557.0,
+        62.48,
+        12.0
+      ],
+      "role": "text",
+      "scale": 1.0,
+      "text": "Zoom 131 %",
+      "textStyle": {
+        "family": "Inter",
+        "italic": false,
+        "lineHeight": 12.0,
+        "size": 11.0,
+        "tracking": 0.0,
+        "weight": 400.0
+      }
+    },
+    {
+      "backdropBlur": 0.0,
+      "blur": 0.0,
+      "fill": "#00000000",
+      "focusVisible": false,
+      "focusable": false,
+      "focused": false,
+      "inert": false,
+      "key": "inspector",
+      "label": "Inspector",
+      "layerOpacity": 1.0,
+      "loopPhase": null,
+      "opacity": 1.0,
+      "path": "kit-root/shell/main/diagram-page/#1/inspector",
+      "radius": 8.0,
+      "rect": [
+        636.0,
+        101.0,
+        300.0,
+        480.0
+      ],
+      "role": "group",
+      "scale": 1.0
+    },
+    {
+      "backdropBlur": 0.0,
+      "blur": 0.0,
+      "fill": "#f3f4f6ff",
+      "focusVisible": false,
+      "focusable": false,
+      "focused": false,
+      "inert": false,
+      "key": "rule",
+      "layerOpacity": 1.0,
+      "loopPhase": null,
+      "opacity": 1.0,
+      "path": "kit-root/shell/main/diagram-page/#1/inspector/rule",
+      "radius": 2.0,
+      "rect": [
+        636.0,
+        109.0,
+        2.0,
+        464.0
+      ],
+      "role": "group",
+      "scale": 1.0
+    },
+    {
+      "backdropBlur": 0.0,
+      "blur": 0.0,
+      "fill": "#00000000",
+      "focusVisible": false,
+      "focusable": false,
+      "focused": false,
+      "inert": false,
+      "key": "body",
+      "layerOpacity": 1.0,
+      "loopPhase": null,
+      "opacity": 1.0,
+      "path": "kit-root/shell/main/diagram-page/#1/inspector/body",
+      "radius": 0.0,
+      "rect": [
+        638.0,
+        101.0,
+        298.0,
+        480.0
+      ],
+      "role": "group",
+      "scale": 1.0
+    },
+    {
+      "backdropBlur": 0.0,
+      "blur": 0.0,
+      "fill": "#00000000",
+      "focusVisible": false,
+      "focusable": false,
+      "focused": false,
+      "inert": false,
+      "key": "title",
+      "layerOpacity": 1.0,
+      "loopPhase": null,
+      "opacity": 1.0,
+      "path": "kit-root/shell/main/diagram-page/#1/inspector/body/title",
+      "radius": 0.0,
+      "rect": [
+        646.0,
+        111.0,
+        278.0,
+        21.0
+      ],
+      "role": "group",
+      "scale": 1.0
+    },
+    {
+      "backdropBlur": 0.0,
+      "blur": 0.0,
+      "fill": "#00000000",
+      "focusVisible": false,
+      "focusable": false,
+      "focused": false,
+      "inert": false,
+      "layerOpacity": 1.0,
+      "loopPhase": null,
+      "opacity": 1.0,
+      "path": "kit-root/shell/main/diagram-page/#1/inspector/body/title/#0",
+      "radius": 0.0,
+      "rect": [
+        646.0,
+        113.5,
+        16.0,
+        16.0
+      ],
+      "role": "group",
+      "scale": 1.0
+    },
+    {
+      "backdropBlur": 0.0,
+      "blur": 0.0,
+      "color": "#9ca3afff",
+      "fill": "#00000000",
+      "focusVisible": false,
+      "focusable": false,
+      "focused": false,
+      "inert": false,
+      "layerOpacity": 1.0,
+      "loopPhase": null,
+      "opacity": 1.0,
+      "path": "kit-root/shell/main/diagram-page/#1/inspector/body/title/#0/#0",
+      "radius": 0.0,
+      "rect": [
+        647.0,
+        114.5,
+        14.0,
+        14.0
+      ],
+      "role": "icon",
+      "scale": 1.0
+    },
+    {
+      "backdropBlur": 0.0,
+      "blur": 0.0,
+      "color": "#f3f4f6ff",
+      "fill": "#00000000",
+      "focusVisible": false,
+      "focusable": false,
+      "focused": false,
+      "inert": false,
+      "layerOpacity": 1.0,
+      "loopPhase": null,
+      "opacity": 1.0,
+      "path": "kit-root/shell/main/diagram-page/#1/inspector/body/title/#1",
+      "radius": 0.0,
+      "rect": [
+        670.0,
+        111.0,
+        63.23,
+        21.0
+      ],
+      "role": "text",
+      "scale": 1.0,
+      "text": "Inspector",
+      "textStyle": {
+        "family": "Inter",
+        "italic": false,
+        "lineHeight": 21.0,
+        "size": 14.0,
+        "tracking": 0.0,
+        "weight": 500.0
+      }
+    },
+    {
+      "backdropBlur": 0.0,
+      "blur": 0.0,
+      "color": "#f3f4f6ff",
+      "fill": "#00000000",
+      "focusVisible": false,
+      "focusable": false,
+      "focused": false,
+      "inert": false,
+      "layerOpacity": 1.0,
+      "loopPhase": null,
+      "opacity": 1.0,
+      "path": "kit-root/shell/main/diagram-page/#1/inspector/body/#1",
+      "radius": 0.0,
+      "rect": [
+        646.0,
+        140.0,
+        278.0,
+        42.0
+      ],
+      "role": "text",
+      "scale": 1.0,
+      "text": "R4 aggregation: Director director 1, Movie movies 0..*",
+      "textStyle": {
+        "family": "Inter",
+        "italic": false,
+        "lineHeight": 21.0,
+        "size": 14.0,
+        "tracking": 0.0,
+        "weight": 500.0
+      }
+    },
+    {
+      "backdropBlur": 0.0,
+      "blur": 0.0,
+      "fill": "#00000000",
+      "focusVisible": false,
+      "focusable": false,
+      "focused": false,
+      "inert": false,
+      "layerOpacity": 1.0,
+      "loopPhase": null,
+      "opacity": 1.0,
+      "path": "kit-root/shell/main/diagram-page/#1/inspector/body/#2",
+      "radius": 0.0,
+      "rect": [
+        646.0,
+        190.0,
+        278.0,
+        205.0
+      ],
+      "role": "group",
+      "scale": 1.0
+    },
+    {
+      "backdropBlur": 0.0,
+      "blur": 0.0,
+      "fill": "#00000000",
+      "focusVisible": false,
+      "focusable": false,
+      "focused": false,
+      "inert": false,
+      "layerOpacity": 1.0,
+      "loopPhase": null,
+      "opacity": 1.0,
+      "path": "kit-root/shell/main/diagram-page/#1/inspector/body/#2/#0",
+      "radius": 0.0,
+      "rect": [
+        646.0,
+        190.0,
+        278.0,
+        29.25
+      ],
+      "role": "group",
+      "scale": 1.0
+    },
+    {
+      "backdropBlur": 0.0,
+      "blur": 0.0,
+      "color": "#9ca3afff",
+      "fill": "#00000000",
+      "focusVisible": false,
+      "focusable": false,
+      "focused": false,
+      "inert": false,
+      "layerOpacity": 1.0,
+      "loopPhase": null,
+      "opacity": 1.0,
+      "path": "kit-root/shell/main/diagram-page/#1/inspector/body/#2/#0/#0",
+      "radius": 0.0,
+      "rect": [
+        646.0,
+        190.0,
+        278.0,
+        12.0
+      ],
+      "role": "text",
+      "scale": 1.0,
+      "text": "Relationship",
+      "textStyle": {
+        "family": "Inter",
+        "italic": false,
+        "lineHeight": 12.0,
+        "size": 11.0,
+        "tracking": 0.0,
+        "weight": 400.0
+      }
+    },
+    {
+      "backdropBlur": 0.0,
+      "blur": 0.0,
+      "color": "#f3f4f6ff",
+      "fill": "#00000000",
+      "focusVisible": false,
+      "focusable": false,
+      "focused": false,
+      "inert": false,
+      "layerOpacity": 1.0,
+      "loopPhase": null,
+      "opacity": 1.0,
+      "path": "kit-root/shell/main/diagram-page/#1/inspector/body/#2/#0/#1",
+      "radius": 0.0,
+      "rect": [
+        646.0,
+        203.0,
+        278.0,
+        16.25
+      ],
+      "role": "text",
+      "scale": 1.0,
+      "text": "R4",
+      "textStyle": {
+        "family": "Inter",
+        "italic": false,
+        "lineHeight": 16.25,
+        "size": 13.0,
+        "tracking": 0.0,
+        "weight": 400.0
+      }
+    },
+    {
+      "backdropBlur": 0.0,
+      "blur": 0.0,
+      "fill": "#00000000",
+      "focusVisible": false,
+      "focusable": false,
+      "focused": false,
+      "inert": false,
+      "layerOpacity": 1.0,
+      "loopPhase": null,
+      "opacity": 1.0,
+      "path": "kit-root/shell/main/diagram-page/#1/inspector/body/#2/#1",
+      "radius": 0.0,
+      "rect": [
+        646.0,
+        227.25,
+        278.0,
+        29.25
+      ],
+      "role": "group",
+      "scale": 1.0
+    },
+    {
+      "backdropBlur": 0.0,
+      "blur": 0.0,
+      "color": "#9ca3afff",
+      "fill": "#00000000",
+      "focusVisible": false,
+      "focusable": false,
+      "focused": false,
+      "inert": false,
+      "layerOpacity": 1.0,
+      "loopPhase": null,
+      "opacity": 1.0,
+      "path": "kit-root/shell/main/diagram-page/#1/inspector/body/#2/#1/#0",
+      "radius": 0.0,
+      "rect": [
+        646.0,
+        227.25,
+        278.0,
+        12.0
+      ],
+      "role": "text",
+      "scale": 1.0,
+      "text": "Kind",
+      "textStyle": {
+        "family": "Inter",
+        "italic": false,
+        "lineHeight": 12.0,
+        "size": 11.0,
+        "tracking": 0.0,
+        "weight": 400.0
+      }
+    },
+    {
+      "backdropBlur": 0.0,
+      "blur": 0.0,
+      "color": "#f3f4f6ff",
+      "fill": "#00000000",
+      "focusVisible": false,
+      "focusable": false,
+      "focused": false,
+      "inert": false,
+      "layerOpacity": 1.0,
+      "loopPhase": null,
+      "opacity": 1.0,
+      "path": "kit-root/shell/main/diagram-page/#1/inspector/body/#2/#1/#1",
+      "radius": 0.0,
+      "rect": [
+        646.0,
+        240.25,
+        278.0,
+        16.25
+      ],
+      "role": "text",
+      "scale": 1.0,
+      "text": "aggregation",
+      "textStyle": {
+        "family": "Inter",
+        "italic": false,
+        "lineHeight": 16.25,
+        "size": 13.0,
+        "tracking": 0.0,
+        "weight": 400.0
+      }
+    },
+    {
+      "backdropBlur": 0.0,
+      "blur": 0.0,
+      "fill": "#00000000",
+      "focusVisible": false,
+      "focusable": false,
+      "focused": false,
+      "inert": false,
+      "layerOpacity": 1.0,
+      "loopPhase": null,
+      "opacity": 1.0,
+      "path": "kit-root/shell/main/diagram-page/#1/inspector/body/#2/#2",
+      "radius": 0.0,
+      "rect": [
+        646.0,
+        264.5,
+        278.0,
+        29.25
+      ],
+      "role": "group",
+      "scale": 1.0
+    },
+    {
+      "backdropBlur": 0.0,
+      "blur": 0.0,
+      "color": "#9ca3afff",
+      "fill": "#00000000",
+      "focusVisible": false,
+      "focusable": false,
+      "focused": false,
+      "inert": false,
+      "layerOpacity": 1.0,
+      "loopPhase": null,
+      "opacity": 1.0,
+      "path": "kit-root/shell/main/diagram-page/#1/inspector/body/#2/#2/#0",
+      "radius": 0.0,
+      "rect": [
+        646.0,
+        264.5,
+        278.0,
+        12.0
+      ],
+      "role": "text",
+      "scale": 1.0,
+      "text": "Parent end",
+      "textStyle": {
+        "family": "Inter",
+        "italic": false,
+        "lineHeight": 12.0,
+        "size": 11.0,
+        "tracking": 0.0,
+        "weight": 400.0
+      }
+    },
+    {
+      "backdropBlur": 0.0,
+      "blur": 0.0,
+      "color": "#f3f4f6ff",
+      "fill": "#00000000",
+      "focusVisible": false,
+      "focusable": false,
+      "focused": false,
+      "inert": false,
+      "layerOpacity": 1.0,
+      "loopPhase": null,
+      "opacity": 1.0,
+      "path": "kit-root/shell/main/diagram-page/#1/inspector/body/#2/#2/#1",
+      "radius": 0.0,
+      "rect": [
+        646.0,
+        277.5,
+        278.0,
+        16.25
+      ],
+      "role": "text",
+      "scale": 1.0,
+      "text": "Director as director, 1",
+      "textStyle": {
+        "family": "Inter",
+        "italic": false,
+        "lineHeight": 16.25,
+        "size": 13.0,
+        "tracking": 0.0,
+        "weight": 400.0
+      }
+    },
+    {
+      "backdropBlur": 0.0,
+      "blur": 0.0,
+      "fill": "#00000000",
+      "focusVisible": false,
+      "focusable": false,
+      "focused": false,
+      "inert": false,
+      "layerOpacity": 1.0,
+      "loopPhase": null,
+      "opacity": 1.0,
+      "path": "kit-root/shell/main/diagram-page/#1/inspector/body/#2/#3",
+      "radius": 0.0,
+      "rect": [
+        646.0,
+        301.75,
+        278.0,
+        29.25
+      ],
+      "role": "group",
+      "scale": 1.0
+    },
+    {
+      "backdropBlur": 0.0,
+      "blur": 0.0,
+      "color": "#9ca3afff",
+      "fill": "#00000000",
+      "focusVisible": false,
+      "focusable": false,
+      "focused": false,
+      "inert": false,
+      "layerOpacity": 1.0,
+      "loopPhase": null,
+      "opacity": 1.0,
+      "path": "kit-root/shell/main/diagram-page/#1/inspector/body/#2/#3/#0",
+      "radius": 0.0,
+      "rect": [
+        646.0,
+        301.75,
+        278.0,
+        12.0
+      ],
+      "role": "text",
+      "scale": 1.0,
+      "text": "Child end",
+      "textStyle": {
+        "family": "Inter",
+        "italic": false,
+        "lineHeight": 12.0,
+        "size": 11.0,
+        "tracking": 0.0,
+        "weight": 400.0
+      }
+    },
+    {
+      "backdropBlur": 0.0,
+      "blur": 0.0,
+      "color": "#f3f4f6ff",
+      "fill": "#00000000",
+      "focusVisible": false,
+      "focusable": false,
+      "focused": false,
+      "inert": false,
+      "layerOpacity": 1.0,
+      "loopPhase": null,
+      "opacity": 1.0,
+      "path": "kit-root/shell/main/diagram-page/#1/inspector/body/#2/#3/#1",
+      "radius": 0.0,
+      "rect": [
+        646.0,
+        314.75,
+        278.0,
+        16.25
+      ],
+      "role": "text",
+      "scale": 1.0,
+      "text": "Movie as movies, 0..*",
+      "textStyle": {
+        "family": "Inter",
+        "italic": false,
+        "lineHeight": 16.25,
+        "size": 13.0,
+        "tracking": 0.0,
+        "weight": 400.0
+      }
+    },
+    {
+      "backdropBlur": 0.0,
+      "blur": 0.0,
+      "fill": "#00000000",
+      "focusVisible": false,
+      "focusable": true,
+      "focused": false,
+      "inert": false,
+      "label": "Select Director",
+      "layerOpacity": 1.0,
+      "loopPhase": null,
+      "opacity": 1.0,
+      "path": "kit-root/shell/main/diagram-page/#1/inspector/body/#2/#4",
+      "radius": 8.0,
+      "rect": [
+        646.0,
+        339.0,
+        278.0,
+        24.0
+      ],
+      "role": "button",
+      "scale": 1.0,
+      "shadows": [
+        {
+          "blur": 0.0,
+          "color": "#7c8494ff",
+          "inset": true,
+          "spread": 1.0,
+          "x": 0.0,
+          "y": 0.0
+        }
+      ]
+    },
+    {
+      "backdropBlur": 0.0,
+      "blur": 0.0,
+      "color": "#f3f4f6ff",
+      "fill": "#00000000",
+      "focusVisible": false,
+      "focusable": false,
+      "focused": false,
+      "inert": false,
+      "key": "label",
+      "layerOpacity": 1.0,
+      "loopPhase": null,
+      "opacity": 1.0,
+      "path": "kit-root/shell/main/diagram-page/#1/inspector/body/#2/#4/label",
+      "radius": 0.0,
+      "rect": [
+        738.95,
+        341.0,
+        92.09,
+        20.0
+      ],
+      "role": "text",
+      "scale": 1.0,
+      "text": "Select Director",
+      "textStyle": {
+        "family": "Inter",
+        "italic": false,
+        "lineHeight": 20.0,
+        "size": 13.0,
+        "tracking": 0.0,
+        "weight": 500.0
+      }
+    },
+    {
+      "backdropBlur": 0.0,
+      "blur": 0.0,
+      "fill": "#00000000",
+      "focusVisible": false,
+      "focusable": true,
+      "focused": false,
+      "inert": false,
+      "label": "Select Movie",
+      "layerOpacity": 1.0,
+      "loopPhase": null,
+      "opacity": 1.0,
+      "path": "kit-root/shell/main/diagram-page/#1/inspector/body/#2/#5",
+      "radius": 8.0,
+      "rect": [
+        646.0,
+        371.0,
+        278.0,
+        24.0
+      ],
+      "role": "button",
+      "scale": 1.0,
+      "shadows": [
+        {
+          "blur": 0.0,
+          "color": "#7c8494ff",
+          "inset": true,
+          "spread": 1.0,
+          "x": 0.0,
+          "y": 0.0
+        }
+      ]
+    },
+    {
+      "backdropBlur": 0.0,
+      "blur": 0.0,
+      "color": "#f3f4f6ff",
+      "fill": "#00000000",
+      "focusVisible": false,
+      "focusable": false,
+      "focused": false,
+      "inert": false,
+      "key": "label",
+      "layerOpacity": 1.0,
+      "loopPhase": null,
+      "opacity": 1.0,
+      "path": "kit-root/shell/main/diagram-page/#1/inspector/body/#2/#5/label",
+      "radius": 0.0,
+      "rect": [
+        744.91,
+        373.0,
+        80.2,
+        20.0
+      ],
+      "role": "text",
+      "scale": 1.0,
+      "text": "Select Movie",
+      "textStyle": {
+        "family": "Inter",
+        "italic": false,
+        "lineHeight": 20.0,
+        "size": 13.0,
+        "tracking": 0.0,
+        "weight": 500.0
+      }
+    },
+    {
+      "backdropBlur": 0.0,
+      "blur": 0.0,
+      "color": "#9ca3afff",
+      "fill": "#00000000",
+      "focusVisible": false,
+      "focusable": false,
+      "focused": false,
+      "inert": false,
+      "layerOpacity": 1.0,
+      "loopPhase": null,
+      "opacity": 1.0,
+      "path": "kit-root/shell/main/diagram-page/#2",
+      "radius": 0.0,
+      "rect": [
+        20.0,
+        593.0,
+        960.0,
+        12.0
+      ],
+      "role": "text",
+      "scale": 1.0,
+      "text": "Tab moves between nodes and edges; Return or Space selects. Arrow keys pan, + and − zoom, 0 fits, Escape clears. Drag to pan; the wheel zooms.",
+      "textStyle": {
+        "family": "Inter",
+        "italic": false,
+        "lineHeight": 12.0,
+        "size": 11.0,
+        "tracking": 0.0,
+        "weight": 400.0
+      }
+    },
+    {
+      "backdropBlur": 0.0,
+      "blur": 0.0,
+      "fill": "#1a2131ff",
+      "focusVisible": false,
+      "focusable": false,
+      "focused": false,
+      "inert": false,
+      "key": "status",
+      "layerOpacity": 1.0,
+      "loopPhase": null,
+      "opacity": 1.0,
+      "path": "kit-root/shell/status",
+      "radius": 0.0,
+      "rect": [
+        0.0,
+        736.0,
+        1000.0,
+        24.0
+      ],
+      "role": "group",
+      "scale": 1.0
+    },
+    {
+      "backdropBlur": 0.0,
+      "blur": 0.0,
+      "color": "#9ca3afff",
+      "fill": "#00000000",
+      "focusVisible": false,
+      "focusable": false,
+      "focused": false,
+      "inert": false,
+      "layerOpacity": 1.0,
+      "loopPhase": null,
+      "opacity": 1.0,
+      "path": "kit-root/shell/status/#0",
+      "radius": 0.0,
+      "rect": [
+        14.0,
+        742.0,
+        257.68,
+        12.0
+      ],
+      "role": "text",
+      "scale": 1.0,
+      "text": "Server: in-process Filmology. No request in flight.",
+      "textStyle": {
+        "family": "Inter",
+        "italic": false,
+        "lineHeight": 12.0,
+        "size": 11.0,
+        "tracking": 0.0,
+        "weight": 400.0
+      }
+    }
+  ],
+  "reduced_motion": false,
+  "scale": 2.0,
+  "t": 5.3,
+  "time_scale": 1.0,
+  "title": "Filmology",
+  "viewport": [
+    1000.0,
+    760.0
+  ],
+  "warnings": []
+}

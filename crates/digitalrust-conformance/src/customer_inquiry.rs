@@ -65,6 +65,26 @@ pub fn manifest() -> Manifest {
     }
 }
 
+/// Version 1.0.1 (reference §6): the same code over the same data layout, so [`component`] builds
+/// it too. Only its manifest differs: its version, and the build digest in its binding.
+pub fn manifest_1_0_1() -> Manifest {
+    let mut manifest = manifest();
+    manifest.version = "1.0.1".into();
+    if let Some(binding) = &mut manifest.binding {
+        binding.build_digest = BUILD_1_0_1.into();
+    }
+    manifest
+}
+
+/// The made-up build digest in the binding of 1.0.1.
+pub const BUILD_1_0_1: &str =
+    "sha256:c3f1a9e0d47b2c6e8f5a1d3b9e7c4a2f6d8b0e1c3a5f7d9b2e4c6a8f0d1b3e5f";
+
+/// A build of 1.0.1 that never starts (Step 7, reviewer check 1).
+pub fn failing_start() -> Result<std::sync::Arc<dyn Component>, String> {
+    Err("customer-inquiry 1.0.1 found no store to open".into())
+}
+
 /// The binding of `Aphrodites_3_Schemas/examples/valid/manifest-customer-inquiry.json`.
 pub fn binding() -> Binding {
     let count = |key: &str, element: &str| Measure {

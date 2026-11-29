@@ -23,7 +23,8 @@ const STATES: [(&str, &str); 7] = [
 ];
 
 /// Every reference state in one dark and one light theme; the movie page in the other looks;
-/// dense and narrow layouts; the loading state under energy saving.
+/// dense and narrow layouts; the loading state under energy saving; the aggregation widget; the
+/// model diagram.
 fn set() -> Vec<(String, Vec<&'static str>)> {
     let mut set = Vec::new();
     for (look, args) in [("dafrion-dark", ["--duk-theme", "dafrion", "--appearance", "dark"]), ("enterprise-light", ["--duk-theme", "enterprise", "--appearance", "light"])] {
@@ -42,6 +43,15 @@ fn set() -> Vec<(String, Vec<&'static str>)> {
     set.push(("enterprise-light-narrow-populated-list".into(), vec!["--duk-theme", "enterprise", "--size", "420x760"]));
     set.push(("enterprise-light-narrow-populated-movie".into(), vec!["--duk-theme", "enterprise", "--size", "420x760", "--scene", "movie"]));
     set.push(("dafrion-dark-energy-saving-loading".into(), vec!["--energy-saving", "--scene", "loading"]));
+    // The owner's rule: the aggregation widgets' Select and New…, and the create form New… opens.
+    for scene in ["aggregation", "aggregation-new"] {
+        set.push((format!("dafrion-dark-{scene}"), vec!["--scene", scene]));
+    }
+    // Phase 6: the model diagram, fitted, zoomed, a node selected, an edge selected (light).
+    for scene in ["diagram", "diagram-zoomed", "diagram-node"] {
+        set.push((format!("dafrion-dark-{scene}"), vec!["--scene", scene]));
+    }
+    set.push(("enterprise-light-diagram-edge".into(), vec!["--duk-theme", "enterprise", "--appearance", "light", "--scene", "diagram-edge"]));
     set
 }
 
