@@ -56,11 +56,18 @@ impl Remote {
                 let rt = tokio::runtime::Builder::new_current_thread().enable_all().build().expect("a Tokio runtime");
                 rt.block_on(async move {
                     let codecs = Arc::new(CodecRegistry::default().with(JsonCodec));
-                    let router: axum::Router = digitalrust_axum::components(server.manager.clone(), codecs, 64);
+                    // A fresh token per run proves the caller to the server (Aphrodites 3.5).
+                    let token = {
+                        use std::hash::{BuildHasher, RandomState};
+                        format!("{:016x}{:016x}", RandomState::new().hash_one(0), RandomState::new().hash_one(1))
+                    };
+                    let callers = digitalrust_axum::Callers::default().with(&token, &caller);
+                    let router: axum::Router =
+                        digitalrust_axum::components(server.manager.clone(), codecs, 64).layer(axum::Extension(callers));
                     let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.expect("a local port");
                     let address = listener.local_addr().expect("a bound port").to_string();
                     tokio::spawn(async move { axum::serve(listener, router).await });
-                    let mut http = Http::new(address.clone()).component(COMPONENT).caller(caller);
+                    let mut http = Http::new(address.clone()).component(COMPONENT).token(token);
                     for method in ["read_movie_director", "add_cast", "remove_cast", "set_premiere_date", "clear_premiere_date"] {
                         http = http.entity_field(method, "movie");
                     }

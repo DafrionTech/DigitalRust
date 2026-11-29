@@ -14,7 +14,7 @@ the wrapper runs `target/debug/dionysus-ui-rune --scene movie` (or `--scene refu
 Modes: `cargo run` (in process, every operation allowed), `cargo run -- --http` (the app serves the
 component with `digitalrust-axum` on a free 127.0.0.1 port and calls it with `digitalrust-client-http`),
 `-- --as Reader` or `-- --as Editor` (the server grants reference section 6's permissions; the client
-calls as that person, in the `x-digitalrust-caller` header over HTTP). Screenshots are in process: the
+calls as that person, with a bearer token the server maps to that person over HTTP). Screenshots are in process: the
 headless capture runs on virtual time, which an HTTP answer on a real socket does not follow.
 
 Since Work, the Show screenshots also show the Edit and Delete actions and the Add button (every
