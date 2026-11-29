@@ -151,6 +151,12 @@ pub fn kit(look: &Look) -> Kit {
     k.radius.sm = (g.radius * 0.75).round();
     // Text fields default to a 1 pt ring inside the edge; DUK's focus is a 2 pt ring outside it.
     k.metrics.field = Some(FieldMetrics { radius: g.radius, focus_width: g.focus_width, focus_offset: g.focus_offset, ..FieldMetrics::kit(&k) });
+    // A field's edge is the kit's hairline ring (0.5 pt spread). R3AKT asks for 2 pt field borders
+    // (§5), so its rings spread to the theme's border width; 1 pt themes keep the kit's hairline.
+    if g.border_width > 1.0 {
+        let input: Vec<rune::Shadow> = k.elevation.input().iter().map(|s| if s.blur == 0.0 { rune::Shadow { spread: g.border_width, ..*s } } else { *s }).collect();
+        k.elevation = k.elevation.clone().with_input(input);
+    }
     let spring = |seconds: f32| if seconds > 0.0 { rune::Spring::new(seconds, 0.0) } else { rune::Spring::NONE };
     k.motion.control = spring(m.control);
     k.motion.overlay = spring(m.overlay);

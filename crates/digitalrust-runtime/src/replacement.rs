@@ -1,5 +1,5 @@
-//! Replacing a running component by another version on the twin's order: class L3 change packages
-//! (Aphrodites 7.1–7.5).
+//! Replacing a running component by another version on the twin's order, class L3 change packages,
+//! or an operator's, [`crate::change::ChangeEngine::replace_by_operator`] (Aphrodites 7.1–7.5).
 //!
 //! The host finds the new component the package names and hands it over as a [`Candidate`]: its
 //! manifest, the digests it computed over the found build and that manifest, and how to start it.
@@ -104,11 +104,24 @@ fn attempt(
     if meter.now() > package.valid_until {
         return refuse("the package is no longer valid".into());
     }
-    let Some(replacer) = replacer else {
-        return refuse("this component takes no replacement".into());
-    };
     let Some(replacement) = &package.replacement else {
         return refuse("the package names no new component".into());
+    };
+    swap(replacer, meter, replacement, &package.brings)
+}
+
+/// Finds, checks and starts the new component `replacement` names, at version `brings`, and
+/// activates it; or leaves the old build active. The twin's way and the operator's (7.1) meet here.
+pub(crate) fn swap(
+    replacer: Option<&Replacer>,
+    meter: &Meter,
+    replacement: &Replacement,
+    brings: &str,
+) -> Result<(), Step> {
+    let refuse = |reason: String| Err(Step::Refused(reason));
+    let identity = meter.identity();
+    let Some(replacer) = replacer else {
+        return refuse("this component takes no replacement".into());
     };
     let candidate = (replacer.resolve)(replacement).map_err(Step::Refused)?;
     // 7.4: the one named, with the same identifier, the promised version and a valid binding.
@@ -121,14 +134,14 @@ fn attempt(
             candidate.manifest.id, identity.component
         ));
     }
-    if candidate.manifest.version != package.brings {
+    if candidate.manifest.version != brings {
         return refuse(format!(
-            "the new component is version `{}`, and the package brings `{}`",
-            candidate.manifest.version, package.brings
+            "the new component is version `{}`, and the order brings `{}`",
+            candidate.manifest.version, brings
         ));
     }
     if candidate.digests.manifest != replacement.brings_binding {
-        return refuse("the new component's manifest is not the one the package brings".into());
+        return refuse("the new component's manifest is not the one the order brings".into());
     }
     let Some(binding) = candidate.manifest.binding.clone() else {
         return refuse("the new component has no valid binding".into());
@@ -142,7 +155,7 @@ fn attempt(
     let fail = |reason: String| {
         Step::Failed(format!(
             "version {} did not start, and {} is active: {reason}",
-            package.brings, identity.version
+            brings, identity.version
         ))
     };
     let started = (candidate.start)().map_err(fail)?;

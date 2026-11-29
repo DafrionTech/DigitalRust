@@ -17,7 +17,8 @@ pub fn build_digest() -> std::io::Result<String> {
 
 /// Installs `component` from its manifest as written, stating the manifest's digest and `build`.
 /// A manifest that is not JSON, or whose component part is invalid, is refused (2.2); one with a
-/// missing or invalid binding installs unbound (3.3).
+/// missing or invalid binding installs unbound (3.3). A binding whose `build_digest` (written by
+/// `cargo xtask bind`, 3.2) is not `build` is refused: the running build is not the bound one.
 pub fn install(
     manager: &ComponentManager,
     manifest_json: &[u8],
@@ -27,6 +28,12 @@ pub fn install(
     let written: serde_json::Value = serde_json::from_slice(manifest_json)
         .map_err(|_| NotInstalled::Invalid("the manifest is not JSON".into()))?;
     let read = manifest::read(manifest_json).map_err(NotInstalled::Invalid)?;
+    if let Some(bound) = read.binding.as_ref().filter(|b| b.build_digest != build) {
+        return Err(NotInstalled::Invalid(format!(
+            "the binding names build `{}`, this build is `{build}`",
+            bound.build_digest
+        )));
+    }
     let digests = Digests {
         build: build.to_owned(),
         manifest: manifest_digest(&written),
@@ -78,8 +85,9 @@ mod tests {
             .as_object_mut()
             .unwrap()
             .remove("control");
-        let manifest = serde_json::to_vec_pretty(&written).unwrap();
         let build = build_digest().unwrap();
+        written["binding"]["build_digest"] = build.clone().into();
+        let manifest = serde_json::to_vec_pretty(&written).unwrap();
 
         let identity = install(&manager, &manifest, &build, Arc::new(Inquiry)).unwrap();
         assert_eq!(identity.manifest_digest, manifest_digest(&written));

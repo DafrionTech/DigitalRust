@@ -14,7 +14,7 @@ the wrapper runs `target/debug/dionysus-ui-rune --scene movie` (or `--scene refu
 Modes: `cargo run` (in process, every operation allowed), `cargo run -- --http` (the app serves the
 component with `digitalrust-axum` on a free 127.0.0.1 port and calls it with `digitalrust-client-http`),
 `-- --as Reader` or `-- --as Editor` (the server grants reference section 6's permissions; the client
-calls as that person, in the `x-digitalrust-caller` header over HTTP). Screenshots are in process: the
+calls as that person, with a bearer token the server maps to that person over HTTP). Screenshots are in process: the
 headless capture runs on virtual time, which an HTTP answer on a real socket does not follow.
 
 Since Work, the Show screenshots also show the Edit and Delete actions and the Add button (every
@@ -65,8 +65,8 @@ as allowing every operation (see "Permissions" below).
 | Step 2 Year 927 | **Shown** | DateClient refuses it: `restriction` on `year`, "Checked before sending; nothing was sent", no request queued, the input keeps 927 (`work-refused-early.png`). With `early_checks` off the server refuses it with the same `check` and `field`, next to the year, and the input still holds 927. |
 | Step 3 Add Director One | **Shown** | |
 | Step 4 Add Film One | **Shown** | Create form with values, `primaryPoster.fileName`, and pickers for `releaseDate` and `director` (`work-create-movie.png`). M1 opens with color "black and white" from the server's rule and poster "film-one.png". |
-| Step 5 Film X, then delete | **Shown, with a gap** | Film X opens with a default poster, release date and director; *Change releaseDate* and *Change director* offer to complete them. The poster's file name cannot be completed: no public operation changes a poster (gap below). The delete dialog says "Its primaryPoster … is deleted with it"; afterwards Film X reads as not found and the default date and director stay in their lists. |
-| Step 6 Attach Actor One | **Shown** | *Attach to cast* opens a picker of actors; one `add_cast` request; M1's cast shows Actor One, A1's `appearsIn` shows Film One. |
+| Step 5 Film X, then delete | **Shown** | Film X opens with a default poster, release date and director; *Change releaseDate* and *Change director* offer to complete them. The Edit Form offers `primaryPoster.fileName`, an input of the generated `update_movie` (the server's `crud` now takes the owned child's writable values); one `update_movie` sets it on the same poster (test `work_scenario_as_editor`, step 5; server test `update_changes_the_poster_a_movie_owns`). The input starts empty and names the current file in its description, because the answer carries no child values (`shortcut:` in `app.rs`). The delete dialog says "Its primaryPoster … is deleted with it"; afterwards Film X reads as not found and the default date and director stay in their lists. |
+| Step 6 Attach Actor One | **Shown** | *Attach to cast* opens a picker of actors; one `add_cast` request; M1's cast shows Actor One, A1's `appearsIn` shows Film One. From A1's end, *Detach Film One* is one `remove_cast` and *Attach to appearsIn* a picker of movies and one `add_cast` (test `work_scenario_as_editor`, step 6). |
 | Step 7 Date 1984, Film Two | **Shown** | M2 opens with color "color". |
 | Step 8 Open P1 | **Shown** | `movies`: Film One, Film Two. |
 | Step 9 Delete P1 | **Shown, with a caveat** | Refused: `multiplicity` on `director`, shown as "Invalid input" with the server's message; P1 still has M1 and M2. Caveat: the server's message names a movie by its raw identifier (rule 1.7); the client shows it as sent. |
@@ -103,7 +103,7 @@ Rules of Dionysus step 2:
 | 2.3 One request per change | **Shown** | `sent_once` in the scenario: Save is one `update_movie`, Select one `set_premiere_date`, Delete one `delete_movie`; a picker's list is a read. |
 | 2.4 Early checks, the server decides | **Shown** | Step 2; `alias` and `year` restrictions and whole-number types come from the model through `EntityController::raise`. Turning the early check off is a switch for this check only (`State::early_checks`). |
 | 2.5 The entity as the server has it | **Shown** | After every successful change the view is read again: steps 4, 7, 10, 11, 18. |
-| 2.6 Relationship widgets by kind and multiplicity | **Partly shown** | Aggregation: select and New… from either end (owner's rule, next row), clear only on the optional premiere date. Association: attach and detach cast. Composition: no detach, no remove. Not offered: the far ends' attach (an actor's `appearsIn`) and completing the default poster: no public operation does these from that end (gap). |
+| 2.6 Relationship widgets by kind and multiplicity | **Partly shown** | Aggregation: select and New… from either end (owner's rule, next row), clear only on the optional premiere date. Association: attach and detach from either end, `cast` and an actor's `appearsIn`, both through `add_cast` and `remove_cast` (client-core test `the_actors_appears_in_offers_what_the_movies_cast_offers`; scenario step 6). Composition: no detach, no remove; its writable values change through the parent's update (step 5). |
 | Owner's rule: an aggregation offers a selection of all possible choices and a new element | **Shown** | Movie's `releaseDate`, `premiereDate` and `director` offer *Select* (every candidate from `list_date` / `list_director`, by label; a failed list shows a failure, never an empty one) and *New…* on the Edit Form and the create form (`visual/dafrion-dark-aggregation.png`), and on the object page. *New director…* opens the director's create form (`visual/dafrion-dark-aggregation-new.png`); its one `create_director` selects the new director in the movie's draft and returns to the movie's form, draft intact; the movie's save stays one `update_movie`. From a date's `released`/`premiered` and a director's `movies`: *Select movie* (one `update_movie` on the chosen movie) and *New movie…* (the movie's create form with that date or director set). Tests `a_new_director_from_the_movie_form_is_selected_and_saved_with_the_movie`, `cancelling_a_new_director_keeps_the_movie_draft`, `a_refused_new_director_keeps_both_drafts`, `a_new_movie_from_a_directors_page_has_that_director`, `selecting_a_movie_from_a_directors_page_is_one_update`, `a_failed_candidate_list_is_shown_as_a_failure`. |
 | 2.7 A refused change keeps the form and names the check | **Shown** | Steps 2 and 20, reviewer check 5. |
 | 2.8 A cascading delete says so | **Shown** | Steps 5 and 13. The warning comes from the view descriptor: every composition role where the entity is the parent. |
@@ -189,7 +189,7 @@ What was built:
   | accent | `c.bg_contrast` (the primary button), `c.bg_accent` |
   | on accent | `c.text_contrast`, `c.icon_contrast` |
   | muted | `c.text_weak`, `c.text_muted`, `c.text_faint` (a text input's placeholder; the kit floors these at 4.5:1 on the surface only, not on its tinted layers; Dafrion light, Enterprise and R3AKT failed there) |
-  | border | `c.border_base` (a text input's edge is its elevation ring in this colour), `c.border_weak`, `c.border_strong`, `c.border_muted`, `c.std_border` |
+  | border | `c.border_base` (a text input's edge is its elevation ring in this colour; R3AKT's ring is 2 pt), `c.border_weak`, `c.border_strong`, `c.border_muted`, `c.std_border` |
   | success, warning, failure, pending | `c.success.fg`, `c.warning.fg`, `c.danger.fg`, `c.info.fg` |
   | stale | no kit slot: `Skin::stale`, used by StaleDataIndicator |
   | focus, focus width and offset | `c.border_focus`; `metrics.field` focus 2 pt, 2 pt outside (the kit's field default is 1 pt inside) |
@@ -243,7 +243,7 @@ The lowest of each:
 | DUK-13 Stable screenshot regression | **Shown** | `tests/visual.rs` (part of `cargo test`) captures all 21 with the client binary and compares them with the committed PNGs: identical bytes pass; otherwise at most 0.02 % of RGBA bytes may differ (ten times the 0.002 % Phase 0 measured between lavapipe and this GPU). On this machine all 21 are byte-identical run to run. It caught a real instability on its first run: the stale panel showed the wall-clock time (fixed with `DIONYSUS_CLOCK`). Not run on lavapipe or another GPU here, so the tolerance is from Phase 0's measurement, not a new one. |
 | §5 Tokens and four themes, surface and accent | **Shown** | `dionysus-theme`: Dafrion #111827 / #A78BFA, R3AKT #F5F7F2 / #24591A, Enterprise Light #F0F3F8 / #355CC9, Aurora #0A1523 / #4ED9E3, each accent on the primary action (test `primary_actions_carry_the_accent`). Yara (§5's fifth row) is not built. |
 | §5 Text contrast ≥ 4.5:1, control borders ≥ 3:1 | **Shown** (tables above) | Tests `every_theme_meets_its_contrast_floors` (tokens) and `every_look_meets_its_contrast_floors_as_painted` (the kit after mapping). Placeholder text ("empty" on a value the server left empty) is the kit's `text_faint` (3:1 by default), mapped to muted and held to the text floor. |
-| §5 R3AKT: text ≥ 7:1, borders ≥ 4.5:1, tint #92CB79 only behind text | **Shown, one gap** | Same tests, with R3AKT's floors; test `r3akt_is_light_with_2pt_borders_and_its_tint_only_behind_text`. Gap: §5 asks 2 pt field borders; the token says 2 but rune-kit draws a text input's edge as a 1 pt ring and has no width slot, so R3AKT fields still have a 1 pt edge (`r3akt-light-populated-movie.png`). **Fails** until the kit exposes it or the renderer draws its own edge. |
+| §5 R3AKT: text ≥ 7:1, borders ≥ 4.5:1, tint #92CB79 only behind text | **Shown, one gap** | Same tests, with R3AKT's floors; test `r3akt_is_light_with_2pt_borders_and_its_tint_only_behind_text`. R3AKT's text fields have a 2 pt edge: the kit draws a field's edge as its input elevation ring, and `render::kit` sets that ring's spread to the theme's border width (`Elevation::with_input`) when it is above 1 pt; the 1 pt themes keep the kit's hairline. Test `r3akt_fields_have_a_2pt_edge`; `visual/r3akt-light-populated-movie.png`. Buttons keep the kit's ring: §5 asks it of fields. |
 | §5 Focus independent of colour | **Shown** | Every rune-kit focus indicator is a 2 pt ring offset outside the control (buttons, switches, checkboxes; text fields now mapped to 2 pt outside), a change of shape; the focused element is also flagged `focused` to assistive technology (`tree-keyboard-end.json`). Ring contrast ≥ 3:1 on every surface (tables). Test `focus_is_shape_not_only_colour` checks the tokens; `keyboard-end.png` shows the ring on Back. Not measured in pixels. |
 | §5 Status not by colour alone | **Shown** (since Show) | Each ending has its own words (test `each_ending_looks_distinct`); stale says "Earlier data, received at …". |
 | §5 Reduced motion and energy saving | **Shown** | Test `reduced_motion_and_energy_saving_remove_continuous_animation`: under either, no spinner (pending is said in words and marked busy); `Cx::reduced_motion` makes Rune's travel jump; the kit's control and overlay springs shorten to 0.1 s (reduced) or none (energy saving), test `reduced_motion_and_energy_saving_shorten_or_remove_animation`. `dafrion-dark-energy-saving-loading.png` against `dafrion-dark-loading.png`. Energy saving removes animation only; it does not change polling (5 s over HTTP) or frame pacing. |
@@ -253,8 +253,7 @@ The lowest of each:
 | §5 Typeface, weight, size, line height; elevation; gradients, glow; icon sizes | **Not checked** | Not mapped: the kit's own type ramp, shadows and icons in every theme. Aurora has no glow. |
 | §5 Motion recordings reviewed | **Not checked: needs a design review** | No recording made. |
 
-Not checked in Phase 5: design review of the gallery and the screenshots (a person); Yara; the
-R3AKT 2 pt field border (fails, above); fonts per theme; capture on lavapipe or a second GPU; the
+Not checked in Phase 5: design review of the gallery and the screenshots (a person); Yara; fonts per theme; capture on lavapipe or a second GPU; the
 system reduced-motion preference read live on a desktop (only the flag and the `Cx` override are
 exercised); high-contrast system themes (`Kit::forced`); performance under energy saving (DUK-12).
 
@@ -373,6 +372,26 @@ invents no shape. It uses only what the server already says:
 - Two clients in two processes, or over HTTP with events: no client event wire exists. Over HTTP only the poll is shown.
 - A real network cut over HTTP: the cut is simulated at the in-process transport; screenshots of Stay current are in process.
 - Keyboard and screen-reader pass over the earlier-data and waiting panels (they are polite live regions; not checked with Orca).
+
+## DUK-01 dependency audit of this client
+
+`../dionysus-rune-spike/audit.sh ../dionysus-ui-rune` writes `evidence/audit/` for this client
+(the Phase 0 audit covered the spike only). Unique crates: Linux x86_64 343, Linux aarch64 343,
+Windows msvc 256, Android aarch64 270 (`summary.md`; axum, tokio and hyper included, all MIT).
+
+- **Native code compiled.** `cc` is a build dependency of `blake3`, `psm`, `stacker` and
+  `wayland-backend`, and of `android-activity` on Android. What each compiles on Linux x86_64,
+  checked in `target/debug/build`: `blake3` nothing, since this client turns on its `pure`
+  feature (`Cargo.toml`); before that it assembled SSE2, SSE4.1, AVX2 and AVX-512 objects.
+  `psm` (through `stacker`, through `rune-taffy`) assembles `x86_64.o` into `libpsm_s.a`: its
+  stack-switching code is assembly on every target and has no Rust form, so it stays, as a listed
+  exception. `stacker` compiles C on Windows only; `wayland-backend` only with its `log`
+  feature, which is off. None of these is a rendering engine, a WebView or a script runtime.
+- **Linked.** The binary links libc, libm and the loader only (`ldd`); it opens the system's
+  Vulkan, fontconfig, xkbcommon, Wayland and X11 libraries at run time (OS APIs, §1 exceptions).
+- **Licenses.** Permissive except MPL-2.0 `spellbook` (Rune's `hunspell` feature; file-level
+  copyleft, compatible with EPL-2.0) and this repository's EPL-2.0 crates.
+- **Name scan.** Only `tiny-skia`, Rune's pure-Rust port, matches.
 
 ## Known limits in this client (marked `shortcut:` in the code)
 

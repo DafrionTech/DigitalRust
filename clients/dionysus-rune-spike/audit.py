@@ -22,6 +22,8 @@ for f in sorted(out.glob("crates-*.txt")):
             if p:
                 rows.append(p)
     builds = sorted(f"{p['name']} {p['version']}" for p in rows if any("custom-build" in t["kind"] for t in p["targets"]))
+    # A build script with `cc` as a build dependency may compile C, C++ or assembly (DUK-01).
+    native = sorted(f"{p['name']} {p['version']}" for p in rows if any(d["name"] == "cc" and d.get("kind") == "build" for d in p["dependencies"]))
     links = sorted(f"{p['name']} (links={p['links']})" for p in rows if p.get("links"))
     sys_crates = sorted(p["name"] for p in rows if p["name"].endswith("-sys"))
     banned = sorted(p["name"] for p in rows if BANNED.search(p["name"]))
@@ -30,6 +32,7 @@ for f in sorted(out.glob("crates-*.txt")):
     report += [f"## {target}: {len(rows)} crates", ""]
     report += [f"- Banned-engine name matches: {', '.join(banned) or 'none'}"]
     report += [f"- From git (Rune repo, incl. vendored forks): {', '.join(git)}"]
+    report += [f"- Build scripts that may compile C/C++/asm (`cc` build dependency): {', '.join(native) or 'none'}"]
     report += [f"- `links` (native library declared): {', '.join(links) or 'none'}"]
     report += [f"- `-sys` crates: {', '.join(sys_crates) or 'none'}"]
     report += [f"- Build scripts ({len(builds)}): {', '.join(builds)}"]

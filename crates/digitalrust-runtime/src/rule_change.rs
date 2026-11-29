@@ -49,6 +49,23 @@ impl LiveSettings {
     }
 }
 
+/// Puts `content` of rule `key` in `rules` again at a start. It was checked when its package was
+/// applied; it is read again with the reader of `live`.
+pub(crate) fn restore(
+    live: &LiveSettings,
+    rules: &mut [ProductionRule],
+    key: &str,
+    content: &str,
+) -> Result<(), String> {
+    let (Some(rule), Some((_, read))) =
+        (rules.iter_mut().find(|r| r.key == key), live.rule_content)
+    else {
+        return Err(format!("the component has no changeable rule `{key}`"));
+    };
+    *rule = rule.with(read(content)?);
+    Ok(())
+}
+
 /// Checks the rule content of the L2 `package` and, when it is allowed, puts it in effect with the
 /// package's revision, both at once. Answers the settings unchanged, for the engine to keep.
 pub(crate) fn apply(

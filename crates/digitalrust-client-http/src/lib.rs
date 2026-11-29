@@ -24,7 +24,7 @@ use tokio::net::TcpStream;
 pub struct Http {
     authority: String,
     base: String,
-    caller: Option<String>,
+    token: Option<String>,
     entity_fields: BTreeMap<&'static str, &'static str>,
     timeout: Duration,
 }
@@ -36,7 +36,7 @@ impl Http {
         Self {
             authority: authority.into(),
             base: String::new(),
-            caller: None,
+            token: None,
             entity_fields: BTreeMap::new(),
             timeout: Duration::from_secs(10),
         }
@@ -56,10 +56,10 @@ impl Http {
         self
     }
 
-    /// Names the caller of every call in the `x-digitalrust-caller` header.
-    // shortcut: the server trusts the header as sent; send a token instead once the server verifies one.
-    pub fn caller(mut self, caller: impl Into<String>) -> Self {
-        self.caller = Some(caller.into());
+    /// Calls as the caller `token` proves, sent as `Authorization: Bearer <token>`; the server
+    /// maps it to the caller's name (Aphrodites 3.5).
+    pub fn token(mut self, token: impl Into<String>) -> Self {
+        self.token = Some(token.into());
         self
     }
 
@@ -109,8 +109,8 @@ impl Transport for Http {
         let mut request = Request::post(format!("{}/operations/{method}", self.base))
             .header(header::HOST, &self.authority)
             .header(header::CONTENT_TYPE, "application/json");
-        if let Some(caller) = &self.caller {
-            request = request.header("x-digitalrust-caller", caller);
+        if let Some(token) = &self.token {
+            request = request.header(header::AUTHORIZATION, format!("Bearer {token}"));
         }
         let request = request.body(Full::new(Bytes::from(Json::Object(input).to_string())));
         let (authority, timeout) = (self.authority.clone(), self.timeout);

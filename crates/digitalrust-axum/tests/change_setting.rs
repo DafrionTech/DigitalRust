@@ -199,12 +199,16 @@ async fn customer_inquiry_t2_changes_the_retry_after_over_http() {
     );
     let (_, control) =
         manifest::read_with_control(&example("manifest-customer-inquiry.json")).unwrap();
-    let engine = Arc::new(ChangeEngine::new(
-        meter.clone(),
-        live.clone(),
-        control.unwrap(),
-        example_verifier(EXAMPLE_KEY),
-    ));
+    let engine = Arc::new(
+        ChangeEngine::new(
+            meter.clone(),
+            live.clone(),
+            control.unwrap(),
+            example_verifier(EXAMPLE_KEY),
+            Arc::new(digitalrust_runtime::change::MemoryChangeStore::default()),
+        )
+        .unwrap(),
+    );
     let reports = Arc::new(Mutex::new(Vec::<Event>::new()));
     let sink = reports.clone();
     let handler = digitalrust_axum::change_handler(

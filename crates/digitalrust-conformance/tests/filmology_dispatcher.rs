@@ -225,3 +225,29 @@ fn create_takes_related_entities_and_update_cannot_set_a_value_reference() {
     ));
     assert!(matches!(ending, Ending::Refused(Refused::InvalidInput(_))));
 }
+
+/// Scenario step 5: the default poster a movie owns is completed through `update_movie`, in place.
+#[test]
+fn update_changes_the_poster_a_movie_owns() {
+    let d = filmology_app::dispatcher(MemoryStore::new(&MODEL));
+    let m = created(now(d.dispatch("create_movie", Input::new())));
+    let poster = || {
+        now(d.store().transaction(|g| {
+            let movie = digitalrust_core::operation::id(&input(&[("m", m.clone())]), "m").unwrap();
+            let poster = g.related(&movie, "primaryPoster").unwrap().remove(0);
+            let file = g.read(&poster).and_then(|p| p.get("fileName")).cloned();
+            Ok((poster, file))
+        }))
+        .unwrap()
+    };
+    let (before, _) = poster();
+    let ending = now(d.dispatch(
+        "update_movie",
+        input(&[
+            ("id", m.clone()),
+            ("primaryPoster.fileName", Value::text("film-one.png")),
+        ]),
+    ));
+    assert_eq!(ending, Ending::Result(Output::Nothing));
+    assert_eq!(poster(), (before, Some(Value::text("film-one.png"))));
+}

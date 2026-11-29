@@ -298,41 +298,147 @@ fn a_policy_stores_only_who_owns_its_holder_and_which_one_it_is() {
     );
 }
 
-/// Rule 7.1 at the framework: an operator replaces Customer Inquiry 1.0.0 by 1.0.1 over the same
-/// store while Policy Inquiry keeps serving; only an installed component can be replaced.
+/// Rules 7.1 and 7.2 at the framework: an operator replaces Customer Inquiry 1.0.0 by 1.0.1 through
+/// its change engine, the twin's way without a package, while Policy Inquiry keeps serving. A build
+/// with no way back is refused first, with nothing changed. The new build runs over the same store
+/// and live settings, so the data, the setting and the revision carry over.
 #[test]
 fn an_operator_replaces_a_component_while_the_others_serve() {
-    use digitalrust_runtime::components::Digests;
-    let (manager, customers) = both();
-    let digests = Digests {
-        build: "sha256:1".into(),
-        manifest: "sha256:2".into(),
-    };
+    use digitalrust_core::manifest::Replacement;
+    use digitalrust_runtime::change::{ChangeEngine, MemoryChangeStore, Step};
+    use digitalrust_runtime::components::{Component, Digests};
+    use digitalrust_runtime::configuration::{LiveSettings, SettingsRegistry};
+    use digitalrust_runtime::replacement::{Candidate, Replacer};
+    use digitalrust_runtime::reporting::{self, Lifecycle, Meter};
+
     let store = Arc::new(MemoryStore::new(&customer_inquiry::MODEL));
     now(customer_inquiry::seed(&store)).unwrap();
-    let new = Arc::new(customer_inquiry::dispatcher(store));
-    let identity = manager
-        .replace(customer_inquiry::manifest_1_0_1(), digests.clone(), new)
+    let live = Arc::new(LiveSettings::new(
+        SettingsRegistry::load(&customer_inquiry::SETTINGS, [("retry_after_seconds", "30")])
+            .unwrap(),
+        "revision-4",
+    ));
+    let manager = Arc::new(ComponentManager::default());
+    manager.on_warning(|_| {});
+    let old = Arc::new(customer_inquiry::dispatcher(store.clone()));
+    manager
+        .install(customer_inquiry::manifest(), old.clone())
         .unwrap();
-    assert_eq!(identity.version, "1.0.1");
-    assert_eq!(identity.build_digest, "sha256:1");
-    assert_eq!(
-        manager.identity(customer_inquiry::COMPONENT),
-        Some(identity)
+    manager
+        .install(policy_inquiry::manifest(), policies(&manager))
+        .unwrap();
+    let source =
+        SettingsRegistry::load(&reporting::SETTINGS, [("source", "urn:example:lab")]).unwrap();
+    let meter = Arc::new(
+        Meter::new(
+            &manager,
+            customer_inquiry::COMPONENT,
+            &source,
+            3_600_000,
+            Arc::new(|| 0),
+            Arc::new(|_| {}),
+        )
+        .unwrap_or_else(|_| panic!("customer-inquiry is bound")),
     );
+    let resolve = {
+        let (store, live) = (store.clone(), live.clone());
+        move |r: &Replacement| {
+            let (store, live) = (store.clone(), live.clone());
+            Ok(Candidate {
+                manifest: customer_inquiry::manifest_1_0_1(),
+                digests: Digests {
+                    build: r.digest.clone(),
+                    manifest: "sha256:2".into(),
+                },
+                keeps_layout: r.reference != "new-layout",
+                start: Arc::new(move || -> Result<Arc<dyn Component>, String> {
+                    let live = live.clone();
+                    Ok(Arc::new(
+                        customer_inquiry::component(store.clone()).with_retry_after(move || {
+                            live.current().integer("retry_after_seconds")
+                        }),
+                    ))
+                }),
+            })
+        }
+    };
+    let (_, control) = digitalrust_codecs::manifest::read_with_control(
+        &std::fs::read(concat!(
+            env!("CARGO_MANIFEST_DIR"),
+            "/aphrodites/Aphrodites_3_Schemas/examples/valid/manifest-customer-inquiry.json"
+        ))
+        .unwrap(),
+    )
+    .unwrap();
+    let engine = ChangeEngine::new(
+        meter.clone(),
+        live.clone(),
+        control.unwrap(),
+        |_, _| false,
+        Arc::new(MemoryChangeStore::default()),
+    )
+    .unwrap()
+    .replacing(Replacer::new(manager.clone(), resolve));
+    let build = |reference: &str, digest: &str| Replacement {
+        reference: reference.into(),
+        digest: digest.into(),
+        brings_binding: "sha256:2".into(),
+    };
+    let customer = |manager: &ComponentManager| {
+        now(manager.call(
+            customer_inquiry::COMPONENT,
+            "inquire_customer",
+            input("customerNumber", "0000000042"),
+        ))
+    };
+    let found = customer(&manager);
+    assert!(matches!(found, Ending::Result(Output::Entity(Some(_)))));
+
+    // No way back: refused before anything changes.
+    let step = engine.replace_by_operator(&build("new-layout", "sha256:3"), "1.0.1");
+    assert!(
+        matches!(&step, Step::Refused(r) if r.contains("no way back")),
+        "{step:?}"
+    );
+    assert_eq!(
+        manager
+            .identity(customer_inquiry::COMPONENT)
+            .unwrap()
+            .version,
+        "1.0.0"
+    );
+
+    // A build of another version than the one ordered: refused too.
+    let step = engine.replace_by_operator(&build("good", "sha256:1"), "1.0.2");
+    assert!(matches!(step, Step::Refused(_)), "{step:?}");
+
+    assert_eq!(
+        engine.replace_by_operator(&build("good", "sha256:1"), "1.0.1"),
+        Step::Applied
+    );
+    let identity = manager.identity(customer_inquiry::COMPONENT).unwrap();
+    assert_eq!(
+        (identity.version.as_str(), identity.build_digest.as_str()),
+        ("1.0.1", "sha256:1")
+    );
+    // Data, setting and revision carried over; the reports name the new build.
+    assert_eq!(customer(&manager), found);
+    let contention = Ending::Unavailable("contention".into());
+    assert_eq!(
+        manager.retry_after(customer_inquiry::COMPONENT, &contention),
+        Some(30)
+    );
+    assert_eq!(live.revision(), "revision-4");
+    let lifecycle = meter.lifecycle(Lifecycle::Running, None).data;
+    assert_eq!(lifecycle["build"], Value::text("sha256:1"));
+    assert_eq!(lifecycle["revision"], Value::text("revision-4"));
     assert!(matches!(
         inquire_policy(&manager, "0000000301"),
         Ending::Result(Output::Entity(Some(_)))
     ));
     // The old build still answers whoever holds it, as a request in flight does.
     assert!(matches!(
-        now(customers.dispatch("inquire_customer", input("customerNumber", "0000000042"))),
+        now(old.dispatch("inquire_customer", input("customerNumber", "0000000042"))),
         Ending::Result(Output::Entity(Some(_)))
     ));
-    let absent =
-        ComponentManager::default().replace(customer_inquiry::manifest_1_0_1(), digests, customers);
-    assert_eq!(
-        absent,
-        Err(NotInstalled::Absent(customer_inquiry::COMPONENT.into()))
-    );
 }

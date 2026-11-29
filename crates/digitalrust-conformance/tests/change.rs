@@ -4,8 +4,9 @@
 use digitalrust_codecs::package::{self, EXAMPLE_KEY};
 use digitalrust_codecs::{evidence, manifest};
 use digitalrust_conformance::customer_inquiry;
+use digitalrust_core::concept::Value;
 use digitalrust_core::manifest::Control;
-use digitalrust_runtime::change::{ChangeEngine, Outcome, Step};
+use digitalrust_runtime::change::{ChangeEngine, ChangeStore, MemoryChangeStore, Outcome, Step};
 use digitalrust_runtime::components::{self, ComponentManager, Digests};
 use digitalrust_runtime::configuration::{LiveSettings, Setting, SettingType, SettingsRegistry};
 use digitalrust_runtime::persistence::MemoryStore;
@@ -48,10 +49,11 @@ struct Lab {
 
 impl Lab {
     fn new() -> Self {
-        Self::with(control())
+        Self::with(control(), Arc::new(MemoryChangeStore::default()))
     }
 
-    fn with(control: Control) -> Self {
+    /// A fresh start of the component, configured at revision 1, over what `kept` holds.
+    fn with(control: Control, kept: Arc<dyn ChangeStore>) -> Self {
         let deployment =
             SettingsRegistry::load(&components::SETTINGS, [("deployment", "lab-1")]).unwrap();
         let manager = ComponentManager::new(&deployment);
@@ -94,7 +96,9 @@ impl Lab {
             live.clone(),
             control,
             package::example_verifier(EXAMPLE_KEY),
-        );
+            kept,
+        )
+        .unwrap();
         Self {
             engine,
             live,
@@ -343,7 +347,7 @@ fn other_targets_and_classes_are_refused() {
 fn a_setting_that_needs_a_restart_is_pending() {
     let mut control = control();
     control.settings.push("pool_size".into());
-    let lab = Lab::with(control);
+    let lab = Lab::with(control, Arc::new(MemoryChangeStore::default()));
     let outcome = lab.send(&signed(|p| {
         p["content"]["settings"] = json!({"retry_after_seconds": 30, "pool_size": 8})
     }));
@@ -355,4 +359,88 @@ fn a_setting_that_needs_a_restart_is_pending() {
     assert_eq!(pending.settings.len(), 2);
     let next = lab.send(&l1("change-0002", "revision-1", "revision-2", 60));
     assert_eq!(refused(&next), "change `change-0001` waits for a restart");
+}
+
+// Rule 5.4: a setting that needs a restart takes effect at the next start, and is reported then.
+#[test]
+fn a_pending_change_takes_effect_at_the_next_start() {
+    let mut control = control();
+    control.settings.push("pool_size".into());
+    let restart_package = || {
+        signed(|p| p["content"]["settings"] = json!({"retry_after_seconds": 30, "pool_size": 8}))
+    };
+    let kept = Arc::new(MemoryChangeStore::default());
+    let first = Lab::with(control.clone(), kept.clone());
+    assert_eq!(first.send(&restart_package()).step, Step::Pending);
+    assert_eq!(first.engine.started(), None);
+    drop(first);
+
+    let again = Lab::with(control.clone(), kept.clone());
+    let started = again.engine.started().expect("applied at this start");
+    assert_eq!(
+        (&started.step, started.revision.as_str()),
+        (&Step::Applied, "revision-2")
+    );
+    assert_eq!(started.report.data["step"], Value::text("applied"));
+    assert_eq!(again.live.revision(), "revision-2");
+    assert_eq!(again.retry_after(), 30);
+    assert_eq!(again.live.current().integer("pool_size"), 8);
+    assert_eq!(again.engine.pending(), None);
+    assert_eq!(again.lifecycle_revision(), json!("revision-2"));
+    // Resent, it answers that it was applied, and nothing moves.
+    assert_eq!(again.send(&restart_package()), started);
+    drop(again);
+
+    // The next start finds it applied, not pending: it took effect once.
+    let third = Lab::with(control, kept);
+    assert_eq!(third.engine.started(), None);
+    assert_eq!(
+        (third.live.revision(), third.retry_after()),
+        ("revision-2".into(), 30)
+    );
+}
+
+// Rule 5.4, at most once across a restart (reviewer check 5).
+#[test]
+fn a_package_resent_after_a_restart_answers_its_first_outcome() {
+    let kept = Arc::new(MemoryChangeStore::default());
+    let first = Lab::with(control(), kept.clone());
+    let applied = first.send(&example("valid/package-l1-setting.json"));
+    assert_eq!(applied.step, Step::Applied);
+    first.send(&l1("change-0002", "revision-2", "revision-3", 7));
+    drop(first);
+
+    // Configured at revision 1 again, it starts at the kept revision and settings.
+    let again = Lab::with(control(), kept);
+    assert_eq!(
+        (again.live.revision(), again.retry_after()),
+        ("revision-3".into(), 7)
+    );
+    let resent = again.send(&example("valid/package-l1-setting.json"));
+    assert_eq!(resent, applied, "the first outcome, report included");
+    assert_eq!(
+        (again.live.revision(), again.retry_after()),
+        ("revision-3".into(), 7)
+    );
+}
+
+// Rule 5.4, whole or not at all: a change that cannot be kept does not take effect.
+#[test]
+fn a_change_that_cannot_be_kept_fails_with_nothing_changed() {
+    struct Full;
+    impl ChangeStore for Full {
+        fn load(&self) -> Result<digitalrust_runtime::change::Kept, String> {
+            Ok(Default::default())
+        }
+        fn save(&self, _: &digitalrust_runtime::change::Kept) -> Result<(), String> {
+            Err("the disk is full".into())
+        }
+    }
+    let lab = Lab::with(control(), Arc::new(Full));
+    let outcome = lab.send(&example("valid/package-l1-setting.json"));
+    assert_eq!(
+        outcome.step,
+        Step::Failed("the change could not be kept: the disk is full".into())
+    );
+    lab.unchanged(&outcome, "revision-1", 5);
 }
