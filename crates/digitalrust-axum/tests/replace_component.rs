@@ -188,7 +188,9 @@ impl Lab {
             live.clone(),
             control.unwrap(),
             example_verifier(EXAMPLE_KEY),
+            Arc::new(digitalrust_runtime::change::MemoryChangeStore::default()),
         )
+        .unwrap()
         .replacing(installation.replacer(manager.clone()));
         Self {
             manager,
@@ -248,6 +250,20 @@ fn inquire() -> Request<Body> {
             json!({"customerNumber": "0000000042"}).to_string(),
         ))
         .unwrap()
+}
+
+/// Customer `0000000042` is found, with its stored data.
+async fn found(r: &Router) {
+    let response = r.clone().oneshot(inquire()).await.unwrap();
+    assert_eq!(response.status(), StatusCode::OK);
+    let body = to_bytes(response.into_body(), usize::MAX).await.unwrap();
+    let body: Value = serde_json::from_slice(&body).unwrap();
+    assert_eq!(
+        (&body["outcome"], &body["value"]["id"]),
+        (&json!("ok"), &json!("0000000042")),
+        "{body}"
+    );
+    assert_eq!(body["value"]["values"]["lastName"], "Lovelace", "{body}");
 }
 
 #[test]
@@ -328,9 +344,8 @@ async fn customer_inquiry_t3_replaces_1_0_0_by_1_0_1_over_http() {
     );
     assert_eq!(lab.identity().version, "1.0.1");
 
-    // 3. The stored customer is still there.
-    let found = r.clone().oneshot(inquire()).await.unwrap();
-    assert_eq!(found.status(), StatusCode::OK);
+    // 3. The stored customer is still there: `found`, not `not_found`, which answers 200 too.
+    found(&r).await;
 
     // 4. Contention: still 30.
     lab.store.fail_with(Some(StorageFailure::Busy));
@@ -372,8 +387,7 @@ async fn customer_inquiry_t3_replaces_1_0_0_by_1_0_1_over_http() {
     assert_eq!(lab.lifecycle()[0], V::text(&new.1));
     assert_ne!(lab.lifecycle()[0], V::text(&old_build));
     assert_eq!(lab.identity().version, "1.0.1");
-    let found = r.clone().oneshot(inquire()).await.unwrap();
-    assert_eq!(found.status(), StatusCode::OK);
+    found(&r).await;
     assert_eq!(lab.retry_after(), 30);
 
     let reports = reports.lock().unwrap();

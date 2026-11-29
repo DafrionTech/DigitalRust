@@ -197,10 +197,10 @@ impl ComponentManager {
     /// build `digests` names, started by the caller, in one step (7.1). The other components keep
     /// serving, and requests already running in the old build finish there. Refused with nothing
     /// changed when the component part is invalid or nothing of that identifier is installed.
-    /// A bound component's reports follow only a replacement made through its change engine
-    /// ([`crate::replacement`]); called directly, its meter keeps the old identity.
+    /// Only [`crate::replacement`] calls it, for the twin and the operator alike, so that no
+    /// replacement skips its checks, its way back or its meter (7.2).
     // shortcut: in process, so the old build's requests in flight and the new build's first ones share the store, which serialises them, instead of writes pausing during cutover; pause them when a build runs as its own process.
-    pub fn replace(
+    pub(crate) fn replace(
         &self,
         manifest: Manifest,
         digests: Digests,
