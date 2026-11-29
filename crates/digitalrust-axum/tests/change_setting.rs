@@ -135,24 +135,32 @@ async fn the_change_route_hands_the_package_to_the_handler() {
     assert_eq!(unconfigured.status(), StatusCode::NOT_IMPLEMENTED);
 }
 
-/// The customer-inquiry T2 scenario over HTTP (reference §5; Step 5 reviewer checks 1 and 5): the
-/// pinned package sets `retry_after_seconds` to 30, the contention answer says so, a repeat is
-/// answered with the first outcome, a stale package is refused, and a second change sets it back.
-#[tokio::test]
-async fn customer_inquiry_t2_changes_the_retry_after_over_http() {
-    use digitalrust_codecs::package::{EXAMPLE_KEY, example_seal, example_verifier};
-    use digitalrust_codecs::{evidence, manifest};
-    use digitalrust_core::event::Event;
+/// Customer Inquiry installed and bound, with a change engine over `kept`, configured at
+/// revision 1 with the declared settings, as a host starts it.
+struct Lab {
+    manager: Arc<ComponentManager>,
+    component: Arc<customer_inquiry::CustomerInquiry<MemoryStore>>,
+    live: Arc<digitalrust_runtime::configuration::LiveSettings>,
+    meter: Arc<digitalrust_runtime::reporting::Meter>,
+    engine: Arc<digitalrust_runtime::change::ChangeEngine>,
+}
+
+const EXAMPLES: &str = concat!(
+    env!("CARGO_MANIFEST_DIR"),
+    "/../digitalrust-conformance/aphrodites/Aphrodites_3_Schemas/examples/valid/"
+);
+
+fn example(name: &str) -> Vec<u8> {
+    std::fs::read(format!("{EXAMPLES}{name}")).unwrap()
+}
+
+async fn lab(kept: Arc<dyn digitalrust_runtime::change::ChangeStore>) -> Lab {
+    use digitalrust_codecs::manifest;
+    use digitalrust_codecs::package::{EXAMPLE_KEY, example_verifier};
     use digitalrust_runtime::change::ChangeEngine;
     use digitalrust_runtime::components::{self, Digests};
     use digitalrust_runtime::configuration::{LiveSettings, SettingsRegistry};
-    use digitalrust_runtime::reporting::{self, Lifecycle, Meter};
-
-    const EXAMPLES: &str = concat!(
-        env!("CARGO_MANIFEST_DIR"),
-        "/../digitalrust-conformance/aphrodites/Aphrodites_3_Schemas/examples/valid/"
-    );
-    let example = |name: &str| std::fs::read(format!("{EXAMPLES}{name}")).unwrap();
+    use digitalrust_runtime::reporting::{self, Meter};
 
     let store = MemoryStore::new(&customer_inquiry::MODEL);
     customer_inquiry::seed(&store).await.unwrap();
@@ -205,10 +213,39 @@ async fn customer_inquiry_t2_changes_the_retry_after_over_http() {
             live.clone(),
             control.unwrap(),
             example_verifier(EXAMPLE_KEY),
-            Arc::new(digitalrust_runtime::change::MemoryChangeStore::default()),
+            kept,
         )
         .unwrap(),
     );
+    Lab {
+        manager,
+        component,
+        live,
+        meter,
+        engine,
+    }
+}
+
+/// The customer-inquiry T2 scenario over HTTP (reference §5; Step 5 reviewer checks 1 and 5): the
+/// pinned package sets `retry_after_seconds` to 30, the contention answer says so, a repeat is
+/// answered with the first outcome, a stale package is refused, and a second change sets it back.
+#[tokio::test]
+async fn customer_inquiry_t2_changes_the_retry_after_over_http() {
+    use digitalrust_codecs::evidence;
+    use digitalrust_codecs::package::{EXAMPLE_KEY, example_seal};
+    use digitalrust_core::event::Event;
+    use digitalrust_runtime::reporting::Lifecycle;
+
+    let Lab {
+        manager,
+        component,
+        live,
+        meter,
+        engine,
+    } = lab(Arc::new(
+        digitalrust_runtime::change::MemoryChangeStore::default(),
+    ))
+    .await;
     let reports = Arc::new(Mutex::new(Vec::<Event>::new()));
     let sink = reports.clone();
     let handler = digitalrust_axum::change_handler(
@@ -315,4 +352,33 @@ async fn customer_inquiry_t2_changes_the_retry_after_over_http() {
             serde_json::from_slice(&evidence::encode(report, "example-twin")).unwrap();
         assert_eq!(wire["type"], "org.freetakteam.aphrodites.change.v1");
     }
+}
+
+/// Rule 5.4 across a restart over the host's file store: an applied change is in effect at the
+/// next start, and the same package again answers its first outcome.
+#[tokio::test]
+async fn an_applied_change_is_in_effect_after_a_restart_over_the_change_file() {
+    use digitalrust_codecs::package;
+    use digitalrust_host::files::ChangeFile;
+
+    let dir = std::env::temp_dir().join(format!("digitalrust-t2-restart-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).unwrap();
+    let path = dir.join("kept.json");
+    let pinned = package::read(&example("package-l1-setting.json")).unwrap();
+
+    let first = lab(Arc::new(ChangeFile::new(&path))).await;
+    let applied = first.engine.apply(&pinned);
+    assert_eq!(applied.step, digitalrust_runtime::change::Step::Applied);
+    drop(first);
+
+    let again = lab(Arc::new(ChangeFile::new(&path))).await;
+    assert_eq!(again.live.revision(), "revision-2");
+    assert_eq!(again.live.current().integer("retry_after_seconds"), 30);
+    assert_eq!(
+        again.engine.apply(&pinned),
+        applied,
+        "the first outcome, report included"
+    );
+    std::fs::remove_dir_all(&dir).unwrap();
 }

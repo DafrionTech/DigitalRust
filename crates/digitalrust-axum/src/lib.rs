@@ -16,6 +16,9 @@
 //!   ``{"ending":"refused","reason":"invalid_input","check":"restriction","field":"year","message":"`year` breaks Digits(4)"}``.
 //! - `GET /openapi.json`: the service description, generated from the operation descriptors (1.21).
 //!
+//! [`events`] takes events from another machine at `POST /events`, and [`event_description`]
+//! serves their AsyncAPI description at `GET /asyncapi.json` (2.9, 2.10).
+//!
 //! [`components`] serves every component a [`ComponentManager`] has installed (2.3):
 //! - `POST /components/{component}/operations/{name}`: as above. A component that is not installed,
 //!   or an operation its manifest does not list, is refused as unknown operation (404).
@@ -411,6 +414,24 @@ where
         }
     };
     Router::new().route("/events", post(route))
+}
+
+/// `GET /asyncapi.json`: the machine-readable description of the events `POST /events` takes and
+/// the component sends (2.10), as `digitalrust_codecs::events::asyncapi` writes it.
+pub fn event_description<H>(document: String) -> Router<H>
+where
+    H: Clone + Send + Sync + 'static,
+{
+    let document = Arc::new(document);
+    Router::new().route(
+        "/asyncapi.json",
+        get(move || async move {
+            (
+                [(header::CONTENT_TYPE, "application/json")],
+                (*document).clone(),
+            )
+        }),
+    )
 }
 
 /// The header that once named the caller as sent. A request carrying it is refused (3.5).

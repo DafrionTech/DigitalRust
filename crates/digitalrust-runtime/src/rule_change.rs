@@ -11,12 +11,12 @@
 //! A host gives the component's [`LiveSettings`] its declared rules and that reader with
 //! [`LiveSettings::with_rules`], and the component evaluates [`LiveSettings::rules`] once per
 //! request, so one request sees one rule version. The change engine hands every authentic,
-//! allowed L2 package to [`apply`]: the rule must be listed in the manifest's `control.rules`
+//! allowed L2 package to [`candidate`]: the rule must be listed in the manifest's `control.rules`
 //! (6.2), and the new content must stay within what the rule declares and within the model
 //! (1.16, 1.17, 6.3). Otherwise the package is refused and the old content stays. Settings and
 //! rules share one revision, which an applied rule change moves on.
 
-use crate::configuration::{LiveSettings, SettingsRegistry};
+use crate::configuration::LiveSettings;
 use digitalrust_core::entity::{Model, ValueDescriptor, ValueType};
 use digitalrust_core::manifest::{Control, Package};
 use digitalrust_core::rule::{Condition, Content, Expression, ProductionRule, Read, Scope};
@@ -66,13 +66,13 @@ pub(crate) fn restore(
     Ok(())
 }
 
-/// Checks the rule content of the L2 `package` and, when it is allowed, puts it in effect with the
-/// package's revision, both at once. Answers the settings unchanged, for the engine to keep.
-pub(crate) fn apply(
+/// Checks the rule content of the L2 `package` and answers the rules with it, for the engine to
+/// keep and only then put in effect with the package's revision (5.4). Nothing changes here.
+pub(crate) fn candidate(
     live: &LiveSettings,
     control: &Control,
     package: &Package,
-) -> Result<SettingsRegistry, String> {
+) -> Result<Arc<[ProductionRule]>, String> {
     let change = package
         .rule
         .as_ref()
@@ -98,12 +98,7 @@ pub(crate) fn apply(
 
     let mut next = rules.to_vec();
     next[i] = candidate;
-    let mut current = live.current.write().unwrap_or_else(|e| e.into_inner());
-    (current.revision, current.rules) = (package.brings.clone(), next.into());
-    Ok(current
-        .settings
-        .changed(&[])
-        .expect("no change cannot fail"))
+    Ok(next.into())
 }
 
 /// Every value the rule reads or sets is one the model gives its entity, of the type the rule uses
