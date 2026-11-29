@@ -5,5 +5,6 @@ pub mod files;
 pub mod installation;
 pub mod remote;
 pub mod security;
+pub mod serving;
 pub mod telemetry;
 pub mod twin;

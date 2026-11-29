@@ -18,6 +18,7 @@ sea-orm = { version = "1.1.20", default-features = false, features = ["macros", 
 [dev-dependencies]
 digitalrust-conformance = { path = "../../crates/digitalrust-conformance" }
 digitalrust-axum = { path = "../../crates/digitalrust-axum" }
+digitalrust-host = { path = "../../crates/digitalrust-host" }
 axum = { version = "0.8", default-features = false, features = ["http1", "tokio"] }
 tempfile = "3"
 tokio = { version = "1", features = ["macros", "rt", "net"] }
