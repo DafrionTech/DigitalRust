@@ -58,27 +58,44 @@ pub fn address(settings: &SettingsRegistry, name: &'static str) -> Result<Socket
 }
 
 /// Resolves on the first Ctrl-C or SIGTERM. The handlers are installed by this call, so call it
-/// before serving: a signal that arrives later is caught, not fatal. Needs a Tokio runtime.
+/// before serving: a signal that arrives later is caught, not fatal. A second signal while the
+/// requests in flight drain ends the process at once. Needs a Tokio runtime.
 pub fn shutdown_signal() -> std::io::Result<impl Future<Output = ()> + Send + 'static> {
     #[cfg(unix)]
     {
         use tokio::signal::unix::{SignalKind, signal};
         let mut interrupt = signal(SignalKind::interrupt())?;
         let mut terminate = signal(SignalKind::terminate())?;
-        Ok(std::future::poll_fn(move |cx| {
-            if interrupt.poll_recv(cx).is_ready() || terminate.poll_recv(cx).is_ready() {
-                std::task::Poll::Ready(())
-            } else {
-                std::task::Poll::Pending
-            }
-        }))
+        Ok(async move {
+            either(&mut interrupt, &mut terminate).await;
+            tokio::spawn(async move {
+                either(&mut interrupt, &mut terminate).await;
+                std::process::exit(130);
+            });
+        })
     }
     #[cfg(not(unix))]
     {
         Ok(async {
             let _ = tokio::signal::ctrl_c().await;
+            tokio::spawn(async {
+                let _ = tokio::signal::ctrl_c().await;
+                std::process::exit(130);
+            });
         })
     }
+}
+
+#[cfg(unix)]
+async fn either(a: &mut tokio::signal::unix::Signal, b: &mut tokio::signal::unix::Signal) {
+    std::future::poll_fn(|cx| {
+        if a.poll_recv(cx).is_ready() || b.poll_recv(cx).is_ready() {
+            std::task::Poll::Ready(())
+        } else {
+            std::task::Poll::Pending
+        }
+    })
+    .await
 }
 
 #[cfg(test)]
