@@ -14,14 +14,15 @@ use tokio::sync::Notify;
 
 #[tokio::test]
 async fn sigterm_lets_a_request_in_flight_finish() {
-    let entered = Arc::new(Notify::new());
+    // The handler answers only once the test releases it, so the request is in flight at the signal.
+    let (entered, release) = (Arc::new(Notify::new()), Arc::new(Notify::new()));
     let app = Router::new().route(
         "/slow",
         get({
-            let entered = entered.clone();
+            let (entered, release) = (entered.clone(), release.clone());
             move || async move {
                 entered.notify_one();
-                tokio::time::sleep(Duration::from_millis(300)).await;
+                release.notified().await;
                 "done"
             }
         }),
@@ -50,6 +51,12 @@ async fn sigterm_lets_a_request_in_flight_finish() {
         .status()
         .unwrap();
     assert!(killed.success());
+    tokio::time::sleep(Duration::from_millis(200)).await;
+    assert!(
+        !server.is_finished(),
+        "the server waits for the request in flight"
+    );
+    release.notify_one();
 
     tokio::time::timeout(Duration::from_secs(5), server)
         .await

@@ -12,17 +12,17 @@ use std::fmt;
 use std::future::Future;
 use std::net::SocketAddr;
 
-/// A setting of the right type whose value still cannot be used. It names the setting.
+/// A setting that cannot be used, given wrongly, or not declared. It names the setting.
 #[derive(Debug)]
 pub struct StartError {
-    pub setting: &'static str,
+    pub setting: String,
     pub reason: String,
 }
 
 impl StartError {
-    pub fn new(setting: &'static str, reason: impl fmt::Display) -> Self {
+    pub fn new(setting: impl Into<String>, reason: impl fmt::Display) -> Self {
         Self {
-            setting,
+            setting: setting.into(),
             reason: reason.to_string(),
         }
     }
@@ -37,16 +37,35 @@ impl fmt::Display for StartError {
 impl std::error::Error for StartError {}
 
 /// Loads `declared` from `name=value` arguments; a setting not given takes its default.
-/// An argument without `=` is refused as a setting of that name.
+/// An argument that names no declared setting, or a setting given twice, is refused.
 pub fn settings_from_args(
     declared: &'static [Setting],
     args: impl IntoIterator<Item = String>,
-) -> Result<SettingsRegistry, SettingError> {
-    let pairs = args.into_iter().map(|arg| match arg.split_once('=') {
-        Some((name, value)) => (name.to_owned(), value.to_owned()),
-        None => (arg, String::new()),
-    });
-    SettingsRegistry::load(declared, pairs)
+) -> Result<SettingsRegistry, StartError> {
+    let mut pairs: Vec<(String, String)> = Vec::new();
+    for arg in args {
+        let (name, value) = arg.split_once('=').unwrap_or((&arg, ""));
+        if !declared.iter().any(|s| s.name == name) {
+            let names: Vec<_> = declared.iter().map(|s| format!("`{}`", s.name)).collect();
+            return Err(StartError::new(
+                name,
+                format!(
+                    "no such setting; give `name=value` with one of {}",
+                    names.join(", ")
+                ),
+            ));
+        }
+        if pairs.iter().any(|(given, _)| given == name) {
+            return Err(StartError::new(name, "is given twice"));
+        }
+        pairs.push((name.to_owned(), value.to_owned()));
+    }
+    SettingsRegistry::load(declared, pairs).map_err(|e| match e {
+        SettingError::WrongType { setting, expected } => {
+            StartError::new(setting, format!("must be {expected:?}"))
+        }
+        SettingError::Unknown(name) => StartError::new(name, "no such setting"),
+    })
 }
 
 /// The text setting `name` read as a socket address, such as `127.0.0.1:8080`.
@@ -108,7 +127,7 @@ mod tests {
         Setting::new("workers", SettingType::Integer, "1"),
     ];
 
-    fn load(args: &[&str]) -> Result<SettingsRegistry, SettingError> {
+    fn load(args: &[&str]) -> Result<SettingsRegistry, StartError> {
         settings_from_args(&DECLARED, args.iter().map(|a| a.to_string()))
     }
 
@@ -128,21 +147,21 @@ mod tests {
     }
 
     #[test]
-    fn a_bare_or_unknown_argument_is_refused() {
+    fn a_bare_unknown_repeated_or_wrong_typed_argument_is_refused() {
+        let refused = |args: &[&str]| load(args).unwrap_err().to_string();
+        // The old positional form: the message says what to write instead.
         assert_eq!(
-            load(&["127.0.0.1:1"]).unwrap_err(),
-            SettingError::Unknown("127.0.0.1:1".into())
+            refused(&["127.0.0.1:1"]),
+            "setting `127.0.0.1:1`: no such setting; give `name=value` with one of `address`, `workers`"
+        );
+        assert!(refused(&["adress=x"]).starts_with("setting `adress`: no such setting"));
+        assert_eq!(
+            refused(&["workers=2", "workers=3"]),
+            "setting `workers`: is given twice"
         );
         assert_eq!(
-            load(&["adress=x"]).unwrap_err(),
-            SettingError::Unknown("adress".into())
+            refused(&["workers=many"]),
+            "setting `workers`: must be Integer"
         );
-        assert!(matches!(
-            load(&["workers=many"]).unwrap_err(),
-            SettingError::WrongType {
-                setting: "workers",
-                ..
-            }
-        ));
     }
 }

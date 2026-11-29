@@ -12,9 +12,20 @@ mod start;
 use digitalrust_host::serving::shutdown_signal;
 
 #[tokio::main(flavor = "current_thread")]
-async fn main() -> Result<(), Box<dyn std::error::Error>> {
-    let (listener, app) = start::start(std::env::args().skip(1)).await?;
+async fn main() -> std::process::ExitCode {
+    match run().await {
+        Ok(()) => std::process::ExitCode::SUCCESS,
+        Err(e) => {
+            eprintln!("{e}");
+            std::process::ExitCode::FAILURE
+        }
+    }
+}
+
+async fn run() -> Result<(), Box<dyn std::error::Error>> {
+    // Before start, so a signal during bootstrap stops the host once it serves, not mid-bootstrap.
     let shutdown = shutdown_signal()?;
+    let (listener, app) = start::start(std::env::args().skip(1)).await?;
     println!(
         "Filmology on http://{}, description at /openapi.json",
         listener.local_addr()?
