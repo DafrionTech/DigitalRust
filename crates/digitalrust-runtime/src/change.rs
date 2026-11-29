@@ -25,6 +25,7 @@ use crate::rule_change;
 use digitalrust_core::concept::Value;
 use digitalrust_core::event::Event;
 use digitalrust_core::manifest::{Class, Control, Package, Replacement};
+use digitalrust_core::rule::ProductionRule;
 use std::collections::BTreeMap;
 use std::sync::{Arc, Mutex};
 
@@ -118,6 +119,9 @@ fn keep<V: Clone>(list: &mut Vec<(String, V)>, name: &str, value: &V) {
         None => list.push((name.to_owned(), value.clone())),
     }
 }
+
+/// An allowed change: its settings, whether one waits for a restart, and an L2's new rules.
+type Allowed = (SettingsRegistry, bool, Option<Arc<[ProductionRule]>>);
 
 /// Applies the twin's changes to one bound, running component.
 pub struct ChangeEngine {
@@ -235,9 +239,9 @@ impl ChangeEngine {
         if let Some(first) = kept.done.get(&package.change) {
             return first.clone();
         }
-        let before = self.live.read().clone();
+        let before = self.live.revision();
         let mut next = kept.clone();
-        // The settings to put in effect once `next` is kept.
+        // The settings, and rules for an L2, to put in effect once `next` is kept (5.4).
         let mut effect = None;
         let outcome = if package.class == Class::L3 {
             let step = replacement::replace(
@@ -247,21 +251,19 @@ impl ChangeEngine {
                 package,
                 kept.pending.as_ref(),
             );
-            self.outcome_of(package, step, before.revision.clone())
+            self.outcome_of(package, step, before.clone())
         } else {
             match self.allowed(package, &kept) {
-                Err(reason) => {
-                    self.outcome_of(package, Step::Refused(reason), before.revision.clone())
-                }
-                Ok((_, true)) => {
+                Err(reason) => self.outcome_of(package, Step::Refused(reason), before.clone()),
+                Ok((_, true, _)) => {
                     next.pending = Some(Pending {
                         change: package.change.clone(),
                         brings: package.brings.clone(),
                         settings: package.settings.clone(),
                     });
-                    self.outcome_of(package, Step::Pending, before.revision.clone())
+                    self.outcome_of(package, Step::Pending, before.clone())
                 }
-                Ok((settings, false)) => {
+                Ok((settings, false, rules)) => {
                     next.revision = Some(package.brings.clone());
                     for (name, value) in &package.settings {
                         keep(&mut next.settings, name, value);
@@ -269,7 +271,7 @@ impl ChangeEngine {
                     if let Some(rule) = &package.rule {
                         keep(&mut next.rules, &rule.key, &rule.content);
                     }
-                    effect = Some(settings);
+                    effect = Some((settings, rules));
                     self.outcome_of(package, Step::Applied, package.brings.clone())
                 }
             }
@@ -277,15 +279,18 @@ impl ChangeEngine {
         next.done.insert(package.change.clone(), outcome.clone());
         if let Err(e) = self.store.save(&next) {
             if package.class != Class::L3 && matches!(outcome.step, Step::Applied | Step::Pending) {
-                // An L2 change is in effect already: put its rules and revision back.
-                *self.live.current.write().unwrap_or_else(|e| e.into_inner()) = before.clone();
+                // Nothing was put in effect yet, so the old state stays whole.
                 let reason = format!("the change could not be kept: {e}");
-                return self.outcome_of(package, Step::Failed(reason), before.revision);
+                return self.outcome_of(package, Step::Failed(reason), before);
             }
             // shortcut: a refusal or a replacement the store could not keep is remembered in memory only, so after a restart a resent one is checked again and `expects` stops it; report the store's failure once the engine has a warning sink.
         }
-        if let Some(settings) = effect {
-            self.live.replace(package.brings.clone(), settings);
+        if let Some((settings, rules)) = effect {
+            let mut live = self.live.current.write().unwrap_or_else(|e| e.into_inner());
+            (live.revision, live.settings) = (package.brings.clone(), Arc::new(settings));
+            if let Some(rules) = rules {
+                live.rules = rules;
+            }
         }
         *kept = next;
         outcome
@@ -336,9 +341,9 @@ impl ChangeEngine {
         Ok(())
     }
 
-    /// Checks 3 to 5 of 5.3, then the values' types: the new settings, and whether any of them
-    /// waits for a restart.
-    fn allowed(&self, package: &Package, state: &Kept) -> Result<(SettingsRegistry, bool), String> {
+    /// Checks 3 to 5 of 5.3, then the values' types: the new settings, whether any of them waits
+    /// for a restart, and for an L2 the new rules. Nothing is put in effect here.
+    fn allowed(&self, package: &Package, state: &Kept) -> Result<Allowed, String> {
         let identity = self.meter.identity();
         if package.component != identity.component {
             return Err(format!(
@@ -368,9 +373,14 @@ impl ChangeEngine {
                 package.class.as_str()
             ));
         }
-        // An allowed L2 change takes effect inside `rule_change::apply`, rule and revision at once.
         if package.class == Class::L2 {
-            return rule_change::apply(&self.live, &self.control, package).map(|s| (s, false));
+            let rules = rule_change::candidate(&self.live, &self.control, package)?;
+            let settings = self
+                .live
+                .current()
+                .changed(&[])
+                .map_err(|e| e.to_string())?;
+            return Ok((settings, false, Some(rules)));
         }
         if package.class != Class::L1 {
             return Err(format!(
@@ -395,7 +405,7 @@ impl ChangeEngine {
             .settings
             .iter()
             .any(|(name, _)| current.setting(name).is_some_and(|s| s.restart));
-        Ok((changed, restart))
+        Ok((changed, restart, None))
     }
 
     fn outcome_of(&self, package: &Package, step: Step, revision: String) -> Outcome {

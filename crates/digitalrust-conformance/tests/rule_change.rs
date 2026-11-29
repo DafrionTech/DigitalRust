@@ -10,7 +10,9 @@ use digitalrust_conformance::filmology_rules::{RULES, SILENT_ERA_COLOR};
 use digitalrust_core::concept::Value;
 use digitalrust_core::manifest::{Control, Level};
 use digitalrust_core::operation::{Ending, Input, Output};
-use digitalrust_runtime::change::{ChangeEngine, MemoryChangeStore, Outcome, Step};
+use digitalrust_runtime::change::{
+    ChangeEngine, ChangeStore, Kept, MemoryChangeStore, Outcome, Step,
+};
 use digitalrust_runtime::components::{self, ComponentManager, Digests};
 use digitalrust_runtime::configuration::{LiveSettings, SettingsRegistry};
 use digitalrust_runtime::dispatcher::Dispatcher;
@@ -19,7 +21,7 @@ use digitalrust_runtime::reporting::{self, Clock, Lifecycle, Meter};
 use serde_json::{Value as Json, json};
 use std::future::Future;
 use std::pin::pin;
-use std::sync::Arc;
+use std::sync::{Arc, Mutex, OnceLock};
 use std::task::{Context, Poll, Waker};
 
 /// 2026-11-23T12:00:00Z.
@@ -53,7 +55,7 @@ impl Lab {
     }
 
     /// A fresh start, with the declared rule content and revision 1, over what `kept` holds.
-    fn with(kept: Arc<MemoryChangeStore>) -> Self {
+    fn with(kept: Arc<dyn ChangeStore>) -> Self {
         let bytes = example("valid/manifest-filmology.json");
         let (mut film_manifest, control) = manifest::read_with_control(&bytes).unwrap();
         let control: Control = control.unwrap();
@@ -209,6 +211,52 @@ fn a_changed_rule_is_in_effect_after_a_restart() {
     assert_eq!(again.lifecycle_revision(), "revision-2");
     assert_eq!(again.color(&again.movie(1932)), Value::text(BW));
     assert_eq!(again.send(&to_1935), applied);
+}
+
+// Rule 5.4, whole or not at all: a rule change is put in effect only once it is kept, so no
+// request runs under a rule whose change then fails.
+#[test]
+fn a_rule_change_that_cannot_be_kept_was_never_in_effect() {
+    /// Fails every save, noting the revision and rules in effect while it saves.
+    #[derive(Default)]
+    struct Full {
+        live: OnceLock<Arc<LiveSettings>>,
+        seen: Mutex<Vec<(String, bool)>>,
+    }
+    impl ChangeStore for Full {
+        fn load(&self) -> Result<Kept, String> {
+            Ok(Kept::default())
+        }
+        fn save(&self, _: &Kept) -> Result<(), String> {
+            if let Some(live) = self.live.get() {
+                let declared = live.rules()[..] == RULES[..];
+                self.seen.lock().unwrap().push((live.revision(), declared));
+            }
+            Err("the disk is full".into())
+        }
+    }
+    let full = Arc::new(Full::default());
+    let lab = Lab::with(full.clone());
+    full.live.set(lab.live.clone()).ok().unwrap();
+
+    let outcome = lab.send(&l2(
+        "change-0011",
+        "revision-1",
+        "revision-2",
+        "silent_era_color",
+        silent_before(1935),
+    ));
+    assert_eq!(
+        outcome.step,
+        Step::Failed("the change could not be kept: the disk is full".into())
+    );
+    assert_eq!(
+        *full.seen.lock().unwrap(),
+        [("revision-1".to_owned(), true)],
+        "while it was saved, the old rule and revision were in effect"
+    );
+    assert_eq!(lab.lifecycle_revision(), "revision-1");
+    assert_eq!(lab.color(&lab.movie(1932)), Value::text(""));
 }
 
 #[test]

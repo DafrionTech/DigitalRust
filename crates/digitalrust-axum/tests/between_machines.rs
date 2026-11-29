@@ -7,7 +7,7 @@ use digitalrust_conformance::{customer_inquiry, filmology, policy_inquiry};
 use digitalrust_core::action_key::ActionKey;
 use digitalrust_core::concept::{Fields, Value};
 use digitalrust_core::operation::{Ending, Field, FieldType, Input, Operation, Output, OutputType};
-use digitalrust_host::remote::{CloudEventsHttp, HttpNetwork, SeenFile};
+use digitalrust_host::remote::{CloudEventsHttp, HttpNetwork, SeenFile, relay_every};
 use digitalrust_runtime::components::ComponentManager;
 use digitalrust_runtime::dispatcher::{Controller, Dispatcher};
 use digitalrust_runtime::events::{self, Bus, Event, Fault, relay};
@@ -17,6 +17,7 @@ use std::future::Future;
 use std::io::{BufRead, BufReader, Lines};
 use std::process::{Child, ChildStdout, Command, Stdio};
 use std::sync::{Arc, Mutex};
+use std::time::Duration;
 
 const ROLE: &str = "DIGITALRUST_PEER";
 
@@ -243,10 +244,26 @@ async fn events_reach_another_process_once_each_and_repeats_survive_its_restart(
         http: CloudEventsHttp::new(&machine_b.authority),
         faults: Mutex::new([Drop, Duplicate, LoseAck].into()),
     };
-    for _ in 0..3 {
-        relay(machine_a.store(), &network).await.unwrap();
-    }
-    assert!(machine_a.store().pending().await.unwrap().is_empty());
+    // The host's relay loop resends until every event is acknowledged; the test only waits.
+    let delivered = async {
+        while !machine_a.store().pending().await.unwrap().is_empty() {
+            tokio::time::sleep(Duration::from_millis(5)).await;
+        }
+    };
+    let relaying = relay_every(
+        machine_a.store(),
+        &network,
+        Duration::from_millis(10),
+        |w| panic!("{w}"),
+    );
+    tokio::time::timeout(Duration::from_secs(10), async {
+        tokio::select! {
+            () = relaying => unreachable!("the relay loop runs until dropped"),
+            () = delivered => {}
+        }
+    })
+    .await
+    .expect("every event acknowledged within 10 s");
     let lines = machine_b.stop();
     let mut got = received(&lines);
     assert_eq!(got[0], sent[1], "the dropped first event came later");
@@ -270,4 +287,35 @@ async fn events_reach_another_process_once_each_and_repeats_survive_its_restart(
     assert_eq!(received(&lines), [later]);
     assert_eq!(repeats(&lines), [sent[2].id.to_string()]);
     std::fs::remove_file(path).unwrap();
+}
+
+/// The events' machine-readable description is served (2.10): each type with the CloudEvents
+/// envelope the receiver requires and its `POST /events` binding.
+#[tokio::test]
+async fn the_event_description_is_served() {
+    use axum::body::{Body, to_bytes};
+    use axum::http::Request;
+    use digitalrust_core::entity::ValueType;
+    use tower::ServiceExt;
+
+    let types = [events::EventType {
+        name: "date_added",
+        data: &[("year", ValueType::Integer)],
+    }];
+    let document = digitalrust_codecs::events::asyncapi("Catalogue", "0.1.0", &types);
+    let router: axum::Router = digitalrust_axum::event_description(document);
+    let request = Request::get("/asyncapi.json").body(Body::empty()).unwrap();
+    let response = router.oneshot(request).await.unwrap();
+    assert!(response.status().is_success());
+    let body = to_bytes(response.into_body(), usize::MAX).await.unwrap();
+    let doc: serde_json::Value = serde_json::from_slice(&body).unwrap();
+    let payload = &doc["components"]["messages"]["date_added"]["payload"];
+    assert_eq!(
+        payload["properties"]["data"]["required"],
+        serde_json::json!(["year"])
+    );
+    assert_eq!(
+        doc["operations"]["send_date_added"]["bindings"]["http"]["method"],
+        "POST"
+    );
 }

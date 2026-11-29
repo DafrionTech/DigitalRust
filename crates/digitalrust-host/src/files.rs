@@ -40,8 +40,25 @@ impl ChangeStore for ChangeFile {
         file.write_all(write(kept).to_string().as_bytes())
             .and_then(|()| file.sync_all())
             .map_err(fail)?;
-        std::fs::rename(&next, &self.0).map_err(fail)
+        std::fs::rename(&next, &self.0).map_err(fail)?;
+        sync_parent(&self.0).map_err(fail)
     }
+}
+
+/// Makes a rename or create in `path`'s directory durable, so a power loss cannot bring the old
+/// file back (5.4). shortcut: not synced on Windows, which has no portable directory sync; use `FlushFileBuffers` on a directory handle if a Windows host needs it.
+pub(crate) fn sync_parent(path: &std::path::Path) -> std::io::Result<()> {
+    #[cfg(unix)]
+    {
+        let parent = match path.parent() {
+            Some(p) if !p.as_os_str().is_empty() => p,
+            _ => std::path::Path::new("."),
+        };
+        std::fs::File::open(parent)?.sync_all()?;
+    }
+    #[cfg(not(unix))]
+    let _ = path;
+    Ok(())
 }
 
 fn write(kept: &Kept) -> Json {

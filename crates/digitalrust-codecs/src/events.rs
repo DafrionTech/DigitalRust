@@ -76,10 +76,14 @@ pub fn from_cloudevent(body: &[u8]) -> Result<Event, String> {
     })
 }
 
-/// A minimal AsyncAPI 3.0 document: one channel and message per declared event type.
+/// The AsyncAPI 3.0 description of the events a component sends (2.10): one channel, message and
+/// send operation per declared event type. Each message is the whole structured CloudEvent, the
+/// envelope as [`from_cloudevent`] requires it and the type's data, sent as `POST /events` with an
+/// HTTP 2xx as the acknowledgement (`digitalrust_axum::events`).
 pub fn asyncapi(title: &str, version: &str, types: &[EventType]) -> String {
     let mut channels = Map::new();
     let mut messages = Map::new();
+    let mut operations = Map::new();
     for ty in types {
         let properties: Map<String, Json> = ty
             .data
@@ -98,14 +102,34 @@ pub fn asyncapi(title: &str, version: &str, types: &[EventType]) -> String {
             json!({
                 "name": ty.name,
                 "contentType": CLOUDEVENTS_MEDIA_TYPE,
-                "payload": {"type": "object", "properties": properties, "required": required},
+                "payload": {
+                    "type": "object",
+                    "required": ["specversion", "id", "source", "type", "time", "data"],
+                    "properties": {
+                        "specversion": {"const": "1.0"},
+                        "id": {"type": "string", "description": "With source, recognises a repeat."},
+                        "source": {"type": "string", "format": "uri-reference"},
+                        "type": {"const": ty.name},
+                        "time": {"type": "string", "format": "date-time"},
+                        "data": {"type": "object", "properties": properties, "required": required},
+                    },
+                },
             }),
         );
         channels.insert(
             ty.name.into(),
             json!({
-                "address": ty.name,
+                "address": "/events",
                 "messages": {ty.name: {"$ref": format!("#/components/messages/{}", ty.name)}},
+            }),
+        );
+        operations.insert(
+            format!("send_{}", ty.name),
+            json!({
+                "action": "send",
+                "channel": {"$ref": format!("#/channels/{}", ty.name)},
+                "description": "At least once and in any order; resent until the receiver answers 2xx.",
+                "bindings": {"http": {"method": "POST"}},
             }),
         );
     }
@@ -113,6 +137,7 @@ pub fn asyncapi(title: &str, version: &str, types: &[EventType]) -> String {
         "asyncapi": "3.0.0",
         "info": {"title": title, "version": version},
         "channels": channels,
+        "operations": operations,
         "components": {"messages": messages},
     })
     .to_string()
@@ -261,8 +286,15 @@ mod tests {
         }];
         let doc: Json = serde_json::from_str(&asyncapi("Filmology", "0.1.0", &types)).unwrap();
         assert_eq!(doc["asyncapi"], "3.0.0");
-        assert_eq!(doc["channels"]["movie.rated"]["address"], "movie.rated");
-        let message = &doc["components"]["messages"]["movie.rated"];
-        assert_eq!(message["payload"]["properties"]["stars"]["type"], "integer");
+        assert_eq!(doc["channels"]["movie.rated"]["address"], "/events");
+        let send = &doc["operations"]["send_movie.rated"];
+        assert_eq!(send["bindings"]["http"]["method"], "POST");
+        let payload = &doc["components"]["messages"]["movie.rated"]["payload"];
+        assert_eq!(payload["properties"]["type"]["const"], "movie.rated");
+        assert_eq!(payload["required"].as_array().unwrap().len(), 6);
+        assert_eq!(
+            payload["properties"]["data"]["properties"]["stars"]["type"],
+            "integer"
+        );
     }
 }

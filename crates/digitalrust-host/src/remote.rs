@@ -6,6 +6,8 @@
 //!   [`ComponentManager::connect`](digitalrust_runtime::components::ComponentManager::connect).
 //! - [`CloudEventsHttp`] carries outbox events to another process's `POST /events`
 //!   (`digitalrust_axum::events`) as structured CloudEvents JSON; a 2xx answer is the acknowledgement.
+//! - [`relay_every`] resends the outbox on a timer until each event is acknowledged: a host that
+//!   sends events to other machines runs it beside its server, which makes delivery at least once.
 //! - [`SeenFile`] is the receiver's record of events it applied, kept in a file so that a repeat
 //!   after a restart is still recognised.
 
@@ -14,6 +16,7 @@ use digitalrust_codecs::events::{CLOUDEVENTS_MEDIA_TYPE, to_cloudevent};
 use digitalrust_codecs::json::{decode_ending, encode_input};
 use digitalrust_runtime::events::{self, Bus, Event};
 use digitalrust_runtime::network::{self, Answer, Call, Unreachable};
+use digitalrust_runtime::persistence::Outbox;
 use http_body_util::Full;
 use hyper::body::Bytes;
 use hyper::{Request, StatusCode, header};
@@ -21,7 +24,7 @@ use serde_json::json;
 use std::collections::HashSet;
 use std::fs::{File, OpenOptions};
 use std::future::Future;
-use std::io::{self, BufRead, BufReader, Write};
+use std::io::{self, Read, Write};
 use std::path::Path;
 use std::sync::Mutex;
 use std::time::Duration;
@@ -105,6 +108,25 @@ impl events::Network for CloudEventsHttp {
     }
 }
 
+/// Relays `store`'s outbox to `network` now and every `period` after, for as long as it is polled
+/// (2.10): an event without acknowledgement is sent again at the next tick, so each arrives at
+/// least once. A storage failure is passed to `warn` and tried again at the next tick.
+pub async fn relay_every(
+    store: &impl Outbox,
+    network: &impl events::Network,
+    period: Duration,
+    warn: impl Fn(&str),
+) {
+    let mut ticks = tokio::time::interval(period);
+    ticks.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Delay);
+    loop {
+        ticks.tick().await;
+        if let Err(e) = events::relay(store, network).await {
+            warn(&format!("the outbox could not be relayed: {e:?}"));
+        }
+    }
+}
+
 /// The (source, ID) of every event this receiver applied, one JSON line each, appended and synced.
 pub struct SeenFile {
     inner: Mutex<(File, HashSet<String>)>,
@@ -113,12 +135,21 @@ pub struct SeenFile {
 impl SeenFile {
     /// Opens or creates the record at `path`, reading what an earlier run saw.
     pub fn open(path: impl AsRef<Path>) -> io::Result<Self> {
-        let file = OpenOptions::new()
+        let mut file = OpenOptions::new()
             .create(true)
             .append(true)
             .read(true)
-            .open(path)?;
-        let seen = BufReader::new(&file).lines().collect::<io::Result<_>>()?;
+            .open(path.as_ref())?;
+        crate::files::sync_parent(path.as_ref())?;
+        let mut text = String::new();
+        file.read_to_string(&mut text)?;
+        // A crash in a write can leave a key without its newline: end it, so the next key is not
+        // glued to it. That event is then applied again, which at least once allows.
+        if !text.is_empty() && !text.ends_with('\n') {
+            writeln!(file)?;
+            file.sync_data()?;
+        }
+        let seen = text.lines().map(str::to_owned).collect();
         Ok(Self {
             inner: Mutex::new((file, seen)),
         })
@@ -139,5 +170,31 @@ impl SeenFile {
         file.sync_data()?;
         seen.insert(key);
         Ok(true)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_key_written_after_a_torn_line_is_still_recognised() {
+        let path =
+            std::env::temp_dir().join(format!("digitalrust-torn-{}.jsonl", std::process::id()));
+        std::fs::write(&path, "[\"urn:a\",\"1\"]\n[\"urn:a\",\"2").unwrap();
+        let bus = Bus::new(|_| {});
+        let event = Event::new("urn:a", "date.created", Default::default());
+        assert!(
+            SeenFile::open(&path)
+                .unwrap()
+                .receive(&bus, &event)
+                .unwrap()
+        );
+        let again = SeenFile::open(&path).unwrap();
+        assert!(
+            !again.receive(&bus, &event).unwrap(),
+            "recognised after a restart"
+        );
+        std::fs::remove_file(path).unwrap();
     }
 }
