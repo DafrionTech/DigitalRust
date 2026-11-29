@@ -328,7 +328,7 @@ async fn no_server_and_no_answer_in_time_are_unreachable() {
 
 /// Through the component router the caller header reaches the access filter (Aphrodites 2.13).
 #[tokio::test]
-async fn the_caller_is_named_and_a_forbidden_call_is_not_allowed() {
+async fn the_caller_is_proven_and_a_forbidden_call_is_not_allowed() {
     use digitalrust_core::manifest::{Level, Manifest, Needs};
     use digitalrust_runtime::components::ComponentManager;
     use digitalrust_runtime::iam::{AccessFilter, Caller};
@@ -348,14 +348,18 @@ async fn the_caller_is_named_and_a_forbidden_call_is_not_allowed() {
     let manager = Arc::new(ComponentManager::default());
     manager.install(manifest, Arc::new(dispatcher)).unwrap();
     let codecs = Arc::new(CodecRegistry::default().with(JsonCodec));
-    let router: Router = digitalrust_axum::components(manager.clone(), codecs, 8);
+    let callers = digitalrust_axum::Callers::default()
+        .with("token-Reader", "Reader")
+        .with("token-Editor", "Editor");
+    let router: Router =
+        digitalrust_axum::components(manager.clone(), codecs, 8).layer(axum::Extension(callers));
     let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
     let address = listener.local_addr().unwrap().to_string();
     tokio::spawn(async move { axum::serve(listener, router).await.unwrap() });
     let as_caller = |who| {
         Http::new(address.clone())
             .component("filmology")
-            .caller(who)
+            .token(format!("token-{who}"))
     };
 
     assert_eq!(
@@ -380,4 +384,12 @@ async fn the_caller_is_named_and_a_forbidden_call_is_not_allowed() {
         call(&as_caller("Editor"), "create_date", &year).await,
         Outcome::Found(Answer::Id(_))
     ));
+    // The name is not the credential: a token that is not configured is not allowed.
+    let unproven = Http::new(address.clone())
+        .component("filmology")
+        .token("Editor");
+    assert_eq!(
+        call(&unproven, "create_date", &year).await,
+        Outcome::Refused(Refused::NotAllowed)
+    );
 }

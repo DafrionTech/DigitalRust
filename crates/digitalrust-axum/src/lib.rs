@@ -32,14 +32,19 @@
 //!   the component go to the host's [`ChangeHandler`], whose status and JSON body are the answer.
 //!   404 with no body when the component is not installed, 501 with no body when the host gave no
 //!   handler ([`components`]; [`components_with`] gives one).
+//! - A component operation is called as the caller its credential proves (3.5):
+//!   `Authorization: Bearer <token>`, checked against the [`Callers`] the host adds as a layer,
+//!   `.layer(Extension(callers))`. No credential calls as anonymous. An unknown token, another
+//!   scheme, or a bare name in `x-digitalrust-caller` is refused as not allowed (403).
 
 use axum::body::Bytes;
 use axum::error_handling::HandleErrorLayer;
-use axum::extract::{Path, State};
+use axum::extract::{Extension, Path, State};
 use axum::http::{HeaderMap, StatusCode, header};
 use axum::response::{IntoResponse, Response};
 use axum::routing::{get, post};
 use axum::{BoxError, Router};
+use digitalrust_codecs::digest::sha256_digest;
 use digitalrust_codecs::{Codec, CodecRegistry};
 use digitalrust_core::event::Event;
 use digitalrust_core::manifest::Binding;
@@ -311,13 +316,16 @@ fn binding(b: &Binding) -> Json {
 async fn call_component(
     State(c): State<Components>,
     Path((component, name)): Path<(String, String)>,
+    callers: Option<Extension<Callers>>,
     headers: HeaderMap,
     body: Bytes,
 ) -> Response {
+    let Some(who) = callers.unwrap_or_default().caller(&headers) else {
+        return answer(c.codecs.fallback(), &Ending::Refused(Refused::NotAllowed));
+    };
     let known = c.manager.offers(&component, &name);
     let label = format!("{component}/{name}");
     let manager = c.manager.clone();
-    let who = caller(&headers);
     let answering = component.clone();
     serve(
         &c.codecs,
@@ -377,15 +385,42 @@ async fn serve<F: Future<Output = Ending>>(
     response
 }
 
-/// The header that names the caller of an operation.
+/// The header that once named the caller as sent. A request carrying it is refused (3.5).
 pub const CALLER_HEADER: &str = "x-digitalrust-caller";
 
-/// The caller a request names, or [`Caller::Anonymous`] when it names none.
-// shortcut: the header is trusted as sent, so serve only behind a proxy that authenticates and sets it; verify a token when OIDC lands (Phase 4).
-pub fn caller(headers: &HeaderMap) -> Caller {
-    match headers.get(CALLER_HEADER).and_then(|v| v.to_str().ok()) {
-        Some(name) if !name.is_empty() => Caller::named(name),
-        _ => Caller::Anonymous,
+/// The bearer tokens the server accepts, each standing for one caller (3.5): holding a caller's
+/// name grants nothing. Only the tokens' digests are kept.
+// shortcut: static tokens the host configures; verify OIDC tokens instead when Phase 4 lands.
+#[derive(Clone, Default)]
+pub struct Callers(Arc<Vec<(String, Caller)>>);
+
+impl Callers {
+    /// `token` proves the caller `name`.
+    pub fn with(mut self, token: &str, name: &str) -> Self {
+        Arc::make_mut(&mut self.0).push((sha256_digest(token.as_bytes()), Caller::named(name)));
+        self
+    }
+
+    /// The caller `headers` prove: [`Caller::Anonymous`] with no credential, `None` (refused) for
+    /// a bare name, another scheme or a token that is not configured.
+    pub fn caller(&self, headers: &HeaderMap) -> Option<Caller> {
+        if headers.contains_key(CALLER_HEADER) {
+            return None;
+        }
+        let Some(credential) = headers.get(header::AUTHORIZATION) else {
+            return Some(Caller::Anonymous);
+        };
+        let token = credential.to_str().ok()?.strip_prefix("Bearer ")?;
+        let digest = sha256_digest(token.as_bytes());
+        // Every entry is compared, each in constant time over equal-length digests.
+        self.0.iter().fold(None, |found, (known, caller)| {
+            let same = known
+                .bytes()
+                .zip(digest.bytes())
+                .fold(0, |d, (a, b)| d | (a ^ b))
+                == 0;
+            if same { Some(caller.clone()) } else { found }
+        })
     }
 }
 
@@ -526,10 +561,29 @@ mod tests {
     use super::*;
 
     #[test]
-    fn the_caller_comes_from_its_header() {
-        let mut headers = HeaderMap::new();
-        assert_eq!(caller(&headers), Caller::Anonymous);
-        headers.insert(CALLER_HEADER, "alice".parse().unwrap());
-        assert_eq!(caller(&headers), Caller::named("alice"));
+    fn the_caller_comes_from_its_credential() {
+        let callers = Callers::default()
+            .with("s3cret-a", "alice")
+            .with("s3cret-b", "bob");
+        let with = |name: header::HeaderName, value: &str| {
+            let mut headers = HeaderMap::new();
+            headers.insert(name, value.parse().unwrap());
+            callers.caller(&headers)
+        };
+        assert_eq!(callers.caller(&HeaderMap::new()), Some(Caller::Anonymous));
+        let auth = header::AUTHORIZATION;
+        assert_eq!(
+            with(auth.clone(), "Bearer s3cret-a"),
+            Some(Caller::named("alice"))
+        );
+        assert_eq!(
+            with(auth.clone(), "Bearer s3cret-b"),
+            Some(Caller::named("bob"))
+        );
+        assert_eq!(with(auth.clone(), "Bearer s3cret-c"), None);
+        assert_eq!(with(auth.clone(), "Bearer alice"), None);
+        assert_eq!(with(auth, "Basic s3cret-a"), None);
+        let bare = header::HeaderName::from_static(CALLER_HEADER);
+        assert_eq!(with(bare, "alice"), None, "a bare name is refused");
     }
 }

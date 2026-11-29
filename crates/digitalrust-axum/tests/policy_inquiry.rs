@@ -311,7 +311,8 @@ async fn a_manifest_without_a_version_is_refused_and_has_no_routes() {
 }
 
 /// Reviewer check 6 over HTTP: open and listed as unrestricted until a permission is granted;
-/// then only its holder is allowed, and another caller is refused as not allowed (403).
+/// then only its holder is allowed, and another caller is refused as not allowed (403). A caller
+/// is known by its bearer token (3.5): alice's name alone, or a token not configured, is refused.
 #[tokio::test]
 async fn access_is_open_until_a_permission_is_granted() {
     use digitalrust_runtime::iam::{AccessFilter, Caller};
@@ -320,19 +321,22 @@ async fn access_is_open_until_a_permission_is_granted() {
     manager
         .install(customer_inquiry::manifest(), customers().await)
         .unwrap();
-    let router = router(&manager);
-    let as_caller = |who: &str| {
+    let callers = digitalrust_axum::Callers::default()
+        .with("token-alice", "alice")
+        .with("token-bob", "bob");
+    let router = router(&manager).layer(axum::Extension(callers));
+    let with = |name: &str, value: &str| {
         let mut request = post(
             "customer-inquiry",
             "inquire_customer",
             json!({"customerNumber": "0000000042"}),
         );
-        let value = header::HeaderValue::from_str(who).unwrap();
-        request
-            .headers_mut()
-            .insert(digitalrust_axum::CALLER_HEADER, value);
+        let value = header::HeaderValue::from_str(value).unwrap();
+        let name = header::HeaderName::from_bytes(name.as_bytes()).unwrap();
+        request.headers_mut().insert(name, value);
         request
     };
+    let as_caller = |who: &str| with("authorization", &format!("Bearer token-{who}"));
     let unrestricted = |body: &Value| body[0]["unrestricted"].clone();
     let list = || Request::get("/components").body(Body::empty()).unwrap();
 
@@ -349,4 +353,13 @@ async fn access_is_open_until_a_permission_is_granted() {
     let (status, body) = send(&router, as_caller("bob")).await;
     assert_eq!(status, StatusCode::FORBIDDEN);
     assert_eq!(body["reason"], "not_allowed");
+    for unproven in [
+        with(digitalrust_axum::CALLER_HEADER, "alice"),
+        with("authorization", "Bearer alice"),
+        as_caller("mallory"),
+    ] {
+        let (status, body) = send(&router, unproven).await;
+        assert_eq!(status, StatusCode::FORBIDDEN);
+        assert_eq!(body["reason"], "not_allowed");
+    }
 }

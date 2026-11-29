@@ -13,7 +13,7 @@ Aphrodites publishes an official sheet for step 1 only. The sheets for steps 2 t
 |---|---|---|---|
 | [Step 1, Run](Step1_Run.md) | **Compliant** | none | none |
 | [Step 2, Operate](Step2_Operate.md) | Not compliant | 2.5, 2.9, reviewer check 5 | 2.10 |
-| [Step 3, Identify](Step3_Identify.md) | Not compliant | 3.2; 3.5 (reviewer's reading, see below) | none |
+| [Step 3, Identify](Step3_Identify.md) | **Compliant** (after `fix/step3-identity`) | none; 3.2 and 3.5 closed by code | none |
 | [Step 4, Report](Step4_Report.md) | Not certified | none | 4.7; reviewer check 1 |
 | [Step 5, Change a setting](Step5_Change_a_setting.md) | Not compliant | 5.4 | 5.1, 5.2, 5.3, 5.6 |
 | [Step 6, Change a rule](Step6_Change_a_rule.md) | **Compliant** | none | none |
@@ -29,8 +29,6 @@ Aphrodites publishes an official sheet for step 1 only. The sheets for steps 2 t
 |---|---|---|
 | No network between machines for calls | 2.5 | An HTTP `Network` for decorated action keys, and a test across two processes |
 | No network between machines for events | 2.9, 2.10, step 2 check 5 | A real event transport: CloudEvents over HTTP, or Reticulum/LXMF. Run the existing at-least-once tests over it. Make the receiver's record of seen events survive a restart |
-| No build step writes `build_digest` | 3.2 | A build step, for example an `xtask`, that digests the built component and writes it into the binding, with a test against the built file |
-| The caller header is trusted as sent | 3.5 (reviewer's reading) | Verify an authenticated identity, and refuse a bare name |
 | A setting that needs a restart never takes effect; "at most once" holds only within a run | 5.4 | Apply pending settings at start. Store the revision and the remembered outcomes |
 | The operator path for replacement skips the way-back check and keeps nothing | 7.2 | Give operators the twin's replacement path, or make `ComponentManager::replace` private. Test on the same store |
 | Steps 1 and 2 of the T3 scenario, and reviewer check 1, assert HTTP 200 only | step 7 checks 1, 2 | Assert the answer body: customer `0000000042` found |
