@@ -15,8 +15,11 @@
 
 use crate::registry::Codec;
 use digitalrust_core::concept::Value;
+use digitalrust_core::id::Id;
 use digitalrust_core::operation::{Ending, Input, Invalid, Output, Refused, View};
 use serde_json::{Map, Value as Json, json};
+use std::collections::BTreeSet;
+use std::sync::Mutex;
 
 pub struct JsonCodec;
 
@@ -84,6 +87,90 @@ impl Codec for JsonCodec {
         };
         answer.to_string().into_bytes()
     }
+}
+
+/// The input as the JSON body [`JsonCodec::decode`] reads, for a call to another process.
+pub fn encode_input(input: &Input) -> Vec<u8> {
+    let fields: Map<String, Json> = input.iter().map(|(k, v)| (k.clone(), value(v))).collect();
+    Json::Object(fields).to_string().into_bytes()
+}
+
+/// Reads an answer [`JsonCodec::encode`] wrote in another process. `None` when the body is not one.
+pub fn decode_ending(body: &[u8]) -> Option<Ending> {
+    let answer: Json = serde_json::from_slice(body).ok()?;
+    let text = |name: &str| answer.get(name)?.as_str();
+    Some(match (text("ending")?, text("outcome")) {
+        ("result", Some("not_found")) => Ending::Result(Output::Entity(None)),
+        ("result", Some("ok")) => Ending::Result(match &answer["value"] {
+            Json::Null => Output::Nothing,
+            Json::String(id) => Output::Id(Id::from_text(id)),
+            Json::Array(views) => Output::Entities(views.iter().map(view).collect::<Option<_>>()?),
+            one => Output::Entity(Some(view(one)?)),
+        }),
+        ("refused", _) => {
+            let message = text("message").unwrap_or_default();
+            Ending::Refused(match text("reason")? {
+                "invalid_input" => Refused::InvalidInput(Invalid::new(
+                    intern(text("check")?)?,
+                    text("field"),
+                    message,
+                )),
+                "not_allowed" => Refused::NotAllowed,
+                "unknown_operation" => Refused::UnknownOperation(message.to_owned()),
+                _ => return None,
+            })
+        }
+        ("failure", None) => Ending::Failure,
+        ("failure", Some(outcome)) => Ending::Unavailable(outcome.to_owned()),
+        _ => return None,
+    })
+}
+
+fn view(entity: &Json) -> Option<View> {
+    let values = entity["values"]
+        .as_object()?
+        .iter()
+        .map(|(k, v)| {
+            let v = match v {
+                Json::Bool(b) => Value::Bool(*b),
+                Json::Number(n) => Value::Int(n.as_i64()?),
+                Json::String(t) => Value::Text(t.clone()),
+                _ => return None,
+            };
+            Some((k.clone(), v))
+        })
+        .collect::<Option<_>>()?;
+    let related = entity["related"]
+        .as_object()?
+        .iter()
+        .map(|(role, ids)| {
+            let ids = ids.as_array()?.iter();
+            let ids = ids.map(|i| Some(Id::from_text(i.as_str()?)));
+            Some((role.clone(), ids.collect::<Option<_>>()?))
+        })
+        .collect::<Option<_>>()?;
+    Some(View {
+        id: Id::from_text(entity["id"].as_str()?),
+        entity_type: intern(entity["type"].as_str()?)?,
+        values,
+        related,
+    })
+}
+
+/// Entity types and checks are `'static` names; one from another process is leaked once.
+/// Past a few hundred distinct names the answer is not read, so a peer cannot grow memory without end.
+fn intern(name: &str) -> Option<&'static str> {
+    static NAMES: Mutex<BTreeSet<&'static str>> = Mutex::new(BTreeSet::new());
+    let mut names = NAMES.lock().unwrap_or_else(|e| e.into_inner());
+    if let Some(known) = names.get(name) {
+        return Some(known);
+    }
+    if names.len() >= 512 {
+        return None;
+    }
+    let leaked: &'static str = Box::leak(name.into());
+    names.insert(leaked);
+    Some(leaked)
 }
 
 fn entity(view: &View) -> Json {
@@ -238,6 +325,42 @@ mod tests {
             not_allowed,
             br#"{"ending":"refused","message":"not allowed","reason":"not_allowed"}"#
         );
+    }
+
+    #[test]
+    fn every_answer_reads_back_as_its_ending() {
+        let view = View {
+            id: Id::from_text("0042"),
+            entity_type: "Customer",
+            values: [
+                ("lastName".to_owned(), Value::text("Lovelace")),
+                ("age".to_owned(), Value::Int(36)),
+            ]
+            .into(),
+            related: [("policies".to_owned(), vec![Id::from_text("0301")])].into(),
+        };
+        let endings = [
+            Ending::Result(Output::Nothing),
+            Ending::Result(Output::Id(Id::from_text("7"))),
+            Ending::Result(Output::Entity(Some(view.clone()))),
+            Ending::Result(Output::Entity(None)),
+            Ending::Result(Output::Entities(vec![view])),
+            Ending::Result(Output::Entities(vec![])),
+            Ending::Refused(Refused::InvalidInput(Invalid::new(
+                "restriction",
+                Some("year"),
+                "too long",
+            ))),
+            Ending::Refused(Refused::NotAllowed),
+            Ending::Failure,
+            Ending::Unavailable("contention".into()),
+        ];
+        for ending in endings {
+            assert_eq!(decode_ending(&JsonCodec.encode(&ending)), Some(ending));
+        }
+        assert_eq!(decode_ending(b"{}"), None);
+        let input = JsonCodec.decode(br#"{"n":"0042","k":3,"b":true}"#).unwrap();
+        assert_eq!(JsonCodec.decode(&encode_input(&input)).unwrap(), input);
     }
 
     #[test]

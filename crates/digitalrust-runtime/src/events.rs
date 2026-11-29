@@ -34,7 +34,7 @@ type Subscriber = Arc<dyn Fn(&Event) -> Result<(), String> + Send + Sync>;
 /// In-process publish and subscribe by event type (2.6, 2.8), and the receiving end across machines.
 pub struct Bus {
     subscribers: Mutex<BTreeMap<String, Vec<Subscriber>>>,
-    // shortcut: in memory, so a repeat after a restart is applied again; keep it in the store when subscribers' effects are durable.
+    // shortcut: in memory, so a repeat after a restart is applied again; a receiver that must survive one uses `digitalrust_host::remote::SeenFile`.
     seen: Mutex<HashSet<(String, Id)>>,
     warn: Box<dyn Fn(&str) + Send + Sync>,
 }
@@ -97,7 +97,7 @@ fn lock<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
 }
 
 /// A network that carries events between machines (1.21, 2.9).
-// shortcut: only `MemoryNetwork` exists; RCH's Reticulum/LXMF adapter implements this at the mesh step, carrying type and data in LXMF fields.
+// shortcut: `MemoryNetwork` and CloudEvents over HTTP (`digitalrust_host::remote::CloudEventsHttp`) exist; RCH's Reticulum/LXMF adapter implements this at the mesh step, carrying type and data in LXMF fields.
 pub trait Network {
     /// True when the network acknowledged delivery. That says the event arrived, not that it was processed (2.10).
     fn send(&self, event: &Event) -> impl Future<Output = bool> + Send;

@@ -185,7 +185,10 @@ impl Network for TwinHost {
 }
 
 // shortcut: one connection per request; pool them (hyper-util's client, retries off) when report rates matter.
-async fn exchange(authority: &str, request: Request<Full<Bytes>>) -> Option<(StatusCode, Bytes)> {
+pub(crate) async fn exchange(
+    authority: &str,
+    request: Request<Full<Bytes>>,
+) -> Option<(StatusCode, Bytes)> {
     let stream = TcpStream::connect(authority).await.ok()?;
     let (mut sender, connection) = http1::handshake(TokioIo::new(stream)).await.ok()?;
     tokio::spawn(connection);

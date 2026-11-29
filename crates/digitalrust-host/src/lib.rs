@@ -3,6 +3,7 @@
 pub mod assembly;
 pub mod files;
 pub mod installation;
+pub mod remote;
 pub mod security;
 pub mod telemetry;
 pub mod twin;

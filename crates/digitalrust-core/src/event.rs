@@ -20,7 +20,6 @@ pub struct Event {
 
 impl Event {
     /// A new event with a fresh ID and the current time.
-    // shortcut: `Id::generate` is unique per process run, which (source, ID) deduplication needs; move to UUIDv7 with core's ID.
     pub fn new(source: impl Into<String>, ty: impl Into<String>, data: Fields) -> Self {
         let time = SystemTime::now()
             .duration_since(UNIX_EPOCH)

@@ -1,10 +1,9 @@
 //! Network component: carries a call from one component to a public operation of another
-//! (Aphrodites 2.4, 2.5). Events across machines (2.9, 2.10) are not routed here yet.
+//! (Aphrodites 2.4, 2.5). Events across machines (2.9, 2.10) go over [`crate::events::Network`].
 //!
 //! [`crate::components::ComponentManager`] is the in-process implementation. It hands a call with a
-//! `decorator` to the network connected under that name.
-// shortcut: no HTTP implementation; digitalrust-axum has no HTTP client among its dependencies. Add one
-// (hyper-util or reqwest) when a component first runs on another machine.
+//! `decorator` to the network connected under that name, such as `digitalrust_host::remote::HttpNetwork`
+//! for a component served by another process.
 
 use digitalrust_core::operation::{Ending, Input};
 use std::future::Future;

@@ -377,6 +377,34 @@ async fn serve<F: Future<Output = Ending>>(
     response
 }
 
+/// What a receiver does with an event from another machine: `Ok(false)` for a repeat, `Err` when
+/// it could not apply or record it (for example `SeenFile::receive` in digitalrust-host).
+pub type Receiver = Arc<dyn Fn(&Event) -> Result<bool, String> + Send + Sync>;
+
+/// `POST /events` with one structured CloudEvents JSON event (2.9). Answers 200
+/// `{"repeat": bool}` once `receive` applied or recognised it, which is the acknowledgement
+/// (2.10); 400 for a body that is not a CloudEvent; 500 when `receive` failed, so the sender resends.
+pub fn events<H>(receive: Receiver) -> Router<H>
+where
+    H: Clone + Send + Sync + 'static,
+{
+    let route = move |body: Bytes| async move {
+        let event = match digitalrust_codecs::events::from_cloudevent(&body) {
+            Ok(event) => event,
+            Err(reason) => return (StatusCode::BAD_REQUEST, reason).into_response(),
+        };
+        match receive(&event) {
+            Ok(first) => (
+                [(header::CONTENT_TYPE, "application/json")],
+                json!({"repeat": !first}).to_string(),
+            )
+                .into_response(),
+            Err(_) => StatusCode::INTERNAL_SERVER_ERROR.into_response(),
+        }
+    };
+    Router::new().route("/events", post(route))
+}
+
 /// The header that names the caller of an operation.
 pub const CALLER_HEADER: &str = "x-digitalrust-caller";
 

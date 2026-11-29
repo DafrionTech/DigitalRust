@@ -12,7 +12,7 @@ Aphrodites publishes an official sheet for step 1 only. The sheets for steps 2 t
 | Sheet | Verdict | Failing rows | Not checked |
 |---|---|---|---|
 | [Step 1, Run](Step1_Run.md) | **Compliant** | none | none |
-| [Step 2, Operate](Step2_Operate.md) | Not compliant | 2.5, 2.9, reviewer check 5 | 2.10 |
+| [Step 2, Operate](Step2_Operate.md) | **Compliant** (on `fix/step2-network`; was not compliant at `0fff8db`) | none | none |
 | [Step 3, Identify](Step3_Identify.md) | Not compliant | 3.2; 3.5 (reviewer's reading, see below) | none |
 | [Step 4, Report](Step4_Report.md) | Not certified | none | 4.7; reviewer check 1 |
 | [Step 5, Change a setting](Step5_Change_a_setting.md) | Not compliant | 5.4 | 5.1, 5.2, 5.3, 5.6 |
@@ -20,15 +20,13 @@ Aphrodites publishes an official sheet for step 1 only. The sheets for steps 2 t
 | [Step 7, Replace a component](Step7_Replace_a_component.md) | Not compliant | 7.2 | reviewer checks 1, 2 |
 | [Dionysus UI Kit (client)](Dionysus_DUK.md) | Not compliant | DUK-01, DUK-06, DUK-07, DUK-11; Dionysus 2.1, 2.6, scenario 5, 4.1 | DUK-03, DUK-10, DUK-12, DUK-14, DUK-15, check 3.a |
 
-**What DigitalRust may state.** DigitalRust has demonstrated step 1. Level C, the first certifiable level, needs step 2 as well, and step 2 fails. The framework's `LEVEL` constant (`crates/digitalrust-runtime/src/components.rs`) says C. That is more than the evidence shows. There is no level below C to state instead, so this is a decision for the owner.
+**What DigitalRust may state.** DigitalRust has demonstrated step 1. Level C, the first certifiable level, needs step 2 as well. Step 2 is shown on `fix/step2-network`, so once that branch is merged the framework's `LEVEL` constant (`crates/digitalrust-runtime/src/components.rs`), which says C, matches the evidence.
 
 ## What closes each gap
 
 ### Needs code
 | Gap | Rule | Work |
 |---|---|---|
-| No network between machines for calls | 2.5 | An HTTP `Network` for decorated action keys, and a test across two processes |
-| No network between machines for events | 2.9, 2.10, step 2 check 5 | A real event transport: CloudEvents over HTTP, or Reticulum/LXMF. Run the existing at-least-once tests over it. Make the receiver's record of seen events survive a restart |
 | No build step writes `build_digest` | 3.2 | A build step, for example an `xtask`, that digests the built component and writes it into the binding, with a test against the built file |
 | The caller header is trusted as sent | 3.5 (reviewer's reading) | Verify an authenticated identity, and refuse a bare name |
 | A setting that needs a restart never takes effect; "at most once" holds only within a run | 5.4 | Apply pending settings at start. Store the revision and the remembered outcomes |
