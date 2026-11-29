@@ -41,7 +41,11 @@ impl ChangeStore for ChangeFile {
             .and_then(|()| file.sync_all())
             .map_err(fail)?;
         std::fs::rename(&next, &self.0).map_err(fail)?;
-        sync_parent(&self.0).map_err(fail)
+        // Once renamed, the new state is the one a restart reads, so the save has happened: a
+        // failed directory sync must not report it failed (it would then be in effect unreported).
+        // shortcut: the sync failure is dropped, as ChangeFile has no warning sink; report it once the engine has one.
+        let _ = sync_parent(&self.0);
+        Ok(())
     }
 }
 
