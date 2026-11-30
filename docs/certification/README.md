@@ -1,6 +1,6 @@
 # DigitalRust certification, 28 November 2026
 
-Reviewed commit `0fff8db` (main after PR #28). The fixes of PR #30 (branches `fix/step2-network`, `fix/step3-identity`, `fix/step5-7`, `fix/duk`) then updated the rows they close; see each sheet's update line. Those updates were then reviewed independently on 29 November 2026 ([review-pr30.md](review-pr30.md), PR #41). It confirmed every row except 2.10 and 5.4, which it found partly met; PR #42 closes both, and the verdicts below assume it is merged. Each sheet was filled in by a separate reviewer. The reviewer ran the tests that serve as evidence and read the code for the "look" rows. No code was changed during the review.
+Reviewed commit `0fff8db` (main after PR #28). The fixes of PR #30 then updated the rows they close, and [review-pr30.md](review-pr30.md) (PR #41) reviewed them; PR #42 closed what it found partly met. On 29 November 2026 the sheets for steps 2, 3, 5 and 7 and the client were re-reviewed again, each by a separate reviewer independent of the fixes, at `ee7188f`. Every reviewer ran the tests that serve as evidence, read the code for the "look" rows, and broke the code briefly to see whether the tests notice. No code was changed during the reviews.
 
 Aphrodites publishes an official sheet for step 1 only. The sheets for steps 2 to 7 are DigitalRust's own. They follow the step 1 format and its verdict rules:
 - **Compliant:** every row is shown.
@@ -12,21 +12,28 @@ Aphrodites publishes an official sheet for step 1 only. The sheets for steps 2 t
 | Sheet | Verdict | Failing rows | Not checked |
 |---|---|---|---|
 | [Step 1, Run](Step1_Run.md) | **Compliant** | none | none |
-| [Step 2, Operate](Step2_Operate.md) | **Compliant** (was not compliant at `0fff8db`; 2.5, 2.9, 2.10 and check 5 closed by code) | none | none |
-| [Step 3, Identify](Step3_Identify.md) | **Compliant** (was not compliant at `0fff8db`; 3.2 and 3.5 closed by code) | none | none |
+| [Step 2, Operate](Step2_Operate.md) | Not compliant | 2.10: the framework cannot describe a component's events, because no component declares the types it publishes | none |
+| [Step 3, Identify](Step3_Identify.md) | Not compliant | 3.3: a build whose digest does not match its binding is refused, not warned about (reviewer's reading) | 3.2, generator half (G6) |
 | [Step 4, Report](Step4_Report.md) | Not certified | none | 4.7; reviewer check 1 |
-| [Step 5, Change a setting](Step5_Change_a_setting.md) | Not certified (was not compliant at `0fff8db`; 5.4 and 5.6 closed by code) | none | 5.1, 5.2, 5.3 |
+| [Step 5, Change a setting](Step5_Change_a_setting.md) | Not certified | none | 5.1, 5.2, 5.3 |
 | [Step 6, Change a rule](Step6_Change_a_rule.md) | **Compliant** | none | none |
-| [Step 7, Replace a component](Step7_Replace_a_component.md) | **Compliant** (was not compliant at `0fff8db`; 7.2 and checks 1, 2 closed by code) | none | none |
-| [Dionysus UI Kit (client)](Dionysus_DUK.md) | Not compliant | DUK-06; Dionysus 2.1, 4.1 (was also DUK-01, DUK-07, DUK-11, 2.6 and scenario 5 at `0fff8db`; closed by code, DUK-11 now needs a design review and Yara) | DUK-03, DUK-10, DUK-11, DUK-12, DUK-14, DUK-15, check 3.a |
+| [Step 7, Replace a component](Step7_Replace_a_component.md) | **Compliant** | none | none |
+| [Dionysus UI Kit (client)](Dionysus_DUK.md) | Not compliant | DUK-01 (`psm` not an accepted exception; notices not checked), DUK-06, DUK-11 (Yara not built); Dionysus 2.1, step 4 | DUK-03, DUK-10, DUK-12, DUK-14, DUK-15, step 3 |
 
-**What DigitalRust may state.** DigitalRust has demonstrated step 1. Level C, the first certifiable level, needs step 2 as well. Step 2 is now shown, so the framework's `LEVEL` constant (`crates/digitalrust-runtime/src/components.rs`), which says C, matches the evidence.
+**What DigitalRust may state.** DigitalRust has demonstrated step 1. Level C, the first certifiable level, needs step 2 as well, and step 2 fails on 2.10. The framework's `LEVEL` constant (`crates/digitalrust-runtime/src/components.rs`) says C. That is more than the evidence shows; closing 2.10 makes it true.
 
 ## What closes each gap
 
 ### Needs code
 | Gap | Rule | Work |
 |---|---|---|
+| No component declares the event types it publishes; the AsyncAPI document is a hand-written list | 2.10 | Declare event types with the component, warn on or refuse an undeclared type, build the document from the declarations, and test it against them |
+| A dispatcher without `.events(...)` publishes events with an empty source; the receiver refuses them and `relay_every` resends them forever without a warning | 2.9, 2.10 | Require a source, and treat a 4xx answer as a permanent refusal that is reported |
+| The acknowledgement failure paths (500 from `POST /events`, a non-2xx answer to `CloudEventsHttp`) are untested | 2.10 | Tests for both |
+| `Callers` accepts an empty token, and a duplicate token silently goes to the last caller | 3.5 | Refuse both when configuring |
+| The build digest test passes when `build_digest()` digests the wrong file | 3.4 | Compare with the digest of `current_exe` |
+| `ChangeFile`'s atomic write is untested; a failed directory sync is dropped | 5.4 | A test that breaks the write, and report a failed sync |
+| The generated `update_` advertises an owned child's fields even when its role is not navigable; clearing a typed poster file name sends `""` | Dionysus 2.6 | Leave non-navigable roles out of the schema; send nothing for a cleared field |
 | Client: Editor sees no change on a restricted server until a call is allowed | DUK-06, Dionysus 2.1 | A server answer that says which operations a caller may perform (Aphrodites 2.13). Dionysus has not specified its shape |
 | Client: Yara; unmapped tokens | DUK-11 | Build Yara; map fonts, elevation and glow |
 | No client event wire over HTTP; Filmology publishes no events | Dionysus 4.1 | An event wire for clients and Filmology events. The specification has not chosen the wire |
