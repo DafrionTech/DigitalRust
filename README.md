@@ -22,6 +22,10 @@ Concepts coordinated by declarative synchronization rules also work. They are de
 
 **Certification (29 November 2026, re-reviewed).** Steps 1, 6 and 7 are compliant. Steps 4 and 5 are not certified: nothing fails, and rules that need the twin host are unchecked. Step 2 fails on 2.10 (no component declares its event types) and Step 3 on 3.3 (a mismatched build is refused, not warned about). The client kit is not compliant. Each sheet names the rules still failing or unchecked, and what closes them: [docs/certification](docs/certification/README.md). The framework states level C, which needs Step 2.
 
+## Architecture decisions
+
+See the [Architecture Decision Register](docs/adr/README.md) for adopted, proposed and deferred choices, implementation status, evidence and linked issues. Contributors and coding agents must follow the [maintenance instructions](AGENTS.md) and update affected decisions in the same pull request.
+
 ## Layout
 
 | Crate | Holds | Depends on |
