@@ -23,8 +23,7 @@
 |---|---|
 | `cargo test --workspace` | 185 passed, 0 failed, 0 ignored (on `fix/step2-network`) |
 | `cargo test --workspace` on `fix/step2-10-step5-4` at `a655beb` (rustc 1.99.1) | 198 passed, 0 failed, 0 ignored |
-| `cargo test --manifest-path adapters/seaorm-sqlite/Cargo.toml --all-targets` on `fix/step2-10-step5-4` | 11 passed, 0 failed, 0 ignored |
-| `cargo test --manifest-path adapters/seaorm-sqlite/Cargo.toml --all-targets` | 11 passed, 0 failed, 0 ignored |
+| `cargo test --manifest-path adapters/seaorm-sqlite/Cargo.toml --all-targets` on `fix/step2-10-step5-4` at `a655beb` | 11 passed, 0 failed, 0 ignored |
 
 Also run, as part of these:
 - **Scenario:** the seven steps of `Aphrodites_3_Reference_Policy_Inquiry.md`, revision 1, over HTTP: `crates/digitalrust-axum/tests/policy_inquiry.rs::policy_inquiry_steps_1_to_7_over_http`. All seven pass.
