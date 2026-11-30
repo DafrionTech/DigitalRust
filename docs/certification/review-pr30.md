@@ -36,6 +36,8 @@ Every test the sheets name exists and passes. Where a verdict below differs from
 | DUK | Scenario step 5 | shown | **holds**; the new create-through-update branch is untested |
 | DUK | R3AKT 2 px field border (DUK-11 part) | holds | **partly**: a focused or invalid Select drops to a 1 pt edge |
 
+**Partly** is not a verdict of its own. Under the sheets' rules (`README.md`) such a row **fails**: part of it is shown, part is not, and the rest of this review says which.
+
 **Effect on the verdicts.** Step 2 and Step 5 are not compliant as the sheets now stand: 2.10 and 5.4 are partly met. Step 3 and Step 7 hold row by row. Step 3 carries the 3.2/3.3 conflict in B4, which the owner should settle before 0.1.0. The DUK verdict stays "Not compliant". DUK-01 should go back to an owner decision on `psm`.
 
 ## Step 2, "Operate" (§8)
@@ -218,7 +220,7 @@ What is missing:
 
 | # | Where | What | Scenario |
 |---|---|---|---|
-| B1 | `crates/digitalrust-host/src/remote.rs:75-77` | Every remote 404 becomes `Unreachable` before the body is read. The server answers an unknown operation with 404 and a JSON body (`crates/digitalrust-axum/src/lib.rs:460`) | The peer runs a version without that operation. In process this is a refusal; remotely it is `holder_unavailable`, and callers retry something that will never succeed. Fix: decode the body first; unreachable only for a 404 without one |
+| B1 | `crates/digitalrust-host/src/remote.rs:75-77` | Every remote 404 becomes `Unreachable` before the body is read. The server answers an unknown operation with 404 and a JSON body (`crates/digitalrust-axum/src/lib.rs:460`) | The peer runs a version without that operation. In process this is a refusal; remotely it is `holder_unavailable`, and callers retry something that will never succeed. The mapping is meant for an absent component (`remote.rs:63-64`), but the server answers that the same way: `offers(component, name)` is false for both, so both get 404 with the same body (`lib.rs:326`). The client cannot tell them apart, so decoding the body first would turn an absent component into a refusal. Fix: have the server answer an absent component differently from an unknown operation (another status, or a body that says which), then map only the absent component to unreachable |
 | B2 | `crates/digitalrust-runtime/src/rule_change.rs:101-102` with `change.rs:278` | L2 is in effect before it is kept | See 5.4 |
 | B3 | `crates/digitalrust-host/src/files.rs:35-44`; `remote.rs:115-142` | `ChangeFile` and `SeenFile` do not fsync the directory. A `SeenFile` key and its newline can be torn | A change or event applied twice after a power loss |
 | B4 | `crates/digitalrust-host/src/assembly.rs:31-36` | `install` refuses a manifest whose binding names another build. Rule 3.3 says a missing or invalid binding "still runs… a warning, not a refusal" | A build re-linked or stripped after `bind` will not start, where 3.3 asks it to run unbound. Owner's call: either a mismatched digest counts as an invalid binding (run unbound, warn), or the sheet argues why refusing is right. Also, only tests call `assembly::install`. The replacement path takes its build digest from the artifact (`crates/digitalrust-host/src/installation.rs:86`) and never compares `binding.build_digest` |
