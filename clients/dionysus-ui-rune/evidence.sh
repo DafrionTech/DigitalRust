@@ -49,6 +49,11 @@ mkdir -p $e/graph-gallery
 for scene in small-readonly small-editable-events small-editable-stale stress-100 stress-1000; do
   env -u DISPLAY -u WAYLAND_DISPLAY target/debug/dionysus-graph-gallery --scene $scene --settle --snap $e/graph-gallery/$scene.png > /dev/null
 done
+# GalaxyView (DigitalRust #61): clustered fixtures through galaxy_view.
+mkdir -p $e/galaxy
+for scene in galaxy-small galaxy-explore galaxy-zoomed galaxy-refresh galaxy-100 galaxy-1000; do
+  env -u DISPLAY -u WAYLAND_DISPLAY target/debug/dionysus-galaxy-gallery --scene $scene --settle --snap $e/galaxy/$scene.png > /dev/null
+done
 # Visual certification (Phase 5): the reference screenshots in evidence/visual/ (tests/visual.rs).
 DUK_BLESS=1 cargo test --test visual
 cargo test 2>&1 | grep -E '^test |test result' > $e/tests.txt

@@ -7,15 +7,14 @@
 
 #![forbid(unsafe_code)]
 
-use std::sync::Mutex;
-
 use dionysus_theme::Look;
+use dionysus_ui_rune::bench;
 use dionysus_ui_rune::graph_view::{self, GraphView, Hooks, ring};
 use dionysus_ui_rune::render::{Skin, heading};
 use dionysus_visualization::edit::{HostAnswer, ItemId, Moves, Proposal, ProposalId, Proposals, Revision, Snapshot, refresh};
 use dionysus_visualization::select::{Dir, Mods, MultiSelection, along};
 use dionysus_visualization::{Edge, EdgeKind, EdgeLabel, Graph, Item, Layout, Point, Property, Viewport, fixtures, hit, labels, layout, pt};
-use rune::{AppSpec, Cx, Drag, El, FrameEncoded, FrameOutcome, Key, KeyEvent, LiveRegion, Phase, TextEdit, Tx, WheelEvent, col, row, text};
+use rune::{AppSpec, Cx, Drag, El, Key, KeyEvent, LiveRegion, Phase, TextEdit, Tx, WheelEvent, col, row, text};
 use rune_kit::{Button, ButtonVariant, Card, TextInput};
 
 /// The drawing's size in points.
@@ -178,9 +177,6 @@ impl Host {
 
 // ---- The view ----
 
-/// Frame timing for `--bench`: (frame start, build + encode ms) of each drawn frame.
-static FRAMES: Mutex<Vec<(std::time::Instant, f64)>> = Mutex::new(Vec::new());
-const BENCH_FRAMES: usize = 300;
 
 struct Gallery {
     look: Look,
@@ -627,8 +623,8 @@ const SCENES: &[(&str, Scene)] = &[
 /// `--bench`: pans to and fro every frame and wakes at once, so the window draws back to back.
 fn poll(s: &mut Gallery, now: f64, tx: &mut Tx) -> bool {
     let Some(dir) = s.bench else { return false };
-    let drawn = FRAMES.lock().map_or(0, |f| f.len());
-    if drawn >= BENCH_FRAMES {
+    let drawn = bench::drawn();
+    if drawn >= bench::FRAMES {
         tx.close_window();
         return false;
     }
@@ -639,45 +635,6 @@ fn poll(s: &mut Gallery, now: f64, tx: &mut Tx) -> bool {
     }
     tx.wake_at(now);
     true
-}
-
-fn record(f: &FrameEncoded) {
-    let (Some(start), Some(build), Some(encode)) = (f.started(), f.update_ms(), f.encode_ms()) else { return };
-    if f.outcome() != FrameOutcome::Drawn {
-        return;
-    }
-    let Ok(mut frames) = FRAMES.lock() else { return };
-    frames.push((start, build + encode));
-    if frames.len() == BENCH_FRAMES {
-        report(&frames);
-    }
-}
-
-fn percentile(mut v: Vec<f64>, p: f64) -> f64 {
-    v.sort_by(f64::total_cmp);
-    v.get(((v.len() as f64 - 1.0) * p).round() as usize).copied().unwrap_or(f64::NAN)
-}
-
-/// Peak resident memory, from the kernel's own count.
-fn peak_rss() -> String {
-    let status = std::fs::read_to_string("/proc/self/status").unwrap_or_default();
-    status.lines().find_map(|l| l.strip_prefix("VmHWM:")).map_or_else(|| "unknown".into(), |v| v.trim().to_owned())
-}
-
-fn report(frames: &[(std::time::Instant, f64)]) {
-    // The first frames build the tree and upload glyphs; steady panning is what is measured.
-    let steady = &frames[frames.len().min(30)..];
-    let cost: Vec<f64> = steady.iter().map(|f| f.1).collect();
-    let gaps: Vec<f64> = steady.windows(2).map(|w| (w[1].0 - w[0].0).as_secs_f64() * 1000.0).collect();
-    println!(
-        "bench: {} frames; build+encode ms p50 {:.2} p95 {:.2}; frame interval ms p50 {:.2} p95 {:.2}; peak RSS {}",
-        steady.len(),
-        percentile(cost.clone(), 0.5),
-        percentile(cost, 0.95),
-        percentile(gaps.clone(), 0.5),
-        percentile(gaps, 0.95),
-        peak_rss()
-    );
 }
 
 fn init() -> Gallery {
@@ -692,7 +649,7 @@ fn init() -> Gallery {
 
 fn main() {
     let spec = AppSpec { scenes: SCENES, poll: Some(poll), ..AppSpec::new("Graph engine gallery", (1120.0, 800.0), init, view) };
-    rune::App::new(spec).on_frame_encoded(record).run();
+    rune::App::new(spec).on_frame_encoded(bench::record).run();
 }
 
 #[cfg(test)]

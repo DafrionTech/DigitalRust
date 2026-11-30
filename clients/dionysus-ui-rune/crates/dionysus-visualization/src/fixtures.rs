@@ -84,6 +84,34 @@ pub fn stress(n: usize, seed: u64) -> Graph {
     Graph { nodes, edges }
 }
 
+/// `n` stars in `k` clusters ("Cluster A", "Cluster B", ...; earlier ones larger), with about 1.5
+/// edges per node, six in seven inside a cluster. Returns the graph and each node's cluster.
+pub fn clustered(n: usize, k: usize, seed: u64) -> (Graph, Vec<String>) {
+    let k = k.clamp(1, 26);
+    let mut state = seed;
+    // The smaller of two draws: cluster sizes fall off, as real neighbourhoods do.
+    let cluster: Vec<usize> = (0..n).map(|_| (next(&mut state) % k as u64).min(next(&mut state) % k as u64) as usize).collect();
+    let names: Vec<String> = cluster.iter().map(|&c| format!("Cluster {}", (b'A' + c as u8) as char)).collect();
+    let nodes = (0..n).map(|i| node(format!("n-{:04}", i + 1), format!("Star {}", i + 1), &names[i])).collect();
+    let by: Vec<Vec<usize>> = (0..k).map(|c| (0..n).filter(|&i| cluster[i] == c).collect()).collect();
+    let target = if n < 2 { 0 } else { n * 3 / 2 };
+    let (mut seen, mut edges, mut tries) = (HashSet::new(), Vec::with_capacity(target), 0);
+    while edges.len() < target && tries < target * 20 {
+        tries += 1;
+        let a = (next(&mut state) % n as u64) as usize;
+        let pool = if next(&mut state).is_multiple_of(7) { None } else { Some(&by[cluster[a]]) };
+        let b = match pool {
+            Some(p) => p[(next(&mut state) % p.len() as u64) as usize],
+            None => (next(&mut state) % n as u64) as usize,
+        };
+        if a == b || !seen.insert((a.min(b), a.max(b))) {
+            continue;
+        }
+        edges.push(edge(format!("e-{:04}", edges.len() + 1), a, b, EdgeKind::Link, "links"));
+    }
+    (Graph { nodes, edges }, names)
+}
+
 /// Names may hold anything; tabs and newlines would break the one-line-per-item form.
 fn esc(s: &str) -> String {
     s.replace('\\', "\\\\").replace('\t', "\\t").replace('\n', "\\n").replace('\r', "\\r")
@@ -160,6 +188,17 @@ mod tests {
         assert_ne!(canonical(&stress(100, 7)), canonical(&stress(100, 8)));
         assert_eq!(stress(1, 7).edges.len(), 0);
         assert_eq!(stress(3, 7).edges.len(), 3);
+    }
+
+    #[test]
+    fn clustered_is_deterministic_and_mostly_inside() {
+        let (g, c) = clustered(1000, 12, 7);
+        assert_eq!(canonical(&g), canonical(&clustered(1000, 12, 7).0));
+        assert_eq!((g.nodes.len(), g.edges.len(), c.len()), (1000, 1500, 1000));
+        assert!(g.edges.iter().all(|e| e.from != e.to));
+        let inside = g.edges.iter().filter(|e| c[e.from] == c[e.to]).count();
+        assert!(inside * 10 > g.edges.len() * 8, "{inside} of 1500 inside");
+        assert_eq!(clustered(1, 3, 7).0.edges.len(), 0);
     }
 
     #[test]
