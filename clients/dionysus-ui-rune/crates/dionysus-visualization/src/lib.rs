@@ -14,6 +14,8 @@ pub mod edit;
 pub mod select;
 /// UML class models: compartments, typed edits, undo, text form and SVG export (#59).
 pub mod class;
+/// GalaxyView: a whole graph as clusters of stars, placed stably by id (#61).
+pub mod galaxy;
 /// Dependency traversal, host impact assessments and snapshot comparison (#62).
 pub mod impact;
 

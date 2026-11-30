@@ -539,8 +539,57 @@ Windows msvc 256, Android aarch64 270 (`summary.md`; axum, tokio and hyper inclu
   copyleft, compatible with EPL-2.0) and this repository's EPL-2.0 crates.
 - **Name scan.** Only `tiny-skia`, Rune's pure-Rust port, matches.
 
+## GalaxyView (DigitalRust #61)
+
+Date: 2026-11-30, same host and Rune revision as above. ADR-014 (Rune primary; renderer-independent
+contracts): the layout is in `dionysus-visualization` (`src/galaxy.rs`, no renderer), the Rune
+drawing in `src/galaxy_view.rs`. No new dependency.
+
+- **Layout** (`galaxy::Galaxy`): the host names each node's cluster; each cluster is a sunflower
+  (Vogel's spiral, golden angle) with its busiest stars innermost, and clusters spiral out from the
+  first one until their rims clear every earlier rim by 48 points. Placement is keyed by stable id,
+  so the same snapshot lands the same way in any node order (test), and it is incremental: a star
+  keeps its slot while it lives, new stars take the next slots, removed ones leave a gap. A cluster's
+  rim is sized for the next power of two of its slots, so it pushes later clusters only when it
+  doubles. 1,000 nodes in 12 clusters: update and frame in 1.4 ms (release, `large_frames_are_timed`).
+- **Exploration**: collapse and expand (a collapsed cluster is one disc; edges to it merge into one
+  line with a count), hide and show (a filter; colours stay with the cluster), semantic zoom (no
+  names below 45 %, each cluster's hub from 45 %, every star from 120 %), search by name or id
+  (case-insensitive), focus (selecting expands the star's cluster and reveals it), hit-testing.
+  Star size follows link count, or a weight the host gives; colour follows the cluster, drawn from
+  the look's tokens, and every cluster is named on screen and in its stars' names.
+- **Keyboard and assistive technology**: each cluster label is a button (collapse or expand), each
+  star a button named "Star 4, Cluster C, selected, found"; Tab walks a cluster from its hub
+  outward. Arrows pan, + and − zoom, 0 fits, Escape clears. Nothing animates, so Reduce Motion has
+  nothing to shorten.
+- **The gallery** (`src/bin/dionysus-galaxy-gallery.rs`): clustered fixtures (60 stars in 5
+  clusters, 100, 1,000; seed 7), Search, Selection, Clusters and an Events card that hears every
+  selection and navigation event (the "other widget"). *Simulate a host refresh* adds three stars
+  and removes one: the selection (by id) and every staying star hold still (test). 6 tests in the
+  engine, 3 in the binary (one through Rune's runtime: pointer selects, a collapsed disc expands,
+  60 star elements, Escape clears).
+- **Screenshots** (`evidence/galaxy/`, headless, `bash evidence.sh`): `galaxy-small`,
+  `galaxy-explore` (one cluster collapsed, one hidden, "Star 4" found), `galaxy-zoomed`,
+  `galaxy-refresh` (two refreshes, selection kept), `galaxy-100`, `galaxy-1000`.
+- **Frame timing** in a real window, as for the graph gallery (`--bench galaxy-100` or
+  `galaxy-1000`, the latter zoomed to 2× its fit so it can pan). Release build, Linux, Intel Arc
+  (MTL), 60 Hz, two runs each:
+
+| Fixture | Build + encode p50 / p95 | Frame interval p50 / p95 | Peak RSS |
+|---|---|---|---|
+| Galaxy 100 | 4.38 / 5.00 ms; 2.74 / 4.69 ms | 16.67 / 17.03 ms; 16.67 / 16.95 ms | 55.0 MB; 55.1 MB |
+| Galaxy 1,000 | 7.81 / 10.60 ms; 7.76 / 11.02 ms | 16.70 / 24.92 ms; 16.71 / 23.19 ms | 72.9 MB; 72.4 MB |
+
+1,000 stars hold 60 Hz at the median, with occasional missed frames (p95 about 25 ms): stars are
+one `Shape` and empty elements, unlike the graph renderer's boxes of text. Scaling limits: every
+star is still an element each frame, and cluster centres are found by an O(clusters²) search, fine
+for tens of clusters, not for thousands. Not checked: GPU time, input latency, a screen reader on
+the gallery, the reference-screenshot regression (`tests/visual.rs` does not cover this gallery
+yet), and any real host (YARA's mesh view is the first intended one).
+
 ## Known limits in this client (marked `shortcut:` in the code)
 
+- GalaxyView: every star is an element each frame (`galaxy_view.rs`); a cluster's slots are never reused, so heavy churn grows its rim (`galaxy.rs`).
 - Lists use the server's generated `list_<type>` operations through the access filter, in process and in HTTP mode. Reader is granted the `read_*` and `list_*` operations.
 - `Record` has no labels for related entities: the in-process transport packs them into `@role` values; in HTTP mode they come from the store of the server this app started, so against another server they would be missing.
 - The type table, the relationship-offer table and the entity-input names for HTTP are written by hand; the generator emits them (DUK §7).
