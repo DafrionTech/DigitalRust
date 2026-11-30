@@ -6,6 +6,7 @@
 use std::collections::BTreeMap;
 use std::fmt;
 
+use crate::class::ClassEdit;
 use crate::{EdgeKind, Graph, Item, Layout, Point};
 
 /// The host's model version. Only the host makes a new one.
@@ -96,6 +97,8 @@ pub enum Proposal {
     /// `from` and `to` are node ids.
     Connect { from: String, to: String, kind: EdgeKind, name: String },
     Delete { item: ItemId },
+    /// A class-model change (#59); `title` is written by the editor, which knows the members.
+    Class { edit: ClassEdit, title: String },
 }
 
 impl Proposal {
@@ -105,6 +108,7 @@ impl Proposal {
             Proposal::Rename { item, to } => format!("Rename {} to {to}", item.name(g)),
             Proposal::Connect { from, to, .. } => format!("Connect {} to {}", node_name(g, from), node_name(g, to)),
             Proposal::Delete { item } => format!("Delete {}", item.name(g)),
+            Proposal::Class { title, .. } => title.clone(),
         }
     }
 
@@ -112,6 +116,7 @@ impl Proposal {
         match self {
             Proposal::Rename { item, .. } | Proposal::Delete { item } => vec![item.clone()],
             Proposal::Connect { from, to, .. } => vec![ItemId::Node(from.clone()), ItemId::Node(to.clone())],
+            Proposal::Class { edit, .. } => edit.touches(),
         }
     }
 }
@@ -217,16 +222,20 @@ impl Proposals {
     }
 }
 
-/// Whether `id` was removed or changed (name, or an edge's endpoints) between `old` and `new`.
+/// Whether `id` was removed or changed between `old` and `new`: a node's name, note or class
+/// box; an edge's name, kind, ends or endpoints.
 fn changed(id: &ItemId, old: &Graph, new: &Graph) -> bool {
     match (id.find(old), id.find(new)) {
         (_, None) => true,
         (None, Some(_)) => false,
-        (Some(Item::Node(a)), Some(Item::Node(b))) => old.nodes[a].name != new.nodes[b].name,
+        (Some(Item::Node(a)), Some(Item::Node(b))) => {
+            let (na, nb) = (&old.nodes[a], &new.nodes[b]);
+            na.name != nb.name || na.note != nb.note || na.class != nb.class
+        }
         (Some(Item::Edge(a)), Some(Item::Edge(b))) => {
             let (ea, eb) = (&old.edges[a], &new.edges[b]);
             let ends = |g: &Graph, from: usize, to: usize| (g.nodes.get(from).map(|n| n.id.clone()), g.nodes.get(to).map(|n| n.id.clone()));
-            ea.name != eb.name || ends(old, ea.from, ea.to) != ends(new, eb.from, eb.to)
+            ea.name != eb.name || ea.kind != eb.kind || ea.ends != eb.ends || ends(old, ea.from, ea.to) != ends(new, eb.from, eb.to)
         }
         _ => true,
     }
@@ -259,7 +268,7 @@ mod tests {
     use crate::{Edge, Node, layout, pt};
 
     fn node(id: &str, name: &str) -> Node {
-        Node { id: id.into(), name: name.into(), note: String::new(), size: (100.0, 40.0), properties: Vec::new() }
+        Node { id: id.into(), name: name.into(), note: String::new(), size: (100.0, 40.0), properties: Vec::new(), class: None }
     }
 
     fn edge(id: &str, from: usize, to: usize) -> Edge {

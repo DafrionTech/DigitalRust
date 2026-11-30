@@ -12,6 +12,8 @@ pub mod fixtures;
 pub mod edit;
 /// Multi-selection and keyboard navigation.
 pub mod select;
+/// UML class models: compartments, typed edits, undo, text form and SVG export (#59).
+pub mod class;
 /// GalaxyView: a whole graph as clusters of stars, placed stably by id (#61).
 pub mod galaxy;
 
@@ -100,6 +102,53 @@ pub struct Node {
     pub note: String,
     pub size: (f32, f32),
     pub properties: Vec<Property>,
+    /// Drawn as a UML class box when set; a plain node otherwise.
+    pub class: Option<ClassBox>,
+}
+
+/// A node's UML class box: the name compartment, then one compartment of rows each (attributes,
+/// operations), in UML notation. Geometry is [`class_rows`]'s, so every renderer agrees.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct ClassBox {
+    pub is_abstract: bool,
+    /// Only the name compartment is shown; the rows stay in the model.
+    pub collapsed: bool,
+    pub compartments: Vec<Vec<String>>,
+}
+
+/// World points of a class box's name compartment, of each member row, and of the padding
+/// above and below each compartment's rows.
+pub const CLASS_HEADER: f32 = 44.0;
+pub const CLASS_ROW: f32 = 16.0;
+pub const CLASS_PAD: f32 = 4.0;
+
+impl ClassBox {
+    /// The box's size for a class called `name`: wide enough for the name (13 pt, bold) and the
+    /// longest row (11 pt), tall enough for every row, an empty compartment one row high.
+    pub fn size(&self, name: &str) -> (f32, f32) {
+        let rows = if self.collapsed { 0 } else { self.compartments.iter().flatten().map(|r| r.chars().count()).max().unwrap_or(0) };
+        let w = (name.chars().count() as f32 * 8.0).max(rows as f32 * 6.6) + 28.0;
+        let h = CLASS_HEADER + if self.collapsed { 0.0 } else { self.compartments.iter().map(|c| c.len().max(1) as f32 * CLASS_ROW + 2.0 * CLASS_PAD).sum() };
+        (w.max(150.0), h)
+    }
+}
+
+/// Where `class`'s rows are in a box drawn at `r`: (compartment, row, rectangle), in order, and
+/// the y of each divider line above a compartment. Nothing when collapsed.
+pub fn class_rows(r: &Rect, class: &ClassBox) -> (Vec<(usize, usize, Rect)>, Vec<f32>) {
+    let (mut rows, mut dividers) = (Vec::new(), Vec::new());
+    if class.collapsed {
+        return (rows, dividers);
+    }
+    let mut y = r.y + CLASS_HEADER;
+    for (c, comp) in class.compartments.iter().enumerate() {
+        dividers.push(y);
+        for i in 0..comp.len() {
+            rows.push((c, i, Rect { x: r.x + 10.0, y: y + CLASS_PAD + i as f32 * CLASS_ROW, w: r.w - 20.0, h: CLASS_ROW }));
+        }
+        y += comp.len().max(1) as f32 * CLASS_ROW + 2.0 * CLASS_PAD;
+    }
+    (rows, dividers)
 }
 
 /// A relationship end as the diagram labels it: its role and how many.
@@ -107,6 +156,9 @@ pub struct Node {
 pub struct EndLabel {
     pub role: String,
     pub multiplicity: String,
+    /// Whether the relationship can be followed to this end. An association navigable at only
+    /// one end gets an open arrow there.
+    pub navigable: bool,
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -161,8 +213,12 @@ fn end_text(e: &End) -> String {
     format!("{} as {}, {}{}", e.entity_type, e.role, multiplicity(e), if e.navigable { "" } else { ", not navigable" })
 }
 
+fn end_label(e: &End) -> EndLabel {
+    EndLabel { role: e.role.to_owned(), multiplicity: multiplicity(e), navigable: e.navigable }
+}
+
 /// Approximate node width for `name` at 13 pt (the renderer scales text and boxes together).
-fn node_size(name: &str) -> (f32, f32) {
+pub fn node_size(name: &str) -> (f32, f32) {
     ((name.chars().count() as f32 * 8.0 + 28.0).max(132.0), 46.0)
 }
 
@@ -202,6 +258,7 @@ impl Graph {
                     name: t.name.to_owned(),
                     note: note.to_owned(),
                     size: node_size(t.name),
+                    class: None,
                     properties: vec![
                         Property { name: "Entity type", value: t.name.to_owned() },
                         Property { name: "Kind", value: note.to_owned() },
@@ -243,7 +300,7 @@ impl Graph {
                 to: index(r.child.entity_type),
                 kind,
                 name: r.name.to_owned(),
-                ends: Some((EndLabel { role: r.parent.role.to_owned(), multiplicity: multiplicity(&r.parent) }, EndLabel { role: r.child.role.to_owned(), multiplicity: multiplicity(&r.child) })),
+                ends: Some((end_label(&r.parent), end_label(&r.child))),
                 properties: vec![
                     Property { name: "Relationship", value: r.name.into() },
                     Property { name: "Kind", value: kind.word().into() },
@@ -447,6 +504,22 @@ pub fn marker(kind: EdgeKind, tip: Point, from: Point, size: f32) -> Vec<Point> 
         // An open arrow; the caller passes the `to` end as `tip`.
         EdgeKind::Link => vec![tip, at(size * 1.4, size * 0.6), at(size * 1.4, -size * 0.6)],
         EdgeKind::Association => Vec::new(),
+    }
+}
+
+/// Every head of edge `e` drawn from `a` (its `from` port) to `b`: (polygon, filled). A diamond
+/// or triangle at `from`, a link's arrow at `to`, and an association's open arrow at the one
+/// end it is navigable to, when only one is.
+pub fn heads(e: &Edge, a: Point, b: Point, size: f32) -> Vec<(Vec<Point>, bool)> {
+    let one = |tip, tail| (marker(e.kind, tip, tail, size), e.kind == EdgeKind::Composition);
+    match (e.kind, &e.ends) {
+        (EdgeKind::Link, _) => vec![one(b, a)],
+        (EdgeKind::Association, Some((p, c))) if p.navigable != c.navigable => {
+            let (tip, tail) = if c.navigable { (b, a) } else { (a, b) };
+            vec![(marker(EdgeKind::Link, tip, tail, size), false)]
+        }
+        (EdgeKind::Association, _) => Vec::new(),
+        _ => vec![one(a, b)],
     }
 }
 

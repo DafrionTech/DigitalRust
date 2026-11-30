@@ -42,12 +42,17 @@ snap --scene lost-change --snap $e/lost-change.png
 # screenshots (evidence/visual/dafrion-dark-diagram*.png); here the edge in dark and the list alternative.
 snap --scene diagram-edge --snap $e/diagram-edge.png --tree $e/tree-diagram-edge.json
 snap --scene diagram-list --snap $e/diagram-list.png --tree $e/tree-diagram-list.json
-# Keyboard only: Model -> 10 Tab to Movie, Return selects -> + + zooms, Up pans -> 14 Tab to R4, Space selects.
+# Keyboard only: Model -> 11 Tab to Movie, Return selects -> + + zooms, Up pans -> 15 Tab to R4, Space selects.
 snap --script $e/keyboard-diagram.json --snap $e/keyboard-diagram-end.png --tree $e/tree-keyboard-diagram-end.json
 # Graph engine gallery (DigitalRust #58): generic fixtures through the shared graph renderer.
 mkdir -p $e/graph-gallery
 for scene in small-readonly small-editable-events small-editable-stale stress-100 stress-1000; do
   env -u DISPLAY -u WAYLAND_DISPLAY target/debug/dionysus-graph-gallery --scene $scene --settle --snap $e/graph-gallery/$scene.png > /dev/null
+done
+# Class diagram editor gallery (DigitalRust #59): the order-management model through the editor.
+mkdir -p $e/class-gallery
+for scene in order order-events order-inline-error order-stale order-overview order-reopened stress-100; do
+  env -u DISPLAY -u WAYLAND_DISPLAY target/debug/dionysus-class-gallery --scene $scene --settle --snap $e/class-gallery/$scene.png > /dev/null
 done
 # GalaxyView (DigitalRust #61): clustered fixtures through galaxy_view.
 mkdir -p $e/galaxy

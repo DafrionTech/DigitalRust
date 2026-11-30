@@ -18,6 +18,7 @@ fn node(id: String, name: String, kind: &str) -> Node {
         note: id.clone(),
         id,
         name,
+        class: None,
     }
 }
 
@@ -55,7 +56,7 @@ pub fn small() -> Graph {
 }
 
 /// splitmix64: tiny, deterministic and good enough to scatter edges; no `rand` dependency.
-fn next(state: &mut u64) -> u64 {
+pub(crate) fn next(state: &mut u64) -> u64 {
     *state = state.wrapping_add(0x9E37_79B9_7F4A_7C15);
     let mut z = *state;
     z = (z ^ (z >> 30)).wrapping_mul(0xBF58_476D_1CE4_E5B9);
@@ -113,7 +114,7 @@ pub fn clustered(n: usize, k: usize, seed: u64) -> (Graph, Vec<String>) {
 }
 
 /// Names may hold anything; tabs and newlines would break the one-line-per-item form.
-fn esc(s: &str) -> String {
+pub(crate) fn esc(s: &str) -> String {
     s.replace('\\', "\\\\").replace('\t', "\\t").replace('\n', "\\n").replace('\r', "\\r")
 }
 

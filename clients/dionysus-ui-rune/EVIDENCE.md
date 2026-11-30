@@ -384,6 +384,68 @@ Stress 1,000 misses the 60 Hz budget (about 20 to 25 frames a second while panni
 and label is an element each frame, on screen or not. Not checked: GPU time, input latency, a
 debug build's numbers (several times slower), a screen reader on the gallery, rubber-band selection.
 
+## Class diagram editor (DigitalRust #59)
+
+Date: 2026-11-30, same host and Rune revision as above.
+
+- **Contracts, renderer-independent** (`crates/dionysus-visualization/src/class.rs`): a
+  `ClassModel` of classes (attributes, operations with parameters and return types, visibility,
+  abstract) and relations (inheritance, association, aggregation, composition; role, multiplicity
+  and navigability at each end; a constraint). It becomes a `Graph` of UML class boxes
+  (`ClassBox`, compartments placed by `class_rows`), so the one graph engine lays it out, hit-tests
+  it and selects in it. Members are written and read in UML notation (`parse_member`); long or
+  dotted parameter lists are elided as `(…)`. Every semantic change is a typed `ClassEdit` sent as a
+  `Proposal::Class`; `ClassModel::apply` checks UML well-formedness only (names, unique names,
+  multiplicities, no inheritance cycle). `ClassModel::inverse` gives undo as another proposal
+  (`History`); `to_text`/`from_text` is the canonical form (a file is checked line by line and
+  re-applied); `svg` exports a drawing. `MemoryHost` is a reference host for the gallery and tests,
+  not part of the widget. Staleness now also compares a node's class box and an edge's kind and
+  ends, so a waiting edit to a class goes stale when anyone else changes that class first.
+- **The Rune widget** (`src/class_editor.rs`), reusable by any host state through
+  `HasClassEditor`: draws through `graph_view` (class boxes with «abstract», dividers and rows;
+  rows hidden below 40 % zoom), keeps presentation apart (drag or Shift+arrows move and pin a
+  class, the handle or Ctrl+Shift+arrows resize it, Collapse, Auto layout keeping pins, Export SVG,
+  pins/sizes/collapse as text), and proposes semantic edits: double-press a name or press a row
+  to edit it in place (text it cannot read is shown under the field, "Not sent: …", and nothing is
+  sent; an emptied row is removed), Add class, Add attribute or operation (Insert, Shift+Insert),
+  Make abstract, relate two selected classes by any kind the host's `Palette` allows, a
+  relation's name, constraint, ends and navigability, Delete, Undo (Ctrl+Z). With no palette it is
+  read-only.
+- **Filmology** (`src/diagram.rs`): the model diagram is now this editor, read-only. Classes carry
+  their own values as attributes and, as operations, the operations the server describes about
+  them; the inspector keeps the server's property view model plus the operations. The model is
+  the component's, so no semantic edit is offered. The keyboard walk-through needed one more Tab
+  each way (Auto layout and Export SVG are new tool buttons). The four diagram reference
+  screenshots were re-blessed (`DUK_BLESS=1 cargo test --test visual`); the other 23 are unchanged.
+- **The gallery** (`src/bin/dionysus-class-gallery.rs`): the generic order-management model (ten
+  classes, every relation kind, a one-way association, a constraint) and a 100-class model, edited
+  through the widget. The host's own rules: types must be in its palette or name a class, and a
+  class is the part of at most one composition. *Save and reopen* writes the host's model and the
+  pins as text and opens both again from that text. 7 tests in the binary, including mouse and
+  keys through Rune (select, pin by dragging, edit a row in place, Return proposes, move, resize).
+- **Screenshots** (`evidence/class-gallery/`, headless, `bash evidence.sh`): `order`,
+  `order-events` (a pin, one accepted, two refused by the host, one waiting, a collapsed class, a
+  relation selected), `order-inline-error`, `order-stale`, `order-overview` (names only),
+  `order-reopened`, `stress-100`.
+- **Tests**: 34 in `dionysus-visualization` (9 new for classes: notation, graph, apply and undo
+  back to identical text, refusals, text round trip and bad files, host answers and staleness,
+  Filmology with operations, SVG, 100-class layout), 37 in the client, 7 in each gallery binary;
+  `cargo clippy --all-targets -- -D warnings` clean.
+
+- **Frame timing** in a real window: `target/release/dionysus-class-gallery --bench` pans the
+  100-class model, zoomed in so every row is drawn, for 300 frames (first 30 dropped). Release
+  build, Linux, Intel Arc (MTL), 60 Hz, two runs:
+
+| Fixture | Build + encode p50 / p95 | Frame interval p50 / p95 | Peak RSS |
+|---|---|---|---|
+| 100 classes | 5.30 / 6.83 ms; 5.46 / 8.04 ms | 16.66 / 16.93 ms; 16.67 / 16.97 ms | 68.5 MB; 69.0 MB |
+
+Not checked: a screen reader on the editor, a reopen that also restores waiting proposals (they
+are dropped on close), member-level staleness (an edit to one attribute goes stale when another
+member of the same class changed first), drag-to-connect (relations are made from two selected
+classes), SVG export of the collapsed or semantic-zoom view (the export always shows what the
+layout holds, rows included unless collapsed).
+
 ## Permissions: what this client does
 
 The Dionysus permission answer is an open decision (DUK §10, Dionysus open decision 3), so the client

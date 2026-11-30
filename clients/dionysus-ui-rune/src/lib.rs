@@ -6,6 +6,7 @@
 #![forbid(unsafe_code)]
 
 pub mod app;
+pub mod class_editor;
 pub mod bench;
 pub mod diagram;
 pub mod galaxy_view;
@@ -140,7 +141,7 @@ fn open_diagram(s: &mut Ui) {
 
 fn select_in_diagram(s: &mut Ui, item: Option<dionysus_visualization::Item>) {
     open_diagram(s);
-    s.diagram.select(item);
+    s.diagram.select(item, dionysus_visualization::select::Mods::default());
 }
 
 /// Named states for headless evidence (`--scene NAME`), each a reference check of Show or Work.

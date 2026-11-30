@@ -952,7 +952,7 @@ use digitalrust_client_runtime::Target;
 use dionysus_visualization::{EdgeKind, Item, pt};
 
 fn selected(rt: &Runtime<Ui>) -> Option<Item> {
-    rt.state.diagram.selection.0
+    rt.state.diagram.selection.primary()
 }
 
 fn node_item(rt: &Runtime<Ui>, name: &str) -> Option<Item> {
@@ -983,12 +983,14 @@ fn the_diagram_shows_filmologys_model_as_named_focusable_elements() {
     }
 }
 
-/// The list alternative names every node and edge, with the same selection and inspector.
+/// The list alternative names every class with its members, and every edge, with the same
+/// selection and inspector.
 #[test]
 fn the_list_alternative_names_every_node_and_edge() {
     let rt = runtime(scene("diagram-list"));
     let n = names(&rt);
-    assert!(n.iter().any(|l| l.contains("Movie: concrete, extends EntityBaseExtended (selected)")), "{n:#?}");
+    let movie = n.iter().find(|l| l.contains("Movie: concrete, extends EntityBaseExtended; + alias: String")).expect("Movie's row");
+    assert!(movie.contains("+ read_movie_director(movie: Id): Director") && movie.ends_with("(selected)"), "{movie}");
     assert!(n.iter().any(|l| l.contains("R1 composition: Movie movie 1, Poster primaryPoster 1")), "{n:#?}");
     assert_eq!(n.iter().filter(|l| l.contains(" extends ") && !l.contains(": ")).count(), 6, "{n:#?}");
     assert!(shows(&rt, "Entity type Movie"), "{n:#?}");
@@ -1052,11 +1054,13 @@ fn the_mouse_selects_pans_and_zooms() {
     let at = d.view.to_screen(d.layout.nodes[movie].center());
     click(&mut rt, at);
     assert_eq!(selected(&rt), Some(Item::Node(movie)));
-    // A point on R1's line, away from its labels.
+    // A point on R1's line, away from boxes and labels.
     let d = &rt.state.diagram;
     let r1 = d.edge("R1", "Poster").unwrap();
     let [a, b] = d.layout.edges[r1];
-    let on = d.view.to_screen(pt(a.x + (b.x - a.x) * 0.3, a.y + (b.y - a.y) * 0.3));
+    let on_line = (1..20).map(|i| pt(a.x + (b.x - a.x) * i as f32 / 20.0, a.y + (b.y - a.y) * i as f32 / 20.0));
+    let clear = on_line.filter(|p| !d.labels.iter().any(|l| l.rect.contains(*p))).find(|p| dionysus_visualization::hit(&d.layout, *p, 0.1) == Some(Item::Edge(r1)));
+    let on = d.view.to_screen(clear.expect("a stretch of R1 clear of boxes and labels"));
     click(&mut rt, on);
     assert_eq!(selected(&rt), Some(Item::Edge(r1)), "{on:?}");
     click(&mut rt, pt(8.0, 8.0));
@@ -1099,7 +1103,7 @@ fn the_diagram_has_one_controller_and_changes_nothing() {
     assert!(!vis.contains("rune"), "the visualization crate has no renderer dependency");
     let mut rt = runtime(scene("diagram-node"));
     assert!(rt.state.app.inflight.is_empty() && rt.state.app.client.pending().is_empty(), "selecting in the diagram sends nothing");
-    rt.update(|s, _| s.diagram.select(None));
+    rt.update(|s, _| s.diagram.select(None, dionysus_visualization::select::Mods::default()));
     settle(&mut rt);
     assert!(rt.state.app.client.pending().is_empty());
 }

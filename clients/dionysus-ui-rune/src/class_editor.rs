@@ -1,0 +1,901 @@
+//! DigitalRust #59 on Rune: the class diagram editor, a reusable widget. It draws a
+//! [`ClassModel`] the host publishes through the one graph renderer ([`graph_view`]) as UML class
+//! boxes, and keeps two kinds of change apart. Presentation (moving, resizing, collapsing, auto
+//! layout, zoom and pan, SVG export) stays in this view. Semantic changes (classes, members,
+//! relations) are typed [`ClassEdit`] proposals the host answers; nothing changes until a new
+//! revision comes back ([`ClassEditor::adopt`]). With no [`Palette`] the editor is read-only.
+//! A host's state implements [`HasClassEditor`]; the host itself answers proposals.
+
+use std::collections::{BTreeMap, BTreeSet};
+use std::fmt::Write as _;
+
+use crate::graph_view::{self, GraphView, Hooks, ring};
+use crate::render::{Skin, heading};
+use dionysus_visualization::class::{Class, ClassEdit, ClassModel, History, Member, Palette, RelEnd, Relation, is_name, parse_member, svg};
+use dionysus_visualization::edit::{HostAnswer, ItemId, Moves, ProposalId, Proposals, Revision, Snapshot, refresh};
+use dionysus_visualization::select::{Dir, Mods, MultiSelection, along};
+use dionysus_visualization::{CLASS_HEADER, CLASS_PAD, CLASS_ROW, EdgeKind, EdgeLabel, Graph, Item, Layout, Point, Rect, Viewport, class_rows, hit, labels, layout, pt};
+use rune::{Drag, El, Key, KeyEvent, LiveRegion, Phase, TextEdit, Tx, WheelEvent, col, row, text};
+use rune_kit::{Button, ButtonVariant, Card, TextInput};
+
+const STEP: f32 = 40.0;
+const NUDGE: f32 = 10.0;
+const ZOOM_STEP: f32 = 1.25;
+
+/// A host state that holds a class editor.
+pub trait HasClassEditor: 'static {
+    fn editor(&self) -> &ClassEditor;
+    fn editor_mut(&mut self) -> &mut ClassEditor;
+}
+
+/// What an inline edit changes.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum Target {
+    Name,
+    /// A member of compartment 0 (attributes) or 1 (operations); a new one when `id` is `None`.
+    Member { compartment: usize, id: Option<String> },
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Inline {
+    /// The class's id.
+    pub class: String,
+    pub target: Target,
+    /// Why the text was not sent: shown under the field, in words.
+    pub error: Option<String>,
+}
+
+pub struct ClassEditor {
+    /// The model as the host last published it.
+    pub model: ClassModel,
+    /// The host's revision and the model's graph with nothing collapsed: what proposals and
+    /// staleness are judged against.
+    pub shown: Snapshot,
+    /// What is drawn: `shown` with collapsed classes; same items at the same indices.
+    pub graph: Graph,
+    base: Layout,
+    pub layout: Layout,
+    pub labels: Vec<EdgeLabel>,
+    pub view: Viewport,
+    pub size: (f32, f32),
+    pub selection: MultiSelection,
+    /// Pinned positions: kept by id through every new revision and auto layout.
+    pub moves: Moves,
+    /// Sizes set by resizing, by id; never below the box's own size.
+    pub sizes: BTreeMap<String, (f32, f32)>,
+    pub collapsed: BTreeSet<String>,
+    pub proposals: Proposals,
+    pub history: History,
+    /// What the host offers; `None` makes the editor read-only.
+    pub palette: Option<Palette>,
+    pub inline: Option<Inline>,
+    pub text: TextEdit,
+    /// The selected relation's fields: "name {constraint}", and "role multiplicity" per end.
+    pub fields: [TextEdit; 3],
+    pub as_list: bool,
+    /// Rewrites the drawn graph's inspector rows, e.g. with a server's own property view model.
+    pub decorate: Option<fn(&mut Graph)>,
+    /// The file name an SVG export writes, without ".svg".
+    pub export_name: String,
+    /// What the last presentation command did, said in the events list.
+    pub notice: Option<String>,
+    grab: Point,
+    before: Option<Point>,
+    grab_size: (f32, f32),
+}
+
+impl ClassEditor {
+    pub fn new(model: ClassModel, revision: Revision, palette: Option<Palette>, size: (f32, f32), decorate: Option<fn(&mut Graph)>) -> ClassEditor {
+        let shown = Snapshot { revision, graph: model.graph(&BTreeSet::new()) };
+        let mut ed = ClassEditor {
+            model,
+            shown,
+            graph: Graph::default(),
+            base: Layout::default(),
+            layout: Layout::default(),
+            labels: Vec::new(),
+            view: Viewport { zoom: 1.0, pan: pt(0.0, 0.0), size },
+            size,
+            selection: MultiSelection::default(),
+            moves: Moves::default(),
+            sizes: BTreeMap::new(),
+            collapsed: BTreeSet::new(),
+            proposals: Proposals::default(),
+            history: History::default(),
+            palette,
+            inline: None,
+            text: TextEdit::default(),
+            fields: Default::default(),
+            as_list: false,
+            decorate,
+            export_name: "class-diagram".into(),
+            notice: None,
+            grab: pt(0.0, 0.0),
+            before: None,
+            grab_size: (0.0, 0.0),
+        };
+        ed.rebuild();
+        ed.fit();
+        ed
+    }
+
+    pub fn editable(&self) -> bool {
+        self.palette.is_some()
+    }
+
+    /// The drawn graph and a fresh automatic layout; pins and sizes are applied on top.
+    fn rebuild(&mut self) {
+        self.graph = self.model.graph(&self.collapsed);
+        if let Some(f) = self.decorate {
+            f(&mut self.graph);
+        }
+        self.base = layout(&self.graph);
+        self.relayout();
+    }
+
+    fn relayout(&mut self) {
+        self.layout = self.base.clone();
+        let mut touched = vec![false; self.layout.nodes.len()];
+        for (id, (w, h)) in &self.sizes {
+            if let Some(i) = self.graph.node_index(id) {
+                let (nw, nh) = self.graph.nodes[i].size;
+                (self.layout.nodes[i].w, self.layout.nodes[i].h) = (w.max(nw), h.max(nh));
+                touched[i] = true;
+            }
+        }
+        self.moves.apply(&self.graph, &mut self.layout);
+        for (e, ends) in self.graph.edges.iter().zip(self.layout.edges.iter_mut()) {
+            if touched[e.from] || touched[e.to] {
+                let (a, b) = (self.layout.nodes[e.from], self.layout.nodes[e.to]);
+                *ends = [a.port(b.center()), b.port(a.center())];
+            }
+        }
+        let l = &self.layout;
+        self.layout.bounds = l.nodes.iter().skip(1).fold(l.nodes.first().copied().unwrap_or_default(), |b, r| b.union(r));
+        self.labels = labels(&self.graph, &self.layout);
+    }
+
+    /// A new revision from the host: the selection follows its ids, waiting proposals whose
+    /// items changed go stale, pins and sizes stay, and the camera stays where it was.
+    pub fn adopt(&mut self, revision: Revision, model: ClassModel) {
+        let next = Snapshot { revision, graph: model.graph(&BTreeSet::new()) };
+        self.selection.items = refresh(&self.shown.graph, &next, &self.selection.items, &mut self.proposals);
+        self.shown = next;
+        self.model = model;
+        if self.inline.as_ref().is_some_and(|i| self.model.class(&i.class).is_none()) {
+            self.inline = None;
+        }
+        self.rebuild();
+        self.view.clamp(&self.layout.bounds);
+    }
+
+    /// Sends `edit` to the host's queue, remembering its undo.
+    pub fn propose(&mut self, edit: ClassEdit) -> ProposalId {
+        let id = self.proposals.propose(self.model.proposal(edit.clone()), &self.shown);
+        self.history.sent(id, &edit, &self.model);
+        id
+    }
+
+    /// The host's answer to `id`.
+    pub fn answer(&mut self, id: ProposalId, answer: HostAnswer) {
+        self.history.answered(id, &answer);
+        if let Err(e) = self.proposals.answer(id, answer) {
+            // A host answering twice is its bug; said rather than dropped.
+            self.notice = Some(format!("Ignored a second answer: {e}."));
+        }
+    }
+
+    /// Proposes the inverse of the last accepted edit; the host may refuse it like any other.
+    pub fn undo(&mut self) {
+        if let Some(edit) = self.history.undo.pop() {
+            self.propose(edit);
+        }
+    }
+
+    // ---- What is selected ----
+
+    pub fn node(&self, name: &str) -> Option<usize> {
+        self.graph.nodes.iter().position(|n| n.name == name)
+    }
+
+    /// An edge by its name and the class at its lower end ("extends" has several).
+    pub fn edge(&self, name: &str, to: &str) -> Option<usize> {
+        self.graph.edges.iter().position(|e| e.name == name && self.graph.nodes[e.to].name == to)
+    }
+
+    pub fn primary_class(&self) -> Option<&Class> {
+        match self.selection.primary()? {
+            Item::Node(i) => self.model.class(&self.graph.nodes.get(i)?.id),
+            Item::Edge(_) => None,
+        }
+    }
+
+    pub fn primary_relation(&self) -> Option<&Relation> {
+        match self.selection.primary()? {
+            Item::Edge(i) => self.model.relation(&self.graph.edges.get(i)?.id),
+            Item::Node(_) => None,
+        }
+    }
+
+    /// The first two selected classes' ids, in the order picked.
+    fn pair(&self) -> Option<(String, String)> {
+        let mut ids = self.selection.items.iter().filter_map(|&it| match it {
+            Item::Node(i) => self.graph.nodes.get(i).map(|n| n.id.clone()),
+            Item::Edge(_) => None,
+        });
+        Some((ids.next()?, ids.next()?))
+    }
+
+    pub fn select(&mut self, item: Option<Item>, mods: Mods) {
+        self.selection.press(item, mods);
+        if let Some(i) = item {
+            self.reveal(i);
+        }
+        self.fill_fields();
+    }
+
+    /// The relation fields from the selected relation.
+    fn fill_fields(&mut self) {
+        let Some(r) = self.primary_relation() else { return };
+        let end = |e: &RelEnd| format!("{} {}", e.role, e.multiplicity).trim().to_owned();
+        let name = if r.constraint.is_empty() { r.name.clone() } else { format!("{} {{{}}}", r.name, r.constraint).trim().to_owned() };
+        self.fields = [TextEdit::new(name), TextEdit::new(end(&r.ends.0)), TextEdit::new(end(&r.ends.1))];
+    }
+
+    fn world_rect(&self, item: Item) -> Option<Rect> {
+        match item {
+            Item::Node(i) => self.layout.nodes.get(i).copied(),
+            Item::Edge(i) => self.labels.iter().find(|l| l.edge == i).map(|l| l.rect),
+        }
+    }
+
+    pub fn reveal(&mut self, item: Item) {
+        if let Some(r) = self.world_rect(item) {
+            self.view.reveal(&r, &self.layout.bounds);
+        }
+    }
+
+    pub fn zoom(&mut self, factor: f32) {
+        self.view.zoom_at(factor, pt(self.size.0 / 2.0, self.size.1 / 2.0), &self.layout.bounds);
+    }
+
+    pub fn pan(&mut self, dx: f32, dy: f32) {
+        self.view.pan_by(dx, dy, &self.layout.bounds);
+    }
+
+    pub fn fit(&mut self) {
+        self.view = Viewport::fit(self.size, &self.layout.bounds);
+    }
+
+    // ---- Presentation commands: never sent to the host ----
+
+    /// Collapses the selected classes, or expands them when the first is collapsed.
+    pub fn toggle_collapse(&mut self) {
+        let ids: Vec<String> = self.selection.items.iter().filter_map(|&it| if let Item::Node(i) = it { self.graph.nodes.get(i).map(|n| n.id.clone()) } else { None }).collect();
+        let expand = ids.first().is_some_and(|id| self.collapsed.contains(id));
+        for id in ids {
+            if expand {
+                self.collapsed.remove(&id);
+            } else {
+                self.collapsed.insert(id);
+            }
+        }
+        self.rebuild();
+    }
+
+    /// Lays out again; pinned classes stay where they were put.
+    pub fn auto_layout(&mut self) {
+        self.rebuild();
+        let pinned = self.moves.0.len();
+        self.notice = Some(format!("Laid out again; {pinned} pinned {} kept {}.", if pinned == 1 { "class" } else { "classes" }, if pinned == 1 { "its place" } else { "their places" }));
+    }
+
+    /// Unpins the selected classes, so auto layout places them again.
+    pub fn unpin(&mut self) {
+        for &it in &self.selection.items {
+            if let Item::Node(i) = it
+                && let Some(n) = self.graph.nodes.get(i)
+            {
+                self.moves.0.remove(&n.id);
+                self.sizes.remove(&n.id);
+            }
+        }
+        self.relayout();
+    }
+
+    pub fn move_node(&mut self, id: &str, to: Point) {
+        if let Some(ev) = self.moves.move_node(&self.graph, id, to) {
+            self.proposals.log.push(ev);
+        }
+        self.relayout();
+    }
+
+    /// Resizes class `id` to `w` × `h` world points, never below its own size.
+    pub fn resize(&mut self, id: &str, w: f32, h: f32) {
+        self.sizes.insert(id.to_owned(), (w, h));
+        self.relayout();
+    }
+
+    pub fn svg(&self) -> String {
+        svg(&self.graph, &self.layout, &self.labels)
+    }
+
+    /// Writes [`ClassEditor::svg`] to `<export_name>.svg` in the working directory.
+    pub fn export_svg(&mut self) {
+        let path = std::env::current_dir().unwrap_or_default().join(format!("{}.svg", self.export_name));
+        self.notice = Some(match std::fs::write(&path, self.svg()) {
+            Ok(()) => format!("Exported the diagram as SVG to {}.", path.display()),
+            Err(e) => format!("Could not export to {}: {e}.", path.display()),
+        });
+    }
+
+    /// Pins, sizes and collapsed classes as text, by id, so a reopened diagram looks the same.
+    pub fn presentation_text(&self) -> String {
+        let mut out = String::new();
+        for (id, p) in &self.moves.0 {
+            let _ = writeln!(out, "pin\t{id}\t{:.2}\t{:.2}", p.x, p.y);
+        }
+        for (id, (w, h)) in &self.sizes {
+            let _ = writeln!(out, "size\t{id}\t{w:.2}\t{h:.2}");
+        }
+        for id in &self.collapsed {
+            let _ = writeln!(out, "collapsed\t{id}");
+        }
+        out
+    }
+
+    /// Reads [`ClassEditor::presentation_text`]; lines it does not understand are skipped, ids
+    /// no longer in the model are kept harmlessly.
+    pub fn load_presentation(&mut self, text: &str) {
+        for line in text.lines() {
+            let f: Vec<&str> = line.split('\t').collect();
+            let num = |i: usize| f.get(i).and_then(|v| v.parse::<f32>().ok()).filter(|v| v.is_finite());
+            match (f.first().copied(), f.get(1)) {
+                (Some("pin"), Some(id)) => {
+                    if let (Some(x), Some(y)) = (num(2), num(3)) {
+                        self.moves.0.insert((*id).to_owned(), pt(x, y));
+                    }
+                }
+                (Some("size"), Some(id)) => {
+                    if let (Some(w), Some(h)) = (num(2), num(3)) {
+                        self.sizes.insert((*id).to_owned(), (w, h));
+                    }
+                }
+                (Some("collapsed"), Some(id)) => {
+                    self.collapsed.insert((*id).to_owned());
+                }
+                _ => {}
+            }
+        }
+        self.rebuild();
+    }
+
+    // ---- Semantic commands: proposals ----
+
+    pub fn add_class(&mut self) {
+        let n = (1..).find(|n| !self.model.classes.iter().any(|c| c.name == format!("Class{n}"))).unwrap_or(1);
+        let class = Class { id: self.model.fresh("class"), name: format!("Class{n}"), ..Class::default() };
+        self.propose(ClassEdit::AddClass { class });
+    }
+
+    /// Relates the first two selected classes. Inheritance makes the second the supertype.
+    pub fn connect(&mut self, kind: EdgeKind) {
+        let Some((a, b)) = self.pair() else { return };
+        let (from, to, ends) = match kind {
+            EdgeKind::Inheritance => (b, a, Default::default()),
+            _ => (a, b, (RelEnd { multiplicity: "1".into(), ..RelEnd::default() }, RelEnd { multiplicity: "0..*".into(), ..RelEnd::default() })),
+        };
+        let relation = Relation { id: self.model.fresh("relation"), kind, from, to, name: String::new(), ends, constraint: String::new() };
+        self.propose(ClassEdit::Relate { relation });
+    }
+
+    pub fn delete(&mut self) {
+        if let Some(item) = self.selection.primary().and_then(|i| ItemId::of(i, &self.graph)) {
+            self.propose(ClassEdit::Delete { item });
+        }
+    }
+
+    pub fn toggle_abstract(&mut self) {
+        if let Some(c) = self.primary_class() {
+            let edit = ClassEdit::SetAbstract { class: c.id.clone(), is_abstract: !c.is_abstract };
+            self.propose(edit);
+        }
+    }
+
+    /// The selected relation with `change` applied, proposed.
+    fn change_relation(&mut self, change: impl FnOnce(&mut Relation)) {
+        if let Some(mut r) = self.primary_relation().cloned() {
+            change(&mut r);
+            self.propose(ClassEdit::SetRelation { relation: r });
+        }
+    }
+
+    /// The next kind the palette allows (never to or from inheritance).
+    pub fn cycle_kind(&mut self) {
+        let kinds: Vec<EdgeKind> = self.palette.iter().flat_map(|p| p.kinds.iter().copied()).filter(|k| *k != EdgeKind::Inheritance).collect();
+        self.change_relation(|r| {
+            if let Some(i) = kinds.iter().position(|k| *k == r.kind) {
+                r.kind = kinds[(i + 1) % kinds.len()];
+            }
+        });
+    }
+
+    /// Flips whether the selected relation can be followed to its `from` end (or `to` end).
+    pub fn toggle_navigable(&mut self, to_end: bool) {
+        self.change_relation(|r| {
+            let e = if to_end { &mut r.ends.1 } else { &mut r.ends.0 };
+            e.navigable = !e.navigable;
+        });
+    }
+
+    /// The relation fields as a proposal: "name {constraint}", then "role multiplicity" per
+    /// end. Either word of an end may be left out.
+    pub fn apply_fields(&mut self) {
+        let parse_end = |s: &str, old: &RelEnd| {
+            let words: Vec<&str> = s.split_whitespace().collect();
+            let is_mult = |w: &str| w.chars().next().is_some_and(|c| c.is_ascii_digit() || c == '*');
+            let (role, mult) = match words.as_slice() {
+                [] => ("", ""),
+                [one] if is_mult(one) => ("", *one),
+                [one] => (*one, ""),
+                [role, mult, ..] => (*role, *mult),
+            };
+            RelEnd { role: role.into(), multiplicity: mult.into(), navigable: old.navigable }
+        };
+        let name = self.fields[0].text.as_str().to_owned();
+        let (from, to) = (self.fields[1].text.as_str().to_owned(), self.fields[2].text.as_str().to_owned());
+        self.change_relation(|r| {
+            let (n, c) = match name.split_once('{') {
+                Some((n, c)) => (n.trim(), c.trim_end().trim_end_matches('}').trim()),
+                None => (name.trim(), ""),
+            };
+            if r.kind != EdgeKind::Inheritance {
+                (r.name, r.constraint) = (n.to_owned(), c.to_owned());
+                r.ends = (parse_end(&from, &r.ends.0), parse_end(&to, &r.ends.1));
+            }
+        });
+    }
+
+    // ---- Inline editing ----
+
+    /// Starts editing node `i`'s name, or member row (compartment, row) — or a new member of a
+    /// compartment with `row` past its end. Read-only editors do nothing.
+    pub fn open(&mut self, i: usize, at: Option<(usize, usize)>) {
+        let Some(class) = self.graph.nodes.get(i).and_then(|n| self.model.class(&n.id)).cloned() else { return };
+        if !self.editable() {
+            return;
+        }
+        self.selection.press(Some(Item::Node(i)), Mods::default());
+        let (target, text) = match at {
+            None => (Target::Name, class.name.clone()),
+            Some((c, r)) => {
+                let members: Vec<Member> = class.members().filter(|m| matches!(m, Member::Attribute(_)) == (c == 0)).collect();
+                match members.get(r) {
+                    Some(m) => (Target::Member { compartment: c, id: Some(m.id().to_owned()) }, m.uml()),
+                    None => (Target::Member { compartment: c, id: None }, if c == 0 { "+ name: String".into() } else { "+ name()".into() }),
+                }
+            }
+        };
+        // Editing a member shows the rows.
+        if at.is_some() && self.collapsed.remove(&class.id) {
+            self.rebuild();
+        }
+        self.text = TextEdit::new(text);
+        // Focused through its model, so typing goes straight to the field.
+        self.text.focused = true;
+        self.inline = Some(Inline { class: class.id, target, error: None });
+    }
+
+    /// Starts adding a member to the primary class's compartment `c` (0 attributes, 1 operations).
+    pub fn add_member(&mut self, c: usize) {
+        if let Some(Item::Node(i)) = self.selection.primary() {
+            self.open(i, Some((c, usize::MAX)));
+        }
+    }
+
+    pub fn cancel_inline(&mut self) {
+        self.inline = None;
+    }
+
+    /// The inline text as a proposal, or a reason under the field (nothing sent). An emptied
+    /// member is removed.
+    pub fn commit_inline(&mut self) {
+        let Some(inline) = self.inline.clone() else { return };
+        let t = self.text.text.as_str().trim().to_owned();
+        let edit = match &inline.target {
+            Target::Name if is_name(&t) => Ok(ClassEdit::RenameClass { class: inline.class.clone(), to: t }),
+            Target::Name => Err(format!("\"{t}\" is not a class name: use letters, digits and _, starting with a letter")),
+            Target::Member { id: Some(id), .. } if t.is_empty() => Ok(ClassEdit::RemoveMember { class: inline.class.clone(), member: id.clone() }),
+            Target::Member { compartment, id } => {
+                let id = id.clone().unwrap_or_else(|| self.model.fresh(&inline.class));
+                parse_member(&t, &id).and_then(|m| match (&m, compartment) {
+                    (Member::Attribute(_), 1) => Err("an operation needs parentheses, as in \"+ total(): Money\"".into()),
+                    (Member::Operation(_), 0) => Err("an attribute has no parentheses, as in \"+ total: Money\"".into()),
+                    _ => Ok(ClassEdit::SetMember { class: inline.class.clone(), member: m, at: None }),
+                })
+            }
+        };
+        match edit {
+            Ok(e) => {
+                let unchanged = self.model.inverse(&e).as_ref() == Some(&e);
+                if !unchanged {
+                    self.propose(e);
+                }
+                self.inline = None;
+            }
+            Err(why) => self.inline = Some(Inline { error: Some(why), ..inline }),
+        }
+    }
+
+    /// Where the inline field goes, in world points.
+    fn inline_rect(&self) -> Option<Rect> {
+        let inline = self.inline.as_ref()?;
+        let i = self.graph.node_index(&inline.class)?;
+        let (r, class) = (self.layout.nodes[i], self.graph.nodes[i].class.as_ref()?);
+        let field = |y: f32| Rect { x: r.x + 4.0, y, w: r.w.max(260.0) - 8.0, h: 28.0 };
+        Some(match &inline.target {
+            Target::Name => field(r.y + (CLASS_HEADER - 28.0) / 2.0),
+            Target::Member { compartment, id } => {
+                let (rows, dividers) = class_rows(&r, class);
+                let mine: Vec<&(usize, usize, Rect)> = rows.iter().filter(|(c, _, _)| c == compartment).collect();
+                let at = id.as_ref().and_then(|id| {
+                    let members: Vec<Member> = self.model.class(&inline.class)?.members().filter(|m| matches!(m, Member::Attribute(_)) == (*compartment == 0)).collect();
+                    members.iter().position(|m| m.id() == id)
+                });
+                let y = match (at, mine.last()) {
+                    (Some(k), _) => mine.get(k).map_or(r.y, |x| x.2.y),
+                    (None, Some(last)) => last.2.y + CLASS_ROW,
+                    (None, None) => dividers.get(*compartment).copied().unwrap_or(r.y + CLASS_HEADER) + CLASS_PAD,
+                };
+                field(y - 6.0)
+            }
+        })
+    }
+
+    // ---- Keys, wheel and drags ----
+
+    /// Keys on the drawing: arrows pan; Shift+arrows move the selected classes and
+    /// Ctrl+Shift+arrows resize the primary one (presentation); Alt+arrows follow a relation;
+    /// plus and minus zoom, 0 fits, Escape clears. Editable: F2 renames the primary class, Insert
+    /// adds an attribute (Shift+Insert an operation), Delete proposes deleting it, Ctrl+Z undoes.
+    pub fn key(&mut self, ev: &KeyEvent, tx: &mut Tx) -> bool {
+        let dir = match &ev.key {
+            Key::Left => Some((Dir::Left, -1.0, 0.0)),
+            Key::Right => Some((Dir::Right, 1.0, 0.0)),
+            Key::Up => Some((Dir::Up, 0.0, -1.0)),
+            Key::Down => Some((Dir::Down, 0.0, 1.0)),
+            _ => None,
+        };
+        let primary = match self.selection.primary() {
+            Some(Item::Node(i)) => Some(i),
+            _ => None,
+        };
+        if let Some((d, dx, dy)) = dir {
+            if ev.mods.alt {
+                if let Some(j) = primary.and_then(|n| along(&self.graph, &self.layout, n, d)) {
+                    self.select(Some(Item::Node(j)), Mods::default());
+                    tx.focus(format!("node-{}", self.graph.nodes[j].id), true);
+                }
+            } else if ev.mods.shift && (ev.mods.ctrl || ev.mods.cmd) {
+                if let Some(i) = primary {
+                    let (r, id) = (self.layout.nodes[i], self.graph.nodes[i].id.clone());
+                    self.resize(&id, r.w + dx * NUDGE, r.h + dy * NUDGE);
+                }
+            } else if ev.mods.shift {
+                let nodes: Vec<usize> = self.selection.items.iter().filter_map(|&it| if let Item::Node(i) = it { Some(i) } else { None }).collect();
+                for i in nodes {
+                    let (r, id) = (self.layout.nodes[i], self.graph.nodes[i].id.clone());
+                    self.move_node(&id, pt(r.x + dx * NUDGE, r.y + dy * NUDGE));
+                }
+            } else {
+                self.pan(-dx * STEP, -dy * STEP);
+            }
+            return true;
+        }
+        match &ev.key {
+            Key::Escape if self.inline.is_some() => self.inline = None,
+            Key::Escape if !self.selection.items.is_empty() => self.selection.clear(),
+            Key::Text(t) if t == "+" || t == "=" => self.zoom(ZOOM_STEP),
+            Key::Text(t) if t == "-" => self.zoom(1.0 / ZOOM_STEP),
+            Key::Text(t) if t == "0" => self.fit(),
+            Key::Function(2) if self.editable() && primary.is_some() => self.open(primary.unwrap_or_default(), None),
+            Key::Insert if self.editable() && primary.is_some() => self.add_member(usize::from(ev.mods.shift)),
+            Key::Delete if self.editable() && self.selection.primary().is_some() => self.delete(),
+            Key::Command('z') if self.editable() => self.undo(),
+            _ => return false,
+        }
+        true
+    }
+}
+
+fn mods(tx: &Tx) -> Mods {
+    let m = tx.mods();
+    Mods { shift: m.shift, ctrl: m.ctrl || m.cmd }
+}
+
+fn wheel<S: HasClassEditor>(s: &mut S, e: WheelEvent, _: &mut Tx) -> bool {
+    let ed = s.editor_mut();
+    if e.precise || e.touch {
+        ed.pan(e.dx, e.dy);
+    } else {
+        ed.view.zoom_at((e.dy / 200.0).exp(), pt(e.x, e.y), &ed.layout.bounds);
+    }
+    true
+}
+
+/// Dragging the background pans; a press that does not move selects what it hits (Ctrl
+/// toggles, Shift adds), or clears on empty space.
+fn drag<S: HasClassEditor>(s: &mut S, g: &mut Drag, tx: &mut Tx) {
+    let m = mods(tx);
+    let ed = s.editor_mut();
+    match g.phase {
+        Phase::Down => ed.grab = ed.view.pan,
+        Phase::Move => {
+            ed.view.pan = pt(ed.grab.x + g.dx, ed.grab.y + g.dy);
+            ed.view.clamp(&ed.layout.bounds);
+        }
+        Phase::Up if !g.cancelled() && g.dx.abs() < 4.0 && g.dy.abs() < 4.0 => {
+            let at = hit(&ed.layout, ed.view.to_world(pt(g.x, g.y)), 6.0 / ed.view.zoom);
+            ed.select(at, m);
+        }
+        Phase::Up => {}
+    }
+}
+
+/// Dragging class `i` moves it in this view only (a pin); logged when it ends.
+fn drag_node<S: HasClassEditor>(s: &mut S, i: usize, g: &mut Drag, _: &mut Tx) {
+    let ed = s.editor_mut();
+    let (Some(id), Some(r)) = (ed.graph.nodes.get(i).map(|n| n.id.clone()), ed.layout.nodes.get(i).copied()) else { return };
+    let z = ed.view.zoom;
+    let to = pt(ed.grab.x + g.dx / z, ed.grab.y + g.dy / z);
+    match g.phase {
+        Phase::Down => (ed.grab, ed.before) = (pt(r.x, r.y), ed.moves.0.get(&id).copied()),
+        Phase::Move => {
+            ed.moves.0.insert(id, to);
+            ed.relayout();
+        }
+        Phase::Up if g.cancelled() => {
+            match ed.before {
+                Some(p) => ed.moves.0.insert(id, p),
+                None => ed.moves.0.remove(&id),
+            };
+            ed.relayout();
+        }
+        Phase::Up if g.dx.abs() >= 4.0 || g.dy.abs() >= 4.0 => ed.move_node(&id, to),
+        Phase::Up => {}
+    }
+}
+
+/// The resize handle of the primary class: dragging it resizes (presentation).
+fn drag_resize<S: HasClassEditor>(s: &mut S, g: &mut Drag, _: &mut Tx) {
+    let ed = s.editor_mut();
+    let Some(Item::Node(i)) = ed.selection.primary() else { return };
+    let (Some(id), Some(r)) = (ed.graph.nodes.get(i).map(|n| n.id.clone()), ed.layout.nodes.get(i).copied()) else { return };
+    let z = ed.view.zoom;
+    match g.phase {
+        Phase::Down => ed.grab_size = (r.w, r.h),
+        Phase::Move | Phase::Up if !g.cancelled() => {
+            let (w, h) = (ed.grab_size.0 + g.dx / z, ed.grab_size.1 + g.dy / z);
+            ed.resize(&id, w, h);
+        }
+        _ => {}
+    }
+}
+
+// ---- Views ----
+
+fn tool<S: HasClassEditor>(label: impl Into<String>, k: &Skin, on: bool, f: fn(&mut ClassEditor)) -> El {
+    Button::new(label).variant(ButtonVariant::Outline).disabled(!on).on_press(move |s: &mut S| f(s.editor_mut())).build(k).press_on_return()
+}
+
+/// The tool row: view tools, presentation tools and, when editable, Add class and Undo.
+pub fn toolbar<S: HasClassEditor>(ed: &ClassEditor, k: &Skin, title: &str) -> El {
+    let any_class = ed.selection.items.iter().any(|i| matches!(i, Item::Node(_)));
+    let collapse = match ed.selection.items.iter().find_map(|&i| if let Item::Node(n) = i { ed.graph.nodes.get(n) } else { None }) {
+        Some(n) if ed.collapsed.contains(&n.id) => "Expand",
+        _ => "Collapse",
+    };
+    let mut tools = row()
+        .w_full()
+        .gap(k.s(8.0))
+        .center_y()
+        .flex_wrap()
+        .child(heading(title.to_owned(), k).grow(1.0))
+        .child(tool::<S>("Zoom in", k, true, |e| e.zoom(ZOOM_STEP)))
+        .child(tool::<S>("Zoom out", k, true, |e| e.zoom(1.0 / ZOOM_STEP)))
+        .child(tool::<S>("Fit", k, true, ClassEditor::fit))
+        .child(tool::<S>(collapse, k, any_class, ClassEditor::toggle_collapse))
+        .child(tool::<S>("Auto layout", k, true, ClassEditor::auto_layout))
+        .child(tool::<S>("Export SVG", k, true, ClassEditor::export_svg));
+    if ed.editable() {
+        tools = tools.child(tool::<S>("Add class", k, true, ClassEditor::add_class)).child(tool::<S>("Undo", k, !ed.history.undo.is_empty(), ClassEditor::undo));
+    }
+    tools.child(tool::<S>(if ed.as_list { "Show as diagram" } else { "Show as list" }, k, true, |e| e.as_list ^= true))
+}
+
+/// The drawing (key `diagram`) with the inline field and the resize handle over it.
+pub fn canvas<S: HasClassEditor>(ed: &ClassEditor, k: &Skin, label: String) -> El {
+    let gv = GraphView { graph: &ed.graph, layout: &ed.layout, labels: &ed.labels, view: ed.view, selected: &ed.selection.items };
+    let open = ed.editable().then_some((|s: &mut S, i: usize, at: Option<(usize, usize)>, _: &mut Tx| s.editor_mut().open(i, at)) as graph_view::Open<S>);
+    let hooks = Hooks {
+        press: |s: &mut S, item, tx| {
+            let m = mods(tx);
+            s.editor_mut().select(Some(item), m);
+        },
+        focus: |s: &mut S, item| s.editor_mut().reveal(item),
+        drag_node: Some(drag_node::<S>),
+        open,
+    };
+    let mut drawing = graph_view::drawing(&gv, k, label, hooks).on_key(|s: &mut S, ev: &KeyEvent, tx: &mut Tx| s.editor_mut().key(ev, tx)).on_wheel(wheel::<S>).on_drag(drag::<S>);
+    if let Some(Item::Node(i)) = ed.selection.primary()
+        && ed.inline.is_none()
+        && let Some(r) = ed.layout.nodes.get(i)
+    {
+        let r = ed.view.rect(r);
+        let handle = row().key("resize").absolute(r.x + r.w - 7.0, r.y + r.h - 7.0).size(12.0, 12.0).radius(2.0).fill(k.c.bg_accent).label("Resize handle: drag to resize; Ctrl+Shift+arrows also resize").on_drag(drag_resize::<S>);
+        drawing = drawing.child(handle);
+    }
+    if let (Some(inline), Some(r)) = (&ed.inline, ed.inline_rect()) {
+        let r = ed.view.rect(&r);
+        let what = match inline.target {
+            Target::Name => "Class name".to_owned(),
+            Target::Member { compartment: 0, .. } => "Attribute, in UML: visibility name: Type [multiplicity] {readOnly}".to_owned(),
+            Target::Member { .. } => "Operation, in UML: visibility name(parameter: Type): ReturnType".to_owned(),
+        };
+        let input = TextInput::new(&ed.text)
+            .label(what)
+            .width(Some(r.w.max(240.0)))
+            .on_edit(|s: &mut S| &mut s.editor_mut().text)
+            .on_key(|s: &mut S, ev: &KeyEvent, _: &mut Tx| match ev.key {
+                Key::Enter => {
+                    s.editor_mut().commit_inline();
+                    true
+                }
+                Key::Escape => {
+                    s.editor_mut().cancel_inline();
+                    true
+                }
+                _ => false,
+            })
+            .build(k)
+            .key("inline")
+            .autofocus();
+        let mut field = col().absolute(r.x, r.y).gap(2.0).child(input);
+        if let Some(e) = &inline.error {
+            field = field.child(row().px(6.0).py(3.0).radius(4.0).fill(k.c.layer_01).border(1.0, k.c.danger.fg).child(text(format!("Not sent: {e}.")).font(k.ty.small).color(k.c.danger.fg).wrap().w(r.w.max(240.0) - 12.0)).live_region(LiveRegion::Assertive));
+        }
+        drawing = drawing.child(field);
+    }
+    ring(k, drawing)
+}
+
+/// The list alternative: every class and relation as a named, pressable row, same selection.
+pub fn list<S: HasClassEditor>(ed: &ClassEditor, k: &Skin) -> El {
+    let entry = |item: Item, words: String| {
+        let on = ed.selection.contains(item);
+        Button::new(if on { format!("{words} (selected)") } else { words })
+            .variant(if on { ButtonVariant::Neutral } else { ButtonVariant::Ghost })
+            .on_press(move |s: &mut S| s.editor_mut().select(Some(item), Mods::default()))
+            .build(k)
+            .press_on_return()
+    };
+    let g = &ed.graph;
+    let classes = g.nodes.iter().enumerate().map(|(i, n)| {
+        let parent = g.edges.iter().find(|e| e.kind == EdgeKind::Inheritance && e.to == i).map(|e| format!(", extends {}", g.nodes[e.from].name)).unwrap_or_default();
+        let rows: Vec<String> = n.class.iter().flat_map(|c| c.compartments.iter().flatten().cloned()).collect();
+        let members = if rows.is_empty() { String::new() } else { format!("; {}", rows.join("; ")) };
+        entry(Item::Node(i), format!("{}: {}{parent}{members}", n.name, n.note))
+    });
+    let edges = g.edges.iter().enumerate().map(|(i, e)| entry(Item::Edge(i), e.title(g)));
+    col()
+        .key("diagram-list")
+        .w(ed.size.0)
+        .gap(k.s(6.0))
+        .child(text("Classes").font(k.ty.body_medium).color(k.c.text_strong).role("heading"))
+        .child(col().role("list").label("Classes").gap(k.s(2.0)).children(classes))
+        .child(text("Inheritance and relationships").font(k.ty.body_medium).color(k.c.text_strong).role("heading"))
+        .child(col().role("list").label("Inheritance and relationships").gap(k.s(2.0)).children(edges))
+}
+
+/// The drawing, or its list alternative.
+pub fn main<S: HasClassEditor>(ed: &ClassEditor, k: &Skin, label: String) -> El {
+    if ed.as_list { list::<S>(ed, k) } else { canvas::<S>(ed, k, label) }
+}
+
+fn relation_field<S: HasClassEditor, const I: usize>(s: &mut S) -> &mut TextEdit {
+    &mut s.editor_mut().fields[I]
+}
+
+fn field<S: HasClassEditor, const I: usize>(label: &'static str, ed: &ClassEditor, k: &Skin) -> El {
+    TextInput::new(&ed.fields[I]).label(label).placeholder(label).width(None).on_edit(relation_field::<S, I>).build(k)
+}
+
+/// The selection's properties and, when editable, the edits it offers.
+pub fn edit_panel<S: HasClassEditor>(ed: &ClassEditor, k: &Skin) -> El {
+    let line = |name: &'static str, value: String| col().gap(1.0).child(text(name).font(k.ty.small).color(k.c.text_weak)).child(text(value).color(k.c.text_strong).wrap());
+    let act = |label: String, f: fn(&mut ClassEditor)| tool::<S>(label, k, true, f);
+    let mut body = col().gap(k.s(8.0));
+    let title = match ed.selection.primary() {
+        None => {
+            body = body.child(text(if ed.editable() { "Select a class or a relation. Ctrl or Shift adds to the selection; select two classes to relate them." } else { "Select a class or a relation to see its properties." }).color(k.c.text_weak).wrap());
+            "Nothing selected".to_owned()
+        }
+        Some(item) => {
+            for p in ed.graph.properties(item) {
+                body = body.child(line(p.name, p.value.clone()));
+            }
+            match item {
+                Item::Node(i) => format!("Class {}", ed.graph.nodes[i].name),
+                Item::Edge(i) => ed.graph.edges[i].title(&ed.graph),
+            }
+        }
+    };
+    if let Some(i) = ed.selection.primary().and_then(|i| if let Item::Node(i) = i { Some(i) } else { None })
+        && ed.moves.0.contains_key(&ed.graph.nodes[i].id)
+    {
+        body = body.child(row().gap(k.s(8.0)).center_y().child(text("Pinned here: auto layout leaves it.").color(k.c.text_weak)).child(act("Unpin".into(), ClassEditor::unpin)));
+    }
+    if let Some(p) = &ed.palette {
+        if let Some(c) = ed.primary_class() {
+            body = body
+                .child(text("Double-press the name or a row to edit it in place; F2 renames, Insert adds an attribute, Shift+Insert an operation. Empty a row to remove it.").font(k.ty.small).color(k.c.text_weak).wrap())
+                .child(
+                    row()
+                        .gap(k.s(8.0))
+                        .flex_wrap()
+                        .child(tool::<S>("Rename", k, true, |e| {
+                            if let Some(Item::Node(i)) = e.selection.primary() {
+                                e.open(i, None);
+                            }
+                        }))
+                        .child(act("Add attribute".into(), |e| e.add_member(0)))
+                        .child(act("Add operation".into(), |e| e.add_member(1)))
+                        .child(act(if c.is_abstract { "Make concrete" } else { "Make abstract" }.into(), ClassEditor::toggle_abstract))
+                        .child(act("Delete class".into(), ClassEditor::delete)),
+                );
+        }
+        if ed.pair().is_some() {
+            let kinds = p.kinds.iter().map(|&kind| {
+                let label = match kind {
+                    EdgeKind::Inheritance => "Inherit (first extends second)".to_owned(),
+                    _ => format!("Relate: {}", kind.word()),
+                };
+                Button::new(label).variant(ButtonVariant::Outline).on_press(move |s: &mut S| s.editor_mut().connect(kind)).build(k).press_on_return()
+            });
+            body = body.child(row().gap(k.s(8.0)).flex_wrap().children(kinds));
+        }
+        if let Some(r) = ed.primary_relation() {
+            if r.kind != EdgeKind::Inheritance {
+                let nav = |to_end: bool, e: &RelEnd| format!("{} end: {}", if to_end { "Second" } else { "First" }, if e.navigable { "navigable" } else { "not navigable" });
+                body = body
+                    .child(field::<S, 0>("Name {constraint}", ed, k))
+                    .child(field::<S, 1>("First end: role multiplicity", ed, k))
+                    .child(field::<S, 2>("Second end: role multiplicity", ed, k))
+                    .child(row().gap(k.s(8.0)).flex_wrap().child(act("Apply".into(), ClassEditor::apply_fields)).child(act(format!("Kind: {} (next)", r.kind.word()), ClassEditor::cycle_kind)))
+                    .child(row().gap(k.s(8.0)).flex_wrap().child(act(nav(false, &r.ends.0), |e| e.toggle_navigable(false))).child(act(nav(true, &r.ends.1), |e| e.toggle_navigable(true))));
+            }
+            body = body.child(act("Delete relation".into(), ClassEditor::delete));
+        }
+        let types = p.types.join(", ");
+        body = body.child(text(format!("Types this host offers: {types}, and any class.")).font(k.ty.small).color(k.c.text_weak).wrap());
+    }
+    if ed.selection.items.len() > 1 {
+        body = body.child(text(format!("{} selected; this is the last one picked.", ed.selection.items.len())).font(k.ty.small).color(k.c.text_weak));
+    }
+    Card::new().title("Inspector", None).child(text(title).font(k.ty.body_medium).color(k.c.text_strong).wrap().live_region(LiveRegion::Polite)).child(body).build(k).key("inspector").w(380.0)
+}
+
+/// The edit events, newest last, and the last presentation notice.
+pub fn events<S: HasClassEditor>(ed: &ClassEditor, k: &Skin) -> El {
+    let mut body = col().gap(k.s(6.0));
+    let lines: Vec<El> = ed.proposals.log.iter().map(|e| text(e.describe()).color(k.c.text_strong).wrap()).collect();
+    body = if lines.is_empty() {
+        body.child(text(if ed.editable() { "No edits yet. Drag a class, or select one and change it." } else { "Read-only: move, resize and collapse classes; the model itself does not change here." }).color(k.c.text_weak).wrap())
+    } else {
+        body.child(col().role("list").label("Edit events").gap(k.s(4.0)).children(lines).live_region(LiveRegion::Polite))
+    };
+    if let Some(n) = &ed.notice {
+        body = body.child(text(n.clone()).font(k.ty.small).color(k.c.text_weak).wrap());
+    }
+    body
+}
