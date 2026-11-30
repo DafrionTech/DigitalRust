@@ -22,6 +22,8 @@
 | Command | Result |
 |---|---|
 | `cargo test --workspace` | 185 passed, 0 failed, 0 ignored (on `fix/step2-network`) |
+| `cargo test --workspace` on `fix/step2-10-step5-4` at `a655beb` (rustc 1.99.1) | 198 passed, 0 failed, 0 ignored |
+| `cargo test --manifest-path adapters/seaorm-sqlite/Cargo.toml --all-targets` on `fix/step2-10-step5-4` | 11 passed, 0 failed, 0 ignored |
 | `cargo test --manifest-path adapters/seaorm-sqlite/Cargo.toml --all-targets` | 11 passed, 0 failed, 0 ignored |
 
 Also run, as part of these:
@@ -77,6 +79,7 @@ Also run, as part of these:
 
 - `crates/digitalrust-host/src/remote.rs`: calls and events between machines are plain HTTP, with no TLS and no caller credential; serve them only on a trusted network (2.5, 2.9).
 - `crates/digitalrust-runtime/src/events.rs`: the in-process `Bus::receive` keeps seen events in memory; a receiver that must survive a restart uses `SeenFile` (2.10).
+- `crates/digitalrust-host/src/files.rs` (`sync_parent`): a directory is synced on Unix only, so on Windows a power loss can lose a newly created `SeenFile` (2.10).
 - `crates/digitalrust-runtime/src/components.rs:364`: flows between components run as an anonymous caller (2.13).
 - `crates/digitalrust-axum/src/lib.rs:384`: the caller header is trusted as sent; serve only behind an authenticating proxy (2.13, and 3.5 on the step 3 sheet).
 - `crates/digitalrust-runtime/src/iam.rs:29`: identities and grants are configured in code.
