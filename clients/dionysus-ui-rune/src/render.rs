@@ -30,13 +30,14 @@ pub struct Ui {
     pub look: Look,
     /// The gallery's current entry in [`crate::SCENES`]; `None` outside the gallery.
     pub gallery: Option<usize>,
-    /// The model diagram's view state: camera, selection, list or drawing (DUK §8).
+    /// The model diagram's view state: the class editor's camera, selection, pins and list (DUK §8).
     pub diagram: crate::diagram::Diagram,
 }
 
 impl Ui {
     pub fn new(app: State) -> Self {
-        let mut ui = Ui { app, fields: BTreeMap::new(), table: TableState::new().key("list"), filled_at: None, look: Look::default(), gallery: None, diagram: crate::diagram::Diagram::new() };
+        let diagram = crate::diagram::new(&app.operations);
+        let mut ui = Ui { app, fields: BTreeMap::new(), table: TableState::new().key("list"), filled_at: None, look: Look::default(), gallery: None, diagram };
         ui.sync();
         ui
     }

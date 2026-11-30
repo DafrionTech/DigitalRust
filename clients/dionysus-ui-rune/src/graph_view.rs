@@ -7,7 +7,7 @@
 
 use crate::render::Skin;
 use dionysus_visualization::select::tab_order;
-use dionysus_visualization::{EdgeKind, EdgeLabel, Graph, Item, Layout, Part, Viewport, marker};
+use dionysus_visualization::{CLASS_HEADER, EdgeKind, EdgeLabel, Graph, Item, Layout, Node, Part, Rect, Viewport, class_rows, heads};
 use rune::{Drag, El, LineCap, LiveRegion, Shape, TextStyle, Tx, canvas, col, row, text};
 
 /// What to draw: a graph where `layout` put it, through `view`'s camera.
@@ -19,6 +19,9 @@ pub struct GraphView<'a> {
     pub selected: &'a [Item],
 }
 
+/// Opens node `usize` for editing in place: its name (`None`) or a member row (compartment, row).
+pub type Open<S> = fn(&mut S, usize, Option<(usize, usize)>, &mut Tx);
+
 /// What the owning view does when a person acts on an element. Plain function pointers, so the
 /// renderer holds no state of its own.
 pub struct Hooks<S> {
@@ -29,7 +32,14 @@ pub struct Hooks<S> {
     pub focus: fn(&mut S, Item),
     /// A node dragged; `None` for a read-only view (a node then only presses).
     pub drag_node: Option<fn(&mut S, usize, &mut Drag, &mut Tx)>,
+    /// A class box double-pressed (`None`: its name), or one of its member rows pressed (the
+    /// compartment and row): the view edits it in place. `None` for a read-only view, whose
+    /// rows are then plain text.
+    pub open: Option<Open<S>>,
 }
+
+/// Below this zoom a class box shows its name only (semantic zoom); its rows stay in the model.
+pub const ROWS_FROM_ZOOM: f32 = 0.4;
 
 /// The look's focus ring around `e`.
 pub fn ring(k: &Skin, e: El) -> El {
@@ -39,8 +49,8 @@ pub fn ring(k: &Skin, e: El) -> El {
 
 /// Lines and heads in one shape, under the nodes. Composition: a filled diamond at the parent;
 /// aggregation: a hollow diamond; inheritance: a hollow triangle at the supertype; link: an open
-/// arrow at its `to` end; association: a plain thin line. The kind is also written on every
-/// edge's label.
+/// arrow at its `to` end; association: a plain thin line, with an open arrow at the one end it
+/// is navigable to, if only one. The kind is also written on every edge's label.
 fn edges_shape(gv: &GraphView, k: &Skin) -> Shape {
     let v = gv.view;
     let (line, chosen, hollow) = (k.c.text_weak, k.c.bg_accent, k.c.layer_01);
@@ -51,18 +61,57 @@ fn edges_shape(gv: &GraphView, k: &Skin) -> Shape {
         let colour = if sel { chosen } else { line };
         let width = if sel { 3.5 } else if e.kind == EdgeKind::Association { 1.0 } else { 1.5 };
         shape = shape.line([a.x, a.y], [b.x, b.y], width, LineCap::Butt, colour);
-        // Every other head sits at the upper (`from`) end; a link points where it goes.
-        let (tip, tail) = if e.kind == EdgeKind::Link { (b, a) } else { (a, b) };
-        let head: Vec<[f32; 2]> = marker(e.kind, tip, tail, 7.0 * v.zoom.max(0.6)).iter().map(|p| [p.x, p.y]).collect();
-        if head.is_empty() {
-            continue;
+        for (head, filled) in heads(e, a, b, 7.0 * v.zoom.max(0.6)) {
+            let head: Vec<[f32; 2]> = head.iter().map(|p| [p.x, p.y]).collect();
+            let mut outline = head.clone();
+            outline.push(head[0]);
+            shape = shape.fill(head, if filled { colour } else { hollow }).stroke(outline, width.max(1.5), colour);
         }
-        let fill = if e.kind == EdgeKind::Composition { colour } else { hollow };
-        let mut outline = head.clone();
-        outline.push(head[0]);
-        shape = shape.fill(head, fill).stroke(outline, width.max(1.5), colour);
     }
     shape
+}
+
+/// A node's contents as a UML class box: the name compartment («abstract» above an abstract
+/// class's name, "selected" under it when selected), then a divider and the rows of each
+/// compartment, as [`class_rows`] places them. Rows are pressable when the view edits them.
+fn class_box<S: 'static>(n: &Node, i: usize, r: &Rect, z: f32, on: bool, k: &Skin, open: Option<Open<S>>) -> Vec<El> {
+    let Some(c) = &n.class else { return Vec::new() };
+    let mut head = col().absolute(0.0, 0.0).size(r.w, CLASS_HEADER * z).center().gap(1.0 * z);
+    if c.is_abstract {
+        head = head.child(text("«abstract»").font(TextStyle::new(10.0 * z, 400.0)).color(k.c.text_weak));
+    }
+    head = head.child(text(n.name.clone()).font(TextStyle::new(13.0 * z, 650.0)).color(k.c.text_strong));
+    if on {
+        head = head.child(text("selected").font(TextStyle::new(10.0 * z, 600.0)).color(k.c.text_weak));
+    }
+    let mut els = vec![head.a11y_hidden()];
+    if z < ROWS_FROM_ZOOM {
+        return els;
+    }
+    let world = Rect { x: 0.0, y: 0.0, w: r.w / z, h: r.h / z };
+    let (rows, dividers) = class_rows(&world, c);
+    for y in dividers {
+        els.push(row().absolute(0.0, y * z).size(r.w, 1.0).fill(k.c.border_base).a11y_hidden());
+    }
+    for (ci, ri, rr) in rows {
+        let words = c.compartments[ci][ri].clone();
+        let what = if ci == 0 { "Attribute" } else { "Operation" };
+        let mut e = text(words.clone()).font(TextStyle::new(11.0 * z, 400.0)).color(k.c.text_strong).absolute(rr.x * z, rr.y * z).size(rr.w * z, rr.h * z).center_y();
+        e = match open {
+            Some(f) => ring(
+                k,
+                e.key(format!("member-{}-{ci}-{ri}", n.id))
+                    .role("button")
+                    .label(format!("{what} {words} of {}, press to edit", n.name))
+                    .focusable(true)
+                    .on_press_tx(move |s: &mut S, tx: &mut Tx| f(s, i, Some((ci, ri)), tx))
+                    .press_on_return(),
+            ),
+            None => e.label(format!("{what} {words} of {}", n.name)),
+        };
+        els.push(e);
+    }
+    els
 }
 
 /// The drawing: a focusable group (key `diagram`, named `label`) holding the edges, the end
@@ -74,7 +123,7 @@ fn edges_shape(gv: &GraphView, k: &Skin) -> Shape {
 pub fn drawing<S: 'static>(gv: &GraphView, k: &Skin, label: String, hooks: Hooks<S>) -> El {
     let (g, v) = (gv.graph, gv.view);
     let z = v.zoom;
-    let (press, focus, drag_node) = (hooks.press, hooks.focus, hooks.drag_node);
+    let (press, focus, drag_node, open) = (hooks.press, hooks.focus, hooks.drag_node, hooks.open);
     let pressed = move |item: Item| move |s: &mut S, tx: &mut Tx| press(s, item, tx);
     let focused = move |item: Item| {
         move |s: &mut S, on: bool, _: &mut Tx| {
@@ -93,16 +142,22 @@ pub fn drawing<S: 'static>(gv: &GraphView, k: &Skin, label: String, hooks: Hooks
             .key(format!("node-{}", n.id))
             .absolute(r.x, r.y)
             .size(r.w, r.h)
-            .center()
-            .gap(2.0 * z)
             .radius(6.0 * z)
             .fill(k.c.layer_02)
             // Selected: a three-point accent border and the word, not the colour alone.
-            .border(if on { 3.0 } else { 1.0 }, if on { k.c.bg_accent } else { k.c.border_base })
-            .child(text(n.name.clone()).font(TextStyle::new(13.0 * z, 600.0)).color(k.c.text_strong))
-            .child(text(note).font(TextStyle::new(10.5 * z, if on { 600.0 } else { 400.0 })).color(k.c.text_weak))
+            .border(if on { 3.0 } else { 1.0 }, if on { k.c.bg_accent } else { k.c.border_base });
+        e = if n.class.is_some() {
+            e.children(class_box(n, i, &r, z, on, k, open))
+        } else {
+            e.center()
+                .gap(2.0 * z)
+                .child(text(n.name.clone()).font(TextStyle::new(13.0 * z, 600.0)).color(k.c.text_strong))
+                .child(text(note).font(TextStyle::new(10.5 * z, if on { 600.0 } else { 400.0 })).color(k.c.text_weak))
+        };
+        let collapsed = if n.class.as_ref().is_some_and(|c| c.collapsed) { ", collapsed" } else { "" };
+        let mut e = e
             .role("button")
-            .label(format!("{}, {}{}", n.name, n.note, if on { ", selected" } else { "" }))
+            .label(format!("{}, {}{collapsed}{}", n.name, n.note, if on { ", selected" } else { "" }))
             .focusable(true)
             .focus_selected(on)
             .on_press_tx(pressed(Item::Node(i)))
@@ -110,6 +165,10 @@ pub fn drawing<S: 'static>(gv: &GraphView, k: &Skin, label: String, hooks: Hooks
             .on_focus_change(focused(Item::Node(i)));
         if let Some(f) = drag_node {
             e = e.on_drag(move |s: &mut S, d: &mut Drag, tx: &mut Tx| f(s, i, d, tx));
+        }
+        // A double press on the box (not on a row) edits the class name.
+        if let Some(f) = open.filter(|_| n.class.is_some()) {
+            e = e.on_double_press_tx(move |s: &mut S, tx: &mut Tx| f(s, i, None, tx));
         }
         ring(k, e)
     });

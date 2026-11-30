@@ -116,6 +116,7 @@ fn apply(g: &mut Graph, p: &Proposal, at: Revision) -> Result<(), String> {
             let properties = vec![Property { name: "Stable id", value: id.clone() }, Property { name: "Kind", value: kind.word().to_owned() }];
             g.edges.push(Edge { id, from: a, to: b, kind: *kind, name: name.clone(), ends: None, properties });
         }
+        Proposal::Class { .. } => return Err("this graph has no classes".into()),
     }
     Ok(())
 }
@@ -559,7 +560,7 @@ fn view(s: &Gallery, cx: &mut Cx<Gallery>) -> El {
     let g = &s.shown.graph;
     let gv = GraphView { graph: g, layout: &s.layout, labels: &s.labels, view: s.view, selected: &s.selection.items };
     let drag_node = s.fixture.editable().then_some(drag_node as fn(&mut Gallery, usize, &mut Drag, &mut Tx));
-    let hooks = Hooks { press: |s: &mut Gallery, item, tx| s.select(item, mods(tx)), focus: Gallery::reveal, drag_node };
+    let hooks = Hooks { press: |s: &mut Gallery, item, tx| s.select(item, mods(tx)), focus: Gallery::reveal, drag_node, open: None };
     let mode = if s.fixture.editable() { "editable" } else { "read-only" };
     let label = format!("Graph, {mode}: {} nodes, {} edges, revision {}", g.nodes.len(), g.edges.len(), s.shown.revision.0);
     let canvas = ring(k, graph_view::drawing(&gv, k, label, hooks).on_key(key).on_wheel(wheel).on_drag(drag));

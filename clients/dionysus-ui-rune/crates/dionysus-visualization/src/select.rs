@@ -135,7 +135,7 @@ mod tests {
     use crate::{Edge, EdgeKind, Node};
 
     fn node(id: &str) -> Node {
-        Node { id: id.into(), name: id.into(), note: String::new(), size: (10.0, 10.0), properties: Vec::new() }
+        Node { id: id.into(), name: id.into(), note: String::new(), size: (10.0, 10.0), properties: Vec::new(), class: None }
     }
 
     fn edge(from: usize, to: usize) -> Edge {
