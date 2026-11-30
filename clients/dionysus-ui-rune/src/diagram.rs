@@ -2,14 +2,15 @@
 //! Graph, layout, hit-testing, selection and camera come from `dionysus-visualization`; the
 //! colours from the look's tokens. Selection, zoom and pan are this view's own state. Commands
 //! go to the view's one controller ([`DIAGRAM`]) as gestures and route by action key; the view
-//! changes nothing in the model (read-only).
+//! changes nothing in the model (read-only). The drawing itself is [`crate::graph_view`]'s.
 
 use crate::app::{DIAGRAM, kind_of_type};
+use crate::graph_view::{self, GraphView, Hooks, ring};
 use crate::render::{PRIMARY, Skin, Ui, heading};
 use digitalrust_client_core::controller::Gesture;
 use digitalrust_conformance::filmology::MODEL;
-use dionysus_visualization::{EdgeKind, EdgeLabel, Graph, Item, Layout, Part, Point, Rect, Selection, Viewport, labels, layout, marker, pt};
-use rune::{Drag, El, Key, KeyEvent, LineCap, LiveRegion, Phase, Shape, TextStyle, Tx, WheelEvent, canvas, col, row, text};
+use dionysus_visualization::{EdgeKind, EdgeLabel, Graph, Item, Layout, Part, Point, Rect, Selection, Viewport, labels, layout, pt};
+use rune::{Drag, El, Key, KeyEvent, LiveRegion, Phase, Tx, WheelEvent, col, row, text};
 use rune_kit::{Button, ButtonVariant, Card};
 
 /// The drawing's size in points.
@@ -162,132 +163,13 @@ pub fn page(s: &Ui, k: &Skin) -> El {
 }
 
 
-/// Lines and heads in one shape, under the nodes. Composition: a filled diamond at the parent;
-/// aggregation: a hollow diamond; inheritance: a hollow triangle at the supertype; association:
-/// a plain thin line. The kind is also written on every edge's label.
-fn edges_shape(d: &Diagram, k: &Skin) -> Shape {
-    let v = d.view;
-    let (line, chosen, hollow) = (k.c.text_weak, k.c.bg_accent, k.c.layer_01);
-    let mut shape = Shape::new();
-    for (i, (e, [a, b])) in d.graph.edges.iter().zip(&d.layout.edges).enumerate() {
-        let sel = d.selection.0 == Some(Item::Edge(i));
-        let (a, b) = (v.to_screen(*a), v.to_screen(*b));
-        let colour = if sel { chosen } else { line };
-        let width = if sel { 3.5 } else if e.kind == EdgeKind::Association { 1.0 } else { 1.5 };
-        shape = shape.line([a.x, a.y], [b.x, b.y], width, LineCap::Butt, colour);
-        let head: Vec<[f32; 2]> = marker(e.kind, a, b, 7.0 * v.zoom.max(0.6)).iter().map(|p| [p.x, p.y]).collect();
-        if head.is_empty() {
-            continue;
-        }
-        let fill = if e.kind == EdgeKind::Composition { colour } else { hollow };
-        let mut outline = head.clone();
-        outline.push(head[0]);
-        shape = shape.fill(head, fill).stroke(outline, width.max(1.5), colour);
-    }
-    shape
-}
-
-fn ring(k: &Skin, e: El) -> El {
-    let g = k.look.theme.geometry();
-    e.focus_ring(g.focus_width, g.focus_offset, k.c.border_focus)
-}
 
 fn drawing(s: &Ui, k: &Skin) -> El {
     let d = &s.diagram;
-    let v = d.view;
-    let z = v.zoom;
-    let sel = d.selection.0;
-    let mut nodes: Vec<usize> = (0..d.graph.nodes.len()).collect();
-    // Reading order: top to bottom, left to right.
-    nodes.sort_by(|&a, &b| {
-        let (ra, rb) = (d.layout.nodes[a], d.layout.nodes[b]);
-        ra.y.total_cmp(&rb.y).then(ra.x.total_cmp(&rb.x))
-    });
-    let node_els = nodes.into_iter().map(|i| {
-        let n = &d.graph.nodes[i];
-        let r = v.rect(&d.layout.nodes[i]);
-        let on = sel == Some(Item::Node(i));
-        let note = if on { format!("{} · selected", n.note) } else { n.note.to_owned() };
-        let e = col()
-            .key(format!("node-{}", n.name))
-            .absolute(r.x, r.y)
-            .size(r.w, r.h)
-            .center()
-            .gap(2.0 * z)
-            .radius(6.0 * z)
-            .fill(k.c.layer_02)
-            // Selected: a three-point accent border and the word, not the colour alone.
-            .border(if on { 3.0 } else { 1.0 }, if on { k.c.bg_accent } else { k.c.border_base })
-            .child(text(n.name).font(TextStyle::new(13.0 * z, 600.0)).color(k.c.text_strong))
-            .child(text(note).font(TextStyle::new(10.5 * z, if on { 600.0 } else { 400.0 })).color(k.c.text_weak))
-            .role("button")
-            .label(format!("{}, {}{}", n.name, n.note, if on { ", selected" } else { "" }))
-            .focusable(true)
-            .focus_selected(on)
-            .on_press(move |s: &mut Ui| s.diagram.select(Some(Item::Node(i))))
-            .press_on_return()
-            .on_focus_change(move |s: &mut Ui, focused, _: &mut Tx| {
-                if focused {
-                    s.diagram.reveal(Item::Node(i));
-                }
-            });
-        ring(k, e)
-    });
-    let mut ends = Vec::new();
-    let mut pills = Vec::new();
-    for l in &d.labels {
-        let (i, r) = (l.edge, v.rect(&l.rect));
-        let e = &d.graph.edges[i];
-        let on = sel == Some(Item::Edge(i));
-        let weight = if on { 700.0 } else { 400.0 };
-        if l.part != Part::Name {
-            // Role and multiplicity beside each end; read out in the edge's own name.
-            ends.push(text(l.text.clone()).font(TextStyle::new(10.0 * z, weight)).color(k.c.text_weak).absolute(r.x, r.y).size(r.w, r.h).center().a11y_hidden());
-            continue;
-        }
-        // Selected: a thick accent line, a heavier border and bold words, not the colour alone.
-        let pill = row()
-            .key(format!("edge-{i}"))
-            .absolute(r.x, r.y)
-            .size(r.w, r.h)
-            .center()
-            .radius(r.h / 2.0)
-            .fill(k.c.bg_base)
-            .border(if on { 2.5 } else { 1.0 }, if on { k.c.bg_accent } else { k.c.border_base })
-            .child(text(l.text.clone()).font(TextStyle::new(10.0 * z, weight)).color(k.c.text_strong))
-            .role("button")
-                .label(format!("{}{}", e.title(&d.graph), if on { ", selected" } else { "" }))
-                .focusable(true)
-                .focus_selected(on)
-                .on_press(move |s: &mut Ui| s.diagram.select(Some(Item::Edge(i))))
-                .press_on_return()
-                .on_focus_change(move |s: &mut Ui, focused, _: &mut Tx| {
-                    if focused {
-                        s.diagram.reveal(Item::Edge(i));
-                    }
-                });
-        pills.push(ring(k, pill));
-    }
-    let shape = edges_shape(d, k);
-    let zoom = row().absolute(8.0, SIZE.1 - 26.0).px(6.0).py(2.0).radius(4.0).fill(k.c.layer_01).border(1.0, k.c.border_base).child(text(format!("Zoom {:.0} %", z * 100.0)).font(k.ty.small).color(k.c.text_weak)).live_region(LiveRegion::Polite);
-    let group = col()
-        .key("diagram")
-        .size(SIZE.0, SIZE.1)
-        .fill(k.c.layer_01)
-        .border(1.0, k.c.border_base)
-        .radius(k.radius.md)
-        .clip_rounded(k.radius.md)
-        .role("group")
-        .label(format!("Filmology model diagram: {} entity types, {} edges", d.graph.nodes.len(), d.graph.edges.len()))
-        .focusable(true)
-        .on_key(|s: &mut Ui, ev: &KeyEvent, _: &mut Tx| s.diagram.key(ev))
-        .on_wheel(wheel)
-        .on_drag(drag)
-        .child(canvas(shape).absolute(0.0, 0.0).size(SIZE.0, SIZE.1).a11y_hidden())
-        .children(ends)
-        .children(node_els)
-        .children(pills)
-        .child(zoom);
+    let gv = GraphView { graph: &d.graph, layout: &d.layout, labels: &d.labels, view: d.view, selected: d.selection.0.as_slice() };
+    let hooks = Hooks { press: |s: &mut Ui, item, _| s.diagram.select(Some(item)), focus: |s: &mut Ui, item| s.diagram.reveal(item), drag_node: None };
+    let label = format!("Filmology model diagram: {} entity types, {} edges", d.graph.nodes.len(), d.graph.edges.len());
+    let group = graph_view::drawing(&gv, k, label, hooks).on_key(|s: &mut Ui, ev: &KeyEvent, _: &mut Tx| s.diagram.key(ev)).on_wheel(wheel).on_drag(drag);
     ring(k, group)
 }
 
@@ -334,7 +216,7 @@ fn inspector(s: &Ui, k: &Skin) -> El {
             match item {
                 Item::Node(i) => {
                     let n = &d.graph.nodes[i];
-                    body = match kind_of_type(n.name) {
+                    body = match kind_of_type(&n.name) {
                         // Model-driven: the type's own List Report, through the diagram's controller.
                         Some(kind) => body.child(
                             Button::new(format!("Open the {} list", kind.plural.to_lowercase()))

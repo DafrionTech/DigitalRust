@@ -1,0 +1,164 @@
+//! DUK §8 on Rune: the one graph renderer. It draws a laid-out [`Graph`] (lines and heads in one
+//! `Shape` under absolutely placed node and edge-label elements) in the look's tokens, and leaves
+//! state, gestures and keys to the view that owns it: the Filmology model diagram and the
+//! graph-engine gallery both draw through here, so there is one way a graph looks and reads.
+//! Elements are laid out in [`tab_order`], so Tab follows the engine's order; their keys are
+//! `node-{id}` and `edge-{index}`.
+
+use crate::render::Skin;
+use dionysus_visualization::select::tab_order;
+use dionysus_visualization::{EdgeKind, EdgeLabel, Graph, Item, Layout, Part, Viewport, marker};
+use rune::{Drag, El, LineCap, LiveRegion, Shape, TextStyle, Tx, canvas, col, row, text};
+
+/// What to draw: a graph where `layout` put it, through `view`'s camera.
+pub struct GraphView<'a> {
+    pub graph: &'a Graph,
+    pub layout: &'a Layout,
+    pub labels: &'a [EdgeLabel],
+    pub view: Viewport,
+    pub selected: &'a [Item],
+}
+
+/// What the owning view does when a person acts on an element. Plain function pointers, so the
+/// renderer holds no state of its own.
+pub struct Hooks<S> {
+    /// A node or an edge label pressed, by pointer or by Return or Space; `Tx::mods` says
+    /// whether Ctrl or Shift was held.
+    pub press: fn(&mut S, Item, &mut Tx),
+    /// An element took focus: the view reveals it.
+    pub focus: fn(&mut S, Item),
+    /// A node dragged; `None` for a read-only view (a node then only presses).
+    pub drag_node: Option<fn(&mut S, usize, &mut Drag, &mut Tx)>,
+}
+
+/// The look's focus ring around `e`.
+pub fn ring(k: &Skin, e: El) -> El {
+    let g = k.look.theme.geometry();
+    e.focus_ring(g.focus_width, g.focus_offset, k.c.border_focus)
+}
+
+/// Lines and heads in one shape, under the nodes. Composition: a filled diamond at the parent;
+/// aggregation: a hollow diamond; inheritance: a hollow triangle at the supertype; link: an open
+/// arrow at its `to` end; association: a plain thin line. The kind is also written on every
+/// edge's label.
+fn edges_shape(gv: &GraphView, k: &Skin) -> Shape {
+    let v = gv.view;
+    let (line, chosen, hollow) = (k.c.text_weak, k.c.bg_accent, k.c.layer_01);
+    let mut shape = Shape::new();
+    for (i, (e, [a, b])) in gv.graph.edges.iter().zip(&gv.layout.edges).enumerate() {
+        let sel = gv.selected.contains(&Item::Edge(i));
+        let (a, b) = (v.to_screen(*a), v.to_screen(*b));
+        let colour = if sel { chosen } else { line };
+        let width = if sel { 3.5 } else if e.kind == EdgeKind::Association { 1.0 } else { 1.5 };
+        shape = shape.line([a.x, a.y], [b.x, b.y], width, LineCap::Butt, colour);
+        // Every other head sits at the upper (`from`) end; a link points where it goes.
+        let (tip, tail) = if e.kind == EdgeKind::Link { (b, a) } else { (a, b) };
+        let head: Vec<[f32; 2]> = marker(e.kind, tip, tail, 7.0 * v.zoom.max(0.6)).iter().map(|p| [p.x, p.y]).collect();
+        if head.is_empty() {
+            continue;
+        }
+        let fill = if e.kind == EdgeKind::Composition { colour } else { hollow };
+        let mut outline = head.clone();
+        outline.push(head[0]);
+        shape = shape.fill(head, fill).stroke(outline, width.max(1.5), colour);
+    }
+    shape
+}
+
+/// The drawing: a focusable group (key `diagram`, named `label`) holding the edges, the end
+/// labels, the nodes, the edge pills and the zoom badge, in that order. The caller adds its own
+/// key, wheel and background drag handlers, then [`ring`].
+// shortcut: every node and label is an element each frame, on screen or not, so 1,000 nodes pan at
+// about 20 to 25 frames a second (EVIDENCE.md); cull to the viewport, keeping off-screen items
+// reachable by Tab, when large graphs must hold 60 Hz.
+pub fn drawing<S: 'static>(gv: &GraphView, k: &Skin, label: String, hooks: Hooks<S>) -> El {
+    let (g, v) = (gv.graph, gv.view);
+    let z = v.zoom;
+    let (press, focus, drag_node) = (hooks.press, hooks.focus, hooks.drag_node);
+    let pressed = move |item: Item| move |s: &mut S, tx: &mut Tx| press(s, item, tx);
+    let focused = move |item: Item| {
+        move |s: &mut S, on: bool, _: &mut Tx| {
+            if on {
+                focus(s, item);
+            }
+        }
+    };
+    let nodes = tab_order(g, gv.layout).into_iter().filter_map(|it| if let Item::Node(i) = it { Some(i) } else { None });
+    let node_els = nodes.map(|i| {
+        let n = &g.nodes[i];
+        let r = v.rect(&gv.layout.nodes[i]);
+        let on = gv.selected.contains(&Item::Node(i));
+        let note = if on { format!("{} · selected", n.note) } else { n.note.to_owned() };
+        let mut e = col()
+            .key(format!("node-{}", n.id))
+            .absolute(r.x, r.y)
+            .size(r.w, r.h)
+            .center()
+            .gap(2.0 * z)
+            .radius(6.0 * z)
+            .fill(k.c.layer_02)
+            // Selected: a three-point accent border and the word, not the colour alone.
+            .border(if on { 3.0 } else { 1.0 }, if on { k.c.bg_accent } else { k.c.border_base })
+            .child(text(n.name.clone()).font(TextStyle::new(13.0 * z, 600.0)).color(k.c.text_strong))
+            .child(text(note).font(TextStyle::new(10.5 * z, if on { 600.0 } else { 400.0 })).color(k.c.text_weak))
+            .role("button")
+            .label(format!("{}, {}{}", n.name, n.note, if on { ", selected" } else { "" }))
+            .focusable(true)
+            .focus_selected(on)
+            .on_press_tx(pressed(Item::Node(i)))
+            .press_on_return()
+            .on_focus_change(focused(Item::Node(i)));
+        if let Some(f) = drag_node {
+            e = e.on_drag(move |s: &mut S, d: &mut Drag, tx: &mut Tx| f(s, i, d, tx));
+        }
+        ring(k, e)
+    });
+    let mut ends = Vec::new();
+    let mut pills = Vec::new();
+    for l in gv.labels {
+        let (i, r) = (l.edge, v.rect(&l.rect));
+        let e = &g.edges[i];
+        let on = gv.selected.contains(&Item::Edge(i));
+        let weight = if on { 700.0 } else { 400.0 };
+        if l.part != Part::Name {
+            // Role and multiplicity beside each end; read out in the edge's own name.
+            ends.push(text(l.text.clone()).font(TextStyle::new(10.0 * z, weight)).color(k.c.text_weak).absolute(r.x, r.y).size(r.w, r.h).center().a11y_hidden());
+            continue;
+        }
+        // Selected: a thick accent line, a heavier border and bold words, not the colour alone.
+        let pill = row()
+            .key(format!("edge-{i}"))
+            .absolute(r.x, r.y)
+            .size(r.w, r.h)
+            .center()
+            .radius(r.h / 2.0)
+            .fill(k.c.bg_base)
+            .border(if on { 2.5 } else { 1.0 }, if on { k.c.bg_accent } else { k.c.border_base })
+            .child(text(l.text.clone()).font(TextStyle::new(10.0 * z, weight)).color(k.c.text_strong))
+            .role("button")
+            .label(format!("{}{}", e.title(g), if on { ", selected" } else { "" }))
+            .focusable(true)
+            .focus_selected(on)
+            .on_press_tx(pressed(Item::Edge(i)))
+            .press_on_return()
+            .on_focus_change(focused(Item::Edge(i)));
+        pills.push(ring(k, pill));
+    }
+    let (w, h) = v.size;
+    let zoom = row().absolute(8.0, h - 26.0).px(6.0).py(2.0).radius(4.0).fill(k.c.layer_01).border(1.0, k.c.border_base).child(text(format!("Zoom {:.0} %", z * 100.0)).font(k.ty.small).color(k.c.text_weak)).live_region(LiveRegion::Polite);
+    col()
+        .key("diagram")
+        .size(w, h)
+        .fill(k.c.layer_01)
+        .border(1.0, k.c.border_base)
+        .radius(k.radius.md)
+        .clip_rounded(k.radius.md)
+        .role("group")
+        .label(label)
+        .focusable(true)
+        .child(canvas(edges_shape(gv, k)).absolute(0.0, 0.0).size(w, h).a11y_hidden())
+        .children(ends)
+        .children(node_els)
+        .children(pills)
+        .child(zoom)
+}

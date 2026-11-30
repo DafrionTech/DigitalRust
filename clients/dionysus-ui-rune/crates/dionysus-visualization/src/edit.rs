@@ -1,0 +1,354 @@
+//! DUK §8 editing. The host owns meaning: moving a node is presentation and stays in this view
+//! ([`Moves`]); a semantic change is a typed [`Proposal`] the host validates and answers with a
+//! new revision, a refusal, or "stale". Items are tracked by id, because indices change between
+//! snapshots and ids do not. [`EditEvent`]s say what happened in plain sentences.
+
+use std::collections::BTreeMap;
+use std::fmt;
+
+use crate::{EdgeKind, Graph, Item, Layout, Point};
+
+/// The host's model version. Only the host makes a new one.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, PartialOrd, Ord, Hash)]
+pub struct Revision(pub u64);
+
+/// The graph as the host published it at `revision`.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct Snapshot {
+    pub revision: Revision,
+    pub graph: Graph,
+}
+
+/// An [`Item`] by id, so it survives a new snapshot.
+#[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
+pub enum ItemId {
+    Node(String),
+    Edge(String),
+}
+
+impl ItemId {
+    /// `None` when the index is not in `g`.
+    pub fn of(item: Item, g: &Graph) -> Option<ItemId> {
+        match item {
+            Item::Node(i) => g.nodes.get(i).map(|n| ItemId::Node(n.id.clone())),
+            Item::Edge(i) => g.edges.get(i).map(|e| ItemId::Edge(e.id.clone())),
+        }
+    }
+
+    /// `None` when the id is gone from `g`.
+    pub fn find(&self, g: &Graph) -> Option<Item> {
+        match self {
+            ItemId::Node(id) => g.node_index(id).map(Item::Node),
+            ItemId::Edge(id) => g.edge_index(id).map(Item::Edge),
+        }
+    }
+
+    /// The name a person reads; the id when the item is gone.
+    fn name(&self, g: &Graph) -> String {
+        match self {
+            ItemId::Node(id) => node_name(g, id),
+            ItemId::Edge(id) => g.edge_index(id).map_or_else(|| id.clone(), |i| g.edges[i].name.clone()),
+        }
+    }
+}
+
+fn node_name(g: &Graph, id: &str) -> String {
+    g.node_index(id).map_or_else(|| id.to_owned(), |i| g.nodes[i].name.clone())
+}
+
+/// Presentation edits: node id → top-left in world points. Never sent to the host.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct Moves(pub BTreeMap<String, Point>);
+
+impl Moves {
+    /// Records the move and returns its event; `None` (and nothing recorded) for an unknown id.
+    pub fn move_node(&mut self, g: &Graph, id: &str, to: Point) -> Option<EditEvent> {
+        let i = g.node_index(id)?;
+        self.0.insert(id.to_owned(), to);
+        Some(EditEvent::Moved { name: g.nodes[i].name.clone(), to })
+    }
+
+    /// Places moved nodes, re-ports every edge touching one and recomputes the bounds. Moves of
+    /// ids no longer in `g` are ignored, so they outlive a snapshot harmlessly.
+    pub fn apply(&self, g: &Graph, l: &mut Layout) {
+        let mut moved = vec![false; l.nodes.len()];
+        for (id, p) in &self.0 {
+            if let Some(i) = g.node_index(id).filter(|&i| i < l.nodes.len()) {
+                (l.nodes[i].x, l.nodes[i].y) = (p.x, p.y);
+                moved[i] = true;
+            }
+        }
+        for (e, ends) in g.edges.iter().zip(l.edges.iter_mut()) {
+            if let (Some(&a), Some(&b)) = (l.nodes.get(e.from), l.nodes.get(e.to))
+                && (moved[e.from] || moved[e.to])
+            {
+                *ends = [a.port(b.center()), b.port(a.center())];
+            }
+        }
+        l.bounds = l.nodes.iter().skip(1).fold(l.nodes.first().copied().unwrap_or_default(), |b, r| b.union(r));
+    }
+}
+
+/// A semantic change, by id. The host decides whether it happens.
+#[derive(Clone, Debug, PartialEq)]
+pub enum Proposal {
+    Rename { item: ItemId, to: String },
+    /// `from` and `to` are node ids.
+    Connect { from: String, to: String, kind: EdgeKind, name: String },
+    Delete { item: ItemId },
+}
+
+impl Proposal {
+    /// "Rename Router to Dispatcher", with names as `g` has them.
+    pub fn title(&self, g: &Graph) -> String {
+        match self {
+            Proposal::Rename { item, to } => format!("Rename {} to {to}", item.name(g)),
+            Proposal::Connect { from, to, .. } => format!("Connect {} to {}", node_name(g, from), node_name(g, to)),
+            Proposal::Delete { item } => format!("Delete {}", item.name(g)),
+        }
+    }
+
+    fn touches(&self) -> Vec<ItemId> {
+        match self {
+            Proposal::Rename { item, .. } | Proposal::Delete { item } => vec![item.clone()],
+            Proposal::Connect { from, to, .. } => vec![ItemId::Node(from.clone()), ItemId::Node(to.clone())],
+        }
+    }
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum HostAnswer {
+    Accepted { revision: Revision },
+    Refused { reason: String },
+    /// The proposal was made against an older model; nothing changed.
+    Stale { current: Revision },
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
+pub struct ProposalId(pub usize);
+
+#[derive(Clone, Debug, PartialEq)]
+pub struct Entry {
+    pub proposal: Proposal,
+    /// The revision it was made against.
+    pub at: Revision,
+    /// Captured when proposed, so the log still reads right after a rename or delete lands.
+    pub title: String,
+    /// `None` while waiting for the host.
+    pub answer: Option<HostAnswer>,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum EditError {
+    UnknownProposal(ProposalId),
+    /// Already answered, or marked stale locally by [`refresh`].
+    AlreadyAnswered(ProposalId),
+}
+
+impl fmt::Display for EditError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            EditError::UnknownProposal(ProposalId(i)) => write!(f, "no proposal {i}"),
+            EditError::AlreadyAnswered(ProposalId(i)) => write!(f, "proposal {i} is already answered"),
+        }
+    }
+}
+
+impl std::error::Error for EditError {}
+
+/// What the gallery's "Edit events" panel lists.
+#[derive(Clone, Debug, PartialEq)]
+pub enum EditEvent {
+    Moved { name: String, to: Point },
+    Sent { title: String, at: Revision },
+    Answered { title: String, answer: HostAnswer },
+    /// The model moved on while proposals were waiting.
+    Refreshed { revision: Revision },
+}
+
+impl EditEvent {
+    pub fn describe(&self) -> String {
+        match self {
+            EditEvent::Moved { name, to } => format!("Moved {name} to ({:.0}, {:.0}). Kept in this view. Not sent to the host.", to.x, to.y),
+            EditEvent::Sent { title, at } => format!("{title}. Sent at revision {}. Waiting for the host.", at.0),
+            EditEvent::Answered { title, answer } => match answer {
+                HostAnswer::Accepted { revision } => format!("{title}. Committed as revision {}.", revision.0),
+                HostAnswer::Refused { reason } => format!("{title}. Refused: {}. Nothing changed.", reason.trim_end_matches('.')),
+                HostAnswer::Stale { current } => format!("{title}. Stale: the model is at revision {}. Nothing changed.", current.0),
+            },
+            EditEvent::Refreshed { revision } => format!("The model moved to revision {} while you edited.", revision.0),
+        }
+    }
+}
+
+/// Proposals in the order made, with the event log they write.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct Proposals {
+    pub entries: Vec<Entry>,
+    pub log: Vec<EditEvent>,
+}
+
+impl Proposals {
+    /// Queues `p` against `on`: its revision is what staleness is judged by, its graph names
+    /// the items in the log.
+    pub fn propose(&mut self, p: Proposal, on: &Snapshot) -> ProposalId {
+        let title = p.title(&on.graph);
+        self.log.push(EditEvent::Sent { title: title.clone(), at: on.revision });
+        self.entries.push(Entry { proposal: p, at: on.revision, title, answer: None });
+        ProposalId(self.entries.len() - 1)
+    }
+
+    pub fn answer(&mut self, id: ProposalId, answer: HostAnswer) -> Result<(), EditError> {
+        let e = self.entries.get_mut(id.0).ok_or(EditError::UnknownProposal(id))?;
+        if e.answer.is_some() {
+            return Err(EditError::AlreadyAnswered(id));
+        }
+        self.log.push(EditEvent::Answered { title: e.title.clone(), answer: answer.clone() });
+        e.answer = Some(answer);
+        Ok(())
+    }
+
+    pub fn get(&self, id: ProposalId) -> Option<&Entry> {
+        self.entries.get(id.0)
+    }
+
+    pub fn waiting(&self) -> impl Iterator<Item = (ProposalId, &Entry)> {
+        self.entries.iter().enumerate().filter(|(_, e)| e.answer.is_none()).map(|(i, e)| (ProposalId(i), e))
+    }
+}
+
+/// Whether `id` was removed or changed (name, or an edge's endpoints) between `old` and `new`.
+fn changed(id: &ItemId, old: &Graph, new: &Graph) -> bool {
+    match (id.find(old), id.find(new)) {
+        (_, None) => true,
+        (None, Some(_)) => false,
+        (Some(Item::Node(a)), Some(Item::Node(b))) => old.nodes[a].name != new.nodes[b].name,
+        (Some(Item::Edge(a)), Some(Item::Edge(b))) => {
+            let (ea, eb) = (&old.edges[a], &new.edges[b]);
+            let ends = |g: &Graph, from: usize, to: usize| (g.nodes.get(from).map(|n| n.id.clone()), g.nodes.get(to).map(|n| n.id.clone()));
+            ea.name != eb.name || ends(old, ea.from, ea.to) != ends(new, eb.from, eb.to)
+        }
+        _ => true,
+    }
+}
+
+/// Moves to a new snapshot: the selection follows its ids (vanished items dropped, order kept),
+/// and waiting proposals made at an older revision whose items were removed or changed go stale.
+pub fn refresh(old: &Graph, new: &Snapshot, items: &[Item], proposals: &mut Proposals) -> Vec<Item> {
+    let kept = items.iter().filter_map(|&i| ItemId::of(i, old)?.find(&new.graph)).collect();
+    let stale: Vec<usize> = proposals
+        .waiting()
+        .filter(|(_, e)| e.at < new.revision && e.proposal.touches().iter().any(|id| changed(id, old, &new.graph)))
+        .map(|(id, _)| id.0)
+        .collect();
+    if !stale.is_empty() {
+        proposals.log.push(EditEvent::Refreshed { revision: new.revision });
+    }
+    let answer = HostAnswer::Stale { current: new.revision };
+    for i in stale {
+        let e = &mut proposals.entries[i];
+        proposals.log.push(EditEvent::Answered { title: e.title.clone(), answer: answer.clone() });
+        e.answer = Some(answer.clone());
+    }
+    kept
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::{Edge, Node, layout, pt};
+
+    fn node(id: &str, name: &str) -> Node {
+        Node { id: id.into(), name: name.into(), note: String::new(), size: (100.0, 40.0), properties: Vec::new() }
+    }
+
+    fn edge(id: &str, from: usize, to: usize) -> Edge {
+        Edge { id: id.into(), from, to, kind: EdgeKind::Link, name: id.into(), ends: None, properties: Vec::new() }
+    }
+
+    /// Router → Parser → Store, Router → Cache.
+    fn graph() -> Graph {
+        Graph {
+            nodes: vec![node("r", "Router"), node("p", "Parser"), node("s", "Store"), node("c", "Cache")],
+            edges: vec![edge("rp", 0, 1), edge("ps", 1, 2), edge("rc", 0, 3)],
+        }
+    }
+
+    fn snap(rev: u64, graph: Graph) -> Snapshot {
+        Snapshot { revision: Revision(rev), graph }
+    }
+
+    #[test]
+    fn a_move_changes_the_layout_and_proposes_nothing() {
+        let g = graph();
+        let mut l = layout(&g);
+        let before = l.clone();
+        let (mut moves, proposals) = (Moves::default(), Proposals::default());
+        let ev = moves.move_node(&g, "c", pt(420.0, 452.0)).expect("a known node");
+        assert_eq!(ev.describe(), "Moved Cache to (420, 452). Kept in this view. Not sent to the host.");
+        assert!(moves.move_node(&g, "gone", pt(0.0, 0.0)).is_none());
+        moves.apply(&g, &mut l);
+        assert_eq!((l.nodes[3].x, l.nodes[3].y), (420.0, 452.0));
+        assert_eq!(l.edges[2], [l.nodes[0].port(l.nodes[3].center()), l.nodes[3].port(l.nodes[0].center())]);
+        assert_eq!(l.edges[0], before.edges[0], "an edge not touching the moved node keeps its ends");
+        assert!(l.bounds.contains(pt(520.0, 492.0)));
+        assert_eq!(proposals.waiting().count(), 0);
+    }
+
+    #[test]
+    fn answers_update_state_and_log() {
+        let s = snap(14, graph());
+        let mut q = Proposals::default();
+        let rename = q.propose(Proposal::Rename { item: ItemId::Node("r".into()), to: "Dispatcher".into() }, &s);
+        let connect = q.propose(Proposal::Connect { from: "p".into(), to: "s".into(), kind: EdgeKind::Link, name: "writes".into() }, &s);
+        let cycle = q.propose(Proposal::Connect { from: "s".into(), to: "r".into(), kind: EdgeKind::Link, name: "back".into() }, &s);
+        assert_eq!(q.log[0].describe(), "Rename Router to Dispatcher. Sent at revision 14. Waiting for the host.");
+        assert_eq!(q.waiting().count(), 3);
+
+        q.answer(connect, HostAnswer::Accepted { revision: Revision(15) }).expect("first answer");
+        q.answer(cycle, HostAnswer::Refused { reason: "a cycle is not allowed here".into() }).expect("first answer");
+        q.answer(rename, HostAnswer::Stale { current: Revision(15) }).expect("first answer");
+        assert_eq!(q.get(connect).and_then(|e| e.answer.clone()), Some(HostAnswer::Accepted { revision: Revision(15) }));
+        assert_eq!(q.waiting().count(), 0);
+        let said: Vec<String> = q.log[3..].iter().map(EditEvent::describe).collect();
+        assert_eq!(said, [
+            "Connect Parser to Store. Committed as revision 15.",
+            "Connect Store to Router. Refused: a cycle is not allowed here. Nothing changed.",
+            "Rename Router to Dispatcher. Stale: the model is at revision 15. Nothing changed.",
+        ]);
+
+        assert_eq!(q.answer(connect, HostAnswer::Refused { reason: "late".into() }), Err(EditError::AlreadyAnswered(connect)));
+        assert_eq!(q.answer(ProposalId(9), HostAnswer::Refused { reason: "x".into() }), Err(EditError::UnknownProposal(ProposalId(9))));
+        assert_eq!(q.log.len(), 6, "a rejected answer logs nothing");
+    }
+
+    #[test]
+    fn refresh_follows_ids_and_marks_touching_proposals_stale() {
+        let old = graph();
+        let s14 = snap(14, old.clone());
+        let mut q = Proposals::default();
+        let on_cache = q.propose(Proposal::Rename { item: ItemId::Node("c".into()), to: "Memo".into() }, &s14);
+        let on_parser = q.propose(Proposal::Connect { from: "p".into(), to: "s".into(), kind: EdgeKind::Link, name: "w".into() }, &s14);
+        // Revision 15: Cache removed, nodes reordered (Store first), so every index shifts.
+        let new = Graph { nodes: vec![node("s", "Store"), node("r", "Router"), node("p", "Parser")], edges: vec![edge("ps", 2, 0), edge("rp", 1, 2)] };
+        let s15 = snap(15, new);
+        let selected = [Item::Node(2), Item::Node(3), Item::Edge(1), Item::Edge(2)];
+        let kept = refresh(&old, &s15, &selected, &mut q);
+        assert_eq!(kept, [Item::Node(0), Item::Edge(0)], "Store and ps follow their ids; Cache and rc are gone");
+        assert_eq!(q.get(on_cache).and_then(|e| e.answer.clone()), Some(HostAnswer::Stale { current: Revision(15) }));
+        assert_eq!(q.waiting().map(|(id, _)| id).collect::<Vec<_>>(), [on_parser]);
+        assert_eq!(q.log[2].describe(), "The model moved to revision 15 while you edited.");
+        assert_eq!(q.log[3].describe(), "Rename Cache to Memo. Stale: the model is at revision 15. Nothing changed.");
+    }
+
+    #[test]
+    fn a_renamed_node_makes_a_waiting_proposal_stale() {
+        let old = graph();
+        let mut q = Proposals::default();
+        let id = q.propose(Proposal::Delete { item: ItemId::Node("r".into()) }, &snap(3, old.clone()));
+        let mut new = old.clone();
+        new.nodes[0].name = "Dispatcher".into();
+        refresh(&old, &snap(4, new), &[], &mut q);
+        assert!(q.get(id).is_some_and(|e| matches!(e.answer, Some(HostAnswer::Stale { .. }))));
+    }
+}

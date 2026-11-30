@@ -7,6 +7,7 @@
 
 pub mod app;
 pub mod diagram;
+pub mod graph_view;
 mod http;
 pub mod render;
 pub mod transport;

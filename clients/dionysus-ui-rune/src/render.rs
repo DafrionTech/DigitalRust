@@ -111,7 +111,7 @@ impl Skin {
     }
 
     /// A gap or padding at the look's density.
-    pub(crate) fn s(&self, points: f32) -> f32 {
+    pub fn s(&self, points: f32) -> f32 {
         self.look.density.space(points)
     }
 }
@@ -219,7 +219,7 @@ fn gallery_bar(s: &Ui, i: usize, k: &Skin) -> El {
         .child(b(format!("Energy saving: {}", flag(look.motion.energy_saving)), |s| s.look.motion.energy_saving ^= true))
 }
 
-pub(crate) fn heading(t: impl Into<String>, k: &Skin) -> El {
+pub fn heading(t: impl Into<String>, k: &Skin) -> El {
     text(t).font(TextStyle::new(20.0, 600.0)).color(k.c.text_strong).role("heading")
 }
 
