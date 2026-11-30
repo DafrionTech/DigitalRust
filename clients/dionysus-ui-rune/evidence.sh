@@ -44,6 +44,11 @@ snap --scene diagram-edge --snap $e/diagram-edge.png --tree $e/tree-diagram-edge
 snap --scene diagram-list --snap $e/diagram-list.png --tree $e/tree-diagram-list.json
 # Keyboard only: Model -> 10 Tab to Movie, Return selects -> + + zooms, Up pans -> 14 Tab to R4, Space selects.
 snap --script $e/keyboard-diagram.json --snap $e/keyboard-diagram-end.png --tree $e/tree-keyboard-diagram-end.json
+# Graph engine gallery (DigitalRust #58): generic fixtures through the shared graph renderer.
+mkdir -p $e/graph-gallery
+for scene in small-readonly small-editable-events small-editable-stale stress-100 stress-1000; do
+  env -u DISPLAY -u WAYLAND_DISPLAY target/debug/dionysus-graph-gallery --scene $scene --settle --snap $e/graph-gallery/$scene.png > /dev/null
+done
 # Visual certification (Phase 5): the reference screenshots in evidence/visual/ (tests/visual.rs).
 DUK_BLESS=1 cargo test --test visual
 cargo test 2>&1 | grep -E '^test |test result' > $e/tests.txt

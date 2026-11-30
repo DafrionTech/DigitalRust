@@ -350,6 +350,40 @@ nodes for long edges, `shortcut:` in `layout`); a resizable diagram (fixed 600 ร
 `shortcut:` in `diagram.rs`); narrow windows (the inspector wraps under the drawing, not
 screenshotted); touch pinch (only `on_wheel` is handled); a design review of the diagram.
 
+## Graph engine gallery (DigitalRust #58)
+
+Date: 2026-11-30, same host and Rune revision as above.
+
+- **One graph renderer** (`src/graph_view.rs`): edges and heads in one `Shape` (a `Link` draws an
+  open arrow at its `to` end), node elements, end labels, edge pills, zoom badge and focus ring,
+  laid out in `select::tab_order`. The Filmology diagram (`src/diagram.rs`) and the gallery both
+  draw through it; each keeps its own state, keys, wheel and background drag. All 27 reference
+  screenshots stayed byte-identical (`cargo test --test visual`: "same bytes" for each).
+- **The gallery** (`src/bin/dionysus-graph-gallery.rs`), generic fixtures only: Small model
+  read-only and editable, Stress 100, Stress 1,000 (seed 7). Ctrl or Shift multi-select, Alt+arrows
+  along edges, Escape clears. Editable: a node drag is a presentation move (`Moves`), logged once;
+  Connect, Delete and Rename are proposals. An in-memory host answers on *Let the host answer*:
+  it refuses a link that closes a cycle ("a cycle is not allowed here"), judges staleness by the
+  view's own `refresh` rule, otherwise publishes a new revision; *Simulate a change by someone
+  else* renames a node so a waiting proposal goes stale. Selection and moves follow ids across
+  snapshots. 7 tests in the binary.
+- **Screenshots** (`evidence/graph-gallery/`, headless, `bash evidence.sh`): `small-readonly`,
+  `small-editable-events` (one move, one accepted, one refused, one waiting), `small-editable-stale`,
+  `stress-100`, `stress-1000`.
+- **Frame timing** in a real window: `target/release/dionysus-graph-gallery --bench stress-100`
+  (or `stress-1000`) pans every frame for 300 frames, times them with Rune's `on_frame_encoded`
+  (first 30 dropped) and reads peak RSS (`VmHWM`). Release build, Linux, Intel Arc (MTL), 60 Hz,
+  two runs each:
+
+| Fixture | Build + encode p50 / p95 | Frame interval p50 / p95 | Peak RSS |
+|---|---|---|---|
+| Stress 100 | 2.38 / 3.45 ms; 2.49 / 3.51 ms | 16.67 / 16.98 ms; 16.67 / 17.00 ms | 59.4 MB; 59.5 MB |
+| Stress 1,000 | 26.44 / 29.18 ms; 26.80 / 30.00 ms | 38.89 / 49.47 ms; 39.56 / 51.07 ms | 114.8 MB; 114.1 MB |
+
+Stress 1,000 misses the 60 Hz budget (about 20 to 25 frames a second while panning): every node
+and label is an element each frame, on screen or not. Not checked: GPU time, input latency, a
+debug build's numbers (several times slower), a screen reader on the gallery, rubber-band selection.
+
 ## Permissions: what this client does
 
 The Dionysus permission answer is an open decision (DUK ยง10, Dionysus open decision 3), so the client

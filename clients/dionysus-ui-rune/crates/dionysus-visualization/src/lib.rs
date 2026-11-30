@@ -6,6 +6,13 @@
 
 use digitalrust_core::entity::{End, Kind, Model};
 
+/// Generic graphs for the gallery and tests: no model behind them.
+pub mod fixtures;
+/// Presentation edits stay local; semantic changes are proposals the host answers.
+pub mod edit;
+/// Multi-selection and keyboard navigation.
+pub mod select;
+
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub struct Point {
     pub x: f32,
@@ -55,6 +62,9 @@ impl Rect {
 pub enum EdgeKind {
     /// From the supertype to the subtype.
     Inheritance,
+    /// A generic directed link from `from` to `to`, for graphs that are not class models; it
+    /// ranks like inheritance (`from` above `to`).
+    Link,
     Composition,
     Aggregation,
     Association,
@@ -67,6 +77,7 @@ impl EdgeKind {
             EdgeKind::Composition => "composition",
             EdgeKind::Aggregation => "aggregation",
             EdgeKind::Association => "association",
+            EdgeKind::Link => "link",
         }
     }
 }
@@ -80,9 +91,11 @@ pub struct Property {
 
 #[derive(Clone, Debug, PartialEq)]
 pub struct Node {
-    pub name: &'static str,
-    /// "abstract" or "concrete".
-    pub note: &'static str,
+    /// Stable across snapshots: selection, moved positions and edits follow it, never the index.
+    pub id: String,
+    pub name: String,
+    /// A short second line: "abstract" or "concrete" for a class, any word for other graphs.
+    pub note: String,
     pub size: (f32, f32),
     pub properties: Vec<Property>,
 }
@@ -90,19 +103,21 @@ pub struct Node {
 /// A relationship end as the diagram labels it: its role and how many.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct EndLabel {
-    pub role: &'static str,
+    pub role: String,
     pub multiplicity: String,
 }
 
 #[derive(Clone, Debug, PartialEq)]
 pub struct Edge {
+    /// Stable across snapshots, like [`Node::id`].
+    pub id: String,
     /// The upper end: the parent, or the supertype.
     pub from: usize,
     /// The lower end: the child, or the subtype.
     pub to: usize,
     pub kind: EdgeKind,
     /// The relationship's name, or "extends".
-    pub name: &'static str,
+    pub name: String,
     /// The labels at `from` and at `to`; none for inheritance.
     pub ends: Option<(EndLabel, EndLabel)>,
     pub properties: Vec<Property>,
@@ -111,7 +126,7 @@ pub struct Edge {
 impl Edge {
     /// What the edge says in words, for its label and for assistive technology.
     pub fn title(&self, g: &Graph) -> String {
-        let (a, b) = (g.nodes[self.from].name, g.nodes[self.to].name);
+        let (a, b) = (&g.nodes[self.from].name, &g.nodes[self.to].name);
         match &self.ends {
             None => format!("{b} extends {a}"),
             Some((p, c)) => format!("{} {}: {a} {} {}, {b} {} {}", self.name, self.kind.word(), p.role, p.multiplicity, c.role, c.multiplicity),
@@ -181,8 +196,9 @@ impl Graph {
                 let list = |v: Vec<String>| if v.is_empty() { "none".to_owned() } else { v.join("; ") };
                 let note = if t.is_abstract { "abstract" } else { "concrete" };
                 Node {
-                    name: t.name,
-                    note,
+                    id: t.name.to_owned(),
+                    name: t.name.to_owned(),
+                    note: note.to_owned(),
                     size: node_size(t.name),
                     properties: vec![
                         Property { name: "Entity type", value: t.name.to_owned() },
@@ -199,10 +215,11 @@ impl Graph {
         let inheritance = model.types.iter().filter_map(|t| {
             let sup = t.extends?;
             Some(Edge {
+                id: format!("extends:{}", t.name),
                 from: index(sup),
                 to: index(t.name),
                 kind: EdgeKind::Inheritance,
-                name: "extends",
+                name: "extends".to_owned(),
                 ends: None,
                 properties: vec![
                     Property { name: "Edge", value: "inheritance".into() },
@@ -219,11 +236,12 @@ impl Graph {
             };
             let (parent, child) = if kind == EdgeKind::Association { ("First end", "Second end") } else { ("Parent end", "Child end") };
             Edge {
+                id: r.name.to_owned(),
                 from: index(r.parent.entity_type),
                 to: index(r.child.entity_type),
                 kind,
-                name: r.name,
-                ends: Some((EndLabel { role: r.parent.role, multiplicity: multiplicity(&r.parent) }, EndLabel { role: r.child.role, multiplicity: multiplicity(&r.child) })),
+                name: r.name.to_owned(),
+                ends: Some((EndLabel { role: r.parent.role.to_owned(), multiplicity: multiplicity(&r.parent) }, EndLabel { role: r.child.role.to_owned(), multiplicity: multiplicity(&r.child) })),
                 properties: vec![
                     Property { name: "Relationship", value: r.name.into() },
                     Property { name: "Kind", value: kind.word().into() },
@@ -236,6 +254,14 @@ impl Graph {
     }
 
     /// The inspector's rows for `item`.
+    pub fn node_index(&self, id: &str) -> Option<usize> {
+        self.nodes.iter().position(|n| n.id == id)
+    }
+
+    pub fn edge_index(&self, id: &str) -> Option<usize> {
+        self.edges.iter().position(|e| e.id == id)
+    }
+
     pub fn properties(&self, item: Item) -> &[Property] {
         match item {
             Item::Node(i) => &self.nodes[i].properties,
@@ -265,7 +291,7 @@ const PARALLEL: f32 = 18.0;
 // add them (Sugiyama) when a model's diagram shows it.
 pub fn layout(g: &Graph) -> Layout {
     let n = g.nodes.len();
-    let ranked: Vec<&Edge> = g.edges.iter().filter(|e| matches!(e.kind, EdgeKind::Inheritance | EdgeKind::Composition) && e.from != e.to).collect();
+    let ranked: Vec<&Edge> = g.edges.iter().filter(|e| matches!(e.kind, EdgeKind::Inheritance | EdgeKind::Composition | EdgeKind::Link) && e.from != e.to).collect();
     // Longest path from the top; at most n passes, so a cycle cannot loop forever.
     let mut layer = vec![0usize; n];
     for _ in 0..n {
@@ -416,6 +442,8 @@ pub fn marker(kind: EdgeKind, tip: Point, from: Point, size: f32) -> Vec<Point> 
     match kind {
         EdgeKind::Composition | EdgeKind::Aggregation => vec![tip, at(size, size * 0.5), at(size * 2.0, 0.0), at(size, -size * 0.5)],
         EdgeKind::Inheritance => vec![tip, at(size * 1.4, size * 0.7), at(size * 1.4, -size * 0.7)],
+        // An open arrow; the caller passes the `to` end as `tip`.
+        EdgeKind::Link => vec![tip, at(size * 1.4, size * 0.6), at(size * 1.4, -size * 0.6)],
         EdgeKind::Association => Vec::new(),
     }
 }

@@ -20,7 +20,7 @@ fn filmology_becomes_nine_nodes_six_inheritance_and_five_relationship_edges() {
     let (g, _) = film();
     assert_eq!(g.nodes.len(), 9);
     assert_eq!(g.edges.iter().filter(|e| e.kind == EdgeKind::Inheritance).count(), 6);
-    let r: Vec<_> = g.edges.iter().filter(|e| e.kind != EdgeKind::Inheritance).map(|e| (e.name, e.kind)).collect();
+    let r: Vec<_> = g.edges.iter().filter(|e| e.kind != EdgeKind::Inheritance).map(|e| (e.name.as_str(), e.kind)).collect();
     use EdgeKind::*;
     assert_eq!(r, [("R1", Composition), ("R2", Aggregation), ("R3", Aggregation), ("R4", Aggregation), ("R5", Association)]);
     let r4 = &g.edges[edge(&g, "R4", "Movie")];
@@ -71,7 +71,7 @@ fn layout_is_deterministic_and_survives_a_cycle() {
     let (g, l) = film();
     assert_eq!(layout(&g), l);
     let mut cyclic = g.clone();
-    let back = Edge { from: 4, to: 0, kind: EdgeKind::Composition, name: "Rx", ends: None, properties: vec![] };
+    let back = Edge { id: "Rx".into(), from: 4, to: 0, kind: EdgeKind::Composition, name: "Rx".into(), ends: None, properties: vec![] };
     cyclic.edges.push(back);
     let l = layout(&cyclic);
     assert_eq!(l.nodes.len(), 9);
