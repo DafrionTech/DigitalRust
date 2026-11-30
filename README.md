@@ -20,7 +20,7 @@ The Rune client also has a read-only model diagram (DUK Phase 6, `dionysus-visua
 
 Concepts coordinated by declarative synchronization rules also work. They are described in [docs/Concepts_and_Synchronization.md](docs/Concepts_and_Synchronization.md).
 
-**Certification (29 November 2026).** Steps 1, 2, 3, 6 and 7 are compliant, and Steps 4 and 5 are not certified: nothing fails, and rules that need the twin host are unchecked. The client kit is not compliant. Each sheet names the rules still failing or unchecked, and what closes them: [docs/certification](docs/certification/README.md). The framework states level C.
+**Certification (29 November 2026, re-reviewed).** Steps 1, 6 and 7 are compliant. Steps 4 and 5 are not certified: nothing fails, and rules that need the twin host are unchecked. Step 2 fails on 2.10 (no component declares its event types) and Step 3 on 3.3 (a mismatched build is refused, not warned about). The client kit is not compliant. Each sheet names the rules still failing or unchecked, and what closes them: [docs/certification](docs/certification/README.md). The framework states level C, which needs Step 2.
 
 ## Layout
 
