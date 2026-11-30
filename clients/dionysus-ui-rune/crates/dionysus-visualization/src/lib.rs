@@ -14,6 +14,8 @@ pub mod edit;
 pub mod select;
 /// UML class models: compartments, typed edits, undo, text form and SVG export (#59).
 pub mod class;
+/// Dependency traversal, host impact assessments and snapshot comparison (#62).
+pub mod impact;
 
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub struct Point {
@@ -180,7 +182,8 @@ impl Edge {
     pub fn title(&self, g: &Graph) -> String {
         let (a, b) = (&g.nodes[self.from].name, &g.nodes[self.to].name);
         match &self.ends {
-            None => format!("{b} extends {a}"),
+            None if self.kind == EdgeKind::Inheritance => format!("{b} extends {a}"),
+            None => format!("{a} {} {b}", self.name),
             Some((p, c)) => format!("{} {}: {a} {} {}, {b} {} {}", self.name, self.kind.word(), p.role, p.multiplicity, c.role, c.multiplicity),
         }
     }
@@ -419,7 +422,14 @@ pub fn layout(g: &Graph) -> Layout {
         }
         y += height + GAP_Y;
     }
-    let edges = g
+    let edges = route(g, &nodes);
+    let bounds = nodes.iter().skip(1).fold(nodes.first().copied().unwrap_or_default(), |b, r| b.union(r));
+    Layout { nodes, edges, bounds }
+}
+
+/// Each edge from port to port of `nodes`; parallel edges of one pair spread side by side.
+pub(crate) fn route(g: &Graph, nodes: &[Rect]) -> Vec<[Point; 2]> {
+    g
         .edges
         .iter()
         .enumerate()
@@ -437,9 +447,7 @@ pub fn layout(g: &Graph) -> Layout {
             let (ca, cb) = (pt(ca.x + ox, ca.y + oy), pt(cb.x + ox, cb.y + oy));
             [shifted(&a, ca, cb), shifted(&b, cb, ca)]
         })
-        .collect();
-    let bounds = nodes.iter().skip(1).fold(nodes.first().copied().unwrap_or_default(), |b, r| b.union(r));
-    Layout { nodes, edges, bounds }
+        .collect()
 }
 
 /// The port on `r` of the line from `from` (inside `r`) toward `to`: where it leaves `r`.
@@ -555,7 +563,12 @@ pub fn labels(g: &Graph, l: &Layout) -> Vec<EdgeLabel> {
         let (dx, dy) = (b.x - a.x, b.y - a.y);
         let len = (dx * dx + dy * dy).sqrt().max(1.0);
         let (nx, ny) = (-dy / len, dx / len);
-        let name = if e.kind == EdgeKind::Inheritance { "extends".to_owned() } else { format!("{} {}", e.name, e.kind.word()) };
+        let name = match e.kind {
+            EdgeKind::Inheritance => "extends".to_owned(),
+            // A link's arrow already says what it is; its name is its type.
+            EdgeKind::Link => e.name.clone(),
+            _ => format!("{} {}", e.name, e.kind.word()),
+        };
         let mut wants = vec![(Part::Name, name, 6.2, 14.0, vec![0.5, 0.4, 0.6, 0.3, 0.7, 0.2, 0.8])];
         if let Some((p, c)) = &e.ends {
             wants.push((Part::From, format!("{} {}", p.role, p.multiplicity), 5.6, 0.0, vec![0.12, 0.22, 0.32, 0.42]));

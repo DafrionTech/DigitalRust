@@ -24,7 +24,7 @@ const STATES: [(&str, &str); 7] = [
 
 /// Every reference state in one dark and one light theme; the movie page in the other looks;
 /// dense and narrow layouts; the loading state under energy saving; the aggregation widget; the
-/// model diagram.
+/// model diagram. Gallery widgets are in [`GALLERIES`].
 fn set() -> Vec<(String, Vec<&'static str>)> {
     let mut set = Vec::new();
     for (look, args) in [("dafrion-dark", ["--duk-theme", "dafrion", "--appearance", "dark"]), ("enterprise-light", ["--duk-theme", "enterprise", "--appearance", "light"])] {
@@ -55,8 +55,18 @@ fn set() -> Vec<(String, Vec<&'static str>)> {
     set
 }
 
-fn capture(args: &[&str], out: &Path) {
-    let status = Command::new(env!("CARGO_BIN_EXE_dionysus-ui-rune"))
+const CLIENT: &str = env!("CARGO_BIN_EXE_dionysus-ui-rune");
+
+/// Reusable widgets shown in their own gallery binaries: (file name, binary, scene).
+const GALLERIES: [(&str, &str, &str); 3] = [
+    // DigitalRust #62: ImpactView, a path picked inbound; cycles both ways; baseline against proposed.
+    ("impact-db-inbound", env!("CARGO_BIN_EXE_dionysus-impact-gallery"), "db-inbound"),
+    ("impact-api-both", env!("CARGO_BIN_EXE_dionysus-impact-gallery"), "api-both"),
+    ("impact-compare", env!("CARGO_BIN_EXE_dionysus-impact-gallery"), "compare"),
+];
+
+fn capture(exe: &str, args: &[&str], out: &Path) {
+    let status = Command::new(exe)
         .args(args)
         .args(["--settle", "--snap"])
         .arg(out)
@@ -86,14 +96,15 @@ fn reference_screenshots_are_stable() {
     let fresh: PathBuf = std::env::temp_dir().join(format!("duk-visual-{}", std::process::id()));
     std::fs::create_dir_all(if bless { &committed } else { &fresh }).unwrap();
     let mut report = Vec::new();
-    for (name, args) in set() {
+    let galleries = GALLERIES.iter().map(|&(name, exe, scene)| (name.to_owned(), exe, vec!["--scene", scene]));
+    for (name, exe, args) in set().into_iter().map(|(name, args)| (name, CLIENT, args)).chain(galleries) {
         let file = format!("{name}.png");
         if bless {
-            capture(&args, &committed.join(&file));
+            capture(exe, &args, &committed.join(&file));
             continue;
         }
         let new = fresh.join(&file);
-        capture(&args, &new);
+        capture(exe, &args, &new);
         let old = committed.join(&file);
         if std::fs::read(&new).ok() == std::fs::read(&old).ok() {
             println!("{name}: same bytes");

@@ -446,6 +446,56 @@ member of the same class changed first), drag-to-connect (relations are made fro
 classes), SVG export of the collapsed or semantic-zoom view (the export always shows what the
 layout holds, rows included unless collapsed).
 
+## Impact view (DigitalRust #62)
+
+Date: 2026-11-30, same host and Rune revision as above.
+
+- **Contracts, renderer-independent** (`crates/dionysus-visualization/src/impact.rs`): a `Query`
+  (focus id, inbound / outbound / both, depth, edge types to follow, a node limit each way) and
+  `traverse`, which follows it breadth first and gives, per node, the hops on the shortest path
+  and the number of shortest paths on each side (parallel edges count as separate paths), the
+  links cut off by the depth or the limit, whether the limit truncated anything, and which
+  followed edges lie on a cycle (strongly connected components, so a cycle through an edge type
+  that is filtered out is not one). `paths_to` gives every edge on a shortest path between the
+  focus and a node, for highlighting. Impact itself is the host's: an `Assessment` per node id
+  (direct, indirect, not affected, unknown; severity; evidence), and a node the host said nothing
+  about reads "impact unknown". `compare` puts a baseline and a proposed snapshot into one graph
+  by stable id and marks each node and edge added, removed or changed "in proposed"; no wording
+  says a change causes anything (tested). `project` turns a traversal into a `Graph` and a column
+  `Layout` the shared renderer draws: the focus in the middle, inbound hops in columns to the
+  left, outbound to the right; a node reached both ways is drawn on its nearer side and its
+  inspector lists both.
+- **Dafrion reuse**: Dafrion's Impact view is a one-hop star (the selected element in the
+  centre, its direct neighbours on an ellipse). The columns keep that reading, focus in the
+  middle and direction by side, and extend it to any depth. Nothing is linked from Dafrion.
+- **Shared engine changes**: the edge routing that spreads parallel edges is now one function
+  (`route`) used by the layered layout and the columns. A link edge's accessible title read
+  "B extends A" (inheritance wording); it now reads "A calls B", and its pill shows its type
+  alone ("calls", not "calls link"). The graph gallery's five evidence screenshots were
+  regenerated for that; the 27 reference screenshots are byte-identical.
+- **The gallery** (`src/bin/dionysus-impact-gallery.rs`): twelve services with two cycles,
+  duplicate paths (Order API reads and writes Orders DB) and several routes to Orders DB and
+  Config, plus a proposed snapshot (Fraud check added, Reporting's queue link removed). The
+  in-memory host has an assessment only for a change to Orders DB. Picking a node (pointer,
+  Tab and Return, or the shown-nodes list) highlights its shortest paths and fills the
+  inspector; F makes it the focus, Backspace goes back, [ and ] change the depth. The pick
+  follows its id across a refresh and is dropped when its node is no longer shown.
+- **Screenshots** (`evidence/impact-gallery/`, headless, `bash evidence.sh`): `db-inbound`,
+  `web-outbound`, `api-both`, `calls-only`, `truncated`, `compare`, `unknown`. Three of them are
+  also reference screenshots in `tests/visual.rs` (`impact-db-inbound`, `impact-api-both`,
+  `impact-compare`).
+- **Tests**: 9 in `dionysus-visualization` (both directions and depth on the fixture, paths and
+  cycles, the type filter breaking a cycle, truncation, path highlighting, the host's word and
+  silence, comparison without causal wording, deterministic non-overlapping columns), 4 in the
+  gallery binary (every scene, the pick across refreshes, depth and filter limits, mouse and
+  keys through Rune); `cargo clippy --all-targets -- -D warnings` clean.
+
+Not checked: a screen reader on the gallery; real-window frame timing (the issue does not ask
+for it; the shared renderer's 100/1,000-node figures above apply to what it draws); edges
+between nodes of one column, or that skip a column, are straight lines and may cross a node;
+a self-loop is drawn as no line (it is still listed and marked as a cycle); the node limit is
+per side, so Both may show twice the limit.
+
 ## Permissions: what this client does
 
 The Dionysus permission answer is an open decision (DUK §10, Dionysus open decision 3), so the client

@@ -54,6 +54,11 @@ mkdir -p $e/class-gallery
 for scene in order order-events order-inline-error order-stale order-overview order-reopened stress-100; do
   env -u DISPLAY -u WAYLAND_DISPLAY target/debug/dionysus-class-gallery --scene $scene --settle --snap $e/class-gallery/$scene.png > /dev/null
 done
+# Impact view gallery (DigitalRust #62): a generic dependency graph explored from a focus.
+mkdir -p $e/impact-gallery
+for scene in db-inbound web-outbound api-both calls-only truncated compare unknown; do
+  env -u DISPLAY -u WAYLAND_DISPLAY target/debug/dionysus-impact-gallery --scene $scene --settle --snap $e/impact-gallery/$scene.png > /dev/null
+done
 # Visual certification (Phase 5): the reference screenshots in evidence/visual/ (tests/visual.rs).
 DUK_BLESS=1 cargo test --test visual
 cargo test 2>&1 | grep -E '^test |test result' > $e/tests.txt
