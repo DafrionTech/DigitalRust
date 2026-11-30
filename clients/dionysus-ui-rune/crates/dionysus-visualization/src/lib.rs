@@ -12,6 +12,8 @@ pub mod fixtures;
 pub mod edit;
 /// Multi-selection and keyboard navigation.
 pub mod select;
+/// GalaxyView: a whole graph as clusters of stars, placed stably by id (#61).
+pub mod galaxy;
 
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub struct Point {

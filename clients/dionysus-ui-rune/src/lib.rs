@@ -6,7 +6,9 @@
 #![forbid(unsafe_code)]
 
 pub mod app;
+pub mod bench;
 pub mod diagram;
+pub mod galaxy_view;
 pub mod graph_view;
 mod http;
 pub mod render;
