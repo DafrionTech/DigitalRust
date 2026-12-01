@@ -4,7 +4,9 @@
 //! `cargo run --bin dionysus-architecture-gallery`; headless: `-- --scene NAME --snap out.png`,
 //! where NAME is a notation's key (`architecture`, `current-state`, `high-level`,
 //! `deployment`, `nested`, `layers`, `delta`, `medallion`) for the Dafrion dark look, with
-//! `-light` for Enterprise Light.
+//! `-light` for Enterprise Light. *Create* is the web shop made editable through the canvas's
+//! toolbox and quicklinks (#63), with an in-memory [`CanvasHost`] that answers at once; scenes
+//! `create`, `create-quicklink`, `create-after` and `create-light`.
 
 #![forbid(unsafe_code)]
 
@@ -13,10 +15,14 @@ use dionysus_ui_rune::architecture_view::{self, ArchitectureView, HasArchitectur
 use dionysus_ui_rune::render::Skin;
 use dionysus_visualization::architecture::{Figure, Notation, delta, figure, order_flow};
 use dionysus_visualization::architecture as fx;
+use dionysus_visualization::canvas::{CanvasHost, no_rule, typed_web_shop, web_shop_metamodel};
+use dionysus_visualization::edit::{HostAnswer, Proposal, ProposalId};
 use rune::{AppSpec, Cx, El, col, row, text};
 use rune_kit::{Button, ButtonVariant};
 
 const SIZE: (f32, f32) = (1100.0, 560.0);
+/// The editable canvas leaves room for the toolbox beside it.
+const EDIT_SIZE: (f32, f32) = (860.0, 560.0);
 
 fn key(n: Notation) -> &'static str {
     match n {
@@ -53,6 +59,8 @@ struct Gallery {
     look: Look,
     notation: Notation,
     arch: ArchitectureView,
+    /// The editable web shop's host; `None` for the read-only fixtures.
+    host: Option<CanvasHost>,
 }
 
 impl HasArchitectureView for Gallery {
@@ -63,13 +71,58 @@ impl HasArchitectureView for Gallery {
     fn arch_mut(&mut self) -> &mut ArchitectureView {
         &mut self.arch
     }
+
+    /// The host answers every waiting proposal at once; each accepted one publishes a revision
+    /// the canvas adopts, laying the figure out again.
+    fn proposed(&mut self) {
+        let Some(host) = &mut self.host else { return };
+        let Some(ed) = &self.arch.editing else { return };
+        let waiting: Vec<(ProposalId, Proposal, dionysus_visualization::edit::Revision)> = ed.proposals.waiting().map(|(id, e)| (id, e.proposal.clone(), e.at)).collect();
+        for (id, p, at) in waiting {
+            let Proposal::Canvas { edit, .. } = p else { continue };
+            let answer = host.answer(&edit, at);
+            let accepted = matches!(answer, HostAnswer::Accepted { .. });
+            self.arch.answer(id, answer);
+            if accepted {
+                self.arch.adopt(host.revision, host.landscape.clone());
+            }
+        }
+    }
 }
 
 impl Gallery {
     fn new(notation: Notation, look: Look) -> Gallery {
         let mut arch = ArchitectureView::new(fixture(notation), SIZE);
         arch.export_name = key(notation).into();
-        Gallery { look, notation, arch }
+        Gallery { look, notation, arch, host: None }
+    }
+
+    /// The web shop, editable: its host owns the model and the metamodel.
+    fn editable(look: Look) -> Gallery {
+        let host = CanvasHost::new(typed_web_shop(), web_shop_metamodel(), no_rule);
+        let mut arch = ArchitectureView::editable(host.landscape.clone(), Notation::Architecture, host.revision, host.metamodel.clone(), EDIT_SIZE).expect("the web shop is well formed");
+        arch.export_name = "web-shop".into();
+        Gallery { look, notation: Notation::Architecture, arch, host: Some(host) }
+    }
+
+    fn load_editable(&mut self) {
+        *self = Gallery::editable(self.look);
+    }
+
+    /// Selects the element called `name` and opens its quicklinks.
+    fn quick_from(&mut self, name: &str) {
+        let id = self.arch.figure.blocks.iter().find(|b| b.name.split(',').next() == Some(name)).map(|b| b.id.clone());
+        self.arch.select(id);
+        self.arch.toggle_quick();
+    }
+
+    /// Proposes the open quicklink labelled `label`.
+    fn quick(&mut self, label: &str) {
+        let (Some(ed), Some(anchor)) = (&self.arch.editing, self.arch.selected.clone()) else { return };
+        if let Some(i) = dionysus_visualization::canvas::quicklinks(&ed.metamodel, &ed.landscape, &anchor).iter().position(|q| q.label == label) {
+            self.arch.quicklink(i);
+            self.proposed();
+        }
     }
 
     fn load(&mut self, n: Notation) {
@@ -83,8 +136,15 @@ fn view(s: &Gallery, cx: &mut Cx<Gallery>) -> El {
     let mut look = s.look;
     look.motion.reduced |= cx.system_reduced_motion();
     let k = &Skin::new(look);
+    let editing = s.host.is_some();
+    let create = Button::new("Create (editable)")
+        .variant(if editing { ButtonVariant::Neutral } else { ButtonVariant::Ghost })
+        .on_press(|s: &mut Gallery| s.load_editable())
+        .build(k)
+        .press_on_return()
+        .label(format!("Create: the web shop, editable{}", if editing { ", shown" } else { "" }));
     let picks = Notation::ALL.iter().map(|&n| {
-        let on = n == s.notation;
+        let on = n == s.notation && !editing;
         Button::new(capitalised(n.word()))
             .variant(if on { ButtonVariant::Neutral } else { ButtonVariant::Ghost })
             .on_press(move |s: &mut Gallery| s.load(n))
@@ -93,7 +153,7 @@ fn view(s: &Gallery, cx: &mut Cx<Gallery>) -> El {
             .label(format!("{}{}", n.word(), if on { ", shown" } else { "" }))
     });
     let f = &s.arch.figure;
-    let label = format!("{} diagram, read-only: {}, {} elements, {} connections", capitalised(f.notation.word()), f.title, f.blocks.len(), f.wires.len());
+    let label = format!("{} diagram, {}: {}, {} elements, {} connections", capitalised(f.notation.word()), if editing { "editable" } else { "read-only" }, f.title, f.blocks.len(), f.wires.len());
     col()
         .key("gallery")
         .w_full()
@@ -103,7 +163,7 @@ fn view(s: &Gallery, cx: &mut Cx<Gallery>) -> El {
         .gap(k.s(12.0))
         .scroll(rune::ScrollSpec { stick_bottom: false })
         .child(text("Structure and architecture diagrams").font(k.ty.body_medium).color(k.c.text_strong).role("heading"))
-        .child(row().gap(k.s(4.0)).flex_wrap().children(picks))
+        .child(row().gap(k.s(4.0)).flex_wrap().children(picks).child(create))
         .child(architecture_view::toolbar::<Gallery>(&s.arch, k))
         .child(architecture_view::main::<Gallery>(&s.arch, k, label))
 }
@@ -118,14 +178,14 @@ fn capitalised(s: &str) -> String {
 type Scene = fn(&mut Gallery);
 
 macro_rules! scenes {
-    ($($n:expr, $dark:literal, $light:literal;)*) => {
+    ($($n:expr, $dark:literal, $light:literal;)* $(@ $name:literal => $f:expr;)*) => {
         &[$(
             ($dark, |s: &mut Gallery| s.load($n)),
             ($light, |s: &mut Gallery| {
                 s.look = Look::new(ThemeId::EnterpriseLight, Appearance::Light);
                 s.load($n);
             }),
-        )*]
+        )* $(($name, $f),)*]
     };
 }
 
@@ -138,6 +198,27 @@ const SCENES: &[(&str, Scene)] = scenes! {
     Notation::Layers, "layers", "layers-light";
     Notation::Delta, "delta", "delta-light";
     Notation::Medallion, "medallion", "medallion-light";
+    // #63 creation: the toolbox; a quicklink menu open; after three creations, each laid out again.
+    @ "create" => |s: &mut Gallery| s.load_editable();
+    @ "create-quicklink" => |s: &mut Gallery| {
+        s.load_editable();
+        s.quick_from("Orders service");
+    };
+    @ "create-after" => |s: &mut Gallery| {
+        s.load_editable();
+        s.quick_from("Orders service");
+        s.quick("SQL → new Store");
+        s.quick_from("Orders service");
+        s.quick("calls → new Service");
+        s.arch.select(Some("data".into()));
+        s.arch.create("store");
+        s.proposed();
+    };
+    @ "create-light" => |s: &mut Gallery| {
+        s.look = Look::new(ThemeId::EnterpriseLight, Appearance::Light);
+        s.load_editable();
+        s.quick_from("Orders service");
+    };
 };
 
 fn init() -> Gallery {
@@ -162,12 +243,15 @@ mod tests {
 
     #[test]
     fn every_scene_draws_its_notation_within_budget() {
-        assert_eq!(SCENES.len(), 16);
+        assert_eq!(SCENES.len(), 20);
         for (name, f) in SCENES {
             let mut s = init();
             f(&mut s);
-            assert_eq!(key(s.notation), name.trim_end_matches("-light"), "{name}");
-            assert!(s.arch.figure.notes.is_empty(), "{name}: {:?}", s.arch.figure.notes);
+            if s.host.is_none() {
+                assert_eq!(key(s.notation), name.trim_end_matches("-light"), "{name}");
+            }
+            // A fixture is within budget; creating may take it over, which shows as a note.
+            assert!(s.arch.figure.notes.is_empty() || s.host.is_some(), "{name}: {:?}", s.arch.figure.notes);
             assert_eq!(s.look.theme == ThemeId::EnterpriseLight, name.ends_with("-light"));
             let rt = runtime(s);
             let named = rt.elements().into_iter().filter(|e| e.key.as_deref().is_some_and(|k| k.starts_with("arch-") || k.starts_with("wire-"))).count();
@@ -203,5 +287,60 @@ mod tests {
         for name in f.blocks.iter().filter(|b| b.role != dionysus_visualization::architecture::Role::Chip).map(|b| &b.name).chain(f.wires.iter().map(|w| &w.name)) {
             assert!(labels.iter().any(|l| l.contains(name.as_str())), "the list names {name}");
         }
+    }
+
+    fn press(rt: &mut Runtime<Gallery>, key: &str) {
+        let el = rt.elements().into_iter().find(|e| e.key.as_deref() == Some(key)).unwrap_or_else(|| panic!("no element {key}"));
+        let (x, y) = (el.rect[0] + el.rect[2] / 2.0, el.rect[1] + el.rect[3] / 2.0);
+        rt.pointer_down(x, y);
+        rt.pointer_up(x, y);
+        rt.frame(rt.state.arch.view.zoom as f64);
+    }
+
+    /// Through Rune: select a service, open its quicklink, pick "SQL → new Store": the host
+    /// accepts, the figure is laid out again, and the new store is drawn, in the data zone,
+    /// selected. The toolbox then adds a service; a kind with nowhere to go stays disabled.
+    #[test]
+    fn quicklink_and_toolbox_create_only_valid_elements_and_relayout() {
+        let mut rt = runtime(Gallery::editable(Look::default()));
+        press(&mut rt, "arch-orders");
+        assert_eq!(rt.state.arch.selected.as_deref(), Some("orders"));
+        press(&mut rt, "quicklink");
+        let menu: Vec<String> = rt.elements().into_iter().filter(|e| e.key.as_deref().is_some_and(|k| k.starts_with("quick-"))).filter_map(|e| e.label.clone()).collect();
+        assert!(menu.iter().any(|l| l.contains("SQL → new Store")) && !menu.iter().any(|l| l.contains("HTTPS")), "{menu:?}");
+        let i = dionysus_visualization::canvas::quicklinks(&web_shop_metamodel(), &typed_web_shop(), "orders").iter().position(|q| q.label == "SQL → new Store").unwrap();
+        let before = rt.state.arch.figure.clone();
+        press(&mut rt, &format!("quick-{i}"));
+        let host = rt.state.host.as_ref().unwrap();
+        assert_eq!(host.revision.0, 2);
+        assert_eq!(rt.state.arch.selected.as_deref(), Some("store-1"), "the new store is selected");
+        let store = rt.state.arch.figure.block("store-1").expect("drawn");
+        let zone = rt.state.arch.figure.block("data").unwrap();
+        assert!(store.rect.x >= zone.rect.x && store.rect.x + store.rect.w <= zone.rect.x + zone.rect.w, "inside the data zone");
+        assert_ne!(rt.state.arch.figure, before, "laid out again");
+        assert!(rt.state.arch.notice.as_deref().unwrap().contains("Committed as revision 2"));
+        // The toolbox, with the store selected: a service goes in the service zone.
+        rt.frame(1.0);
+        press(&mut rt, "tool-service");
+        assert!(rt.state.host.as_ref().unwrap().landscape.component("service-1").is_some_and(|c| c.scope.as_deref() == Some("app")));
+        // With no service zone, the service tool is disabled and pressing it creates nothing.
+        rt.update(|s, _| {
+            let mut l = s.host.as_ref().unwrap().landscape.clone();
+            l.scopes.retain(|z| z.id != "app");
+            l.components.retain(|c| c.scope.as_deref() != Some("app"));
+            l.links.retain(|k| l.components.iter().any(|c| c.id == k.from) && l.components.iter().any(|c| c.id == k.to));
+            let h = s.host.as_mut().unwrap();
+            h.landscape = l.clone();
+            h.revision.0 += 1;
+            let r = h.revision;
+            s.arch.adopt(r, l);
+            s.arch.select(None);
+        });
+        rt.frame(2.0);
+        let count = rt.state.host.as_ref().unwrap().landscape.components.len();
+        press(&mut rt, "tool-service");
+        assert_eq!(rt.state.host.as_ref().unwrap().landscape.components.len(), count);
+        let label = rt.elements().into_iter().find(|e| e.key.as_deref() == Some("tool-service")).and_then(|e| e.label).unwrap();
+        assert!(label.contains("Not here: a service cannot go in the top level"), "{label}");
     }
 }

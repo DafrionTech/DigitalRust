@@ -545,6 +545,48 @@ chevron shapes (the banner is a row of bands), icons, per-component colour overr
 architecture containment variant's administrative bands (a nested scope in a columns notation
 is ignored there), a screen reader pass, and frame timing for large figures.
 
+## ArchitectureCanvas creation (DigitalRust #63)
+
+Date: 2026-12-01, same host and Rune revision as above.
+
+- **Metamodel and offers** (`crates/dionysus-visualization/src/canvas.rs`): the host gives a
+  `Metamodel` of element kinds (scope or component, the scope kinds each may be created in, a
+  tag) and link kinds (the element kinds each may start and end at, dashed or not). Scopes,
+  components and links carry a `kind`. `toolbox` places each element kind for the selection (in
+  it, in its scope, at the top level, else in the first scope that allows it) or says why it
+  cannot go anywhere; `quicklinks` lists, from a selected element, every valid link to a new
+  element (only where one may be placed) or to an existing one not already joined by that link
+  kind. Nothing invalid is offered.
+- **Proposals, not mutations**: a choice is a `CanvasEdit` (`Create`, `CreateLinked`, `Connect`)
+  sent as `Proposal::Canvas` with fresh ids. `Metamodel::check` refuses unknown kinds, a wrong
+  place, a component as a parent, wrong link ends, a self-link and taken ids, each with a
+  reason; `CanvasHost` (reference only) applies the metamodel and its own rule and publishes a
+  revision, or says stale for an older one.
+- **Automatic layout on every creation**: `ArchitectureView::adopt` lays the whole figure out
+  again from the host's new landscape, fits it in view and selects the element just created.
+  Layout keeps the mental map: a component no link touches no longer sets its zone's place in
+  the flow and joins its zone's last column, and zones are ordered by the mean rank of their
+  linked members, so one new element cannot swing a zone ahead of the others.
+- **Rune**: a toolbox beside the canvas (each kind enabled only where it may go, with "in
+  Services" or "Not here: …" in words), a `+` quicklink handle on the selected element (Insert
+  opens it, Escape closes it) with a menu of valid links ("SQL → new Store", "← calls from new
+  Service", "SQL → Search index"). `HasArchitectureView::proposed` lets a host answer at once.
+- **Gallery**: *Create (editable)*, the web shop with its metamodel; scenes `create`,
+  `create-quicklink`, `create-after` (three creations, laid out again each time, over budget by
+  one and saying so) and `create-light`, in `evidence/architecture/`.
+- **Tests**: 3 in `canvas` (toolbox per context, quicklinks per element, host accepts, goes
+  stale and refuses with reasons), 1 in `architecture` (after each of five creations the figure
+  passes the geometry test, the new element is drawn, unlinked creations keep the zone order),
+  1 in the gallery through Rune (press a service, open its quicklink, pick "SQL → new Store":
+  accepted, laid out again, the store drawn in the data zone and selected; the toolbox adds a
+  service; with no service zone the tool is disabled and creates nothing). 61 pass in
+  `dionysus-visualization`; client suite and visual regression pass; clippy clean.
+
+Not checked: renaming, deleting, moving or resizing created elements, drag-to-connect, snapping,
+alignment, pinned elements surviving auto layout, occurrences apart from model identity, undo,
+creation in the nested, layer stack and medallion notations through the gallery (the API allows
+it; only the architecture fixture has a metamodel), and a screen reader pass.
+
 ## Impact view (DigitalRust #62)
 
 Date: 2026-11-30, same host and Rune revision as above.

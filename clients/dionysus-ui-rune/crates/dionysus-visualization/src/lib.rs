@@ -20,6 +20,8 @@ pub mod galaxy;
 pub mod impact;
 /// ArchitectureCanvas's read-only core and the structure and architecture diagrams (#63, #81–#88).
 pub mod architecture;
+/// ArchitectureCanvas creation: host metamodel, toolbox, quicklinks and a reference host (#63).
+pub mod canvas;
 
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub struct Point {

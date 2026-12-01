@@ -59,6 +59,8 @@ impl Notation {
 pub struct Scope {
     pub id: String,
     pub name: String,
+    /// The host metamodel's element kind ([`crate::canvas::Metamodel`]); empty when untyped.
+    pub kind: String,
     /// The enclosing scope; `None` at the top. Only the nested notation draws more than one level.
     pub parent: Option<String>,
     /// A short tag: a layer's index ("L3"), a tier's bucket.
@@ -77,6 +79,8 @@ pub struct Scope {
 pub struct Component {
     pub id: String,
     pub name: String,
+    /// The host metamodel's element kind; empty when untyped.
+    pub kind: String,
     /// Its scope; `None` puts it in no zone (architecture, deployment) or makes it a
     /// cross-cutting bar under the figure (current state, high level).
     pub scope: Option<String>,
@@ -97,6 +101,8 @@ pub struct Component {
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Link {
     pub id: String,
+    /// The host metamodel's link kind; empty when untyped.
+    pub kind: String,
     pub from: String,
     pub to: String,
     /// What travels: "CSV", "HTTPS:443", "AGGREGATE".
@@ -487,7 +493,7 @@ fn ranks(l: &Landscape) -> BTreeMap<&str, usize> {
 /// their members' lowest rank, else as declared; `split` puts a group's members in one column
 /// per rank, else in one column. Columns are centred in the tallest group; `sizes` per id.
 fn grid(l: &Landscape, by_flow: bool, split: bool, bars: bool, bordered: &dyn Fn(&Scope) -> bool, sizes: &BTreeMap<String, (f32, f32)>, gap: f32) -> Grid {
-    let rank = ranks(l);
+    let flow = ranks(l);
     let mut groups: Vec<(Option<usize>, Vec<&Component>)> = l.scopes.iter().enumerate().filter(|(_, s)| s.parent.is_none()).map(|(i, _)| (Some(i), Vec::new())).collect();
     for c in &l.components {
         match &c.scope {
@@ -500,9 +506,26 @@ fn grid(l: &Landscape, by_flow: bool, split: bool, bars: bool, bordered: &dyn Fn
             None => {}
         }
     }
+    // A component no link touches says nothing about flow: it must not pull its zone to the
+    // front (a newly created one would reorder the whole figure). It joins its group's last
+    // column.
+    let linked = |c: &Component| l.links.iter().any(|k| k.from == c.id || k.to == c.id);
+    let rank: BTreeMap<&str, usize> = groups
+        .iter()
+        .flat_map(|(_, members)| {
+            let last = members.iter().filter(|c| linked(c)).map(|c| flow[c.id.as_str()]).max().unwrap_or(0);
+            let flow = &flow;
+            members.iter().map(move |c| (c.id.as_str(), if linked(c) { flow[c.id.as_str()] } else { last }))
+        })
+        .collect();
     if by_flow {
-        let low = |g: &(Option<usize>, Vec<&Component>)| g.1.iter().map(|c| rank[c.id.as_str()]).min().unwrap_or(usize::MAX);
-        groups.sort_by_key(low);
+        // By the mean rank of a group's linked members: one new element at the start of the
+        // flow cannot swing a whole zone ahead of the others. Unlinked groups go last, in order.
+        let mean = |g: &(Option<usize>, Vec<&Component>)| {
+            let r: Vec<f32> = g.1.iter().filter(|c| linked(c)).map(|c| rank[c.id.as_str()] as f32).collect();
+            if r.is_empty() { f32::INFINITY } else { r.iter().sum::<f32>() / r.len() as f32 }
+        };
+        groups.sort_by(|a, b| mean(a).total_cmp(&mean(b)));
     }
     let size = |id: &str| sizes.get(id).copied().unwrap_or((140.0, 60.0));
     // Each group's columns, members in declared order.
@@ -1563,6 +1586,48 @@ mod tests {
     #[test]
     fn every_figure_has_no_overlap_and_no_clipped_text() {
         for f in gallery() {
+            assert_clean(&f);
+            assert!(f.notes.is_empty(), "{} is within budget: {:?}", f.notation.word(), f.notes);
+            assert!(!f.legend.is_empty() || f.notation == Notation::Nested, "{} has a legend", f.notation.word());
+        }
+    }
+
+    // Every creation is followed by a fresh layout: the grown figure must stay as clean as the
+    // fixtures, whatever the canvas added and wherever.
+    #[test]
+    fn creating_elements_lays_the_figure_out_again_cleanly() {
+        use crate::canvas::{CanvasHost, no_rule, quicklinks, toolbox, typed_web_shop, web_shop_metamodel};
+        let mut h = CanvasHost::new(typed_web_shop(), web_shop_metamodel(), no_rule);
+        let steps: [(&str, &str); 4] = [("orders", "SQL → new Store"), ("orders", "calls → new Service"), ("store-1", "← index from new Service"), ("browser", "HTTPS → new Gateway")];
+        for (anchor, label) in steps {
+            let q = quicklinks(&h.metamodel, &h.landscape, anchor).into_iter().find(|q| q.label == label).unwrap_or_else(|| panic!("{anchor}: {label}"));
+            let e = q.edit(&h.metamodel, &h.landscape, anchor);
+            assert!(matches!(h.answer(&e, h.revision), crate::edit::HostAnswer::Accepted { .. }), "{label}");
+            let f = figure(Notation::Architecture, &h.landscape).unwrap();
+            assert_clean(&f);
+            assert!(f.block(e.created().unwrap()).is_some(), "the new element is drawn");
+        }
+        // An unlinked store from the toolbox keeps the zones in flow order (it must not pull
+        // the data zone to the front) and sits in its zone's last column.
+        let order = |f: &Figure| ["edge", "app", "data"].map(|z| f.block(z).unwrap().rect.x);
+        let before = order(&figure(Notation::Architecture, &h.landscape).unwrap());
+        let e = crate::canvas::CanvasEdit::Create { kind: "store".into(), id: "lone".into(), name: "Lone store".into(), parent: Some("data".into()) };
+        assert!(matches!(h.answer(&e, h.revision), crate::edit::HostAnswer::Accepted { .. }));
+        let f = figure(Notation::Architecture, &h.landscape).unwrap();
+        let after = order(&f);
+        assert!(after[0] < after[1] && after[1] < after[2], "zones still flow edge, services, data: {after:?} (before {before:?})");
+        assert!(f.block("lone").unwrap().rect.x >= f.block("store-1").unwrap().rect.x, "in the last column");
+        assert_clean(&f);
+        // A zone from the toolbox, then a store into it when it is the context.
+        let zone = toolbox(&h.metamodel, &h.landscape, None).into_iter().find(|t| t.kind.id == "data-zone").unwrap();
+        let e = crate::canvas::CanvasEdit::Create { kind: zone.kind.id.clone(), id: "z".into(), name: "Archive".into(), parent: zone.place.unwrap() };
+        assert!(matches!(h.answer(&e, h.revision), crate::edit::HostAnswer::Accepted { .. }));
+        assert_eq!(toolbox(&h.metamodel, &h.landscape, Some("z")).into_iter().find(|t| t.kind.id == "store").unwrap().place, Ok(Some("z".into())));
+        assert_clean(&figure(Notation::Architecture, &h.landscape).unwrap());
+    }
+
+    fn assert_clean(f: &Figure) {
+        {
             let what = f.notation.word();
             let solid: Vec<&Block> = f.blocks.iter().filter(|b| matches!(b.role, Role::Node | Role::Band | Role::Ledger)).collect();
             for (i, a) in solid.iter().enumerate() {
@@ -1597,8 +1662,6 @@ mod tests {
                     }
                 }
             }
-            assert!(f.notes.is_empty(), "{what} is within budget: {:?}", f.notes);
-            assert!(!f.legend.is_empty() || f.notation == Notation::Nested, "{what} has a legend");
         }
     }
 
