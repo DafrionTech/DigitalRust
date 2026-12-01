@@ -587,6 +587,83 @@ alignment, pinned elements surviving auto layout, occurrences apart from model i
 creation in the nested, layer stack and medallion notations through the gallery (the API allows
 it; only the architecture fixture has a metamodel), and a screen reader pass.
 
+## Models and dependencies (DigitalRust #97, #99–#104)
+
+Date: 2026-12-01, same host and Rune revision as above. Conventions follow diagram-design
+(`type-er`, `type-db-schema`, `type-dependency`, `type-requirement-traceability`,
+`type-dp-integration`, `type-dp-security-matrix`, `type-sbgn`; MIT, Cathryn Lavery); no artwork
+copied. Hosts, as the maintainer chose: share code and record the deviations below.
+
+- **One class model, three views** (#97, #98, #99). `ClassModel` gains what ER and a physical
+  schema need, in UML's own terms: attribute modifiers `{id}` and `{unique}` (with `{readOnly}`),
+  SQL-sized types (`numeric(12,2)`, `varchar(80)`), a class's `package` (its SQL schema), and a
+  relation's `keys` (the referenced and the referencing attribute; its constraint is the delete
+  action). Keys are validated (an attribute of each end, only on associations, aggregations and
+  compositions); an attribute a key uses cannot be removed; the text form writes the new fields
+  only when present, so version-1 files read and write unchanged.
+- **ER on the class diagram editor** (#97, `ClassModel::graph_as(ClassStyle::Er, …)`,
+  `ClassEditor::with_style`): the same classes and relations at the same indices (selection,
+  staleness and edits carry over), drawn as entity boxes tagged ENTITY with one field list
+  ("# " primary key, "→ " foreign key), every relationship a plain named line with cardinality
+  at each end (1, N, 0..1, 1..*) and ranked one side above many, the aggregate root (the class
+  owning the most compositions) tagged and in the accent. ER legend in Rune and SVG.
+- **Database schema** (#99, `models::schema`) from a `ClassModel`: tables in columns by
+  foreign-key depth, typed columns at a fixed 24-point row height with PK, FK, UQ and NN chips
+  and "null" for a nullable column, `+ N more columns` past eight, a TABLE-tagged header band,
+  each foreign key from the referencing row to the referenced row in a lane of its own,
+  labelled with its delete action (said in a warning tone when not stated), same-row ends fanned
+  12 points apart; the first CASCADE key and the header it cascades into are the accent; a
+  schema other than `public` is a dashed frame.
+- **Dependency graph** (#100, `models::dependency`) from ImpactView's `Graph`: rank rows by
+  depth, a fan-in badge on every node (the highest bold), external packages dashed, leaves
+  lighter, one back edge from a depth-first walk marked CYCLE (dashed, accent, around the left
+  of the stack), rank-skipping edges down a gap free in every row they pass. Cycles are counted
+  with ImpactView's strongly connected components (`impact::components`, now crate-visible). A
+  tree is called out as one.
+- **Requirement traceability** (#101, `models::trace`, a `Trace` of rows): source,
+  requirement, satisfied by, verified by, one row each; a missing link is a dashed cell that
+  says "No linked element" or "No verification", never invented; one focal gap in the accent.
+- **Security matrix** (#103, `models::matrix`, a `Matrix`): role banners, component labels with
+  hints, one cell per pair saying its permission; full access filled strongest, read and write
+  plain, read only lighter, no access dashed; one focal cell with a second line.
+- **Data platform integration** (#102, `Notation::Integration` on a `Landscape`): sources left,
+  the platform zone (bars and rows) in the middle, consumers right, cross-cutting bars under it;
+  every wire carries its protocol, side ports fan 20 points apart so labels stay clear.
+- **SBGN** (#104, `Notation::Sbgn` on a `Landscape`): species and 32-point process squares in
+  their compartment, left to right; consumption and production with a filled arrow, reversible
+  with two heads, modulation with an open circle (`Head` on `Wire`, drawn by Rune and SVG); a
+  species–species or process–process arc is refused.
+- **Display list additions**: notations `Integration`, `Sbgn`, `Schema`, `Dependency`,
+  `Trace`, `Matrix`; `Wire::head`; swatches `StrongBox`, `WeakBox`, `CircleLine`; a node's
+  depth is its fill level. Budgets as notes: schema 5 tables, 6 keys, 8 rows; dependency 9
+  nodes, 14 edges, 4 ranks, 1 cycle; trace 6 rows, 1 focal; matrix 6 roles, 14 components, 1
+  focal; integration 6 sources and 6 consumers; SBGN 7 species, 6 processes, 1 compartment, 16
+  arcs.
+- **Gallery**: scenes `er`, `er-light` (class gallery) and `schema`, `dependency`, `trace`,
+  `matrix`, `integration`, `sbgn` with `-light` (architecture gallery), in
+  `evidence/class-gallery/` and `evidence/architecture/`; seven new screenshot references in
+  `evidence/visual/` (`class-er`, `models-*`).
+- **Tests**: 2 in `class` (ER keeps indices, keys, cardinality, one root, geometry, ER legend,
+  key validation and removal refused; SQL types, packages and modifiers read back), 6 in
+  `models` (every figure passes the shared geometry test, is within budget, deterministic and
+  names every node in SVG, at most two accents; schema rows and fan-out; the cycle, fan-in and
+  downward edges; trace gaps and duplicate ids; the matrix grid and refusals; integration
+  containment and SBGN heads and bipartite refusal), 1 in the class gallery through Rune. 69
+  pass in `dionysus-visualization`, the client suites and visual regression pass (existing
+  references unchanged), `cargo clippy --all-targets -- -D warnings` clean.
+
+Deviations, for the maintainer: #99 names ClassDiagramEditor, and its tables come from the class
+model, but it is drawn on ArchitectureCanvas's display list, because the class engine draws
+straight port-to-port lines and a schema needs column-to-column orthogonal ones. #100 and #101
+name ImpactView; they are drawn on the canvas (the dependency graph reuses ImpactView's graph and
+cycle detection; the trace is a table ImpactView has no form for). #103 names MatrixView (#78),
+which does not exist; the matrix is drawn on the canvas, a first slice of it, not the widget.
+
+Not checked: bridges where wires cross (the schema and SBGN fixtures each have crossings),
+index compartments on tables, icons on integration nodes, per-component colour overrides, SBGN
+source/sink glyphs beyond a dashed ∅ box, the arc-diagram variant of the dependency graph,
+editing any of these through the canvas, a screen reader pass, and frame timing for large figures.
+
 ## Impact view (DigitalRust #62)
 
 Date: 2026-11-30, same host and Rune revision as above.

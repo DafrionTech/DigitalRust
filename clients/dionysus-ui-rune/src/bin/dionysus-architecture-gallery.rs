@@ -6,7 +6,9 @@
 //! `deployment`, `nested`, `layers`, `delta`, `medallion`) for the Dafrion dark look, with
 //! `-light` for Enterprise Light. *Create* is the web shop made editable through the canvas's
 //! toolbox and quicklinks (#63), with an in-memory [`CanvasHost`] that answers at once; scenes
-//! `create`, `create-quicklink`, `create-after` and `create-light`.
+//! `create`, `create-quicklink`, `create-after` and `create-light`. Models and dependencies
+//! (#99–#104) draw on the same canvas: `schema`, `dependency`, `trace`, `matrix`,
+//! `integration` and `sbgn`, each with `-light`.
 
 #![forbid(unsafe_code)]
 
@@ -15,6 +17,8 @@ use dionysus_ui_rune::architecture_view::{self, ArchitectureView, HasArchitectur
 use dionysus_ui_rune::render::Skin;
 use dionysus_visualization::architecture::{Figure, Notation, delta, figure, order_flow};
 use dionysus_visualization::architecture as fx;
+use dionysus_visualization::class::shop_schema;
+use dionysus_visualization::models;
 use dionysus_visualization::canvas::{CanvasHost, no_rule, typed_web_shop, web_shop_metamodel};
 use dionysus_visualization::edit::{HostAnswer, Proposal, ProposalId};
 use rune::{AppSpec, Cx, El, col, row, text};
@@ -34,6 +38,12 @@ fn key(n: Notation) -> &'static str {
         Notation::Layers => "layers",
         Notation::Delta => "delta",
         Notation::Medallion => "medallion",
+        Notation::Integration => "integration",
+        Notation::Sbgn => "sbgn",
+        Notation::Schema => "schema",
+        Notation::Dependency => "dependency",
+        Notation::Trace => "trace",
+        Notation::Matrix => "matrix",
     }
 }
 
@@ -51,6 +61,12 @@ fn fixture(n: Notation) -> Figure {
             delta(&b, &a)
         }
         Notation::Medallion => figure(n, &fx::survey_tiers()),
+        Notation::Integration => figure(n, &models::data_platform()),
+        Notation::Sbgn => figure(n, &models::carotenoid_cleavage()),
+        Notation::Schema => models::schema("Shop schema", &shop_schema()),
+        Notation::Dependency => Ok(models::dependency("Service packages", &models::packages())),
+        Notation::Trace => models::trace(&models::account_access()),
+        Notation::Matrix => models::matrix(&models::platform_access()),
     };
     made.expect("the gallery fixtures are well formed")
 }
@@ -162,7 +178,7 @@ fn view(s: &Gallery, cx: &mut Cx<Gallery>) -> El {
         .padding(k.s(20.0))
         .gap(k.s(12.0))
         .scroll(rune::ScrollSpec { stick_bottom: false })
-        .child(text("Structure and architecture diagrams").font(k.ty.body_medium).color(k.c.text_strong).role("heading"))
+        .child(text("Structure, architecture, models and dependencies").font(k.ty.body_medium).color(k.c.text_strong).role("heading"))
         .child(row().gap(k.s(4.0)).flex_wrap().children(picks).child(create))
         .child(architecture_view::toolbar::<Gallery>(&s.arch, k))
         .child(architecture_view::main::<Gallery>(&s.arch, k, label))
@@ -198,6 +214,13 @@ const SCENES: &[(&str, Scene)] = scenes! {
     Notation::Layers, "layers", "layers-light";
     Notation::Delta, "delta", "delta-light";
     Notation::Medallion, "medallion", "medallion-light";
+    // #99–#104: models and dependencies on the same canvas.
+    Notation::Schema, "schema", "schema-light";
+    Notation::Dependency, "dependency", "dependency-light";
+    Notation::Trace, "trace", "trace-light";
+    Notation::Matrix, "matrix", "matrix-light";
+    Notation::Integration, "integration", "integration-light";
+    Notation::Sbgn, "sbgn", "sbgn-light";
     // #63 creation: the toolbox; a quicklink menu open; after three creations, each laid out again.
     @ "create" => |s: &mut Gallery| s.load_editable();
     @ "create-quicklink" => |s: &mut Gallery| {
@@ -243,7 +266,7 @@ mod tests {
 
     #[test]
     fn every_scene_draws_its_notation_within_budget() {
-        assert_eq!(SCENES.len(), 20);
+        assert_eq!(SCENES.len(), 32);
         for (name, f) in SCENES {
             let mut s = init();
             f(&mut s);

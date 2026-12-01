@@ -14,7 +14,7 @@
 
 use crate::graph_view::ring;
 use crate::render::Skin;
-use dionysus_visualization::architecture::{Align, Block, Figure, Landscape, Notation, Role, Run, Swatch, Tone, arrow, figure, svg};
+use dionysus_visualization::architecture::{Align, Block, Figure, Head, Landscape, Notation, Role, Run, Swatch, Tone, arrow, figure, svg};
 use dionysus_visualization::canvas::{CanvasEdit, Metamodel, fresh, name_for, quicklinks, toolbox};
 use dionysus_visualization::edit::{HostAnswer, Proposal, ProposalId, Proposals, Revision, Snapshot};
 use dionysus_visualization::{Point, Viewport, dashes, pt};
@@ -248,7 +248,8 @@ fn paint(k: &Skin, b: &Block) -> (Option<Color>, Color) {
     let fill = match b.role {
         Role::Scope => [None, Some(k.c.layer_01), Some(k.c.layer_02), Some(k.c.layer_03)][b.depth.min(3)],
         Role::Band => Some(if b.depth.is_multiple_of(2) { k.c.layer_01 } else { k.c.layer_02 }),
-        Role::Node => Some(k.c.layer_02),
+        // A node's depth is its level where the figure has levels: 1 stronger, 2 weaker.
+        Role::Node => Some([k.c.layer_02, k.c.layer_03, k.c.layer_01][b.depth.min(2)]),
         Role::Chip => Some(k.c.layer_03),
         Role::Ledger => Some(k.c.layer_01),
     };
@@ -319,12 +320,28 @@ fn wires_shape(av: &ArchitectureView, k: &Skin) -> Shape {
                 shape = shape.line([s[0].x, s[0].y], [s[1].x, s[1].y], width, LineCap::Butt, colour);
             }
         }
+        let size = 6.0 * z.max(0.6);
+        let tip = |shape: Shape, a: Point, b: Point| shape.fill(arrow(a, b, size).iter().map(|p| [p.x, p.y]).collect::<Vec<_>>(), colour);
         if let [.., a, b] = pts.as_slice() {
-            let head: Vec<[f32; 2]> = arrow(*a, *b, 6.0 * z.max(0.6)).iter().map(|p| [p.x, p.y]).collect();
-            shape = shape.fill(head, colour);
+            shape = match w.head {
+                Head::Circle => ring_at(shape, *b, size * 0.8, width, colour),
+                _ => tip(shape, *a, *b),
+            };
+        }
+        if let (Head::Both, [a, b, ..]) = (w.head, pts.as_slice()) {
+            shape = tip(shape, *b, *a);
         }
     }
     shape
+}
+
+/// An open circle of radius `r` at `c`: a modulation arc's head.
+fn ring_at(shape: Shape, c: Point, r: f32, width: f32, colour: Color) -> Shape {
+    let at = |i: usize| {
+        let t = i as f32 / 16.0 * std::f32::consts::TAU;
+        [c.x + r * t.cos(), c.y + r * t.sin()]
+    };
+    (0..16).fold(shape, |s, i| s.line(at(i), at(i + 1), width, LineCap::Butt, colour))
 }
 
 /// The drawing: a focusable group (key `architecture`, named `label`). Arrows pan, + and −
@@ -418,10 +435,13 @@ pub fn list<S: HasArchitectureView>(av: &ArchitectureView, k: &Skin) -> El {
 pub fn legend(av: &ArchitectureView, k: &Skin) -> El {
     let entries = av.figure.legend.iter().map(|(swatch, words)| {
         let mark = match swatch {
-            Swatch::Line | Swatch::Dashed | Swatch::AccentLine => {
+            Swatch::Line | Swatch::Dashed | Swatch::AccentLine | Swatch::CircleLine => {
                 let colour = if *swatch == Swatch::AccentLine { k.c.bg_accent } else { k.c.text_weak };
-                let segs = if *swatch == Swatch::Dashed { dashes(pt(2.0, 7.0), pt(40.0, 7.0), 4.0, 3.0) } else { vec![[pt(2.0, 7.0), pt(40.0, 7.0)]] };
-                let shape = segs.into_iter().fold(Shape::new(), |s, [a, b]| s.line([a.x, a.y], [b.x, b.y], 1.5, LineCap::Butt, colour));
+                let segs = if *swatch == Swatch::Dashed { dashes(pt(2.0, 7.0), pt(40.0, 7.0), 4.0, 3.0) } else { vec![[pt(2.0, 7.0), pt(36.0, 7.0)]] };
+                let mut shape = segs.into_iter().fold(Shape::new(), |s, [a, b]| s.line([a.x, a.y], [b.x, b.y], 1.5, LineCap::Butt, colour));
+                if *swatch == Swatch::CircleLine {
+                    shape = ring_at(shape, pt(36.0, 7.0), 4.0, 1.5, colour);
+                }
                 canvas(shape).size(42.0, 14.0).a11y_hidden()
             }
             _ => {
@@ -429,6 +449,8 @@ pub fn legend(av: &ArchitectureView, k: &Skin) -> El {
                 b = match swatch {
                     Swatch::AccentBox => b.fill(k.c.layer_02).border(2.0, k.c.bg_accent),
                     Swatch::DashedBox => b.border(1.0, k.c.border_strong).border_dash(4.0, 3.0),
+                    Swatch::StrongBox => b.fill(k.c.layer_03).border(1.0, k.c.border_strong),
+                    Swatch::WeakBox => b.fill(k.c.layer_01).border(1.0, k.c.border_strong),
                     _ => b.fill(k.c.layer_02).border(1.0, k.c.border_strong),
                 };
                 row().size(42.0, 14.0).center().child(b).a11y_hidden()

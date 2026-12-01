@@ -93,13 +93,16 @@ fn edges_shape(gv: &GraphView, k: &Skin) -> Shape {
 fn class_box<S: 'static>(n: &Node, i: usize, r: &Rect, z: f32, on: bool, k: &Skin, open: Option<Open<S>>) -> Vec<El> {
     let Some(c) = &n.class else { return Vec::new() };
     let mut head = col().absolute(0.0, 0.0).size(r.w, CLASS_HEADER * z).center().gap(1.0 * z);
-    if c.is_interface {
+    if !c.tag.is_empty() {
+        // The tag line also says "selected", so the header keeps two lines and fits.
+        head = head.child(text(if on { format!("{} · selected", c.tag) } else { c.tag.clone() }).font(TextStyle::new(9.0 * z, 650.0)).color(k.c.text_weak));
+    } else if c.is_interface {
         head = head.child(text("«interface»").font(TextStyle::new(10.0 * z, 400.0)).color(k.c.text_weak));
     } else if c.is_abstract {
         head = head.child(text("«abstract»").font(TextStyle::new(10.0 * z, 400.0)).color(k.c.text_weak));
     }
     head = head.child(text(n.name.clone()).font(TextStyle::new(13.0 * z, 650.0)).color(k.c.text_strong));
-    if on {
+    if on && c.tag.is_empty() {
         head = head.child(text("selected").font(TextStyle::new(10.0 * z, 600.0)).color(k.c.text_weak));
     }
     let mut els = vec![head.a11y_hidden()];
@@ -156,6 +159,7 @@ pub fn drawing<S: 'static>(gv: &GraphView, k: &Skin, label: String, hooks: Hooks
         let r = v.rect(&gv.layout.nodes[i]);
         let on = gv.selected.contains(&Item::Node(i));
         let note = if on { format!("{} · selected", n.note) } else { n.note.to_owned() };
+        let focal = n.class.as_ref().is_some_and(|c| c.focal);
         let mut e = col()
             .key(format!("node-{}", n.id))
             .absolute(r.x, r.y)
@@ -163,7 +167,7 @@ pub fn drawing<S: 'static>(gv: &GraphView, k: &Skin, label: String, hooks: Hooks
             .radius(6.0 * z)
             .fill(k.c.layer_02)
             // Selected: a three-point accent border and the word, not the colour alone.
-            .border(if on { 3.0 } else { 1.0 }, if on { k.c.bg_accent } else { k.c.border_base });
+            .border(if on { 3.0 } else if focal { 2.0 } else { 1.0 }, if on || focal { k.c.bg_accent } else { k.c.border_base });
         e = if n.class.is_some() {
             e.children(class_box(n, i, &r, z, on, k, open))
         } else {

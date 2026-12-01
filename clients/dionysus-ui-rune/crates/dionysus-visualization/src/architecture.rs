@@ -24,10 +24,22 @@ pub enum Notation {
     Layers,
     Delta,
     Medallion,
+    /// A data platform's sources, core and consumers, each wire its protocol (#102).
+    Integration,
+    /// Species and processes in a compartment, every arc with its role (#104).
+    Sbgn,
+    /// Tables, typed columns and column-to-column foreign keys, from a class model (#99).
+    Schema,
+    /// Packages ranked by depth, fan-in counted, one cycle marked (#100).
+    Dependency,
+    /// Source, requirement, design and verification, one row per requirement (#101).
+    Trace,
+    /// Who may do what: components by roles, each cell a permission (#103).
+    Matrix,
 }
 
 impl Notation {
-    pub const ALL: [Notation; 8] = [
+    pub const ALL: [Notation; 14] = [
         Notation::Architecture,
         Notation::CurrentState,
         Notation::HighLevel,
@@ -36,7 +48,19 @@ impl Notation {
         Notation::Layers,
         Notation::Delta,
         Notation::Medallion,
+        Notation::Integration,
+        Notation::Sbgn,
+        Notation::Schema,
+        Notation::Dependency,
+        Notation::Trace,
+        Notation::Matrix,
     ];
+
+    /// Laid out from a [`Landscape`] by [`figure`]; the others draw their own snapshot
+    /// ([`crate::models`]).
+    pub fn of_landscape(self) -> bool {
+        !matches!(self, Notation::Schema | Notation::Dependency | Notation::Trace | Notation::Matrix)
+    }
 
     pub fn word(self) -> &'static str {
         match self {
@@ -48,6 +72,12 @@ impl Notation {
             Notation::Layers => "layer stack",
             Notation::Delta => "architecture delta",
             Notation::Medallion => "medallion",
+            Notation::Integration => "data platform integration",
+            Notation::Sbgn => "SBGN process description",
+            Notation::Schema => "database schema",
+            Notation::Dependency => "dependency graph",
+            Notation::Trace => "requirement traceability",
+            Notation::Matrix => "security matrix",
         }
     }
 }
@@ -131,7 +161,7 @@ impl Landscape {
         self.components.iter().find(|c| c.id == id)
     }
 
-    fn name(&self, id: &str) -> String {
+    pub(crate) fn name(&self, id: &str) -> String {
         self.component(id).map(|c| c.name.clone()).or_else(|| self.scope(id).map(|s| s.name.clone())).unwrap_or_else(|| id.to_owned())
     }
 
@@ -172,7 +202,7 @@ impl Landscape {
         Ok(())
     }
 
-    fn accents(&self) -> usize {
+    pub(crate) fn accents(&self) -> usize {
         self.scopes.iter().filter(|s| s.focal).count() + self.components.iter().filter(|c| c.focal).count() + self.links.iter().filter(|l| l.focal).count()
     }
 }
@@ -252,6 +282,19 @@ pub struct Wire {
     /// Its label on an opaque pill, if it has one.
     pub label: Option<Run>,
     pub name: String,
+    pub head: Head,
+}
+
+/// What a wire's ends show.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum Head {
+    /// A filled arrowhead at the last point.
+    #[default]
+    Arrow,
+    /// Arrowheads at both ends: reversible.
+    Both,
+    /// An open circle at the last point: modulation.
+    Circle,
 }
 
 /// A legend entry's mark.
@@ -263,6 +306,12 @@ pub enum Swatch {
     Box,
     DashedBox,
     AccentBox,
+    /// A filled node: a stronger level, said in words too.
+    StrongBox,
+    /// A lightly filled node: a weaker level, said in words too.
+    WeakBox,
+    /// A line ending in an open circle.
+    CircleLine,
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -287,16 +336,16 @@ impl Figure {
 
 // ---- Measures (world points; widths estimated, as for the class diagram) ----
 
-const PAD: f32 = 12.0;
+pub(crate) const PAD: f32 = 12.0;
 const EYEBROW: f32 = 16.0;
 const TITLE: f32 = 20.0;
 const LINE: f32 = 16.0;
 const CHIP: f32 = 24.0;
 const CHIP_GAP: f32 = 6.0;
 const ROW_GAP: f32 = 40.0;
-const SCOPE_PAD: f32 = 24.0;
-const SCOPE_TOP: f32 = 36.0;
-const LABEL_H: f32 = 16.0;
+pub(crate) const SCOPE_PAD: f32 = 24.0;
+pub(crate) const SCOPE_TOP: f32 = 36.0;
+pub(crate) const LABEL_H: f32 = 16.0;
 const PORT: f32 = 18.0;
 const LANE: f32 = 18.0;
 
@@ -309,28 +358,28 @@ pub fn text_w(text: &str, size: f32, bold: bool) -> f32 {
     width(text, size * if bold { 0.62 } else { 0.56 })
 }
 
-fn label_w(text: &str) -> f32 {
+pub(crate) fn label_w(text: &str) -> f32 {
     text_w(text, 9.0, true) + 14.0
 }
 
-fn run(rect: Rect, text: impl Into<String>, size: f32, bold: bool, align: Align, tone: Tone) -> Run {
+pub(crate) fn run(rect: Rect, text: impl Into<String>, size: f32, bold: bool, align: Align, tone: Tone) -> Run {
     Run { rect, text: text.into(), size, bold, align, tone }
 }
 
-fn r(x: f32, y: f32, w: f32, h: f32) -> Rect {
+pub(crate) fn r(x: f32, y: f32, w: f32, h: f32) -> Rect {
     Rect { x, y, w, h }
 }
 
-fn union(a: Rect, b: Rect) -> Rect {
+pub(crate) fn union(a: Rect, b: Rect) -> Rect {
     a.union(&b)
 }
 
-fn upper(s: &str) -> String {
+pub(crate) fn upper(s: &str) -> String {
     s.to_uppercase()
 }
 
 /// Words of `text` in lines of at most `chars` characters (a longer word stands alone).
-fn wrap(text: &str, chars: usize) -> Vec<String> {
+pub(crate) fn wrap(text: &str, chars: usize) -> Vec<String> {
     let mut lines: Vec<String> = Vec::new();
     for word in text.split_whitespace() {
         match lines.last_mut() {
@@ -364,7 +413,7 @@ fn badge(c: &Component, status: &str) -> String {
     [replicas.as_str(), status].iter().filter(|s| !s.is_empty()).copied().collect::<Vec<_>>().join(" · ")
 }
 
-fn node_size(c: &Component, status: &str) -> (f32, f32) {
+pub(crate) fn node_size(c: &Component, status: &str) -> (f32, f32) {
     let b = badge(c, status);
     let head = text_w(&upper(&c.tag), 9.0, true) + text_w(&b, 9.0, true) + if c.tag.is_empty() || b.is_empty() { 0.0 } else { 16.0 };
     let lines = node_lines(c).iter().map(|(l, _)| text_w(l, 10.0, false)).fold(0.0, f32::max);
@@ -376,7 +425,7 @@ fn node_size(c: &Component, status: &str) -> (f32, f32) {
 }
 
 /// A node and its chips, drawn at `at`.
-fn node_blocks(c: &Component, at: Rect, status: &str, removed: bool) -> Vec<Block> {
+pub(crate) fn node_blocks(c: &Component, at: Rect, status: &str, removed: bool) -> Vec<Block> {
     let b = badge(c, status);
     let mut y = at.y + PAD;
     let mut runs = Vec::new();
@@ -437,7 +486,7 @@ fn scope_min_w(s: &Scope) -> f32 {
 }
 
 /// A scope's frame: its name as an eyebrow at the top left, its note beside it.
-fn scope_block(s: &Scope, at: Rect, depth: usize, dashed: bool) -> Block {
+pub(crate) fn scope_block(s: &Scope, at: Rect, depth: usize, dashed: bool) -> Block {
     let name_w = text_w(&upper(&s.name), 9.0, true) + 8.0;
     let mut runs = vec![run(r(at.x + 12.0, at.y + 8.0, name_w, EYEBROW), upper(&s.name), 9.0, true, Align::Start, Tone::Weak)];
     if !s.note.is_empty() {
@@ -662,7 +711,7 @@ fn route(links: &[(&Link, String)], at: &BTreeMap<String, Placed>, cols: &[(f32,
         });
         let manner = if k.dashed { ", dashed" } else { "" };
         let focal = if k.focal { ", focal" } else { "" };
-        wires.push(Wire { id: k.id.clone(), points, dashed: k.dashed, accent: k.focal, label, name: format!("{} to {}{says}{manner}{focal}", names(&k.from), names(&k.to)) });
+        wires.push(Wire { id: k.id.clone(), points, dashed: k.dashed, accent: k.focal, label, name: format!("{} to {}{says}{manner}{focal}", names(&k.from), names(&k.to)), head: Head::Arrow });
     }
     wires
 }
@@ -677,7 +726,7 @@ fn sizes(l: &Landscape, status: &dyn Fn(&str) -> String) -> BTreeMap<String, (f3
 }
 
 /// Full-width bars under everything: the unscoped components of a current state or a high level.
-fn bars(l: &Landscape, x: f32, w: f32, mut y: f32, out: &mut Vec<Block>) {
+pub(crate) fn bars(l: &Landscape, x: f32, w: f32, mut y: f32, out: &mut Vec<Block>) {
     for c in l.components.iter().filter(|c| c.scope.is_none()) {
         y += 16.0;
         let at = r(x, y, w, 40.0);
@@ -691,7 +740,7 @@ fn bars(l: &Landscape, x: f32, w: f32, mut y: f32, out: &mut Vec<Block>) {
     }
 }
 
-fn budget(notes: &mut Vec<String>, what: &str, have: usize, max: usize, then: &str) {
+pub(crate) fn budget(notes: &mut Vec<String>, what: &str, have: usize, max: usize, then: &str) {
     if have > max {
         notes.push(format!("{have} {what}, over the {max} this diagram reads well with; {then}."));
     }
@@ -707,6 +756,9 @@ pub fn figure(n: Notation, l: &Landscape) -> Result<Figure, String> {
         Notation::Nested => nested(l),
         Notation::Layers => layers(l),
         Notation::Medallion => medallion(l),
+        Notation::Integration => crate::models::integration(l),
+        Notation::Sbgn => crate::models::sbgn(l)?,
+        _ => return Err(format!("a {} is not drawn from a landscape", n.word())),
     };
     let mut notes = Vec::new();
     let top = || l.scopes.iter().filter(|s| s.parent.is_none()).count();
@@ -747,12 +799,25 @@ pub fn figure(n: Notation, l: &Landscape) -> Result<Figure, String> {
                 notes.push("components and links are not drawn: a layer stack shows layers only.".into());
             }
         }
+        Notation::Integration => {
+            let side = |id: &str| l.components.iter().filter(|c| c.scope.as_deref() == Some(id)).count();
+            budget(&mut notes, "sources", side("sources"), 6, "group the sources by protocol");
+            budget(&mut notes, "consumers", side("consumers"), 6, "group the consumers by surface");
+        }
+        Notation::Sbgn => {
+            let kind = |k: &str| l.components.iter().filter(|c| c.kind == k).count();
+            budget(&mut notes, "species", kind("macromolecule") + kind("simple chemical"), 7, "split the map into an overview and one family");
+            budget(&mut notes, "processes", kind("process"), 6, "split the map into an overview and one family");
+            budget(&mut notes, "compartments", l.scopes.len(), 1, "draw one map per compartment");
+            budget(&mut notes, "arcs", l.links.len(), 16, "split the map into an overview and one family");
+        }
         Notation::Medallion => {
             budget(&mut notes, "tiers", top(), 6, "merge tiers");
             if !l.components.is_empty() {
                 notes.push(format!("{} components are not drawn: a medallion shows tiers and promotions.", l.components.len()));
             }
         }
+        _ => {}
     }
     // A focal node and the edges into it read as one accent group, except in a nested or layer stack.
     let one = matches!(n, Notation::Nested | Notation::Layers);
@@ -761,7 +826,7 @@ pub fn figure(n: Notation, l: &Landscape) -> Result<Figure, String> {
     Ok(f)
 }
 
-fn finish(n: Notation, title: &str, blocks: Vec<Block>, wires: Vec<Wire>, legend: Vec<(Swatch, String)>) -> Figure {
+pub(crate) fn finish(n: Notation, title: &str, blocks: Vec<Block>, wires: Vec<Wire>, legend: Vec<(Swatch, String)>) -> Figure {
     let mut bounds: Option<Rect> = None;
     let mut add = |x: Rect| bounds = Some(bounds.map_or(x, |b| union(b, x)));
     for b in &blocks {
@@ -790,7 +855,7 @@ fn legend_for(n: Notation, blocks: &[Block], wires: &[Wire]) -> Vec<(Swatch, Str
         ("", "", "", "", ""),
         ("promotion", "lifecycle", "focal tier", "cold tier", ""),
     ];
-    let (line, dashed, accent, outside, scope) = words[Notation::ALL.iter().position(|x| *x == n).unwrap_or(0)];
+    let (line, dashed, accent, outside, scope) = Notation::ALL.iter().position(|x| *x == n).and_then(|i| words.get(i)).copied().unwrap_or(("", "", "", "", ""));
     let mut v = Vec::new();
     let mut add = |on: bool, s: Swatch, w: &str| {
         if on && !w.is_empty() {
@@ -964,7 +1029,7 @@ fn layers(l: &Landscape) -> Figure {
         let points = if down { vec![hi, lo] } else { vec![lo, hi] };
         let lw = label_w(&l.axis);
         let label = run(r(x - 24.0 - lw / 2.0, -26.0, lw, LABEL_H), l.axis.clone(), 9.0, true, Align::Middle, Tone::Weak);
-        wires.push(Wire { id: "axis".into(), points, dashed: false, accent: false, label: Some(label), name: format!("Direction: {}", l.axis) });
+        wires.push(Wire { id: "axis".into(), points, dashed: false, accent: false, label: Some(label), name: format!("Direction: {}", l.axis), head: Head::Arrow });
     }
     let legend = legend_for(Notation::Layers, &blocks, &[]);
     finish(Notation::Layers, &l.title, blocks, wires, legend)
@@ -1272,6 +1337,8 @@ pub fn svg(f: &Figure) -> String {
             (_, true, _) => ("none", "#777"),
             (_, _, Role::Scope) => (if k.depth.is_multiple_of(2) { "#fafafa" } else { "#f3f3f3" }, "#aaa"),
             (_, _, Role::Chip) => ("#f1f1f1", "#999"),
+            (_, _, Role::Node) if k.depth == 1 => ("#dcdcdc", "#333"),
+            (_, _, Role::Node) if k.depth == 2 => ("#f3f3f3", "#333"),
             _ => ("white", "#333"),
         };
         let dash = if k.dashed || (k.role == Role::Scope && k.depth > 0 && !k.accent && fill == "none") { r#" stroke-dasharray="4,4""# } else { "" };
@@ -1289,9 +1356,20 @@ pub fn svg(f: &Figure) -> String {
         let colour = if w.accent { "#c4502f" } else { "#333" };
         let dash = if w.dashed { r#" stroke-dasharray="4,3""# } else { "" };
         let _ = writeln!(out, r#"<polyline points="{pts}" fill="none" stroke="{colour}" stroke-width="1.2"{dash}><title>{}</title></polyline>"#, xml(&w.name));
-        if let [.., a, b] = w.points.as_slice() {
-            let head = arrow(*a, *b, 7.0);
+        let poly = |out: &mut String, a: Point, b: Point| {
+            let head = arrow(a, b, 7.0);
             let _ = writeln!(out, r#"<polygon points="{}" fill="{colour}"/>"#, head.iter().map(|p| format!("{:.1},{:.1}", p.x, p.y)).collect::<Vec<_>>().join(" "));
+        };
+        if let [.., a, b] = w.points.as_slice() {
+            match w.head {
+                Head::Circle => {
+                    let _ = writeln!(out, r#"<circle cx="{:.1}" cy="{:.1}" r="5" fill="white" stroke="{colour}" stroke-width="1.2"/>"#, b.x, b.y);
+                }
+                _ => poly(&mut out, *a, *b),
+            }
+        }
+        if let (Head::Both, [a, b, ..]) = (w.head, w.points.as_slice()) {
+            poly(&mut out, *b, *a);
         }
     }
     for k in f.blocks.iter().filter(|k| !k.role.under()) {
@@ -1305,15 +1383,18 @@ pub fn svg(f: &Figure) -> String {
         let y = legend_y + i as f32 * 16.0 + 8.0;
         let x = f.bounds.x;
         let _ = match swatch {
-            Swatch::Line | Swatch::Dashed | Swatch::AccentLine => {
+            Swatch::Line | Swatch::Dashed | Swatch::AccentLine | Swatch::CircleLine => {
                 let dash = if *swatch == Swatch::Dashed { r#" stroke-dasharray="4,3""# } else { "" };
                 let c = if *swatch == Swatch::AccentLine { "#c4502f" } else { "#333" };
-                writeln!(out, r#"<line x1="{x:.1}" y1="{y:.1}" x2="{:.1}" y2="{y:.1}" stroke="{c}" stroke-width="1.2"{dash}/>"#, x + 36.0)
+                let end = if *swatch == Swatch::CircleLine { format!(r#"<circle cx="{:.1}" cy="{y:.1}" r="4" fill="white" stroke="{c}"/>"#, x + 36.0) } else { String::new() };
+                writeln!(out, r#"<line x1="{x:.1}" y1="{y:.1}" x2="{:.1}" y2="{y:.1}" stroke="{c}" stroke-width="1.2"{dash}/>{end}"#, x + 36.0)
             }
             _ => {
                 let (fill, stroke, dash) = match swatch {
                     Swatch::AccentBox => ("#fbe9e3", "#c4502f", ""),
                     Swatch::DashedBox => ("none", "#777", r#" stroke-dasharray="4,3""#),
+                    Swatch::StrongBox => ("#dcdcdc", "#333", ""),
+                    Swatch::WeakBox => ("#f3f3f3", "#333", ""),
                     _ => ("white", "#333", ""),
                 };
                 writeln!(out, r#"<rect x="{:.1}" y="{:.1}" width="36" height="10" rx="2" fill="{fill}" stroke="{stroke}"{dash}/>"#, x, y - 5.0)
@@ -1562,14 +1643,14 @@ pub fn gallery() -> Vec<Figure> {
 }
 
 #[cfg(test)]
-mod tests {
+pub(crate) mod tests {
     use super::*;
 
-    fn meets(a: &Rect, b: &Rect) -> bool {
+    pub(crate) fn meets(a: &Rect, b: &Rect) -> bool {
         a.x < b.x + b.w - 0.01 && b.x < a.x + a.w - 0.01 && a.y < b.y + b.h - 0.01 && b.y < a.y + a.h - 0.01
     }
 
-    fn inside(a: &Rect, b: &Rect) -> bool {
+    pub(crate) fn inside(a: &Rect, b: &Rect) -> bool {
         a.x >= b.x - 0.01 && a.y >= b.y - 0.01 && a.x + a.w <= b.x + b.w + 0.01 && a.y + a.h <= b.y + b.h + 0.01
     }
 
@@ -1626,7 +1707,7 @@ mod tests {
         assert_clean(&figure(Notation::Architecture, &h.landscape).unwrap());
     }
 
-    fn assert_clean(f: &Figure) {
+    pub(crate) fn assert_clean(f: &Figure) {
         {
             let what = f.notation.word();
             let solid: Vec<&Block> = f.blocks.iter().filter(|b| matches!(b.role, Role::Node | Role::Band | Role::Ledger)).collect();

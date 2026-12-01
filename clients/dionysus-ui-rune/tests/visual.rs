@@ -58,11 +58,19 @@ fn set() -> Vec<(String, Vec<&'static str>)> {
 const CLIENT: &str = env!("CARGO_BIN_EXE_dionysus-ui-rune");
 
 /// Reusable widgets shown in their own gallery binaries: (file name, binary, scene).
-const GALLERIES: [(&str, &str, &str); 3] = [
+const GALLERIES: [(&str, &str, &str); 10] = [
     // DigitalRust #62: ImpactView, a path picked inbound; cycles both ways; baseline against proposed.
     ("impact-db-inbound", env!("CARGO_BIN_EXE_dionysus-impact-gallery"), "db-inbound"),
     ("impact-api-both", env!("CARGO_BIN_EXE_dionysus-impact-gallery"), "api-both"),
     ("impact-compare", env!("CARGO_BIN_EXE_dionysus-impact-gallery"), "compare"),
+    // DigitalRust #97, #99–#104: models and dependencies, one reference each.
+    ("class-er", env!("CARGO_BIN_EXE_dionysus-class-gallery"), "er"),
+    ("models-schema", env!("CARGO_BIN_EXE_dionysus-architecture-gallery"), "schema"),
+    ("models-dependency", env!("CARGO_BIN_EXE_dionysus-architecture-gallery"), "dependency"),
+    ("models-trace", env!("CARGO_BIN_EXE_dionysus-architecture-gallery"), "trace"),
+    ("models-matrix-light", env!("CARGO_BIN_EXE_dionysus-architecture-gallery"), "matrix-light"),
+    ("models-integration", env!("CARGO_BIN_EXE_dionysus-architecture-gallery"), "integration"),
+    ("models-sbgn", env!("CARGO_BIN_EXE_dionysus-architecture-gallery"), "sbgn"),
 ];
 
 fn capture(exe: &str, args: &[&str], out: &Path) {
