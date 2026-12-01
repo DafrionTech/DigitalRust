@@ -13,7 +13,7 @@ use digitalrust_core::concept::{Fields, Value};
 use digitalrust_core::entity::Restriction;
 use digitalrust_core::id::Id;
 use digitalrust_core::operation::{FieldType, Operation};
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use digitalrust_runtime::events::Event;
 use std::ops::Deref;
 use std::sync::{Arc, mpsc};
@@ -81,18 +81,28 @@ pub enum Pick {
     Field(String),
 }
 
-/// One input of a form.
+/// One input of a form. A form has editable values only: read-only values and value references
+/// are shown on the Object Page, never in a form, and never sent.
 #[derive(Clone, Debug)]
 pub struct FormField {
     pub name: String,
     pub ty: FieldType,
-    pub editable: bool,
     /// What the widget says about the value: its kind and declared restrictions.
     pub about: String,
     /// For an identifier: the type it picks.
     pub far: Option<&'static Kind>,
     /// The description's presentation hint for it, if any.
     pub hint: Option<&'static Hint>,
+}
+
+/// A rule an input of the form on screen breaks, by the client's check (Dionysus 2.4).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Problem {
+    pub field: String,
+    /// The check's name, as the server names its own: `wrong_type`, `restriction`, `format`,
+    /// `choice` or `pattern`.
+    pub check: &'static str,
+    pub message: String,
 }
 
 /// The server this process started, in process or behind `--http`; none with `--server`.
@@ -136,6 +146,11 @@ pub struct State {
     events: Option<mpsc::Receiver<Event>>,
     /// Over HTTP: when the view is read again next (see [`POLL`]).
     pub next_poll: f64,
+    /// The form the person is filling: its inputs edited so far, and whether Save was tried.
+    /// A field shows its problem only once edited, or after a Save attempt.
+    pub checks: Option<(Location, BTreeSet<String>, bool)>,
+    /// The description's patterns, compiled once, by their regex.
+    patterns: BTreeMap<&'static str, regex::Regex>,
 }
 
 impl State {
@@ -193,6 +208,8 @@ impl State {
             controllers.push(EntityController { name: k.client, entity_type: k.ty, model: desc.model });
         }
         let operations = desc.operations.clone();
+        // An invalid pattern checks nothing here: `run` refuses the description before this.
+        let patterns = desc.hints.iter().filter_map(|(_, _, h)| h.pattern).filter_map(|p| Some((p.regex, crate::validation::compile(&p).ok()?))).collect();
         let mut s = State {
             desc,
             client,
@@ -211,6 +228,8 @@ impl State {
             confirm: None,
             events: None,
             next_poll: POLL,
+            checks: None,
+            patterns,
         };
         s.refresh();
         s
@@ -417,15 +436,14 @@ impl State {
                 .view()
                 .widgets
                 .iter()
-                .filter(|w| !matches!(w.source, Source::Role(_)) || self.aggregation_input(w, &update.input))
+                .filter(|w| if matches!(w.source, Source::Role(_)) { self.aggregation_input(w, &update.input) } else { w.editable })
                 .filter(|w| !desc.hidden(k.ty, w.name))
                 .map(|w| {
                     if let Source::Role(side) = w.source {
-                        return FormField { name: w.name.to_owned(), ty: FieldType::Id, editable: true, about: about(w.name, FieldType::Id), far: desc.kind_of_type(side.far.entity_type), hint: hint(w.name) };
+                        return FormField { name: w.name.to_owned(), ty: FieldType::Id, about: about(w.name, FieldType::Id), far: desc.kind_of_type(side.far.entity_type), hint: hint(w.name) };
                     }
                     let ty = if w.component == Component::IntegerField { FieldType::Integer } else { FieldType::Text };
-                    let about = if w.editable { about(w.name, ty) } else if w.component == Component::ValueReference { "value reference, read-only".into() } else { "read-only".into() };
-                    FormField { name: w.name.to_owned(), ty, editable: w.editable, about, far: None, hint: hint(w.name) }
+                    FormField { name: w.name.to_owned(), ty, about: about(w.name, ty), far: None, hint: hint(w.name) }
                 })
                 // The owned child's values the update takes (`primaryPoster.fileName`): scenario step 5.
                 // shortcut: the answer carries no child values, so these start empty, name the child's
@@ -437,7 +455,7 @@ impl State {
                         Some(l) => format!("{}; its {role} now: {l}", about(&f.name, f.ty)),
                         None => about(&f.name, f.ty),
                     };
-                    FormField { name: f.name.clone(), ty: f.ty, editable: true, about, far: None, hint: None }
+                    FormField { name: f.name.clone(), ty: f.ty, about, far: None, hint: None }
                 }))
                 .collect();
         }
@@ -449,7 +467,6 @@ impl State {
             .map(|f| FormField {
                 name: f.name.clone(),
                 ty: f.ty,
-                editable: true,
                 about: about(&f.name, f.ty),
                 far: (f.ty == FieldType::Id).then(|| desc.model.side(k.ty, &f.name).ok().and_then(|s| desc.kind_of_type(s.far.entity_type))).flatten(),
                 hint: hint(&f.name),
@@ -509,6 +526,48 @@ impl State {
         };
         let at = self.location().clone();
         self.client.draft_mut(&at).insert(name.to_owned(), value);
+        match &mut self.checks {
+            Some((form, edited, _)) if *form == at => {
+                edited.insert(name.to_owned());
+            }
+            _ => self.checks = Some((at, BTreeSet::from([name.to_owned()]), false)),
+        }
+    }
+
+    /// Every rule an editable value of the form on screen breaks, in the form's order: the
+    /// model's type and restrictions, a date hint's calendar date, a choice's values and a
+    /// hint's pattern (one pure function each, in [`crate::validation`]).
+    pub fn problems(&self) -> Vec<Problem> {
+        if self.location().view != ViewKind::Edit {
+            return Vec::new();
+        }
+        let ty = self.kind().ty;
+        let shown = self.shown_values();
+        self.form_fields()
+            .into_iter()
+            .filter(|f| f.ty != FieldType::Id)
+            .filter_map(|f| {
+                let restrictions = self.desc.model.values(ty).find(|d| d.name == f.name).map_or(&[][..], |d| d.restrictions);
+                let pattern = f.hint.and_then(|h| h.pattern).and_then(|p| Some((self.patterns.get(p.regex)?, p.message)));
+                let rules = crate::validation::Rules { integer: f.ty == FieldType::Integer, restrictions, editor: f.hint.and_then(|h| h.editor.as_ref()), pattern };
+                let (check, message) = crate::validation::check(&rules, shown.get(&f.name).map_or("", String::as_str))?;
+                Some(Problem { field: f.name, check, message })
+            })
+            .collect()
+    }
+
+    /// Whether Save was tried on the form on screen since it was opened or last sent.
+    pub fn attempted(&self) -> bool {
+        matches!(&self.checks, Some((form, _, true)) if form == self.location())
+    }
+
+    /// The problems the form shows: of the inputs edited, or all of them after a Save attempt.
+    pub fn shown_problems(&self) -> Vec<Problem> {
+        let Some((form, edited, attempted)) = &self.checks else { return Vec::new() };
+        if form != self.location() {
+            return Vec::new();
+        }
+        self.problems().into_iter().filter(|p| *attempted || edited.contains(&p.field)).collect()
     }
 
     /// Sends the form: one request to one public operation (Dionysus 2.3).
@@ -518,11 +577,15 @@ impl State {
         let mut draft: Fields = self.client.draft(&at).cloned().unwrap_or_default();
         // An emptied whole number is left out, not sent as text.
         draft.retain(|name, v| !(*v == Value::text("") && fields.iter().any(|f| &f.name == name && f.ty == FieldType::Integer)));
-        // A date hint's format is checked here, like the controller's checks: nothing is sent.
-        let mut dates = fields.iter().filter(|f| f.hint.is_some_and(|h| h.editor == Some(Editor::Date)));
-        if let Some(f) = dates.find(|f| matches!(draft.get(&f.name), Some(Value::Text(t)) if !t.is_empty() && !crate::description::iso_date(t))) {
-            let message = format!("{} is not a date: write it as YYYY-MM-DD", f.name);
-            self.early = Some((at, Invalid { check: "format".into(), field: Some(f.name.clone()), message }));
+        // The client's checks first: with a problem nothing is sent, and every field shows its own.
+        // Off only for reviewer check 4, with the controller's, so the server's check answers.
+        let problems = self.early_checks && !self.problems().is_empty();
+        match &mut self.checks {
+            Some((form, _, attempted)) if *form == at => *attempted = problems,
+            _ => self.checks = Some((at.clone(), BTreeSet::new(), problems)),
+        }
+        if problems {
+            self.early = None;
             return;
         }
         let action = if at.entity.is_some() { "save" } else { "create" };
@@ -583,16 +646,22 @@ impl State {
         }
     }
 
-    /// The refusal the form on screen shows: the controller's, else the server's; true when early.
-    pub fn refusal(&self) -> Option<(&Invalid, bool)> {
+    /// The refusal the form on screen shows: the client's first problem after a Save attempt,
+    /// else the controller's, else the server's; true when early (nothing was sent).
+    pub fn refusal(&self) -> Option<(Invalid, bool)> {
         let at = self.location();
+        if self.attempted()
+            && let Some(p) = self.problems().into_iter().next()
+        {
+            return Some((Invalid { check: p.check.into(), field: Some(p.field), message: p.message }, true));
+        }
         if let Some((loc, invalid)) = &self.early
             && loc == at
         {
-            return Some((invalid, true));
+            return Some((invalid.clone(), true));
         }
         match self.client.status(at) {
-            digitalrust_client_runtime::Status::Ended(digitalrust_client_runtime::Ending::Refused(Refused::InvalidInput(invalid))) => Some((invalid, false)),
+            digitalrust_client_runtime::Status::Ended(digitalrust_client_runtime::Ending::Refused(Refused::InvalidInput(invalid))) => Some((invalid.clone(), false)),
             _ => None,
         }
     }

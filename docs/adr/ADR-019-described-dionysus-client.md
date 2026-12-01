@@ -37,17 +37,21 @@ A presentation hint per attribute or role is client-side data:
 - the editor kind: text, multiline, rich_text, date, file, link, secret, choice with its fixed values, or reference;
 - an optional picker (lazy or eager);
 - the display (text or link);
-- whether it is hidden.
+- whether it is hidden;
+- an optional pattern: a regular expression the whole value must match and the message shown when it does not (`Hint::matching(regex, message)`, `Pattern { regex, message }`). An empty value is not checked against it. An invalid regular expression is a description error: `AppDescription::check` reports it and `run` returns `RunError::Description` before a window opens.
 
 The Rune renderer draws:
 
 - `multiline` as a text area. `rich_text` is edited and shown as plain multi-line text for now.
-- `date` as a text field checked as `YYYY-MM-DD` before sending, with the kit's inline error and validation summary. There is no calendar popover.
+- `date` as a DatePicker: a `YYYY-MM-DD` text field with a calendar popover (month grid, Monday first, previous/next month, today and the chosen day marked; arrows by day and week, Page Up/Down by month, Return chooses, Escape closes and focus returns to the field). The popover is in the window's top layer, so neighbouring fields do not move. Civil-date arithmetic is the client's own (`src/civil.rs`), no date library.
 - `choice` as a rune-kit `Select`.
 - a `link` display as a link the system browser opens.
 - `file` as a text field holding the file name (`shortcut:`).
 - `secret` as a masked text field.
 - hidden values: not shown, edited or sent.
+- read-only values (the model's `read_only` flag, whatever their hint) and value references: shown on the Object Page only; never a field of an Edit Form or a create form, never sent.
+
+Client-side validation (Dionysus 2.4): before sending, every editable value of a form is checked by one pure function per rule (`src/validation.rs`): whole number, `MaxChars`, `Digits`, a real ISO date, one of a choice's values, and the hint's pattern. A field shows its problem (red edge and message) once edited or after a Save attempt; the validation summary then lists the problems, each entry moving focus to its field; Save is disabled while a problem shows, the reason in its description and beside it. Server refusals are shown as before.
 
 Without a hint, the widget follows the model type as before.
 
@@ -67,14 +71,16 @@ The Dionysus themes gain Yara (DUK §5), mapped from REM's Night ops tokens.
 
 `clients/dionysus-ui-rune`:
 
-- `src/description.rs`: the type, the convention and the date check.
+- `src/description.rs`: the type, the convention, `Hint::matching` and `AppDescription::check`.
+- `src/validation.rs`: the client's checks, one pure function per rule.
+- `src/civil.rs`: civil dates for the date check and the calendar.
 - `src/filmology.rs`: the Filmology description.
 - `src/lib.rs`: `run`, `Options`, `RunError` and `authority`.
 - `src/app.rs`, `src/render.rs`, `src/http.rs` and `src/diagram.rs`: read the description.
 - `examples/crud_client.rs`: the generator template.
 - `crates/dionysus-theme`: Yara.
 
-There is no new crate and no new dependency.
+There is no new crate. One new dependency, approved by the owner on 2026-12-01: `regex` 1.x (`default-features = false`, `std` and `unicode`), for `Hint::pattern`. Alternatives considered: a hand-written matcher for a subset of regular-expression syntax (rejected: a second, partial regex dialect that generated patterns could silently exceed); no pattern support (rejected: the owner asked for it). The client workspace had no regular-expression crate before.
 
 ## Acceptance and evidence
 
@@ -84,7 +90,8 @@ Local `cargo test` in `clients/dionysus-ui-rune`, `src/described_tests.rs`:
 - a synthetic two-type description with every hint does list, create, read, update and delete through `--server` against a server on an ephemeral port, and shows each new widget with its error and disabled states;
 - a refused connection shows out of reach;
 - Yara is selectable and painted from its tokens;
-- the template compiles and describes its types.
+- the template compiles and describes its types;
+- `forms_are_checked_before_sending`, `an_invalid_pattern_is_a_description_error`, `the_date_field_has_a_calendar`, and the unit tests in `validation.rs` and `civil.rs`; read-only values are absent from forms (`a_described_client_does_crud_on_an_external_server`, `work_scenario_as_editor` steps 15–16).
 
 Not verified:
 
@@ -96,3 +103,4 @@ Not verified:
 ## Change history
 
 - 2026-12-01: Proposed with its first implementation.
+- 2026-12-01: Read-only values and value references leave the forms; DatePicker with a calendar popover; client-side validation with `Hint::pattern`; `regex` added as a dependency (owner approval 2026-12-01).

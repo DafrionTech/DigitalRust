@@ -17,6 +17,7 @@ pub mod app;
 pub mod architecture_view;
 pub mod class_editor;
 pub mod bench;
+pub mod civil;
 pub mod description;
 pub mod diagram;
 pub mod filmology;
@@ -25,12 +26,13 @@ pub mod graph_view;
 mod http;
 pub mod render;
 pub mod transport;
+pub mod validation;
 #[cfg(test)]
 mod tests;
 #[cfg(test)]
 mod described_tests;
 
-pub use description::{AppDescription, Display, Editor, Hint, Kind, Picker};
+pub use description::{AppDescription, Display, Editor, Hint, Kind, Pattern, Picker};
 
 use app::{KINDS, State};
 use digitalrust_client_core::controller::Gesture;
@@ -327,6 +329,8 @@ pub enum RunError {
     BadServer(String),
     /// One process runs one client: `run` was already called.
     AlreadyRunning,
+    /// The description is wrong (an invalid pattern, say): what [`AppDescription::check`] says.
+    Description(String),
 }
 
 impl std::fmt::Display for RunError {
@@ -335,6 +339,7 @@ impl std::fmt::Display for RunError {
             RunError::NoServer => write!(f, "no server: pass --server http://host:port"),
             RunError::BadServer(url) => write!(f, "--server {url}: expected http://host:port"),
             RunError::AlreadyRunning => write!(f, "the client is already running in this process"),
+            RunError::Description(e) => write!(f, "the application description is wrong:\n{e}"),
         }
     }
 }
@@ -358,6 +363,7 @@ static RUN: std::sync::OnceLock<(&'static AppDescription, String)> = std::sync::
 /// Runs the client of `description` against the server in `options` until its window closes.
 pub fn run(description: AppDescription, options: Options) -> Result<(), RunError> {
     let authority = authority(&options.server.ok_or(RunError::NoServer)?)?;
+    description.check().map_err(RunError::Description)?;
     let title = description.title;
     // The client's names are `&'static str` throughout; the description lives as long as the process.
     let desc: &'static AppDescription = Box::leak(Box::new(description));

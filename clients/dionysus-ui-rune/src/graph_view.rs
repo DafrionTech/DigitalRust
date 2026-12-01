@@ -213,7 +213,7 @@ pub fn drawing<S: 'static>(gv: &GraphView, k: &Skin, label: String, hooks: Hooks
             .size(r.w, r.h)
             .center()
             .radius(r.h / 2.0)
-            .fill(k.c.bg_base)
+            .fill(k.c.page)
             .border(if on { 2.5 } else { 1.0 }, if on { k.c.bg_accent } else { k.c.border_base })
             .child(text(l.text.clone()).font(TextStyle::new(10.0 * z, weight)).color(k.c.text_strong))
             .role("button")

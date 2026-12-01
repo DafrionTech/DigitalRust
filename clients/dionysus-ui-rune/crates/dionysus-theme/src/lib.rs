@@ -44,13 +44,31 @@ pub struct Palette {
     pub failure: &'static str,
     pub pending: &'static str,
     pub stale: &'static str,
+    /// The window behind every panel. `surface` is the panels' (cards') fill on it.
+    pub ground: &'static str,
+    /// The shell's bars: header, sidebar and status bar.
+    pub chrome: &'static str,
+    /// One level above `surface`: fields, secondary buttons, panel headers.
+    pub raised: &'static str,
+    /// Edges that separate and do not identify a control (cards, panels, rules). Decorative, so
+    /// held to no contrast floor; a control's edge is `border`.
+    pub divider: &'static str,
+    /// Links and ghost actions.
+    pub link: &'static str,
 }
 
-/// Radius and line widths, in points. The focus indicator is a ring of `focus_width` drawn
+/// Radii and line widths, in points. The focus indicator is a ring of `focus_width` drawn
 /// `focus_offset` outside the control: a change of shape, not only of colour.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Geometry {
+    /// Buttons and other controls.
     pub radius: f32,
+    /// Text fields, selects and read-only value boxes.
+    pub field_radius: f32,
+    /// Cards and panels.
+    pub card_radius: f32,
+    /// Dialogs and popovers.
+    pub dialog_radius: f32,
     pub border_width: f32,
     pub focus_width: f32,
     pub focus_offset: f32,
@@ -103,21 +121,29 @@ impl ThemeId {
     pub fn palette(self, a: Appearance) -> Option<Palette> {
         use Appearance::*;
         Some(match (self, a) {
-            // §5: #111827 / #A78BFA.
+            // §5: #111827 / #A78BFA, the design's Dafrion tokens (Main, floorplans). Two deviate:
+            // the field border #4B5563 is 1.9:1 on a field and 2.3:1 on a card, under the 3:1
+            // floor for a control's edge, so `border` is the nearest grey that meets it on both;
+            // the selection rgba(167,139,250,.16) is given solid, as painted over `surface`.
             (ThemeId::Dafrion, Dark) => Palette {
                 surface: "#111827",
                 foreground: "#F3F4F6",
                 muted: "#9CA3AF",
                 accent: "#A78BFA",
                 on_accent: "#111827",
-                border: "#7C8494",
-                focus: "#93C5FD",
-                selection: "#312E81",
+                border: "#6B7280",
+                focus: "#A78BFA",
+                selection: "#2A2A49",
                 success: "#34D399",
                 warning: "#FBBF24",
                 failure: "#F87171",
                 pending: "#60A5FA",
-                stale: "#FCD34D",
+                stale: "#FDBA74",
+                ground: "#0B1120",
+                chrome: "#0D1424",
+                raised: "#1F2937",
+                divider: "#374151",
+                link: "#C4B5FD",
             },
             // The same violet, darkened until white text on it passes.
             (ThemeId::Dafrion, Light) => Palette {
@@ -134,6 +160,12 @@ impl ThemeId {
                 failure: "#B91C1C",
                 pending: "#1D4ED8",
                 stale: "#78350F",
+                // Not drawn: Dark's levels, light.
+                ground: "#F3F4F6",
+                chrome: "#FFFFFF",
+                raised: "#FFFFFF",
+                divider: "#E5E7EB",
+                link: "#6D28D9",
             },
             // §5: #F5F7F2 / #24591A; brand green #92CB79 only as a tint behind dark text.
             (ThemeId::R3akt, Light) => Palette {
@@ -150,6 +182,12 @@ impl ThemeId {
                 failure: "#8B1111",
                 pending: "#123C8C",
                 stale: "#6B3A00",
+                // ThemeSwitch: white bars and fields, #75867C rules.
+                ground: "#F5F7F2",
+                chrome: "#FFFFFF",
+                raised: "#FFFFFF",
+                divider: "#75867C",
+                link: "#1F5C14",
             },
             // §5: #F0F3F8 / #355CC9.
             (ThemeId::EnterpriseLight, Light) => Palette {
@@ -166,6 +204,12 @@ impl ThemeId {
                 failure: "#B91C1C",
                 pending: "#1E40AF",
                 stale: "#854D0E",
+                // ThemeSwitch: white bars and fields, #D5DBE5 rules.
+                ground: "#F0F3F8",
+                chrome: "#FFFFFF",
+                raised: "#FFFFFF",
+                divider: "#D5DBE5",
+                link: "#2B4FB0",
             },
             // §5: #0A1523 / #4ED9E3.
             (ThemeId::Aurora, Dark) => Palette {
@@ -182,6 +226,12 @@ impl ThemeId {
                 failure: "#FB7185",
                 pending: "#7DD3FC",
                 stale: "#FDE68A",
+                // ThemeSwitch: bar #081120, fields #0F1E31, rules #1D3550.
+                ground: "#0A1523",
+                chrome: "#081120",
+                raised: "#0F1E31",
+                divider: "#1D3550",
+                link: "#7FE7EE",
             },
             // §5: #06142F / #64BEFF, REM's Night ops tokens (yara.css). Solid where REM is
             // translucent: the field border #4F78B5, the focus ring rgb(116 218 255), and the
@@ -201,20 +251,33 @@ impl ThemeId {
                 failure: "#FF6475",
                 pending: "#6AC1FF",
                 stale: "#FFCF7B",
+                // yara.css, solid: .shell-top rgb(5 21 43), .panel's edge rgb(74 120 193 / 33%)
+                // over the ground, the buttons' ink #8FDBFF. Its fields, rgb(8 22 50 / 82%), are
+                // the ground itself once painted over it.
+                ground: "#06142F",
+                chrome: "#05152B",
+                raised: "#06142F",
+                divider: "#1E3560",
+                link: "#8FDBFF",
             },
             _ => return None,
         })
     }
 
+    /// The boards' radii (Main and ThemeSwitch: Dafrion r6 field, r10 card, r14 dialog; the other
+    /// themes' field `r` and frame), and border widths.
     pub fn geometry(self) -> Geometry {
-        let (radius, border_width) = match self {
-            ThemeId::R3akt => (4.0, 2.0),
-            ThemeId::EnterpriseLight => (6.0, 1.0),
-            // REM's fields: 10 pt corners, 1 pt border (its panels' 16 and buttons' 12 have no token).
-            ThemeId::Yara => (10.0, 1.0),
-            ThemeId::Dafrion | ThemeId::Aurora => (8.0, 1.0),
+        let (radius, field_radius, card_radius, dialog_radius, border_width) = match self {
+            ThemeId::R3akt => (4.0, 4.0, 6.0, 6.0, 2.0),
+            ThemeId::EnterpriseLight => (6.0, 6.0, 10.0, 10.0, 1.0),
+            // REM: fields 10, cards and menus 14 (its panels' 16 and buttons' 12 are not drawn here).
+            ThemeId::Yara => (10.0, 10.0, 14.0, 14.0, 1.0),
+            // Aurora's capsule buttons (btnR 999 on ThemeSwitch) are not drawn: rune-kit's selects
+            // and menus share the control radius.
+            ThemeId::Aurora => (8.0, 10.0, 16.0, 16.0, 1.0),
+            ThemeId::Dafrion => (8.0, 6.0, 10.0, 14.0, 1.0),
         };
-        Geometry { radius, border_width, focus_width: 2.0, focus_offset: 2.0 }
+        Geometry { radius, field_radius, card_radius, dialog_radius, border_width, focus_width: 2.0, focus_offset: 2.0 }
     }
 
     pub fn floors(self) -> Floors {
@@ -241,6 +304,71 @@ impl Density {
         }
     }
 }
+
+impl Density {
+    /// A table or list row's height: 40 points, 32 dense. Touch targets stay [`TOUCH_TARGET`].
+    pub fn row_height(self) -> f32 {
+        match self {
+            Density::Regular => 40.0,
+            Density::Dense => 32.0,
+        }
+    }
+}
+
+/// The smallest hit area on a touch screen, whatever the density.
+pub const TOUCH_TARGET: f32 = 44.0;
+
+/// The spacing scale, in points: every gap and padding is one of these (before density).
+pub const SPACING: [f32; 7] = [4.0, 8.0, 12.0, 16.0, 24.0, 32.0, 48.0];
+
+/// One step of the type scale: size and weight in points, letter spacing in em, and whether the
+/// text is set in capitals (labels).
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct TypeStep {
+    pub size: f32,
+    pub weight: f32,
+    pub tracking_em: f32,
+    pub uppercase: bool,
+}
+
+impl TypeStep {
+    const fn new(size: f32, weight: f32) -> TypeStep {
+        TypeStep { size, weight, tracking_em: 0.0, uppercase: false }
+    }
+
+    /// Letter spacing in points at this size.
+    pub fn tracking(self) -> f32 {
+        self.size * self.tracking_em
+    }
+}
+
+/// The type scale every theme shares (Main board): Inter for the interface, JetBrains Mono for
+/// code and identifiers. A theme changes colours and shapes, never the type.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct TypeScale {
+    pub display: TypeStep,
+    pub h1: TypeStep,
+    pub h2: TypeStep,
+    pub body: TypeStep,
+    /// Captions and helper text under a control.
+    pub caption: TypeStep,
+    /// A field's or property's name above its value.
+    pub label: TypeStep,
+    /// Section and property labels: small capitals with open spacing.
+    pub overline: TypeStep,
+    pub code: TypeStep,
+}
+
+pub const TYPE: TypeScale = TypeScale {
+    display: TypeStep { tracking_em: -0.02, ..TypeStep::new(32.0, 700.0) },
+    h1: TypeStep::new(24.0, 600.0),
+    h2: TypeStep::new(18.0, 600.0),
+    body: TypeStep::new(14.0, 400.0),
+    caption: TypeStep::new(12.0, 400.0),
+    label: TypeStep::new(13.0, 500.0),
+    overline: TypeStep { tracking_em: 0.08, uppercase: true, ..TypeStep::new(11.0, 600.0) },
+    code: TypeStep::new(13.0, 400.0),
+};
 
 /// The person's motion preferences. Both are mandatory for visual certification (§5).
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Default)]
@@ -381,6 +509,63 @@ mod tests {
             ];
             println!("| {} | {} |", look.name(), checks.iter().map(|(_, r, min)| format!("{r:.1} (≥{min})")).collect::<Vec<_>>().join(" | "));
             failed.extend(checks.iter().filter(|(_, r, min)| r < min).map(|(n, r, min)| format!("{}: {n} {r:.2} < {min}", look.name())));
+        }
+        assert!(failed.is_empty(), "{failed:#?}");
+    }
+
+    /// The Dafrion theme is the design's Dafrion (Main and the floorplans), but for the field
+    /// border and the selection, which the palette's comment explains.
+    #[test]
+    fn dafrion_is_the_designs_tokens() {
+        let p = ThemeId::Dafrion.palette(Appearance::Dark).unwrap();
+        let tokens = [
+            (p.ground, "#0B1120"),
+            (p.chrome, "#0D1424"),
+            (p.surface, "#111827"),
+            (p.raised, "#1F2937"),
+            (p.foreground, "#F3F4F6"),
+            (p.accent, "#A78BFA"),
+            (p.divider, "#374151"),
+            (p.success, "#34D399"),
+            (p.warning, "#FBBF24"),
+            (p.failure, "#F87171"),
+            (p.pending, "#60A5FA"),
+            (p.stale, "#FDBA74"),
+            (p.focus, p.accent),
+        ];
+        for (ours, design) in tokens {
+            assert_eq!(ours, design);
+        }
+        assert!(contrast("#4B5563", p.raised) < 3.0 && contrast(p.border, p.raised) >= 3.0, "the design's field border is below the floor; ours is not");
+        let g = ThemeId::Dafrion.geometry();
+        assert_eq!((g.field_radius, g.card_radius, g.dialog_radius, g.focus_width, g.focus_offset), (6.0, 10.0, 14.0, 2.0, 2.0));
+        assert_eq!((TYPE.display.size, TYPE.display.weight, TYPE.h1.size, TYPE.h2.size, TYPE.body.size), (32.0, 700.0, 24.0, 18.0, 14.0));
+        assert!(TYPE.overline.uppercase && TYPE.overline.size == 11.0 && (TYPE.overline.tracking() - 0.88).abs() < 1e-6);
+        assert_eq!(SPACING, [4.0, 8.0, 12.0, 16.0, 24.0, 32.0, 48.0]);
+        assert_eq!((Density::Regular.row_height(), Density::Dense.row_height(), TOUCH_TARGET), (40.0, 32.0, 44.0));
+    }
+
+    /// A panel sits on the ground and a field on a panel: each level stays apart from the one
+    /// under it, and text and control edges keep their floors on a raised field too.
+    #[test]
+    fn surface_levels_keep_text_and_edges_readable() {
+        let mut failed = Vec::new();
+        for look in Look::all() {
+            let (p, f) = (look.palette(), look.theme.floors());
+            for (what, fg, bg, min) in [
+                ("text on raised", p.foreground, p.raised, f.text),
+                ("muted on raised", p.muted, p.raised, f.text),
+                ("text on chrome", p.foreground, p.chrome, f.text),
+                ("muted on chrome", p.muted, p.chrome, f.text),
+                ("text on ground", p.foreground, p.ground, f.text),
+                ("link on surface", p.link, p.surface, f.text),
+                ("border on raised", p.border, p.raised, f.border),
+            ] {
+                let r = contrast(fg, bg);
+                if r < min {
+                    failed.push(format!("{}: {what} {r:.2} < {min}", look.name()));
+                }
+            }
         }
         assert!(failed.is_empty(), "{failed:#?}");
     }

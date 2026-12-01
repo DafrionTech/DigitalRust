@@ -42,6 +42,7 @@ static FILMOLOGY: LazyLock<AppDescription> = LazyLock::new(|| AppDescription {
     // Filmology declares no label; name, year or file name stand in, one per type that has it.
     labels: vec![("Movie", "name"), ("Date", "year"), ("Director", "name"), ("Actor", "name"), ("Poster", "fileName")],
     hints: Vec::new(),
+    columns: Vec::new(),
 });
 
 const fn movie_op(method: &'static str) -> OperationRef {

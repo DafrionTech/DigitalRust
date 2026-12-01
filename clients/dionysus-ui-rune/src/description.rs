@@ -155,6 +155,20 @@ pub struct Hint {
     pub picker: Option<Picker>,
     pub display: Display,
     pub hidden: bool,
+    /// The name people read for it: captions, column headings, panel titles. Without one, the
+    /// attribute's or role's own name in words (`directorName` → "Director name"). Assistive
+    /// technology is given the attribute's own name either way.
+    pub label: Option<&'static str>,
+    /// A rule the whole value has to match, checked by the client before sending.
+    pub pattern: Option<Pattern>,
+}
+
+/// A regular expression the whole value has to match (it is anchored at both ends), and the
+/// message the field shows when it does not. An empty value is not checked against it.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Pattern {
+    pub regex: &'static str,
+    pub message: &'static str,
 }
 
 impl Hint {
@@ -168,6 +182,16 @@ impl Hint {
 
     pub fn display(self, display: Display) -> Hint {
         Hint { display, ..self }
+    }
+
+    pub fn labelled(self, label: &'static str) -> Hint {
+        Hint { label: Some(label), ..self }
+    }
+
+    /// This hint with the rule that the whole value matches `regex`, else the field shows
+    /// `message`. An invalid `regex` is a description error at start-up ([`AppDescription::check`]).
+    pub fn matching(self, regex: &'static str, message: &'static str) -> Hint {
+        Hint { pattern: Some(Pattern { regex, message }), ..self }
     }
 }
 
@@ -189,6 +213,9 @@ pub struct AppDescription {
     pub labels: Vec<(&'static str, &'static str)>,
     /// Presentation hints: (type, attribute or role, hint).
     pub hints: Vec<(&'static str, &'static str, Hint)>,
+    /// The List Report's columns of a type, in order: (type, attributes or to-one roles). A type
+    /// without an entry shows its label, its value references and its to-one aggregations.
+    pub columns: Vec<(&'static str, Vec<&'static str>)>,
 }
 
 impl AppDescription {
@@ -220,7 +247,7 @@ impl AppDescription {
                 Some((ty, if named { "name" } else { model.values(ty).next()?.name }))
             })
             .collect();
-        AppDescription { title, component, model, operations, kinds, page_actions: Vec::new(), role_actions, labels, hints: Vec::new() }
+        AppDescription { title, component, model, operations, kinds, page_actions: Vec::new(), role_actions, labels, hints: Vec::new(), columns: Vec::new() }
     }
 
     /// This description with `hint` on `ty`'s attribute or role `name`.
@@ -247,6 +274,23 @@ impl AppDescription {
 
     pub fn hidden(&self, ty: &str, name: &str) -> bool {
         self.hint_of(ty, name).is_some_and(|h| h.hidden)
+    }
+
+    /// The name people read for `ty`'s attribute or role `name` (see [`Hint::label`]).
+    pub fn caption(&self, ty: &str, name: &str) -> String {
+        self.hint_of(ty, name).and_then(|h| h.label).map_or_else(|| words(name), str::to_owned)
+    }
+
+    /// What would make the client misbehave rather than refuse to start: today an invalid pattern.
+    /// Each error names the type, the attribute and the regex.
+    pub fn check(&self) -> Result<(), String> {
+        let errors: Vec<String> = self
+            .hints
+            .iter()
+            .filter_map(|(ty, name, h)| Some((ty, name, h.pattern?)))
+            .filter_map(|(ty, name, p)| crate::validation::compile(&p).err().map(|e| format!("{ty}.{name}: pattern {:?} is not a regular expression: {e}", p.regex)))
+            .collect();
+        if errors.is_empty() { Ok(()) } else { Err(errors.join("\n")) }
     }
 
     /// The attribute `ty`'s entities are known by.
@@ -303,21 +347,37 @@ impl AppDescription {
     }
 }
 
-/// Whether `text` is an ISO calendar date, `YYYY-MM-DD`.
-pub fn iso_date(text: &str) -> bool {
-    let b = text.as_bytes();
-    let digits = |r: std::ops::Range<usize>| b[r.clone()].iter().all(u8::is_ascii_digit).then(|| text[r].parse::<u32>().ok()).flatten();
-    if b.len() != 10 || b[4] != b'-' || b[7] != b'-' {
-        return false;
+/// An identifier in words, first letter capital: `directorName` → "Director name",
+/// `last_editor` → "Last editor", `URL` → "URL".
+pub fn words(name: &str) -> String {
+    let mut out = String::new();
+    let chars: Vec<char> = name.chars().collect();
+    for (i, &c) in chars.iter().enumerate() {
+        // A capital starts a word unless it continues an acronym (`URL`, `NMActor` → "NM actor").
+        let next_lower = chars.get(i + 1).is_some_and(|n| n.is_lowercase());
+        let prev_lower = i > 0 && chars[i - 1].is_lowercase();
+        if c == '_' || c == '-' {
+            out.push(' ');
+        } else if c.is_uppercase() && i > 0 && (prev_lower || next_lower) {
+            out.push(' ');
+            out.extend(if next_lower { c.to_lowercase().collect::<Vec<_>>() } else { vec![c] });
+        } else if i == 0 {
+            out.extend(c.to_uppercase());
+        } else {
+            out.push(c);
+        }
     }
-    let (Some(y), Some(m), Some(d)) = (digits(0..4), digits(5..7), digits(8..10)) else { return false };
-    let leap = y % 4 == 0 && (y % 100 != 0 || y % 400 == 0);
-    let days = match m {
-        1 | 3 | 5 | 7 | 8 | 10 | 12 => 31,
-        4 | 6 | 9 | 11 => 30,
-        2 if leap => 29,
-        2 => 28,
-        _ => return false,
-    };
-    (1..=days).contains(&d)
+    out
+}
+
+/// A type's name as a noun inside a sentence: `PosterPrimary` → "poster primary", while an
+/// acronym keeps its capitals (`NMActor` → "NM actor").
+pub fn noun(ty: &str) -> String {
+    let w = words(ty);
+    // `words` capitalised only the first letter, unless it starts an acronym.
+    let mut chars = w.chars();
+    match (chars.next(), w.chars().nth(1).is_some_and(char::is_uppercase)) {
+        (Some(first), false) => first.to_lowercase().chain(chars).collect(),
+        _ => w,
+    }
 }

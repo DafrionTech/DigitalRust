@@ -569,7 +569,7 @@ fn view(s: &Gallery, cx: &mut Cx<Gallery>) -> El {
         .key("gallery")
         .w_full()
         .h_full()
-        .fill(k.c.bg_base)
+        .fill(k.c.page)
         .padding(k.s(20.0))
         .gap(k.s(12.0))
         .scroll(rune::ScrollSpec { stick_bottom: false })

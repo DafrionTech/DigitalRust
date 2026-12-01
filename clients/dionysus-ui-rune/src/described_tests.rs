@@ -3,7 +3,8 @@
 //! against a server of its own on an ephemeral port, through `--server`.
 
 use crate::app::{self, State};
-use crate::description::{AppDescription, Display, Editor, Hint, Kind, Offer, Picker, iso_date};
+use crate::civil::Date;
+use crate::description::{AppDescription, Display, Editor, Hint, Kind, Offer, Picker};
 use crate::filmology::{self, KINDS};
 use crate::render::{self, Ui};
 use digitalrust_client_core::controller::Gesture;
@@ -15,7 +16,7 @@ use digitalrust_core::manifest::{Level, Manifest, Needs};
 use digitalrust_runtime::components::ComponentManager;
 use digitalrust_runtime::dispatcher::{Controller, Dispatcher};
 use digitalrust_runtime::persistence::MemoryStore;
-use rune::{Env, Runtime};
+use rune::{Env, Key, KeyEvent, Mods, Runtime};
 use std::sync::Arc;
 
 // ---- The hand-written description against the tables it replaced ----
@@ -106,10 +107,10 @@ fn the_filmology_description_reproduces_the_former_tables() {
 #[test]
 fn iso_dates_are_checked() {
     for good in ["2026-12-01", "2024-02-29", "1927-03-31", "2000-02-29"] {
-        assert!(iso_date(good), "{good}");
+        assert!(Date::parse(good).is_some(), "{good}");
     }
     for bad in ["", "2026-13-01", "2026-02-29", "1900-02-29", "2026-1-01", "2026/12/01", "20261201", "2026-12-001", "2026-04-31", "2026-00-10", "2026-01-00"] {
-        assert!(!iso_date(bad), "{bad}");
+        assert!(Date::parse(bad).is_none(), "{bad}");
     }
 }
 
@@ -162,7 +163,7 @@ fn notes() -> &'static AppDescription {
         .hint("Note", "summary", Hint::editor(Editor::RichText))
         .hint("Note", "due", Hint::editor(Editor::Date))
         .hint("Note", "site", Hint::editor(Editor::Link).display(Display::Link))
-        .hint("Note", "attachment", Hint::editor(Editor::File))
+        .hint("Note", "attachment", Hint::editor(Editor::File).matching(r"[\w-]+\.pdf", "A PDF file name, as plan.pdf"))
         .hint("Note", "secret", Hint::editor(Editor::Secret))
         .hint("Note", "kind", Hint::editor(Editor::Choice(vec!["memo", "todo", "longer"])))
         .hint("Note", "internal", Hint::hidden())
@@ -250,6 +251,11 @@ fn node(rt: &Runtime<Ui>, label: &str) -> String {
     found.unwrap_or_else(|| panic!("no node {label}: {:#?}", names(rt)))
 }
 
+/// Whether the node named `label` is a read-only value, as a screen reader is told.
+fn read_only(rt: &Runtime<Ui>, label: &str) -> bool {
+    rt.accessibility_tree().nodes.iter().any(|(_, n)| n.label() == Some(label) && n.is_read_only())
+}
+
 fn act(rt: &mut Runtime<Ui>, f: impl FnOnce(&mut Ui)) {
     rt.update(|s, _| f(s));
     settle(rt);
@@ -308,7 +314,7 @@ fn a_described_client_does_crud_on_an_external_server() {
     act(&mut rt, |s| s.app.submit());
     assert_eq!(here(&rt), ("NoteClient", ViewKind::Edit), "nothing sent");
     assert!(idle(&rt));
-    assert!(shows(&rt, "due is not a date: write it as YYYY-MM-DD") && shows(&rt, "Invalid input: format"), "{:#?}", names(&rt));
+    assert!(shows(&rt, "Due: A date as YYYY-MM-DD") && shows(&rt, "1 problem before this can be sent"), "{:#?}", names(&rt));
     assert!(node(&rt, "due").contains("invalid"), "the date field is marked invalid: {}", node(&rt, "due"));
 
     // Multi-line error: the controller's restriction, next to the text area.
@@ -327,7 +333,7 @@ fn a_described_client_does_crud_on_an_external_server() {
     // rune-kit's Select paints `invalid` but does not report it to AccessKit; the refusal is
     // said in the caption next to it, as for every field.
     assert_eq!(rt.state.app.refusal().and_then(|(i, _)| i.field.clone()).as_deref(), Some("kind"));
-    assert!(shows(&rt, "`kind` breaks MaxChars(5)") && node(&rt, "kind").contains("role: ComboBox"), "{:#?}", names(&rt));
+    assert!(shows(&rt, "Kind: At most 5 characters (6)") && node(&rt, "kind").contains("role: ComboBox"), "{:#?}", names(&rt));
 
     // Create: one request; the new note's Object Page as the server has it.
     act(&mut rt, |s| s.type_text("kind", "todo"));
@@ -342,10 +348,15 @@ fn a_described_client_does_crud_on_an_external_server() {
     assert!(names(&rt).iter().any(|n| n.starts_with("Link ") && n.contains("https://example.org/plan")), "the site is a link: {:#?}", names(&rt));
     assert!(!shows(&rt, "internal"), "hidden values are not shown");
 
-    // Edit scene: a read-only choice is a disabled select; update is one request.
+    // Read-only values (by the model's flag, whatever their hint) are on the Object Page only.
+    assert!(read_only(&rt, "created") && read_only(&rt, "status"), "{}", node(&rt, "status"));
+
+    // Edit scene: no read-only value is a field; update is one request.
     act(&mut rt, |s| s.app.gesture("NoteClient", Gesture::Choose { action: "edit", entity: Some(note.clone()) }));
     wait(&mut rt, "the edit form", |rt| shows(rt, "Edit Plan"));
-    assert!(node(&rt, "status").contains("disabled"), "a read-only choice is disabled: {}", node(&rt, "status"));
+    let fields: Vec<String> = rt.state.app.form_fields().into_iter().map(|f| f.name).collect();
+    assert_eq!(fields, ["title", "body", "summary", "due", "site", "attachment", "secret", "kind", "folder"]);
+    assert!(!shows(&rt, "status") && !shows(&rt, "created") && !shows(&rt, "Read-only"), "{:#?}", names(&rt));
     assert!(!shows(&rt, "internal"));
     act(&mut rt, |s| s.type_text("summary", "Now longer\nand on two lines"));
     submit_and_wait(&mut rt, "the note's update");
@@ -407,4 +418,189 @@ fn the_crud_template_describes_its_two_types() {
     assert_eq!(d.role_actions.iter().map(|a| (a.client, a.action, a.operation.method)).collect::<Vec<_>>(), [("BookClient", "select_author", "update_book"), ("AuthorClient", "select_books", "update_book")]);
     assert_eq!((d.label_attribute("Book"), d.label_attribute("Author")), (Some("title"), Some("name")));
     assert_eq!(d.operations.len(), 10);
+}
+
+// ---- The Dafrion shell and floorplans ----
+
+#[test]
+fn identifiers_read_as_words() {
+    use crate::description::words;
+    for (name, want) in [("directorName", "Director name"), ("last_editor", "Last editor"), ("URL", "URL"), ("NMActorMovie", "NM actor movie"), ("name", "Name"), ("primaryPoster", "Primary poster")] {
+        assert_eq!(words(name), want);
+    }
+    let d = AppDescription::crud("Notes", "notes", &NOTES, "NotesController", &["Note", "Folder"]).hint("Note", "due", Hint::editor(Editor::Date).labelled("Due on"));
+    assert_eq!((d.caption("Note", "due"), d.caption("Note", "summary")), ("Due on".to_owned(), "Summary".to_owned()));
+}
+
+/// The sidebar has one entry per type of the description, in its order, then the model; the
+/// current type's entry is marked as the current page and shows its count once its list arrived.
+/// The breadcrumb follows the navigation, and the List Report takes the description's columns.
+#[test]
+fn the_shell_lists_every_type_and_follows_the_navigation() {
+    let mut rt = Runtime::new(Ui::new(State::new(crate::transport::InProcess::seeded())), render::view, (1000.0, 760.0), Env { system_dark: true, scale: 1.0 });
+    let settle_all = |rt: &mut Runtime<Ui>| {
+        for _ in 0..10 {
+            settle(rt);
+        }
+    };
+    settle_all(&mut rt);
+    let entries: Vec<(String, bool)> = rt.elements().iter().filter(|e| e.path.contains("/nav/") && e.role == "button").map(|e| (e.label.clone().unwrap_or_default(), e.focusable)).collect();
+    assert_eq!(entries, [("Movies", true), ("Dates", true), ("Directors", true), ("Actors", true), ("Model", true)].map(|(l, f)| (l.to_owned(), f)));
+    assert!(format!("{:?}", rt.accessibility_tree().nodes.iter().find(|(_, n)| n.label() == Some("Movies") && format!("{:?}", n.role()) == "Button").unwrap().1).contains("2 on the server"), "the count is said too");
+    assert!(!shows(&rt, "Breadcrumb") || !rt.state.app.client.can_go_back(), "the first view has no path to show");
+    let m1 = crate::movie(&mut rt.state, "Film One");
+    act(&mut rt, |s| s.app.open("MovieClient", &KINDS[0], m1.clone()));
+    settle_all(&mut rt);
+    act(&mut rt, |s| s.app.gesture("MovieClient", Gesture::Choose { action: "edit", entity: Some(m1.clone()) }));
+    settle_all(&mut rt);
+    let crumbs: Vec<String> = rt.state.app.client.navigation().iter().map(|at| render::crumb(&rt.state, at)).collect();
+    assert_eq!(crumbs, ["Movies", "Film One", "Edit"]);
+    assert_eq!(rt.elements().iter().filter(|e| e.path.contains("/crumbs/")).count(), 7, "Back, three steps and two separators, under the bar");
+
+    // Chosen columns, with their labels.
+    let d = AppDescription { columns: vec![("Movie", vec!["name", "director", "runtime"])], ..AppDescription::crud("Films", "films", &digitalrust_conformance::filmology::MODEL, "C", &["Movie", "Date", "Director", "Actor"]) }.hint("Movie", "runtime", Hint::default().labelled("Minutes"));
+    let d: &'static AppDescription = Box::leak(Box::new(d));
+    let v = digitalrust_client_core::view::views(d.model, "Movie", "MovieClient", true).unwrap().into_iter().find(|v| v.kind == ViewKind::List).unwrap();
+    assert_eq!(render::list_columns(d, &v), [("name", "Name"), ("@director", "Director"), ("runtime", "Minutes")].map(|(a, b)| (a.to_owned(), b.to_owned())));
+}
+
+// ---- Forms: client-side validation and the date picker ----
+
+fn press(rt: &mut Runtime<Ui>, key: Key) {
+    rt.key(KeyEvent { key, mods: Mods::default() });
+    settle(rt);
+}
+
+fn focused(rt: &Runtime<Ui>) -> String {
+    rt.elements().iter().find(|e| e.focused).map(|e| format!("{} {}", e.role, e.label.clone().unwrap_or_default())).unwrap_or_default()
+}
+
+/// Presses the button named `label` with the pointer, at its middle.
+fn click(rt: &mut Runtime<Ui>, label: &str) {
+    let e = rt.elements().into_iter().find(|e| e.label.as_deref() == Some(label) && e.role == "button").unwrap_or_else(|| panic!("no button {label}: {:#?}", names(rt)));
+    let (x, y) = (e.rect[0] + e.rect[2] / 2.0, e.rect[1] + e.rect[3] / 2.0);
+    rt.pointer_down(x, y);
+    rt.pointer_up(x, y);
+    settle(rt);
+}
+
+fn rect_of(rt: &Runtime<Ui>, key: &str) -> [f32; 4] {
+    rt.elements().into_iter().find(|e| e.key.as_deref() == Some(key)).map(|e| e.rect).unwrap_or_else(|| panic!("no element {key}"))
+}
+
+/// The note create form on an in-process Notes server (no network needed for the form itself).
+fn note_form() -> Runtime<Ui> {
+    let authority = crate::authority(&format!("http://{}", serve_notes())).unwrap();
+    let mut rt = on(State::external(notes(), &authority));
+    wait(&mut rt, "the empty note list", |rt| shows(rt, "No notes on the server"));
+    act(&mut rt, |s| s.app.gesture("NoteClient", Gesture::Choose { action: "add", entity: None }));
+    rt
+}
+
+/// The client checks every editable value before sending: a field shows its problem once edited
+/// or after a Save attempt, the summary lists them and moves focus, Save waits while one shows,
+/// and with them fixed the form is sent.
+#[test]
+fn forms_are_checked_before_sending() {
+    let mut rt = note_form();
+    // A broken value nobody has edited yet shows nothing.
+    act(&mut rt, |s| {
+        let at = s.app.location().clone();
+        s.app.client.draft_mut(&at).insert("attachment".into(), digitalrust_core::concept::Value::text("plan.doc"));
+    });
+    assert_eq!(rt.state.app.problems().len(), 1, "{:?}", rt.state.app.problems());
+    assert!(rt.state.app.shown_problems().is_empty() && !node(&rt, "attachment").contains("invalid"));
+    assert!(!node(&rt, "Create").contains("disabled"), "nothing shown, nothing blocks Save");
+
+    // Edited: the field shows its pattern's own message, and Save waits, saying why.
+    act(&mut rt, |s| s.type_text("body", "This body is far longer than forty characters"));
+    assert!(node(&rt, "body").contains("invalid") && shows(&rt, "At most 40 characters (45)"), "{:#?}", names(&rt));
+    assert!(!node(&rt, "attachment").contains("invalid"), "not edited yet");
+    let create = node(&rt, "Create");
+    assert!(create.contains("disabled") && create.contains("Create is unavailable until 1 problem is fixed: Body."), "{create}");
+
+    // A Save attempt (Return in a field) shows every problem and the summary; nothing is sent.
+    act(&mut rt, |s| s.app.submit());
+    assert!(idle(&rt) && here(&rt) == ("NoteClient", ViewKind::Edit));
+    assert!(shows(&rt, "2 problems before this can be sent") && shows(&rt, "Attachment: A PDF file name, as plan.pdf") && shows(&rt, "Body: At most 40 characters (45)"), "{:#?}", names(&rt));
+    assert!(node(&rt, "attachment").contains("invalid"));
+    // A summary entry moves focus to its field.
+    click(&mut rt, "Attachment: A PDF file name, as plan.pdf");
+    assert_eq!(focused(&rt), "textbox attachment");
+
+    // Fixed: the summary empties, Save is offered, and the form is sent once.
+    act(&mut rt, |s| {
+        s.type_text("attachment", "plan.pdf");
+        s.type_text("body", "Short");
+        s.type_text("title", "Checked");
+    });
+    assert!(rt.state.app.problems().is_empty() && !shows(&rt, "problems before") && !node(&rt, "Create").contains("disabled"));
+    submit_and_wait(&mut rt, "the checked create");
+    assert_eq!(here(&rt), ("NoteClient", ViewKind::Detail), "{:?}", rt.state.app.refusal());
+    wait(&mut rt, "the note", |rt| shows(rt, "Checked") && shows(rt, "plan.pdf"));
+}
+
+/// An invalid regular expression in a description is a description error at start-up.
+#[test]
+fn an_invalid_pattern_is_a_description_error() {
+    let bad = AppDescription::crud("X", "x", &NOTES, "NotesController", &["Note"]).hint("Note", "title", Hint::default().matching("([a-z]", "letters"));
+    let err = bad.check().unwrap_err();
+    assert!(err.contains("Note.title") && err.contains("([a-z]"), "{err}");
+    let run = crate::run(bad, crate::Options { server: Some("http://127.0.0.1:1".into()) });
+    assert!(matches!(run, Err(crate::RunError::Description(_))), "{run:?}");
+    assert_eq!(notes().check(), Ok(()));
+}
+
+/// The date field's calendar: opened from its button, announced as a dialog over the form without
+/// moving the fields around it, driven by the keyboard, and closed back onto the field.
+#[test]
+fn the_date_field_has_a_calendar() {
+    let mut rt = note_form();
+    act(&mut rt, |s| s.type_text("due", "1927-03-12"));
+    let before = rect_of(&rt, "field-site");
+    click(&mut rt, "Choose a date for due");
+    assert!(shows(&rt, "Choose a date for due") && shows(&rt, "March 1927"), "{:#?}", names(&rt));
+    assert_eq!(focused(&rt), "button Saturday 12 March 1927", "on the field's date");
+    assert!(node(&rt, "Saturday 12 March 1927").contains("selected"));
+    assert_eq!(rect_of(&rt, "field-site"), before, "the fields around it stay where they were");
+
+    // Arrows by a day and a week, Page Down by a month; Return chooses.
+    press(&mut rt, Key::Right);
+    press(&mut rt, Key::Down);
+    assert_eq!(focused(&rt), "button Sunday 20 March 1927");
+    press(&mut rt, Key::PageDown);
+    assert!(shows(&rt, "April 1927"));
+    assert_eq!(focused(&rt), "button Wednesday 20 April 1927");
+    press(&mut rt, Key::Left);
+    press(&mut rt, Key::Up);
+    assert_eq!(focused(&rt), "button Tuesday 12 April 1927");
+    press(&mut rt, Key::PageUp);
+    press(&mut rt, Key::Right);
+    assert_eq!(focused(&rt), "button Sunday 13 March 1927");
+    press(&mut rt, Key::Enter);
+    assert!(rt.state.calendar.is_none());
+    assert_eq!(rt.state.fields["due"].text.as_str(), "1927-03-13");
+    assert_eq!(rt.state.app.shown_values()["due"], "1927-03-13", "in the draft");
+
+    // Escape closes without choosing; focus is back on the field.
+    click(&mut rt, "Choose a date for due");
+    press(&mut rt, Key::Right);
+    press(&mut rt, Key::Escape);
+    assert!(rt.state.calendar.is_none() && !shows(&rt, "March 1927"));
+    assert_eq!(rt.state.fields["due"].text.as_str(), "1927-03-13");
+    assert_eq!(focused(&rt), "textbox due");
+
+    // Typing a date still works, and an impossible one is the field's problem.
+    act(&mut rt, |s| s.type_text("due", "2026-02-30"));
+    assert!(shows(&rt, "A date as YYYY-MM-DD") && node(&rt, "due").contains("invalid"));
+}
+
+/// The create action says the type's name in words.
+#[test]
+fn the_create_action_names_the_type_in_words() {
+    use crate::description::noun;
+    assert_eq!((noun("PosterPrimary"), noun("Movie"), noun("NMActorMovie")), ("poster primary".to_owned(), "movie".to_owned(), "NM actor movie".to_owned()));
+    let mut rt = on(State::new(crate::transport::InProcess::seeded()));
+    settle(&mut rt);
+    assert!(shows(&rt, "New movie"));
 }
