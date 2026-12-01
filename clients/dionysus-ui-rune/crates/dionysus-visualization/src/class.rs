@@ -15,7 +15,7 @@ use digitalrust_core::operation::{FieldType, Operation as ServerOperation, Outpu
 
 use crate::edit::{HostAnswer, ItemId, Proposal, ProposalId, Proposals, Revision, Snapshot, refresh};
 use crate::fixtures::esc;
-use crate::{ClassBox, Edge, EdgeKind, EdgeLabel, Graph, Layout, Node, Part, Point, Property, class_rows, heads};
+use crate::{ClassBox, Edge, EdgeKind, EdgeLabel, Graph, Layout, Node, Part, Point, Property, Rect, class_rows, heads, pt};
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum Visibility {
@@ -129,6 +129,8 @@ pub struct Class {
     pub id: String,
     pub name: String,
     pub is_abstract: bool,
+    /// A UML interface: «interface» above its name; only classes realize it.
+    pub is_interface: bool,
     pub attributes: Vec<Attribute>,
     pub operations: Vec<Operation>,
 }
@@ -161,15 +163,17 @@ impl Default for RelEnd {
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Relation {
     pub id: String,
-    /// Inheritance, association, aggregation or composition; never a link.
+    /// Inheritance, realization, association, aggregation, composition or dependency; never a
+    /// link.
     pub kind: EdgeKind,
-    /// Class id: the supertype, the whole (aggregation, composition) or the first end.
+    /// Class id: the supertype, the interface, the whole (aggregation, composition), the user
+    /// (dependency) or the first end.
     pub from: String,
-    /// Class id: the subtype, the part or the second end.
+    /// Class id: the subtype, the implementer, the part, the used class or the second end.
     pub to: String,
-    /// Empty for inheritance.
+    /// Empty for inheritance and realization.
     pub name: String,
-    /// The ends at `from` and at `to`; unused for inheritance.
+    /// The ends at `from` and at `to`; unused for inheritance, realization and dependency.
     pub ends: (RelEnd, RelEnd),
     /// A UML constraint without braces, such as "ordered"; empty for none.
     pub constraint: String,
@@ -351,6 +355,7 @@ impl ClassModel {
             ClassEdit::Delete { item: ItemId::Node(id) } => format!("Delete class {}", self.class_name(id)),
             ClassEdit::Delete { item: ItemId::Edge(id) } => match self.relation(id) {
                 Some(r) if r.kind == EdgeKind::Inheritance => format!("Delete {} extends {}", self.class_name(&r.to), self.class_name(&r.from)),
+                Some(r) if r.kind == EdgeKind::Realization => format!("Delete {} implements {}", self.class_name(&r.to), self.class_name(&r.from)),
                 Some(r) => format!("Delete {} {}", r.kind.word(), r.name),
                 None => format!("Delete {id}"),
             },
@@ -406,6 +411,22 @@ impl ClassModel {
                     return Err(format!("{} would inherit from itself", self.class_name(&r.to)));
                 }
             }
+            EdgeKind::Realization => {
+                if !self.class(&r.from).is_some_and(|c| c.is_interface) {
+                    return Err(format!("{} is not an interface", self.class_name(&r.from)));
+                }
+                if self.class(&r.to).is_some_and(|c| c.is_interface) {
+                    return Err(format!("{} is an interface; an interface extends another, it does not implement it", self.class_name(&r.to)));
+                }
+                if self.relations.iter().any(|o| o.id != except && o.kind == EdgeKind::Realization && o.from == r.from && o.to == r.to) {
+                    return Err(format!("{} already implements {}", self.class_name(&r.to), self.class_name(&r.from)));
+                }
+            }
+            EdgeKind::Dependency => {
+                if !r.name.is_empty() && !is_name(&r.name) {
+                    return Err(format!("\"{}\" is not a valid relation name", r.name));
+                }
+            }
             _ => {
                 if !r.name.is_empty() && !is_name(&r.name) {
                     return Err(format!("\"{}\" is not a valid relation name", r.name));
@@ -438,7 +459,7 @@ impl ClassModel {
                     return Err(format!("the id {} is taken", class.id));
                 }
                 self.check_class_name(&class.name, "")?;
-                let mut c = Class { id: class.id.clone(), name: class.name.clone(), is_abstract: class.is_abstract, ..Class::default() };
+                let mut c = Class { id: class.id.clone(), name: class.name.clone(), is_abstract: class.is_abstract, is_interface: class.is_interface, ..Class::default() };
                 for m in class.members() {
                     check_member(&c, &m)?;
                     put_member(&mut c, m, None);
@@ -485,8 +506,8 @@ impl ClassModel {
                 if (old.from.as_str(), old.to.as_str()) != (relation.from.as_str(), relation.to.as_str()) {
                     return Err("a relation's ends cannot move; delete it and relate again".into());
                 }
-                if (old.kind == EdgeKind::Inheritance) != (relation.kind == EdgeKind::Inheritance) {
-                    return Err("inheritance cannot become another kind of relation".into());
+                if old.kind != relation.kind && (old.kind.generalizes() || relation.kind.generalizes()) {
+                    return Err(format!("{} cannot become another kind of relation", if old.kind.generalizes() { old.kind.word() } else { relation.kind.word() }));
                 }
                 self.check_relation(relation, &relation.id)?;
                 self.relations[i] = relation.clone();
@@ -565,8 +586,8 @@ impl ClassModel {
                 let rows = |ms: Vec<Member>| ms.iter().map(Member::uml).collect::<Vec<_>>();
                 let attributes = rows(c.attributes.iter().cloned().map(Member::Attribute).collect());
                 let operations = rows(c.operations.iter().cloned().map(Member::Operation).collect());
-                let note = if c.is_abstract { "abstract" } else { "concrete" };
-                let class = ClassBox { is_abstract: c.is_abstract, collapsed: collapsed.contains(&c.id), compartments: vec![attributes.clone(), operations.clone()] };
+                let note = if c.is_interface { "interface" } else if c.is_abstract { "abstract" } else { "concrete" };
+                let class = ClassBox { is_abstract: c.is_abstract, is_interface: c.is_interface, collapsed: collapsed.contains(&c.id), compartments: vec![attributes.clone(), operations.clone()] };
                 let list = |v: Vec<String>| if v.is_empty() { "none".to_owned() } else { v.join("; ") };
                 Node {
                     id: c.id.clone(),
@@ -594,6 +615,12 @@ impl ClassModel {
                 let (name, ends) = if r.kind == EdgeKind::Inheritance {
                     properties.extend([Property { name: "Subtype", value: self.class_name(&r.to) }, Property { name: "Supertype", value: self.class_name(&r.from) }]);
                     ("extends".to_owned(), None)
+                } else if r.kind == EdgeKind::Realization {
+                    properties.extend([Property { name: "Implementer", value: self.class_name(&r.to) }, Property { name: "Interface", value: self.class_name(&r.from) }]);
+                    ("implements".to_owned(), None)
+                } else if r.kind == EdgeKind::Dependency {
+                    properties.extend([Property { name: "User", value: self.class_name(&r.from) }, Property { name: "Used", value: self.class_name(&r.to) }]);
+                    (if r.name.is_empty() { "uses".to_owned() } else { r.name.clone() }, None)
                 } else {
                     let (a, b) = if r.kind == EdgeKind::Association { ("First end", "Second end") } else { ("Whole end", "Part end") };
                     properties.insert(0, Property { name: "Relation", value: r.name.clone() });
@@ -641,6 +668,7 @@ impl ClassModel {
                 id: t.name.to_owned(),
                 name: t.name.to_owned(),
                 is_abstract: t.is_abstract,
+                is_interface: false,
                 attributes: t
                     .values
                     .iter()
@@ -697,7 +725,7 @@ impl ClassModel {
         let mut out = String::from("dionysus-class-model\t1\n");
         let vis = |v: Visibility| v.symbol();
         for c in &self.classes {
-            let _ = writeln!(out, "class\t{}\t{}\t{}", esc(&c.id), esc(&c.name), if c.is_abstract { "abstract" } else { "concrete" });
+            let _ = writeln!(out, "class\t{}\t{}\t{}", esc(&c.id), esc(&c.name), if c.is_interface { "interface" } else if c.is_abstract { "abstract" } else { "concrete" });
             for a in &c.attributes {
                 let _ = writeln!(out, "attribute\t{}\t{}\t{}\t{}\t{}\t{}", esc(&a.id), vis(a.visibility), esc(&a.name), esc(&a.ty), esc(&a.multiplicity), if a.read_only { "readOnly" } else { "-" });
             }
@@ -734,7 +762,7 @@ impl ClassModel {
                 "" if line.is_empty() => continue,
                 "class" => {
                     want(4)?;
-                    ClassEdit::AddClass { class: Class { id: f[1].clone(), name: f[2].clone(), is_abstract: f[3] == "abstract", ..Class::default() } }
+                    ClassEdit::AddClass { class: Class { id: f[1].clone(), name: f[2].clone(), is_abstract: f[3] == "abstract", is_interface: f[3] == "interface", ..Class::default() } }
                 }
                 "attribute" => {
                     want(7)?;
@@ -748,7 +776,7 @@ impl ClassModel {
                 }
                 "relation" => {
                     want(13)?;
-                    let kind = [EdgeKind::Inheritance, EdgeKind::Association, EdgeKind::Aggregation, EdgeKind::Composition].into_iter().find(|k| k.word() == f[2]).ok_or_else(|| at(format!("\"{}\" is not a relation kind", f[2])))?;
+                    let kind = [EdgeKind::Inheritance, EdgeKind::Realization, EdgeKind::Association, EdgeKind::Aggregation, EdgeKind::Composition, EdgeKind::Dependency].into_iter().find(|k| k.word() == f[2]).ok_or_else(|| at(format!("\"{}\" is not a relation kind", f[2])))?;
                     let end = |i: usize| RelEnd { role: f[i].clone(), multiplicity: f[i + 1].clone(), navigable: f[i + 2] == "navigable" };
                     ClassEdit::Relate { relation: Relation { id: f[1].clone(), kind, from: f[3].clone(), to: f[4].clone(), name: f[5].clone(), constraint: f[6].clone(), ends: (end(7), end(10)) } }
                 }
@@ -898,11 +926,56 @@ fn xml(s: &str) -> String {
     s.replace('&', "&amp;").replace('<', "&lt;").replace('>', "&gt;").replace('"', "&quot;")
 }
 
+/// The six UML class relations in legend order, each with what its line and head say. A class
+/// diagram's legend lists all six, used or not: it is the notation's whole grammar.
+pub const LEGEND: [(EdgeKind, &str); 6] = [
+    (EdgeKind::Inheritance, "extends: solid line, hollow triangle at the supertype"),
+    (EdgeKind::Realization, "implements: dashed line, hollow triangle at the interface"),
+    (EdgeKind::Composition, "owns, the part dies with it: filled diamond at the owner"),
+    (EdgeKind::Aggregation, "has, the part lives on: hollow diamond at the owner"),
+    (EdgeKind::Association, "knows: plain line, role and multiplicity at each end"),
+    (EdgeKind::Dependency, "uses: dashed line, open arrow at the class used"),
+];
+
+/// The class diagram's complexity budget: classes, relations, and rows per compartment.
+pub const BUDGET: (usize, usize, usize) = (7, 8, 5);
+
+/// Where `g` exceeds [`BUDGET`], one note each, for a renderer to show beside the diagram; empty
+/// within budget. Over budget the diagram still draws, just denser: split it by package.
+pub fn over_budget(g: &Graph) -> Vec<String> {
+    let (classes, relations, rows) = BUDGET;
+    let mut notes = Vec::new();
+    if g.nodes.len() > classes {
+        notes.push(format!("{} classes, over the {classes} a class diagram reads well with; split it by package.", g.nodes.len()));
+    }
+    if g.edges.len() > relations {
+        notes.push(format!("{} relations, over {relations}; split the diagram by package.", g.edges.len()));
+    }
+    for n in &g.nodes {
+        for (c, what) in n.class.iter().flat_map(|c| c.compartments.iter().zip(["attributes", "operations"])) {
+            if c.len() > rows {
+                notes.push(format!("{} shows {} {what}, over {rows}; show the ones that matter.", n.name, c.len()));
+            }
+        }
+    }
+    notes
+}
+
+/// A stand-in edge of `kind` for drawing a legend sample with [`heads`].
+pub fn sample(kind: EdgeKind) -> Edge {
+    Edge { id: String::new(), from: 0, to: 1, kind, name: String::new(), ends: None, properties: Vec::new() }
+}
+
 /// The diagram as SVG 1.1, in world points, black on white: boxes with compartments, edges with
-/// their UML heads, and every label. Deterministic: the same input gives the same text.
+/// their UML heads, and every label; under it the [`LEGEND`] and any [`over_budget`] notes.
+/// Deterministic: the same input gives the same text.
 pub fn svg(g: &Graph, l: &Layout, labels: &[EdgeLabel]) -> String {
     let m = 16.0;
-    let b = l.bounds.union(&labels.iter().fold(l.bounds, |b, x| b.union(&x.rect)));
+    let notes = over_budget(g);
+    let d = l.bounds.union(&labels.iter().fold(l.bounds, |b, x| b.union(&x.rect)));
+    let legend_y = d.y + d.h + 28.0;
+    let below = Rect { x: d.x, y: legend_y, w: 360.0, h: (LEGEND.len() + notes.len()) as f32 * 16.0 };
+    let b = d.union(&below);
     let mut out = String::new();
     let _ = writeln!(
         out,
@@ -916,11 +989,26 @@ pub fn svg(g: &Graph, l: &Layout, labels: &[EdgeLabel]) -> String {
     );
     let _ = writeln!(out, r#"<rect x="{:.1}" y="{:.1}" width="{:.1}" height="{:.1}" fill="white"/>"#, b.x - m, b.y - m, b.w + 2.0 * m, b.h + 2.0 * m);
     let pts = |p: &[Point]| p.iter().map(|p| format!("{:.1},{:.1}", p.x, p.y)).collect::<Vec<_>>().join(" ");
-    for (e, [a, z]) in g.edges.iter().zip(&l.edges) {
-        let _ = writeln!(out, r##"<line x1="{:.1}" y1="{:.1}" x2="{:.1}" y2="{:.1}" stroke="#333" stroke-width="1.2"/>"##, a.x, a.y, z.x, z.y);
-        for (head, filled) in heads(e, *a, *z, 7.0) {
+    let edge = |out: &mut String, e: &Edge, a: Point, z: Point| {
+        let dash = e.kind.dash().map_or(String::new(), |(on, off)| format!(r#" stroke-dasharray="{on},{off}""#));
+        let _ = writeln!(out, r##"<line x1="{:.1}" y1="{:.1}" x2="{:.1}" y2="{:.1}" stroke="#333" stroke-width="1.2"{dash}/>"##, a.x, a.y, z.x, z.y);
+        for (head, filled) in heads(e, a, z, 7.0) {
             let _ = writeln!(out, r##"<polygon points="{}" fill="{}" stroke="#333" stroke-width="1.2"/>"##, pts(&head), if filled { "#333" } else { "white" });
         }
+    };
+    for (e, [a, z]) in g.edges.iter().zip(&l.edges) {
+        edge(&mut out, e, *a, *z);
+    }
+    for (i, (kind, meaning)) in LEGEND.iter().enumerate() {
+        let y = legend_y + i as f32 * 16.0 + 8.0;
+        // Every sample's head on the right: an arrow is at `to`, the others at `from`.
+        let (l, r) = (pt(d.x, y), pt(d.x + 44.0, y));
+        let (a, z) = if *kind == EdgeKind::Dependency { (l, r) } else { (r, l) };
+        edge(&mut out, &sample(*kind), a, z);
+        let _ = writeln!(out, r##"<text x="{:.1}" y="{:.1}" font-size="10" fill="#333">{}</text>"##, d.x + 54.0, y + 3.5, xml(meaning));
+    }
+    for (i, n) in notes.iter().enumerate() {
+        let _ = writeln!(out, r##"<text x="{:.1}" y="{:.1}" font-size="10" fill="#a33">{}</text>"##, d.x, legend_y + (LEGEND.len() + i) as f32 * 16.0 + 11.5, xml(n));
     }
     for x in labels {
         let c = x.rect.center();
@@ -931,10 +1019,15 @@ pub fn svg(g: &Graph, l: &Layout, labels: &[EdgeLabel]) -> String {
         let _ = writeln!(out, r##"<g><rect x="{:.1}" y="{:.1}" width="{:.1}" height="{:.1}" rx="4" fill="white" stroke="#333" stroke-width="1.2"/>"##, r.x, r.y, r.w, r.h);
         let cx = r.x + r.w / 2.0;
         let italic = n.class.as_ref().is_some_and(|c| c.is_abstract);
-        if italic {
-            let _ = writeln!(out, r##"<text x="{cx:.1}" y="{:.1}" font-size="10" text-anchor="middle" fill="#333">«abstract»</text>"##, r.y + 16.0);
+        let eyebrow = match &n.class {
+            Some(c) if c.is_interface => Some("«interface»"),
+            Some(c) if c.is_abstract => Some("«abstract»"),
+            _ => None,
+        };
+        if let Some(word) = eyebrow {
+            let _ = writeln!(out, r##"<text x="{cx:.1}" y="{:.1}" font-size="10" text-anchor="middle" fill="#333">{word}</text>"##, r.y + 16.0);
         }
-        let name_y = if n.class.is_some() { r.y + if italic { 32.0 } else { 27.0 } } else { r.y + r.h / 2.0 + 4.0 };
+        let name_y = if n.class.is_some() { r.y + if eyebrow.is_some() { 32.0 } else { 27.0 } } else { r.y + r.h / 2.0 + 4.0 };
         let style = if italic { r#" font-style="italic""# } else { "" };
         let _ = writeln!(out, r##"<text x="{cx:.1}" y="{name_y:.1}" font-size="13" font-weight="bold" text-anchor="middle"{style} fill="#111">{}</text>"##, xml(&n.name));
         if let Some(c) = &n.class {
@@ -982,6 +1075,7 @@ pub fn order_management() -> ClassModel {
         id: id.into(),
         name: name.into(),
         is_abstract,
+        is_interface: false,
         attributes: attributes.iter().map(|(i, t)| attr(i, t)).collect(),
         operations: operations.iter().map(|(i, t)| op(i, t)).collect(),
     };
@@ -1010,6 +1104,41 @@ pub fn order_management() -> ClassModel {
         rel("payments", Ag, "order", "payment", "paidBy", ("order", "1", true), ("payments", "0..*", true), ""),
         rel("addresses", Co, "customer", "address", "livesAt", ("customer", "1", true), ("addresses", "0..*", true), ""),
         rel("supplies", Ag, "supplier", "product", "supplies", ("supplier", "0..1", true), ("products", "0..*", true), ""),
+    ];
+    ClassModel { classes, relations }
+}
+
+/// The UML class gallery's checkout model, read-only: seven classes (one abstract, one
+/// interface) and one of each of the six relation kinds, within [`BUDGET`]. No app behind it.
+pub fn checkout() -> ClassModel {
+    let class = |id: &str, name: &str, kind: &str, attributes: &[(&str, &str)], operations: &[(&str, &str)]| Class {
+        id: id.into(),
+        name: name.into(),
+        is_abstract: kind == "abstract",
+        is_interface: kind == "interface",
+        attributes: attributes.iter().map(|(i, t)| attr(i, t)).collect(),
+        operations: operations.iter().map(|(i, t)| op(i, t)).collect(),
+    };
+    let authorize = "+ authorize(amount: Money): Receipt";
+    let classes = vec![
+        class("party", "Party", "abstract", &[("party.name", "# name: String")], &[("party.display", "+ displayName(): String")]),
+        class("customer", "Customer", "", &[("customer.email", "+ email: String")], &[("customer.place", "+ placeOrder(items: LineItem[*]): Order")]),
+        class("order", "Order", "", &[("order.number", "+ number: String {readOnly}"), ("order.total", "- total: Money")], &[("order.checkout", "+ checkout(method: PaymentMethod): Receipt"), ("order.cancel", "+ cancel(reason: String): Boolean")]),
+        class("item", "LineItem", "", &[("item.qty", "+ quantity: Integer"), ("item.price", "+ unitPrice: Money")], &[("item.subtotal", "+ subtotal(): Money")]),
+        class("method", "PaymentMethod", "interface", &[], &[("method.authorize", authorize), ("method.refund", "+ refund(receipt: Receipt): Boolean")]),
+        class("card", "Card", "", &[("card.number", "- number: String"), ("card.expiry", "- expiry: Date")], &[("card.authorize", authorize)]),
+        class("wallet", "Wallet", "", &[("wallet.balance", "- balance: Money")], &[("wallet.authorize", authorize)]),
+    ];
+    use EdgeKind::{Aggregation as Ag, Association as As, Composition as Co, Dependency as De, Inheritance as In, Realization as Re};
+    let none = ("", "", true);
+    let relations = vec![
+        rel("party-customer", In, "party", "customer", "", none, none, ""),
+        rel("method-card", Re, "method", "card", "", none, none, ""),
+        rel("method-wallet", Re, "method", "wallet", "", none, none, ""),
+        rel("places", As, "customer", "order", "places", ("customer", "1", true), ("orders", "0..*", true), ""),
+        rel("items", Co, "order", "item", "contains", ("order", "1", true), ("items", "1..*", true), ""),
+        rel("methods", Ag, "customer", "method", "pays", ("owner", "1", true), ("methods", "0..*", true), ""),
+        rel("charges", De, "order", "method", "charges", none, none, ""),
     ];
     ClassModel { classes, relations }
 }
@@ -1060,6 +1189,7 @@ pub fn stress_classes(n: usize, seed: u64) -> ClassModel {
             id: format!("c-{:04}", i + 1),
             name: format!("Class{}", i + 1),
             is_abstract: i % 7 == 0,
+            is_interface: false,
             attributes: (1..=3).map(|k| attr(&format!("c-{:04}.a{k}", i + 1), &format!("+ field{k}: String"))).collect(),
             operations: (1..=2).map(|k| op(&format!("c-{:04}.o{k}", i + 1), &format!("+ act{k}(x: Integer): Boolean"))).collect(),
         })
@@ -1178,6 +1308,69 @@ mod tests {
         assert_eq!(m, before);
     }
 
+    // DigitalRust #98: the UML class vocabulary on the checkout fixture.
+    #[test]
+    fn realization_and_dependency_are_checked_drawn_and_read_back() {
+        let m = checkout();
+        let none = ("", "", true);
+        let refused = [
+            (rel("r-x", EdgeKind::Realization, "order", "card", "", none, none, ""), "Order is not an interface"),
+            (rel("r-x", EdgeKind::Realization, "method", "method", "", none, none, ""), "PaymentMethod is an interface; an interface extends another, it does not implement it"),
+            (rel("r-x", EdgeKind::Realization, "method", "card", "", none, none, ""), "Card already implements PaymentMethod"),
+            (rel("r-x", EdgeKind::Dependency, "order", "card", "pays by", none, none, ""), "\"pays by\" is not a valid relation name"),
+        ];
+        for (r, why) in refused {
+            assert_eq!(m.clone().apply(&ClassEdit::Relate { relation: r }), Err(why.to_owned()));
+        }
+        let mut turned = m.relation("method-card").unwrap().clone();
+        turned.kind = EdgeKind::Association;
+        assert_eq!(m.clone().apply(&ClassEdit::SetRelation { relation: turned }), Err("realization cannot become another kind of relation".into()));
+        assert_eq!(ClassModel::from_text(&m.to_text()), Ok(m.clone()), "interface, realization and dependency survive a reopen");
+
+        let g = m.graph(&BTreeSet::new());
+        let titles: Vec<String> = g.edges.iter().map(|e| e.title(&g)).collect();
+        assert!(titles.contains(&"Card implements PaymentMethod".to_owned()), "{titles:?}");
+        assert!(titles.contains(&"Order charges PaymentMethod".to_owned()), "{titles:?}");
+        let method = &g.nodes[g.node_index("method").unwrap()];
+        assert_eq!((method.note.as_str(), method.class.as_ref().map(|c| c.is_interface)), ("interface", Some(true)));
+        let kinds: BTreeSet<&str> = g.edges.iter().map(|e| e.kind.word()).collect();
+        assert_eq!(kinds, LEGEND.iter().map(|(k, _)| k.word()).collect(), "the fixture uses every kind the legend lists");
+
+        let (l, d) = (layout(&g), g.edges.iter().position(|e| e.kind == EdgeKind::Dependency).unwrap());
+        let [a, b] = l.edges[d];
+        assert!(heads(&g.edges[d], a, b, 7.0)[0].0[0] == b, "a dependency's arrow is at the class used");
+        let r = g.edges.iter().position(|e| e.kind == EdgeKind::Realization).unwrap();
+        assert!(l.nodes[g.edges[r].from].y < l.nodes[g.edges[r].to].y, "an interface sits above what implements it");
+        let s = svg(&g, &l, &labels(&g, &l));
+        assert!(s.contains("«interface»") && s.contains(r#"stroke-dasharray="5,4""#) && s.contains(r#"stroke-dasharray="4,3""#));
+        assert!(LEGEND.iter().all(|(_, meaning)| s.contains(meaning)), "the legend lists all six");
+    }
+
+    #[test]
+    fn the_checkout_diagram_has_no_overlap_at_full_zoom() {
+        let g = checkout().graph(&BTreeSet::new());
+        let l = layout(&g);
+        let ls = labels(&g, &l);
+        let meets = |a: &crate::Rect, b: &crate::Rect| a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;
+        for (i, a) in l.nodes.iter().enumerate() {
+            for b in &l.nodes[i + 1..] {
+                assert!(!meets(a, b), "two classes overlap");
+            }
+            // Every row fits its box: the size is computed from the longest row.
+            assert!(g.nodes[i].class.as_ref().unwrap().size(&g.nodes[i].name).0 <= a.w);
+        }
+        for (i, x) in ls.iter().enumerate() {
+            for n in &l.nodes {
+                assert!(!meets(&x.rect, n), "label \"{}\" covers a class", x.text);
+            }
+            for y in &ls[i + 1..] {
+                assert!(!meets(&x.rect, &y.rect), "labels \"{}\" and \"{}\" overlap", x.text, y.text);
+            }
+        }
+        assert!(over_budget(&g).is_empty(), "{:?}", over_budget(&g));
+        assert_eq!(over_budget(&order().graph(&BTreeSet::new())), vec!["10 classes, over the 7 a class diagram reads well with; split it by package.".to_owned(), "10 relations, over 8; split the diagram by package.".to_owned()]);
+    }
+
     #[test]
     fn the_text_form_survives_a_reopen_and_rejects_bad_files() {
         let m = order();
@@ -1260,7 +1453,7 @@ mod tests {
         assert!(s.starts_with("<svg xmlns=\"http://www.w3.org/2000/svg\"") && s.ends_with("</svg>\n"));
         assert_eq!(s.matches("<g>").count(), 10);
         assert!(s.contains(">«abstract»<") && s.contains(">+ cancel(reason: String): Boolean<") && s.contains(">contains {ordered} composition<"));
-        assert_eq!(s.matches("<polygon").count(), 4 + 2 + 2 + 1, "four triangles, two filled and two hollow diamonds, one arrow");
+        assert_eq!(s.matches("<polygon").count(), 4 + 2 + 2 + 1 + 5, "four triangles, two filled and two hollow diamonds, one arrow, and the legend's five heads");
         assert!(!s.contains("<OrderStatus"), "text is escaped");
     }
 

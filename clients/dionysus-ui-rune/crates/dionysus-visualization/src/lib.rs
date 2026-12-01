@@ -68,12 +68,16 @@ impl Rect {
 pub enum EdgeKind {
     /// From the supertype to the subtype.
     Inheritance,
+    /// From the interface to the class that implements it; dashed, with inheritance's triangle.
+    Realization,
     /// A generic directed link from `from` to `to`, for graphs that are not class models; it
     /// ranks like inheritance (`from` above `to`).
     Link,
     Composition,
     Aggregation,
     Association,
+    /// From the class that uses to the class it uses; dashed, with an open arrow at `to`.
+    Dependency,
 }
 
 impl EdgeKind {
@@ -84,8 +88,33 @@ impl EdgeKind {
             EdgeKind::Aggregation => "aggregation",
             EdgeKind::Association => "association",
             EdgeKind::Link => "link",
+            EdgeKind::Realization => "realization",
+            EdgeKind::Dependency => "dependency",
         }
     }
+
+    /// Inheritance or realization: a supertype above, no name and no ends.
+    pub fn generalizes(self) -> bool {
+        matches!(self, EdgeKind::Inheritance | EdgeKind::Realization)
+    }
+
+    /// The dash and gap lengths of a dashed kind, in world points; `None` is a solid line.
+    pub fn dash(self) -> Option<(f32, f32)> {
+        match self {
+            EdgeKind::Realization => Some((5.0, 4.0)),
+            EdgeKind::Dependency => Some((4.0, 3.0)),
+            _ => None,
+        }
+    }
+}
+
+/// The dashes of a line from `a` to `b`: `on` long, `off` apart, the last one cut at `b`.
+pub fn dashes(a: Point, b: Point, on: f32, off: f32) -> Vec<[Point; 2]> {
+    let (dx, dy) = (b.x - a.x, b.y - a.y);
+    let len = (dx * dx + dy * dy).sqrt();
+    let step = (on + off).max(0.5);
+    let at = |d: f32| pt(a.x + dx * d / len, a.y + dy * d / len);
+    (0..).map(|i| i as f32 * step).take_while(|&d| d < len).map(|d| [at(d), at((d + on).min(len))]).collect()
 }
 
 /// One row of the inspector: the property view model.
@@ -113,6 +142,8 @@ pub struct Node {
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct ClassBox {
     pub is_abstract: bool,
+    /// «interface» above the name.
+    pub is_interface: bool,
     /// Only the name compartment is shown; the rows stay in the model.
     pub collapsed: bool,
     pub compartments: Vec<Vec<String>>,
@@ -185,6 +216,7 @@ impl Edge {
         let (a, b) = (&g.nodes[self.from].name, &g.nodes[self.to].name);
         match &self.ends {
             None if self.kind == EdgeKind::Inheritance => format!("{b} extends {a}"),
+            None if self.kind == EdgeKind::Realization => format!("{b} implements {a}"),
             None => format!("{a} {} {b}", self.name),
             Some((p, c)) => format!("{} {}: {a} {} {}, {b} {} {}", self.name, self.kind.word(), p.role, p.multiplicity, c.role, c.multiplicity),
         }
@@ -353,7 +385,7 @@ const PARALLEL: f32 = 18.0;
 // add them (Sugiyama) when a model's diagram shows it.
 pub fn layout(g: &Graph) -> Layout {
     let n = g.nodes.len();
-    let ranked: Vec<&Edge> = g.edges.iter().filter(|e| matches!(e.kind, EdgeKind::Inheritance | EdgeKind::Composition | EdgeKind::Link) && e.from != e.to).collect();
+    let ranked: Vec<&Edge> = g.edges.iter().filter(|e| matches!(e.kind, EdgeKind::Inheritance | EdgeKind::Realization | EdgeKind::Composition | EdgeKind::Dependency | EdgeKind::Link) && e.from != e.to).collect();
     // Longest path from the top; at most n passes, so a cycle cannot loop forever.
     let mut layer = vec![0usize; n];
     for _ in 0..n {
@@ -411,16 +443,21 @@ pub fn layout(g: &Graph) -> Layout {
             rows[l] = keyed.into_iter().map(|(_, i)| i).collect();
         }
     }
+    // Neighbours in a row that an edge joins sit far enough apart for that edge's labels.
+    let gap = |a: usize, b: usize| {
+        g.edges.iter().filter(|e| (e.from, e.to) == (a, b) || (e.from, e.to) == (b, a)).map(|e| label_texts(e).iter().map(|t| t.2).sum::<f32>() + 16.0).fold(GAP_X, f32::max)
+    };
     let mut nodes = vec![Rect::default(); n];
     let mut y = 0.0;
     for row in &rows {
-        let width: f32 = row.iter().map(|&i| g.nodes[i].size.0).sum::<f32>() + GAP_X * row.len().saturating_sub(1) as f32;
+        let gaps: Vec<f32> = row.windows(2).map(|w| gap(w[0], w[1])).collect();
+        let width: f32 = row.iter().map(|&i| g.nodes[i].size.0).sum::<f32>() + gaps.iter().sum::<f32>();
         let height = row.iter().map(|&i| g.nodes[i].size.1).fold(0.0, f32::max);
         let mut x = -width / 2.0;
-        for &i in row {
+        for (k, &i) in row.iter().enumerate() {
             let (w, h) = g.nodes[i].size;
             nodes[i] = Rect { x, y: y + (height - h) / 2.0, w, h };
-            x += w + GAP_X;
+            x += w + gaps.get(k).copied().unwrap_or(0.0);
         }
         y += height + GAP_Y;
     }
@@ -499,7 +536,8 @@ impl Selection {
 }
 
 /// A head drawn at `tip` for an edge arriving from `from`: a diamond (composition and
-/// aggregation, at the parent) or a triangle (inheritance, at the supertype), as a polygon.
+/// aggregation, at the parent), a triangle (inheritance and realization, at the supertype) or
+/// an open arrow (link and dependency, at `to`), as a polygon.
 pub fn marker(kind: EdgeKind, tip: Point, from: Point, size: f32) -> Vec<Point> {
     let (dx, dy) = (from.x - tip.x, from.y - tip.y);
     let len = (dx * dx + dy * dy).sqrt().max(1e-3);
@@ -508,9 +546,9 @@ pub fn marker(kind: EdgeKind, tip: Point, from: Point, size: f32) -> Vec<Point> 
     let at = |along: f32, across: f32| pt(tip.x + ux * along + nx * across, tip.y + uy * along + ny * across);
     match kind {
         EdgeKind::Composition | EdgeKind::Aggregation => vec![tip, at(size, size * 0.5), at(size * 2.0, 0.0), at(size, -size * 0.5)],
-        EdgeKind::Inheritance => vec![tip, at(size * 1.4, size * 0.7), at(size * 1.4, -size * 0.7)],
+        EdgeKind::Inheritance | EdgeKind::Realization => vec![tip, at(size * 1.4, size * 0.7), at(size * 1.4, -size * 0.7)],
         // An open arrow; the caller passes the `to` end as `tip`.
-        EdgeKind::Link => vec![tip, at(size * 1.4, size * 0.6), at(size * 1.4, -size * 0.6)],
+        EdgeKind::Link | EdgeKind::Dependency => vec![tip, at(size * 1.4, size * 0.6), at(size * 1.4, -size * 0.6)],
         EdgeKind::Association => Vec::new(),
     }
 }
@@ -521,7 +559,7 @@ pub fn marker(kind: EdgeKind, tip: Point, from: Point, size: f32) -> Vec<Point> 
 pub fn heads(e: &Edge, a: Point, b: Point, size: f32) -> Vec<(Vec<Point>, bool)> {
     let one = |tip, tail| (marker(e.kind, tip, tail, size), e.kind == EdgeKind::Composition);
     match (e.kind, &e.ends) {
-        (EdgeKind::Link, _) => vec![one(b, a)],
+        (EdgeKind::Link | EdgeKind::Dependency, _) => vec![one(b, a)],
         (EdgeKind::Association, Some((p, c))) if p.navigable != c.navigable => {
             let (tip, tail) = if c.navigable { (b, a) } else { (a, b) };
             vec![(marker(EdgeKind::Link, tip, tail, size), false)]
@@ -555,6 +593,26 @@ fn cover(a: &Rect, b: &Rect) -> f32 {
     w.max(0.0) * h.max(0.0)
 }
 
+/// An edge's labels before placement: which, the words, and the width at 10 pt (estimated).
+fn label_texts(e: &Edge) -> Vec<(Part, String, f32)> {
+    let name = match e.kind {
+        EdgeKind::Inheritance => "extends".to_owned(),
+        EdgeKind::Realization => "implements".to_owned(),
+        // A link's arrow already says what it is; its name is its type.
+        EdgeKind::Link => e.name.clone(),
+        _ => format!("{} {}", e.name, e.kind.word()),
+    };
+    let width = |t: &str, per_char: f32, pad: f32| t.chars().count() as f32 * per_char + pad;
+    let mut out = vec![(Part::Name, name.clone(), width(&name, 6.2, 14.0))];
+    if let Some((p, c)) = &e.ends {
+        for (part, end) in [(Part::From, p), (Part::To, c)] {
+            let t = format!("{} {}", end.role, end.multiplicity);
+            out.push((part, t.clone(), width(&t, 5.6, 0.0)));
+        }
+    }
+    out
+}
+
 /// Every edge's labels, placed greedily in edge order: each takes the first candidate spot along
 /// its edge that covers no node and no label placed before it, else the one that covers least.
 /// Deterministic; widths are estimated for 10 pt text.
@@ -565,26 +623,21 @@ pub fn labels(g: &Graph, l: &Layout) -> Vec<EdgeLabel> {
         let (dx, dy) = (b.x - a.x, b.y - a.y);
         let len = (dx * dx + dy * dy).sqrt().max(1.0);
         let (nx, ny) = (-dy / len, dx / len);
-        let name = match e.kind {
-            EdgeKind::Inheritance => "extends".to_owned(),
-            // A link's arrow already says what it is; its name is its type.
-            EdgeKind::Link => e.name.clone(),
-            _ => format!("{} {}", e.name, e.kind.word()),
-        };
-        let mut wants = vec![(Part::Name, name, 6.2, 14.0, vec![0.5, 0.4, 0.6, 0.3, 0.7, 0.2, 0.8])];
-        if let Some((p, c)) = &e.ends {
-            wants.push((Part::From, format!("{} {}", p.role, p.multiplicity), 5.6, 0.0, vec![0.12, 0.22, 0.32, 0.42]));
-            wants.push((Part::To, format!("{} {}", c.role, c.multiplicity), 5.6, 0.0, vec![0.88, 0.78, 0.68, 0.58]));
-        }
-        for (part, text, per_char, pad, ts) in wants {
-            let (w, h) = (text.chars().count() as f32 * per_char + pad, 16.0);
+        for (part, text, w) in label_texts(e) {
+            let ts: &[f32] = match part {
+                Part::Name => &[0.5, 0.4, 0.6, 0.3, 0.7, 0.2, 0.8],
+                Part::From => &[0.12, 0.22, 0.32, 0.42],
+                Part::To => &[0.88, 0.78, 0.68, 0.58],
+            };
+            let h = 16.0;
             // The name sits on the line; an end label beside it, on either side.
             let sides: &[f32] = if part == Part::Name { &[0.0] } else { &[1.0, -1.0] };
             let spots: Vec<Rect> = ts
                 .iter()
                 .flat_map(|t| sides.iter().map(move |s| (t, s)))
                 .map(|(t, s)| {
-                    let off = s * (h / 2.0 + 2.0 + (w / 2.0) * nx.abs());
+                    // Clear of the line and of the name pill centred on it.
+                    let off = s * (h + 2.0 + (w / 2.0) * nx.abs());
                     let c = pt(a.x + dx * t + nx * off, a.y + dy * t + ny * off);
                     Rect { x: c.x - w / 2.0, y: c.y - h / 2.0, w, h }
                 })

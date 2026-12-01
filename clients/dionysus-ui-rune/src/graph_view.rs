@@ -7,7 +7,7 @@
 
 use crate::render::Skin;
 use dionysus_visualization::select::tab_order;
-use dionysus_visualization::{CLASS_HEADER, EdgeKind, EdgeLabel, Graph, Item, Layout, Node, Part, Rect, Viewport, class_rows, heads};
+use dionysus_visualization::{CLASS_HEADER, Edge, EdgeKind, EdgeLabel, Graph, Item, Layout, Node, Part, Point, Rect, Viewport, class_rows, dashes, heads};
 use rune::{Drag, El, LineCap, LiveRegion, Shape, TextStyle, Tx, canvas, col, row, text};
 
 /// What to draw: a graph where `layout` put it, through `view`'s camera.
@@ -47,37 +47,55 @@ pub fn ring(k: &Skin, e: El) -> El {
     e.focus_ring(g.focus_width, g.focus_offset, k.c.border_focus)
 }
 
+/// One edge from `a` to `b` (screen points) onto `shape`: its line, dashed for realization and
+/// dependency, and its heads `size` long. Shared by the drawing and by legends.
+#[allow(clippy::too_many_arguments)]
+pub fn edge_onto(mut shape: Shape, e: &Edge, a: Point, b: Point, width: f32, size: f32, colour: rune::Color, hollow: rune::Color) -> Shape {
+    match e.kind.dash() {
+        Some((on, off)) => {
+            let z = size / 7.0;
+            for [p, q] in dashes(a, b, on * z, off * z) {
+                shape = shape.line([p.x, p.y], [q.x, q.y], width, LineCap::Butt, colour);
+            }
+        }
+        None => shape = shape.line([a.x, a.y], [b.x, b.y], width, LineCap::Butt, colour),
+    }
+    for (head, filled) in heads(e, a, b, size) {
+        let head: Vec<[f32; 2]> = head.iter().map(|p| [p.x, p.y]).collect();
+        let mut outline = head.clone();
+        outline.push(head[0]);
+        shape = shape.fill(head, if filled { colour } else { hollow }).stroke(outline, width.max(1.5), colour);
+    }
+    shape
+}
+
 /// Lines and heads in one shape, under the nodes. Composition: a filled diamond at the parent;
-/// aggregation: a hollow diamond; inheritance: a hollow triangle at the supertype; link: an open
-/// arrow at its `to` end; association: a plain thin line, with an open arrow at the one end it
-/// is navigable to, if only one. The kind is also written on every edge's label.
+/// aggregation: a hollow diamond; inheritance: a hollow triangle at the supertype; realization:
+/// the same triangle on a dashed line; link and dependency (dashed): an open arrow at the `to`
+/// end; association: a plain thin line, with an open arrow at the one end it is navigable to,
+/// if only one. The kind is also written on every edge's label.
 fn edges_shape(gv: &GraphView, k: &Skin) -> Shape {
     let v = gv.view;
     let (line, chosen, hollow) = (k.c.text_weak, k.c.bg_accent, k.c.layer_01);
     let mut shape = Shape::new();
     for (i, (e, [a, b])) in gv.graph.edges.iter().zip(&gv.layout.edges).enumerate() {
         let sel = gv.selected.contains(&Item::Edge(i));
-        let (a, b) = (v.to_screen(*a), v.to_screen(*b));
         let colour = if sel { chosen } else { line };
         let width = if sel { 3.5 } else if e.kind == EdgeKind::Association { 1.0 } else { 1.5 };
-        shape = shape.line([a.x, a.y], [b.x, b.y], width, LineCap::Butt, colour);
-        for (head, filled) in heads(e, a, b, 7.0 * v.zoom.max(0.6)) {
-            let head: Vec<[f32; 2]> = head.iter().map(|p| [p.x, p.y]).collect();
-            let mut outline = head.clone();
-            outline.push(head[0]);
-            shape = shape.fill(head, if filled { colour } else { hollow }).stroke(outline, width.max(1.5), colour);
-        }
+        shape = edge_onto(shape, e, v.to_screen(*a), v.to_screen(*b), width, 7.0 * v.zoom.max(0.6), colour, hollow);
     }
     shape
 }
 
-/// A node's contents as a UML class box: the name compartment («abstract» above an abstract
-/// class's name, "selected" under it when selected), then a divider and the rows of each
+/// A node's contents as a UML class box: the name compartment («interface» or «abstract» above
+/// the name, "selected" under it when selected), then a divider and the rows of each
 /// compartment, as [`class_rows`] places them. Rows are pressable when the view edits them.
 fn class_box<S: 'static>(n: &Node, i: usize, r: &Rect, z: f32, on: bool, k: &Skin, open: Option<Open<S>>) -> Vec<El> {
     let Some(c) = &n.class else { return Vec::new() };
     let mut head = col().absolute(0.0, 0.0).size(r.w, CLASS_HEADER * z).center().gap(1.0 * z);
-    if c.is_abstract {
+    if c.is_interface {
+        head = head.child(text("«interface»").font(TextStyle::new(10.0 * z, 400.0)).color(k.c.text_weak));
+    } else if c.is_abstract {
         head = head.child(text("«abstract»").font(TextStyle::new(10.0 * z, 400.0)).color(k.c.text_weak));
     }
     head = head.child(text(n.name.clone()).font(TextStyle::new(13.0 * z, 650.0)).color(k.c.text_strong));
