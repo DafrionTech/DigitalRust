@@ -14,7 +14,7 @@ use std::sync::Mutex;
 use dionysus_theme::{Appearance, Look, ThemeId};
 use dionysus_ui_rune::class_editor::{self, ClassEditor, HasClassEditor};
 use dionysus_ui_rune::render::Skin;
-use dionysus_visualization::class::{ClassEdit, ClassModel, MemoryHost, checkout, order_management, order_palette, order_rule, stress_classes};
+use dionysus_visualization::class::{ClassEdit, ClassModel, ClassStyle, MemoryHost, checkout, shop_entities, order_management, order_palette, order_rule, stress_classes};
 use dionysus_visualization::edit::{HostAnswer, ProposalId};
 use dionysus_visualization::select::Mods;
 use dionysus_visualization::{EdgeKind, Item};
@@ -29,10 +29,12 @@ enum Fixture {
     Order,
     /// Read-only: no palette, so the editor proposes nothing.
     Uml,
+    /// The shop's data model as an ER diagram (#97): the same class engine, read-only.
+    Er,
     Stress100,
 }
 
-const FIXTURES: [(Fixture, &str); 3] = [(Fixture::Order, "Order management"), (Fixture::Uml, "UML class, read-only"), (Fixture::Stress100, "Stress 100 classes")];
+const FIXTURES: [(Fixture, &str); 4] = [(Fixture::Order, "Order management"), (Fixture::Uml, "UML class, read-only"), (Fixture::Er, "ER data model, read-only"), (Fixture::Stress100, "Stress 100 classes")];
 
 /// A host that allows anything well-formed: the stress model has no house rules.
 fn no_rule(_: &ClassModel, _: &ClassEdit) -> Result<(), String> {
@@ -66,14 +68,17 @@ impl Gallery {
         let (model, rule) = match fixture {
             Fixture::Order => (order_management(), order_rule as fn(&ClassModel, &ClassEdit) -> Result<(), String>),
             Fixture::Uml => (checkout(), no_rule as fn(&ClassModel, &ClassEdit) -> Result<(), String>),
+            Fixture::Er => (shop_entities(), no_rule as fn(&ClassModel, &ClassEdit) -> Result<(), String>),
             Fixture::Stress100 => (stress_classes(100, SEED), no_rule as fn(&ClassModel, &ClassEdit) -> Result<(), String>),
         };
         let host = MemoryHost::new(model, rule);
-        let palette = (fixture != Fixture::Uml).then(order_palette);
-        let mut editor = ClassEditor::new(host.model.clone(), host.revision, palette, SIZE, None);
+        let palette = (!matches!(fixture, Fixture::Uml | Fixture::Er)).then(order_palette);
+        let style = if fixture == Fixture::Er { ClassStyle::Er } else { ClassStyle::Uml };
+        let mut editor = ClassEditor::new(host.model.clone(), host.revision, palette, SIZE, None).with_style(style);
         editor.export_name = match fixture {
             Fixture::Order => "order-management".into(),
             Fixture::Uml => "uml-checkout".into(),
+            Fixture::Er => "er-shop".into(),
             Fixture::Stress100 => "stress-100-classes".into(),
         };
         Gallery { look: Look::default(), fixture, host, editor, panels: true, saved: None, bench: None }
@@ -294,6 +299,15 @@ const SCENES: &[(&str, Scene)] = &[
         s.look = Look::new(ThemeId::EnterpriseLight, Appearance::Light);
         s.load(Fixture::Uml);
     }),
+    // #97: the shop's data model as ER, the aggregate root in the accent; dark and light.
+    ("er", |s| {
+        s.load(Fixture::Er);
+        s.select_class("Product", Mods::default());
+    }),
+    ("er-light", |s| {
+        s.look = Look::new(ThemeId::EnterpriseLight, Appearance::Light);
+        s.load(Fixture::Er);
+    }),
     ("stress-100", |s| s.load(Fixture::Stress100)),
 ];
 
@@ -401,6 +415,21 @@ mod tests {
         let s = scene("uml");
         let picked = s.editor.selection.primary().map(|i| s.editor.graph.properties(i).to_vec());
         assert_eq!(picked.and_then(|p| p.into_iter().find(|p| p.name == "Kind")).map(|p| p.value), Some("interface".into()));
+    }
+
+    #[test]
+    fn the_er_scene_is_read_only_within_budget_with_keys_and_one_root() {
+        for name in ["er", "er-light"] {
+            let s = scene(name);
+            assert!(!s.editor.editable(), "{name} proposes nothing");
+            assert!(dionysus_visualization::class::over_budget(&s.editor.graph).is_empty());
+            let svg = s.editor.svg();
+            assert!(svg.contains("AGGREGATE ROOT") && svg.contains("# id") && svg.contains("→ customer_id") && svg.contains(">N<"), "{name}");
+            assert!(!svg.contains("«interface»") && !svg.contains("association"), "{name}: ER words, not UML's");
+        }
+        let s = scene("er");
+        let picked = s.editor.selection.primary().map(|i| s.editor.graph.properties(i).to_vec());
+        assert_eq!(picked.and_then(|p| p.into_iter().find(|p| p.name == "Fields")).map(|p| p.value), Some("# id (UUID); → category_id (UUID); sku (String); name (String)".into()));
     }
 
     #[test]

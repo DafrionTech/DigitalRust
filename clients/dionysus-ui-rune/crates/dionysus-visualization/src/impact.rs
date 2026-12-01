@@ -252,7 +252,7 @@ fn bfs(
 }
 
 /// Strongly connected components (Kosaraju, iterative): the component of each node.
-fn components(n: usize, edges: &[(usize, usize)]) -> Vec<usize> {
+pub(crate) fn components(n: usize, edges: &[(usize, usize)]) -> Vec<usize> {
     let (mut out, mut inn) = (vec![Vec::new(); n], vec![Vec::new(); n]);
     for &(a, b) in edges {
         out[a].push(b);

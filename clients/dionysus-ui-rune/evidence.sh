@@ -49,9 +49,9 @@ mkdir -p $e/graph-gallery
 for scene in small-readonly small-editable-events small-editable-stale stress-100 stress-1000; do
   env -u DISPLAY -u WAYLAND_DISPLAY target/debug/dionysus-graph-gallery --scene $scene --settle --snap $e/graph-gallery/$scene.png > /dev/null
 done
-# Class diagram editor gallery (DigitalRust #59, #98): the order-management model through the editor, and the read-only UML class diagram.
+# Class diagram editor gallery (DigitalRust #59, #97, #98): the order-management model through the editor, the read-only UML class diagram and the ER data model.
 mkdir -p $e/class-gallery
-for scene in order order-events order-inline-error order-stale order-overview order-reopened uml uml-light stress-100; do
+for scene in order order-events order-inline-error order-stale order-overview order-reopened uml uml-light er er-light stress-100; do
   env -u DISPLAY -u WAYLAND_DISPLAY target/debug/dionysus-class-gallery --scene $scene --settle --snap $e/class-gallery/$scene.png > /dev/null
 done
 # GalaxyView (DigitalRust #61): clustered fixtures through galaxy_view.
@@ -64,9 +64,9 @@ mkdir -p $e/impact-gallery
 for scene in db-inbound web-outbound api-both calls-only truncated compare unknown; do
   env -u DISPLAY -u WAYLAND_DISPLAY target/debug/dionysus-impact-gallery --scene $scene --settle --snap $e/impact-gallery/$scene.png > /dev/null
 done
-# Structure and architecture diagrams (DigitalRust #63 read-only, #81-#88): one fixture per notation, dark and light.
+# Structure and architecture diagrams (DigitalRust #63 read-only, #81-#88) and models and dependencies (#99-#104): one fixture per notation, dark and light.
 mkdir -p $e/architecture
-for scene in architecture current-state high-level deployment nested layers delta medallion; do
+for scene in architecture current-state high-level deployment nested layers delta medallion schema dependency trace matrix integration sbgn; do
   for look in "" -light; do
     env -u DISPLAY -u WAYLAND_DISPLAY target/debug/dionysus-architecture-gallery --scene $scene$look --settle --snap $e/architecture/$scene$look.png > /dev/null
   done

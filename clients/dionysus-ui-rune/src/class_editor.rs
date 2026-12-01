@@ -11,7 +11,7 @@ use std::fmt::Write as _;
 
 use crate::graph_view::{self, GraphView, Hooks, ring};
 use crate::render::{Skin, heading};
-use dionysus_visualization::class::{Class, ClassEdit, ClassModel, History, LEGEND, Member, Palette, RelEnd, Relation, is_name, over_budget, parse_member, sample, svg};
+use dionysus_visualization::class::{self, Class, ClassEdit, ClassModel, ClassStyle, History, Member, Palette, RelEnd, Relation, is_name, over_budget, parse_member, sample, svg};
 use dionysus_visualization::edit::{HostAnswer, ItemId, Moves, ProposalId, Proposals, Revision, Snapshot, refresh};
 use dionysus_visualization::select::{Dir, Mods, MultiSelection, along};
 use dionysus_visualization::{CLASS_HEADER, CLASS_PAD, CLASS_ROW, EdgeKind, EdgeLabel, Graph, Item, Layout, Point, Rect, Viewport, class_rows, hit, labels, layout, pt};
@@ -75,6 +75,8 @@ pub struct ClassEditor {
     pub as_list: bool,
     /// Rewrites the drawn graph's inspector rows, e.g. with a server's own property view model.
     pub decorate: Option<fn(&mut Graph)>,
+    /// UML classes, or the same model as an ER data model (#97).
+    pub style: ClassStyle,
     /// The file name an SVG export writes, without ".svg".
     pub export_name: String,
     /// What the last presentation command did, said in the events list.
@@ -108,6 +110,7 @@ impl ClassEditor {
             fields: Default::default(),
             as_list: false,
             decorate,
+            style: ClassStyle::Uml,
             export_name: "class-diagram".into(),
             notice: None,
             grab: pt(0.0, 0.0),
@@ -119,13 +122,21 @@ impl ClassEditor {
         ed
     }
 
+    /// The same editor drawing its model in `style`.
+    pub fn with_style(mut self, style: ClassStyle) -> ClassEditor {
+        self.style = style;
+        self.rebuild();
+        self.fit();
+        self
+    }
+
     pub fn editable(&self) -> bool {
         self.palette.is_some()
     }
 
     /// The drawn graph and a fresh automatic layout; pins and sizes are applied on top.
     fn rebuild(&mut self) {
-        self.graph = self.model.graph(&self.collapsed);
+        self.graph = self.model.graph_as(self.style, &self.collapsed);
         if let Some(f) = self.decorate {
             f(&mut self.graph);
         }
@@ -387,7 +398,7 @@ impl ClassEditor {
             EdgeKind::Dependency => (a, b, Default::default()),
             _ => (a, b, (RelEnd { multiplicity: "1".into(), ..RelEnd::default() }, RelEnd { multiplicity: "0..*".into(), ..RelEnd::default() })),
         };
-        let relation = Relation { id: self.model.fresh("relation"), kind, from, to, name: String::new(), ends, constraint: String::new() };
+        let relation = Relation { id: self.model.fresh("relation"), kind, from, to, name: String::new(), ends, constraint: String::new(), keys: Default::default() };
         self.propose(ClassEdit::Relate { relation });
     }
 
@@ -801,15 +812,21 @@ pub fn list<S: HasClassEditor>(ed: &ClassEditor, k: &Skin) -> El {
         .child(col().role("list").label("Inheritance and relationships").gap(k.s(2.0)).children(edges))
 }
 
-/// The six relation kinds, each as a drawn sample and in words ([`LEGEND`]), then any
+/// The style's notation ([`class::legend`]: UML's six relation kinds, or ER's line,
+/// cardinality, keys and focal entity), each with a drawn sample where it has one, then any
 /// [`over_budget`] notes: the whole notation, used or not, under every class diagram.
 pub fn legend(ed: &ClassEditor, k: &Skin) -> El {
-    let samples = LEGEND.iter().map(|(kind, meaning)| {
+    let samples = class::legend(ed.style).into_iter().map(|(kind, meaning)| {
         // Every head on the right: a dependency's arrow is at `to`, the others at `from`.
         let (l, r) = (pt(2.0, 7.0), pt(40.0, 7.0));
-        let (a, b) = if *kind == EdgeKind::Dependency { (l, r) } else { (r, l) };
-        let shape = graph_view::edge_onto(Shape::new(), &sample(*kind), a, b, 1.5, 6.0, k.c.text_weak, k.c.layer_01);
-        row().gap(k.s(6.0)).center_y().child(rune::canvas(shape).size(42.0, 14.0).a11y_hidden()).child(text(*meaning).font(k.ty.small).color(k.c.text_strong))
+        let sample_el = match kind {
+            Some(kind) => {
+                let (a, b) = if kind == EdgeKind::Dependency { (l, r) } else { (r, l) };
+                rune::canvas(graph_view::edge_onto(Shape::new(), &sample(kind), a, b, 1.5, 6.0, k.c.text_weak, k.c.layer_01)).size(42.0, 14.0).a11y_hidden()
+            }
+            None => row().size(42.0, 14.0).a11y_hidden(),
+        };
+        row().gap(k.s(6.0)).center_y().child(sample_el).child(text(meaning).font(k.ty.small).color(k.c.text_strong))
     });
     let notes = over_budget(&ed.graph).into_iter().map(|n| text(format!("Over budget: {n}")).font(k.ty.small).color(k.c.warning.fg).wrap());
     col()
@@ -817,7 +834,7 @@ pub fn legend(ed: &ClassEditor, k: &Skin) -> El {
         .w(ed.size.0)
         .gap(k.s(2.0))
         .role("list")
-        .label("Legend: class relations")
+        .label(if ed.style == ClassStyle::Er { "Legend: data model" } else { "Legend: class relations" })
         .children(samples)
         .child(col().gap(k.s(2.0)).children(notes).live_region(LiveRegion::Polite))
 }
@@ -850,7 +867,7 @@ pub fn edit_panel<S: HasClassEditor>(ed: &ClassEditor, k: &Skin) -> El {
                 body = body.child(line(p.name, p.value.clone()));
             }
             match item {
-                Item::Node(i) => format!("Class {}", ed.graph.nodes[i].name),
+                Item::Node(i) => format!("{} {}", if ed.style == ClassStyle::Er { "Entity" } else { "Class" }, ed.graph.nodes[i].name),
                 Item::Edge(i) => ed.graph.edges[i].title(&ed.graph),
             }
         }

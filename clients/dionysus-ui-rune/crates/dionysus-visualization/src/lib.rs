@@ -22,6 +22,9 @@ pub mod impact;
 pub mod architecture;
 /// ArchitectureCanvas creation: host metamodel, toolbox, quicklinks and a reference host (#63).
 pub mod canvas;
+/// Models and dependencies drawn as ArchitectureCanvas figures: database schema, dependency
+/// graph, requirement traceability, security matrix, data platform integration, SBGN (#99–#104).
+pub mod models;
 
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub struct Point {
@@ -151,6 +154,11 @@ pub struct ClassBox {
     /// Only the name compartment is shown; the rows stay in the model.
     pub collapsed: bool,
     pub compartments: Vec<Vec<String>>,
+    /// Words above the name in place of «interface» or «abstract», such as "ENTITY"; empty for
+    /// UML's own.
+    pub tag: String,
+    /// The diagram's focal element: drawn in the accent, and its `tag` says why.
+    pub focal: bool,
 }
 
 /// World points of a class box's name compartment, of each member row, and of the padding
@@ -215,6 +223,12 @@ pub struct Edge {
 }
 
 impl Edge {
+    /// An association with no role at either end: an ER relationship, read by its name and
+    /// ranked like a link, its first end (the "one" side) above.
+    pub fn relationship(&self) -> bool {
+        self.kind == EdgeKind::Association && self.ends.as_ref().is_some_and(|(a, b)| a.role.is_empty() && b.role.is_empty())
+    }
+
     /// What the edge says in words, for its label and for assistive technology.
     pub fn title(&self, g: &Graph) -> String {
         let (a, b) = (&g.nodes[self.from].name, &g.nodes[self.to].name);
@@ -389,7 +403,7 @@ const PARALLEL: f32 = 18.0;
 // add them (Sugiyama) when a model's diagram shows it.
 pub fn layout(g: &Graph) -> Layout {
     let n = g.nodes.len();
-    let ranked: Vec<&Edge> = g.edges.iter().filter(|e| matches!(e.kind, EdgeKind::Inheritance | EdgeKind::Realization | EdgeKind::Composition | EdgeKind::Dependency | EdgeKind::Link) && e.from != e.to).collect();
+    let ranked: Vec<&Edge> = g.edges.iter().filter(|e| (matches!(e.kind, EdgeKind::Inheritance | EdgeKind::Realization | EdgeKind::Composition | EdgeKind::Dependency | EdgeKind::Link) || e.relationship()) && e.from != e.to).collect();
     // Longest path from the top; at most n passes, so a cycle cannot loop forever.
     let mut layer = vec![0usize; n];
     for _ in 0..n {
@@ -604,13 +618,15 @@ fn label_texts(e: &Edge) -> Vec<(Part, String, f32)> {
         EdgeKind::Realization => "implements".to_owned(),
         // A link's arrow already says what it is; its name is its type.
         EdgeKind::Link => e.name.clone(),
+        // An association without roles (an ER relationship) reads by its name alone.
+        EdgeKind::Association if e.relationship() => e.name.clone(),
         _ => format!("{} {}", e.name, e.kind.word()),
     };
     let width = |t: &str, per_char: f32, pad: f32| t.chars().count() as f32 * per_char + pad;
     let mut out = vec![(Part::Name, name.clone(), width(&name, 6.2, 14.0))];
     if let Some((p, c)) = &e.ends {
         for (part, end) in [(Part::From, p), (Part::To, c)] {
-            let t = format!("{} {}", end.role, end.multiplicity);
+            let t = format!("{} {}", end.role, end.multiplicity).trim().to_owned();
             out.push((part, t.clone(), width(&t, 5.6, 0.0)));
         }
     }

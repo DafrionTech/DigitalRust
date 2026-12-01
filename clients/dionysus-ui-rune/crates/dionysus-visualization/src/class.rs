@@ -52,6 +52,10 @@ pub struct Attribute {
     /// Empty or "1": exactly one, and not written.
     pub multiplicity: String,
     pub read_only: bool,
+    /// UML `{id}`: part of what identifies an instance; an ER primary key, a table's `PK`.
+    pub is_id: bool,
+    /// UML `{unique}`: no two instances share the value; a table's `UQ`.
+    pub unique: bool,
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
@@ -99,7 +103,7 @@ impl Member {
         }
     }
 
-    /// "+ total: Money [0..1] {readOnly}" or "+ cancel(reason: String): Boolean".
+    /// "+ total: Money [0..1] {id, unique, readOnly}" or "+ cancel(reason: String): Boolean".
     pub fn uml(&self) -> String {
         match self {
             Member::Attribute(a) => {
@@ -110,8 +114,9 @@ impl Member {
                 if !a.multiplicity.is_empty() && a.multiplicity != "1" {
                     let _ = write!(s, " [{}]", a.multiplicity);
                 }
-                if a.read_only {
-                    s.push_str(" {readOnly}");
+                let modifiers: Vec<&str> = [(a.is_id, "id"), (a.unique, "unique"), (a.read_only, "readOnly")].into_iter().filter_map(|(on, w)| on.then_some(w)).collect();
+                if !modifiers.is_empty() {
+                    let _ = write!(s, " {{{}}}", modifiers.join(", "));
                 }
                 s
             }
@@ -131,6 +136,8 @@ pub struct Class {
     pub is_abstract: bool,
     /// A UML interface: «interface» above its name; only classes realize it.
     pub is_interface: bool,
+    /// The UML package (a table's SQL schema) it belongs to; empty for none.
+    pub package: String,
     pub attributes: Vec<Attribute>,
     pub operations: Vec<Operation>,
 }
@@ -175,8 +182,13 @@ pub struct Relation {
     pub name: String,
     /// The ends at `from` and at `to`; unused for inheritance, realization and dependency.
     pub ends: (RelEnd, RelEnd),
-    /// A UML constraint without braces, such as "ordered"; empty for none.
+    /// A UML constraint without braces, such as "ordered"; empty for none. A foreign key's
+    /// referential action, such as "ON DELETE CASCADE", is its constraint.
     pub constraint: String,
+    /// A foreign key, as attribute ids: the referenced attribute of `from`, then the referencing
+    /// attribute of `to`; both empty when the relation is not a key. Only associations,
+    /// aggregations and compositions carry one.
+    pub keys: (String, String),
 }
 
 /// What the host offers the editor: attribute, parameter and return types (class names are
@@ -248,9 +260,16 @@ pub fn is_multiplicity(s: &str) -> bool {
     }
 }
 
-/// A type is a name, optionally followed by "[...]" (as "Movie[*]"); empty is untyped.
+/// A type is a name, optionally followed by "[...]" (as "Movie[*]") or by a SQL length or
+/// precision (as "varchar(80)" or "numeric(12,2)"); empty is untyped.
 fn is_type(s: &str) -> bool {
-    s.is_empty() || is_name(s.split_once('[').map_or(s, |(n, rest)| if rest.ends_with(']') && is_multiplicity(&rest[..rest.len() - 1]) { n } else { "" }))
+    let sized = |args: &str| args.split(',').all(|a| !a.trim().is_empty() && a.trim().chars().all(|c| c.is_ascii_digit()));
+    s.is_empty()
+        || is_name(match (s.split_once('['), s.split_once('(')) {
+            (Some((n, rest)), _) => if rest.ends_with(']') && is_multiplicity(&rest[..rest.len() - 1]) { n } else { "" },
+            (_, Some((n, rest))) => if rest.strip_suffix(')').is_some_and(sized) { n } else { "" },
+            _ => s,
+        })
 }
 
 /// A parameter list a diagram leaves out, as UML allows: `list_movie(…): Movie[*]`.
@@ -267,7 +286,7 @@ pub fn parse_member(text: &str, id: &str) -> Result<Member, String> {
     };
     let name_ok = |n: &str, what: &str| if is_name(n) { Ok(n.to_owned()) } else { Err(format!("\"{n}\" is not a valid {what} name")) };
     let type_ok = |ty: &str| if is_type(ty) { Ok(ty.to_owned()) } else { Err(format!("\"{ty}\" is not a valid type")) };
-    if let Some(open) = rest.find('(') {
+    if let Some(open) = rest.find('(').filter(|&o| rest.find(':').is_none_or(|c| o < c)) {
         let close = rest.rfind(')').filter(|&c| c > open).ok_or("an operation needs a closing parenthesis")?;
         let after = rest[close + 1..].trim();
         let returns = match after.strip_prefix(':') {
@@ -293,10 +312,14 @@ pub fn parse_member(text: &str, id: &str) -> Result<Member, String> {
         }
         return Ok(Member::Operation(Operation { id: id.to_owned(), visibility, name: name_ok(rest[..open].trim(), "operation")?, params, returns }));
     }
-    let (rest, read_only) = match rest.strip_suffix("{readOnly}") {
-        Some(r) => (r.trim_end(), true),
-        None => (rest, false),
+    let (rest, modifiers) = match rest.strip_suffix('}').and_then(|r| r.rsplit_once('{')) {
+        Some((r, m)) => (r.trim_end(), m.split(',').map(str::trim).collect::<Vec<_>>()),
+        None => (rest, Vec::new()),
     };
+    if let Some(m) = modifiers.iter().find(|m| !["id", "unique", "readOnly"].contains(m)) {
+        return Err(format!("\"{m}\" is not a modifier (id, unique or readOnly)"));
+    }
+    let has = |w: &str| modifiers.contains(&w);
     // A trailing " [m]" is the multiplicity; "Type[m]" without the space stays part of the type.
     let (rest, multiplicity) = match rest.strip_suffix(']').and_then(|r| r.rsplit_once(" [")) {
         Some((r, m)) => (r.trim_end(), m.trim().to_owned()),
@@ -306,7 +329,7 @@ pub fn parse_member(text: &str, id: &str) -> Result<Member, String> {
         return Err(format!("\"{multiplicity}\" is not a multiplicity"));
     }
     let (name, ty) = rest.split_once(':').map_or((rest.trim(), ""), |(n, ty)| (n.trim(), ty.trim()));
-    Ok(Member::Attribute(Attribute { id: id.to_owned(), visibility, name: name_ok(name, "attribute")?, ty: type_ok(ty)?, multiplicity, read_only }))
+    Ok(Member::Attribute(Attribute { id: id.to_owned(), visibility, name: name_ok(name, "attribute")?, ty: type_ok(ty)?, multiplicity, read_only: has("readOnly"), is_id: has("id"), unique: has("unique") }))
 }
 
 // ---- The model ----
@@ -444,6 +467,17 @@ impl ClassModel {
                 }
             }
         }
+        let (a, b) = &r.keys;
+        if !(a.is_empty() && b.is_empty()) {
+            if r.kind.generalizes() || r.kind == EdgeKind::Dependency {
+                return Err(format!("a {} has no key", r.kind.word()));
+            }
+            for (class, key) in [(&r.from, a), (&r.to, b)] {
+                if !self.class(class).is_some_and(|c| c.attributes.iter().any(|x| x.id == *key)) {
+                    return Err(format!("{} has no attribute {key} for the key", self.class_name(class)));
+                }
+            }
+        }
         Ok(())
     }
 
@@ -459,7 +493,10 @@ impl ClassModel {
                     return Err(format!("the id {} is taken", class.id));
                 }
                 self.check_class_name(&class.name, "")?;
-                let mut c = Class { id: class.id.clone(), name: class.name.clone(), is_abstract: class.is_abstract, is_interface: class.is_interface, ..Class::default() };
+                if !class.package.is_empty() && !is_name(&class.package) {
+                    return Err(format!("\"{}\" is not a valid package name", class.package));
+                }
+                let mut c = Class { id: class.id.clone(), name: class.name.clone(), is_abstract: class.is_abstract, is_interface: class.is_interface, package: class.package.clone(), ..Class::default() };
                 for m in class.members() {
                     check_member(&c, &m)?;
                     put_member(&mut c, m, None);
@@ -485,6 +522,9 @@ impl ClassModel {
             }
             ClassEdit::RemoveMember { class, member } => {
                 let i = at(class, self)?;
+                if let Some(r) = self.relations.iter().find(|r| r.keys.0 == *member || r.keys.1 == *member) {
+                    return Err(format!("the key of {} uses it; change that relation first", if r.name.is_empty() { &r.id } else { &r.name }));
+                }
                 let c = &mut self.classes[i];
                 let before = c.attributes.len() + c.operations.len();
                 c.attributes.retain(|a| a.id != *member);
@@ -587,7 +627,7 @@ impl ClassModel {
                 let attributes = rows(c.attributes.iter().cloned().map(Member::Attribute).collect());
                 let operations = rows(c.operations.iter().cloned().map(Member::Operation).collect());
                 let note = if c.is_interface { "interface" } else if c.is_abstract { "abstract" } else { "concrete" };
-                let class = ClassBox { is_abstract: c.is_abstract, is_interface: c.is_interface, collapsed: collapsed.contains(&c.id), compartments: vec![attributes.clone(), operations.clone()] };
+                let class = ClassBox { is_abstract: c.is_abstract, is_interface: c.is_interface, collapsed: collapsed.contains(&c.id), compartments: vec![attributes.clone(), operations.clone()], ..ClassBox::default() };
                 let list = |v: Vec<String>| if v.is_empty() { "none".to_owned() } else { v.join("; ") };
                 Node {
                     id: c.id.clone(),
@@ -669,6 +709,7 @@ impl ClassModel {
                 name: t.name.to_owned(),
                 is_abstract: t.is_abstract,
                 is_interface: false,
+                package: String::new(),
                 attributes: t
                     .values
                     .iter()
@@ -698,7 +739,7 @@ impl ClassModel {
             })
             .collect();
         let inheritance = model.types.iter().filter_map(|t| {
-            Some(Relation { id: format!("extends:{}", t.name), kind: EdgeKind::Inheritance, from: t.extends?.to_owned(), to: t.name.to_owned(), name: String::new(), ends: Default::default(), constraint: String::new() })
+            Some(Relation { id: format!("extends:{}", t.name), kind: EdgeKind::Inheritance, from: t.extends?.to_owned(), to: t.name.to_owned(), name: String::new(), ends: Default::default(), constraint: String::new(), keys: Default::default() })
         });
         let end = |e: &digitalrust_core::entity::End| RelEnd { role: e.role.to_owned(), multiplicity: crate::multiplicity(e), navigable: e.navigable };
         let relationships = model.relationships.iter().map(|r| Relation {
@@ -713,6 +754,7 @@ impl ClassModel {
             name: r.name.to_owned(),
             ends: (end(&r.parent), end(&r.child)),
             constraint: String::new(),
+            keys: Default::default(),
         });
         ClassModel { classes, relations: inheritance.chain(relationships).collect() }
     }
@@ -725,9 +767,16 @@ impl ClassModel {
         let mut out = String::from("dionysus-class-model\t1\n");
         let vis = |v: Visibility| v.symbol();
         for c in &self.classes {
-            let _ = writeln!(out, "class\t{}\t{}\t{}", esc(&c.id), esc(&c.name), if c.is_interface { "interface" } else if c.is_abstract { "abstract" } else { "concrete" });
+            let _ = write!(out, "class\t{}\t{}\t{}", esc(&c.id), esc(&c.name), if c.is_interface { "interface" } else if c.is_abstract { "abstract" } else { "concrete" });
+            if !c.package.is_empty() {
+                let _ = write!(out, "\t{}", esc(&c.package));
+            }
+            out.push('\n');
             for a in &c.attributes {
-                let _ = writeln!(out, "attribute\t{}\t{}\t{}\t{}\t{}\t{}", esc(&a.id), vis(a.visibility), esc(&a.name), esc(&a.ty), esc(&a.multiplicity), if a.read_only { "readOnly" } else { "-" });
+                let _ = writeln!(out, "attribute\t{}\t{}\t{}\t{}\t{}\t{}", esc(&a.id), vis(a.visibility), esc(&a.name), esc(&a.ty), esc(&a.multiplicity), {
+                    let m: Vec<&str> = [(a.read_only, "readOnly"), (a.is_id, "id"), (a.unique, "unique")].into_iter().filter_map(|(on, w)| on.then_some(w)).collect();
+                    if m.is_empty() { "-".to_owned() } else { m.join(",") }
+                });
             }
             for o in &c.operations {
                 let _ = write!(out, "operation\t{}\t{}\t{}\t{}", esc(&o.id), vis(o.visibility), esc(&o.name), esc(&o.returns));
@@ -739,7 +788,12 @@ impl ClassModel {
         }
         for r in &self.relations {
             let end = |e: &RelEnd| format!("{}\t{}\t{}", esc(&e.role), esc(&e.multiplicity), if e.navigable { "navigable" } else { "-" });
-            let _ = writeln!(out, "relation\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}", esc(&r.id), r.kind.word(), esc(&r.from), esc(&r.to), esc(&r.name), esc(&r.constraint), end(&r.ends.0), end(&r.ends.1));
+            let _ = write!(out, "relation\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}", esc(&r.id), r.kind.word(), esc(&r.from), esc(&r.to), esc(&r.name), esc(&r.constraint), end(&r.ends.0), end(&r.ends.1));
+            // A key adds two fields; a model without keys writes what version 1 always wrote.
+            if !r.keys.0.is_empty() {
+                let _ = write!(out, "\t{}\t{}", esc(&r.keys.0), esc(&r.keys.1));
+            }
+            out.push('\n');
         }
         out
     }
@@ -761,12 +815,14 @@ impl ClassModel {
             let edit = match f[0].as_str() {
                 "" if line.is_empty() => continue,
                 "class" => {
-                    want(4)?;
-                    ClassEdit::AddClass { class: Class { id: f[1].clone(), name: f[2].clone(), is_abstract: f[3] == "abstract", is_interface: f[3] == "interface", ..Class::default() } }
+                    if f.len() != 5 {
+                        want(4)?;
+                    }
+                    ClassEdit::AddClass { class: Class { id: f[1].clone(), name: f[2].clone(), is_abstract: f[3] == "abstract", is_interface: f[3] == "interface", package: f.get(4).cloned().unwrap_or_default(), ..Class::default() } }
                 }
                 "attribute" => {
                     want(7)?;
-                    let member = Member::Attribute(Attribute { id: f[1].clone(), visibility: vis(&f[2])?, name: f[3].clone(), ty: f[4].clone(), multiplicity: f[5].clone(), read_only: f[6] == "readOnly" });
+                    let member = Member::Attribute(Attribute { id: f[1].clone(), visibility: vis(&f[2])?, name: f[3].clone(), ty: f[4].clone(), multiplicity: f[5].clone(), read_only: f[6].split(',').any(|m| m == "readOnly"), is_id: f[6].split(',').any(|m| m == "id"), unique: f[6].split(',').any(|m| m == "unique") });
                     ClassEdit::SetMember { class: last(&mut read)?, member, at: None }
                 }
                 "operation" if f.len() >= 5 => {
@@ -775,10 +831,12 @@ impl ClassModel {
                     ClassEdit::SetMember { class: last(&mut read)?, member, at: None }
                 }
                 "relation" => {
-                    want(13)?;
+                    if f.len() != 15 {
+                        want(13)?;
+                    }
                     let kind = [EdgeKind::Inheritance, EdgeKind::Realization, EdgeKind::Association, EdgeKind::Aggregation, EdgeKind::Composition, EdgeKind::Dependency].into_iter().find(|k| k.word() == f[2]).ok_or_else(|| at(format!("\"{}\" is not a relation kind", f[2])))?;
                     let end = |i: usize| RelEnd { role: f[i].clone(), multiplicity: f[i + 1].clone(), navigable: f[i + 2] == "navigable" };
-                    ClassEdit::Relate { relation: Relation { id: f[1].clone(), kind, from: f[3].clone(), to: f[4].clone(), name: f[5].clone(), constraint: f[6].clone(), ends: (end(7), end(10)) } }
+                    ClassEdit::Relate { relation: Relation { id: f[1].clone(), kind, from: f[3].clone(), to: f[4].clone(), name: f[5].clone(), constraint: f[6].clone(), ends: (end(7), end(10)), keys: if f.len() == 15 { (f[13].clone(), f[14].clone()) } else { Default::default() } } }
                 }
                 other => return Err(at(format!("unknown line kind \"{other}\""))),
             };
@@ -920,6 +978,102 @@ impl MemoryHost {
     }
 }
 
+
+// ---- ER / data model (#97) ----
+
+/// How a class model is drawn: as UML classes, or as an entity-relationship data model of the
+/// same classes and relations (#97). Both are views of one [`ClassModel`].
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum ClassStyle {
+    #[default]
+    Uml,
+    Er,
+}
+
+/// The tag above an entity's name, and above the aggregate root's.
+pub const ENTITY: &str = "ENTITY";
+pub const ROOT: &str = "ENTITY · AGGREGATE ROOT";
+
+/// The ER multiplicity words: many is "N", the rest as UML writes them.
+pub fn cardinality(m: &str) -> String {
+    match m {
+        "*" | "0..*" => "N".into(),
+        "" => "?".into(),
+        other => other.into(),
+    }
+}
+
+impl ClassModel {
+    /// The attributes some relation's key refers from: an ER "→" field, a table's `FK`.
+    pub fn foreign_keys(&self) -> BTreeSet<&str> {
+        self.relations.iter().filter(|r| !r.keys.1.is_empty()).map(|r| r.keys.1.as_str()).collect()
+    }
+
+    /// The aggregate root: the class that owns the most compositions, the first on a tie; none
+    /// when nothing is composed.
+    pub fn aggregate_root(&self) -> Option<&str> {
+        let owns = |c: &Class| self.relations.iter().filter(|r| r.kind == EdgeKind::Composition && r.from == c.id).count();
+        self.classes.iter().filter(|c| owns(c) > 0).max_by_key(|c| (owns(c), std::cmp::Reverse(self.classes.iter().position(|o| o.id == c.id)))).map(|c| c.id.as_str())
+    }
+
+    /// The model drawn in `style`. ER keeps every class and relation at the same index as
+    /// [`ClassModel::graph`], so selection, staleness and edits work the same: each class is an
+    /// entity box whose one compartment lists its fields ("# " a primary key, "→ " a foreign
+    /// key), relation ends carry cardinality only, and the aggregate root is the focal entity.
+    pub fn graph_as(&self, style: ClassStyle, collapsed: &BTreeSet<String>) -> Graph {
+        let mut g = self.graph(collapsed);
+        if style == ClassStyle::Uml {
+            return g;
+        }
+        let (fks, root) = (self.foreign_keys(), self.aggregate_root());
+        for (n, c) in g.nodes.iter_mut().zip(&self.classes) {
+            let field = |a: &Attribute| format!("{}{}", if a.is_id { "# " } else if fks.contains(a.id.as_str()) { "→ " } else { "" }, a.name);
+            let focal = root == Some(c.id.as_str());
+            let class = ClassBox { collapsed: collapsed.contains(&c.id), compartments: vec![c.attributes.iter().map(field).collect()], tag: (if focal { ROOT } else { ENTITY }).into(), focal, ..ClassBox::default() };
+            let typed = |a: &Attribute| format!("{}{}", field(a), if a.ty.is_empty() { String::new() } else { format!(" ({})", a.ty) });
+            n.note = if focal { "aggregate root".into() } else { "entity".into() };
+            n.size = class.size(&n.name);
+            n.properties = vec![
+                Property { name: "Entity", value: c.name.clone() },
+                Property { name: "Kind", value: n.note.clone() },
+                Property { name: "Fields", value: if c.attributes.is_empty() { "none".into() } else { c.attributes.iter().map(typed).collect::<Vec<_>>().join("; ") } },
+            ];
+            n.class = Some(class);
+        }
+        for e in &mut g.edges {
+            // ER draws every relationship as a plain line: no diamonds, no arrows.
+            if e.ends.is_some() {
+                e.kind = EdgeKind::Association;
+            }
+            if let Some((a, b)) = &mut e.ends {
+                for end in [a, b] {
+                    *end = crate::EndLabel { role: String::new(), multiplicity: cardinality(&end.multiplicity), navigable: true };
+                }
+            }
+        }
+        g
+    }
+}
+
+/// Which style `g` was drawn in: ER when its boxes carry the entity tag.
+pub fn style_of(g: &Graph) -> ClassStyle {
+    if g.nodes.iter().any(|n| n.class.as_ref().is_some_and(|c| c.tag.starts_with(ENTITY))) { ClassStyle::Er } else { ClassStyle::Uml }
+}
+
+/// The legend of `style`: a relation sample (none for a row that is words only) and what it
+/// means. UML lists its six relations; ER its line, cardinality, keys and focal entity.
+pub fn legend(style: ClassStyle) -> Vec<(Option<EdgeKind>, &'static str)> {
+    match style {
+        ClassStyle::Uml => LEGEND.iter().map(|(k, m)| (Some(*k), *m)).collect(),
+        ClassStyle::Er => vec![
+            (Some(EdgeKind::Association), "relationship: a plain line, named on the line"),
+            (None, "1, N, 0..1, 1..*: how many at that end (N is many)"),
+            (None, "# primary key, → foreign key"),
+            (None, "ENTITY · AGGREGATE ROOT, in the accent: the entity the model centres on"),
+        ],
+    }
+}
+
 // ---- Export ----
 
 pub(crate) fn xml(s: &str) -> String {
@@ -972,9 +1126,10 @@ pub fn sample(kind: EdgeKind) -> Edge {
 pub fn svg(g: &Graph, l: &Layout, labels: &[EdgeLabel]) -> String {
     let m = 16.0;
     let notes = over_budget(g);
+    let key = legend(style_of(g));
     let d = l.bounds.union(&labels.iter().fold(l.bounds, |b, x| b.union(&x.rect)));
     let legend_y = d.y + d.h + 28.0;
-    let below = Rect { x: d.x, y: legend_y, w: 360.0, h: (LEGEND.len() + notes.len()) as f32 * 16.0 };
+    let below = Rect { x: d.x, y: legend_y, w: 420.0, h: (key.len() + notes.len()) as f32 * 16.0 };
     let b = d.union(&below);
     let mut out = String::new();
     let _ = writeln!(
@@ -999,16 +1154,18 @@ pub fn svg(g: &Graph, l: &Layout, labels: &[EdgeLabel]) -> String {
     for (e, [a, z]) in g.edges.iter().zip(&l.edges) {
         edge(&mut out, e, *a, *z);
     }
-    for (i, (kind, meaning)) in LEGEND.iter().enumerate() {
+    for (i, (kind, meaning)) in key.iter().enumerate() {
         let y = legend_y + i as f32 * 16.0 + 8.0;
         // Every sample's head on the right: an arrow is at `to`, the others at `from`.
         let (l, r) = (pt(d.x, y), pt(d.x + 44.0, y));
-        let (a, z) = if *kind == EdgeKind::Dependency { (l, r) } else { (r, l) };
-        edge(&mut out, &sample(*kind), a, z);
+        if let Some(kind) = kind {
+            let (a, z) = if *kind == EdgeKind::Dependency { (l, r) } else { (r, l) };
+            edge(&mut out, &sample(*kind), a, z);
+        }
         let _ = writeln!(out, r##"<text x="{:.1}" y="{:.1}" font-size="10" fill="#333">{}</text>"##, d.x + 54.0, y + 3.5, xml(meaning));
     }
     for (i, n) in notes.iter().enumerate() {
-        let _ = writeln!(out, r##"<text x="{:.1}" y="{:.1}" font-size="10" fill="#a33">{}</text>"##, d.x, legend_y + (LEGEND.len() + i) as f32 * 16.0 + 11.5, xml(n));
+        let _ = writeln!(out, r##"<text x="{:.1}" y="{:.1}" font-size="10" fill="#a33">{}</text>"##, d.x, legend_y + (key.len() + i) as f32 * 16.0 + 11.5, xml(n));
     }
     for x in labels {
         let c = x.rect.center();
@@ -1016,16 +1173,18 @@ pub fn svg(g: &Graph, l: &Layout, labels: &[EdgeLabel]) -> String {
         let _ = writeln!(out, r##"<text x="{:.1}" y="{:.1}" font-size="{size}" text-anchor="middle" dominant-baseline="middle" fill="#333">{}</text>"##, c.x, c.y, xml(&x.text));
     }
     for (n, r) in g.nodes.iter().zip(&l.nodes) {
-        let _ = writeln!(out, r##"<g><rect x="{:.1}" y="{:.1}" width="{:.1}" height="{:.1}" rx="4" fill="white" stroke="#333" stroke-width="1.2"/>"##, r.x, r.y, r.w, r.h);
+        let (stroke, width) = if n.class.as_ref().is_some_and(|c| c.focal) { ("#c4502f", 2.0) } else { ("#333", 1.2) };
+        let _ = writeln!(out, r##"<g><rect x="{:.1}" y="{:.1}" width="{:.1}" height="{:.1}" rx="4" fill="white" stroke="{stroke}" stroke-width="{width}"/>"##, r.x, r.y, r.w, r.h);
         let cx = r.x + r.w / 2.0;
         let italic = n.class.as_ref().is_some_and(|c| c.is_abstract);
         let eyebrow = match &n.class {
+            Some(c) if !c.tag.is_empty() => Some(c.tag.as_str()),
             Some(c) if c.is_interface => Some("«interface»"),
             Some(c) if c.is_abstract => Some("«abstract»"),
             _ => None,
         };
         if let Some(word) = eyebrow {
-            let _ = writeln!(out, r##"<text x="{cx:.1}" y="{:.1}" font-size="10" text-anchor="middle" fill="#333">{word}</text>"##, r.y + 16.0);
+            let _ = writeln!(out, r##"<text x="{cx:.1}" y="{:.1}" font-size="10" text-anchor="middle" fill="#333">{}</text>"##, r.y + 16.0, xml(word));
         }
         let name_y = if n.class.is_some() { r.y + if eyebrow.is_some() { 32.0 } else { 27.0 } } else { r.y + r.h / 2.0 + 4.0 };
         let style = if italic { r#" font-style="italic""# } else { "" };
@@ -1065,7 +1224,7 @@ fn op(id: &str, text: &str) -> Operation {
 #[allow(clippy::too_many_arguments)]
 fn rel(id: &str, kind: EdgeKind, from: &str, to: &str, name: &str, a: (&str, &str, bool), b: (&str, &str, bool), constraint: &str) -> Relation {
     let end = |(role, m, nav): (&str, &str, bool)| RelEnd { role: role.into(), multiplicity: m.into(), navigable: nav };
-    Relation { id: id.into(), kind, from: from.into(), to: to.into(), name: name.into(), ends: (end(a), end(b)), constraint: constraint.into() }
+    Relation { id: id.into(), kind, from: from.into(), to: to.into(), name: name.into(), ends: (end(a), end(b)), constraint: constraint.into(), keys: Default::default() }
 }
 
 /// The generic order-management model the class diagram gallery edits: ten classes, every
@@ -1077,6 +1236,7 @@ pub fn order_management() -> ClassModel {
         is_abstract,
         is_interface: false,
         attributes: attributes.iter().map(|(i, t)| attr(i, t)).collect(),
+        package: String::new(),
         operations: operations.iter().map(|(i, t)| op(i, t)).collect(),
     };
     let classes = vec![
@@ -1117,6 +1277,7 @@ pub fn checkout() -> ClassModel {
         is_abstract: kind == "abstract",
         is_interface: kind == "interface",
         attributes: attributes.iter().map(|(i, t)| attr(i, t)).collect(),
+        package: String::new(),
         operations: operations.iter().map(|(i, t)| op(i, t)).collect(),
     };
     let authorize = "+ authorize(amount: Money): Receipt";
@@ -1144,6 +1305,63 @@ pub fn checkout() -> ClassModel {
 }
 
 /// The order-management host's palette: its value types, and all four relation kinds.
+/// A shop's data model for the ER view (#97): six entities, keys marked, cardinality at every
+/// end, the order the aggregate root (it owns its lines). Entity-level names: the conceptual model.
+pub fn shop_entities() -> ClassModel {
+    let class = |id: &str, name: &str, fields: &[&str]| Class {
+        id: id.into(),
+        name: name.into(),
+        attributes: fields.iter().map(|f| attr(&format!("{id}.{}", f.split(':').next().unwrap_or(f).trim_start_matches(['+', ' '])), f)).collect(),
+        ..Class::default()
+    };
+    let classes = vec![
+        class("customer", "Customer", &["+ id: UUID {id}", "+ email: String {unique}", "+ name: String"]),
+        class("address", "Address", &["+ id: UUID {id}", "+ customer_id: UUID", "+ city: String"]),
+        class("order", "Order", &["+ id: UUID {id}", "+ customer_id: UUID", "+ placed_at: Date", "+ status: String"]),
+        class("line", "OrderLine", &["+ id: UUID {id}", "+ order_id: UUID", "+ product_id: UUID", "+ quantity: Integer"]),
+        class("product", "Product", &["+ id: UUID {id}", "+ category_id: UUID", "+ sku: String {unique}", "+ name: String"]),
+        class("category", "Category", &["+ id: UUID {id}", "+ name: String"]),
+    ];
+    use EdgeKind::{Association as As, Composition as Co};
+    let keyed = |r: Relation, a: &str, b: &str| Relation { keys: (a.into(), b.into()), ..r };
+    let relations = vec![
+        keyed(rel("lives", As, "customer", "address", "has", ("", "1", true), ("", "0..*", true), ""), "customer.id", "address.customer_id"),
+        keyed(rel("places", As, "customer", "order", "places", ("", "1", true), ("", "0..*", true), ""), "customer.id", "order.customer_id"),
+        keyed(rel("contains", Co, "order", "line", "contains", ("", "1", true), ("", "1..*", true), ""), "order.id", "line.order_id"),
+        keyed(rel("sold", As, "product", "line", "lists", ("", "1", true), ("", "0..*", true), ""), "product.id", "line.product_id"),
+        keyed(rel("groups", As, "category", "product", "groups", ("", "0..1", true), ("", "0..*", true), ""), "category.id", "product.category_id"),
+    ];
+    ClassModel { classes, relations }
+}
+
+/// The same shop's physical schema for the database schema view (#99): five tables in two SQL
+/// schemas, real types, column-to-column foreign keys with their delete actions, one of them
+/// destructive. A column whose multiplicity is "0..1" is nullable.
+pub fn shop_schema() -> ClassModel {
+    let table = |id: &str, schema: &str, name: &str, columns: &[&str]| Class {
+        id: id.into(),
+        name: name.into(),
+        package: schema.into(),
+        attributes: columns.iter().map(|c| attr(&format!("{id}.{}", c.split(':').next().unwrap_or(c).trim_start_matches(['+', ' '])), c)).collect(),
+        ..Class::default()
+    };
+    let classes = vec![
+        table("customers", "public", "customers", &["+ id: uuid {id}", "+ email: text {unique}", "+ name: text", "+ created_at: timestamptz"]),
+        table("orders", "public", "orders", &["+ id: uuid {id}", "+ customer_id: uuid", "+ status: varchar(16)", "+ total: numeric(12,2)", "+ placed_at: timestamptz"]),
+        table("order_items", "public", "order_items", &["+ id: uuid {id}", "+ order_id: uuid", "+ product_id: uuid", "+ quantity: integer", "+ unit_price: numeric(12,2)"]),
+        table("products", "public", "products", &["+ id: uuid {id}", "+ sku: text {unique}", "+ name: text", "+ price: numeric(12,2)"]),
+        table("invoices", "billing", "invoices", &["+ id: uuid {id}", "+ order_id: uuid [0..1]", "+ issued_at: timestamptz", "+ amount: numeric(12,2)"]),
+    ];
+    let fk = |id: &str, from: &str, to: &str, a: &str, b: &str, action: &str| Relation { keys: (a.into(), b.into()), ..rel(id, EdgeKind::Association, from, to, "", ("", "1", true), ("", "0..*", true), action) };
+    let relations = vec![
+        fk("fk_orders_customer", "customers", "orders", "customers.id", "orders.customer_id", "ON DELETE RESTRICT"),
+        fk("fk_items_order", "orders", "order_items", "orders.id", "order_items.order_id", "ON DELETE CASCADE"),
+        fk("fk_items_product", "products", "order_items", "products.id", "order_items.product_id", "ON DELETE RESTRICT"),
+        fk("fk_invoices_order", "orders", "invoices", "orders.id", "invoices.order_id", "ON DELETE SET NULL"),
+    ];
+    ClassModel { classes, relations }
+}
+
 pub fn order_palette() -> Palette {
     Palette {
         types: ["String", "Integer", "Boolean", "Date", "Money", "Decimal", "OrderStatus"].map(String::from).to_vec(),
@@ -1191,6 +1409,7 @@ pub fn stress_classes(n: usize, seed: u64) -> ClassModel {
             is_abstract: i % 7 == 0,
             is_interface: false,
             attributes: (1..=3).map(|k| attr(&format!("c-{:04}.a{k}", i + 1), &format!("+ field{k}: String"))).collect(),
+            package: String::new(),
             operations: (1..=2).map(|k| op(&format!("c-{:04}.o{k}", i + 1), &format!("+ act{k}(x: Integer): Boolean"))).collect(),
         })
         .collect();
@@ -1369,6 +1588,70 @@ mod tests {
         }
         assert!(over_budget(&g).is_empty(), "{:?}", over_budget(&g));
         assert_eq!(over_budget(&order().graph(&BTreeSet::new())), vec!["10 classes, over the 7 a class diagram reads well with; split it by package.".to_owned(), "10 relations, over 8; split the diagram by package.".to_owned()]);
+    }
+
+    #[test]
+    fn the_er_view_draws_the_same_model_with_keys_cardinality_and_one_root() {
+        let m = shop_entities();
+        for c in &m.classes {
+            for a in &c.attributes {
+                assert_eq!(parse_member(&Member::Attribute(a.clone()).uml(), &a.id), Ok(Member::Attribute(a.clone())), "{} reads back", a.name);
+            }
+        }
+        for r in &m.relations {
+            assert_eq!(m.check_relation(r, &r.id), Ok(()), "{} is well formed", r.id);
+        }
+        let (uml, er) = (m.graph(&BTreeSet::new()), m.graph_as(ClassStyle::Er, &BTreeSet::new()));
+        // Same items at the same indices: selection, staleness and edits carry over.
+        assert_eq!(uml.nodes.iter().map(|n| &n.id).collect::<Vec<_>>(), er.nodes.iter().map(|n| &n.id).collect::<Vec<_>>());
+        assert_eq!(uml.edges.iter().map(|e| &e.id).collect::<Vec<_>>(), er.edges.iter().map(|e| &e.id).collect::<Vec<_>>());
+        assert_eq!(style_of(&er), ClassStyle::Er);
+        assert_eq!(style_of(&uml), ClassStyle::Uml);
+        let order = &er.nodes[er.node_index("order").unwrap()];
+        let class = order.class.as_ref().unwrap();
+        assert_eq!(class.compartments, vec![vec!["# id".to_owned(), "→ customer_id".into(), "placed_at".into(), "status".into()]]);
+        assert!(class.focal && class.tag == ROOT, "the order owns its lines: the aggregate root");
+        assert_eq!(er.nodes.iter().filter(|n| n.class.as_ref().is_some_and(|c| c.focal)).count(), 1, "one accent");
+        let places = &er.edges[er.edge_index("places").unwrap()];
+        let (a, b) = places.ends.as_ref().unwrap();
+        assert_eq!((a.multiplicity.as_str(), b.multiplicity.as_str(), a.role.as_str()), ("1", "N", ""));
+        let l = layout(&er);
+        let ls = labels(&er, &l);
+        let meets = |a: &crate::Rect, b: &crate::Rect| a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;
+        for (i, a) in l.nodes.iter().enumerate() {
+            for b in &l.nodes[i + 1..] {
+                assert!(!meets(a, b), "two entities overlap");
+            }
+        }
+        for (i, x) in ls.iter().enumerate() {
+            for n in &l.nodes {
+                assert!(!meets(&x.rect, n), "label \"{}\" covers an entity", x.text);
+            }
+            for y in &ls[i + 1..] {
+                assert!(!meets(&x.rect, &y.rect), "labels \"{}\" and \"{}\" overlap", x.text, y.text);
+            }
+        }
+        assert!(over_budget(&er).is_empty(), "{:?}", over_budget(&er));
+        let s = svg(&er, &l, &ls);
+        assert!(s.contains(ROOT) && s.contains("# primary key, → foreign key") && !s.contains("hollow triangle"), "the ER legend, not UML's");
+        // Keys survive the text form; a key must name attributes of its ends, and keeps them.
+        let text = m.to_text();
+        assert_eq!(ClassModel::from_text(&text), Ok(m.clone()));
+        let mut bad = m.relations[1].clone();
+        bad.keys.1 = "order.nothing".into();
+        assert_eq!(m.check_relation(&bad, &bad.id), Err("Order has no attribute order.nothing for the key".into()));
+        assert_eq!(m.clone().apply(&ClassEdit::RemoveMember { class: "order".into(), member: "order.customer_id".into() }), Err("the key of places uses it; change that relation first".into()));
+    }
+
+    #[test]
+    fn the_physical_schema_keeps_sql_types_packages_and_nullability() {
+        let m = shop_schema();
+        assert_eq!(ClassModel::from_text(&m.to_text()), Ok(m.clone()));
+        let total = &m.class("orders").unwrap().attributes[3];
+        assert_eq!((total.ty.as_str(), Member::Attribute(total.clone()).uml()), ("numeric(12,2)", "+ total: numeric(12,2)".to_owned()));
+        assert!(parse_member("+ total: numeric(12,", "x").is_err() && parse_member("+ f(a: numeric(1)): Integer", "x").is_ok());
+        assert_eq!(m.class("invoices").unwrap().package, "billing");
+        assert_eq!(parse_member("+ id: uuid {id, wrong}", "x"), Err("\"wrong\" is not a modifier (id, unique or readOnly)".into()));
     }
 
     #[test]
