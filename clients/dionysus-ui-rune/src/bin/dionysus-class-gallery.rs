@@ -1,6 +1,6 @@
 //! DigitalRust #59: the class diagram editor gallery. A generic order-management model (no app
-//! behind it) edited through the reusable [`class_editor`] widget, and a 100-class model for
-//! timing. An in-memory [`MemoryHost`] owns the model: it applies its own rules (a palette of
+//! behind it) edited through the reusable [`class_editor`] widget, a read-only UML class diagram
+//! using the whole relation vocabulary (#98), and a 100-class model for timing. An in-memory [`MemoryHost`] owns the model: it applies its own rules (a palette of
 //! types; a part has one owner) and UML well-formedness, publishes revisions, refuses, or says
 //! "stale". "Save and reopen" writes the host's model and this view's pins as text and reads
 //! both back, as closing and opening the document would.
@@ -11,10 +11,10 @@
 
 use std::sync::Mutex;
 
-use dionysus_theme::Look;
+use dionysus_theme::{Appearance, Look, ThemeId};
 use dionysus_ui_rune::class_editor::{self, ClassEditor, HasClassEditor};
 use dionysus_ui_rune::render::Skin;
-use dionysus_visualization::class::{ClassEdit, ClassModel, MemoryHost, order_management, order_palette, order_rule, stress_classes};
+use dionysus_visualization::class::{ClassEdit, ClassModel, MemoryHost, checkout, order_management, order_palette, order_rule, stress_classes};
 use dionysus_visualization::edit::{HostAnswer, ProposalId};
 use dionysus_visualization::select::Mods;
 use dionysus_visualization::{EdgeKind, Item};
@@ -27,10 +27,12 @@ const SEED: u64 = 7;
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum Fixture {
     Order,
+    /// Read-only: no palette, so the editor proposes nothing.
+    Uml,
     Stress100,
 }
 
-const FIXTURES: [(Fixture, &str); 2] = [(Fixture::Order, "Order management"), (Fixture::Stress100, "Stress 100 classes")];
+const FIXTURES: [(Fixture, &str); 3] = [(Fixture::Order, "Order management"), (Fixture::Uml, "UML class, read-only"), (Fixture::Stress100, "Stress 100 classes")];
 
 /// A host that allows anything well-formed: the stress model has no house rules.
 fn no_rule(_: &ClassModel, _: &ClassEdit) -> Result<(), String> {
@@ -63,12 +65,15 @@ impl Gallery {
     fn new(fixture: Fixture) -> Gallery {
         let (model, rule) = match fixture {
             Fixture::Order => (order_management(), order_rule as fn(&ClassModel, &ClassEdit) -> Result<(), String>),
+            Fixture::Uml => (checkout(), no_rule as fn(&ClassModel, &ClassEdit) -> Result<(), String>),
             Fixture::Stress100 => (stress_classes(100, SEED), no_rule as fn(&ClassModel, &ClassEdit) -> Result<(), String>),
         };
         let host = MemoryHost::new(model, rule);
-        let mut editor = ClassEditor::new(host.model.clone(), host.revision, Some(order_palette()), SIZE, None);
+        let palette = (fixture != Fixture::Uml).then(order_palette);
+        let mut editor = ClassEditor::new(host.model.clone(), host.revision, palette, SIZE, None);
         editor.export_name = match fixture {
             Fixture::Order => "order-management".into(),
+            Fixture::Uml => "uml-checkout".into(),
             Fixture::Stress100 => "stress-100-classes".into(),
         };
         Gallery { look: Look::default(), fixture, host, editor, panels: true, saved: None, bench: None }
@@ -130,7 +135,7 @@ impl Gallery {
         let revision = self.host.revision;
         self.host = MemoryHost::new(reopened, rule);
         self.host.revision = revision;
-        let mut editor = ClassEditor::new(self.host.model.clone(), revision, Some(order_palette()), size, None);
+        let mut editor = ClassEditor::new(self.host.model.clone(), revision, self.editor.palette.clone(), size, None);
         editor.export_name = name;
         editor.load_presentation(&presentation);
         editor.view = self.editor.view;
@@ -280,6 +285,15 @@ const SCENES: &[(&str, Scene)] = &[
         s.answer_waiting();
         s.save_and_reopen();
     }),
+    // #98: every relation kind and the legend, in a dark and a light theme; an interface selected.
+    ("uml", |s| {
+        s.load(Fixture::Uml);
+        s.select_class("PaymentMethod", Mods::default());
+    }),
+    ("uml-light", |s| {
+        s.look = Look::new(ThemeId::EnterpriseLight, Appearance::Light);
+        s.load(Fixture::Uml);
+    }),
     ("stress-100", |s| s.load(Fixture::Stress100)),
 ];
 
@@ -372,6 +386,21 @@ mod tests {
 
     fn said(s: &Gallery) -> Vec<String> {
         s.editor.proposals.log.iter().map(EditEvent::describe).collect()
+    }
+
+    #[test]
+    fn the_uml_scene_is_read_only_within_budget_and_names_every_kind() {
+        for name in ["uml", "uml-light"] {
+            let s = scene(name);
+            assert!(!s.editor.editable(), "{name} proposes nothing");
+            assert!(dionysus_visualization::class::over_budget(&s.editor.graph).is_empty());
+            let svg = s.editor.svg();
+            assert!(svg.contains("«interface»") && svg.contains("implements") && svg.contains("charges dependency"));
+        }
+        assert_eq!(scene("uml-light").look.theme, ThemeId::EnterpriseLight);
+        let s = scene("uml");
+        let picked = s.editor.selection.primary().map(|i| s.editor.graph.properties(i).to_vec());
+        assert_eq!(picked.and_then(|p| p.into_iter().find(|p| p.name == "Kind")).map(|p| p.value), Some("interface".into()));
     }
 
     #[test]

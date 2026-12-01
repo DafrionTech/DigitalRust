@@ -446,6 +446,41 @@ member of the same class changed first), drag-to-connect (relations are made fro
 classes), SVG export of the collapsed or semantic-zoom view (the export always shows what the
 layout holds, rows included unless collapsed).
 
+## UML class diagram (DigitalRust #98)
+
+Date: 2026-12-01, same host and Rune revision as above. Conventions follow diagram-design
+`type-uml-class.md` (MIT, Cathryn Lavery); no artwork copied.
+
+- **Vocabulary** (`dionysus-visualization`): two new `EdgeKind`s, `Realization` (interface to
+  implementer: dashed 5,4, hollow triangle at the interface; ranks like inheritance) and
+  `Dependency` (user to used: dashed 4,3, open arrow at the used class; ranks like a link, so the
+  user sits above). `Class::is_interface` draws «interface» above the name. `ClassModel::apply`
+  refuses a realization from a non-interface, onto an interface, or twice, and an inheritance or
+  realization changing kind. The text form writes `interface`, `realization` and `dependency`
+  (still version 1: older files read unchanged). `dashes` cuts a dashed line for any renderer.
+- **Legend and budget**: `LEGEND` lists all six relations in words; the Rune editor draws each as
+  a sample under every class diagram, and `svg` writes it under the drawing. `over_budget` notes
+  more than 7 classes, 8 relations or 5 rows in a compartment; the editor and the SVG show the
+  notes instead of hiding anything. Filmology's model (9 classes, 11 relations, Movie with 6
+  attributes and 6 operations) now shows four notes.
+- **Shared layout fixes** found by the geometry test: neighbours in one row joined by an edge now
+  sit far enough apart for that edge's labels (was a fixed 48 pt), and end labels sit clear of the
+  name pill on the line (was 10 pt off the line, overlapping the pill on horizontal edges). The
+  four Filmology diagram reference screenshots were re-blessed for this and for the legend.
+- **Gallery**: fixture *UML class, read-only* (`class::checkout`): seven classes, one abstract,
+  one interface, one relation of each of the six kinds. Scenes `uml` (Dafrion dark, the interface
+  selected) and `uml-light` (Enterprise Light) in `evidence/class-gallery/`.
+- **Tests**: `realization_and_dependency_are_checked_drawn_and_read_back` and
+  `the_checkout_diagram_has_no_overlap_at_full_zoom` (no two classes, no label and class, no two
+  labels intersect; every row fits its box; within budget) in `dionysus-visualization` (53 pass),
+  `the_uml_scene_is_read_only_within_budget_and_names_every_kind` in the gallery (8 pass); client
+  suite and visual regression pass; `cargo clippy --all-targets -- -D warnings` clean.
+
+Not checked: orthogonal elbow routing and bridges (edges stay straight), member overflow as a "…"
+row (the editor needs every row, so the budget note asks instead), an accent for the focal class,
+omitting an empty compartment (an empty one stays a row high so rows can be added), «interface»
+together with "selected" crowds the name compartment when selected, a screen reader pass.
+
 ## Impact view (DigitalRust #62)
 
 Date: 2026-11-30, same host and Rune revision as above.

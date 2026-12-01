@@ -11,11 +11,11 @@ use std::fmt::Write as _;
 
 use crate::graph_view::{self, GraphView, Hooks, ring};
 use crate::render::{Skin, heading};
-use dionysus_visualization::class::{Class, ClassEdit, ClassModel, History, Member, Palette, RelEnd, Relation, is_name, parse_member, svg};
+use dionysus_visualization::class::{Class, ClassEdit, ClassModel, History, LEGEND, Member, Palette, RelEnd, Relation, is_name, over_budget, parse_member, sample, svg};
 use dionysus_visualization::edit::{HostAnswer, ItemId, Moves, ProposalId, Proposals, Revision, Snapshot, refresh};
 use dionysus_visualization::select::{Dir, Mods, MultiSelection, along};
 use dionysus_visualization::{CLASS_HEADER, CLASS_PAD, CLASS_ROW, EdgeKind, EdgeLabel, Graph, Item, Layout, Point, Rect, Viewport, class_rows, hit, labels, layout, pt};
-use rune::{Drag, El, Key, KeyEvent, LiveRegion, Phase, TextEdit, Tx, WheelEvent, col, row, text};
+use rune::{Drag, El, Key, KeyEvent, LiveRegion, Phase, Shape, TextEdit, Tx, WheelEvent, col, row, text};
 use rune_kit::{Button, ButtonVariant, Card, TextInput};
 
 const STEP: f32 = 40.0;
@@ -378,11 +378,13 @@ impl ClassEditor {
         self.propose(ClassEdit::AddClass { class });
     }
 
-    /// Relates the first two selected classes. Inheritance makes the second the supertype.
+    /// Relates the first two selected classes. Inheritance makes the second the supertype,
+    /// realization the interface; a dependency has the first use the second.
     pub fn connect(&mut self, kind: EdgeKind) {
         let Some((a, b)) = self.pair() else { return };
         let (from, to, ends) = match kind {
-            EdgeKind::Inheritance => (b, a, Default::default()),
+            EdgeKind::Inheritance | EdgeKind::Realization => (b, a, Default::default()),
+            EdgeKind::Dependency => (a, b, Default::default()),
             _ => (a, b, (RelEnd { multiplicity: "1".into(), ..RelEnd::default() }, RelEnd { multiplicity: "0..*".into(), ..RelEnd::default() })),
         };
         let relation = Relation { id: self.model.fresh("relation"), kind, from, to, name: String::new(), ends, constraint: String::new() };
@@ -410,9 +412,9 @@ impl ClassEditor {
         }
     }
 
-    /// The next kind the palette allows (never to or from inheritance).
+    /// The next kind the palette allows (never to or from inheritance or realization).
     pub fn cycle_kind(&mut self) {
-        let kinds: Vec<EdgeKind> = self.palette.iter().flat_map(|p| p.kinds.iter().copied()).filter(|k| *k != EdgeKind::Inheritance).collect();
+        let kinds: Vec<EdgeKind> = self.palette.iter().flat_map(|p| p.kinds.iter().copied()).filter(|k| !k.generalizes()).collect();
         self.change_relation(|r| {
             if let Some(i) = kinds.iter().position(|k| *k == r.kind) {
                 r.kind = kinds[(i + 1) % kinds.len()];
@@ -449,8 +451,10 @@ impl ClassEditor {
                 Some((n, c)) => (n.trim(), c.trim_end().trim_end_matches('}').trim()),
                 None => (name.trim(), ""),
             };
-            if r.kind != EdgeKind::Inheritance {
+            if !r.kind.generalizes() {
                 (r.name, r.constraint) = (n.to_owned(), c.to_owned());
+            }
+            if !r.kind.generalizes() && r.kind != EdgeKind::Dependency {
                 r.ends = (parse_end(&from, &r.ends.0), parse_end(&to, &r.ends.1));
             }
         });
@@ -781,7 +785,7 @@ pub fn list<S: HasClassEditor>(ed: &ClassEditor, k: &Skin) -> El {
     };
     let g = &ed.graph;
     let classes = g.nodes.iter().enumerate().map(|(i, n)| {
-        let parent = g.edges.iter().find(|e| e.kind == EdgeKind::Inheritance && e.to == i).map(|e| format!(", extends {}", g.nodes[e.from].name)).unwrap_or_default();
+        let parent: String = g.edges.iter().filter(|e| e.kind.generalizes() && e.to == i).map(|e| format!(", {} {}", e.name, g.nodes[e.from].name)).collect();
         let rows: Vec<String> = n.class.iter().flat_map(|c| c.compartments.iter().flatten().cloned()).collect();
         let members = if rows.is_empty() { String::new() } else { format!("; {}", rows.join("; ")) };
         entry(Item::Node(i), format!("{}: {}{parent}{members}", n.name, n.note))
@@ -797,9 +801,30 @@ pub fn list<S: HasClassEditor>(ed: &ClassEditor, k: &Skin) -> El {
         .child(col().role("list").label("Inheritance and relationships").gap(k.s(2.0)).children(edges))
 }
 
-/// The drawing, or its list alternative.
+/// The six relation kinds, each as a drawn sample and in words ([`LEGEND`]), then any
+/// [`over_budget`] notes: the whole notation, used or not, under every class diagram.
+pub fn legend(ed: &ClassEditor, k: &Skin) -> El {
+    let samples = LEGEND.iter().map(|(kind, meaning)| {
+        // Every head on the right: a dependency's arrow is at `to`, the others at `from`.
+        let (l, r) = (pt(2.0, 7.0), pt(40.0, 7.0));
+        let (a, b) = if *kind == EdgeKind::Dependency { (l, r) } else { (r, l) };
+        let shape = graph_view::edge_onto(Shape::new(), &sample(*kind), a, b, 1.5, 6.0, k.c.text_weak, k.c.layer_01);
+        row().gap(k.s(6.0)).center_y().child(rune::canvas(shape).size(42.0, 14.0).a11y_hidden()).child(text(*meaning).font(k.ty.small).color(k.c.text_strong))
+    });
+    let notes = over_budget(&ed.graph).into_iter().map(|n| text(format!("Over budget: {n}")).font(k.ty.small).color(k.c.warning.fg).wrap());
+    col()
+        .key("legend")
+        .w(ed.size.0)
+        .gap(k.s(2.0))
+        .role("list")
+        .label("Legend: class relations")
+        .children(samples)
+        .child(col().gap(k.s(2.0)).children(notes).live_region(LiveRegion::Polite))
+}
+
+/// The drawing, or its list alternative, and the legend under it.
 pub fn main<S: HasClassEditor>(ed: &ClassEditor, k: &Skin, label: String) -> El {
-    if ed.as_list { list::<S>(ed, k) } else { canvas::<S>(ed, k, label) }
+    col().gap(k.s(8.0)).child(if ed.as_list { list::<S>(ed, k) } else { canvas::<S>(ed, k, label) }).child(legend(ed, k))
 }
 
 fn relation_field<S: HasClassEditor, const I: usize>(s: &mut S) -> &mut TextEdit {
@@ -858,6 +883,8 @@ pub fn edit_panel<S: HasClassEditor>(ed: &ClassEditor, k: &Skin) -> El {
             let kinds = p.kinds.iter().map(|&kind| {
                 let label = match kind {
                     EdgeKind::Inheritance => "Inherit (first extends second)".to_owned(),
+                    EdgeKind::Realization => "Implement (first implements second)".to_owned(),
+                    EdgeKind::Dependency => "Depend (first uses second)".to_owned(),
                     _ => format!("Relate: {}", kind.word()),
                 };
                 Button::new(label).variant(ButtonVariant::Outline).on_press(move |s: &mut S| s.editor_mut().connect(kind)).build(k).press_on_return()
@@ -865,14 +892,17 @@ pub fn edit_panel<S: HasClassEditor>(ed: &ClassEditor, k: &Skin) -> El {
             body = body.child(row().gap(k.s(8.0)).flex_wrap().children(kinds));
         }
         if let Some(r) = ed.primary_relation() {
-            if r.kind != EdgeKind::Inheritance {
+            if !r.kind.generalizes() {
                 let nav = |to_end: bool, e: &RelEnd| format!("{} end: {}", if to_end { "Second" } else { "First" }, if e.navigable { "navigable" } else { "not navigable" });
-                body = body
-                    .child(field::<S, 0>("Name {constraint}", ed, k))
-                    .child(field::<S, 1>("First end: role multiplicity", ed, k))
-                    .child(field::<S, 2>("Second end: role multiplicity", ed, k))
-                    .child(row().gap(k.s(8.0)).flex_wrap().child(act("Apply".into(), ClassEditor::apply_fields)).child(act(format!("Kind: {} (next)", r.kind.word()), ClassEditor::cycle_kind)))
-                    .child(row().gap(k.s(8.0)).flex_wrap().child(act(nav(false, &r.ends.0), |e| e.toggle_navigable(false))).child(act(nav(true, &r.ends.1), |e| e.toggle_navigable(true))));
+                body = body.child(field::<S, 0>("Name {constraint}", ed, k));
+                // A dependency has no ends to label or follow.
+                if r.kind != EdgeKind::Dependency {
+                    body = body.child(field::<S, 1>("First end: role multiplicity", ed, k)).child(field::<S, 2>("Second end: role multiplicity", ed, k));
+                }
+                body = body.child(row().gap(k.s(8.0)).flex_wrap().child(act("Apply".into(), ClassEditor::apply_fields)).child(act(format!("Kind: {} (next)", r.kind.word()), ClassEditor::cycle_kind)));
+                if r.kind != EdgeKind::Dependency {
+                    body = body.child(row().gap(k.s(8.0)).flex_wrap().child(act(nav(false, &r.ends.0), |e| e.toggle_navigable(false))).child(act(nav(true, &r.ends.1), |e| e.toggle_navigable(true))));
+                }
             }
             body = body.child(act("Delete relation".into(), ClassEditor::delete));
         }

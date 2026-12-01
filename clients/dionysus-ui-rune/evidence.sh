@@ -49,9 +49,9 @@ mkdir -p $e/graph-gallery
 for scene in small-readonly small-editable-events small-editable-stale stress-100 stress-1000; do
   env -u DISPLAY -u WAYLAND_DISPLAY target/debug/dionysus-graph-gallery --scene $scene --settle --snap $e/graph-gallery/$scene.png > /dev/null
 done
-# Class diagram editor gallery (DigitalRust #59): the order-management model through the editor.
+# Class diagram editor gallery (DigitalRust #59, #98): the order-management model through the editor, and the read-only UML class diagram.
 mkdir -p $e/class-gallery
-for scene in order order-events order-inline-error order-stale order-overview order-reopened stress-100; do
+for scene in order order-events order-inline-error order-stale order-overview order-reopened uml uml-light stress-100; do
   env -u DISPLAY -u WAYLAND_DISPLAY target/debug/dionysus-class-gallery --scene $scene --settle --snap $e/class-gallery/$scene.png > /dev/null
 done
 # GalaxyView (DigitalRust #61): clustered fixtures through galaxy_view.
