@@ -6,6 +6,7 @@
 #![forbid(unsafe_code)]
 
 pub mod app;
+pub mod architecture_view;
 pub mod class_editor;
 pub mod bench;
 pub mod diagram;

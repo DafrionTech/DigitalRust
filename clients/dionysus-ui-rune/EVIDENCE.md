@@ -481,6 +481,70 @@ row (the editor needs every row, so the budget note asks instead), an accent for
 omitting an empty compartment (an empty one stays a row high so rows can be added), «interface»
 together with "selected" crowds the name compartment when selected, a screen reader pass.
 
+## Structure and architecture diagrams (DigitalRust #63 read-only, #81–#88)
+
+Date: 2026-12-01, same host and Rune revision as above. Conventions follow diagram-design
+(`type-architecture`, `type-it-state`, `type-high-level`, `type-deployment`, `type-nested`,
+`type-layers`, `type-architecture-delta`, `type-medallion`; MIT, Cathryn Lavery); no artwork copied.
+
+- **One renderer-independent module** (`crates/dionysus-visualization/src/architecture.rs`): a
+  host gives a `Landscape` of scopes (zones, phases, tiers, layers, nested levels), components
+  (tag, note, versioned artifacts, replicas, pain point, external, focal) and links (label,
+  dashed, focal), by stable id. `Landscape::check` refuses outside data that does not hold
+  together (empty or repeated ids, unknown scopes, parents or link ends, a scope inside itself).
+  `figure(notation, landscape)` lays it out for one of eight notations and `delta(before,
+  after)` compares two; both return a `Figure`: a display list of blocks, wires and text runs
+  with its legend and over-budget notes. Rune and `svg` only paint it.
+- **Layouts**: architecture (zones and unzoned components ordered by flow, one column per rank
+  inside a zone), IT current state (phase zones as columns, cross-cutting bars under them),
+  high level (a phase banner, a dashed external sources zone, the cluster around the in-house
+  phases, cross-cutting bars), deployment (dashed zones, typed nodes with replica badges and
+  versioned artifact chips), nested (recursive containment, the sibling axis alternating by
+  depth), layer stack (equal bands with tag, name and note, and the direction arrow), medallion
+  (tier cards with tool, format and writer, promotions between them) and architecture delta
+  (Before · Changes · After from one union layout, so an unmoved component sits at the same
+  place in both panels and a moved one has a slot in each of its zones). Wires are orthogonal:
+  a Z into the next column, a bracket within a column, otherwise over the top in their own lane;
+  several wires on one side of a box fan out.
+- **Delta ledger** (`ledger`): ADDED, REMOVED, CHANGED (name, tag, note, artifacts or replicas;
+  a link's label or dash), MOVED (another zone) and REWIRED (other ends), each with a symbol on
+  its object and a dashed outline when removed: never colour alone. Too wide to fit, a delta
+  opens at 80 % with a visible hint to pan, rather than shrinking its labels.
+- **Budgets** as notes, never by dropping objects: architecture 3 zones and 8 components,
+  current state 4 zones, 5 components a zone and 3 bars, high level 6 phases and 3 connections
+  out of a node, deployment 3 zones, 6 nodes, 9 artifacts and 8 paths, nested 6 levels, layer
+  stack 6 layers, medallion 6 tiers, delta 8 components, 10 relationships and 8 ledger entries;
+  accents 2 (1 in a nested or layer stack). What a notation does not draw (links in a nested,
+  components in a layer stack or medallion) is said in a note.
+- **Rune** (`src/architecture_view.rs`): ArchitectureCanvas, read-only. Every block is a
+  focusable button named for assistive technology (its tag, note, replicas, artifacts, pain
+  point, external, focal and delta status in words); every labelled wire is a focusable pill;
+  *Show as list* names every element and connection, unlabelled wires included. Arrows pan,
+  + and − zoom, 0 fits, Escape clears, the wheel zooms; *Export SVG*; the legend and notes under
+  the drawing. No motion, so reduced motion holds trivially.
+- **Gallery** (`src/bin/dionysus-architecture-gallery.rs`): one generic fixture per notation
+  (web shop, statistics office, analytics stack, production, blast radius, application stack,
+  order flow v1 → v2, survey data tiers); 16 scenes, each notation in Dafrion dark and
+  Enterprise Light, in `evidence/architecture/`.
+- **Tests**: 5 in the module: the geometry test over all eight figures (no two nodes, bands or
+  ledger lines overlap; every text run inside its block and no wider than its room; chips inside
+  their nodes; no label over a node or another label; no wire through a node; within budget; a
+  legend), determinism and SVG names, containment and flow order, the delta's ledger and stable
+  positions, refused snapshots and budget notes. 2 in the gallery through Rune (every scene,
+  a press selects and names, keys, the list names everything). 57 pass in
+  `dionysus-visualization`, the client suite and visual regression pass;
+  `cargo clippy --all-targets -- -D warnings` clean.
+
+Deviation, for the maintainer: #87 names ImpactView as the delta's host. It is drawn on the
+architecture canvas here, because ImpactView's `compare` merges both snapshots into one graph and
+has no moved or rewired, which the delta's vocabulary requires; ImpactView is unchanged.
+
+Not checked: the editing half of #63 (create, connect, snap, alignment, pinned auto-layout,
+occurrences, undo), bridges where wires cross, a top or bottom entry for mostly vertical wires,
+chevron shapes (the banner is a row of bands), icons, per-component colour overrides, the
+architecture containment variant's administrative bands (a nested scope in a columns notation
+is ignored there), a screen reader pass, and frame timing for large figures.
+
 ## Impact view (DigitalRust #62)
 
 Date: 2026-11-30, same host and Rune revision as above.

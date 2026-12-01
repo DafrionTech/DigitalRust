@@ -18,6 +18,8 @@ pub mod class;
 pub mod galaxy;
 /// Dependency traversal, host impact assessments and snapshot comparison (#62).
 pub mod impact;
+/// ArchitectureCanvas's read-only core and the structure and architecture diagrams (#63, #81–#88).
+pub mod architecture;
 
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub struct Point {

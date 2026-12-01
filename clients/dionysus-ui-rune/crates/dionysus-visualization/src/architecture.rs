@@ -1,0 +1,1694 @@
+//! The read-only core of ArchitectureCanvas (DigitalRust #63) and the structure and architecture
+//! diagrams of the catalogue (#74): architecture (#81), IT current state (#82), high level
+//! (#83), deployment (#84), nested (#85), layer stack (#86), architecture delta (#87) and
+//! medallion (#88). A host gives a [`Landscape`] (scopes, components and links, by stable id);
+//! [`figure`] lays it out for one [`Notation`], and [`delta`] compares two. The result is a
+//! [`Figure`]: a renderer-independent display list of blocks, wires and text runs, with its
+//! legend and any over-budget notes. Renderers (Rune, [`svg`]) only paint it, so they agree.
+//! Conventions follow diagram-design (MIT, Cathryn Lavery); no artwork is copied. Read-only:
+//! the host owns the model and nothing here proposes an edit.
+
+use std::collections::{BTreeMap, BTreeSet};
+use std::fmt::Write;
+
+use crate::class::xml;
+use crate::{Point, Rect, pt};
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Notation {
+    Architecture,
+    CurrentState,
+    HighLevel,
+    Deployment,
+    Nested,
+    Layers,
+    Delta,
+    Medallion,
+}
+
+impl Notation {
+    pub const ALL: [Notation; 8] = [
+        Notation::Architecture,
+        Notation::CurrentState,
+        Notation::HighLevel,
+        Notation::Deployment,
+        Notation::Nested,
+        Notation::Layers,
+        Notation::Delta,
+        Notation::Medallion,
+    ];
+
+    pub fn word(self) -> &'static str {
+        match self {
+            Notation::Architecture => "architecture",
+            Notation::CurrentState => "IT current state",
+            Notation::HighLevel => "high level",
+            Notation::Deployment => "deployment",
+            Notation::Nested => "nested",
+            Notation::Layers => "layer stack",
+            Notation::Delta => "architecture delta",
+            Notation::Medallion => "medallion",
+        }
+    }
+}
+
+// ---- The host's snapshot ----
+
+/// A region: a zone, a phase, a tier, a layer, a trust boundary.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct Scope {
+    pub id: String,
+    pub name: String,
+    /// The enclosing scope; `None` at the top. Only the nested notation draws more than one level.
+    pub parent: Option<String>,
+    /// A short tag: a layer's index ("L3"), a tier's bucket.
+    pub tag: String,
+    pub note: String,
+    /// Labelled facts, as a medallion tier's tool, format and writer.
+    pub facts: Vec<(String, String)>,
+    /// Outside our responsibility (a source zone, a cold tier): dashed.
+    pub external: bool,
+    /// The point that matters: drawn in the accent.
+    pub focal: bool,
+}
+
+/// A thing that runs or holds data: a service, a store, a host, a tool.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct Component {
+    pub id: String,
+    pub name: String,
+    /// Its scope; `None` puts it in no zone (architecture, deployment) or makes it a
+    /// cross-cutting bar under the figure (current state, high level).
+    pub scope: Option<String>,
+    /// A short type tag: "POD", "VM", "MANAGED", a role.
+    pub tag: String,
+    pub note: String,
+    /// What is deployed on it: (name, version).
+    pub artifacts: Vec<(String, String)>,
+    /// Copies running; 0 or 1 shows no badge.
+    pub replicas: u32,
+    /// A pain point, in words.
+    pub flag: String,
+    pub external: bool,
+    pub focal: bool,
+}
+
+/// A directed connection between two components or two scopes.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct Link {
+    pub id: String,
+    pub from: String,
+    pub to: String,
+    /// What travels: "CSV", "HTTPS:443", "AGGREGATE".
+    pub label: String,
+    /// Async, optional, read-back, external or lifecycle.
+    pub dashed: bool,
+    pub focal: bool,
+}
+
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct Landscape {
+    pub title: String,
+    /// The layer stack's direction ("abstraction ↑") or the high level's cluster name.
+    pub axis: String,
+    pub scopes: Vec<Scope>,
+    pub components: Vec<Component>,
+    pub links: Vec<Link>,
+}
+
+impl Landscape {
+    pub fn scope(&self, id: &str) -> Option<&Scope> {
+        self.scopes.iter().find(|s| s.id == id)
+    }
+
+    pub fn component(&self, id: &str) -> Option<&Component> {
+        self.components.iter().find(|c| c.id == id)
+    }
+
+    fn name(&self, id: &str) -> String {
+        self.component(id).map(|c| c.name.clone()).or_else(|| self.scope(id).map(|s| s.name.clone())).unwrap_or_else(|| id.to_owned())
+    }
+
+    /// A host's snapshot is outside data: every id unique and not empty, every scope, parent
+    /// and link end known, and no scope inside itself.
+    pub fn check(&self) -> Result<(), String> {
+        let mut ids = BTreeSet::new();
+        for id in self.scopes.iter().map(|s| &s.id).chain(self.components.iter().map(|c| &c.id)).chain(self.links.iter().map(|l| &l.id)) {
+            if id.is_empty() || !ids.insert(id.as_str()) {
+                return Err(format!("the id \"{id}\" is empty or used twice"));
+            }
+        }
+        for s in &self.scopes {
+            let (mut at, mut steps) = (s.parent.as_deref(), 0);
+            while let Some(p) = at {
+                let parent = self.scope(p).ok_or_else(|| format!("scope {} is inside an unknown scope {p}", s.name))?;
+                steps += 1;
+                if steps > self.scopes.len() {
+                    return Err(format!("scope {} is inside itself", s.name));
+                }
+                at = parent.parent.as_deref();
+            }
+        }
+        for c in &self.components {
+            if let Some(s) = &c.scope
+                && self.scope(s).is_none()
+            {
+                return Err(format!("component {} is in an unknown scope {s}", c.name));
+            }
+        }
+        for l in &self.links {
+            for end in [&l.from, &l.to] {
+                if self.component(end).is_none() && self.scope(end).is_none() {
+                    return Err(format!("link {} ends at an unknown {end}", l.id));
+                }
+            }
+        }
+        Ok(())
+    }
+
+    fn accents(&self) -> usize {
+        self.scopes.iter().filter(|s| s.focal).count() + self.components.iter().filter(|c| c.focal).count() + self.links.iter().filter(|l| l.focal).count()
+    }
+}
+
+// ---- The display list ----
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Align {
+    Start,
+    Middle,
+    End,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Tone {
+    Strong,
+    Weak,
+    /// A pain point or a change: also said in words.
+    Warn,
+}
+
+/// One line of text in a box `rect`, in world points at size `size`.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Run {
+    pub rect: Rect,
+    pub text: String,
+    pub size: f32,
+    pub bold: bool,
+    pub align: Align,
+    pub tone: Tone,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Role {
+    /// A region: zone, phase, cluster, panel, nested level. Painted before wires.
+    Scope,
+    /// A full-width band: a layer, a tier card, a cross-cutting bar, a phase banner. Painted
+    /// before wires.
+    Band,
+    Node,
+    /// An artifact inside a node.
+    Chip,
+    /// A line of the architecture delta's change ledger.
+    Ledger,
+}
+
+impl Role {
+    /// Scopes and bands sit under the wires; the rest over them.
+    pub fn under(self) -> bool {
+        matches!(self, Role::Scope | Role::Band)
+    }
+}
+
+#[derive(Clone, Debug, PartialEq)]
+pub struct Block {
+    /// The host's stable id (a chip: its node's id, "/", its index).
+    pub id: String,
+    pub role: Role,
+    pub rect: Rect,
+    pub runs: Vec<Run>,
+    /// Nesting depth: deeper scopes are filled a step stronger.
+    pub depth: usize,
+    /// Outside our scope, or removed: a dashed outline and no fill.
+    pub dashed: bool,
+    pub accent: bool,
+    /// What assistive technology says for it.
+    pub name: String,
+}
+
+#[derive(Clone, Debug, PartialEq)]
+pub struct Wire {
+    pub id: String,
+    /// An orthogonal polyline; the arrow is at the last point.
+    pub points: Vec<Point>,
+    pub dashed: bool,
+    pub accent: bool,
+    /// Its label on an opaque pill, if it has one.
+    pub label: Option<Run>,
+    pub name: String,
+}
+
+/// A legend entry's mark.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Swatch {
+    Line,
+    Dashed,
+    AccentLine,
+    Box,
+    DashedBox,
+    AccentBox,
+}
+
+#[derive(Clone, Debug, PartialEq)]
+pub struct Figure {
+    pub notation: Notation,
+    pub title: String,
+    /// Painting order: [`Role::under`] blocks, then wires, then the other blocks, then wire labels.
+    pub blocks: Vec<Block>,
+    pub wires: Vec<Wire>,
+    /// Only what this figure uses, except the delta, whose vocabulary is always listed.
+    pub legend: Vec<(Swatch, String)>,
+    /// Where it exceeds its notation's budget, or what it did not draw; empty when all is well.
+    pub notes: Vec<String>,
+    pub bounds: Rect,
+}
+
+impl Figure {
+    pub fn block(&self, id: &str) -> Option<&Block> {
+        self.blocks.iter().find(|b| b.id == id)
+    }
+}
+
+// ---- Measures (world points; widths estimated, as for the class diagram) ----
+
+const PAD: f32 = 12.0;
+const EYEBROW: f32 = 16.0;
+const TITLE: f32 = 20.0;
+const LINE: f32 = 16.0;
+const CHIP: f32 = 24.0;
+const CHIP_GAP: f32 = 6.0;
+const ROW_GAP: f32 = 40.0;
+const SCOPE_PAD: f32 = 24.0;
+const SCOPE_TOP: f32 = 36.0;
+const LABEL_H: f32 = 16.0;
+const PORT: f32 = 18.0;
+const LANE: f32 = 18.0;
+
+fn width(text: &str, per_char: f32) -> f32 {
+    text.chars().count() as f32 * per_char
+}
+
+/// Estimated width of `text` at `size` points: the one measure layout and checks share.
+pub fn text_w(text: &str, size: f32, bold: bool) -> f32 {
+    width(text, size * if bold { 0.62 } else { 0.56 })
+}
+
+fn label_w(text: &str) -> f32 {
+    text_w(text, 9.0, true) + 14.0
+}
+
+fn run(rect: Rect, text: impl Into<String>, size: f32, bold: bool, align: Align, tone: Tone) -> Run {
+    Run { rect, text: text.into(), size, bold, align, tone }
+}
+
+fn r(x: f32, y: f32, w: f32, h: f32) -> Rect {
+    Rect { x, y, w, h }
+}
+
+fn union(a: Rect, b: Rect) -> Rect {
+    a.union(&b)
+}
+
+fn upper(s: &str) -> String {
+    s.to_uppercase()
+}
+
+/// Words of `text` in lines of at most `chars` characters (a longer word stands alone).
+fn wrap(text: &str, chars: usize) -> Vec<String> {
+    let mut lines: Vec<String> = Vec::new();
+    for word in text.split_whitespace() {
+        match lines.last_mut() {
+            Some(l) if l.chars().count() + 1 + word.chars().count() <= chars => {
+                l.push(' ');
+                l.push_str(word);
+            }
+            _ => lines.push(word.to_owned()),
+        }
+    }
+    lines
+}
+
+// ---- Nodes ----
+
+/// The lines under a node's name: its note, then its pain point.
+fn node_lines(c: &Component) -> Vec<(String, Tone)> {
+    let mut v = Vec::new();
+    if !c.note.is_empty() {
+        v.push((c.note.clone(), Tone::Weak));
+    }
+    if !c.flag.is_empty() {
+        v.push((format!("⚠ {}", c.flag), Tone::Warn));
+    }
+    v
+}
+
+/// The top-right badge: replicas, then a delta status.
+fn badge(c: &Component, status: &str) -> String {
+    let replicas = if c.replicas > 1 { format!("×{}", c.replicas) } else { String::new() };
+    [replicas.as_str(), status].iter().filter(|s| !s.is_empty()).copied().collect::<Vec<_>>().join(" · ")
+}
+
+fn node_size(c: &Component, status: &str) -> (f32, f32) {
+    let b = badge(c, status);
+    let head = text_w(&upper(&c.tag), 9.0, true) + text_w(&b, 9.0, true) + if c.tag.is_empty() || b.is_empty() { 0.0 } else { 16.0 };
+    let lines = node_lines(c).iter().map(|(l, _)| text_w(l, 10.0, false)).fold(0.0, f32::max);
+    let chips = c.artifacts.iter().map(|(n, v)| text_w(n, 11.0, false) + text_w(v, 9.0, false) + 28.0).fold(0.0, f32::max);
+    let w = [head, text_w(&c.name, 12.5, true), lines, chips].into_iter().fold(0.0, f32::max) + 2.0 * PAD;
+    let has_head = !c.tag.is_empty() || !b.is_empty();
+    let h = 2.0 * PAD + if has_head { EYEBROW } else { 0.0 } + TITLE + node_lines(c).len() as f32 * LINE + c.artifacts.len() as f32 * (CHIP + CHIP_GAP);
+    (w.max(140.0), h)
+}
+
+/// A node and its chips, drawn at `at`.
+fn node_blocks(c: &Component, at: Rect, status: &str, removed: bool) -> Vec<Block> {
+    let b = badge(c, status);
+    let mut y = at.y + PAD;
+    let mut runs = Vec::new();
+    if !c.tag.is_empty() || !b.is_empty() {
+        let inner = r(at.x + PAD, y, at.w - 2.0 * PAD, EYEBROW);
+        if !c.tag.is_empty() {
+            runs.push(run(inner, upper(&c.tag), 9.0, true, Align::Start, Tone::Weak));
+        }
+        if !b.is_empty() {
+            runs.push(run(inner, b.clone(), 9.0, true, Align::End, if status.is_empty() { Tone::Weak } else { Tone::Warn }));
+        }
+        y += EYEBROW;
+    }
+    runs.push(run(r(at.x + PAD, y, at.w - 2.0 * PAD, TITLE), c.name.clone(), 12.5, true, Align::Middle, Tone::Strong));
+    y += TITLE;
+    for (l, tone) in node_lines(c) {
+        runs.push(run(r(at.x + PAD, y, at.w - 2.0 * PAD, LINE), l, 10.0, false, Align::Middle, tone));
+        y += LINE;
+    }
+    let mut words = vec![c.name.clone()];
+    words.extend([&c.tag, &c.note].iter().filter(|s| !s.is_empty()).map(|s| s.to_string()));
+    if c.replicas > 1 {
+        words.push(format!("{} replicas", c.replicas));
+    }
+    if !c.artifacts.is_empty() {
+        words.push(format!("runs {}", c.artifacts.iter().map(|(n, v)| format!("{n} {v}").trim().to_owned()).collect::<Vec<_>>().join(", ")));
+    }
+    if !c.flag.is_empty() {
+        words.push(format!("pain point: {}", c.flag));
+    }
+    for (on, w) in [(c.external, "external"), (c.focal, "focal"), (!status.is_empty(), status)] {
+        if on {
+            words.push(w.to_owned());
+        }
+    }
+    let mut out = vec![Block { id: c.id.clone(), role: Role::Node, rect: at, runs, depth: 0, dashed: c.external || removed, accent: c.focal, name: words.join(", ") }];
+    for (i, (n, v)) in c.artifacts.iter().enumerate() {
+        let chip = r(at.x + PAD, y + CHIP_GAP / 2.0 + i as f32 * (CHIP + CHIP_GAP), at.w - 2.0 * PAD, CHIP);
+        let inner = r(chip.x + 8.0, chip.y, chip.w - 16.0, CHIP);
+        out.push(Block {
+            id: format!("{}/{i}", c.id),
+            role: Role::Chip,
+            rect: chip,
+            runs: vec![run(inner, n.clone(), 11.0, false, Align::Start, Tone::Strong), run(inner, v.clone(), 9.0, false, Align::End, Tone::Weak)],
+            depth: 1,
+            dashed: false,
+            accent: false,
+            name: format!("{n} {v} on {}", c.name).replace("  ", " "),
+        });
+    }
+    out
+}
+
+/// The width a scope's heading needs: its name as an eyebrow, then its note.
+fn scope_min_w(s: &Scope) -> f32 {
+    let note = if s.note.is_empty() { 0.0 } else { text_w(&s.note, 9.0, false) + 16.0 };
+    text_w(&upper(&s.name), 9.0, true) + 8.0 + note + 24.0
+}
+
+/// A scope's frame: its name as an eyebrow at the top left, its note beside it.
+fn scope_block(s: &Scope, at: Rect, depth: usize, dashed: bool) -> Block {
+    let name_w = text_w(&upper(&s.name), 9.0, true) + 8.0;
+    let mut runs = vec![run(r(at.x + 12.0, at.y + 8.0, name_w, EYEBROW), upper(&s.name), 9.0, true, Align::Start, Tone::Weak)];
+    if !s.note.is_empty() {
+        let x = at.x + 12.0 + name_w + 16.0;
+        runs.push(run(r(x, at.y + 8.0, (at.x + at.w - 12.0 - x).max(0.0), EYEBROW), s.note.clone(), 9.0, false, Align::Start, Tone::Weak));
+    }
+    let what = if s.external { ", external" } else { "" };
+    let focal = if s.focal { ", focal" } else { "" };
+    let note = if s.note.is_empty() { String::new() } else { format!(", {}", s.note) };
+    Block { id: s.id.clone(), role: Role::Scope, rect: at, runs, depth, dashed, accent: s.focal, name: format!("{}{note}{what}{focal}", s.name) }
+}
+
+// ---- Columns: architecture, current state, high level, deployment, the delta ----
+
+/// Where a component or scope landed and in which column.
+#[derive(Clone, Copy, Debug)]
+struct Placed {
+    rect: Rect,
+    col: usize,
+}
+
+struct Grid {
+    at: BTreeMap<String, Placed>,
+    /// Each column's left and right.
+    cols: Vec<(f32, f32)>,
+    /// Each top-level scope's frame, by scope index.
+    frames: Vec<(usize, Rect)>,
+    /// The tallest group's bottom.
+    bottom: f32,
+}
+
+/// Longest path along component-to-component links; at most n passes, so a cycle stops.
+fn ranks(l: &Landscape) -> BTreeMap<&str, usize> {
+    let mut rank: BTreeMap<&str, usize> = l.components.iter().map(|c| (c.id.as_str(), 0)).collect();
+    for _ in 0..l.components.len() {
+        let mut moved = false;
+        for k in &l.links {
+            let (Some(&a), Some(&b)) = (rank.get(k.from.as_str()), rank.get(k.to.as_str())) else { continue };
+            if b <= a && a + 1 < l.components.len() && k.from != k.to {
+                rank.insert(k.to.as_str(), a + 1);
+                moved = true;
+            }
+        }
+        if !moved {
+            break;
+        }
+    }
+    rank
+}
+
+/// Groups left to right: each top-level scope with its members, and each unscoped component
+/// alone (with `bars`, unscoped components are left out for bars). `by_flow` orders groups by
+/// their members' lowest rank, else as declared; `split` puts a group's members in one column
+/// per rank, else in one column. Columns are centred in the tallest group; `sizes` per id.
+fn grid(l: &Landscape, by_flow: bool, split: bool, bars: bool, bordered: &dyn Fn(&Scope) -> bool, sizes: &BTreeMap<String, (f32, f32)>, gap: f32) -> Grid {
+    let rank = ranks(l);
+    let mut groups: Vec<(Option<usize>, Vec<&Component>)> = l.scopes.iter().enumerate().filter(|(_, s)| s.parent.is_none()).map(|(i, _)| (Some(i), Vec::new())).collect();
+    for c in &l.components {
+        match &c.scope {
+            Some(s) => {
+                if let Some(g) = groups.iter_mut().find(|g| g.0.is_some_and(|i| l.scopes[i].id == *s)) {
+                    g.1.push(c);
+                }
+            }
+            None if !bars => groups.push((None, vec![c])),
+            None => {}
+        }
+    }
+    if by_flow {
+        let low = |g: &(Option<usize>, Vec<&Component>)| g.1.iter().map(|c| rank[c.id.as_str()]).min().unwrap_or(usize::MAX);
+        groups.sort_by_key(low);
+    }
+    let size = |id: &str| sizes.get(id).copied().unwrap_or((140.0, 60.0));
+    // Each group's columns, members in declared order.
+    let columns: Vec<Vec<Vec<&Component>>> = groups
+        .iter()
+        .map(|(_, members)| {
+            if !split {
+                return if members.is_empty() { Vec::new() } else { vec![members.clone()] };
+            }
+            let levels: BTreeSet<usize> = members.iter().map(|c| rank[c.id.as_str()]).collect();
+            levels.iter().map(|lv| members.iter().filter(|c| rank[c.id.as_str()] == *lv).copied().collect()).collect()
+        })
+        .collect();
+    let col_h = |col: &Vec<&Component>| col.iter().map(|c| size(&c.id).1).sum::<f32>() + ROW_GAP * col.len().saturating_sub(1) as f32;
+    let inner_h = columns.iter().flatten().map(col_h).fold(60.0, f32::max);
+    let mut g = Grid { at: BTreeMap::new(), cols: Vec::new(), frames: Vec::new(), bottom: SCOPE_TOP + inner_h + SCOPE_PAD };
+    let mut x = 0.0;
+    for ((scope, _), cols) in groups.iter().zip(&columns) {
+        let framed = scope.is_some_and(|i| bordered(&l.scopes[i]));
+        let start = x;
+        x += if framed { SCOPE_PAD } else { 0.0 };
+        if cols.is_empty() {
+            x += 160.0 - if framed { 2.0 * SCOPE_PAD } else { 0.0 };
+        }
+        for (k, col) in cols.iter().enumerate() {
+            if k > 0 {
+                x += gap;
+            }
+            let w = col.iter().map(|c| size(&c.id).0).fold(0.0, f32::max);
+            let mut y = SCOPE_TOP + (inner_h - col_h(col)) / 2.0;
+            for c in col {
+                let (cw, ch) = size(&c.id);
+                g.at.insert(c.id.clone(), Placed { rect: r(x + (w - cw) / 2.0, y, cw, ch), col: g.cols.len() });
+                y += ch + ROW_GAP;
+            }
+            g.cols.push((x, x + w));
+            x += w;
+        }
+        x += if framed { SCOPE_PAD } else { 0.0 };
+        // A frame at least as wide as its heading; its columns stay where they are.
+        if let Some(i) = scope.filter(|_| framed) {
+            x = x.max(start + scope_min_w(&l.scopes[i]));
+        }
+        if let Some(i) = scope {
+            g.frames.push((*i, r(start, 0.0, x - start, g.bottom)));
+        }
+        x += gap;
+    }
+    g
+}
+
+/// Every link's wire. A link to the next column runs as a Z through the gap between them; one
+/// within a column brackets out to its right; any other (backward, or skipping columns) leaves
+/// and enters by the facing sides and runs over the top, in the column gaps and its own lane
+/// above `ceiling`. Several wires on one side of a box fan out.
+fn route(links: &[(&Link, String)], at: &BTreeMap<String, Placed>, cols: &[(f32, f32)], ceiling: f32, names: &dyn Fn(&str) -> String) -> Vec<Wire> {
+    #[derive(Clone, Copy, PartialEq)]
+    enum Way {
+        Z,
+        Bracket,
+        Over,
+    }
+    #[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+    enum Side {
+        Left,
+        Right,
+    }
+    let ways: Vec<Option<(Way, Placed, Placed)>> = links
+        .iter()
+        .map(|(k, _)| {
+            let (a, b) = (*at.get(&k.from)?, *at.get(&k.to)?);
+            Some((if b.col == a.col + 1 { Way::Z } else if a.col == b.col { Way::Bracket } else { Way::Over }, a, b))
+        })
+        .collect();
+    let sides = |w: Way, a: &Placed, b: &Placed| match w {
+        Way::Z => (Side::Right, Side::Left),
+        Way::Bracket => (Side::Right, Side::Right),
+        Way::Over if b.col < a.col => (Side::Left, Side::Right),
+        Way::Over => (Side::Right, Side::Left),
+    };
+    // Who attaches where: (box id, side) -> wires, ordered by where the other end is.
+    // Each wire at a box's side: where its other end is, which wire, and whether it leaves here.
+    type Attached = Vec<(f32, usize, bool)>;
+    let mut ports: BTreeMap<(String, Side), Attached> = BTreeMap::new();
+    for (i, w) in ways.iter().enumerate() {
+        let Some((way, a, b)) = w else { continue };
+        let (sa, sb) = sides(*way, a, b);
+        ports.entry((links[i].0.from.clone(), sa)).or_default().push((b.rect.center().y, i, true));
+        ports.entry((links[i].0.to.clone(), sb)).or_default().push((a.rect.center().y, i, false));
+    }
+    let mut port: BTreeMap<(usize, bool), Point> = BTreeMap::new();
+    for ((id, side), mut list) in ports {
+        list.sort_by(|a, b| a.0.total_cmp(&b.0).then(a.1.cmp(&b.1)));
+        let rect = at[&id].rect;
+        let n = list.len() as f32;
+        for (j, (_, i, out)) in list.into_iter().enumerate() {
+            let y = (rect.center().y + (j as f32 - (n - 1.0) / 2.0) * PORT).clamp(rect.y + 6.0, rect.y + rect.h - 6.0);
+            port.insert((i, out), pt(if side == Side::Left { rect.x } else { rect.x + rect.w }, y));
+        }
+    }
+    let (mut over, mut bracket): (usize, BTreeMap<usize, usize>) = (0, BTreeMap::new());
+    let mut wires = Vec::new();
+    for (i, w) in ways.iter().enumerate() {
+        let Some((way, a, b)) = w else { continue };
+        let (k, label) = (links[i].0, &links[i].1);
+        let (p, q) = (port[&(i, true)], port[&(i, false)]);
+        let (points, centre, beside) = match way {
+            Way::Z => {
+                let gx = (cols[a.col].1 + cols[b.col].0) / 2.0;
+                (vec![p, pt(gx, p.y), pt(gx, q.y), q], pt(gx, p.y), false)
+            }
+            Way::Bracket => {
+                let lane = bracket.entry(a.col).or_insert(0);
+                let x = cols[a.col].1 + 16.0 + *lane as f32 * 10.0;
+                *lane += 1;
+                (vec![p, pt(x, p.y), pt(x, q.y), q], pt(x, (p.y + q.y) / 2.0), true)
+            }
+            Way::Over => {
+                over += 1;
+                let y = ceiling - over as f32 * (LANE + LABEL_H);
+                // Close to the column edge: a label pill in a gap starts at least 16 points out.
+                let off = (2.0 + over as f32 * 4.0).min(14.0);
+                let (xa, xb) = if b.col < a.col { (cols[a.col].0 - off, cols[b.col].1 + off) } else { (cols[a.col].1 + off, cols[b.col].0 - off) };
+                (vec![p, pt(xa, p.y), pt(xa, y), pt(xb, y), pt(xb, q.y), q], pt((xa + xb) / 2.0, y), false)
+            }
+        };
+        let mut points = points;
+        points.dedup_by(|x, y| (x.x - y.x).abs() < 0.01 && (x.y - y.y).abs() < 0.01);
+        let says = if label.is_empty() { String::new() } else { format!(": {label}") };
+        let label = (!label.is_empty()).then(|| {
+            let w = label_w(label);
+            let x = if beside { centre.x + 4.0 } else { centre.x - w / 2.0 };
+            run(r(x, centre.y - LABEL_H / 2.0, w, LABEL_H), label.clone(), 9.0, k.focal, Align::Middle, Tone::Strong)
+        });
+        let manner = if k.dashed { ", dashed" } else { "" };
+        let focal = if k.focal { ", focal" } else { "" };
+        wires.push(Wire { id: k.id.clone(), points, dashed: k.dashed, accent: k.focal, label, name: format!("{} to {}{says}{manner}{focal}", names(&k.from), names(&k.to)) });
+    }
+    wires
+}
+
+/// The gap between columns: room for the widest label, and at least 64 points.
+fn gap_for<'a>(labels: impl Iterator<Item = &'a str>) -> f32 {
+    labels.map(|t| label_w(t) + 32.0).fold(64.0, f32::max)
+}
+
+fn sizes(l: &Landscape, status: &dyn Fn(&str) -> String) -> BTreeMap<String, (f32, f32)> {
+    l.components.iter().map(|c| (c.id.clone(), node_size(c, &status(&c.id)))).collect()
+}
+
+/// Full-width bars under everything: the unscoped components of a current state or a high level.
+fn bars(l: &Landscape, x: f32, w: f32, mut y: f32, out: &mut Vec<Block>) {
+    for c in l.components.iter().filter(|c| c.scope.is_none()) {
+        y += 16.0;
+        let at = r(x, y, w, 40.0);
+        let inner = r(x + 16.0, y, w - 32.0, 40.0);
+        let mut runs = vec![run(inner, c.name.clone(), 12.0, true, Align::Start, Tone::Strong)];
+        if !c.note.is_empty() {
+            runs.push(run(inner, c.note.clone(), 10.0, false, Align::End, Tone::Weak));
+        }
+        out.push(Block { id: c.id.clone(), role: Role::Band, rect: at, runs, depth: 1, dashed: c.external, accent: c.focal, name: format!("{}, cross-cutting{}", c.name, if c.note.is_empty() { String::new() } else { format!(", {}", c.note) }) });
+        y += 40.0;
+    }
+}
+
+fn budget(notes: &mut Vec<String>, what: &str, have: usize, max: usize, then: &str) {
+    if have > max {
+        notes.push(format!("{have} {what}, over the {max} this diagram reads well with; {then}."));
+    }
+}
+
+/// `l` laid out as `n`. The host's snapshot is checked first. [`Notation::Delta`] compares
+/// two snapshots, so here it draws `l` as it stands; use [`delta`].
+pub fn figure(n: Notation, l: &Landscape) -> Result<Figure, String> {
+    l.check()?;
+    let mut f = match n {
+        Notation::Architecture | Notation::Delta => columns(n, l),
+        Notation::CurrentState | Notation::HighLevel | Notation::Deployment => columns(n, l),
+        Notation::Nested => nested(l),
+        Notation::Layers => layers(l),
+        Notation::Medallion => medallion(l),
+    };
+    let mut notes = Vec::new();
+    let top = || l.scopes.iter().filter(|s| s.parent.is_none()).count();
+    match n {
+        Notation::Architecture | Notation::Delta => {
+            budget(&mut notes, "zones", top(), 3, "use a swimlane, or split the diagram");
+            budget(&mut notes, "components", l.components.len(), 8, "split it by subsystem");
+        }
+        Notation::CurrentState => {
+            budget(&mut notes, "zones", top(), 4, "group the phases more coarsely");
+            for s in &l.scopes {
+                budget(&mut notes, &format!("components in {}", s.name), l.components.iter().filter(|c| c.scope.as_deref() == Some(&s.id)).count(), 5, "show the ones that carry the story");
+            }
+            budget(&mut notes, "cross-cutting bars", l.components.iter().filter(|c| c.scope.is_none()).count(), 3, "keep the concerns that matter");
+        }
+        Notation::HighLevel => {
+            budget(&mut notes, "phases", top(), 6, "merge neighbouring phases");
+            for c in &l.components {
+                budget(&mut notes, &format!("connections out of {}", c.name), l.links.iter().filter(|k| k.from == c.id).count(), 3, "make it an explicit hub");
+            }
+        }
+        Notation::Deployment => {
+            budget(&mut notes, "zones", top(), 3, "draw one deployment diagram per environment");
+            budget(&mut notes, "infrastructure nodes", l.components.len(), 6, "draw one deployment diagram per environment");
+            budget(&mut notes, "artifacts", l.components.iter().map(|c| c.artifacts.len()).sum(), 9, "draw one deployment diagram per environment");
+            budget(&mut notes, "network paths", l.links.len(), 8, "draw one deployment diagram per environment");
+        }
+        Notation::Nested => {
+            let depth = l.scopes.iter().map(|s| std::iter::successors(Some(s), |s| s.parent.as_deref().and_then(|p| l.scope(p))).count()).max().unwrap_or(0);
+            budget(&mut notes, "levels", depth, 6, "information disappears inward; split it");
+            if !l.links.is_empty() {
+                notes.push(format!("{} links are not drawn: containment is the claim here; draw them as an architecture.", l.links.len()));
+            }
+        }
+        Notation::Layers => {
+            budget(&mut notes, "layers", top(), 6, "merge layers or split the stack");
+            if l.components.len() + l.links.len() > 0 {
+                notes.push("components and links are not drawn: a layer stack shows layers only.".into());
+            }
+        }
+        Notation::Medallion => {
+            budget(&mut notes, "tiers", top(), 6, "merge tiers");
+            if !l.components.is_empty() {
+                notes.push(format!("{} components are not drawn: a medallion shows tiers and promotions.", l.components.len()));
+            }
+        }
+    }
+    // A focal node and the edges into it read as one accent group, except in a nested or layer stack.
+    let one = matches!(n, Notation::Nested | Notation::Layers);
+    budget(&mut notes, "accent elements", l.accents(), if one { 1 } else { 2 }, "keep the accent for the point that matters");
+    f.notes.extend(notes);
+    Ok(f)
+}
+
+fn finish(n: Notation, title: &str, blocks: Vec<Block>, wires: Vec<Wire>, legend: Vec<(Swatch, String)>) -> Figure {
+    let mut bounds: Option<Rect> = None;
+    let mut add = |x: Rect| bounds = Some(bounds.map_or(x, |b| union(b, x)));
+    for b in &blocks {
+        add(b.rect);
+    }
+    for w in &wires {
+        for p in &w.points {
+            add(r(p.x, p.y, 0.0, 0.0));
+        }
+        if let Some(l) = &w.label {
+            add(l.rect);
+        }
+    }
+    Figure { notation: n, title: title.to_owned(), blocks, wires, legend, notes: Vec::new(), bounds: bounds.unwrap_or_default() }
+}
+
+/// The legend entries a figure uses, from its notation's vocabulary.
+fn legend_for(n: Notation, blocks: &[Block], wires: &[Wire]) -> Vec<(Swatch, String)> {
+    let words: [(&str, &str, &str, &str, &str); 8] = [
+        ("request or data flow", "async, optional or return flow", "focal", "external system", "zone or trust boundary"),
+        ("hand-off", "external or manual hand-off", "bottleneck or pain point", "outside our scope", ""),
+        ("data flow", "query or read-back", "focal store", "external sources", "the cluster"),
+        ("network path", "async or replication path", "single point of failure or newly introduced", "external", "zone: an environment or network boundary"),
+        ("", "", "the innermost focus", "", "scope"),
+        ("", "", "the layer under discussion", "", ""),
+        ("", "", "", "", ""),
+        ("promotion", "lifecycle", "focal tier", "cold tier", ""),
+    ];
+    let (line, dashed, accent, outside, scope) = words[Notation::ALL.iter().position(|x| *x == n).unwrap_or(0)];
+    let mut v = Vec::new();
+    let mut add = |on: bool, s: Swatch, w: &str| {
+        if on && !w.is_empty() {
+            v.push((s, w.to_owned()));
+        }
+    };
+    add(wires.iter().any(|w| !w.dashed && !w.accent), Swatch::Line, line);
+    add(wires.iter().any(|w| w.dashed), Swatch::Dashed, dashed);
+    add(blocks.iter().any(|b| b.accent) || wires.iter().any(|w| w.accent), Swatch::AccentBox, accent);
+    add(blocks.iter().any(|b| b.dashed && b.role != Role::Scope), Swatch::DashedBox, outside);
+    // In a high level only the external sources zone is dashed; the cluster is solid.
+    add(blocks.iter().any(|b| b.role == Role::Scope && b.dashed), Swatch::DashedBox, if n == Notation::HighLevel { outside } else { scope });
+    add(blocks.iter().any(|b| b.role == Role::Scope && !b.dashed), Swatch::Box, scope);
+    v
+}
+
+fn columns(n: Notation, l: &Landscape) -> Figure {
+    let gap = gap_for(l.links.iter().map(|k| k.label.as_str()));
+    let sz = sizes(l, &|_| String::new());
+    let bordered: &dyn Fn(&Scope) -> bool = match n {
+        Notation::HighLevel => &|s: &Scope| s.external,
+        _ => &|_: &Scope| true,
+    };
+    let (by_flow, split, with_bars) = match n {
+        Notation::Architecture | Notation::Delta => (true, true, false),
+        Notation::Deployment => (false, false, false),
+        _ => (false, false, true),
+    };
+    let g = grid(l, by_flow, split, with_bars, bordered, &sz, gap);
+    let mut blocks = Vec::new();
+    let (zones_dashed, banner) = match n {
+        Notation::Architecture | Notation::Delta | Notation::Deployment => (true, false),
+        Notation::HighLevel => (false, true),
+        _ => (false, false),
+    };
+    let mut ceiling = 0.0;
+    if banner {
+        // The phase banner over the columns, and the cluster around every in-house phase.
+        for (i, at) in &g.frames {
+            let s = &l.scopes[*i];
+            blocks.push(Block {
+                id: format!("{}/phase", s.id),
+                role: Role::Band,
+                rect: r(at.x, -44.0, at.w, 28.0),
+                runs: vec![run(r(at.x + 8.0, -44.0, at.w - 16.0, 28.0), upper(&s.name), 9.5, true, Align::Middle, Tone::Strong)],
+                depth: 1,
+                dashed: false,
+                accent: s.focal,
+                name: format!("Phase {}", s.name),
+            });
+        }
+        let inside: Vec<Rect> = g.frames.iter().filter(|(i, _)| !l.scopes[*i].external).map(|(_, at)| *at).collect();
+        if let Some(first) = inside.first() {
+            let all = inside.iter().fold(*first, |a, b| union(a, *b));
+            let at = r(all.x - 16.0, all.y, all.w + 32.0, all.h);
+            let name = if l.axis.is_empty() { "Cluster".to_owned() } else { l.axis.clone() };
+            blocks.push(scope_block(&Scope { id: "cluster".into(), name, ..Scope::default() }, at, 0, false));
+        }
+        ceiling = -44.0;
+    }
+    for (i, at) in &g.frames {
+        let s = &l.scopes[*i];
+        if bordered(s) {
+            blocks.push(scope_block(s, *at, 1, zones_dashed || s.external));
+        }
+    }
+    for c in &l.components {
+        if let Some(p) = g.at.get(&c.id) {
+            blocks.extend(node_blocks(c, p.rect, "", false));
+        }
+    }
+    if with_bars {
+        let all = blocks.iter().fold(r(0.0, 0.0, 0.0, g.bottom), |a, b| union(a, b.rect));
+        bars(l, all.x, all.w, g.bottom, &mut blocks);
+    }
+    let links: Vec<(&Link, String)> = l.links.iter().map(|k| (k, k.label.clone())).collect();
+    let wires = route(&links, &g.at, &g.cols, ceiling, &|id| l.name(id));
+    let legend = legend_for(n, &blocks, &wires);
+    finish(n, &l.title, blocks, wires, legend)
+}
+
+// ---- Nested ----
+
+fn nested(l: &Landscape) -> Figure {
+    let mut blocks = Vec::new();
+    // Lays out `id`'s content at (x, y), siblings along a row at even depths, a column at odd.
+    fn place(l: &Landscape, s: &Scope, x: f32, y: f32, depth: usize, out: &mut Vec<Block>) -> Rect {
+        let at = out.len();
+        out.push(Block { id: String::new(), role: Role::Scope, rect: Rect::default(), runs: Vec::new(), depth, dashed: false, accent: false, name: String::new() });
+        let top = SCOPE_TOP;
+        let (mut cx, mut cy) = (x + SCOPE_PAD, y + top);
+        let (mut w, mut h): (f32, f32) = (0.0, 0.0);
+        let row = depth.is_multiple_of(2);
+        let mut step = |size: (f32, f32), cx: &mut f32, cy: &mut f32| {
+            if row {
+                *cx += size.0 + 16.0;
+                w += size.0 + 16.0;
+                h = h.max(size.1);
+            } else {
+                *cy += size.1 + 16.0;
+                h += size.1 + 16.0;
+                w = w.max(size.0);
+            }
+        };
+        for child in l.scopes.iter().filter(|c| c.parent.as_deref() == Some(&s.id)) {
+            let got = place(l, child, cx, cy, depth + 1, out);
+            step((got.w, got.h), &mut cx, &mut cy);
+        }
+        for c in l.components.iter().filter(|c| c.scope.as_deref() == Some(&s.id)) {
+            let size = node_size(c, "");
+            out.extend(node_blocks(c, r(cx, cy, size.0, size.1), "", false));
+            step(size, &mut cx, &mut cy);
+        }
+        if row {
+            w = (w - 16.0).max(0.0);
+        } else {
+            h = (h - 16.0).max(0.0);
+        }
+        let rect = r(x, y, (w + 2.0 * SCOPE_PAD).max(scope_min_w(s)).max(160.0), (h + top + SCOPE_PAD).max(SCOPE_TOP + 16.0));
+        out[at] = scope_block(s, rect, depth, s.external);
+        rect
+    }
+    let mut x = 0.0;
+    for s in l.scopes.iter().filter(|s| s.parent.is_none()) {
+        let got = place(l, s, x, 0.0, 0, &mut blocks);
+        x += got.w + 32.0;
+    }
+    let mut y_free = 0.0;
+    for c in l.components.iter().filter(|c| c.scope.is_none()) {
+        let size = node_size(c, "");
+        blocks.extend(node_blocks(c, r(x, y_free, size.0, size.1), "", false));
+        y_free += size.1 + 16.0;
+    }
+    let legend = legend_for(Notation::Nested, &blocks, &[]);
+    finish(Notation::Nested, &l.title, blocks, Vec::new(), legend)
+}
+
+// ---- Layer stack ----
+
+fn layers(l: &Landscape) -> Figure {
+    let top: Vec<&Scope> = l.scopes.iter().filter(|s| s.parent.is_none()).collect();
+    let tag_w = top.iter().map(|s| text_w(&upper(&s.tag), 9.0, true)).fold(0.0, f32::max) + 24.0;
+    let name_w = top.iter().map(|s| text_w(&s.name, 14.0, true)).fold(0.0, f32::max) + 24.0;
+    let note_w = top.iter().map(|s| text_w(&s.note, 10.0, false)).fold(0.0, f32::max) + 16.0;
+    let w = (tag_w + name_w + note_w + 32.0).max(520.0);
+    let h = 60.0;
+    let x = 0.0;
+    let mut blocks = Vec::new();
+    for (i, s) in top.iter().enumerate() {
+        let y = i as f32 * h;
+        let at = r(x, y, w, h);
+        let mut runs = vec![run(r(x + 16.0, y, tag_w, h), upper(&s.tag), 9.0, true, Align::Start, Tone::Weak), run(r(x + 16.0 + tag_w, y, name_w, h), s.name.clone(), 14.0, true, Align::Start, Tone::Strong)];
+        if !s.note.is_empty() {
+            runs.push(run(r(x + w - 16.0 - note_w, y, note_w, h), s.note.clone(), 10.0, false, Align::End, Tone::Weak));
+        }
+        let mut name = format!("Layer {} of {}", i + 1, top.len());
+        for part in [&s.tag, &s.name, &s.note] {
+            if !part.is_empty() {
+                let _ = write!(name, ", {part}");
+            }
+        }
+        if s.focal {
+            name.push_str(", focal");
+        }
+        blocks.push(Block { id: s.id.clone(), role: Role::Band, rect: at, runs, depth: i % 2, dashed: s.external, accent: s.focal, name });
+    }
+    let mut wires = Vec::new();
+    if !l.axis.is_empty() && !top.is_empty() {
+        let (lo, hi) = (pt(x - 24.0, top.len() as f32 * h - 8.0), pt(x - 24.0, 8.0));
+        let down = l.axis.contains('↓');
+        let points = if down { vec![hi, lo] } else { vec![lo, hi] };
+        let lw = label_w(&l.axis);
+        let label = run(r(x - 24.0 - lw / 2.0, -26.0, lw, LABEL_H), l.axis.clone(), 9.0, true, Align::Middle, Tone::Weak);
+        wires.push(Wire { id: "axis".into(), points, dashed: false, accent: false, label: Some(label), name: format!("Direction: {}", l.axis) });
+    }
+    let legend = legend_for(Notation::Layers, &blocks, &[]);
+    finish(Notation::Layers, &l.title, blocks, wires, legend)
+}
+
+// ---- Medallion ----
+
+fn medallion(l: &Landscape) -> Figure {
+    let tiers: Vec<&Scope> = l.scopes.iter().filter(|s| s.parent.is_none()).collect();
+    let tier_w = tiers.iter().flat_map(|s| s.facts.iter().map(|(_, v)| text_w(v, 10.5, false)).chain([text_w(&s.name, 13.0, true), text_w(&s.tag, 9.0, false)])).fold(0.0, f32::max).max(148.0) + 2.0 * PAD;
+    let facts = tiers.iter().map(|s| s.facts.len()).max().unwrap_or(0);
+    let head = 48.0;
+    let h = head + facts as f32 * 34.0 + PAD;
+    let promotions: Vec<&Link> = l.links.iter().filter(|k| l.scope(&k.from).is_some() && l.scope(&k.to).is_some()).collect();
+    let gap = gap_for(promotions.iter().map(|k| k.label.as_str()));
+    let mut blocks = Vec::new();
+    let mut at = BTreeMap::new();
+    let mut cols = Vec::new();
+    for (i, s) in tiers.iter().enumerate() {
+        let x = i as f32 * (tier_w + gap);
+        let card = r(x, 0.0, tier_w, h);
+        let inner = |y: f32, hh: f32| r(x + PAD, y, tier_w - 2.0 * PAD, hh);
+        let mut runs = vec![run(inner(8.0, 20.0), s.name.clone(), 13.0, true, Align::Start, Tone::Strong)];
+        if !s.tag.is_empty() {
+            runs.push(run(inner(26.0, 14.0), s.tag.clone(), 9.0, false, Align::Start, Tone::Weak));
+        }
+        for (k, (label, value)) in s.facts.iter().enumerate() {
+            let y = head + k as f32 * 34.0;
+            runs.push(run(inner(y, 14.0), upper(label), 8.0, true, Align::Start, Tone::Weak));
+            runs.push(run(inner(y + 14.0, 16.0), value.clone(), 10.5, false, Align::Start, Tone::Strong));
+        }
+        let facts: Vec<String> = s.facts.iter().map(|(a, b)| format!("{a}: {b}")).collect();
+        let kind = if s.focal { ", focal" } else if s.external { ", cold" } else { "" };
+        blocks.push(Block { id: s.id.clone(), role: Role::Band, rect: card, runs, depth: 0, dashed: s.external, accent: s.focal, name: format!("Tier {} of {}, {}{}{kind}, {}", i + 1, tiers.len(), s.name, if s.tag.is_empty() { String::new() } else { format!(" ({})", s.tag) }, facts.join("; ")) });
+        // Promotions attach just under the header band.
+        at.insert(s.id.clone(), Placed { rect: r(x, head - 12.0, tier_w, 24.0), col: i });
+        cols.push((x, x + tier_w));
+    }
+    let links: Vec<(&Link, String)> = promotions.iter().map(|k| (*k, k.label.clone())).collect();
+    let wires = route(&links, &at, &cols, 0.0, &|id| l.name(id));
+    let legend = legend_for(Notation::Medallion, &blocks, &wires);
+    finish(Notation::Medallion, &l.title, blocks, wires, legend)
+}
+
+// ---- Architecture delta ----
+
+/// What happened to one object between the two snapshots.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Entry {
+    pub id: String,
+    /// "ADDED", "REMOVED", "CHANGED", "MOVED" or "REWIRED".
+    pub change: &'static str,
+    pub text: String,
+}
+
+fn symbol(change: &str) -> &'static str {
+    match change {
+        "ADDED" => "+",
+        "REMOVED" => "−",
+        "CHANGED" => "Δ",
+        "MOVED" => "→",
+        _ => "↻",
+    }
+}
+
+fn signature(c: &Component) -> Vec<(&'static str, String)> {
+    let chips = c.artifacts.iter().map(|(n, v)| format!("{n} {v}")).collect::<Vec<_>>().join(", ");
+    vec![("name", c.name.clone()), ("tag", c.tag.clone()), ("note", c.note.clone()), ("artifacts", chips), ("replicas", c.replicas.to_string())]
+}
+
+/// The change ledger, by stable id: components first, then links, each in snapshot order.
+/// A component is moved when its scope differs; a link rewired when its ends differ; changed
+/// when anything else that it says differs. Positions are never compared: they are derived.
+pub fn ledger(before: &Landscape, after: &Landscape) -> Vec<Entry> {
+    let mut out = Vec::new();
+    let scope_name = |l: &Landscape, s: &Option<String>| s.as_deref().map_or_else(|| "no zone".to_owned(), |s| l.name(s));
+    for c in &after.components {
+        match before.component(&c.id) {
+            None => out.push(Entry { id: c.id.clone(), change: "ADDED", text: c.name.clone() }),
+            Some(b) => {
+                let diffs: Vec<String> = signature(b).into_iter().zip(signature(c)).filter(|(x, y)| x.1 != y.1).map(|(x, y)| format!("{} {} → {}", x.0, if x.1.is_empty() { "none" } else { &x.1 }, if y.1.is_empty() { "none" } else { &y.1 })).collect();
+                if !diffs.is_empty() {
+                    out.push(Entry { id: c.id.clone(), change: "CHANGED", text: format!("{}: {}", c.name, diffs.join("; ")) });
+                }
+                if b.scope != c.scope {
+                    out.push(Entry { id: c.id.clone(), change: "MOVED", text: format!("{}: {} → {}", c.name, scope_name(before, &b.scope), scope_name(after, &c.scope)) });
+                }
+            }
+        }
+    }
+    for c in before.components.iter().filter(|c| after.component(&c.id).is_none()) {
+        out.push(Entry { id: c.id.clone(), change: "REMOVED", text: c.name.clone() });
+    }
+    let ends = |l: &Landscape, k: &Link| format!("{} → {}", l.name(&k.from), l.name(&k.to));
+    let title = |k: &Link| if k.label.is_empty() { k.id.clone() } else { k.label.clone() };
+    for k in &after.links {
+        match before.links.iter().find(|b| b.id == k.id) {
+            None => out.push(Entry { id: k.id.clone(), change: "ADDED", text: format!("{}: {}", title(k), ends(after, k)) }),
+            Some(b) => {
+                if (b.label.as_str(), b.dashed) != (k.label.as_str(), k.dashed) {
+                    let manner = |k: &Link| format!("{}{}", k.label, if k.dashed { " (dashed)" } else { "" });
+                    out.push(Entry { id: k.id.clone(), change: "CHANGED", text: format!("{}: {} → {}", title(k), manner(b), manner(k)) });
+                }
+                if (&b.from, &b.to) != (&k.from, &k.to) {
+                    out.push(Entry { id: k.id.clone(), change: "REWIRED", text: format!("{}: {} becomes {}", title(k), ends(before, b), ends(after, k)) });
+                }
+            }
+        }
+    }
+    for k in before.links.iter().filter(|k| !after.links.iter().any(|a| a.id == k.id)) {
+        out.push(Entry { id: k.id.clone(), change: "REMOVED", text: format!("{}: {}", title(k), ends(before, k)) });
+    }
+    out
+}
+
+/// Before · changes · after. One layout holds both snapshots, so a component that stays where
+/// it was is drawn at the same place in both panels; a moved one has a slot in each of its
+/// zones. Every change is in the ledger, as a word and a symbol on its object, never colour
+/// alone; a removed object is dashed.
+pub fn delta(before: &Landscape, after: &Landscape) -> Result<Figure, String> {
+    before.check().map_err(|e| format!("before: {e}"))?;
+    after.check().map_err(|e| format!("after: {e}"))?;
+    let entries = ledger(before, after);
+    let status = |id: &str| entries.iter().filter(|e| e.id == id).map(|e| format!("{} {}", symbol(e.change), e.change)).collect::<Vec<_>>().join(" · ");
+    let moved: BTreeSet<&str> = entries.iter().filter(|e| e.change == "MOVED").map(|e| e.id.as_str()).collect();
+    let ghost = |id: &str| format!("{id}@before");
+    // The union: every scope and component once (a moved component also as its ghost in its
+    // old scope), and every link of either snapshot, so the layout sees both flows.
+    let mut u = Landscape { title: after.title.clone(), ..Landscape::default() };
+    for s in after.scopes.iter().chain(before.scopes.iter()) {
+        if u.scope(&s.id).is_none() {
+            u.scopes.push(s.clone());
+        }
+    }
+    for c in after.components.iter().chain(before.components.iter().filter(|c| after.component(&c.id).is_none())) {
+        u.components.push(c.clone());
+    }
+    for id in &moved {
+        if let Some(b) = before.component(id) {
+            u.components.push(Component { id: ghost(id), ..b.clone() });
+        }
+    }
+    let key = |l: &Landscape, id: &str, old: bool| if old && moved.contains(id) && l.component(id).is_some() { ghost(id) } else { id.to_owned() };
+    for (l, old) in [(after, false), (before, true)] {
+        for k in &l.links {
+            if !u.links.iter().any(|x| x.id == k.id && x.from == key(l, &k.from, old) && x.to == key(l, &k.to, old)) {
+                u.links.push(Link { id: format!("{}@{}", k.id, u.links.len()), from: key(l, &k.from, old), to: key(l, &k.to, old), ..k.clone() });
+            }
+        }
+    }
+    let labelled = |k: &Link| {
+        let s = status(&k.id);
+        if s.is_empty() { k.label.clone() } else { format!("{} {}", s.split(' ').next().unwrap_or(""), k.label).trim().to_owned() }
+    };
+    let gap = gap_for(before.links.iter().chain(&after.links).map(labelled).collect::<Vec<_>>().iter().map(String::as_str));
+    let sz: BTreeMap<String, (f32, f32)> = u.components.iter().map(|c| (c.id.clone(), node_size(c, &status(c.id.trim_end_matches("@before"))))).collect();
+    let g = grid(&u, true, true, false, &|_| true, &sz, gap);
+
+    // One snapshot's blocks and wires, at the union's coordinates shifted by `dx`.
+    let panel = |l: &Landscape, old: bool, dx: f32| -> (Vec<Block>, Vec<Wire>) {
+        let shift = |x: Rect| r(x.x + dx, x.y, x.w, x.h);
+        let mut blocks = Vec::new();
+        for (i, at) in &g.frames {
+            if let Some(s) = l.scope(&u.scopes[*i].id) {
+                blocks.push(scope_block(s, shift(*at), 1, true));
+            }
+        }
+        let mut at: BTreeMap<String, Placed> = BTreeMap::new();
+        for c in &l.components {
+            let k = key(l, &c.id, old);
+            let Some(p) = g.at.get(&k) else { continue };
+            let st = status(&c.id);
+            let removed = entries.iter().any(|e| e.id == c.id && e.change == "REMOVED");
+            blocks.extend(node_blocks(c, shift(p.rect), &st, removed));
+            at.insert(c.id.clone(), Placed { rect: shift(p.rect), col: p.col });
+        }
+        let cols: Vec<(f32, f32)> = g.cols.iter().map(|(a, b)| (a + dx, b + dx)).collect();
+        let links: Vec<(Link, String)> = l
+            .links
+            .iter()
+            .map(|k| {
+                let removed = entries.iter().any(|e| e.id == k.id && e.change == "REMOVED");
+                (Link { dashed: k.dashed || removed, ..k.clone() }, labelled(k))
+            })
+            .collect();
+        let refs: Vec<(&Link, String)> = links.iter().map(|(k, s)| (k, s.clone())).collect();
+        let mut wires = route(&refs, &at, &cols, 0.0, &|id| l.name(id));
+        for w in &mut wires {
+            let st = status(&w.id);
+            if !st.is_empty() {
+                w.name = format!("{}, {st}", w.name);
+            }
+        }
+        (blocks, wires)
+    };
+    let extent = |blocks: &[Block], wires: &[Wire]| {
+        let f = finish(Notation::Delta, "", blocks.to_vec(), wires.to_vec(), Vec::new());
+        f.bounds
+    };
+    let (b0, w0) = panel(before, true, 0.0);
+    let (a0, wa0) = panel(after, false, 0.0);
+    let both = union(extent(&b0, &w0), extent(&a0, &wa0));
+    let (pw, ph) = (both.w + 32.0, both.h + 32.0 + SCOPE_TOP);
+    let ledger_w = 300.0;
+    let lines: Vec<(Entry, Vec<String>)> = entries.iter().map(|e| (e.clone(), wrap(&format!("{} {} {}", symbol(e.change), e.change, e.text), 40))).collect();
+    let ledger_h = lines.iter().map(|(_, ls)| ls.len() as f32 * LINE + 10.0).sum::<f32>();
+    let ph = ph.max(ledger_h + SCOPE_TOP + 16.0);
+    // Panel frames: the topology at (16, SCOPE_TOP + 16) inside each.
+    let origin = |px: f32| (px + 16.0 - both.x, SCOPE_TOP + 16.0 - both.y);
+    let after_x = pw + 32.0 + ledger_w + 32.0;
+    let mut blocks = Vec::new();
+    let mut wires = Vec::new();
+    let frame = |id: &str, name: &str, x: f32, w: f32| scope_block(&Scope { id: id.into(), name: name.into(), ..Scope::default() }, r(x, 0.0, w, ph), 0, false);
+    let title = |l: &Landscape, word: &str| if l.title.is_empty() { word.to_owned() } else { format!("{word} · {}", l.title) };
+    blocks.push(frame("before", &title(before, "Before"), 0.0, pw));
+    blocks.push(frame("changes", "Changes", pw + 32.0, ledger_w));
+    blocks.push(frame("after", &title(after, "After"), after_x, pw));
+    for (panel_x, l, old) in [(0.0, before, true), (after_x, after, false)] {
+        let (dx, dy) = origin(panel_x);
+        let (bs, ws) = panel(l, old, dx);
+        blocks.extend(bs.into_iter().map(|mut b| {
+            b.rect.y += dy;
+            for run in &mut b.runs {
+                run.rect.y += dy;
+            }
+            b
+        }));
+        wires.extend(ws.into_iter().map(|mut w| {
+            for p in &mut w.points {
+                p.y += dy;
+            }
+            if let Some(l) = &mut w.label {
+                l.rect.y += dy;
+            }
+            w.id = format!("{}/{}", if old { "before" } else { "after" }, w.id);
+            w
+        }));
+    }
+    let mut y = SCOPE_TOP + 8.0;
+    for (i, (e, ls)) in lines.iter().enumerate() {
+        let h = ls.len() as f32 * LINE + 6.0;
+        let at = r(pw + 32.0 + 12.0, y, ledger_w - 24.0, h);
+        let runs = ls.iter().enumerate().map(|(k, t)| run(r(at.x + 6.0, at.y + 3.0 + k as f32 * LINE, at.w - 12.0, LINE), t.clone(), 10.0, k == 0, Align::Start, Tone::Strong)).collect();
+        blocks.push(Block { id: format!("ledger/{i}"), role: Role::Ledger, rect: at, runs, depth: 0, dashed: e.change == "REMOVED", accent: false, name: format!("{} {}", e.change.to_lowercase(), e.text) });
+        y += h + 4.0;
+    }
+    let legend = vec![
+        (Swatch::Box, "+ ADDED: only in after".to_owned()),
+        (Swatch::DashedBox, "− REMOVED: only in before, dashed".to_owned()),
+        (Swatch::Box, "Δ CHANGED: same id, other attributes".to_owned()),
+        (Swatch::Box, "→ MOVED: same id, another zone".to_owned()),
+        (Swatch::Dashed, "↻ REWIRED: same link, other ends".to_owned()),
+    ];
+    let mut f = finish(Notation::Delta, &after.title, blocks, wires, legend);
+    let ids = |f: &dyn Fn(&Landscape) -> Vec<String>| f(before).into_iter().chain(f(after)).collect::<BTreeSet<_>>().len();
+    let comps = ids(&|l| l.components.iter().map(|c| c.id.clone()).collect());
+    let rels = ids(&|l| l.links.iter().map(|k| k.id.clone()).collect());
+    budget(&mut f.notes, "components", comps, 8, "split the migration into subsystems or phases");
+    budget(&mut f.notes, "relationships", rels, 10, "split the migration into subsystems or phases");
+    budget(&mut f.notes, "ledger entries", entries.len(), 8, "split the migration into subsystems or phases");
+    if entries.is_empty() {
+        f.notes.push("The two snapshots are the same: there is no change to show.".into());
+    }
+    Ok(f)
+}
+
+// ---- SVG ----
+
+/// The figure as SVG 1.1, black on white, then its legend and notes under it. Deterministic.
+pub fn svg(f: &Figure) -> String {
+    let m = 16.0;
+    let legend_y = f.bounds.y + f.bounds.h + 28.0;
+    let below = r(f.bounds.x, legend_y, 420.0, (f.legend.len() + f.notes.len()) as f32 * 16.0);
+    let b = union(f.bounds, below);
+    let mut out = String::new();
+    let _ = writeln!(
+        out,
+        r#"<svg xmlns="http://www.w3.org/2000/svg" version="1.1" viewBox="{:.1} {:.1} {:.1} {:.1}" width="{:.0}" height="{:.0}" font-family="sans-serif"><title>{}</title>"#,
+        b.x - m,
+        b.y - m,
+        b.w + 2.0 * m,
+        b.h + 2.0 * m,
+        b.w + 2.0 * m,
+        b.h + 2.0 * m,
+        xml(&format!("{}: {}", f.notation.word(), f.title))
+    );
+    let _ = writeln!(out, r#"<rect x="{:.1}" y="{:.1}" width="{:.1}" height="{:.1}" fill="white"/>"#, b.x - m, b.y - m, b.w + 2.0 * m, b.h + 2.0 * m);
+    let text = |out: &mut String, t: &Run| {
+        let (x, anchor) = match t.align {
+            Align::Start => (t.rect.x, "start"),
+            Align::Middle => (t.rect.x + t.rect.w / 2.0, "middle"),
+            Align::End => (t.rect.x + t.rect.w, "end"),
+        };
+        let fill = match t.tone {
+            Tone::Strong => "#111",
+            Tone::Weak => "#555",
+            Tone::Warn => "#a33",
+        };
+        let weight = if t.bold { r#" font-weight="bold""# } else { "" };
+        let _ = writeln!(out, r#"<text x="{x:.1}" y="{:.1}" font-size="{}" text-anchor="{anchor}"{weight} fill="{fill}">{}</text>"#, t.rect.y + t.rect.h / 2.0 + t.size * 0.35, t.size, xml(&t.text));
+    };
+    let block = |out: &mut String, k: &Block| {
+        let (fill, stroke) = match (k.accent, k.dashed, k.role) {
+            (true, _, _) => ("#fbe9e3", "#c4502f"),
+            (_, true, _) => ("none", "#777"),
+            (_, _, Role::Scope) => (if k.depth.is_multiple_of(2) { "#fafafa" } else { "#f3f3f3" }, "#aaa"),
+            (_, _, Role::Chip) => ("#f1f1f1", "#999"),
+            _ => ("white", "#333"),
+        };
+        let dash = if k.dashed || (k.role == Role::Scope && k.depth > 0 && !k.accent && fill == "none") { r#" stroke-dasharray="4,4""# } else { "" };
+        let _ = writeln!(out, r#"<g><title>{}</title><rect x="{:.1}" y="{:.1}" width="{:.1}" height="{:.1}" rx="6" fill="{fill}" stroke="{stroke}" stroke-width="1.2"{dash}/>"#, xml(&k.name), k.rect.x, k.rect.y, k.rect.w, k.rect.h);
+        for t in &k.runs {
+            text(out, t);
+        }
+        out.push_str("</g>\n");
+    };
+    for k in f.blocks.iter().filter(|k| k.role.under()) {
+        block(&mut out, k);
+    }
+    for w in &f.wires {
+        let pts = w.points.iter().map(|p| format!("{:.1},{:.1}", p.x, p.y)).collect::<Vec<_>>().join(" ");
+        let colour = if w.accent { "#c4502f" } else { "#333" };
+        let dash = if w.dashed { r#" stroke-dasharray="4,3""# } else { "" };
+        let _ = writeln!(out, r#"<polyline points="{pts}" fill="none" stroke="{colour}" stroke-width="1.2"{dash}><title>{}</title></polyline>"#, xml(&w.name));
+        if let [.., a, b] = w.points.as_slice() {
+            let head = arrow(*a, *b, 7.0);
+            let _ = writeln!(out, r#"<polygon points="{}" fill="{colour}"/>"#, head.iter().map(|p| format!("{:.1},{:.1}", p.x, p.y)).collect::<Vec<_>>().join(" "));
+        }
+    }
+    for k in f.blocks.iter().filter(|k| !k.role.under()) {
+        block(&mut out, k);
+    }
+    for l in f.wires.iter().filter_map(|w| w.label.as_ref()) {
+        let _ = writeln!(out, r##"<rect x="{:.1}" y="{:.1}" width="{:.1}" height="{:.1}" rx="8" fill="white" stroke="#bbb"/>"##, l.rect.x, l.rect.y, l.rect.w, l.rect.h);
+        text(&mut out, l);
+    }
+    for (i, (swatch, words)) in f.legend.iter().enumerate() {
+        let y = legend_y + i as f32 * 16.0 + 8.0;
+        let x = f.bounds.x;
+        let _ = match swatch {
+            Swatch::Line | Swatch::Dashed | Swatch::AccentLine => {
+                let dash = if *swatch == Swatch::Dashed { r#" stroke-dasharray="4,3""# } else { "" };
+                let c = if *swatch == Swatch::AccentLine { "#c4502f" } else { "#333" };
+                writeln!(out, r#"<line x1="{x:.1}" y1="{y:.1}" x2="{:.1}" y2="{y:.1}" stroke="{c}" stroke-width="1.2"{dash}/>"#, x + 36.0)
+            }
+            _ => {
+                let (fill, stroke, dash) = match swatch {
+                    Swatch::AccentBox => ("#fbe9e3", "#c4502f", ""),
+                    Swatch::DashedBox => ("none", "#777", r#" stroke-dasharray="4,3""#),
+                    _ => ("white", "#333", ""),
+                };
+                writeln!(out, r#"<rect x="{:.1}" y="{:.1}" width="36" height="10" rx="2" fill="{fill}" stroke="{stroke}"{dash}/>"#, x, y - 5.0)
+            }
+        };
+        let _ = writeln!(out, r##"<text x="{:.1}" y="{:.1}" font-size="10" fill="#333">{}</text>"##, x + 46.0, y + 3.5, xml(words));
+    }
+    for (i, n) in f.notes.iter().enumerate() {
+        let _ = writeln!(out, r##"<text x="{:.1}" y="{:.1}" font-size="10" fill="#a33">{}</text>"##, f.bounds.x, legend_y + (f.legend.len() + i) as f32 * 16.0 + 11.5, xml(n));
+    }
+    out.push_str("</svg>\n");
+    out
+}
+
+/// A filled arrowhead at `tip` for a segment arriving from `from`.
+pub fn arrow(from: Point, tip: Point, size: f32) -> [Point; 3] {
+    let (dx, dy) = (from.x - tip.x, from.y - tip.y);
+    let len = (dx * dx + dy * dy).sqrt().max(1e-3);
+    let (ux, uy) = (dx / len, dy / len);
+    let at = |along: f32, across: f32| pt(tip.x + ux * along - uy * across, tip.y + uy * along + ux * across);
+    [tip, at(size * 1.4, size * 0.6), at(size * 1.4, -size * 0.6)]
+}
+
+// ---- Fixtures: one generic example per notation, no app behind them ----
+
+fn scope(id: &str, name: &str, note: &str) -> Scope {
+    Scope { id: id.into(), name: name.into(), note: note.into(), ..Scope::default() }
+}
+
+fn comp(id: &str, name: &str, scope: &str, tag: &str, note: &str) -> Component {
+    Component { id: id.into(), name: name.into(), scope: (!scope.is_empty()).then(|| scope.into()), tag: tag.into(), note: note.into(), ..Component::default() }
+}
+
+fn link(id: &str, from: &str, to: &str, label: &str) -> Link {
+    Link { id: id.into(), from: from.into(), to: to.into(), label: label.into(), ..Link::default() }
+}
+
+/// #81: a web shop: clients, an edge zone, services and data, one focal store.
+pub fn web_shop() -> Landscape {
+    Landscape {
+        title: "Web shop".into(),
+        scopes: vec![scope("edge", "Edge", "public"), scope("app", "Services", "private network"), scope("data", "Data", "private network")],
+        components: vec![
+            Component { external: true, ..comp("browser", "Browser", "", "client", "customers") },
+            comp("gateway", "API gateway", "edge", "", "TLS · rate limits"),
+            comp("orders", "Orders service", "app", "", "Rust · REST"),
+            comp("catalog", "Catalog service", "app", "", "Rust · REST"),
+            Component { focal: true, ..comp("db", "Orders database", "data", "", "PostgreSQL") },
+            comp("search", "Search index", "data", "", "OpenSearch"),
+        ],
+        links: vec![
+            link("l1", "browser", "gateway", "HTTPS"),
+            link("l2", "gateway", "orders", "REST"),
+            link("l3", "gateway", "catalog", "REST"),
+            Link { focal: true, ..link("l4", "orders", "db", "SQL") },
+            Link { dashed: true, ..link("l5", "catalog", "search", "index") },
+        ],
+        ..Landscape::default()
+    }
+}
+
+/// #82: a statistics office before its data platform.
+pub fn statistics_office() -> Landscape {
+    Landscape {
+        title: "Statistics office, before the platform".into(),
+        scopes: vec![scope("collect", "Collection", ""), scope("process", "Processing", ""), scope("publish", "Dissemination", "")],
+        components: vec![
+            comp("survey", "Survey tool", "collect", "", "CAPI · PostgreSQL"),
+            Component { external: true, ..comp("registry", "Civil registry", "collect", "", "external · CRVS") },
+            Component { focal: true, flag: "no version control".into(), ..comp("drive", "Shared drive", "process", "", "Windows file share") },
+            comp("desktops", "Analyst desktops", "process", "", "SPSS · Stata · Excel"),
+            Component { flag: "manual uploads".into(), ..comp("portal", "Legacy portal", "publish", "", "static pages") },
+            Component { external: true, ..comp("ministries", "Ministries", "publish", "", "about six partners") },
+            comp("identity", "Identity", "", "", "Active Directory · LDAP"),
+        ],
+        links: vec![
+            link("c1", "survey", "drive", "CSV"),
+            Link { dashed: true, ..link("c2", "registry", "drive", "EXCEL") },
+            Link { focal: true, ..link("c3", "drive", "desktops", "COPY") },
+            link("c4", "desktops", "portal", "EXCEL"),
+            Link { dashed: true, ..link("c5", "portal", "ministries", "CSV") },
+        ],
+        ..Landscape::default()
+    }
+}
+
+/// #83: an analytics stack on a cluster: sources, ingestion, storage, analysis, dashboards.
+pub fn analytics_stack() -> Landscape {
+    Landscape {
+        title: "Analytics stack".into(),
+        axis: "Kubernetes cluster".into(),
+        scopes: vec![Scope { external: true, ..scope("sources", "Sources", "") }, scope("ingest", "Ingestion", ""), scope("store", "Storage", ""), scope("analyse", "Analysis", ""), scope("show", "Visualization", "")],
+        components: vec![
+            comp("pg", "PostgreSQL", "sources", "db", ""),
+            comp("sftp", "SFTP drop", "sources", "ftp", ""),
+            comp("nifi", "NiFi", "ingest", "collect", ""),
+            Component { focal: true, ..comp("minio", "MinIO", "store", "store", "object storage") },
+            comp("trino", "Trino", "store", "query", ""),
+            comp("notebooks", "Notebooks", "analyse", "analyse", "Jupyter"),
+            comp("superset", "Superset", "show", "dashboards", ""),
+            comp("airflow", "Orchestration", "", "", "Airflow"),
+            comp("keycloak", "Identity", "", "", "Keycloak · OIDC"),
+        ],
+        links: vec![
+            link("h1", "pg", "nifi", ""),
+            link("h2", "sftp", "nifi", ""),
+            Link { focal: true, ..link("h3", "nifi", "minio", "") },
+            link("h4", "minio", "notebooks", ""),
+            Link { dashed: true, ..link("h5", "notebooks", "trino", "query") },
+            link("h6", "notebooks", "superset", ""),
+        ],
+    }
+}
+
+/// #84: production in one region: an edge zone, an application zone and a data zone.
+pub fn production() -> Landscape {
+    let chips = |v: &[(&str, &str)]| v.iter().map(|(a, b)| (a.to_string(), b.to_string())).collect();
+    Landscape {
+        title: "Production, eu-west-1".into(),
+        scopes: vec![scope("edge", "Edge", "public"), scope("app", "Application", "prod · eu-west-1"), scope("data", "Data", "private subnets")],
+        components: vec![
+            Component { artifacts: chips(&[("cdn-config", "v12")]), ..comp("cdn", "CDN", "edge", "CDN", "") },
+            Component { replicas: 3, artifacts: chips(&[("web", "v2.4.1"), ("envoy", "v1.30")]), ..comp("web", "web pods", "app", "POD", "") },
+            Component { replicas: 2, artifacts: chips(&[("worker", "v2.4.1")]), ..comp("worker", "worker pods", "app", "POD", "") },
+            Component { focal: true, artifacts: chips(&[("postgres", "16.3")]), ..comp("primary", "DB primary", "data", "MANAGED", "") },
+            Component { artifacts: chips(&[("postgres", "16.3")]), ..comp("standby", "DB standby", "data", "MANAGED", "") },
+        ],
+        links: vec![
+            link("d1", "cdn", "web", "HTTPS:443"),
+            link("d2", "web", "primary", "TLS:5432"),
+            link("d3", "worker", "primary", "TLS:5432"),
+            Link { dashed: true, focal: true, ..link("d4", "primary", "standby", "replication") },
+        ],
+        ..Landscape::default()
+    }
+}
+
+/// #85: blast radius: an organisation, an account, a network, a subnet, one workload.
+pub fn blast_radius() -> Landscape {
+    let inside = |id: &str, name: &str, parent: &str, note: &str| Scope { parent: Some(parent.into()), ..scope(id, name, note) };
+    Landscape {
+        title: "Blast radius".into(),
+        scopes: vec![
+            scope("org", "Organisation", "policies"),
+            inside("account", "Production account", "org", "billing · IAM"),
+            inside("vpc", "VPC", "account", "10.0.0.0/16"),
+            Scope { focal: true, ..inside("subnet", "Private subnet", "vpc", "10.0.1.0/24") },
+            inside("logs", "Log archive account", "org", "write once"),
+        ],
+        components: vec![comp("api", "Orders API", "subnet", "compute", "")],
+        ..Landscape::default()
+    }
+}
+
+/// #86: an application stack, top to bottom.
+pub fn app_stack() -> Landscape {
+    let layer = |id: &str, tag: &str, name: &str, note: &str| Scope { tag: tag.into(), ..scope(id, name, note) };
+    Landscape {
+        title: "Application stack".into(),
+        axis: "abstraction ↑".into(),
+        scopes: vec![
+            layer("ui", "L5", "User interface", "Rune widgets"),
+            layer("app", "L4", "Application", "controllers · views"),
+            Scope { focal: true, ..layer("domain", "L3", "Domain", "concepts · synchronizations") },
+            layer("store", "L2", "Storage", "SeaORM · SQLite"),
+            layer("os", "L1", "Platform", "Linux · Android"),
+        ],
+        ..Landscape::default()
+    }
+}
+
+/// #87: an order flow before and after a queue is introduced: every change kind once.
+pub fn order_flow() -> (Landscape, Landscape) {
+    let before = Landscape {
+        title: "v1".into(),
+        scopes: vec![scope("front", "Front", ""), scope("core", "Core", ""), scope("async", "Async", "")],
+        components: vec![
+            comp("shop", "Storefront", "front", "", ""),
+            comp("api", "Orders API", "core", "", "v1 · dispatch"),
+            comp("dispatcher", "Dispatcher", "core", "", "legacy"),
+            comp("worker", "Fulfilment worker", "core", "", ""),
+            comp("store", "Order store", "async", "", "PostgreSQL"),
+        ],
+        links: vec![link("submit", "shop", "api", "submit"), link("dispatch", "api", "dispatcher", "dispatch"), link("fulfil", "dispatcher", "worker", "fulfil"), link("save", "api", "store", "SQL")],
+        ..Landscape::default()
+    };
+    let after = Landscape {
+        title: "v2".into(),
+        scopes: before.scopes.clone(),
+        components: vec![
+            comp("shop", "Storefront", "front", "", ""),
+            comp("api", "Orders API", "core", "", "v2 · enqueue"),
+            Component { focal: true, ..comp("queue", "Order queue", "async", "", "durable") },
+            comp("worker", "Fulfilment worker", "async", "", ""),
+            comp("store", "Order store", "async", "", "PostgreSQL"),
+        ],
+        links: vec![link("submit", "shop", "api", "submit"), link("enqueue", "api", "queue", "enqueue"), link("fulfil", "queue", "worker", "fulfil"), link("save", "api", "store", "SQL")],
+        ..Landscape::default()
+    };
+    (before, after)
+}
+
+/// #88: survey data through five tiers.
+pub fn survey_tiers() -> Landscape {
+    let tier = |id: &str, name: &str, bucket: &str, tool: &str, format: &str, writer: &str| Scope {
+        tag: bucket.into(),
+        facts: [("Tool", tool), ("Format", format), ("Writer", writer)].iter().map(|(a, b)| (a.to_string(), b.to_string())).collect(),
+        ..scope(id, name, "")
+    };
+    Landscape {
+        title: "Survey data tiers".into(),
+        scopes: vec![
+            tier("raw", "Raw", "raw-bucket", "NiFi · raw write", "CSV · JSON", "Data engineer"),
+            tier("anon", "Anonymised", "anon-bucket", "Trino INSERT", "Iceberg", "Data engineer"),
+            tier("staging", "Staging", "staging-bucket", "Trino · notebooks", "Iceberg · cleaned", "Data scientist"),
+            Scope { focal: true, ..tier("agg", "Aggregated", "agg-bucket", "Trino INSERT", "Iceberg · indicators", "Data scientist") },
+            Scope { external: true, ..tier("archive", "Archive", "archive-bucket", "lifecycle rule", "cold · immutable", "Administrator") },
+        ],
+        links: vec![
+            link("p1", "raw", "anon", "PII REMOVE"),
+            link("p2", "anon", "staging", "CLEAN"),
+            Link { focal: true, ..link("p3", "staging", "agg", "AGGREGATE") },
+            Link { dashed: true, ..link("p4", "agg", "archive", "LIFECYCLE") },
+        ],
+        ..Landscape::default()
+    }
+}
+
+/// Every notation's fixture, laid out.
+pub fn gallery() -> Vec<Figure> {
+    let (b, a) = order_flow();
+    let mut v: Vec<Figure> = [
+        (Notation::Architecture, web_shop()),
+        (Notation::CurrentState, statistics_office()),
+        (Notation::HighLevel, analytics_stack()),
+        (Notation::Deployment, production()),
+        (Notation::Nested, blast_radius()),
+        (Notation::Layers, app_stack()),
+    ]
+    .iter()
+    .map(|(n, l)| figure(*n, l).expect("fixtures are well formed"))
+    .collect();
+    v.push(delta(&b, &a).expect("fixtures are well formed"));
+    v.push(figure(Notation::Medallion, &survey_tiers()).expect("fixtures are well formed"));
+    v
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn meets(a: &Rect, b: &Rect) -> bool {
+        a.x < b.x + b.w - 0.01 && b.x < a.x + a.w - 0.01 && a.y < b.y + b.h - 0.01 && b.y < a.y + a.h - 0.01
+    }
+
+    fn inside(a: &Rect, b: &Rect) -> bool {
+        a.x >= b.x - 0.01 && a.y >= b.y - 0.01 && a.x + a.w <= b.x + b.w + 0.01 && a.y + a.h <= b.y + b.h + 0.01
+    }
+
+    /// Does the orthogonal segment p–q pass through the inside of `b` (shrunk a little)?
+    fn crosses(p: Point, q: Point, b: &Rect) -> bool {
+        let s = r(b.x + 2.0, b.y + 2.0, b.w - 4.0, b.h - 4.0);
+        let (x0, x1, y0, y1) = (p.x.min(q.x), p.x.max(q.x), p.y.min(q.y), p.y.max(q.y));
+        x1 > s.x && x0 < s.x + s.w && y1 > s.y && y0 < s.y + s.h
+    }
+
+    // The geometry test of every structure and architecture issue: at 100 % nothing that should
+    // stand apart overlaps, every text run fits its block, every label stays clear, and no wire
+    // runs through a node.
+    #[test]
+    fn every_figure_has_no_overlap_and_no_clipped_text() {
+        for f in gallery() {
+            let what = f.notation.word();
+            let solid: Vec<&Block> = f.blocks.iter().filter(|b| matches!(b.role, Role::Node | Role::Band | Role::Ledger)).collect();
+            for (i, a) in solid.iter().enumerate() {
+                for b in &solid[i + 1..] {
+                    // A cross-cutting bar or banner never meets a node; nodes never meet each other.
+                    assert!(!meets(&a.rect, &b.rect), "{what}: {} and {} overlap", a.name, b.name);
+                }
+            }
+            for b in &f.blocks {
+                for t in &b.runs {
+                    assert!(inside(&t.rect, &b.rect), "{what}: \"{}\" sticks out of {}", t.text, b.name);
+                    assert!(text_w(&t.text, t.size, t.bold) <= t.rect.w + 1.0, "{what}: \"{}\" is wider than its room", t.text);
+                }
+            }
+            for b in f.blocks.iter().filter(|b| b.role == Role::Chip) {
+                let node = b.id.split('/').next().and_then(|id| f.block(id)).expect("a chip's node");
+                assert!(inside(&b.rect, &node.rect), "{what}: chip {} outside its node", b.name);
+            }
+            let labels: Vec<&Run> = f.wires.iter().filter_map(|w| w.label.as_ref()).collect();
+            for (i, l) in labels.iter().enumerate() {
+                for b in solid.iter().filter(|b| b.role != Role::Band || f.notation != Notation::Layers) {
+                    assert!(!meets(&l.rect, &b.rect), "{what}: label \"{}\" covers {}", l.text, b.name);
+                }
+                for m in &labels[i + 1..] {
+                    assert!(!meets(&l.rect, &m.rect), "{what}: labels \"{}\" and \"{}\" overlap", l.text, m.text);
+                }
+            }
+            for w in &f.wires {
+                for s in w.points.windows(2) {
+                    for b in f.blocks.iter().filter(|b| b.role == Role::Node) {
+                        assert!(!crosses(s[0], s[1], &b.rect), "{what}: wire {} runs through {}", w.name, b.name);
+                    }
+                }
+            }
+            assert!(f.notes.is_empty(), "{what} is within budget: {:?}", f.notes);
+            assert!(!f.legend.is_empty() || f.notation == Notation::Nested, "{what} has a legend");
+        }
+    }
+
+    #[test]
+    fn layout_is_deterministic_and_svg_is_complete() {
+        assert_eq!(gallery(), gallery());
+        for f in gallery() {
+            let s = svg(&f);
+            assert_eq!(s, svg(&f));
+            assert!(s.starts_with("<svg") && s.ends_with("</svg>\n"));
+            for b in f.blocks.iter().filter(|b| b.role == Role::Node) {
+                assert!(s.contains(&xml(&b.name)), "{} names {} for assistive technology", f.notation.word(), b.name);
+            }
+        }
+    }
+
+    #[test]
+    fn nodes_sit_in_their_scopes_and_scopes_nest() {
+        for (n, l) in [(Notation::Architecture, web_shop()), (Notation::CurrentState, statistics_office()), (Notation::Deployment, production()), (Notation::Nested, blast_radius())] {
+            let f = figure(n, &l).unwrap();
+            for c in &l.components {
+                if let Some(s) = &c.scope
+                    && let (Some(node), Some(zone)) = (f.block(&c.id), f.block(s))
+                {
+                    assert!(inside(&node.rect, &zone.rect), "{}: {} is inside {}", n.word(), c.name, s);
+                }
+            }
+            for s in &l.scopes {
+                if let (Some(p), Some(a), Some(b)) = (&s.parent, f.block(&s.id), s.parent.as_deref().and_then(|p| f.block(p))) {
+                    assert!(inside(&a.rect, &b.rect), "{} inside {p}", s.name);
+                }
+            }
+        }
+        // Flow runs left to right: the browser is left of the gateway, the gateway of the services.
+        let f = figure(Notation::Architecture, &web_shop()).unwrap();
+        let x = |id: &str| f.block(id).unwrap().rect.x;
+        assert!(x("browser") < x("gateway") && x("gateway") < x("orders") && x("orders") < x("db"));
+        // Layers stack top to bottom in the given order; medallion tiers left to right.
+        let f = figure(Notation::Layers, &app_stack()).unwrap();
+        let ys: Vec<f32> = app_stack().scopes.iter().map(|s| f.block(&s.id).unwrap().rect.y).collect();
+        assert!(ys.windows(2).all(|w| w[0] < w[1]));
+        let f = figure(Notation::Medallion, &survey_tiers()).unwrap();
+        let xs: Vec<f32> = survey_tiers().scopes.iter().map(|s| f.block(&s.id).unwrap().rect.x).collect();
+        assert!(xs.windows(2).all(|w| w[0] < w[1]));
+    }
+
+    #[test]
+    fn the_delta_names_every_change_and_keeps_the_mental_map() {
+        let (b, a) = order_flow();
+        let entries: Vec<(String, &str)> = ledger(&b, &a).into_iter().map(|e| (e.id, e.change)).collect();
+        let want = [("api", "CHANGED"), ("queue", "ADDED"), ("worker", "MOVED"), ("dispatcher", "REMOVED"), ("enqueue", "ADDED"), ("fulfil", "REWIRED"), ("dispatch", "REMOVED")];
+        assert_eq!(entries, want.iter().map(|(i, c)| (i.to_string(), *c)).collect::<Vec<_>>());
+        let f = delta(&b, &a).unwrap();
+        let at = |id: &str| f.blocks.iter().filter(|x| x.id == id && x.role == Role::Node).map(|x| x.rect).collect::<Vec<_>>();
+        // Retained and unmoved: the same place in both panels, up to the panel offset.
+        let (s, api, store) = (at("shop"), at("api"), at("store"));
+        assert_eq!(s.len(), 2);
+        let dx = s[1].x - s[0].x;
+        for v in [&api, &store] {
+            assert_eq!((v[1].x - v[0].x, v[1].y), (dx, v[0].y));
+        }
+        let w = at("worker");
+        assert_ne!(w[1].x - w[0].x, dx, "the moved worker is elsewhere after");
+        assert!(f.blocks.iter().any(|x| x.id == "dispatcher" && x.dashed), "the removed dispatcher is dashed");
+        assert!(f.blocks.iter().filter(|x| x.role == Role::Ledger).count() == 7);
+        assert!(f.block("queue").unwrap().name.contains("+ ADDED") && f.block("api").unwrap().name.contains("Δ CHANGED"));
+        assert!(f.wires.iter().any(|w| w.id == "after/fulfil" && w.name.contains("↻ REWIRED")));
+        let same = delta(&a, &a).unwrap();
+        assert_eq!(same.notes, vec!["The two snapshots are the same: there is no change to show.".to_owned()]);
+    }
+
+    #[test]
+    fn bad_snapshots_are_refused_and_budgets_are_noted() {
+        let mut l = web_shop();
+        l.links.push(link("bad", "browser", "nowhere", ""));
+        assert_eq!(figure(Notation::Architecture, &l).map(|_| ()), Err("link bad ends at an unknown nowhere".into()));
+        let mut l = blast_radius();
+        l.scopes[0].parent = Some("subnet".into());
+        assert_eq!(figure(Notation::Nested, &l).map(|_| ()), Err("scope Organisation is inside itself".into()));
+        let mut l = web_shop();
+        l.components[1].id = "orders".into();
+        assert!(figure(Notation::Architecture, &l).is_err());
+        let mut l = production();
+        for i in 0..3 {
+            l.components.push(comp(&format!("extra{i}"), &format!("Extra {i}"), "app", "VM", ""));
+        }
+        let f = figure(Notation::Deployment, &l).unwrap();
+        assert_eq!(f.notes, vec!["8 infrastructure nodes, over the 6 this diagram reads well with; draw one deployment diagram per environment.".to_owned()]);
+        let mut l = app_stack();
+        l.links.push(link("x", "ui", "os", ""));
+        assert!(figure(Notation::Layers, &l).unwrap().notes.iter().any(|n| n.contains("not drawn")));
+    }
+}
