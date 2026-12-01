@@ -1041,9 +1041,10 @@ impl ClassModel {
             n.class = Some(class);
         }
         for e in &mut g.edges {
-            // ER draws every relationship as a plain line: no diamonds, no arrows.
+            // ER draws every relationship as a link with ends: a plain line named by its name,
+            // ranked one side above many, no diamonds and no arrows ([`crate::heads`]).
             if e.ends.is_some() {
-                e.kind = EdgeKind::Association;
+                e.kind = EdgeKind::Link;
             }
             if let Some((a, b)) = &mut e.ends {
                 for end in [a, b] {
@@ -1612,6 +1613,11 @@ mod tests {
         assert_eq!(class.compartments, vec![vec!["# id".to_owned(), "→ customer_id".into(), "placed_at".into(), "status".into()]]);
         assert!(class.focal && class.tag == ROOT, "the order owns its lines: the aggregate root");
         assert_eq!(er.nodes.iter().filter(|n| n.class.as_ref().is_some_and(|c| c.focal)).count(), 1, "one accent");
+        // The same role-less associations drawn as UML (as the editor's connect makes them)
+        // stay UML associations, labelled with their kind; only the ER style draws links.
+        assert_eq!(uml.edges[1].kind, EdgeKind::Association);
+        assert!(labels(&uml, &layout(&uml)).iter().any(|x| x.edge == 1 && x.text == "places association"));
+        assert!(er.edges.iter().all(|e| crate::heads(e, crate::pt(0.0, 0.0), crate::pt(9.0, 0.0), 7.0).is_empty()), "ER lines have no heads");
         let places = &er.edges[er.edge_index("places").unwrap()];
         let (a, b) = places.ends.as_ref().unwrap();
         assert_eq!((a.multiplicity.as_str(), b.multiplicity.as_str(), a.role.as_str()), ("1", "N", ""));

@@ -223,12 +223,6 @@ pub struct Edge {
 }
 
 impl Edge {
-    /// An association with no role at either end: an ER relationship, read by its name and
-    /// ranked like a link, its first end (the "one" side) above.
-    pub fn relationship(&self) -> bool {
-        self.kind == EdgeKind::Association && self.ends.as_ref().is_some_and(|(a, b)| a.role.is_empty() && b.role.is_empty())
-    }
-
     /// What the edge says in words, for its label and for assistive technology.
     pub fn title(&self, g: &Graph) -> String {
         let (a, b) = (&g.nodes[self.from].name, &g.nodes[self.to].name);
@@ -403,7 +397,7 @@ const PARALLEL: f32 = 18.0;
 // add them (Sugiyama) when a model's diagram shows it.
 pub fn layout(g: &Graph) -> Layout {
     let n = g.nodes.len();
-    let ranked: Vec<&Edge> = g.edges.iter().filter(|e| (matches!(e.kind, EdgeKind::Inheritance | EdgeKind::Realization | EdgeKind::Composition | EdgeKind::Dependency | EdgeKind::Link) || e.relationship()) && e.from != e.to).collect();
+    let ranked: Vec<&Edge> = g.edges.iter().filter(|e| matches!(e.kind, EdgeKind::Inheritance | EdgeKind::Realization | EdgeKind::Composition | EdgeKind::Dependency | EdgeKind::Link) && e.from != e.to).collect();
     // Longest path from the top; at most n passes, so a cycle cannot loop forever.
     let mut layer = vec![0usize; n];
     for _ in 0..n {
@@ -577,6 +571,8 @@ pub fn marker(kind: EdgeKind, tip: Point, from: Point, size: f32) -> Vec<Point> 
 pub fn heads(e: &Edge, a: Point, b: Point, size: f32) -> Vec<(Vec<Point>, bool)> {
     let one = |tip, tail| (marker(e.kind, tip, tail, size), e.kind == EdgeKind::Composition);
     match (e.kind, &e.ends) {
+        // A link with ends is an ER relationship: a plain line, cardinality at each end.
+        (EdgeKind::Link, Some(_)) => Vec::new(),
         (EdgeKind::Link | EdgeKind::Dependency, _) => vec![one(b, a)],
         (EdgeKind::Association, Some((p, c))) if p.navigable != c.navigable => {
             let (tip, tail) = if c.navigable { (b, a) } else { (a, b) };
@@ -618,8 +614,6 @@ fn label_texts(e: &Edge) -> Vec<(Part, String, f32)> {
         EdgeKind::Realization => "implements".to_owned(),
         // A link's arrow already says what it is; its name is its type.
         EdgeKind::Link => e.name.clone(),
-        // An association without roles (an ER relationship) reads by its name alone.
-        EdgeKind::Association if e.relationship() => e.name.clone(),
         _ => format!("{} {}", e.name, e.kind.word()),
     };
     let width = |t: &str, per_char: f32, pad: f32| t.chars().count() as f32 * per_char + pad;

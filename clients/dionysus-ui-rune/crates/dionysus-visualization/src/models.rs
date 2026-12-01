@@ -254,14 +254,15 @@ pub fn schema(title: &str, m: &ClassModel) -> Result<Figure, String> {
         let points = if rank[b] == rank[a] + 1 {
             vec![start, pt(lane, start.y), pt(lane, end.y), end]
         } else {
-            // Skips a column, or points back: over the top of everything.
-            let y = top - over as f32 * 10.0;
+            // Skips a column, refers to its own table, or points back: over the top of
+            // everything, each in its own lane a label's height apart.
+            let y = top - over as f32 * (LABEL_H + 4.0);
             over += 1;
             vec![start, pt(start.x - 12.0, start.y), pt(start.x - 12.0, y), pt(lane, y), pt(lane, end.y), end]
         };
         let tone = if rel.constraint.is_empty() { Tone::Warn } else { Tone::Strong };
-        let label_at = pt((points[0].x + points[1].x.max(lane)) / 2.0, start.y);
-        let label_at = if rank[b] == rank[a] + 1 { pt((start.x + lane) / 2.0 + 4.0, start.y) } else { label_at };
+        // Beside the referencing column in the gap; over the top, on the top run.
+        let label_at = if rank[b] == rank[a] + 1 { pt((start.x + lane) / 2.0 + 4.0, start.y) } else { pt((points[2].x + points[3].x) / 2.0, points[2].y) };
         let focal_here = focal == Some(k);
         let (ta, tb) = (&m.classes[a], &m.classes[b]);
         let mut w = wire(&rel.id, points, Some(pill(label_at, &label, focal_here, tone)), format!("{}.{} references {}.{}, {label}{}", head(b), tb.attributes[rb].name, head(a), ta.attributes[ra].name, if focal_here { ", focal: destructive" } else { "" }));
@@ -355,7 +356,17 @@ pub fn dependency(title: &str, g: &Graph) -> Figure {
     let badge = |i: usize| format!("{} in", fan_in[i]);
     let size: Vec<(f32, f32)> = g.nodes.iter().enumerate().map(|(i, nd)| ([text_w(&nd.name, 12.5, true), text_w(&nd.note, 10.0, false), text_w(&badge(i), 9.0, true) + 8.0].into_iter().fold(0.0, f32::max) + 2.0 * PAD, 2.0 * PAD + 16.0 + 20.0 + if nd.note.is_empty() { 0.0 } else { 16.0 })).map(|(w, h)| (w.max(160.0), h)).collect();
     let row_h = size.iter().map(|s| s.1).fold(56.0, f32::max);
-    const GAP: f32 = 80.0;
+    // Each band between rank rows holds one horizontal lane per edge that runs in it: every edge
+    // leaves through the band under its source; a skip or a cycle also arrives through the band
+    // over its target. The band is as tall as its busiest one needs, at least 80 points.
+    let mut demand = vec![0usize; ranks + 1];
+    for (k, &(a, b)) in edges.iter().enumerate().filter(|(_, e)| e.0 != e.1) {
+        demand[rank[a] + 1] += 1;
+        if back[k] || rank[b] != rank[a] + 1 {
+            demand[rank[b]] += 1;
+        }
+    }
+    let gap_h = (28.0 + 9.0 * demand.iter().copied().max().unwrap_or(0) as f32).max(80.0);
     // Order within a rank: by the mean position of what depends on it, node order first.
     let mut rows: Vec<Vec<usize>> = vec![Vec::new(); ranks];
     for i in 0..n {
@@ -380,7 +391,7 @@ pub fn dependency(title: &str, g: &Graph) -> Figure {
             x += size[i].0 + 40.0;
         }
     }
-    let at: Vec<Rect> = (0..n).map(|i| r(x_of[i] - size[i].0 / 2.0, rank[i] as f32 * (row_h + GAP), size[i].0, size[i].1)).collect();
+    let at: Vec<Rect> = (0..n).map(|i| r(x_of[i] - size[i].0 / 2.0, rank[i] as f32 * (row_h + gap_h), size[i].0, size[i].1)).collect();
     let mut blocks = Vec::new();
     for (i, nd) in g.nodes.iter().enumerate() {
         let a = at[i];
@@ -412,7 +423,7 @@ pub fn dependency(title: &str, g: &Graph) -> Figure {
     // Each gap between rank rows hands out horizontal lanes in turn, so no two edges share one.
     let mut lanes = vec![0usize; ranks + 1];
     let mut lane = |gap: usize| {
-        let y = gap as f32 * (row_h + GAP) - GAP + 14.0 + (lanes[gap] % 7) as f32 * 9.0;
+        let y = gap as f32 * (row_h + gap_h) - gap_h + 14.0 + lanes[gap] as f32 * 9.0;
         lanes[gap] += 1;
         y
     };
@@ -425,8 +436,9 @@ pub fn dependency(title: &str, g: &Graph) -> Figure {
         }
         let s = pt(port(&outs[a], k, &at[a]), bottom(&at[a]));
         let t = pt(port(&ins[b], k, &at[b]), at[b].y);
-        let (down, up) = (lane(rank[a] + 1), lane(rank[b]));
+        let down = lane(rank[a] + 1);
         let (points, cycle) = if back[k] {
+            let up = lane(rank[b]);
             let x = left - 48.0 - left_gutter as f32 * 12.0;
             left_gutter += 1;
             (vec![s, pt(s.x, down), pt(x, down), pt(x, up), pt(t.x, up), t], !marked)
@@ -464,6 +476,7 @@ pub fn dependency(title: &str, g: &Graph) -> Figure {
                 right_gutter += 1;
                 rightmost + 24.0 + (right_gutter - 1) as f32 * 12.0
             });
+            let up = lane(rank[b]);
             (vec![s, pt(s.x, down), pt(x, down), pt(x, up), pt(t.x, up), t], false)
         };
         marked |= cycle;
@@ -1268,6 +1281,17 @@ mod tests {
         let billing = f.blocks.iter().find(|b| b.role == Role::Scope).unwrap();
         assert!(billing.dashed && inside(&f.block("invoices").unwrap().rect, &billing.rect));
         assert!(f.block("invoices").unwrap().name.contains("order_id uuid null FK"));
+        // A key on its own table (a product's parent) goes over the top, its label clear of it.
+        let mut tree = m.clone();
+        let Ok(crate::class::Member::Attribute(parent)) = crate::class::parse_member("+ parent_id: uuid [0..1]", "products.parent_id") else { panic!("an attribute") };
+        tree.classes.iter_mut().find(|c| c.id == "products").unwrap().attributes.push(parent);
+        let mut own = tree.relations[2].clone();
+        (own.id, own.to, own.keys) = ("fk_products_parent".into(), "products".into(), ("products.id".into(), "products.parent_id".into()));
+        tree.relations.push(own);
+        let f = schema("Shop schema", &tree).unwrap();
+        assert_clean(&f);
+        let label = f.wires.iter().find(|w| w.id == "fk_products_parent").unwrap().label.clone().unwrap();
+        assert!(bottom(&label.rect) <= f.block("products").unwrap().rect.y, "above the table");
         let mut bad = m.clone();
         bad.relations[0].keys.1 = "orders.gone".into();
         assert_eq!(schema("x", &bad).unwrap_err(), "orders has no column orders.gone");
@@ -1288,6 +1312,21 @@ mod tests {
         for w in f.wires.iter().filter(|w| !w.dashed) {
             let (s, e) = (w.points[0], *w.points.last().unwrap());
             assert!(e.y > s.y, "{} points down", w.name);
+        }
+        // Three packages each depending on the same four: twelve edges through one band (within
+        // the budget), each in a lane of its own, so no two horizontal runs lie on each other.
+        let mut dense = packages();
+        dense.edges.clear();
+        for (a, b) in [0, 1, 8].into_iter().flat_map(|a| [2, 3, 5, 6].into_iter().map(move |b| (a, b))) {
+            dense.edges.push(Edge { id: format!("{a}-{b}"), from: a, to: b, kind: EdgeKind::Link, name: "depends on".into(), ends: None, properties: Vec::new() });
+        }
+        let d = dependency("Dense", &dense);
+        assert_clean(&d);
+        let runs: Vec<(usize, f32, f32, f32)> = d.wires.iter().enumerate().flat_map(|(i, w)| w.points.windows(2).filter(|s| s[0].y == s[1].y && s[0].x != s[1].x).map(move |s| (i, s[0].y, s[0].x.min(s[1].x), s[0].x.max(s[1].x)))).collect();
+        for (j, p) in runs.iter().enumerate() {
+            for q in &runs[j + 1..] {
+                assert!(p.0 == q.0 || (p.1 - q.1).abs() >= 1.0 || p.3 <= q.2 || q.3 <= p.2, "two dependencies share a lane at y {}", p.1);
+            }
         }
         let mut tree = packages();
         tree.edges.retain(|e| e.id == "web->api" || e.id == "api->db");
