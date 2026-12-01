@@ -64,6 +64,13 @@ mkdir -p $e/impact-gallery
 for scene in db-inbound web-outbound api-both calls-only truncated compare unknown; do
   env -u DISPLAY -u WAYLAND_DISPLAY target/debug/dionysus-impact-gallery --scene $scene --settle --snap $e/impact-gallery/$scene.png > /dev/null
 done
+# Structure and architecture diagrams (DigitalRust #63 read-only, #81-#88): one fixture per notation, dark and light.
+mkdir -p $e/architecture
+for scene in architecture current-state high-level deployment nested layers delta medallion; do
+  for look in "" -light; do
+    env -u DISPLAY -u WAYLAND_DISPLAY target/debug/dionysus-architecture-gallery --scene $scene$look --settle --snap $e/architecture/$scene$look.png > /dev/null
+  done
+done
 # Visual certification (Phase 5): the reference screenshots in evidence/visual/ (tests/visual.rs).
 DUK_BLESS=1 cargo test --test visual
 cargo test 2>&1 | grep -E '^test |test result' > $e/tests.txt
