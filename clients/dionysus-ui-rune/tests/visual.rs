@@ -63,14 +63,15 @@ const GALLERIES: [(&str, &str, &str); 10] = [
     ("impact-db-inbound", env!("CARGO_BIN_EXE_dionysus-impact-gallery"), "db-inbound"),
     ("impact-api-both", env!("CARGO_BIN_EXE_dionysus-impact-gallery"), "api-both"),
     ("impact-compare", env!("CARGO_BIN_EXE_dionysus-impact-gallery"), "compare"),
-    // DigitalRust #97, #99–#104: models and dependencies, one reference each.
+    // DigitalRust #97, #99–#104: models and dependencies, one reference each. Wire-heavy figures
+    // in the light theme: on dark, lavapipe and a GPU antialias line edges past the tolerance.
     ("class-er", env!("CARGO_BIN_EXE_dionysus-class-gallery"), "er"),
-    ("models-schema", env!("CARGO_BIN_EXE_dionysus-architecture-gallery"), "schema"),
-    ("models-dependency", env!("CARGO_BIN_EXE_dionysus-architecture-gallery"), "dependency"),
+    ("models-schema-light", env!("CARGO_BIN_EXE_dionysus-architecture-gallery"), "schema-light"),
+    ("models-dependency-light", env!("CARGO_BIN_EXE_dionysus-architecture-gallery"), "dependency-light"),
     ("models-trace", env!("CARGO_BIN_EXE_dionysus-architecture-gallery"), "trace"),
     ("models-matrix-light", env!("CARGO_BIN_EXE_dionysus-architecture-gallery"), "matrix-light"),
     ("models-integration", env!("CARGO_BIN_EXE_dionysus-architecture-gallery"), "integration"),
-    ("models-sbgn", env!("CARGO_BIN_EXE_dionysus-architecture-gallery"), "sbgn"),
+    ("models-sbgn-light", env!("CARGO_BIN_EXE_dionysus-architecture-gallery"), "sbgn-light"),
 ];
 
 fn capture(exe: &str, args: &[&str], out: &Path) {
