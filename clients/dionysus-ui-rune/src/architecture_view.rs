@@ -18,7 +18,7 @@ use dionysus_visualization::architecture::{Align, Block, Figure, Head, Landscape
 use dionysus_visualization::canvas::{CanvasEdit, Metamodel, fresh, name_for, quicklinks, toolbox};
 use dionysus_visualization::edit::{HostAnswer, Proposal, ProposalId, Proposals, Revision, Snapshot};
 use dionysus_visualization::{Point, Viewport, dashes, pt};
-use rune::{Color, El, Key, KeyEvent, LineCap, LiveRegion, Shape, TextStyle, Tx, WheelEvent, canvas, col, row, text};
+use rune::{Color, El, Key, KeyEvent, LineCap, LiveRegion, Path, Shape, TextStyle, Tx, WheelEvent, canvas, col, row, text};
 use rune_kit::{Button, ButtonVariant};
 
 const STEP: f32 = 40.0;
@@ -335,13 +335,18 @@ fn wires_shape(av: &ArchitectureView, k: &Skin) -> Shape {
     shape
 }
 
-/// An open circle of radius `r` at `c`: a modulation arc's head.
+/// An open circle of radius `r` at `c`: a modulation arc's head, one stroked path of four
+/// cubic quarter arcs (fewer antialiased seams than short segments, so rasterizers agree).
 fn ring_at(shape: Shape, c: Point, r: f32, width: f32, colour: Color) -> Shape {
-    let at = |i: usize| {
-        let t = i as f32 / 16.0 * std::f32::consts::TAU;
-        [c.x + r * t.cos(), c.y + r * t.sin()]
-    };
-    (0..16).fold(shape, |s, i| s.line(at(i), at(i + 1), width, LineCap::Butt, colour))
+    let k = 0.552_284_8 * r;
+    let path = Path::new()
+        .move_to([c.x + r, c.y])
+        .cubic_to([c.x + r, c.y + k], [c.x + k, c.y + r], [c.x, c.y + r])
+        .cubic_to([c.x - k, c.y + r], [c.x - r, c.y + k], [c.x - r, c.y])
+        .cubic_to([c.x - r, c.y - k], [c.x - k, c.y - r], [c.x, c.y - r])
+        .cubic_to([c.x + k, c.y - r], [c.x + r, c.y - k], [c.x + r, c.y])
+        .close();
+    shape.stroke_path(&path, width, LineCap::Butt, colour)
 }
 
 /// The drawing: a focusable group (key `architecture`, named `label`). Arrows pan, + and −
