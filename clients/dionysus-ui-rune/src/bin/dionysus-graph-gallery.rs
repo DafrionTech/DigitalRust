@@ -116,6 +116,7 @@ fn apply(g: &mut Graph, p: &Proposal, at: Revision) -> Result<(), String> {
             g.edges.push(Edge { id, from: a, to: b, kind: *kind, name: name.clone(), ends: None, properties });
         }
         Proposal::Class { .. } => return Err("this graph has no classes".into()),
+        Proposal::Canvas { .. } => return Err("this graph is not an architecture canvas".into()),
     }
     Ok(())
 }

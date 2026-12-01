@@ -6,6 +6,7 @@
 use std::collections::BTreeMap;
 use std::fmt;
 
+use crate::canvas::CanvasEdit;
 use crate::class::ClassEdit;
 use crate::{EdgeKind, Graph, Item, Layout, Point};
 
@@ -99,6 +100,9 @@ pub enum Proposal {
     Delete { item: ItemId },
     /// A class-model change (#59); `title` is written by the editor, which knows the members.
     Class { edit: ClassEdit, title: String },
+    /// An ArchitectureCanvas creation (#63); `title` is written by the canvas, which knows the
+    /// host's metamodel.
+    Canvas { edit: CanvasEdit, title: String },
 }
 
 impl Proposal {
@@ -108,7 +112,7 @@ impl Proposal {
             Proposal::Rename { item, to } => format!("Rename {} to {to}", item.name(g)),
             Proposal::Connect { from, to, .. } => format!("Connect {} to {}", node_name(g, from), node_name(g, to)),
             Proposal::Delete { item } => format!("Delete {}", item.name(g)),
-            Proposal::Class { title, .. } => title.clone(),
+            Proposal::Class { title, .. } | Proposal::Canvas { title, .. } => title.clone(),
         }
     }
 
@@ -117,6 +121,7 @@ impl Proposal {
             Proposal::Rename { item, .. } | Proposal::Delete { item } => vec![item.clone()],
             Proposal::Connect { from, to, .. } => vec![ItemId::Node(from.clone()), ItemId::Node(to.clone())],
             Proposal::Class { edit, .. } => edit.touches(),
+            Proposal::Canvas { edit, .. } => edit.touches(),
         }
     }
 }

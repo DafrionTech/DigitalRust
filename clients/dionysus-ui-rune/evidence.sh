@@ -71,6 +71,9 @@ for scene in architecture current-state high-level deployment nested layers delt
     env -u DISPLAY -u WAYLAND_DISPLAY target/debug/dionysus-architecture-gallery --scene $scene$look --settle --snap $e/architecture/$scene$look.png > /dev/null
   done
 done
+for scene in create create-quicklink create-after create-light; do
+  env -u DISPLAY -u WAYLAND_DISPLAY target/debug/dionysus-architecture-gallery --scene $scene --settle --snap $e/architecture/$scene.png > /dev/null
+done
 # Visual certification (Phase 5): the reference screenshots in evidence/visual/ (tests/visual.rs).
 DUK_BLESS=1 cargo test --test visual
 cargo test 2>&1 | grep -E '^test |test result' > $e/tests.txt

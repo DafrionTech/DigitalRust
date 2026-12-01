@@ -1,14 +1,22 @@
-//! DigitalRust #63 on Rune, read-only: ArchitectureCanvas paints a [`Figure`] from
+//! DigitalRust #63 on Rune: ArchitectureCanvas paints a [`Figure`] from
 //! `dionysus_visualization::architecture` (scopes and bands, then wires, then nodes, chips and
-//! ledger lines, then wire labels) and owns only presentation: zoom, pan, selection, the list
+//! ledger lines, then wire labels) and owns presentation: zoom, pan, selection, the list
 //! alternative and SVG export. Every block is a focusable button named for assistive
 //! technology; every wire is named on its label or, unlabelled, in the list alternative. Keys:
-//! `arch-{id}` for blocks and `wire-{id}` for labels. The host owns the model; nothing here
-//! proposes an edit.
+//! `arch-{id}` for blocks and `wire-{id}` for labels.
+//!
+//! With a host [`Metamodel`] ([`ArchitectureView::editable`]) it also creates: a toolbox offers
+//! each element kind where it may go in the current context, and a quicklink on the selected
+//! element offers each valid link to a new or an existing element. Every creation is a typed
+//! [`Proposal::Canvas`] the host answers; once it publishes the new revision
+//! ([`ArchitectureView::adopt`]) the figure is laid out again and the new element selected.
+//! Without a metamodel the canvas is read-only.
 
 use crate::graph_view::ring;
 use crate::render::Skin;
-use dionysus_visualization::architecture::{Align, Block, Figure, Notation, Role, Run, Swatch, Tone, arrow, svg};
+use dionysus_visualization::architecture::{Align, Block, Figure, Landscape, Notation, Role, Run, Swatch, Tone, arrow, figure, svg};
+use dionysus_visualization::canvas::{CanvasEdit, Metamodel, fresh, name_for, quicklinks, toolbox};
+use dionysus_visualization::edit::{HostAnswer, Proposal, ProposalId, Proposals, Revision, Snapshot};
 use dionysus_visualization::{Point, Viewport, dashes, pt};
 use rune::{Color, El, Key, KeyEvent, LineCap, LiveRegion, Shape, TextStyle, Tx, WheelEvent, canvas, col, row, text};
 use rune_kit::{Button, ButtonVariant};
@@ -28,6 +36,22 @@ pub struct ArchitectureView {
     /// The SVG file name, without `.svg`.
     pub export_name: String,
     pub notice: Option<String>,
+    /// Creation, when the host gave a metamodel; `None` is read-only.
+    pub editing: Option<Editing>,
+}
+
+/// What creation needs: the host's metamodel and its last published snapshot.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Editing {
+    pub metamodel: Metamodel,
+    pub landscape: Landscape,
+    pub notation: Notation,
+    pub revision: Revision,
+    pub proposals: Proposals,
+    /// The quicklink menu is open on the selected element.
+    pub quick: bool,
+    /// The element the latest waiting creation makes, selected once the host publishes it.
+    pub expect: Option<String>,
 }
 
 /// The least zoom a delta opens at: its three panels scroll sideways rather than shrink to
@@ -38,14 +62,98 @@ pub const DELTA_ZOOM: f32 = 0.8;
 pub trait HasArchitectureView: 'static {
     fn arch(&self) -> &ArchitectureView;
     fn arch_mut(&mut self) -> &mut ArchitectureView;
+    /// The canvas just queued a proposal: a host that answers at once does so here (then
+    /// [`ArchitectureView::answer`] and [`ArchitectureView::adopt`]); one that answers later
+    /// leaves this empty.
+    fn proposed(&mut self) {}
 }
 
 impl ArchitectureView {
     pub fn new(figure: Figure, size: (f32, f32)) -> ArchitectureView {
         let view = Viewport::fit(size, &figure.bounds);
-        let mut v = ArchitectureView { figure, view, size, selected: None, as_list: false, export_name: "architecture".into(), notice: None };
+        let mut v = ArchitectureView { figure, view, size, selected: None, as_list: false, export_name: "architecture".into(), notice: None, editing: None };
         v.fit();
         v
+    }
+
+    /// A canvas that creates: `landscape` at `revision` drawn as `notation`, with `metamodel`.
+    pub fn editable(landscape: Landscape, notation: Notation, revision: Revision, metamodel: Metamodel, size: (f32, f32)) -> Result<ArchitectureView, String> {
+        if notation == Notation::Delta {
+            return Err("an architecture delta compares two snapshots; it is not edited".into());
+        }
+        let mut v = ArchitectureView::new(figure(notation, &landscape)?, size);
+        v.editing = Some(Editing { metamodel, landscape, notation, revision, proposals: Proposals::default(), quick: false, expect: None });
+        Ok(v)
+    }
+
+    /// Queues `edit` as a proposal against the last published revision.
+    pub fn propose(&mut self, edit: CanvasEdit) {
+        let Some(ed) = &mut self.editing else { return };
+        let title = ed.metamodel.title(&ed.landscape, &edit);
+        ed.expect = edit.created().map(str::to_owned);
+        ed.quick = false;
+        ed.proposals.propose(Proposal::Canvas { edit, title }, &Snapshot { revision: ed.revision, graph: Default::default() });
+        self.notice = ed.proposals.log.last().map(|e| e.describe());
+    }
+
+    /// A new element of `kind` from the toolbox, placed for the selection; nothing when the
+    /// metamodel allows it nowhere (the toolbox then shows it disabled, with the reason).
+    pub fn create(&mut self, kind: &str) {
+        let Some(ed) = &self.editing else { return };
+        let Some(tool) = toolbox(&ed.metamodel, &ed.landscape, self.selected.as_deref()).into_iter().find(|t| t.kind.id == kind) else { return };
+        let Ok(parent) = tool.place else { return };
+        let edit = CanvasEdit::Create { kind: kind.into(), id: fresh(&ed.landscape, kind), name: name_for(&ed.landscape, &tool.kind), parent };
+        self.propose(edit);
+    }
+
+    /// The selection's `i`th quicklink ([`quicklinks`]), proposed.
+    pub fn quicklink(&mut self, i: usize) {
+        let (Some(ed), Some(anchor)) = (&self.editing, self.selected.clone()) else { return };
+        let Some(q) = quicklinks(&ed.metamodel, &ed.landscape, &anchor).into_iter().nth(i) else { return };
+        let edit = q.edit(&ed.metamodel, &ed.landscape, &anchor);
+        self.propose(edit);
+    }
+
+    /// Opens or closes the quicklink menu on the selected element.
+    pub fn toggle_quick(&mut self) {
+        let has = self.selected.is_some();
+        if let Some(ed) = &mut self.editing {
+            ed.quick = has && !ed.quick;
+        }
+    }
+
+    /// The host's answer to proposal `id`.
+    pub fn answer(&mut self, id: ProposalId, answer: HostAnswer) {
+        let Some(ed) = &mut self.editing else { return };
+        let accepted = matches!(answer, HostAnswer::Accepted { .. });
+        if ed.proposals.answer(id, answer).is_ok() {
+            self.notice = ed.proposals.log.last().map(|e| e.describe());
+        }
+        if !accepted {
+            ed.expect = None;
+        }
+    }
+
+    /// The host published `landscape` at `revision`: the figure is laid out again from it, the
+    /// whole of it brought into view, and an element just created selected.
+    pub fn adopt(&mut self, revision: Revision, landscape: Landscape) {
+        let Some(ed) = &mut self.editing else { return };
+        match figure(ed.notation, &landscape) {
+            Ok(f) => self.figure = f,
+            Err(e) => {
+                self.notice = Some(format!("Could not draw revision {}: {e}.", revision.0));
+                return;
+            }
+        }
+        ed.revision = revision;
+        ed.landscape = landscape;
+        if let Some(id) = ed.expect.take().filter(|id| self.figure.block(id).is_some()) {
+            self.selected = Some(id);
+        }
+        if self.selected.as_deref().is_some_and(|id| self.figure.block(id).is_none() && !self.figure.wires.iter().any(|w| w.id == id)) {
+            self.selected = None;
+        }
+        self.fit();
     }
 
     /// The whole figure in view, except a delta too wide for that: it opens at [`DELTA_ZOOM`]
@@ -76,6 +184,11 @@ impl ArchitectureView {
     }
 
     pub fn select(&mut self, id: Option<String>) {
+        if id != self.selected
+            && let Some(ed) = &mut self.editing
+        {
+            ed.quick = false;
+        }
         self.selected = id;
     }
 
@@ -98,7 +211,8 @@ impl ArchitectureView {
         });
     }
 
-    /// Arrows pan, + and − zoom, 0 fits, Escape clears the selection.
+    /// Arrows pan, + and − zoom, 0 fits, Insert opens the quicklink menu on the selection,
+    /// Escape closes it or clears the selection.
     pub fn key(&mut self, ev: &KeyEvent) -> bool {
         match &ev.key {
             Key::Left => self.pan(STEP, 0.0),
@@ -108,6 +222,8 @@ impl ArchitectureView {
             Key::Text(t) if t == "+" || t == "=" => self.zoom(ZOOM_STEP),
             Key::Text(t) if t == "-" => self.zoom(1.0 / ZOOM_STEP),
             Key::Text(t) if t == "0" => self.fit(),
+            Key::Insert if self.editing.is_some() && self.selected.is_some() => self.toggle_quick(),
+            Key::Escape if self.editing.as_ref().is_some_and(|e| e.quick) => self.toggle_quick(),
             Key::Escape if self.selected.is_some() => self.selected = None,
             _ => return false,
         }
@@ -246,6 +362,7 @@ pub fn drawing<S: HasArchitectureView>(av: &ArchitectureView, k: &Skin, label: S
             .press_on_return();
         children.push(ring(k, pill));
     }
+    children.extend(quicklink::<S>(av, k));
     let zoom = row().absolute(8.0, h - 26.0).px(6.0).py(2.0).radius(4.0).fill(k.c.layer_01).border(1.0, k.c.border_base).child(text(format!("Zoom {:.0} %", v.zoom * 100.0)).font(k.ty.small).color(k.c.text_weak)).live_region(LiveRegion::Polite);
     let el = col()
         .key("architecture")
@@ -327,6 +444,89 @@ fn tool<S: HasArchitectureView>(label: &str, k: &Skin, f: fn(&mut ArchitectureVi
     Button::new(label).variant(ButtonVariant::Outline).on_press(move |s: &mut S| f(s.arch_mut())).build(k).press_on_return()
 }
 
+/// The quicklink handle at the selected element's top-right corner and, when open, its menu:
+/// every valid link from there to a new or an existing element, nothing else.
+fn quicklink<S: HasArchitectureView>(av: &ArchitectureView, k: &Skin) -> Vec<El> {
+    let (Some(ed), Some(id)) = (&av.editing, av.selected.as_deref()) else { return Vec::new() };
+    let Some(b) = av.figure.block(id).filter(|b| matches!(b.role, Role::Node | Role::Scope | Role::Band)) else { return Vec::new() };
+    let r = av.view.rect(&b.rect);
+    let (x, y) = (r.x + r.w - 10.0, r.y - 10.0);
+    let options = quicklinks(&ed.metamodel, &ed.landscape, id);
+    let handle = row()
+        .key("quicklink")
+        .absolute(x, y)
+        .size(20.0, 20.0)
+        .center()
+        .radius(10.0)
+        .fill(k.c.bg_accent)
+        .child(text(if ed.quick { "×" } else { "+" }).font(k.ty.small_medium).color(k.c.bg_base))
+        .role("button")
+        .label(format!("Quicklink from {}: {} valid links. Insert opens it too.", b.name.split(',').next().unwrap_or(""), options.len()))
+        .focusable(true)
+        .on_press(|s: &mut S| s.arch_mut().toggle_quick())
+        .press_on_return();
+    let mut out = vec![ring(k, handle)];
+    if ed.quick {
+        let items: Vec<El> = if options.is_empty() {
+            vec![text("No valid link from here.").font(k.ty.small).color(k.c.text_weak)]
+        } else {
+            options
+                .iter()
+                .enumerate()
+                .map(|(i, q)| {
+                    Button::new(q.label.clone())
+                        .variant(ButtonVariant::Ghost)
+                        .on_press(move |s: &mut S| {
+                            s.arch_mut().quicklink(i);
+                            s.proposed();
+                        })
+                        .build(k)
+                        .press_on_return()
+                        .key(format!("quick-{i}"))
+                })
+                .collect()
+        };
+        let menu = col().key("quicklink-menu").absolute(x + 24.0, y).padding(k.s(4.0)).gap(k.s(2.0)).radius(k.radius.md).fill(k.c.layer_02).border(1.0, k.c.border_strong).role("menu").label("Quicklinks").children(items);
+        out.push(menu);
+    }
+    out
+}
+
+/// The toolbox: each element kind of the host's metamodel, enabled only where the selection
+/// lets it go, saying where a new one goes or why it cannot. Empty when read-only.
+pub fn toolbox_panel<S: HasArchitectureView>(av: &ArchitectureView, k: &Skin) -> El {
+    let Some(ed) = &av.editing else { return col() };
+    let name = |id: &Option<String>| id.as_deref().map_or_else(|| "the top level".to_owned(), |p| ed.landscape.scope(p).map_or_else(|| p.to_owned(), |s| s.name.clone()));
+    let tools = toolbox(&ed.metamodel, &ed.landscape, av.selected.as_deref()).into_iter().map(|t| {
+        let (ok, says) = match &t.place {
+            Ok(p) => (true, format!("in {}", name(p))),
+            Err(why) => (false, format!("Not here: {why}.")),
+        };
+        let kind = t.kind.id.clone();
+        let button = Button::new(t.kind.name.clone())
+            .variant(ButtonVariant::Outline)
+            .disabled(!ok)
+            .on_press(move |s: &mut S| {
+                s.arch_mut().create(&kind);
+                s.proposed();
+            })
+            .build(k)
+            .press_on_return()
+            .key(format!("tool-{}", t.kind.id))
+            .label(format!("Add a {} {says}", t.kind.name.to_lowercase()));
+        col().gap(k.s(2.0)).child(button).child(text(says).font(k.ty.small).color(if ok { k.c.text_weak } else { k.c.warning.fg }).wrap())
+    });
+    col()
+        .key("toolbox")
+        .w(220.0)
+        .gap(k.s(8.0))
+        .role("toolbar")
+        .label("Toolbox")
+        .child(text("Toolbox").font(k.ty.body_medium).color(k.c.text_strong).role("heading"))
+        .child(text("Select a zone to add into it. Only what the host's metamodel allows here is enabled.").font(k.ty.small).color(k.c.text_weak).wrap())
+        .children(tools)
+}
+
 /// Zoom, fit, the list alternative and SVG export, then the notice and the selection.
 pub fn toolbar<S: HasArchitectureView>(av: &ArchitectureView, k: &Skin) -> El {
     let tools = row()
@@ -340,13 +540,19 @@ pub fn toolbar<S: HasArchitectureView>(av: &ArchitectureView, k: &Skin) -> El {
     let status = match (&av.notice, av.selected_name()) {
         (Some(n), _) => n.clone(),
         (None, Some(s)) => format!("Selected: {s}"),
+        (None, None) if av.editing.is_some() => "Add from the toolbox, or select an element and use its + quicklink (Insert). Arrows pan, + and − zoom, 0 fits.".to_owned(),
         (None, None) => "Read-only. Tab moves between elements; Return selects. Arrows pan, + and − zoom, 0 fits.".to_owned(),
     };
     let status = if av.wider_than_view() { format!("Wider than the view: arrows or a trackpad pan to the rest. {status}") } else { status };
     col().gap(k.s(6.0)).child(tools).child(text(status).font(k.ty.small).color(k.c.text_weak).wrap().live_region(LiveRegion::Polite))
 }
 
-/// The drawing (or its list alternative) and the legend under it.
+/// The drawing (or its list alternative) and the legend under it; the toolbox beside them when
+/// the canvas creates.
 pub fn main<S: HasArchitectureView>(av: &ArchitectureView, k: &Skin, label: String) -> El {
-    col().gap(k.s(8.0)).child(if av.as_list { list::<S>(av, k) } else { drawing::<S>(av, k, label) }).child(legend(av, k))
+    let body = col().gap(k.s(8.0)).child(if av.as_list { list::<S>(av, k) } else { drawing::<S>(av, k, label) }).child(legend(av, k));
+    if av.editing.is_none() {
+        return body;
+    }
+    row().gap(k.s(16.0)).align_y(rune::Align::Start).child(toolbox_panel::<S>(av, k)).child(body)
 }
