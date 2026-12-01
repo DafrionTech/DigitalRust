@@ -81,7 +81,7 @@ fn edges_shape(gv: &GraphView, k: &Skin) -> Shape {
     for (i, (e, [a, b])) in gv.graph.edges.iter().zip(&gv.layout.edges).enumerate() {
         let sel = gv.selected.contains(&Item::Edge(i));
         let colour = if sel { chosen } else { line };
-        let width = if sel { 3.5 } else if e.kind == EdgeKind::Association { 1.0 } else { 1.5 };
+        let width = if sel { 3.5 } else if e.kind == EdgeKind::Association || (e.kind == EdgeKind::Link && e.ends.is_some()) { 1.0 } else { 1.5 };
         shape = edge_onto(shape, e, v.to_screen(*a), v.to_screen(*b), width, 7.0 * v.zoom.max(0.6), colour, hollow);
     }
     shape
