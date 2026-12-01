@@ -2,8 +2,9 @@
 //! the create operation's parameter form (DUK §4), with the request boundary's distinct states. Views only emit gestures to their governing controller
 //! through [`State::gesture`]; nothing Rune-native crosses into the controller contracts.
 
-use crate::app::{FormField, KINDS, Kind, Offer, PAGE_ACTIONS, Pick, State, is_change, kind_of_client, kind_of_type, role_action};
-use crate::transport::{label, related, show};
+use crate::app::{FormField, Kind, Offer, Pick, State, editor_words, is_change};
+use crate::description::{AppDescription, Display, Editor, Hint};
+use crate::transport::{related, show};
 use digitalrust_client_core::controller::Gesture;
 use digitalrust_client_core::transport::{Record, Refused};
 use digitalrust_client_core::view::{Component, Source, ViewDescriptor, ViewKind, Widget};
@@ -11,8 +12,8 @@ use digitalrust_core::operation::FieldType;
 use digitalrust_client_runtime::{Ending, Reachability, Status};
 use digitalrust_core::entity::Kind as RelKind;
 use digitalrust_core::id::Id;
-use rune::{Color, Cx, El, LiveRegion, ScrollSpec, TextEdit, TextStyle, Tx, col, row, text};
-use rune_kit::{Button, ButtonVariant, Card, Cell, Dialog, FieldMetrics, Kit, PaletteFocus, PaletteSeed, Spinner, Table, TableColumn, TableState, TextInput};
+use rune::{Color, Cx, El, Link, LiveRegion, ScrollSpec, TextEdit, TextStyle, Tx, col, row, text};
+use rune_kit::{Button, ButtonVariant, Card, Cell, Dialog, FieldMetrics, Kit, PaletteFocus, PaletteSeed, Select, SelectAppearance, Spinner, Table, TableColumn, TableState, TextArea, TextInput};
 use dionysus_theme::{Density, Look, Motion};
 use std::borrow::Cow;
 use std::ops::Deref;
@@ -32,12 +33,14 @@ pub struct Ui {
     pub gallery: Option<usize>,
     /// The model diagram's view state: the class editor's camera, selection, pins and list (DUK §8).
     pub diagram: crate::diagram::Diagram,
+    /// The form input whose choice list is open.
+    pub open_select: Option<String>,
 }
 
 impl Ui {
     pub fn new(app: State) -> Self {
-        let diagram = crate::diagram::new(&app.operations);
-        let mut ui = Ui { app, fields: BTreeMap::new(), table: TableState::new().key("list"), filled_at: None, look: Look::default(), gallery: None, diagram };
+        let diagram = crate::diagram::new(app.desc, &app.operations);
+        let mut ui = Ui { app, fields: BTreeMap::new(), table: TableState::new().key("list"), filled_at: None, look: Look::default(), gallery: None, diagram, open_select: None };
         ui.sync();
         ui
     }
@@ -54,6 +57,11 @@ impl Ui {
         self.reset(State::new(crate::transport::InProcess::seeded()));
         self.gallery = Some(i);
         (crate::SCENES[i].1)(self);
+    }
+
+    /// The application the client shows: the description is data, read without the controllers.
+    pub fn desc(&self) -> &'static AppDescription {
+        self.app.desc
     }
 
     /// Types `text` into the form's input `name`, as the keyboard does.
@@ -174,10 +182,11 @@ pub fn view(s: &Ui, cx: &mut Cx<Ui>) -> El {
     // Under either preference travel jumps; rune-kit's own controls follow this.
     cx.reduced_motion(look.motion.reduced || look.motion.energy_saving);
     let at = s.app.location();
+    let mut layer = Vec::new();
     let main = match at.view {
         ViewKind::List => list_report(s, k),
         ViewKind::Detail => object_page(s, k),
-        ViewKind::Edit => form(s, k),
+        ViewKind::Edit => form(s, k, &mut layer),
         ViewKind::Diagram => crate::diagram::page(s, k),
     };
     let body = col()
@@ -189,7 +198,6 @@ pub fn view(s: &Ui, cx: &mut Cx<Ui>) -> El {
         .child(header(s, k))
         .child(col().key("main").w_full().grow(1.0).shrink().padding(k.s(20.0)).gap(k.s(14.0)).scroll(ScrollSpec { stick_bottom: false }).child(main))
         .child(status_bar(s, k));
-    let mut layer = Vec::new();
     delete_dialog(s, k, &mut layer);
     rune_kit::root(body, layer)
 }
@@ -234,9 +242,10 @@ fn header(s: &Ui, k: &Skin) -> El {
             .build(k)
             .press_on_return(),
     );
-    bar = bar.child(text("Filmology").font(k.ty.body_medium).color(k.c.text_strong).px(k.s(10.0)));
+    let desc = s.app.desc;
+    bar = bar.child(text(desc.title).font(k.ty.body_medium).color(k.c.text_strong).px(k.s(10.0)));
     // The shell's navigation raises "list" on the controller that governs each list.
-    for kind in &KINDS {
+    for kind in &desc.kinds {
         let current = here.view == ViewKind::List && here.controller == kind.client;
         let b = Button::new(kind.plural)
             .variant(if current { ButtonVariant::Neutral } else { ButtonVariant::Ghost })
@@ -258,7 +267,8 @@ fn header(s: &Ui, k: &Skin) -> El {
 
 fn status_bar(s: &Ui, k: &Skin) -> El {
     let n = s.app.client.pending().len();
-    let server = s.app.remote.as_ref().map_or_else(|| "in-process Filmology".to_owned(), |r| format!("Filmology over HTTP at {}", r.address));
+    let title = s.app.desc.title;
+    let server = s.app.remote.as_ref().map_or_else(|| format!("in-process {title}"), |r| format!("{title} over HTTP at {}", r.address));
     let mut msg = if n == 0 { format!("Server: {server}. No request in flight.") } else { format!("Server: {server}. {n} request(s) in flight.") };
     if let Reachability::Unreachable { since } = s.app.client.reachability() {
         msg = format!("Server: {server}. Out of reach since {}. Earlier data is marked with its time. {n} request(s) waiting for an answer.", clock(since));
@@ -368,9 +378,9 @@ fn earlier(s: &Ui, snapshot: Option<(SystemTime, bool)>, k: &Skin) -> Option<El>
 }
 
 /// The value an entity is shown by in a list: its label, never its identifier.
-fn list_columns(v: &ViewDescriptor) -> Vec<(String, String)> {
-    let model = &digitalrust_conformance::filmology::MODEL;
-    let label_value = crate::transport::LABELS.iter().find(|n| v.widget(n).is_some()).copied().unwrap_or("name");
+fn list_columns(desc: &AppDescription, v: &ViewDescriptor) -> Vec<(String, String)> {
+    let model = desc.model;
+    let label_value = desc.label_attribute(v.entity_type).filter(|n| v.widget(n).is_some()).unwrap_or("name");
     let mut cols = vec![(label_value.to_owned(), label_value.to_owned())];
     let mut covered = Vec::new();
     for w in &v.widgets {
@@ -401,7 +411,7 @@ fn list_ids(s: &Ui) -> &[Id] {
 
 fn list_report(s: &Ui, k: &Skin) -> El {
     let v = s.app.view();
-    let kind = kind_of_client(v.controller);
+    let kind = s.app.desc.kind_of_client(v.controller);
     let at = s.app.location();
     let list = s.app.client.list(at);
     let mut top = row().w_full().gap(k.s(12.0)).center_y().child(heading(kind.plural, k).grow(1.0));
@@ -428,7 +438,7 @@ fn list_report(s: &Ui, k: &Skin) -> El {
             ),
         );
     }
-    let cols = list_columns(v);
+    let cols = list_columns(s.app.desc, v);
     let controller = v.controller;
     let open = kind.open;
     let mut table = Table::new(|s: &Ui| &s.table, |s: &mut Ui| &mut s.table, |s: &Ui| list_ids(s).len(), |s: &Ui, i| Cow::Borrowed(list_ids(s)[i].as_str()))
@@ -449,7 +459,8 @@ fn list_report(s: &Ui, k: &Skin) -> El {
 
 fn object_page(s: &Ui, k: &Skin) -> El {
     let v = s.app.view();
-    let kind = kind_of_client(v.controller);
+    let desc = s.app.desc;
+    let kind = desc.kind_of_client(v.controller);
     let at = s.app.location();
     let record = at.entity.as_ref().and_then(|id| s.app.client.entity(id));
     let what = kind.ty.to_lowercase();
@@ -462,12 +473,13 @@ fn object_page(s: &Ui, k: &Skin) -> El {
     };
     let record = &record.data;
     page = page.child(
-        col().gap(k.s(2.0)).child(heading(label(&record.values).unwrap_or_else(|| format!("Unnamed {what}")), k)).child(text(kind.ty).font(k.ty.small).color(k.c.text_weak)),
+        col().gap(k.s(2.0)).child(heading(desc.label(record).unwrap_or_else(|| format!("Unnamed {what}")), k)).child(text(kind.ty).font(k.ty.small).color(k.c.text_weak)),
     );
     page = page.children(stale).children(banner);
     page = page.child(actions(s, v, record, k));
-    let props = v.widgets.iter().filter(|w| !matches!(w.source, Source::Role(_))).map(|w| property(s, w, k));
-    let roles = v.widgets.iter().filter(|w| matches!(w.source, Source::Role(_))).map(|w| relationship(s, v.controller, w, record, k));
+    let shown = v.widgets.iter().filter(|w| !desc.hidden(kind.ty, w.name));
+    let props = shown.clone().filter(|w| !matches!(w.source, Source::Role(_))).map(|w| property(s, w, desc.hint_of(kind.ty, w.name), k));
+    let roles = shown.filter(|w| matches!(w.source, Source::Role(_))).map(|w| relationship(s, v.controller, w, record, k));
     page.child(
         row()
             .w_full()
@@ -483,7 +495,8 @@ fn object_page(s: &Ui, k: &Skin) -> El {
 /// PermissionGuard: an action is offered only when the server allowed it (unknown fails closed).
 fn actions(s: &Ui, v: &ViewDescriptor, record: &Record, k: &Skin) -> El {
     let mut bar = row().key("actions").gap(k.s(8.0));
-    for (controller, action, title) in PAGE_ACTIONS {
+    for a in &s.app.desc.page_actions {
+        let (controller, action, title) = (a.client, a.action, a.label);
         if controller != v.controller || !s.app.client.permission(controller, action).offered() {
             continue;
         }
@@ -513,26 +526,51 @@ fn actions(s: &Ui, v: &ViewDescriptor, record: &Record, k: &Skin) -> El {
     bar
 }
 
-/// ReadOnlyField / ValueReferenceWidget: shown, focusable, never editable.
-fn property(s: &Ui, w: &Widget, k: &Skin) -> El {
+/// ReadOnlyField / ValueReferenceWidget: shown, focusable, never editable. A hint shows a link as
+/// a link, multi-line text on several lines and a secret masked.
+fn property(s: &Ui, w: &Widget, hint: Option<&Hint>, k: &Skin) -> El {
     let name = w.name;
-    let what = match w.component {
-        Component::ValueReference => "value reference, read-only",
-        Component::ReadOnlyField => "read-only",
-        Component::IntegerField => "whole number",
-        _ => "text",
+    let editor = hint.and_then(|h| h.editor.as_ref());
+    let what = match (w.component, editor) {
+        (Component::ValueReference, _) => "value reference, read-only".to_owned(),
+        (Component::ReadOnlyField, _) => "read-only".to_owned(),
+        (Component::IntegerField, _) => "whole number".to_owned(),
+        (_, Some(e)) => editor_words(e),
+        _ => "text".to_owned(),
     };
     let edit = s.fields.get(name).cloned().unwrap_or_default();
-    let input = TextInput::new(&edit)
-        .label(name)
-        .description(what)
-        .placeholder("empty")
-        // Detail views never edit (ViewDescriptor says editable: false); read-only fields never do.
-        .read_only(!w.editable)
-        .width(None)
-        .on_edit(move |s: &mut Ui| s.fields.entry(name.to_owned()).or_default())
-        .build(k);
-    row().gap(k.s(10.0)).center_y().child(col().w(150.0).child(text(name).color(k.c.text_strong)).child(text(what).font(k.ty.small).color(k.c.text_weak))).child(input.grow(1.0))
+    let shown = if hint.is_some_and(|h| h.display == Display::Link) {
+        link(edit.text.as_str(), name, k)
+    } else if matches!(editor, Some(Editor::Multiline | Editor::RichText)) {
+        TextArea::new(&edit).label(name).description(what.clone()).placeholder("empty").read_only(true).auto_grow(1, 8).width(None).on_edit(move |s: &mut Ui| s.fields.entry(name.to_owned()).or_default()).build(k)
+    } else {
+        let input = TextInput::new(&edit)
+            .label(name)
+            .description(what.clone())
+            .placeholder("empty")
+            // Detail views never edit (ViewDescriptor says editable: false); read-only fields never do.
+            .read_only(!w.editable)
+            .width(None)
+            .on_edit(move |s: &mut Ui| s.fields.entry(name.to_owned()).or_default());
+        if editor == Some(&Editor::Secret) { input.secure() } else { input }.build(k)
+    };
+    row().gap(k.s(10.0)).center_y().child(col().w(150.0).child(text(name).color(k.c.text_strong)).child(text(what).font(k.ty.small).color(k.c.text_weak))).child(shown.grow(1.0))
+}
+
+/// LinkField, read-only: the value as a link the system browser opens; "empty" when there is none.
+fn link(url: &str, name: &str, k: &Skin) -> El {
+    if url.is_empty() {
+        return text("empty").color(k.c.text_weak);
+    }
+    text(format!("{url} ↗"))
+        .color(k.c.info.fg)
+        .link(Link::new(0..url.len(), url).href(url).label(format!("{name}: {url}")))
+        .on_link(|_: &mut Ui, url: &str, tx: &mut Tx| {
+            // Rune checks the scheme; a value that is no web address is not opened, and says why.
+            if let Err(e) = tx.open_url(url) {
+                eprintln!("{url}: {e}");
+            }
+        })
 }
 
 /// RelationshipPanel: one panel per role, under its role name, even between the same two types.
@@ -549,7 +587,7 @@ fn relationship(s: &Ui, controller: &'static str, w: &Widget, record: &Record, k
         (min, None) => format!("at least {min}"),
     };
     let kind = format!("{:?} · {} · {many}", side.relationship.kind, far.entity_type);
-    let target: Option<&'static Kind> = kind_of_type(far.entity_type);
+    let target: Option<&'static Kind> = s.app.desc.kind_of_type(far.entity_type);
     let role = w.name;
     // Shown when the widget's kind allows it, an operation performs it, and the server allowed that.
     let offered = |offer: Offer| {
@@ -559,7 +597,7 @@ fn relationship(s: &Ui, controller: &'static str, w: &Widget, record: &Record, k
             Offer::Attach => w.offers.attach,
             Offer::Detach => w.offers.detach,
         };
-        allows && role_action(controller, role, offer).is_some_and(|a| s.app.client.permission(controller, a.action).offered())
+        allows && s.app.desc.role_action(controller, role, offer).is_some_and(|a| s.app.client.permission(controller, a.action).offered())
     };
     let listed = related(record, role);
     let items: Vec<El> = match &listed {
@@ -668,7 +706,7 @@ fn picker(s: &Ui, what: &str, k: &Skin) -> El {
         Some(list) => {
             let mut options = row().gap(k.s(6.0)).flex_wrap();
             for id in &list.data {
-                let l = s.app.client.entity(id).and_then(|r| label(&r.data.values)).unwrap_or_else(|| "unnamed".into());
+                let l = s.app.client.entity(id).and_then(|r| s.app.desc.label(&r.data)).unwrap_or_else(|| "unnamed".into());
                 let id = id.clone();
                 options = options.child(
                     Button::new(l.clone())
@@ -714,13 +752,13 @@ fn validation_summary(s: &Ui, k: &Skin) -> Option<El> {
 /// EntityEditView (with an entity: its Edit view's widgets, sent to `update_*`) or the create
 /// operation's parameter form (`create_*`'s inputs). The draft stays as typed until the server
 /// accepts it; Save is one request (Dionysus 2.3, 2.7).
-fn form(s: &Ui, k: &Skin) -> El {
+fn form(s: &Ui, k: &Skin, layer: &mut Vec<El>) -> El {
     let kind = s.app.kind();
     let at = s.app.location();
     let record = at.entity.as_ref().and_then(|id| s.app.client.entity(id));
     let title = match (&at.entity, record) {
         (None, _) => format!("New {}", kind.ty.to_lowercase()),
-        (Some(_), Some(r)) => format!("Edit {}", label(&r.data.values).unwrap_or_else(|| kind.ty.to_lowercase())),
+        (Some(_), Some(r)) => format!("Edit {}", s.app.desc.label(&r.data).unwrap_or_else(|| kind.ty.to_lowercase())),
         (Some(_), None) => format!("Edit {}", kind.ty.to_lowercase()),
     };
     let status = s.app.client.status(at);
@@ -734,7 +772,7 @@ fn form(s: &Ui, k: &Skin) -> El {
         return page;
     }
     let refused = s.app.refusal().and_then(|(i, _)| i.field.clone());
-    let fields: Vec<El> = s.app.form_fields().into_iter().map(|f| form_field(s, &f, refused.as_deref() == Some(f.name.as_str()), k)).collect();
+    let fields: Vec<El> = s.app.form_fields().into_iter().map(|f| form_field(s, &f, refused.as_deref() == Some(f.name.as_str()), k, layer)).collect();
     let (action, what) = if at.entity.is_some() { ("Save", "update") } else { ("Create", "create") };
     let submit = Button::new(action)
         .variant(PRIMARY)
@@ -750,8 +788,9 @@ fn form(s: &Ui, k: &Skin) -> El {
         .child(text(note).font(k.ty.small).color(k.c.text_weak))
 }
 
-/// One input: a TextField or IntegerField, read-only where the model says so, or an EntityPicker.
-fn form_field(s: &Ui, f: &FormField, refused: bool, k: &Skin) -> El {
+/// One input: a TextField or IntegerField, read-only where the model says so, or an EntityPicker;
+/// with a hint, a TextArea, a date, a Select, a link, a file name or a masked secret.
+fn form_field(s: &Ui, f: &FormField, refused: bool, k: &Skin, layer: &mut Vec<El>) -> El {
     // The refused check, next to the widget it concerns (Dionysus 2.7).
     let message = if refused { s.app.refusal().map(|(i, _)| i.message.clone()) } else { None };
     let mut caption = col().w(170.0).child(text(f.name.clone()).color(k.c.text_strong)).child(text(f.about.clone()).font(k.ty.small).color(k.c.text_weak));
@@ -766,7 +805,7 @@ fn form_field(s: &Ui, f: &FormField, refused: bool, k: &Skin) -> El {
         let current = || at.entity.as_ref().and_then(|id| s.app.client.entity(id)).and_then(|r| related(&r.data, &f.name)).and_then(|l| l.into_iter().next()).map(|(_, l)| l);
         let shown = match chosen {
             None => current().unwrap_or_else(|| "none chosen".to_owned()),
-            Some(id) => s.app.client.entity(&Id::from_text(id)).and_then(|r| label(&r.data.values)).unwrap_or_else(|| "chosen".into()),
+            Some(id) => s.app.client.entity(&Id::from_text(id)).and_then(|r| s.app.desc.label(&r.data)).unwrap_or_else(|| "chosen".into()),
         };
         let (name, new) = (f.name.clone(), f.name.clone());
         let mut choose = row().gap(k.s(8.0)).center_y().child(text(shown).color(k.c.text_strong)).child(
@@ -792,6 +831,32 @@ fn form_field(s: &Ui, f: &FormField, refused: bool, k: &Skin) -> El {
             c = c.child(picker(s, &f.name, k));
         }
         c
+    } else if let Some(Editor::Choice(values)) = f.hint.and_then(|h| h.editor.as_ref()) {
+        choice(s, f, values, refused, k, layer)
+    } else if let Some(Editor::Multiline | Editor::RichText) = f.hint.and_then(|h| h.editor.as_ref()) {
+        // Rich text is edited and shown as plain multi-line text for now (ADR-019).
+        let edit = s.fields.get(&f.name).cloned().unwrap_or_default();
+        let (name, typed) = (f.name.clone(), f.name.clone());
+        let about = match &message {
+            Some(m) => format!("{}. Refused: {m}", f.about),
+            None => f.about.clone(),
+        };
+        let mut area = TextArea::new(&edit)
+            .label(f.name.clone())
+            .description(about)
+            .placeholder("empty")
+            .read_only(!f.editable)
+            .invalid(refused)
+            .auto_grow(3, 8)
+            .width(None)
+            .on_edit(move |s: &mut Ui| s.fields.entry(name.clone()).or_default());
+        if f.editable {
+            area = area.on_change(move |s: &mut Ui, _: &mut Tx| {
+                let text = s.fields.get(&typed).map(|e| e.text.as_str().to_owned()).unwrap_or_default();
+                s.app.set_text(&typed, &text);
+            });
+        }
+        col().grow(1.0).child(area.build(k))
     } else {
         let edit = s.fields.get(&f.name).cloned().unwrap_or_default();
         let (name, typed) = (f.name.clone(), f.name.clone());
@@ -799,14 +864,21 @@ fn form_field(s: &Ui, f: &FormField, refused: bool, k: &Skin) -> El {
             Some(m) => format!("{}. Refused: {m}", f.about),
             None => f.about.clone(),
         };
+        let editor = f.hint.and_then(|h| h.editor.as_ref());
+        let placeholder = if editor == Some(&Editor::Date) { "YYYY-MM-DD" } else { "empty" };
         let mut input = TextInput::new(&edit)
             .label(f.name.clone())
             .description(about)
-            .placeholder("empty")
+            .placeholder(placeholder)
             .read_only(!f.editable)
             .invalid(refused)
             .width(None)
             .on_edit(move |s: &mut Ui| s.fields.entry(name.clone()).or_default());
+        // shortcut: a file is edited as its name in a text field; add a file chooser once the
+        // wire carries files. A secret is masked; Link and Date edit as text (Date checked on Save).
+        if editor == Some(&Editor::Secret) {
+            input = input.secure();
+        }
         if f.editable {
             input = input
                 .on_change(move |s: &mut Ui, _: &mut Tx| {
@@ -820,12 +892,36 @@ fn form_field(s: &Ui, f: &FormField, refused: bool, k: &Skin) -> El {
     row().key(format!("field-{}", f.name)).gap(k.s(10.0)).center_y().child(caption).child(control)
 }
 
+/// Select: one of a fixed list of values, written into the draft as text. Disabled when the
+/// value is read-only; marked invalid when its check refused it.
+fn choice(s: &Ui, f: &FormField, values: &[&'static str], refused: bool, k: &Skin, layer: &mut Vec<El>) -> El {
+    let current = s.fields.get(&f.name).map(|e| e.text.as_str()).filter(|t| !t.is_empty());
+    let (toggle, chosen) = (f.name.clone(), f.name.clone());
+    let select = Select::new(format!("choice-{}", f.name), values)
+        .label(f.name.clone())
+        .placeholder("none chosen")
+        .current(current)
+        .appearance(SelectAppearance::Field)
+        .fill()
+        .open(s.open_select.as_deref() == Some(f.name.as_str()))
+        .invalid(refused)
+        .disabled(!f.editable)
+        .on_toggle(move |s: &mut Ui| s.open_select = if s.open_select.as_deref() == Some(toggle.as_str()) { None } else { Some(toggle.clone()) })
+        .on_close(|s: &mut Ui| s.open_select = None)
+        .on_choose(move |s: &mut Ui, value: &str, _: &mut Tx| {
+            s.open_select = None;
+            s.type_text(&chosen, value);
+        })
+        .build(k, layer);
+    col().grow(1.0).child(select)
+}
+
 /// Dialog: a delete waits for confirmation, and says what the server deletes with it (Dionysus 2.8).
 fn delete_dialog(s: &Ui, k: &Skin, layer: &mut Vec<El>) {
     let Some(id) = &s.app.confirm else { return };
     let kind = s.app.kind();
     let record = s.app.client.entity(id).map(|r| &r.data);
-    let name = record.and_then(|r| label(&r.values)).unwrap_or_else(|| kind.ty.to_lowercase());
+    let name = record.and_then(|r| s.app.desc.label(r)).unwrap_or_else(|| kind.ty.to_lowercase());
     let mut body = col().gap(k.s(10.0)).padding(k.s(16.0)).w_full();
     for role in s.app.cascade() {
         let children: Vec<String> = record.and_then(|r| related(r, role)).unwrap_or_default().into_iter().map(|(_, l)| l).collect();

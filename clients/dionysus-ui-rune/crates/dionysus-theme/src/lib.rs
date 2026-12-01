@@ -1,5 +1,5 @@
 //! DUK §5 design system without a renderer: semantic colour tokens, geometry, density and motion
-//! for the themes Dafrion, R3AKT, Enterprise Light and Aurora, and the WCAG contrast arithmetic
+//! for the themes Dafrion, R3AKT, Enterprise Light, Aurora and Yara, and the WCAG contrast arithmetic
 //! that checks them. A renderer maps a [`Look`] onto its own token schema (Rune: `render::kit`).
 //! A theme is only a look: nothing here names a controller, a view descriptor or an operation.
 
@@ -12,9 +12,10 @@ pub enum ThemeId {
     R3akt,
     EnterpriseLight,
     Aurora,
+    Yara,
 }
 
-pub const THEMES: [ThemeId; 4] = [ThemeId::Dafrion, ThemeId::R3akt, ThemeId::EnterpriseLight, ThemeId::Aurora];
+pub const THEMES: [ThemeId; 5] = [ThemeId::Dafrion, ThemeId::R3akt, ThemeId::EnterpriseLight, ThemeId::Aurora, ThemeId::Yara];
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Appearance {
@@ -69,10 +70,11 @@ impl ThemeId {
             ThemeId::R3akt => "R3AKT",
             ThemeId::EnterpriseLight => "Enterprise Light",
             ThemeId::Aurora => "Aurora",
+            ThemeId::Yara => "Yara",
         }
     }
 
-    /// `dafrion`, `r3akt`, `enterprise` or `aurora`.
+    /// `dafrion`, `r3akt`, `enterprise`, `aurora` or `yara`.
     pub fn parse(s: &str) -> Option<ThemeId> {
         THEMES.into_iter().find(|t| t.slug() == s.to_ascii_lowercase())
     }
@@ -83,16 +85,18 @@ impl ThemeId {
             ThemeId::R3akt => "r3akt",
             ThemeId::EnterpriseLight => "enterprise",
             ThemeId::Aurora => "aurora",
+            ThemeId::Yara => "yara",
         }
     }
 
     /// The appearances the theme has. R3AKT is light only (glare washes out dark surfaces
-    /// outdoors), Enterprise Light is light by name, Aurora is a dark showcase.
+    /// outdoors), Enterprise Light is light by name, Aurora is a dark showcase, Yara is dark like
+    /// REM's Night ops.
     pub fn appearances(self) -> &'static [Appearance] {
         match self {
             ThemeId::Dafrion => &[Appearance::Dark, Appearance::Light],
             ThemeId::R3akt | ThemeId::EnterpriseLight => &[Appearance::Light],
-            ThemeId::Aurora => &[Appearance::Dark],
+            ThemeId::Aurora | ThemeId::Yara => &[Appearance::Dark],
         }
     }
 
@@ -179,6 +183,25 @@ impl ThemeId {
                 pending: "#7DD3FC",
                 stale: "#FDE68A",
             },
+            // §5: #06142F / #64BEFF, REM's Night ops tokens (yara.css). Solid where REM is
+            // translucent: the field border #4F78B5, the focus ring rgb(116 218 255), and the
+            // selected row rgb(100 190 255 / 14%) over the ground. The primary action's
+            // #00A8FF → #14F0FF gradient is one colour here, the accent, with REM's ink #032748.
+            (ThemeId::Yara, Dark) => Palette {
+                surface: "#06142F",
+                foreground: "#DEF1FF",
+                muted: "#9CB3D6",
+                accent: "#64BEFF",
+                on_accent: "#032748",
+                border: "#4F78B5",
+                focus: "#74DAFF",
+                selection: "#132C4C",
+                success: "#2FFF73",
+                warning: "#FFD36E",
+                failure: "#FF6475",
+                pending: "#6AC1FF",
+                stale: "#FFCF7B",
+            },
             _ => return None,
         })
     }
@@ -187,6 +210,8 @@ impl ThemeId {
         let (radius, border_width) = match self {
             ThemeId::R3akt => (4.0, 2.0),
             ThemeId::EnterpriseLight => (6.0, 1.0),
+            // REM's fields: 10 pt corners, 1 pt border (its panels' 16 and buttons' 12 have no token).
+            ThemeId::Yara => (10.0, 1.0),
             ThemeId::Dafrion | ThemeId::Aurora => (8.0, 1.0),
         };
         Geometry { radius, border_width, focus_width: 2.0, focus_offset: 2.0 }
@@ -380,6 +405,34 @@ mod tests {
         }
     }
 
+    /// Yara's palette is REM's Night ops tokens as `yara.css` uses them, dark only, selectable by
+    /// its slug.
+    #[test]
+    fn yara_is_rem_night_ops() {
+        assert_eq!(ThemeId::parse("yara"), Some(ThemeId::Yara));
+        assert_eq!(ThemeId::Yara.appearances(), &[Appearance::Dark]);
+        assert_eq!(Look::new(ThemeId::Yara, Appearance::Light).appearance, Appearance::Dark);
+        let p = ThemeId::Yara.palette(Appearance::Dark).unwrap();
+        let tokens = [
+            (p.surface, "#06142F"), // bg-gradient-bottom, the ground
+            (p.foreground, "#DEF1FF"),
+            (p.muted, "#9CB3D6"),
+            (p.accent, "#64BEFF"),
+            (p.on_accent, "#032748"),
+            (p.border, "#4F78B5"), // .inp border, solid
+            (p.success, "#2FFF73"), // .ready
+            (p.warning, "#FFD36E"), // .offline
+            (p.failure, "#FF6475"), // .err, .bad
+            (p.pending, "#6AC1FF"), // .b-run
+            (p.stale, "#FFCF7B"),   // .b-pend
+        ];
+        for (ours, rem) in tokens {
+            assert_eq!(ours, rem);
+        }
+        assert_eq!(ThemeId::Yara.geometry().radius, 10.0, ".inp border-radius");
+        assert!((contrast(p.border, p.surface) - 4.0).abs() < 0.1, "§5: solid #4F78B5 at 4.0:1");
+    }
+
     #[test]
     fn reduced_motion_and_energy_saving_shorten_or_remove_animation() {
         let std = Motion::STANDARD;
@@ -401,7 +454,7 @@ mod tests {
             assert_eq!((l.density, l.motion), (start.density, start.motion));
         }
         assert_eq!(l, start);
-        assert_eq!(seen.len(), 5);
+        assert_eq!(seen.len(), 6);
         assert_eq!(Look::new(ThemeId::R3akt, Appearance::Dark).appearance, Appearance::Light);
         assert_eq!(ThemeId::parse("Enterprise"), Some(ThemeId::EnterpriseLight));
     }

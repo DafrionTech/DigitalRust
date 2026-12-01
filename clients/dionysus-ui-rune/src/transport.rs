@@ -27,14 +27,6 @@ use std::task::{Context, Poll, Waker};
 /// The component Filmology is installed as.
 pub const COMPONENT: &str = "filmology";
 
-/// The server's generated `list_<snake type>` operations and the type each lists.
-pub const LISTS: [(&str, &str); 4] = [
-    ("list_movie", "Movie"),
-    ("list_date", "Date"),
-    ("list_director", "Director"),
-    ("list_actor", "Actor"),
-];
-
 /// A list names no entity: its identifier inputs are filters, so the view's entity must not fill one.
 pub fn without_entity_if_list(mut call: Call) -> Call {
     if call.operation.method.starts_with("list_") {
@@ -256,17 +248,27 @@ const ROLE: &str = "@";
 // Drop this once Record carries labels.
 fn record(g: &Graph, view: View) -> Record {
     let mut values = view.values;
+    let desc = crate::filmology::description();
     for (role, ids) in &view.related {
-        let packed: Vec<String> = ids
+        let labelled: Vec<(Id, String)> = ids
             .iter()
             .map(|id| {
-                let fields: Fields = g.read(id).map(|e| g.model().values(e.entity_type()).filter_map(|d| Some((d.name.to_owned(), e.get(d.name)?.clone()))).collect()).unwrap_or_default();
-                format!("{}\t{}", id.as_str(), label(&fields).unwrap_or_default())
+                let label = g.read(id).and_then(|e| {
+                    let fields: Fields = g.model().values(e.entity_type()).filter_map(|d| Some((d.name.to_owned(), e.get(d.name)?.clone()))).collect();
+                    desc.label_of(e.entity_type(), &fields)
+                });
+                (id.clone(), label.unwrap_or_default())
             })
             .collect();
-        values.insert(format!("{ROLE}{role}"), Value::Text(packed.join("\n")));
+        pack(&mut values, role, &labelled);
     }
     Record { id: view.id, entity_type: view.entity_type.to_owned(), values, related: view.related }
+}
+
+/// Packs `role`'s related entities and their labels into `values`, as [`related`] reads them.
+pub fn pack(values: &mut Fields, role: &str, labelled: &[(Id, String)]) {
+    let packed: Vec<String> = labelled.iter().map(|(id, label)| format!("{}\t{label}", id.as_str())).collect();
+    values.insert(format!("{ROLE}{role}"), Value::Text(packed.join("\n")));
 }
 
 /// The entities related to `record` under `role`, with their labels. None: the answer had no such role.
@@ -277,12 +279,11 @@ pub fn related(record: &Record, role: &str) -> Option<Vec<(Id, String)>> {
     Some(packed.lines().filter_map(|l| l.split_once('\t')).map(|(id, label)| (Id::from_text(id), if label.is_empty() { "unnamed".to_owned() } else { label.to_owned() })).collect())
 }
 
-/// The value an entity is known by (Dionysus 1.7). Which one is the model's to say.
+/// The value a Filmology entity is known by (Dionysus 1.7) when its type is not at hand: the
+/// first of the description's label attributes it has.
 // shortcut: Filmology declares no label; name, year or file name stand in. Read it from the model once DAF gives one.
-pub const LABELS: [&str; 3] = ["name", "year", "fileName"];
-
 pub fn label(values: &Fields) -> Option<String> {
-    LABELS.iter().find_map(|n| values.get(*n)).map(show)
+    crate::filmology::description().labels.iter().find_map(|(_, n)| values.get(*n)).map(show)
 }
 
 pub fn show(v: &Value) -> String {

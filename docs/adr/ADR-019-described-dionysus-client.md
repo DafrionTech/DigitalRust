@@ -1,0 +1,98 @@
+# ADR-019: The Dionysus client is assembled from an application description
+
+- **ID:** ADR-019
+- **Date:** 2026-12-01
+- **Last reviewed revision:** `d8fd7ef` (main), branch `feat/dionysus-generated-client`
+- **Owner/approver:** maintainer (approval pending)
+- **Decision status:** Proposed
+- **Implementation status:** Partial (see Acceptance)
+- **Related:** ADR-001 (generation stays Dafrion's; DigitalRust supplies the infrastructure), ADR-014 (Rune client), DUK §3, §5, §7; issues [#31](https://github.com/FreeTAKTeam/DigitalRust/issues/31), [#36](https://github.com/FreeTAKTeam/DigitalRust/issues/36)
+
+## Problem and constraints
+
+A generator in another repository derives a server application from a DAF model and wants to generate its Dionysus client too. The Rune client `clients/dionysus-ui-rune` could only show Filmology. Its entity types, operation names, page actions, relationship offers, list operations and label attributes were constants in `src/app.rs` and `src/transport.rs`. The inputs that take a call's entity were listed by hand in `src/http.rs`. The client always ran its own in-process Filmology server. Its widgets had no multi-line text, date, fixed choice or link.
+
+Constraints: preserve the portable core and the existing wire contracts (Aphrodites, `digitalrust-client-core`, `digitalrust-core` value types and restrictions). The hand-written Filmology client must behave and evidence exactly as before. Add no dependency. DUK §7 leaves runtime metadata rendering as an open logical decision.
+
+## Options considered
+
+1. **Keep the tables hard-coded.** The generator would patch or fork the client's source for each application. Generated and hand-written code would mix, against ADR-001 and DUK §7.
+2. **Build the client at run time from the server's descriptors.** The client would read operations and the model from the server and derive everything. The server publishes no model or per-component descriptors over HTTP today (`digitalrust-axum` serves `/components` and operations only). Labels, page actions and presentation would still need a source. DUK §7 does not assume runtime metadata rendering.
+3. **An application description supplied by code (chosen).** One plain data type, written by hand or generated, holds what the model does not say. The client runs from it, in process or against an external server.
+
+## Decision
+
+The client crate exposes `AppDescription`: the model, the server's operation descriptors, per entity type a `Kind` (client controller, server controller, the read/list/create/update/delete operations, the open/pick/new actions and the plural), the page actions, the relationship offers (role actions), the label attribute per type, and presentation hints. `AppDescription::keys()` derives the action keys from it.
+
+`AppDescription::crud` builds a CRUD-only application by one convention: for a type `T`, snake `t`, it uses `TClient`, `read_t`, `list_t`, `create_t`, `update_t`, `delete_t`, `open_t`, `pick_t`, `new_t` and `Ts`. Every operation is on one server controller, and its descriptors are those `Controller::crud` publishes. Each to-one aggregation is selected through `update_*` from either end. The label is `name`, else the type's first value.
+
+The input that takes a call's entity is no longer a hand list. It is the operation's first identifier input, as the in-process transport already assumed.
+
+The hand-written Filmology is one instance (`src/filmology.rs`), with exactly the former values.
+
+`dionysus_ui_rune::run(AppDescription, Options) -> Result<(), RunError>` starts the client of a description. `Options::from_args()` reads `--server http://host:port`, and the server is required. The Filmology binary keeps its flags and gains `--server`. Over an external server, a connection failure shows the existing out-of-reach and request states; nothing falls back to an in-process server.
+
+A presentation hint per attribute or role is client-side data:
+
+- the editor kind: text, multiline, rich_text, date, file, link, secret, choice with its fixed values, or reference;
+- an optional picker (lazy or eager);
+- the display (text or link);
+- whether it is hidden.
+
+The Rune renderer draws:
+
+- `multiline` as a text area. `rich_text` is edited and shown as plain multi-line text for now.
+- `date` as a text field checked as `YYYY-MM-DD` before sending, with the kit's inline error and validation summary. There is no calendar popover.
+- `choice` as a rune-kit `Select`.
+- a `link` display as a link the system browser opens.
+- `file` as a text field holding the file name (`shortcut:`).
+- `secret` as a masked text field.
+- hidden values: not shown, edited or sent.
+
+Without a hint, the widget follows the model type as before.
+
+The Dionysus themes gain Yara (DUK §5), mapped from REM's Night ops tokens.
+
+## Consequences, risks, compatibility
+
+- **Unchanged:** wire contracts, the portable core, `digitalrust-client-core`'s `Component` set, and the Filmology client's scenes, evidence and tests (one theme-count assertion grows from 5 to 6 looks).
+- **Names:** the runtime names controllers and actions as `&'static str`, so derived names and a `run` description are leaked once per process (`shortcut:` in `description.rs`).
+- **Labels over an external server:** related entities' labels are read with one `read_*` per related entity. This is slow for large lists (`shortcut:` in `http.rs`) until `Record` carries labels.
+- **Not supported yet:**
+  - The `picker` hint is carried but not acted on: pickers always list when opened.
+  - Only Filmology's diagram inspector carries the server's property rows.
+  - An external server is called anonymously. There is no bearer token option and no TLS.
+
+## Physical components and boundaries
+
+`clients/dionysus-ui-rune`:
+
+- `src/description.rs`: the type, the convention and the date check.
+- `src/filmology.rs`: the Filmology description.
+- `src/lib.rs`: `run`, `Options`, `RunError` and `authority`.
+- `src/app.rs`, `src/render.rs`, `src/http.rs` and `src/diagram.rs`: read the description.
+- `examples/crud_client.rs`: the generator template.
+- `crates/dionysus-theme`: Yara.
+
+There is no new crate and no new dependency.
+
+## Acceptance and evidence
+
+Local `cargo test` in `clients/dionysus-ui-rune`, `src/described_tests.rs`:
+
+- the Filmology description equals the former key table and entries;
+- a synthetic two-type description with every hint does list, create, read, update and delete through `--server` against a server on an ephemeral port, and shows each new widget with its error and disabled states;
+- a refused connection shows out of reach;
+- Yara is selectable and painted from its tokens;
+- the template compiles and describes its types.
+
+Not verified:
+
+- Yara's reference screenshots;
+- a screen reader on the new widgets;
+- a design review;
+- a generator emitting a description (DUK-03 and DUK-15 stay "not checked").
+
+## Change history
+
+- 2026-12-01: Proposed with its first implementation.
