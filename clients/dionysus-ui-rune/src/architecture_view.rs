@@ -18,7 +18,7 @@
 
 use crate::graph_view::ring;
 use crate::render::Skin;
-use dionysus_visualization::architecture::{Align, Block, Figure, Head, Landscape, Notation, Role, Run, Swatch, Tone, arrow, figure, svg};
+use dionysus_visualization::architecture::{Align, Block, Figure, Head, Landscape, Notation, Role, Run, Source, Swatch, Tone, arrow, figure, svg};
 use dionysus_visualization::canvas::{CanvasEdit, Field, History, Metamodel, fresh, kind_of, name_for, place_of, quicklinks, toolbox, value};
 use dionysus_visualization::edit::{HostAnswer, Proposal, ProposalId, Proposals, Revision, Snapshot};
 use dionysus_visualization::{Point, Viewport, dashes, pt};
@@ -263,9 +263,9 @@ impl ArchitectureView {
         self.figure
             .blocks
             .iter()
-            .filter(|b| b.id != id && ed.landscape.scope(&b.id).is_some() && b.rect.contains(p))
+            .filter(|b| matches!(&b.source, Source::Element(s) if s != id && ed.landscape.scope(s).is_some()) && b.rect.contains(p))
             .min_by(|a, b| (a.rect.w * a.rect.h).total_cmp(&(b.rect.w * b.rect.h)))
-            .map(|b| b.id.clone())
+            .and_then(|b| b.source.id().map(str::to_owned))
     }
 
     /// Element `id` dragged by `(dx, dy)` screen points from world point `from` and let go:
@@ -402,8 +402,8 @@ fn run_el(t: &Run, v: &Viewport, k: &Skin) -> El {
 /// One block and its text, as root children: the block a pressable, named button (a chip is
 /// part of its node's name, so it is not focusable itself).
 fn block_els<S: HasArchitectureView>(b: &Block, av: &ArchitectureView, k: &Skin) -> Vec<El> {
-    // A dragged element, and its chips, drawn where the pointer took it.
-    let shifted = av.moving.as_ref().filter(|(id, ..)| b.id == *id || b.id.strip_prefix(id.as_str()).is_some_and(|r| r.starts_with('/'))).map(|(_, dx, dy)| Viewport { pan: pt(av.view.pan.x + dx, av.view.pan.y + dy), ..av.view });
+    // Every occurrence of a dragged element, its chips with it, drawn where the pointer took it.
+    let shifted = av.moving.as_ref().filter(|(id, ..)| b.source.id() == Some(id.as_str())).map(|(_, dx, dy)| Viewport { pan: pt(av.view.pan.x + dx, av.view.pan.y + dy), ..av.view });
     let v = &shifted.unwrap_or(av.view);
     let r = v.rect(&b.rect);
     let on = av.selected.as_deref() == Some(b.id.as_str());
@@ -429,8 +429,8 @@ fn block_els<S: HasArchitectureView>(b: &Block, av: &ArchitectureView, k: &Skin)
                 .press_on_return(),
         );
         // An element of the host's landscape moves by dragging it onto another scope.
-        if av.editing.as_ref().is_some_and(|ed| kind_of(&ed.landscape, &b.id).is_some()) {
-            let (id, from) = (b.id.clone(), pt(b.rect.x, b.rect.y));
+        if let Some(element) = b.source.id().filter(|id| av.editing.as_ref().is_some_and(|ed| kind_of(&ed.landscape, id).is_some())) {
+            let (id, from) = (element.to_owned(), pt(b.rect.x, b.rect.y));
             e = e.on_drag(move |s: &mut S, g: &mut Drag, _: &mut Tx| {
                 let a = s.arch_mut();
                 let far = g.dx.abs() >= 4.0 || g.dy.abs() >= 4.0;

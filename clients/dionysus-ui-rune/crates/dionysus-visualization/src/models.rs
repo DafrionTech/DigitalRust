@@ -17,7 +17,7 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
-use crate::architecture::{Align, Block, Component, Figure, Head, LABEL_H, Landscape, Link, Notation, PAD, Role, Run, SCOPE_PAD, SCOPE_TOP, Scope, Swatch, Tone, Wire, bars, budget, finish, label_w, node_blocks, node_size, r, run, scope_block, text_w, wrap};
+use crate::architecture::{Align, Block, Component, Figure, Head, LABEL_H, Landscape, Link, Notation, PAD, Role, Run, SCOPE_PAD, SCOPE_TOP, Scope, Source, Swatch, Tone, Wire, bars, budget, finish, label_w, node_blocks, node_size, r, run, scope_block, text_w, wrap};
 use crate::class::{Attribute, ClassModel};
 use crate::impact::components;
 use crate::{Edge, EdgeKind, Graph, Node, Point, Property, Rect, pt};
@@ -43,7 +43,7 @@ fn spread(i: usize, n: usize, step: f32, room: f32) -> f32 {
 }
 
 fn wire(id: &str, points: Vec<Point>, label: Option<Run>, name: String) -> Wire {
-    Wire { id: id.into(), points, dashed: false, accent: false, label, name, head: Head::Arrow }
+    Wire { id: id.into(), source: Source::Relationship(id.into()), points, dashed: false, accent: false, label, name, head: Head::Arrow }
 }
 
 // ---- Database schema (#99) ----
@@ -176,7 +176,7 @@ pub fn schema(title: &str, m: &ClassModel) -> Result<Figure, String> {
     let focal = keys.iter().position(|k| k.4.constraint.to_uppercase().contains("CASCADE"));
     let mut blocks = Vec::new();
     for (p, f) in &frames {
-        blocks.push(scope_block(&Scope { id: format!("schema-{p}-{}", f.x), name: format!("schema {p}"), ..Scope::default() }, *f, 1, true));
+        blocks.push(Block { source: Source::ViewOnly, ..scope_block(&Scope { id: format!("schema-{p}-{}", f.x), name: format!("schema {p}"), ..Scope::default() }, *f, 1, true) });
     }
     let row_rect = |t: usize, i: usize| r(at[t].x, at[t].y + HEAD_H + i as f32 * ROW_H, at[t].w, ROW_H);
     for t in 0..n {
@@ -199,7 +199,7 @@ pub fn schema(title: &str, m: &ClassModel) -> Result<Figure, String> {
         }
         let cascades = focal.is_some_and(|k| keys[k].2 == t);
         blocks.push(Block {
-            id: c.id.clone(),
+            id: c.id.clone(), source: Source::Element(c.id.clone()),
             role: Role::Node,
             rect: a,
             runs,
@@ -211,7 +211,7 @@ pub fn schema(title: &str, m: &ClassModel) -> Result<Figure, String> {
         // The header band: the name and a TABLE tag; the accent's tint when it is cascaded into.
         let band = r(a.x + 1.0, a.y + 1.0, a.w - 2.0, HEAD_H - 4.0);
         blocks.push(Block {
-            id: format!("{}/head", c.id),
+            id: format!("{}/head", c.id), source: Source::Element(c.id.clone()),
             role: Role::Chip,
             rect: band,
             runs: vec![run(r(band.x + PAD, band.y, band.w - 2.0 * PAD - CHIP_W - 16.0, band.h), head(t), 12.0, true, Align::Start, Tone::Strong), run(r(right(&band) - PAD - CHIP_W - 12.0, band.y, CHIP_W + 12.0, band.h), "TABLE", 8.0, true, Align::End, Tone::Weak)],
@@ -224,7 +224,7 @@ pub fn schema(title: &str, m: &ClassModel) -> Result<Figure, String> {
             let row = row_rect(t, i);
             for (j, w) in chips(col, &fks).into_iter().enumerate() {
                 let chip = r(row.x + 2.0 * PAD + nw + j as f32 * (CHIP_W + 4.0), row.y + 5.0, CHIP_W, ROW_H - 10.0);
-                blocks.push(Block { id: format!("{}/{i}{w}", c.id), role: Role::Chip, rect: chip, runs: vec![run(chip, w, 8.0, true, Align::Middle, Tone::Weak)], depth: 1, dashed: false, accent: false, name: format!("{w} on {}", col.name) });
+                blocks.push(Block { id: format!("{}/{i}{w}", c.id), source: Source::Element(c.id.clone()), role: Role::Chip, rect: chip, runs: vec![run(chip, w, 8.0, true, Align::Middle, Tone::Weak)], depth: 1, dashed: false, accent: false, name: format!("{w} on {}", col.name) });
             }
         }
     }
@@ -403,7 +403,7 @@ pub fn dependency(title: &str, g: &Graph) -> Figure {
         let what = if external(nd) { ", external" } else if leaf(i) { ", leaf" } else { "" };
         let note = if nd.note.is_empty() { String::new() } else { format!(", {}", nd.note) };
         let most_word = if fan_in[i] == most && most > 1 { ", the most depended on" } else { "" };
-        blocks.push(Block { id: nd.id.clone(), role: Role::Node, rect: a, runs, depth: if leaf(i) && !external(nd) { 2 } else { 0 }, dashed: external(nd), accent: false, name: format!("{}{note}, {} depend on it{most_word}{what}, rank {}", nd.name, fan_in[i], rank[i] + 1) });
+        blocks.push(Block { id: nd.id.clone(), source: Source::Element(nd.id.clone()), role: Role::Node, rect: a, runs, depth: if leaf(i) && !external(nd) { 2 } else { 0 }, dashed: external(nd), accent: false, name: format!("{}{note}, {} depend on it{most_word}{what}, rank {}", nd.name, fan_in[i], rank[i] + 1) });
     }
     // Ports: out-edges fan along the bottom, in-edges along the top, by the far end's x.
     let mut outs: Vec<Vec<usize>> = vec![Vec::new(); n];
@@ -564,7 +564,7 @@ pub fn trace(t: &Trace) -> Result<Figure, String> {
     }).collect();
     let mut blocks = Vec::new();
     for ((head, w), x) in TRACE_COLS.iter().zip(&xs) {
-        blocks.push(Block { id: format!("column-{}", head.split(' ').next().unwrap_or(head).to_lowercase()), role: Role::Band, rect: r(*x, 0.0, *w, 28.0), runs: vec![run(r(x + PAD, 0.0, w - 2.0 * PAD, 28.0), *head, 9.0, true, Align::Start, Tone::Strong)], depth: 1, dashed: false, accent: false, name: format!("Column {}", head.to_lowercase()) });
+        blocks.push(Block { id: format!("column-{}", head.split(' ').next().unwrap_or(head).to_lowercase()), source: Source::ViewOnly, role: Role::Band, rect: r(*x, 0.0, *w, 28.0), runs: vec![run(r(x + PAD, 0.0, w - 2.0 * PAD, 28.0), *head, 9.0, true, Align::Start, Tone::Strong)], depth: 1, dashed: false, accent: false, name: format!("Column {}", head.to_lowercase()) });
     }
     let chars = |w: f32| ((w - 2.0 * PAD) / (10.0 * 0.56)) as usize;
     let mut y = 40.0;
@@ -594,7 +594,7 @@ pub fn trace(t: &Trace) -> Result<Figure, String> {
                 (_, true) => format!("{} has {}", row.id, id.to_lowercase()),
                 _ => format!("{id} {rel} {}: {}", row.id, lines.join(" ")),
             };
-            blocks.push(Block { id: format!("{}:{}", row.id, ["source", "requirement", "design", "verification"][i]), role: Role::Node, rect: r(x, y, w, h), runs, depth: 0, dashed: *missing, accent, name: format!("{says}{}", if accent { ", focal" } else { "" }) });
+            blocks.push(Block { id: format!("{}:{}", row.id, ["source", "requirement", "design", "verification"][i]), source: Source::ViewOnly, role: Role::Node, rect: r(x, y, w, h), runs, depth: 0, dashed: *missing, accent, name: format!("{says}{}", if accent { ", focal" } else { "" }) });
         }
         y += h + 12.0;
     }
@@ -667,10 +667,10 @@ pub fn matrix(mx: &Matrix) -> Result<Figure, String> {
     let role_w = mx.roles.iter().map(|(n, c)| text_w(n, 11.0, true).max(text_w(c, 9.0, false))).chain(mx.cells.iter().map(|c| text_w(&c.value, 10.0, true).max(text_w(&c.sub, 8.5, false)))).fold(124.0, f32::max) + 2.0 * PAD;
     let col_x = |j: usize| comp_w + 12.0 + j as f32 * (role_w + 12.0);
     let (head_h, row_h, stride) = (52.0, 36.0, 40.0);
-    let mut blocks = vec![Block { id: "corner".into(), role: Role::Band, rect: r(0.0, 0.0, comp_w, head_h), runs: vec![run(r(PAD, 8.0, comp_w - 2.0 * PAD, 18.0), "Component", 11.0, true, Align::Middle, Tone::Strong), run(r(PAD, 26.0, comp_w - 2.0 * PAD, 16.0), "by role", 9.0, false, Align::Middle, Tone::Weak)], depth: 1, dashed: false, accent: false, name: "Components by role".into() }];
+    let mut blocks = vec![Block { id: "corner".into(), source: Source::ViewOnly, role: Role::Band, rect: r(0.0, 0.0, comp_w, head_h), runs: vec![run(r(PAD, 8.0, comp_w - 2.0 * PAD, 18.0), "Component", 11.0, true, Align::Middle, Tone::Strong), run(r(PAD, 26.0, comp_w - 2.0 * PAD, 16.0), "by role", 9.0, false, Align::Middle, Tone::Weak)], depth: 1, dashed: false, accent: false, name: "Components by role".into() }];
     for (j, (name, code)) in mx.roles.iter().enumerate() {
         let x = col_x(j);
-        blocks.push(Block { id: format!("role-{j}"), role: Role::Band, rect: r(x, 0.0, role_w, head_h), runs: vec![run(r(x + PAD, 8.0, role_w - 2.0 * PAD, 18.0), name.clone(), 11.0, true, Align::Middle, Tone::Strong), run(r(x + PAD, 26.0, role_w - 2.0 * PAD, 16.0), code.clone(), 9.0, false, Align::Middle, Tone::Weak)], depth: 1, dashed: false, accent: false, name: format!("Role {name}, {code}") });
+        blocks.push(Block { id: format!("role-{j}"), source: Source::ViewOnly, role: Role::Band, rect: r(x, 0.0, role_w, head_h), runs: vec![run(r(x + PAD, 8.0, role_w - 2.0 * PAD, 18.0), name.clone(), 11.0, true, Align::Middle, Tone::Strong), run(r(x + PAD, 26.0, role_w - 2.0 * PAD, 16.0), code.clone(), 9.0, false, Align::Middle, Tone::Weak)], depth: 1, dashed: false, accent: false, name: format!("Role {name}, {code}") });
     }
     let focal = mx.cells.iter().find(|c| c.focal).map(|c| (c.row, c.col));
     let none = if mx.none_label.is_empty() { "No access" } else { &mx.none_label };
@@ -680,7 +680,7 @@ pub fn matrix(mx: &Matrix) -> Result<Figure, String> {
         if !hint.is_empty() {
             runs.push(run(r(PAD, y, comp_w - 2.0 * PAD, row_h), hint.clone(), 9.0, false, Align::End, Tone::Weak));
         }
-        blocks.push(Block { id: format!("component-{i}"), role: Role::Band, rect: r(0.0, y, comp_w, row_h), runs, depth: 0, dashed: false, accent: false, name: format!("Component {name}{}", if hint.is_empty() { String::new() } else { format!(", {hint}") }) });
+        blocks.push(Block { id: format!("component-{i}"), source: Source::ViewOnly, role: Role::Band, rect: r(0.0, y, comp_w, row_h), runs, depth: 0, dashed: false, accent: false, name: format!("Component {name}{}", if hint.is_empty() { String::new() } else { format!(", {hint}") }) });
         for (j, (role, _)) in mx.roles.iter().enumerate() {
             let x = col_x(j);
             let cell = given.get(&(i, j));
@@ -704,7 +704,7 @@ pub fn matrix(mx: &Matrix) -> Result<Figure, String> {
                 Level::Read => "read only",
                 Level::None => "no access",
             };
-            blocks.push(Block { id: format!("cell-{i}-{j}"), role: Role::Node, rect: r(x, y, role_w, row_h), runs, depth, dashed: level == Level::None && !is_focal, accent: is_focal, name: format!("{role} on {name}: {value}{}, {lvl}{}", if sub.is_empty() { String::new() } else { format!(", {sub}") }, if is_focal { ", focal" } else { "" }) });
+            blocks.push(Block { id: format!("cell-{i}-{j}"), source: Source::ViewOnly, role: Role::Node, rect: r(x, y, role_w, row_h), runs, depth, dashed: level == Level::None && !is_focal, accent: is_focal, name: format!("{role} on {name}: {value}{}, {lvl}{}", if sub.is_empty() { String::new() } else { format!(", {sub}") }, if is_focal { ", focal" } else { "" }) });
         }
     }
     let used = |l: Level| mx.cells.iter().any(|c| c.level == l) || (l == Level::None && mx.cells.len() < mx.roles.len() * mx.components.len());
@@ -982,8 +982,8 @@ pub(crate) fn sbgn(l: &Landscape) -> Result<Figure, String> {
     for (i, c) in l.components.iter().enumerate() {
         let a = at[i];
         match c.kind.as_str() {
-            "process" => blocks.push(Block { id: c.id.clone(), role: Role::Node, rect: a, runs: vec![run(a, c.tag.clone(), 8.0, true, Align::Middle, Tone::Strong)], depth: 1, dashed: false, accent: c.focal, name: format!("Process {}{}{}", c.name, if c.tag.is_empty() { String::new() } else { format!(" ({})", c.tag) }, if c.focal { ", focal" } else { "" }) }),
-            "source-sink" => blocks.push(Block { id: c.id.clone(), role: Role::Node, rect: a, runs: vec![run(a, "∅", 11.0, false, Align::Middle, Tone::Weak)], depth: 2, dashed: true, accent: false, name: format!("Source or sink {}", c.name) }),
+            "process" => blocks.push(Block { id: c.id.clone(), source: Source::Element(c.id.clone()), role: Role::Node, rect: a, runs: vec![run(a, c.tag.clone(), 8.0, true, Align::Middle, Tone::Strong)], depth: 1, dashed: false, accent: c.focal, name: format!("Process {}{}{}", c.name, if c.tag.is_empty() { String::new() } else { format!(" ({})", c.tag) }, if c.focal { ", focal" } else { "" }) }),
+            "source-sink" => blocks.push(Block { id: c.id.clone(), source: Source::Element(c.id.clone()), role: Role::Node, rect: a, runs: vec![run(a, "∅", 11.0, false, Align::Middle, Tone::Weak)], depth: 2, dashed: true, accent: false, name: format!("Source or sink {}", c.name) }),
             _ => {
                 let mut b = place(c, a);
                 if let Some(first) = b.first_mut() {
