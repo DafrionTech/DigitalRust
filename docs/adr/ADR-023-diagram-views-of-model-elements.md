@@ -4,7 +4,7 @@
 - **Last reviewed revision:** DigitalRust 51c4bee; Dafrion 1441add
 - **Owner/approver:** maintainer. Owner decisions on 2026-12-02: DigitalRust is the home of the shared view types; `oxiri` approved; release order agreed; deleting a model element removes its occurrences from every diagram; layout merge approved. The rest of this ADR (the `urn:digitalrust` reference scheme, occurrence ids and the operations) awaits review
 - **Decision status:** Proposed
-- **Implementation status:** Partial: `digitalrust-view` exists (step 2) and holds the one shared layout, which Dionysus uses (layout merge); Dafrion is in review (step 3); Dionysus views and the operations are not started
+- **Implementation status:** Partial: `digitalrust-view` exists (step 2) and holds the one shared layout, which Dionysus uses (layout merge); Dafrion is in review (step 3); Dionysus drawn items carry source references and emphasis is the view's (step 4, started); view state, edits and operations are not started
 - **Related:** ADR-001, ADR-011, ADR-014, ADR-019
 
 ## Problem and constraints
@@ -85,6 +85,16 @@ These criteria demonstrate compatibility, not certification.
 
    "Dafrion before" is Dafrion's ordering inside the Dionysus wiring (same ranking edges and centring), not a Dafrion screen. Dionysus's tests and its 21 reference screenshots (`tests/visual.rs`) pass unchanged. The class and architecture gallery images from `evidence.sh` are not regenerated, so they may show the old placement.
 4. Add occurrences, source references and view state to `dionysus-visualization`, and take presentation out of `Landscape` and `ClassModel`.
+
+   **Started:**
+   - Every `Block` and `Wire` carries a `Source`: a model element, a relationship, or a view-only mark (frames, bands, ledger lines, the axis). Its `id` is the occurrence key, unique in its figure. The delta draws a retained component under `before/…` and `after/…` with one source (test `the_delta_names_every_change_and_keeps_the_mental_map`). The architecture view drags and drops by source, so every occurrence of an element moves with it.
+   - Test `every_drawn_item_refers_to_a_model_element_or_is_view_only` checks every architecture-family figure: each source names something in the host's snapshot. The models-and-dependencies figures (`models.rs`) carry sources, but no test checks them yet.
+   - Emphasis is the view's. Hosts can no longer set `focal` on `Scope`, `Component` or `Link`; `figure_with(notation, landscape, focal_ids)` applies it. Fixtures inside the crate still set it directly.
+   - `ClassModel` already holds no presentation: collapsed classes, pins and sizes are the class editor's state.
+
+   **Not yet done:**
+   - **`external` (scopes, components) and `dashed` (links) stay in `Landscape`.** They say who owns an element and how a link behaves, and the high-level and medallion layouts place by them, so they are kept as model facts. This departs from the decision text above and needs owner confirmation.
+   - **View state is not `DiagramViewState` yet.** Pins (`Moves`, the class editor's saved text) are keyed by element id, which equals the occurrence id wherever an element is drawn once. Using `digitalrust-view`'s `DiagramViewState` needs IRI occurrence ids, so it waits for review of the `urn:digitalrust` scheme.
 5. Split view edits from model edits in the Rune client.
 6. Add client and HTTP operations with a consumer-owned store.
 7. Cross-check saved views in both directions.
@@ -97,3 +107,4 @@ These criteria demonstrate compatibility, not certification.
 - 2026-12-02: Step 2 implemented: `digitalrust-view` moved from `dafrion-view`, with byte round-trip fixtures from Dafrion. Implementation status Partial.
 - 2026-12-02: Step 3 opened as [Dafrion #329](https://github.com/FreeTAKTeam/Dafrion/pull/329).
 - 2026-12-02: Layout merge implemented: one layout in `digitalrust-view`, used by Dionysus; its own layout and `architecture.rs`'s ranking retired. Crossing counts no worse than either previous layout on four fixtures.
+- 2026-12-02: Step 4 started: Dionysus drawn items carry source references, occurrence keys are distinct, and emphasis moved to the view. `external` and `dashed` kept in the snapshot as model facts, pending owner confirmation.

@@ -100,8 +100,9 @@ pub struct Scope {
     pub facts: Vec<(String, String)>,
     /// Outside our responsibility (a source zone, a cold tier): dashed.
     pub external: bool,
-    /// The point that matters: drawn in the accent.
-    pub focal: bool,
+    /// The point that matters, drawn in the accent: the view's emphasis, not the host's
+    /// ([`figure_with`]; fixtures set it directly).
+    pub(crate) focal: bool,
 }
 
 /// A thing that runs or holds data: a service, a store, a host, a tool.
@@ -124,7 +125,8 @@ pub struct Component {
     /// A pain point, in words.
     pub flag: String,
     pub external: bool,
-    pub focal: bool,
+    /// The view's emphasis, as [`Scope`]'s.
+    pub(crate) focal: bool,
 }
 
 /// A directed connection between two components or two scopes.
@@ -139,7 +141,8 @@ pub struct Link {
     pub label: String,
     /// Async, optional, read-back, external or lifecycle.
     pub dashed: bool,
-    pub focal: bool,
+    /// The view's emphasis, as [`Scope`]'s.
+    pub(crate) focal: bool,
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
@@ -758,6 +761,23 @@ pub(crate) fn budget(notes: &mut Vec<String>, what: &str, have: usize, max: usiz
     if have > max {
         notes.push(format!("{have} {what}, over the {max} this diagram reads well with; {then}."));
     }
+}
+
+/// `l` laid out as `n`, with the scopes, components and links whose ids are in `focal` drawn in
+/// the accent (ADR-023: emphasis belongs to the view; the host's snapshot carries none). Ids
+/// not in `l` are ignored.
+pub fn figure_with(n: Notation, l: &Landscape, focal: &BTreeSet<String>) -> Result<Figure, String> {
+    let mut l = l.clone();
+    for s in &mut l.scopes {
+        s.focal |= focal.contains(&s.id);
+    }
+    for c in &mut l.components {
+        c.focal |= focal.contains(&c.id);
+    }
+    for k in &mut l.links {
+        k.focal |= focal.contains(&k.id);
+    }
+    figure(n, &l)
 }
 
 /// `l` laid out as `n`. The host's snapshot is checked first. [`Notation::Delta`] compares
@@ -1704,6 +1724,15 @@ pub(crate) mod tests {
                 }
             }
         }
+    }
+
+    #[test]
+    fn emphasis_comes_from_the_view() {
+        let plain = figure(Notation::Architecture, &web_shop()).unwrap();
+        assert!(!plain.block("orders").unwrap().accent);
+        let f = figure_with(Notation::Architecture, &web_shop(), &BTreeSet::from(["orders".to_owned(), "nowhere".to_owned()])).unwrap();
+        assert!(f.block("orders").unwrap().accent && f.block("orders").unwrap().name.contains("focal"));
+        assert_eq!(f.blocks.len(), plain.blocks.len(), "emphasis adds and removes nothing");
     }
 
     // Every creation is followed by a fresh layout: the grown figure must stay as clean as the
