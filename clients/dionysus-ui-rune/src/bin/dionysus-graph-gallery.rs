@@ -11,9 +11,9 @@ use dionysus_theme::Look;
 use dionysus_ui_rune::bench;
 use dionysus_ui_rune::graph_view::{self, GraphView, Hooks, ring};
 use dionysus_ui_rune::render::{Skin, heading};
-use dionysus_visualization::edit::{HostAnswer, ItemId, Moves, Proposal, ProposalId, Proposals, Revision, Snapshot, refresh};
+use dionysus_visualization::edit::{GraphHost, HostAnswer, ItemId, Moves, Proposal, ProposalId, Proposals, Snapshot, refresh};
 use dionysus_visualization::select::{Dir, Mods, MultiSelection, along};
-use dionysus_visualization::{Edge, EdgeKind, EdgeLabel, Graph, Item, Layout, Point, Property, Viewport, fixtures, hit, labels, layout, pt};
+use dionysus_visualization::{EdgeKind, EdgeLabel, Graph, Item, Layout, Point, Viewport, fixtures, hit, labels, layout, pt};
 use rune::{AppSpec, Cx, Drag, El, Key, KeyEvent, LiveRegion, Phase, TextEdit, Tx, WheelEvent, col, row, text};
 use rune_kit::{Button, ButtonVariant, Card, TextInput};
 
@@ -54,136 +54,13 @@ impl Fixture {
     }
 }
 
-// ---- The host ----
-
-/// Same rule as the fixtures' node size, so a renamed node fits its name.
-// shortcut: duplicates the visualization crate's private `node_size`; export it there when a
-// second caller needs it.
-fn node_size(name: &str) -> (f32, f32) {
-    ((name.chars().count() as f32 * 8.0 + 28.0).max(132.0), 46.0)
-}
-
-/// Whether `goal` is reachable from `start` along links (a node reaches itself).
-fn reaches(g: &Graph, start: usize, goal: usize) -> bool {
-    let (mut seen, mut stack) = (vec![false; g.nodes.len()], vec![start]);
-    while let Some(i) = stack.pop() {
-        if i == goal {
-            return true;
-        }
-        if std::mem::replace(&mut seen[i], true) {
-            continue;
-        }
-        stack.extend(g.edges.iter().filter(|e| e.kind == EdgeKind::Link && e.from == i).map(|e| e.to));
-    }
-    false
-}
-
-/// `p` applied to `g`, or why not. New edges are named after the revision they make, so ids
-/// stay unique.
-fn apply(g: &mut Graph, p: &Proposal, at: Revision) -> Result<(), String> {
-    let gone = || "it is no longer there".to_owned();
-    match p {
-        Proposal::Rename { item, to } => {
-            let to = to.trim();
-            if to.is_empty() {
-                return Err("a name cannot be empty".into());
-            }
-            match item.find(g).ok_or_else(gone)? {
-                Item::Node(i) => (g.nodes[i].name, g.nodes[i].size) = (to.to_owned(), node_size(to)),
-                Item::Edge(i) => g.edges[i].name = to.to_owned(),
-            }
-        }
-        Proposal::Delete { item } => match item.find(g).ok_or_else(gone)? {
-            Item::Node(i) => {
-                g.nodes.remove(i);
-                g.edges.retain(|e| e.from != i && e.to != i);
-                for e in &mut g.edges {
-                    e.from -= usize::from(e.from > i);
-                    e.to -= usize::from(e.to > i);
-                }
-            }
-            Item::Edge(i) => {
-                g.edges.remove(i);
-            }
-        },
-        Proposal::Connect { from, to, kind, name } => {
-            let (a, b) = (g.node_index(from).ok_or_else(gone)?, g.node_index(to).ok_or_else(gone)?);
-            if *kind == EdgeKind::Link && reaches(g, b, a) {
-                return Err("a cycle is not allowed here".into());
-            }
-            let id = format!("e-r{}", at.0);
-            let properties = vec![Property { name: "Stable id", value: id.clone() }, Property { name: "Kind", value: kind.word().to_owned() }];
-            g.edges.push(Edge { id, from: a, to: b, kind: *kind, name: name.clone(), ends: None, properties });
-        }
-        Proposal::Class { .. } => return Err("this graph has no classes".into()),
-        Proposal::Canvas { .. } => return Err("this graph is not an architecture canvas".into()),
-    }
-    Ok(())
-}
-
-/// A host in memory: it owns the graph, validates proposals and publishes revisions. Links must
-/// stay acyclic.
-struct Host {
-    current: Snapshot,
-    /// Every earlier snapshot, to judge a proposal made against one.
-    past: Vec<Snapshot>,
-}
-
-impl Host {
-    fn new(graph: Graph) -> Host {
-        Host { current: Snapshot { revision: Revision(1), graph }, past: Vec::new() }
-    }
-
-    fn publish(&mut self, graph: Graph) {
-        let next = Snapshot { revision: Revision(self.current.revision.0 + 1), graph };
-        self.past.push(std::mem::replace(&mut self.current, next));
-    }
-
-    /// Stale when the revision is unknown or an item `p` touches changed since then (the view's
-    /// own [`refresh`] rule); otherwise applied as a new revision, or refused with the reason.
-    fn answer(&mut self, p: &Proposal, at: Revision) -> HostAnswer {
-        let current = self.current.revision;
-        let stale = match std::iter::once(&self.current).chain(&self.past).find(|s| s.revision == at) {
-            None => true,
-            Some(then) => {
-                let mut probe = Proposals::default();
-                probe.propose(p.clone(), then);
-                refresh(&then.graph, &self.current, &[], &mut probe);
-                probe.waiting().next().is_none()
-            }
-        };
-        if stale {
-            return HostAnswer::Stale { current };
-        }
-        let mut g = self.current.graph.clone();
-        let next = Revision(current.0 + 1);
-        match apply(&mut g, p, next) {
-            Ok(()) => {
-                self.publish(g);
-                HostAnswer::Accepted { revision: next }
-            }
-            Err(reason) => HostAnswer::Refused { reason },
-        }
-    }
-
-    /// Someone else renames node `id`; `false` when there is no such node.
-    fn rename_elsewhere(&mut self, id: &str) -> bool {
-        let mut g = self.current.graph.clone();
-        let Some(i) = g.node_index(id) else { return false };
-        let name = format!("{} (renamed)", g.nodes[i].name);
-        (g.nodes[i].size, g.nodes[i].name) = (node_size(&name), name);
-        self.publish(g);
-        true
-    }
-}
-
 // ---- The view ----
 
 
 struct Gallery {
     look: Look,
     fixture: Fixture,
-    host: Host,
+    host: GraphHost,
     /// The host's snapshot this view draws.
     shown: Snapshot,
     /// The layout before presentation moves.
@@ -206,7 +83,7 @@ struct Gallery {
 
 impl Gallery {
     fn new(fixture: Fixture) -> Gallery {
-        let host = Host::new(fixture.graph());
+        let host = GraphHost::new(fixture.graph());
         let shown = host.current.clone();
         let base = layout(&shown.graph);
         let labels = labels(&shown.graph, &base);
@@ -657,6 +534,7 @@ fn main() {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use dionysus_visualization::edit::Revision;
     use dionysus_visualization::edit::EditEvent;
     use rune::{Env, Runtime};
 
@@ -677,7 +555,7 @@ mod tests {
 
     #[test]
     fn the_host_refuses_a_cycle_and_accepts_otherwise() {
-        let mut h = Host::new(fixtures::small());
+        let mut h = GraphHost::new(fixtures::small());
         // Source (n-01) reaches Reporter (n-08), so Reporter → Source closes a cycle; so does a self loop.
         for p in [connect("n-08", "n-01"), connect("n-03", "n-03")] {
             assert_eq!(h.answer(&p, Revision(1)), HostAnswer::Refused { reason: "a cycle is not allowed here".into() });
@@ -695,7 +573,7 @@ mod tests {
 
     #[test]
     fn the_host_renames_deletes_and_reindexes() {
-        let mut h = Host::new(fixtures::small());
+        let mut h = GraphHost::new(fixtures::small());
         let rename = Proposal::Rename { item: ItemId::Node("n-04".into()), to: "  Dispatcher ".into() };
         assert_eq!(h.answer(&rename, Revision(1)), HostAnswer::Accepted { revision: Revision(2) });
         assert_eq!(h.current.graph.nodes[3].name, "Dispatcher");
@@ -712,7 +590,7 @@ mod tests {
 
     #[test]
     fn a_proposal_goes_stale_after_someone_else_changes_its_node() {
-        let mut h = Host::new(fixtures::small());
+        let mut h = GraphHost::new(fixtures::small());
         let rename = Proposal::Rename { item: ItemId::Node("n-04".into()), to: "Dispatcher".into() };
         assert!(h.rename_elsewhere("n-04"));
         assert_eq!(h.answer(&rename, Revision(1)), HostAnswer::Stale { current: Revision(2) });

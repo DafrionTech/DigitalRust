@@ -587,6 +587,82 @@ alignment, pinned elements surviving auto layout, occurrences apart from model i
 creation in the nested, layer stack and medallion notations through the gallery (the API allows
 it; only the architecture fixture has a metamodel), and a screen reader pass.
 
+## ArchitectureCanvas editing by id (DigitalRust #63)
+
+Date: 2026-12-02, same host and Rune revision as above. Reference: Dafrion's rule that every
+element and relationship in a diagram keeps a stable id and that selecting it opens the original
+for inspection and editing (`Dafrion/diagramPlan.md`).
+
+- **Edits by stable id** (`crates/dionysus-visualization/src/canvas.rs`): `CanvasEdit::Set`
+  (an element's name, tag or note, a link's label: `Field`), `CanvasEdit::Move` (an element
+  into another scope or the top level) and `CanvasEdit::Delete` (a link; a component with its
+  links; a scope only when empty). `Metamodel::check` refuses an empty name, an unchanged value,
+  a link's tag or note, an unknown id, a place the metamodel does not allow, a scope into itself
+  or its own scopes, and a scope that still holds elements, each with a reason; `title` names the
+  edit in words ("Delete Order service and its 2 links"). `value` and `place_of` read an element.
+- **Rune** (`src/architecture_view.rs`): an inspector beside the canvas names the selection's
+  id and kind and edits its name, tag and note (a link: its label); Return in a field or *Apply*
+  proposes what changed, one proposal per field; *Move to …* lists only the places the metamodel
+  allows; *Delete* and the Delete key delete. Dragging an element and letting go over another
+  scope moves it there (drawn under the pointer while dragged; the host refuses a wrong scope with
+  its reason and nothing changes). Dragging the background pans every ArchitectureCanvas, and a
+  click on empty space clears the selection. A read-only canvas names the selection's id in its
+  status line. Every edit is a `Proposal::Canvas` the host answers; the figure is laid out again
+  from the published revision and the selection follows the id.
+- **Undo** (`canvas::inverse`, `canvas::History`): the inverse of each edit is kept while it
+  waits and becomes undoable once the host accepts it. *Undo* or Ctrl+Z (⌘Z) proposes it,
+  titled "Undo: …", and the host may refuse it like any other edit. A creation's inverse is a
+  delete, a set or move's puts the old value or place back, and a delete's is
+  `CanvasEdit::Restore`, which puts the element and its links back at the indices they had, so
+  the layout is the same as before. An undo is not itself undoable, so undoing again steps
+  further back; there is no redo.
+- **Gallery**: scene `edit` (Orders service renamed, the inspector showing its id) in
+  `evidence/architecture/edit.png`. The six model-diagram reference screenshots were re-captured
+  for the hint line's new wording ("Drag or arrows pan"); nothing else in them changed.
+- **Tests**: 2 in `canvas` (each edit accepted with its title, the landscape changed by id, every
+  refusal with its reason, refusals change nothing; undoing seven accepted edits newest first puts
+  the landscape back exactly, a refused edit is not undoable, an id taken again is not restored);
+  3 in the gallery through Rune (typing a new
+  name and Return renames; dragging a service onto the data zone is refused with the reason, onto
+  a new service zone moves it; the Delete key deletes a link; the inspector's Delete removes an
+  element and its links; dragging the background pans the delta and a click clears; *Undo* and
+  Ctrl+Z restore a deleted service with its links and select it, move a service back and undo a
+  rename and a creation, then the button is disabled). 71 pass in
+  `dionysus-visualization`; client suite and visual regression pass; clippy clean.
+
+Not checked: redo, free positioning (pins) inside a scope, drag-to-connect, editing facts,
+artifacts, replicas or the external and focal flags, editing in notations other than the
+architecture fixture (only it has a metamodel; the other diagrams stay read-only and show ids),
+an answer that arrives later (with a host that answers later, *Apply* on several fields sends
+them at one revision and all but the first go stale), and a screen reader pass.
+
+## Graph, UML and ER editing by id (showcase)
+
+Date: 2026-12-02, same host and Rune revision as above.
+
+- **Shared graph host**: the graph gallery's in-memory host moved unchanged into
+  `dionysus-visualization` as `edit::GraphHost` with `edit::apply` (rename, connect, delete;
+  links stay acyclic; stale by revision and touched items). The gallery uses it from there, so
+  the rules live once; its renamed-node size uses the crate's `node_size`, which ends the
+  gallery's `shortcut:` copy of it.
+- **Showcase graph page** (`examples/showcase.rs`): editable through `GraphHost`. An inspector
+  beside the canvas names the selection's stable id and kind; Return in the name field or
+  *Rename* renames, *Connect* links the first two selected nodes, *Delete* deletes; the host
+  answers at once and the selection follows the ids. Dragging a node moves it in this view only
+  (logged, never sent), and dragging the background pans.
+- **UML and ER pages**: editable, with a host palette each (UML: six value types and all six
+  relation kinds; ER: UUID, String, Integer, Date and Decimal, association and composition); the
+  class engine's well-formedness still applies. The class editor's inspector now names the
+  selection's stable id (`class-id`), in every class editor; the `class-er` reference screenshot
+  was re-captured for that line, nothing else in it changed.
+- **Tests**: 3 in the showcase (the graph renamed, connected, an edge deleted and a cycle refused
+  with the host's reason, all by id; the graph and class inspectors name the id through Rune;
+  UML and ER accept an edit and the host's model changes). The graph gallery's 7 tests pass
+  against the shared host; client suite and visual regression pass; clippy clean.
+
+Not checked: undo on the graph page (the class pages have the editor's own undo), adding nodes
+to the graph (the host has no create), graph editing in a real window, and a screen reader pass.
+
 ## Models and dependencies (DigitalRust #97, #99–#104)
 
 Date: 2026-12-01, same host and Rune revision as above. Conventions follow diagram-design
@@ -714,6 +790,21 @@ between nodes of one column, or that skip a column, are straight lines and may c
 a self-loop is drawn as no line (it is still listed and marked as a cycle); the node limit is
 per side, so Both may show twice the limit.
 
+## Many to many by convention (ADR-019)
+
+- A relationship to-many at both ends, not a composition, is attached and detached through the
+  server's `link_<near>_<role>` and `unlink_<near>_<role>` (Dafrion's DigitalRust cartridge
+  generates them); `AppDescription::crud` adds their descriptors and the offers from both ends.
+  `digitalrust-client-core` offers attach and detach on such an aggregation (an association had them).
+- The Edit Form of an existing entity shows those panels too (each Attach or Detach is one request,
+  at once); the picker of Attach… leaves out the entities already attached.
+- Tests: `a_crud_description_links_many_to_many_from_both_ends`,
+  `many_to_many_is_attached_and_detached_over_http` (`described_tests.rs`),
+  `a_many_to_many_aggregation_attaches_and_detaches` (`digitalrust-client-core`).
+- `dafrion-dark-aggregation.png` re-blessed (`DUK_BLESS=1 cargo test --test visual`): the Filmology
+  Edit Form now shows the Cast panel under Director; the other 36 captures are byte-identical.
+- Not done: the design's MultiSelect with chips; Save does not batch attach and detach.
+
 ## Permissions: what this client does
 
 The Dionysus permission answer is an open decision (DUK §10, Dionysus open decision 3), so the client
@@ -752,21 +843,6 @@ Windows msvc 256, Android aarch64 270 (`summary.md`; axum, tokio and hyper inclu
   exception. `stacker` compiles C on Windows only; `wayland-backend` only with its `log`
   feature, which is off. None of these is a rendering engine, a WebView or a script runtime.
 - **Linked.** The binary links libc, libm and the loader only (`ldd`); it opens the system's
-## Many to many by convention (ADR-019)
-
-- A relationship to-many at both ends, not a composition, is attached and detached through the
-  server's `link_<near>_<role>` and `unlink_<near>_<role>` (Dafrion's DigitalRust cartridge
-  generates them); `AppDescription::crud` adds their descriptors and the offers from both ends.
-  `digitalrust-client-core` offers attach and detach on such an aggregation (an association had them).
-- The Edit Form of an existing entity shows those panels too (each Attach or Detach is one request,
-  at once); the picker of Attach… leaves out the entities already attached.
-- Tests: `a_crud_description_links_many_to_many_from_both_ends`,
-  `many_to_many_is_attached_and_detached_over_http` (`described_tests.rs`),
-  `a_many_to_many_aggregation_attaches_and_detaches` (`digitalrust-client-core`).
-- `dafrion-dark-aggregation.png` re-blessed (`DUK_BLESS=1 cargo test --test visual`): the Filmology
-  Edit Form now shows the Cast panel under Director; the other 36 captures are byte-identical.
-- Not done: the design's MultiSelect with chips; Save does not batch attach and detach.
-
   Vulkan, fontconfig, xkbcommon, Wayland and X11 libraries at run time (OS APIs, §1 exceptions).
 - **Licenses.** Permissive except MPL-2.0 `spellbook` (Rune's `hunspell` feature; file-level
   copyleft, compatible with EPL-2.0) and this repository's EPL-2.0 crates.
@@ -820,19 +896,6 @@ for tens of clusters, not for thousands. Not checked: GPU time, input latency, a
 the gallery, the reference-screenshot regression (`tests/visual.rs` does not cover this gallery
 yet), and any real host (YARA's mesh view is the first intended one).
 
-## Known limits in this client (marked `shortcut:` in the code)
-
-- GalaxyView: every star is an element each frame (`galaxy_view.rs`); a cluster's slots are never reused, so heavy churn grows its rim (`galaxy.rs`).
-- Lists use the server's generated `list_<type>` operations through the access filter, in process and in HTTP mode. Reader is granted the `read_*` and `list_*` operations.
-- `Record` has no labels for related entities: the in-process transport packs them into `@role` values; in HTTP mode they come from the store of the server this app started, so against another server they would be missing.
-- The type table, the relationship-offer table and the entity-input names for HTTP are written by hand; the generator emits them (DUK §7).
-- The caller is named in a header the server trusts as sent.
-- After a save, focus goes to the window's header, not to the saved entity.
-- `movie_changed` is published by a test device in `transport.rs`, not by Filmology.
-- Over HTTP the view on screen is polled every 5 s instead of taking events.
-- The stale-overwrite guard orders answers by when this client sent the requests, not by a server version.
-- Times are shown as UTC hours, minutes and seconds, without date or locale.
-- Seen event IDs are kept for the life of the client (runtime `shortcut:`). A lost change also stays waiting for the life of the client: that is rule 4.4, but nothing yet lets the person dismiss it.
 ## Standard functions: Settings (ADR-021, proposed)
 
 Every client run from a description, and the Filmology client, has a Settings entry at the foot of
@@ -853,3 +916,16 @@ setting of the person running them changes no capture. Not checked: a screen rea
 the `evidence/keyboard*.json` scripts, already out of step with the ADR-020 shell, were not
 updated.
 
+## Known limits in this client (marked `shortcut:` in the code)
+
+- GalaxyView: every star is an element each frame (`galaxy_view.rs`); a cluster's slots are never reused, so heavy churn grows its rim (`galaxy.rs`).
+- Lists use the server's generated `list_<type>` operations through the access filter, in process and in HTTP mode. Reader is granted the `read_*` and `list_*` operations.
+- `Record` has no labels for related entities: the in-process transport packs them into `@role` values; in HTTP mode they come from the store of the server this app started, so against another server they would be missing.
+- The type table, the relationship-offer table and the entity-input names for HTTP are written by hand; the generator emits them (DUK §7).
+- The caller is named in a header the server trusts as sent.
+- After a save, focus goes to the window's header, not to the saved entity.
+- `movie_changed` is published by a test device in `transport.rs`, not by Filmology.
+- Over HTTP the view on screen is polled every 5 s instead of taking events.
+- The stale-overwrite guard orders answers by when this client sent the requests, not by a server version.
+- Times are shown as UTC hours, minutes and seconds, without date or locale.
+- Seen event IDs are kept for the life of the client (runtime `shortcut:`). A lost change also stays waiting for the life of the client: that is rule 4.4, but nothing yet lets the person dismiss it.

@@ -10,16 +10,20 @@
 //! element offers each valid link to a new or an existing element. Every creation is a typed
 //! [`Proposal::Canvas`] the host answers; once it publishes the new revision
 //! ([`ArchitectureView::adopt`]) the figure is laid out again and the new element selected.
-//! Without a metamodel the canvas is read-only.
+//! It edits the same way: the inspector shows the selected element's or link's stable id and
+//! edits its name, tag and note (a link's label), moves an element to another scope or deletes
+//! it; dragging an element onto another scope moves it there; Delete deletes the selection. Each
+//! is a [`CanvasEdit`] proposal by id. Without a metamodel the canvas is read-only, and the
+//! status line still names the selection's id.
 
 use crate::graph_view::ring;
 use crate::render::Skin;
 use dionysus_visualization::architecture::{Align, Block, Figure, Head, Landscape, Notation, Role, Run, Swatch, Tone, arrow, figure, svg};
-use dionysus_visualization::canvas::{CanvasEdit, Metamodel, fresh, name_for, quicklinks, toolbox};
+use dionysus_visualization::canvas::{CanvasEdit, Field, History, Metamodel, fresh, kind_of, name_for, place_of, quicklinks, toolbox, value};
 use dionysus_visualization::edit::{HostAnswer, Proposal, ProposalId, Proposals, Revision, Snapshot};
 use dionysus_visualization::{Point, Viewport, dashes, pt};
-use rune::{Color, El, Key, KeyEvent, LineCap, LiveRegion, Path, Shape, TextStyle, Tx, WheelEvent, canvas, col, row, text};
-use rune_kit::{Button, ButtonVariant};
+use rune::{Color, Drag, El, Key, KeyEvent, LineCap, LiveRegion, Path, Phase, Shape, TextEdit, TextStyle, Tx, WheelEvent, canvas, col, row, text};
+use rune_kit::{Button, ButtonVariant, TextInput};
 
 const STEP: f32 = 40.0;
 const ZOOM_STEP: f32 = 1.25;
@@ -38,6 +42,23 @@ pub struct ArchitectureView {
     pub notice: Option<String>,
     /// Creation, when the host gave a metamodel; `None` is read-only.
     pub editing: Option<Editing>,
+    /// The pan when a background drag began.
+    pub grab: Point,
+    /// The inspector's fields for the selection, in [`Field::ALL`] order (a link: its label
+    /// only), loaded from the host's last revision.
+    pub drafts: Drafts,
+    /// The element being dragged and how far, in screen points: drawn there until dropped.
+    pub moving: Option<(String, f32, f32)>,
+}
+
+/// The inspector's text fields. `TextEdit` has no `Debug`, so this says only their text.
+#[derive(Clone, Default, PartialEq)]
+pub struct Drafts(pub Vec<TextEdit>);
+
+impl std::fmt::Debug for Drafts {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_list().entries(self.0.iter().map(|e| &e.text)).finish()
+    }
 }
 
 /// What creation needs: the host's metamodel and its last published snapshot.
@@ -52,6 +73,8 @@ pub struct Editing {
     pub quick: bool,
     /// The element the latest waiting creation makes, selected once the host publishes it.
     pub expect: Option<String>,
+    /// The inverse of each accepted edit, for Undo.
+    pub history: History,
 }
 
 /// The least zoom a delta opens at: its three panels scroll sideways rather than shrink to
@@ -71,7 +94,7 @@ pub trait HasArchitectureView: 'static {
 impl ArchitectureView {
     pub fn new(figure: Figure, size: (f32, f32)) -> ArchitectureView {
         let view = Viewport::fit(size, &figure.bounds);
-        let mut v = ArchitectureView { figure, view, size, selected: None, as_list: false, export_name: "architecture".into(), notice: None, editing: None };
+        let mut v = ArchitectureView { figure, view, size, selected: None, as_list: false, export_name: "architecture".into(), notice: None, editing: None, grab: pt(0.0, 0.0), drafts: Drafts::default(), moving: None };
         v.fit();
         v
     }
@@ -82,17 +105,38 @@ impl ArchitectureView {
             return Err("an architecture delta compares two snapshots; it is not edited".into());
         }
         let mut v = ArchitectureView::new(figure(notation, &landscape)?, size);
-        v.editing = Some(Editing { metamodel, landscape, notation, revision, proposals: Proposals::default(), quick: false, expect: None });
+        v.editing = Some(Editing { metamodel, landscape, notation, revision, proposals: Proposals::default(), quick: false, expect: None, history: History::default() });
         Ok(v)
     }
 
-    /// Queues `edit` as a proposal against the last published revision.
+    /// Queues `edit` as a proposal against the last published revision, remembering its undo.
     pub fn propose(&mut self, edit: CanvasEdit) {
+        self.send(edit, false);
+    }
+
+    /// Proposes the inverse of the last accepted edit; the host may refuse it like any other.
+    /// An undo is not itself undoable, so undoing again steps further back.
+    pub fn undo(&mut self) {
+        if let Some(edit) = self.editing.as_mut().and_then(|ed| ed.history.undo.pop()) {
+            self.send(edit, true);
+        }
+    }
+
+    /// Whether there is an accepted edit to undo.
+    pub fn can_undo(&self) -> bool {
+        self.editing.as_ref().is_some_and(|ed| !ed.history.undo.is_empty())
+    }
+
+    fn send(&mut self, edit: CanvasEdit, undo: bool) {
         let Some(ed) = &mut self.editing else { return };
         let title = ed.metamodel.title(&ed.landscape, &edit);
+        let title = if undo { format!("Undo: {title}") } else { title };
         ed.expect = edit.created().map(str::to_owned);
         ed.quick = false;
-        ed.proposals.propose(Proposal::Canvas { edit, title }, &Snapshot { revision: ed.revision, graph: Default::default() });
+        let id = ed.proposals.propose(Proposal::Canvas { edit: edit.clone(), title }, &Snapshot { revision: ed.revision, graph: Default::default() });
+        if !undo {
+            ed.history.sent(id, &edit, &ed.landscape);
+        }
         self.notice = ed.proposals.log.last().map(|e| e.describe());
     }
 
@@ -126,6 +170,7 @@ impl ArchitectureView {
     pub fn answer(&mut self, id: ProposalId, answer: HostAnswer) {
         let Some(ed) = &mut self.editing else { return };
         let accepted = matches!(answer, HostAnswer::Accepted { .. });
+        ed.history.answered(id, &answer);
         if ed.proposals.answer(id, answer).is_ok() {
             self.notice = ed.proposals.log.last().map(|e| e.describe());
         }
@@ -153,7 +198,74 @@ impl ArchitectureView {
         if self.selected.as_deref().is_some_and(|id| self.figure.block(id).is_none() && !self.figure.wires.iter().any(|w| w.id == id)) {
             self.selected = None;
         }
+        self.load_drafts();
         self.fit();
+    }
+
+    /// The inspector's fields from the host's last revision, for the selection.
+    fn load_drafts(&mut self) {
+        let fields = match (&self.editing, self.selected.as_deref()) {
+            (Some(ed), Some(id)) => Field::ALL.iter().filter_map(|f| value(&ed.landscape, id, *f)).collect(),
+            _ => Vec::new(),
+        };
+        self.drafts = Drafts(fields.into_iter().map(TextEdit::new).collect());
+    }
+
+    /// The selection is an element or link of the host's landscape (not a chip or a frame the
+    /// figure adds), so it can be edited.
+    pub fn editable_selection(&self) -> Option<&str> {
+        let (ed, id) = (self.editing.as_ref()?, self.selected.as_deref()?);
+        value(&ed.landscape, id, Field::Name).map(|_| id)
+    }
+
+    /// Proposes inspector field `i` ([`Field::ALL`] order) for the selection when it changed.
+    /// Returns whether it proposed.
+    pub fn set_field(&mut self, i: usize) -> bool {
+        let (Some(id), Some(ed)) = (self.editable_selection().map(str::to_owned), &self.editing) else { return false };
+        let (Some(field), Some(draft)) = (Field::ALL.get(i), self.drafts.0.get(i)) else { return false };
+        if value(&ed.landscape, &id, *field).as_deref() == Some(draft.text.as_str()) {
+            return false;
+        }
+        self.propose(CanvasEdit::Set { id, field: *field, value: draft.text.clone() });
+        true
+    }
+
+    /// Proposes moving the selected element into `parent` (`None`: the top level).
+    pub fn move_to(&mut self, id: &str, parent: Option<String>) {
+        self.propose(CanvasEdit::Move { id: id.to_owned(), parent });
+    }
+
+    /// Proposes deleting the selected element or link.
+    pub fn delete(&mut self) {
+        if let Some(id) = self.editable_selection().map(str::to_owned) {
+            self.propose(CanvasEdit::Delete { id });
+        }
+    }
+
+    /// The scope under world point `p` that an element `id` dropped there goes in: the
+    /// innermost scope of the landscape drawn there, not `id` itself; `None` for the top level.
+    pub fn drop_target(&self, id: &str, p: Point) -> Option<String> {
+        let ed = self.editing.as_ref()?;
+        self.figure
+            .blocks
+            .iter()
+            .filter(|b| b.id != id && ed.landscape.scope(&b.id).is_some() && b.rect.contains(p))
+            .min_by(|a, b| (a.rect.w * a.rect.h).total_cmp(&(b.rect.w * b.rect.h)))
+            .map(|b| b.id.clone())
+    }
+
+    /// Element `id` dragged by `(dx, dy)` screen points from world point `from` and let go:
+    /// proposes moving it into the scope under the pointer, unless that is where it is.
+    pub fn dropped(&mut self, id: &str, from: Point, dx: f32, dy: f32) -> bool {
+        self.moving = None;
+        let at = pt(from.x + dx / self.view.zoom, from.y + dy / self.view.zoom);
+        let target = self.drop_target(id, at);
+        let Some(ed) = &self.editing else { return false };
+        if place_of(&ed.landscape, id) == target {
+            return false;
+        }
+        self.move_to(id, target);
+        true
     }
 
     /// The whole figure in view, except a delta too wide for that: it opens at [`DELTA_ZOOM`]
@@ -184,12 +296,14 @@ impl ArchitectureView {
     }
 
     pub fn select(&mut self, id: Option<String>) {
-        if id != self.selected
-            && let Some(ed) = &mut self.editing
-        {
+        let changed = id != self.selected;
+        if changed && let Some(ed) = &mut self.editing {
             ed.quick = false;
         }
         self.selected = id;
+        if changed {
+            self.load_drafts();
+        }
     }
 
     /// What the selection is called, for the status line.
@@ -212,7 +326,8 @@ impl ArchitectureView {
     }
 
     /// Arrows pan, + and − zoom, 0 fits, Insert opens the quicklink menu on the selection,
-    /// Escape closes it or clears the selection.
+    /// Escape closes it or clears the selection, Delete proposes deleting it, Ctrl+Z (⌘Z) undoes
+    /// the last accepted edit.
     pub fn key(&mut self, ev: &KeyEvent) -> bool {
         match &ev.key {
             Key::Left => self.pan(STEP, 0.0),
@@ -224,7 +339,9 @@ impl ArchitectureView {
             Key::Text(t) if t == "0" => self.fit(),
             Key::Insert if self.editing.is_some() && self.selected.is_some() => self.toggle_quick(),
             Key::Escape if self.editing.as_ref().is_some_and(|e| e.quick) => self.toggle_quick(),
-            Key::Escape if self.selected.is_some() => self.selected = None,
+            Key::Escape if self.selected.is_some() => self.select(None),
+            Key::Delete if self.editable_selection().is_some() => self.delete(),
+            Key::Text(t) if ev.mods.cmd && t.eq_ignore_ascii_case("z") && self.can_undo() => self.undo(),
             _ => return false,
         }
         true
@@ -271,7 +388,9 @@ fn run_el(t: &Run, v: &Viewport, k: &Skin) -> El {
 /// One block and its text, as root children: the block a pressable, named button (a chip is
 /// part of its node's name, so it is not focusable itself).
 fn block_els<S: HasArchitectureView>(b: &Block, av: &ArchitectureView, k: &Skin) -> Vec<El> {
-    let v = &av.view;
+    // A dragged element, and its chips, drawn where the pointer took it.
+    let shifted = av.moving.as_ref().filter(|(id, ..)| b.id == *id || b.id.strip_prefix(id.as_str()).is_some_and(|r| r.starts_with('/'))).map(|(_, dx, dy)| Viewport { pan: pt(av.view.pan.x + dx, av.view.pan.y + dy), ..av.view });
+    let v = &shifted.unwrap_or(av.view);
     let r = v.rect(&b.rect);
     let on = av.selected.as_deref() == Some(b.id.as_str());
     let (fill, border) = paint(k, b);
@@ -295,6 +414,27 @@ fn block_els<S: HasArchitectureView>(b: &Block, av: &ArchitectureView, k: &Skin)
                 .on_press(move |s: &mut S| s.arch_mut().select(Some(id.clone())))
                 .press_on_return(),
         );
+        // An element of the host's landscape moves by dragging it onto another scope.
+        if av.editing.as_ref().is_some_and(|ed| kind_of(&ed.landscape, &b.id).is_some()) {
+            let (id, from) = (b.id.clone(), pt(b.rect.x, b.rect.y));
+            e = e.on_drag(move |s: &mut S, g: &mut Drag, _: &mut Tx| {
+                let a = s.arch_mut();
+                let far = g.dx.abs() >= 4.0 || g.dy.abs() >= 4.0;
+                match g.phase {
+                    Phase::Down => {}
+                    Phase::Move if far => a.moving = Some((id.clone(), g.dx, g.dy)),
+                    Phase::Move => {}
+                    Phase::Up if g.cancelled() || !far => a.moving = None,
+                    Phase::Up => {
+                        let z = a.view.zoom;
+                        // The press point in world coordinates: the block's corner plus where on it.
+                        if a.dropped(&id, pt(from.x + g.start_x / z, from.y + g.start_y / z), g.dx, g.dy) {
+                            s.proposed();
+                        }
+                    }
+                }
+            });
+        }
     } else {
         e = e.a11y_hidden();
     }
@@ -349,8 +489,9 @@ fn ring_at(shape: Shape, c: Point, r: f32, width: f32, colour: Color) -> Shape {
     shape.stroke_path(&path, width, LineCap::Butt, colour)
 }
 
-/// The drawing: a focusable group (key `architecture`, named `label`). Arrows pan, + and −
-/// zoom, 0 fits, Escape clears; the wheel zooms, a trackpad pans.
+/// The drawing: a focusable group (key `architecture`, named `label`). Dragging the background
+/// or the arrows pan, + and − zoom, 0 fits, Escape clears; the wheel zooms, a trackpad pans.
+/// A press on the background that does not move clears the selection.
 pub fn drawing<S: HasArchitectureView>(av: &ArchitectureView, k: &Skin, label: String) -> El {
     let v = &av.view;
     let (w, h) = av.size;
@@ -398,7 +539,26 @@ pub fn drawing<S: HasArchitectureView>(av: &ArchitectureView, k: &Skin, label: S
         .focusable(true)
         .children(children)
         .child(zoom)
-        .on_key(|s: &mut S, ev: &KeyEvent, _: &mut Tx| s.arch_mut().key(ev))
+        .on_key(|s: &mut S, ev: &KeyEvent, _: &mut Tx| {
+            let handled = s.arch_mut().key(ev);
+            // Delete may have queued a proposal: a host that answers at once does so now.
+            if handled && s.arch().editing.as_ref().is_some_and(|ed| ed.proposals.waiting().next().is_some()) {
+                s.proposed();
+            }
+            handled
+        })
+        .on_drag(|s: &mut S, g: &mut Drag, _: &mut Tx| {
+            let a = s.arch_mut();
+            match g.phase {
+                Phase::Down => a.grab = a.view.pan,
+                Phase::Move => {
+                    a.view.pan = pt(a.grab.x + g.dx, a.grab.y + g.dy);
+                    a.view.clamp(&a.figure.bounds);
+                }
+                Phase::Up if !g.cancelled() && g.dx.abs() < 4.0 && g.dy.abs() < 4.0 => a.select(None),
+                Phase::Up => {}
+            }
+        })
         .on_wheel(|s: &mut S, e: WheelEvent, _: &mut Tx| {
             let a = s.arch_mut();
             if e.precise || e.touch {
@@ -563,23 +723,130 @@ pub fn toolbar<S: HasArchitectureView>(av: &ArchitectureView, k: &Skin) -> El {
         .child(tool::<S>("Zoom out", k, |a| a.zoom(1.0 / ZOOM_STEP)))
         .child(tool::<S>("Fit", k, ArchitectureView::fit))
         .child(tool::<S>(if av.as_list { "Show as drawing" } else { "Show as list" }, k, |a| a.as_list ^= true))
-        .child(tool::<S>("Export SVG", k, ArchitectureView::export_svg));
+        .child(tool::<S>("Export SVG", k, ArchitectureView::export_svg))
+        .children(av.editing.as_ref().map(|_| {
+            Button::new("Undo")
+                .variant(ButtonVariant::Outline)
+                .disabled(!av.can_undo())
+                .on_press(|s: &mut S| {
+                    s.arch_mut().undo();
+                    s.proposed();
+                })
+                .build(k)
+                .press_on_return()
+                .key("undo")
+                .label(if av.can_undo() { "Undo the last change (Ctrl+Z)" } else { "Undo: nothing to undo" })
+        }));
     let status = match (&av.notice, av.selected_name()) {
         (Some(n), _) => n.clone(),
-        (None, Some(s)) => format!("Selected: {s}"),
-        (None, None) if av.editing.is_some() => "Add from the toolbox, or select an element and use its + quicklink (Insert). Arrows pan, + and − zoom, 0 fits.".to_owned(),
-        (None, None) => "Read-only. Tab moves between elements; Return selects. Arrows pan, + and − zoom, 0 fits.".to_owned(),
+        (None, Some(s)) => format!("Selected: {s} (ID {})", av.selected.as_deref().unwrap_or_default()),
+        (None, None) if av.editing.is_some() => "Add from the toolbox, or select an element to edit it in the inspector, use its + quicklink (Insert), drag it into another zone or delete it (Delete); Ctrl+Z undoes. Drag the background or arrows pan, + and − zoom, 0 fits.".to_owned(),
+        (None, None) => "Read-only. Tab moves between elements; Return selects. Drag or arrows pan, + and − zoom, 0 fits.".to_owned(),
     };
-    let status = if av.wider_than_view() { format!("Wider than the view: arrows or a trackpad pan to the rest. {status}") } else { status };
+    let status = if av.wider_than_view() { format!("Wider than the view: drag, arrows or a trackpad pan to the rest. {status}") } else { status };
     col().gap(k.s(6.0)).child(tools).child(text(status).font(k.ty.small).color(k.c.text_weak).wrap().live_region(LiveRegion::Polite))
 }
 
-/// The drawing (or its list alternative) and the legend under it; the toolbox beside them when
-/// the canvas creates.
+/// The inspector: the selection's stable id and kind, its name, tag and note (a link: its
+/// label) to edit, the scopes it may move to, and Delete. Return in a field, or *Apply*,
+/// proposes what changed; each is a proposal the host answers. Empty when read-only or
+/// nothing editable is selected.
+pub fn inspector<S: HasArchitectureView>(av: &ArchitectureView, k: &Skin) -> El {
+    let (Some(ed), Some(id)) = (&av.editing, av.editable_selection()) else {
+        return col().key("inspector").w(220.0).gap(k.s(6.0)).child(text("Inspector").font(k.ty.body_medium).color(k.c.text_strong).role("heading")).child(text("Select an element or a connection to edit it.").font(k.ty.small).color(k.c.text_weak).wrap());
+    };
+    let l = &ed.landscape;
+    let link = l.links.iter().find(|x| x.id == id);
+    let kind = match link {
+        Some(x) => ed.metamodel.link(&x.kind).map_or_else(|| "Link".to_owned(), |k| format!("Link: {}", k.name)),
+        None => kind_of(l, id).and_then(|k| ed.metamodel.element(k)).map_or_else(|| "Element".to_owned(), |k| k.name.clone()),
+    };
+    let fields = av.drafts.0.iter().enumerate().map(|(i, draft)| {
+        let word = if link.is_some() { "Label" } else { ["Name", "Tag", "Note"][i] };
+        let input = TextInput::new(draft)
+            .label(word)
+            .placeholder(if i == 0 && link.is_none() { "required" } else { "empty" })
+            .width(None)
+            .on_edit(move |s: &mut S| &mut s.arch_mut().drafts.0[i])
+            .on_submit(move |s: &mut S, _: &mut Tx| {
+                if s.arch_mut().set_field(i) {
+                    s.proposed();
+                }
+            })
+            .build(k)
+            .key(format!("field-{i}"));
+        // The field's name on screen too, not only for assistive technology.
+        col().gap(k.s(2.0)).child(text(word).font(k.ty.small).color(k.c.text_weak)).child(input)
+    });
+    let apply = Button::new("Apply")
+        .variant(ButtonVariant::Submit)
+        .on_press(|s: &mut S| {
+            // One proposal per changed field; a host that answers at once publishes each before
+            // the next is proposed, so none goes stale.
+            for i in 0..Field::ALL.len() {
+                if s.arch_mut().set_field(i) {
+                    s.proposed();
+                }
+            }
+        })
+        .build(k)
+        .press_on_return()
+        .key("apply");
+    let delete = Button::new("Delete")
+        .variant(ButtonVariant::Danger)
+        .on_press(|s: &mut S| {
+            s.arch_mut().delete();
+            s.proposed();
+        })
+        .build(k)
+        .press_on_return()
+        .key("delete");
+    let mut panel = col()
+        .key("inspector")
+        .w(220.0)
+        .gap(k.s(8.0))
+        .role("group")
+        .label("Inspector")
+        .child(text("Inspector").font(k.ty.body_medium).color(k.c.text_strong).role("heading"))
+        .child(text(format!("ID {id}")).font(k.ty.small_medium).color(k.c.text_strong).key("inspector-id"))
+        .child(text(kind).font(k.ty.small).color(k.c.text_weak))
+        .children(fields)
+        .child(row().gap(k.s(8.0)).child(apply).child(delete));
+    if link.is_none() {
+        // Where it may go: the top level and every scope the metamodel allows, but not here.
+        let here = place_of(l, id);
+        let kind = kind_of(l, id).unwrap_or_default();
+        let places = std::iter::once(None).chain(l.scopes.iter().filter(|s| s.id != id).map(|s| Some(s.id.clone()))).filter(|p| *p != here && ed.metamodel.placeable(l, kind, p.as_deref()).is_ok());
+        let moves: Vec<El> = places
+            .map(|p| {
+                let name = p.as_deref().map_or_else(|| "the top level".to_owned(), |p| l.scope(p).map_or_else(|| p.to_owned(), |s| s.name.clone()));
+                let (target, who) = (p.clone(), id.to_owned());
+                Button::new(format!("Move to {name}"))
+                    .variant(ButtonVariant::Outline)
+                    .on_press(move |s: &mut S| {
+                        s.arch_mut().move_to(&who, target.clone());
+                        s.proposed();
+                    })
+                    .build(k)
+                    .press_on_return()
+                    .key(format!("move-{}", p.as_deref().unwrap_or("top")))
+            })
+            .collect();
+        if !moves.is_empty() {
+            panel = panel.child(col().gap(k.s(4.0)).children(moves));
+        }
+    }
+    panel
+}
+
+/// The drawing (or its list alternative) and the legend under it; the toolbox and the
+/// inspector beside them when the canvas edits.
 pub fn main<S: HasArchitectureView>(av: &ArchitectureView, k: &Skin, label: String) -> El {
     let body = col().gap(k.s(8.0)).child(if av.as_list { list::<S>(av, k) } else { drawing::<S>(av, k, label) }).child(legend(av, k));
     if av.editing.is_none() {
         return body;
     }
-    row().gap(k.s(16.0)).align_y(rune::Align::Start).child(toolbox_panel::<S>(av, k)).child(body)
+    // The inspector first: once something is selected it is what a person works in.
+    let side = col().gap(k.s(20.0)).child(inspector::<S>(av, k)).child(toolbox_panel::<S>(av, k));
+    row().gap(k.s(16.0)).align_y(rune::Align::Start).child(side).child(body)
 }

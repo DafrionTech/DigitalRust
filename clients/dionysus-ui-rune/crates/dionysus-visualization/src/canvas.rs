@@ -1,4 +1,4 @@
-//! ArchitectureCanvas creation (DigitalRust #63), renderer-independent. A host describes its
+//! ArchitectureCanvas creation and editing (DigitalRust #63), renderer-independent. A host describes its
 //! [`Metamodel`]: the element kinds it allows, the scope kinds each may be created in, and the
 //! link kinds with the element kinds they may join. From it the canvas offers only what is valid:
 //! [`toolbox`] says, per element kind, where a new one would go in the current context or why it
@@ -6,10 +6,16 @@
 //! new or an existing element. A choice becomes a typed [`CanvasEdit`] proposal; the host checks
 //! it ([`Metamodel::check`] plus its own rules), applies it and publishes a new revision, after
 //! which the canvas lays the whole figure out again. [`CanvasHost`] is a reference host for the
-//! gallery and tests, not part of the widget.
+//! gallery and tests, not part of the widget. An existing element or link, named by its stable
+//! id, is edited the same way: [`CanvasEdit::Set`] changes its name, tag or note (a link's
+//! label), [`CanvasEdit::Move`] puts an element in another scope, [`CanvasEdit::Delete`] removes
+//! it. [`inverse`] gives each edit's undo as another proposal ([`History`]); a delete's is
+//! [`CanvasEdit::Restore`].
 
 use crate::architecture::{Component, Landscape, Link, Scope};
-use crate::edit::{HostAnswer, ItemId, Revision};
+use std::collections::BTreeMap;
+
+use crate::edit::{HostAnswer, ItemId, ProposalId, Revision};
 
 /// The top level: where an element kind may be created outside any scope.
 pub const TOP: &str = "";
@@ -46,8 +52,53 @@ pub struct Metamodel {
     pub links: Vec<LinkKind>,
 }
 
-/// A creation the canvas proposes, with the ids it chose ([`fresh`]) so it can select the new
-/// element once the host accepts.
+/// What [`CanvasEdit::Set`] changes. A link has only its label, which is its [`Field::Name`].
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Field {
+    Name,
+    Tag,
+    Note,
+}
+
+impl Field {
+    pub const ALL: [Field; 3] = [Field::Name, Field::Tag, Field::Note];
+
+    pub fn word(self) -> &'static str {
+        match self {
+            Field::Name => "name",
+            Field::Tag => "tag",
+            Field::Note => "note",
+        }
+    }
+}
+
+/// `field` of the element or link `id` in `l`; `None` when there is no such thing or a link
+/// has no such field.
+pub fn value(l: &Landscape, id: &str, field: Field) -> Option<String> {
+    if let Some(s) = l.scope(id) {
+        return Some(match field {
+            Field::Name => s.name.clone(),
+            Field::Tag => s.tag.clone(),
+            Field::Note => s.note.clone(),
+        });
+    }
+    if let Some(c) = l.component(id) {
+        return Some(match field {
+            Field::Name => c.name.clone(),
+            Field::Tag => c.tag.clone(),
+            Field::Note => c.note.clone(),
+        });
+    }
+    l.links.iter().find(|k| k.id == id).filter(|_| field == Field::Name).map(|k| k.label.clone())
+}
+
+/// Where element `id` is: a component's scope or a scope's parent; `None` at the top level.
+pub fn place_of(l: &Landscape, id: &str) -> Option<String> {
+    l.scope(id).and_then(|s| s.parent.clone()).or_else(|| l.component(id).and_then(|c| c.scope.clone()))
+}
+
+/// A change the canvas proposes. A creation carries the ids it chose ([`fresh`]) so the canvas
+/// can select the new element once the host accepts; an edit names its target by stable id.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum CanvasEdit {
     /// A new element of `kind` in the scope `parent` (`None`: the top level).
@@ -57,6 +108,14 @@ pub enum CanvasEdit {
     CreateLinked { kind: String, id: String, name: String, parent: Option<String>, link_kind: String, link_id: String, anchor: String, outward: bool },
     /// A link of `link_kind` between two existing elements.
     Connect { link_kind: String, link_id: String, from: String, to: String },
+    /// `field` of the element or link `id` set to `value`.
+    Set { id: String, field: Field, value: String },
+    /// Element `id` put in the scope `parent` (`None`: the top level).
+    Move { id: String, parent: Option<String> },
+    /// Element or link `id` removed; a component takes its links with it, a scope must be empty.
+    Delete { id: String },
+    /// Puts back what a delete removed, at the indices it had: the undo of [`CanvasEdit::Delete`].
+    Restore { scopes: Vec<(usize, Scope)>, components: Vec<(usize, Component)>, links: Vec<(usize, Link)> },
 }
 
 impl CanvasEdit {
@@ -66,6 +125,9 @@ impl CanvasEdit {
             CanvasEdit::Create { parent, .. } => parent.iter().map(|p| ItemId::Node(p.clone())).collect(),
             CanvasEdit::CreateLinked { parent, anchor, .. } => parent.iter().chain([anchor]).map(|p| ItemId::Node(p.clone())).collect(),
             CanvasEdit::Connect { from, to, .. } => vec![ItemId::Node(from.clone()), ItemId::Node(to.clone())],
+            CanvasEdit::Set { id, .. } | CanvasEdit::Delete { id } => vec![ItemId::Node(id.clone())],
+            CanvasEdit::Move { id, parent } => std::iter::once(id).chain(parent).map(|p| ItemId::Node(p.clone())).collect(),
+            CanvasEdit::Restore { scopes, components, links } => scopes.iter().filter_map(|(_, s)| s.parent.clone()).chain(components.iter().filter_map(|(_, c)| c.scope.clone())).chain(links.iter().flat_map(|(_, k)| [k.from.clone(), k.to.clone()])).map(ItemId::Node).collect(),
         }
     }
 
@@ -73,7 +135,9 @@ impl CanvasEdit {
     pub fn created(&self) -> Option<&str> {
         match self {
             CanvasEdit::Create { id, .. } | CanvasEdit::CreateLinked { id, .. } => Some(id),
-            CanvasEdit::Connect { .. } => None,
+            // What a restore puts back is selected again: the element, else the link.
+            CanvasEdit::Restore { scopes, components, links } => scopes.first().map(|(_, s)| s.id.as_str()).or(components.first().map(|(_, c)| c.id.as_str())).or(links.first().map(|(_, k)| k.id.as_str())),
+            _ => None,
         }
     }
 }
@@ -167,6 +231,52 @@ impl Metamodel {
                 }
                 self.linkable(link_kind, a, b)
             }
+            CanvasEdit::Set { id, field, value: v } => {
+                let element = kind_of(l, id).is_some();
+                let now = value(l, id, *field).ok_or_else(|| if l.links.iter().any(|k| &k.id == id) { "a link has only a label".to_owned() } else { format!("there is no element or link {id}") })?;
+                if *field == Field::Name && element && v.trim().is_empty() {
+                    return Err("an element needs a name".into());
+                }
+                if now == *v {
+                    return Err(format!("the {} of {} is already that", field.word(), name_of(l, id)));
+                }
+                Ok(())
+            }
+            CanvasEdit::Move { id, parent } => {
+                let kind = kind_of(l, id).ok_or_else(|| format!("there is no element {id}"))?;
+                if place_of(l, id) == *parent {
+                    return Err(format!("{} is already there", name_of(l, id)));
+                }
+                // A scope cannot go into itself or into one of its own scopes.
+                let mut up = parent.clone();
+                while let Some(p) = up {
+                    if &p == id {
+                        return Err(format!("{} cannot go inside itself", name_of(l, id)));
+                    }
+                    up = l.scope(&p).and_then(|s| s.parent.clone());
+                }
+                self.placeable(l, kind, parent.as_deref())
+            }
+            CanvasEdit::Restore { scopes, components, links } => {
+                let ids: Vec<&str> = scopes.iter().map(|(_, s)| s.id.as_str()).chain(components.iter().map(|(_, c)| c.id.as_str())).chain(links.iter().map(|(_, k)| k.id.as_str())).collect();
+                if ids.is_empty() {
+                    return Err("there is nothing to restore".into());
+                }
+                if let Some(id) = ids.iter().find(|id| taken(id)) {
+                    return Err(format!("{id} is in use again; it cannot be restored"));
+                }
+                Ok(())
+            }
+            CanvasEdit::Delete { id } => {
+                if l.links.iter().any(|k| &k.id == id) || l.component(id).is_some() {
+                    return Ok(());
+                }
+                l.scope(id).ok_or_else(|| format!("there is no element or link {id}"))?;
+                if l.scopes.iter().any(|s| s.parent.as_deref() == Some(id)) || l.components.iter().any(|c| c.scope.as_deref() == Some(id)) {
+                    return Err(format!("{} still holds elements; move or delete them first", name_of(l, id)));
+                }
+                Ok(())
+            }
         }
     }
 
@@ -194,6 +304,39 @@ impl Metamodel {
                 l.links.push(link(link_kind, link_id, from, to));
             }
             CanvasEdit::Connect { link_kind, link_id, from, to } => l.links.push(link(link_kind, link_id, from, to)),
+            CanvasEdit::Set { id, field, value } => {
+                if let Some(s) = l.scopes.iter_mut().find(|s| &s.id == id) {
+                    set(field, &mut s.name, &mut s.tag, &mut s.note, value);
+                } else if let Some(c) = l.components.iter_mut().find(|c| &c.id == id) {
+                    set(field, &mut c.name, &mut c.tag, &mut c.note, value);
+                } else if let Some(k) = l.links.iter_mut().find(|k| &k.id == id) {
+                    k.label = value.clone();
+                }
+            }
+            CanvasEdit::Move { id, parent } => {
+                if let Some(s) = l.scopes.iter_mut().find(|s| &s.id == id) {
+                    s.parent = parent.clone();
+                } else if let Some(c) = l.components.iter_mut().find(|c| &c.id == id) {
+                    c.scope = parent.clone();
+                }
+            }
+            CanvasEdit::Restore { scopes, components, links } => {
+                // Ascending indices, so each lands where it was.
+                for (i, x) in scopes {
+                    l.scopes.insert((*i).min(l.scopes.len()), x.clone());
+                }
+                for (i, x) in components {
+                    l.components.insert((*i).min(l.components.len()), x.clone());
+                }
+                for (i, x) in links {
+                    l.links.insert((*i).min(l.links.len()), x.clone());
+                }
+            }
+            CanvasEdit::Delete { id } => {
+                l.scopes.retain(|s| &s.id != id);
+                l.components.retain(|c| &c.id != id);
+                l.links.retain(|k| &k.id != id && &k.from != id && &k.to != id);
+            }
         }
         Ok(())
     }
@@ -228,8 +371,93 @@ impl Metamodel {
                 format!("Create {} {name}{} and link {a} \"{}\" {b}", kind(k), place(parent), link(link_kind))
             }
             CanvasEdit::Connect { link_kind, from, to, .. } => format!("Link {} \"{}\" {}", name_of(l, from), link(link_kind), name_of(l, to)),
+            CanvasEdit::Set { id, field: Field::Name, value } if kind_of(l, id).is_some() => format!("Rename {} to {value}", name_of(l, id)),
+            CanvasEdit::Set { id, field, value } => match l.links.iter().find(|k| &k.id == id) {
+                Some(k) => format!("Set the label of the link from {} to {} to \"{value}\"", name_of(l, &k.from), name_of(l, &k.to)),
+                None => format!("Set the {} of {} to \"{value}\"", field.word(), name_of(l, id)),
+            },
+            CanvasEdit::Move { id, parent } => format!("Move {} to {}", name_of(l, id), parent.as_deref().map_or_else(|| "the top level".to_owned(), |p| name_of(l, p))),
+            CanvasEdit::Delete { id } => match l.links.iter().find(|k| &k.id == id) {
+                Some(k) => format!("Delete the link from {} to {}", name_of(l, &k.from), name_of(l, &k.to)),
+                None => match l.links.iter().filter(|k| &k.from == id || &k.to == id).count() {
+                    0 => format!("Delete {}", name_of(l, id)),
+                    1 => format!("Delete {} and its link", name_of(l, id)),
+                    n => format!("Delete {} and its {n} links", name_of(l, id)),
+                },
+            },
+            CanvasEdit::Restore { scopes, components, links } => {
+                let names: Vec<&str> = scopes.iter().map(|(_, s)| s.name.as_str()).chain(components.iter().map(|(_, c)| c.name.as_str())).collect();
+                match (names.first(), links.len()) {
+                    (Some(n), 0) => format!("Restore {n}"),
+                    (Some(n), 1) => format!("Restore {n} and its link"),
+                    (Some(n), k) => format!("Restore {n} and its {k} links"),
+                    (None, _) => links.first().map_or_else(|| "Restore nothing".to_owned(), |(_, k)| format!("Restore the link from {} to {}", name_of(l, &k.from), name_of(l, &k.to))),
+                }
+            }
         }
     }
+}
+
+/// The edit that undoes `e`, judged against `l` before `e` is applied; `None` when `e` would
+/// change nothing it can name.
+pub fn inverse(l: &Landscape, e: &CanvasEdit) -> Option<CanvasEdit> {
+    Some(match e {
+        CanvasEdit::Create { id, .. } | CanvasEdit::CreateLinked { id, .. } => CanvasEdit::Delete { id: id.clone() },
+        CanvasEdit::Connect { link_id, .. } => CanvasEdit::Delete { id: link_id.clone() },
+        CanvasEdit::Set { id, field, .. } => CanvasEdit::Set { id: id.clone(), field: *field, value: value(l, id, *field)? },
+        CanvasEdit::Move { id, .. } => {
+            kind_of(l, id)?;
+            CanvasEdit::Move { id: id.clone(), parent: place_of(l, id) }
+        }
+        CanvasEdit::Delete { id } => {
+            let scopes: Vec<(usize, Scope)> = l.scopes.iter().enumerate().filter(|(_, s)| &s.id == id).map(|(i, s)| (i, s.clone())).collect();
+            let components: Vec<(usize, Component)> = l.components.iter().enumerate().filter(|(_, c)| &c.id == id).map(|(i, c)| (i, c.clone())).collect();
+            let links: Vec<(usize, Link)> = l.links.iter().enumerate().filter(|(_, k)| &k.id == id || &k.from == id || &k.to == id).map(|(i, k)| (i, k.clone())).collect();
+            if scopes.is_empty() && components.is_empty() && links.is_empty() {
+                return None;
+            }
+            CanvasEdit::Restore { scopes, components, links }
+        }
+        CanvasEdit::Restore { scopes, components, links } => {
+            // Undoing a restore deletes it again: the element (its links go with it), else the link.
+            let id = scopes.first().map(|(_, s)| &s.id).or(components.first().map(|(_, c)| &c.id)).or(links.first().map(|(_, k)| &k.id))?;
+            CanvasEdit::Delete { id: id.clone() }
+        }
+    })
+}
+
+/// Undo as proposals: the inverse of each edit is kept while it waits, and becomes undoable once
+/// the host accepts it. Undoing proposes that inverse, which the host may refuse like any other;
+/// an undo is not itself undone, so undoing again steps further back.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct History {
+    waiting: BTreeMap<ProposalId, CanvasEdit>,
+    /// Most recent last.
+    pub undo: Vec<CanvasEdit>,
+}
+
+impl History {
+    /// `e` was proposed as `id` against `l`.
+    pub fn sent(&mut self, id: ProposalId, e: &CanvasEdit, l: &Landscape) {
+        if let Some(inv) = inverse(l, e) {
+            self.waiting.insert(id, inv);
+        }
+    }
+
+    pub fn answered(&mut self, id: ProposalId, answer: &HostAnswer) {
+        if let (Some(inv), HostAnswer::Accepted { .. }) = (self.waiting.remove(&id), answer) {
+            self.undo.push(inv);
+        }
+    }
+}
+
+/// Sets `field` among an element's name, tag and note.
+fn set(field: &Field, name: &mut String, tag: &mut String, note: &mut String, value: &str) {
+    *match field {
+        Field::Name => name,
+        Field::Tag => tag,
+        Field::Note => note,
+    } = value.to_owned();
 }
 
 /// One toolbox entry: an element kind, and where a new one would go or why it cannot.
@@ -492,5 +720,90 @@ mod tests {
             assert_eq!(h.answer(&e, now), HostAnswer::Refused { reason: why.into() }, "{e:?}");
         }
         assert_eq!(h.revision, now, "refusals change nothing");
+    }
+
+    /// Every element and link is edited by its stable id: set a field, move into another
+    /// scope, delete; each title says what in names, and every refusal says why.
+    #[test]
+    fn the_host_edits_elements_and_links_by_id() {
+        let mut h = CanvasHost::new(typed_web_shop(), web_shop_metamodel(), no_rule);
+        let m = h.metamodel.clone();
+        let ok = |h: &mut CanvasHost, e: CanvasEdit, title: &str| {
+            assert_eq!(m.title(&h.landscape, &e), title);
+            let at = h.revision;
+            assert_eq!(h.answer(&e, at), HostAnswer::Accepted { revision: Revision(at.0 + 1) }, "{e:?}");
+        };
+        let set = |id: &str, field: Field, v: &str| CanvasEdit::Set { id: id.into(), field, value: v.into() };
+        ok(&mut h, set("orders", Field::Name, "Order service"), "Rename Orders service to Order service");
+        ok(&mut h, set("orders", Field::Tag, "POD"), "Set the tag of Order service to \"POD\"");
+        ok(&mut h, set("app", Field::Note, "k8s"), "Set the note of Services to \"k8s\"");
+        ok(&mut h, set("l4", Field::Name, "SQL:5432"), "Set the label of the link from Order service to Orders database to \"SQL:5432\"");
+        let c = h.landscape.component("orders").unwrap();
+        assert_eq!((c.name.as_str(), c.tag.as_str(), h.landscape.scope("app").unwrap().note.as_str()), ("Order service", "POD", "k8s"));
+        assert_eq!(value(&h.landscape, "l4", Field::Name).as_deref(), Some("SQL:5432"));
+        ok(&mut h, CanvasEdit::Create { kind: "service-zone".into(), id: "zone2".into(), name: "Back office".into(), parent: None }, "Create service zone Back office");
+        ok(&mut h, CanvasEdit::Move { id: "orders".into(), parent: Some("zone2".into()) }, "Move Order service to Back office");
+        assert_eq!(place_of(&h.landscape, "orders").as_deref(), Some("zone2"));
+        ok(&mut h, CanvasEdit::Delete { id: "l5".into() }, "Delete the link from Catalog service to Search index");
+        ok(&mut h, CanvasEdit::Delete { id: "orders".into() }, "Delete Order service and its 2 links");
+        assert!(h.landscape.component("orders").is_none() && !h.landscape.links.iter().any(|k| k.from == "orders" || k.to == "orders"));
+        ok(&mut h, CanvasEdit::Delete { id: "zone2".into() }, "Delete Back office");
+        let now = h.revision;
+        let refused = [
+            (set("gateway", Field::Name, " "), "an element needs a name"),
+            (set("gateway", Field::Name, "API gateway"), "the name of API gateway is already that"),
+            (set("l1", Field::Tag, "x"), "a link has only a label"),
+            (set("nothing", Field::Name, "x"), "there is no element or link nothing"),
+            (CanvasEdit::Move { id: "catalog".into(), parent: Some("data".into()) }, "a service cannot go in Data; it goes in a service zone"),
+            (CanvasEdit::Move { id: "catalog".into(), parent: Some("app".into()) }, "Catalog service is already there"),
+            (CanvasEdit::Move { id: "app".into(), parent: Some("app".into()) }, "Services cannot go inside itself"),
+            (CanvasEdit::Delete { id: "data".into() }, "Data still holds elements; move or delete them first"),
+            (CanvasEdit::Delete { id: "nothing".into() }, "there is no element or link nothing"),
+        ];
+        for (e, why) in refused {
+            assert_eq!(h.answer(&e, now), HostAnswer::Refused { reason: why.into() }, "{e:?}");
+        }
+        assert_eq!(h.revision, now, "refusals change nothing");
+    }
+
+    /// Every edit's inverse, proposed after it, puts the landscape back exactly: element and
+    /// link order included, so the layout is the same as before.
+    #[test]
+    fn each_inverse_puts_the_landscape_back() {
+        let set = |id: &str, field: Field, v: &str| CanvasEdit::Set { id: id.into(), field, value: v.into() };
+        let edits = [
+            CanvasEdit::Create { kind: "service-zone".into(), id: "zone2".into(), name: "Back office".into(), parent: None },
+            CanvasEdit::Move { id: "catalog".into(), parent: Some("zone2".into()) },
+            set("orders", Field::Name, "Order service"),
+            set("l4", Field::Name, "SQL:5432"),
+            CanvasEdit::Connect { link_kind: "call".into(), link_id: "k9".into(), from: "orders".into(), to: "catalog".into() },
+            CanvasEdit::Delete { id: "orders".into() },
+            CanvasEdit::Delete { id: "l1".into() },
+        ];
+        let mut h = CanvasHost::new(typed_web_shop(), web_shop_metamodel(), no_rule);
+        let original = h.landscape.clone();
+        let mut history = History::default();
+        for (i, e) in edits.iter().enumerate() {
+            history.sent(ProposalId(i), e, &h.landscape);
+            let answer = h.answer(e, h.revision);
+            history.answered(ProposalId(i), &answer);
+            assert!(matches!(answer, HostAnswer::Accepted { .. }), "{e:?}: {answer:?}");
+        }
+        assert_eq!(history.undo.len(), edits.len());
+        let restore = history.undo.last().unwrap().clone();
+        assert_eq!(h.metamodel.title(&h.landscape, &restore), "Restore the link from Browser to API gateway");
+        while let Some(inv) = history.undo.pop() {
+            let answer = h.answer(&inv, h.revision);
+            assert!(matches!(answer, HostAnswer::Accepted { .. }), "{inv:?}: {answer:?}");
+        }
+        assert_eq!(h.landscape, original, "every undo put the landscape back exactly");
+        // A refused edit is not undoable; an id taken again cannot be restored.
+        let mut history = History::default();
+        history.sent(ProposalId(0), &CanvasEdit::Delete { id: "data".into() }, &h.landscape);
+        history.answered(ProposalId(0), &h.answer(&CanvasEdit::Delete { id: "data".into() }, h.revision));
+        assert!(history.undo.is_empty());
+        let restore = inverse(&h.landscape, &CanvasEdit::Delete { id: "search".into() }).unwrap();
+        assert_eq!(h.metamodel.title(&h.landscape, &restore), "Restore Search index and its link");
+        assert_eq!(h.answer(&restore, h.revision), HostAnswer::Refused { reason: "search is in use again; it cannot be restored".into() });
     }
 }

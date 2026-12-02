@@ -6,9 +6,9 @@
 //! `deployment`, `nested`, `layers`, `delta`, `medallion`) for the Dafrion dark look, with
 //! `-light` for Enterprise Light. *Create* is the web shop made editable through the canvas's
 //! toolbox and quicklinks (#63), with an in-memory [`CanvasHost`] that answers at once; scenes
-//! `create`, `create-quicklink`, `create-after` and `create-light`. Models and dependencies
-//! (#99–#104) draw on the same canvas: `schema`, `dependency`, `trace`, `matrix`,
-//! `integration` and `sbgn`, each with `-light`.
+//! `create`, `create-quicklink`, `create-after` and `create-light`; `edit` shows the inspector
+//! after a rename. Models and dependencies (#99–#104) draw on the same canvas: `schema`,
+//! `dependency`, `trace`, `matrix`, `integration` and `sbgn`, each with `-light`.
 
 #![forbid(unsafe_code)]
 
@@ -237,6 +237,14 @@ const SCENES: &[(&str, Scene)] = scenes! {
         s.arch.create("store");
         s.proposed();
     };
+    // Editing by id: Orders service selected, its id and fields in the inspector, renamed.
+    @ "edit" => |s: &mut Gallery| {
+        s.load_editable();
+        s.arch.select(Some("orders".into()));
+        s.arch.drafts.0[0] = rune::TextEdit::new("Order service");
+        s.arch.set_field(0);
+        s.proposed();
+    };
     @ "create-light" => |s: &mut Gallery| {
         s.look = Look::new(ThemeId::EnterpriseLight, Appearance::Light);
         s.load_editable();
@@ -266,7 +274,7 @@ mod tests {
 
     #[test]
     fn every_scene_draws_its_notation_within_budget() {
-        assert_eq!(SCENES.len(), 32);
+        assert_eq!(SCENES.len(), 33);
         for (name, f) in SCENES {
             let mut s = init();
             f(&mut s);
@@ -280,6 +288,29 @@ mod tests {
             let named = rt.elements().into_iter().filter(|e| e.key.as_deref().is_some_and(|k| k.starts_with("arch-") || k.starts_with("wire-"))).count();
             assert!(named > 0, "{name} draws elements");
         }
+    }
+
+    /// Through Rune: dragging the background pans (the delta is wider than the view), and a
+    /// press on empty space that does not move clears the selection.
+    #[test]
+    fn dragging_the_background_pans_and_a_click_clears() {
+        let mut rt = runtime(Gallery::new(Notation::Delta, Look::default()));
+        let e = rt.elements().into_iter().find(|e| e.key.as_deref() == Some("architecture")).expect("the drawing");
+        let (x, y) = (e.rect[0] + 12.0, e.rect[1] + 12.0);
+        rt.update(|s, _| s.arch.select(Some("after/queue".into())));
+        let pan = rt.state.arch.view.pan;
+        rt.pointer_down(x + 200.0, y);
+        rt.pointer_move(x + 170.0, y + 1.0);
+        rt.pointer_move(x + 140.0, y + 2.0);
+        rt.pointer_up(x + 140.0, y + 2.0);
+        rt.frame(1.0 / 60.0);
+        let moved = rt.state.arch.view.pan;
+        assert!((moved.x - pan.x + 60.0).abs() < 1.0, "{pan:?} -> {moved:?}");
+        assert_eq!(rt.state.arch.selected.as_deref(), Some("after/queue"), "a drag keeps the selection");
+        rt.pointer_down(x, y);
+        rt.pointer_up(x, y);
+        rt.frame(2.0 / 60.0);
+        assert_eq!(rt.state.arch.selected, None);
     }
 
     /// Through Rune: a press on a node selects it and says so; Escape clears; + zooms; the
@@ -318,6 +349,109 @@ mod tests {
         rt.pointer_down(x, y);
         rt.pointer_up(x, y);
         rt.frame(rt.state.arch.view.zoom as f64);
+    }
+
+    fn hit_key(rt: &mut Runtime<Gallery>, k: Key) {
+        rt.key(KeyEvent { key: k, mods: rune::Mods::default() });
+        rt.frame(rt.state.arch.view.zoom as f64 + 0.5);
+    }
+
+    /// Drags the centre of element `from` to the centre of element `to`, in steps.
+    fn drag(rt: &mut Runtime<Gallery>, from: &str, to: &str) {
+        let at = |rt: &Runtime<Gallery>, k: &str| rt.elements().into_iter().find(|e| e.key.as_deref() == Some(k)).map(|e| (e.rect[0] + e.rect[2] / 2.0, e.rect[1] + e.rect[3] / 2.0)).unwrap_or_else(|| panic!("no element {k}"));
+        let ((x0, y0), (x1, y1)) = (at(rt, from), at(rt, to));
+        rt.pointer_down(x0, y0);
+        for i in 1..=8 {
+            let t = i as f32 / 8.0;
+            rt.pointer_move(x0 + (x1 - x0) * t, y0 + (y1 - y0) * t);
+            rt.frame(0.1 * i as f64);
+        }
+        rt.pointer_up(x1, y1);
+        rt.frame(1.0);
+    }
+
+    /// Through Rune, every element and link edited by its id (Dafrion's rule): the inspector
+    /// names the id; typing a new name and Return renames; dragging a service onto the data zone
+    /// is refused with the reason and changes nothing, onto a new service zone moves it; the
+    /// Delete key deletes a selected link, and the inspector's Delete an element with its links.
+    #[test]
+    fn the_inspector_drag_and_delete_edit_by_id() {
+        let mut rt = runtime(Gallery::editable(Look::default()));
+        press(&mut rt, "arch-orders");
+        let id = rt.elements().into_iter().find(|e| e.key.as_deref() == Some("inspector-id")).and_then(|e| e.text.or(e.label)).unwrap_or_default();
+        assert!(id.contains("orders"), "{id:?}");
+        press(&mut rt, "field-0");
+        hit_key(&mut rt, Key::End);
+        for _ in 0.."Orders service".len() {
+            hit_key(&mut rt, Key::Backspace);
+        }
+        hit_key(&mut rt, Key::Text("Order service".into()));
+        hit_key(&mut rt, Key::Enter);
+        let host = |rt: &Runtime<Gallery>| rt.state.host.as_ref().unwrap().landscape.clone();
+        assert_eq!(host(&rt).component("orders").unwrap().name, "Order service");
+        assert!(rt.state.arch.figure.block("orders").unwrap().name.starts_with("Order service"), "drawn from the new revision");
+        assert_eq!(rt.state.arch.selected.as_deref(), Some("orders"), "the selection follows the id");
+
+        let revision = rt.state.host.as_ref().unwrap().revision;
+        drag(&mut rt, "arch-catalog", "arch-data");
+        assert_eq!(host(&rt).component("catalog").unwrap().scope.as_deref(), Some("app"));
+        assert_eq!(rt.state.host.as_ref().unwrap().revision, revision, "refused: nothing changed");
+        let notice = rt.state.arch.notice.clone().unwrap_or_default();
+        assert!(notice.contains("Refused: a service cannot go in Data"), "{notice}");
+
+        rt.update(|s, _| s.arch.select(None));
+        rt.frame(2.0);
+        press(&mut rt, "tool-service-zone");
+        let zone = rt.state.arch.selected.clone().expect("the new zone is selected");
+        drag(&mut rt, "arch-catalog", &format!("arch-{zone}"));
+        assert_eq!(host(&rt).component("catalog").unwrap().scope.as_deref(), Some(zone.as_str()), "{:?}", rt.state.arch.notice);
+
+        press(&mut rt, "wire-l1");
+        assert_eq!(rt.state.arch.selected.as_deref(), Some("l1"));
+        hit_key(&mut rt, Key::Delete);
+        assert!(!host(&rt).links.iter().any(|k| k.id == "l1"), "{:?}", rt.state.arch.notice);
+
+        press(&mut rt, "arch-orders");
+        press(&mut rt, "delete");
+        let l = host(&rt);
+        assert!(l.component("orders").is_none() && !l.links.iter().any(|k| k.from == "orders" || k.to == "orders"), "{:?} {:?}", rt.state.arch.selected, rt.state.arch.notice);
+        assert_eq!(rt.state.arch.selected, None, "the deleted element is no longer selected");
+    }
+
+    /// Through Rune, undo: the button and Ctrl+Z each propose the inverse of the last accepted
+    /// edit, newest first; a deleted element comes back with its links and is selected, a
+    /// rename and a move are put back, and with nothing left the button is disabled.
+    #[test]
+    fn undo_puts_back_each_edit_newest_first() {
+        let mut rt = runtime(Gallery::editable(Look::default()));
+        let original = rt.state.host.as_ref().unwrap().landscape.clone();
+        let host = |rt: &Runtime<Gallery>| rt.state.host.as_ref().unwrap().landscape.clone();
+        let undo_label = |rt: &Runtime<Gallery>| rt.elements().into_iter().find(|e| e.key.as_deref() == Some("undo")).and_then(|e| e.label).unwrap_or_default();
+        assert!(undo_label(&rt).contains("nothing to undo"));
+        press(&mut rt, "arch-orders");
+        rt.update(|s, _| s.arch.drafts.0[0] = rune::TextEdit::new("Order service"));
+        press(&mut rt, "apply");
+        press(&mut rt, "tool-service-zone");
+        let zone = rt.state.arch.selected.clone().unwrap();
+        drag(&mut rt, "arch-catalog", &format!("arch-{zone}"));
+        press(&mut rt, "arch-orders");
+        press(&mut rt, "delete");
+        assert!(host(&rt).component("orders").is_none());
+
+        press(&mut rt, "undo");
+        let l = host(&rt);
+        assert_eq!(l.component("orders").unwrap().name, "Order service", "the deleted service is back");
+        assert_eq!(l.links.iter().filter(|k| k.from == "orders" || k.to == "orders").count(), 2, "with its links");
+        assert_eq!(rt.state.arch.selected.as_deref(), Some("orders"), "and selected");
+        assert!(rt.state.arch.notice.as_deref().unwrap().starts_with("Undo: Restore Order service and its 2 links"));
+        press(&mut rt, "arch-catalog");
+        rt.key(KeyEvent { key: Key::Text("z".into()), mods: rune::Mods { cmd: true, ctrl: true, ..rune::Mods::default() } });
+        rt.frame(9.0);
+        assert_eq!(host(&rt).component("catalog").unwrap().scope.as_deref(), Some("app"), "Ctrl+Z moved it back");
+        press(&mut rt, "undo");
+        press(&mut rt, "undo");
+        assert_eq!(host(&rt), original, "everything undone");
+        assert!(undo_label(&rt).contains("nothing to undo"));
     }
 
     /// Through Rune: select a service, open its quicklink, pick "SQL → new Store": the host
