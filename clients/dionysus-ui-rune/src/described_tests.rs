@@ -873,3 +873,342 @@ fn the_shell_keeps_its_standard_functions_whatever_the_model() {
     let rt = on(State::external(Box::leak(Box::new(off)), &format!("127.0.0.1:{port}")));
     assert!(!rt.elements().iter().any(|e| e.label.as_deref() == Some("Settings")), "turned off by hand: no entry");
 }
+
+// ---- Files and display types: the file chooser, text, link and image values ----
+
+/// Notes whose attachment is a file chosen on this computer and shown as an image, and whose site
+/// is a link; the title stays text.
+fn pictured() -> &'static AppDescription {
+    let d = AppDescription::crud("Notes", "notes", &NOTES, "NotesController", &["Note", "Folder"])
+        .hint("Note", "site", Hint::editor(Editor::Link).display(Display::Link))
+        .hint("Note", "attachment", Hint::editor(Editor::File).display(Display::Image));
+    let d = AppDescription { columns: vec![("Note", vec!["title", "site", "attachment"])], ..d };
+    Box::leak(Box::new(d))
+}
+
+/// A directory of its own under the system's temporary directory, for this test's files.
+fn scratch(name: &str) -> std::path::PathBuf {
+    let dir = std::env::temp_dir().join(format!("dionysus-{name}-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    dir
+}
+
+/// A tiny opaque PNG, `w` × `h`.
+fn png(path: &std::path::Path, w: u32, h: u32) {
+    let mut encoder = png::Encoder::new(std::fs::File::create(path).unwrap(), w, h);
+    encoder.set_color(png::ColorType::Rgba);
+    encoder.set_depth(png::BitDepth::Eight);
+    let pixels: Vec<u8> = (0..w * h).flat_map(|i| [200, (i * 40 % 256) as u8, 80, 255]).collect();
+    encoder.write_header().unwrap().write_image_data(&pixels).unwrap();
+}
+
+/// The image nodes of the accessibility tree: (name, description, busy).
+fn images(rt: &Runtime<Ui>) -> Vec<(String, String, bool)> {
+    let tree = rt.accessibility_tree();
+    let found = tree.nodes.iter().filter(|(_, n)| format!("{:?}", n.role()) == "Image");
+    found.map(|(_, n)| (n.label().unwrap_or_default().to_owned(), n.description().unwrap_or_default().to_owned(), n.is_busy())).collect()
+}
+
+fn pictured_form() -> Runtime<Ui> {
+    let authority = crate::authority(&format!("http://{}", serve_notes())).unwrap();
+    // Tall enough that the file field's buttons are on screen without scrolling.
+    let mut rt = Runtime::new(Ui::new(State::external(pictured(), &authority)), render::view, (1000.0, 1300.0), Env { system_dark: true, scale: 1.0 });
+    wait(&mut rt, "the empty note list", |rt| shows(rt, "No notes on the server"));
+    act(&mut rt, |s| s.app.gesture("NoteClient", Gesture::Choose { action: "add", entity: None }));
+    rt
+}
+
+const CHOSEN: &str = "/chosen/poster.png";
+
+/// The file field: Browse… opens the chooser (a fake here: no dialog in a test), the chosen file
+/// fills the field, a cancellation leaves it as it was, a chooser that cannot open says why, the
+/// field stays typeable and Clear empties it.
+#[test]
+fn a_file_field_is_filled_by_the_file_chooser() {
+    let mut rt = pictured_form();
+    assert!(shows(&rt, "Button Browse files for attachment") && shows(&rt, "path of a file on this computer"), "{:#?}", names(&rt));
+    assert!(!shows(&rt, "Clear attachment"), "nothing to clear yet");
+
+    rt.state.chooser = |s, field, _| s.chosen(field, Ok(Some(std::path::PathBuf::from(CHOSEN))));
+    click(&mut rt, "Browse files for attachment");
+    assert_eq!(rt.state.fields["attachment"].text.as_str(), CHOSEN);
+    assert_eq!(rt.state.app.client.draft(rt.state.app.location()).and_then(|d| d.get("attachment")).map(crate::transport::show).as_deref(), Some(CHOSEN));
+
+    rt.state.chooser = |s, field, _| s.chosen(field, Ok(None));
+    click(&mut rt, "Browse files for attachment");
+    assert_eq!(rt.state.fields["attachment"].text.as_str(), CHOSEN, "cancelled: unchanged");
+
+    rt.state.chooser = |s, field, _| s.chosen(field, Err(rune::FileDialogError("no portal".into())));
+    click(&mut rt, "Browse files for attachment");
+    assert!(shows(&rt, "The file chooser could not open: no portal") && rt.state.fields["attachment"].text.as_str() == CHOSEN, "{:#?}", names(&rt));
+
+    // By keyboard: Tab from the field reaches Browse…, and Return opens the chooser.
+    rt.state.chooser = |s, field, _| s.chosen(field, Ok(Some(std::path::PathBuf::from("/by/keyboard.png"))));
+    rt.update(|_, tx| tx.focus("field-attachment".to_owned(), true));
+    settle(&mut rt);
+    assert_eq!(focused(&rt), "textbox attachment");
+    press(&mut rt, Key::Tab);
+    assert_eq!(focused(&rt), "button Browse files for attachment");
+    press(&mut rt, Key::Enter);
+    assert_eq!(rt.state.fields["attachment"].text.as_str(), "/by/keyboard.png");
+
+    act(&mut rt, |s| s.type_text("attachment", "/typed/by/hand.png"));
+    assert_eq!(rt.state.fields["attachment"].text.as_str(), "/typed/by/hand.png");
+    click(&mut rt, "Clear attachment");
+    assert_eq!(rt.state.fields["attachment"].text.as_str(), "");
+}
+
+/// Wherever a value is shown, its display type decides: text as text, a link as a link, an image
+/// as the image (a skeleton while it loads, a broken-image box saying why when it cannot be
+/// shown), in the List Report, on the Object Page and under the field of the Edit Form.
+#[test]
+fn values_are_shown_by_their_display_type() {
+    let dir = scratch("display");
+    let poster = dir.join("poster.png");
+    png(&poster, 6, 4);
+    let (poster, missing) = (poster.to_string_lossy().into_owned(), dir.join("missing.png").to_string_lossy().into_owned());
+    let mut rt = pictured_form();
+    for (title, attachment) in [("Shown", poster.as_str()), ("Gone", missing.as_str())] {
+        act(&mut rt, |s| s.app.gesture("NoteClient", Gesture::Choose { action: "add", entity: None }));
+        act(&mut rt, |s| {
+            s.type_text("title", title);
+            s.type_text("site", "https://example.org/plan");
+            s.type_text("attachment", attachment);
+        });
+        submit_and_wait(&mut rt, "the note's create");
+        assert_eq!(here(&rt), ("NoteClient", ViewKind::Detail), "{:?}", rt.state.app.refusal());
+    }
+
+    // Detail (the last one, whose file is missing): text, a link, a broken image saying why.
+    wait(&mut rt, "the broken image", |rt| images(rt).iter().any(|(n, ..)| n == "attachment: missing.png, not shown"));
+    let broken = images(&rt).into_iter().find(|(n, ..)| n == "attachment: missing.png, not shown").unwrap();
+    assert_eq!(broken.1, format!("no such file: {missing}"));
+    assert!(read_only(&rt, "title") && shows(&rt, "Gone"), "title is text: {:#?}", names(&rt));
+    assert!(names(&rt).iter().any(|n| n.starts_with("Link ") && n.contains("https://example.org/plan")), "{:#?}", names(&rt));
+
+    // List: the title as text, the site as a link in its cell, thumbnails inside the row height.
+    act(&mut rt, |s| s.app.gesture("NoteClient", Gesture::Choose { action: "list", entity: None }));
+    wait(&mut rt, "the thumbnails", |rt| images(rt).iter().any(|(n, d, busy)| n == "attachment: poster.png" && *d == poster && !busy));
+    let shown = images(&rt);
+    assert!(shown.iter().any(|(n, d, _)| n == "attachment: missing.png, not shown" && d.starts_with("no such file")), "{shown:?}");
+    assert_eq!(names(&rt).iter().filter(|n| n.starts_with("Link ") && n.contains("https://example.org/plan")).count(), 2, "{:#?}", names(&rt));
+    assert!(shows(&rt, "Shown") && shows(&rt, "Gone"));
+    let thumbnail = rt.elements().into_iter().find(|e| e.label.as_deref() == Some("attachment: poster.png")).unwrap();
+    assert!(thumbnail.rect[3] <= 40.0 - 8.0, "the row keeps its height: {:?}", thumbnail.rect);
+
+    // Loading: a skeleton, busy, until the image is read and decoded.
+    act(&mut rt, |s| {
+        s.pictures.entries.lock().unwrap().insert(poster.clone(), crate::picture::Picture::Loading);
+    });
+    assert!(images(&rt).iter().any(|(n, d, busy)| n == "attachment: poster.png, loading" && *d == poster && *busy), "{:?}", images(&rt));
+    act(&mut rt, |s| {
+        s.pictures.entries.lock().unwrap().remove(&poster);
+    });
+
+    // Detail of the shown one: the image, its location as the description.
+    let id = rt.state.app.client.list(rt.state.app.location()).unwrap().data.iter().find(|id| rt.state.app.client.entity(id).is_some_and(|r| crate::transport::show(&r.data.values["title"]) == "Shown")).cloned().unwrap();
+    act(&mut rt, |s| s.app.open("NoteClient", s.app.desc.kind_of_type("Note").unwrap(), id.clone()));
+    wait(&mut rt, "the image on the page", |rt| images(rt).iter().any(|(n, d, busy)| n == "attachment: poster.png" && *d == poster && !busy));
+
+    // Edit: the file field, with the image and the link previewed under their fields.
+    act(&mut rt, |s| s.app.gesture("NoteClient", Gesture::Choose { action: "edit", entity: Some(id.clone()) }));
+    wait(&mut rt, "the preview", |rt| images(rt).iter().any(|(n, d, _)| n == "Preview of attachment: poster.png" && *d == poster));
+    assert!(shows(&rt, "Button Browse files for attachment") && shows(&rt, "Button Clear attachment"), "{:#?}", names(&rt));
+    assert!(names(&rt).iter().any(|n| n.starts_with("Link ") && n.contains("https://example.org/plan")), "the link under its field: {:#?}", names(&rt));
+    std::fs::remove_dir_all(dir).unwrap();
+}
+
+/// A relationship row of an entity known by an image value shows that image beside its label.
+#[test]
+fn an_entity_known_by_an_image_shows_it_in_relationship_rows() {
+    let dir = scratch("rows");
+    let poster = dir.join("poster.png");
+    png(&poster, 4, 6);
+    let poster = poster.to_string_lossy().into_owned();
+    let mut d = AppDescription::crud("Notes", "notes", &NOTES, "NotesController", &["Note", "Folder"]).hint("Note", "attachment", Hint::editor(Editor::File).display(Display::Image));
+    d.labels.retain(|(ty, _)| *ty != "Note");
+    d.labels.push(("Note", "attachment"));
+    let d: &'static AppDescription = Box::leak(Box::new(d));
+    let authority = crate::authority(&format!("http://{}", serve_notes())).unwrap();
+    let mut rt = on(State::external(d, &authority));
+    wait(&mut rt, "the empty note list", |rt| shows(rt, "No notes on the server"));
+    act(&mut rt, |s| s.app.gesture("FolderClient", Gesture::Choose { action: "add", entity: None }));
+    act(&mut rt, |s| s.type_text("name", "Inbox"));
+    submit_and_wait(&mut rt, "the folder's create");
+    let inbox = rt.state.app.location().entity.clone().unwrap();
+    act(&mut rt, |s| s.app.gesture("NoteClient", Gesture::Choose { action: "add", entity: None }));
+    act(&mut rt, |s| s.type_text("attachment", &poster));
+    act(&mut rt, |s| s.app.picking = Some(app::Pick::Field("folder".into())));
+    act(&mut rt, |s| s.app.picked(inbox.clone()));
+    submit_and_wait(&mut rt, "the note's create");
+    let folder = rt.state.app.desc.kind_of_type("Folder").unwrap().client;
+    act(&mut rt, |s| s.app.open(folder, s.app.desc.kind_of_type("Folder").unwrap(), inbox.clone()));
+    wait(&mut rt, "the thumbnail in the notes row", |rt| images(rt).iter().any(|(n, d, busy)| n == "notes: poster.png" && *d == poster && !busy));
+    std::fs::remove_dir_all(dir).unwrap();
+}
+
+// ---- Composition, aggregation and association, from both ends ----
+
+/// An album owns its covers (composition); it sits on one shelf (an association, required) and
+/// may have an artist (an aggregation).
+static ALBUMS: Model = Model {
+    types: &[
+        EntityType { name: "Album", extends: None, is_abstract: false, values: &[V::text("title")], value_references: &[] },
+        EntityType { name: "Cover", extends: None, is_abstract: false, values: &[V::text("file")], value_references: &[] },
+        EntityType { name: "Shelf", extends: None, is_abstract: false, values: &[V::text("name")], value_references: &[] },
+        EntityType { name: "Artist", extends: None, is_abstract: false, values: &[V::text("name")], value_references: &[] },
+    ],
+    relationships: &[
+        Relationship { name: "Album_Cover", kind: RelKind::Composition, parent: end("Album", "album", 1, Some(1)), child: end("Cover", "covers", 0, None) },
+        Relationship { name: "Shelf_Album", kind: RelKind::Association, parent: end("Shelf", "shelf", 1, Some(1)), child: end("Album", "albums", 0, None) },
+        Relationship { name: "Artist_Album", kind: RelKind::Aggregation, parent: end("Artist", "artist", 0, Some(1)), child: end("Album", "records", 0, None) },
+    ],
+};
+
+fn albums() -> &'static AppDescription {
+    Box::leak(Box::new(AppDescription::crud("Albums", "albums", &ALBUMS, "AlbumsController", &["Album", "Cover", "Shelf", "Artist"])))
+}
+
+/// The server Dafrion's DigitalRust cartridge generates for `ALBUMS`: the generic CRUD only.
+fn serve_albums() -> String {
+    let (tx, rx) = std::sync::mpsc::channel();
+    std::thread::spawn(move || {
+        let rt = tokio::runtime::Builder::new_current_thread().enable_all().build().unwrap();
+        rt.block_on(async move {
+            let controller = ["Album", "Cover", "Shelf", "Artist"].iter().fold(Controller::new("AlbumsController"), |c, ty| c.crud(&ALBUMS, ty));
+            let server = Arc::new(Dispatcher::new(MemoryStore::new(&ALBUMS)).controller(controller));
+            let manifest = Manifest { id: "albums".into(), name: "Albums".into(), version: "1".into(), needs: Needs { specification: "3.0".into(), level: Level::C }, operations: server.operations().map(|o| o.name.clone()).collect(), binding: None };
+            let manager = Arc::new(ComponentManager::default());
+            manager.install(manifest, server).unwrap();
+            let codecs = Arc::new(digitalrust_codecs::CodecRegistry::default().with(digitalrust_codecs::JsonCodec));
+            let router: axum::Router = digitalrust_axum::components(manager, codecs, 64);
+            let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+            tx.send(listener.local_addr().unwrap().to_string()).unwrap();
+            axum::serve(listener, router).await.unwrap();
+        });
+    });
+    rx.recv().unwrap()
+}
+
+#[test]
+fn a_crud_description_removes_composed_children_by_their_delete() {
+    let d = albums();
+    let remove = d.role_action("AlbumClient", "covers", Offer::Remove).expect("Remove from the parent's end");
+    assert_eq!((remove.action, remove.operation.method, remove.far, remove.near), ("remove_covers", "delete_cover", None, None));
+    assert!(d.role_action("CoverClient", "album", Offer::Remove).is_none(), "not from the child's end");
+    for (client, role) in [("ShelfClient", "albums"), ("ArtistClient", "records"), ("AlbumClient", "shelf"), ("AlbumClient", "artist")] {
+        assert!(d.role_action(client, role, Offer::Remove).is_none(), "{client} {role}: an association or aggregation only detaches");
+    }
+    let input = |op: &str| d.operations.iter().find(|o| o.name == op).unwrap().input.iter().map(|f| f.name.as_str()).collect::<Vec<_>>();
+    // The generic CRUD: a cover is created with its album; its update cannot move it; an album's
+    // update takes its shelf (association) and artist (aggregation).
+    assert!(input("create_cover").contains(&"album") && !input("update_cover").contains(&"album"));
+    assert!(input("update_album").contains(&"shelf") && input("update_album").contains(&"artist"));
+}
+
+/// Over HTTP against the generic CRUD: a required to-one association is chosen on the album's
+/// forms and checked before sending; covers are added from the album with the album fixed, shown
+/// with a link back, removed by deleting them, and deleted with their album, while the shelf
+/// (association) and the artist (aggregation) stay.
+#[test]
+fn a_composition_is_owned_from_the_parent_and_deleted_with_it() {
+    let authority = crate::authority(&format!("http://{}", serve_albums())).unwrap();
+    let mut rt = Runtime::new(Ui::new(State::external(albums(), &authority)), render::view, (1000.0, 1300.0), Env { system_dark: true, scale: 1.0 });
+    wait(&mut rt, "the empty album list", |rt| shows(rt, "No albums on the server"));
+    let create = |rt: &mut Runtime<Ui>, client: &'static str, field: &str, value: &str| {
+        act(rt, |s| s.app.gesture(client, Gesture::Choose { action: "add", entity: None }));
+        act(rt, |s| s.type_text(field, value));
+        submit_and_wait(rt, value);
+        assert_eq!(rt.state.app.location().view, ViewKind::Detail, "{value}: {:?}", rt.state.app.refusal());
+        rt.state.app.location().entity.clone().unwrap()
+    };
+    let top = create(&mut rt, "ShelfClient", "name", "Top");
+    let artist = create(&mut rt, "ArtistClient", "name", "Ann");
+
+    // A: the required association, left empty, is the client's problem; nothing is sent.
+    act(&mut rt, |s| s.app.gesture("AlbumClient", Gesture::Choose { action: "add", entity: None }));
+    assert!(shows(&rt, "Select shelf") && shows(&rt, "Select artist"), "{:#?}", names(&rt));
+    act(&mut rt, |s| s.type_text("title", "Blue"));
+    act(&mut rt, |s| s.app.submit());
+    assert!(idle(&rt) && here(&rt) == ("AlbumClient", ViewKind::Edit));
+    assert!(shows(&rt, "Shelf: Choose a shelf") && shows(&rt, "Create is unavailable"), "{:#?}", names(&rt));
+    assert!(!rt.state.app.problems().iter().any(|p| p.field == "artist"), "an optional end may stay empty");
+    act(&mut rt, |s| s.app.picking = Some(app::Pick::Field("shelf".into())));
+    act(&mut rt, |s| s.app.picked(top.clone()));
+    assert!(rt.state.app.problems().is_empty());
+    submit_and_wait(&mut rt, "the album's create");
+    let blue = rt.state.app.location().entity.clone().unwrap();
+    // The album's Edit Form selects its shelf, an association, as it selects its artist.
+    act(&mut rt, |s| s.app.gesture("AlbumClient", Gesture::Choose { action: "edit", entity: Some(blue.clone()) }));
+    wait(&mut rt, "the album's edit form", |rt| shows(rt, "Select shelf (Top)") && shows(rt, "Select artist"));
+    act(&mut rt, |s| s.app.picking = Some(app::Pick::Field("artist".into())));
+    act(&mut rt, |s| s.app.picked(artist.clone()));
+    submit_and_wait(&mut rt, "the album's update");
+
+    // C: covers added from the album's page, the album set and not changeable.
+    let cover = d_kind(&rt, "Cover");
+    for file in ["front.png", "back.png"] {
+        wait(&mut rt, "the album's page", |rt| here(rt) == ("AlbumClient", ViewKind::Detail) && shows(rt, "Button New cover…"));
+        act(&mut rt, |s| s.app.new_child("covers", cover));
+        assert_eq!(here(&rt), ("CoverClient", ViewKind::Edit));
+        assert!(shows(&rt, "album: Blue") && shows(&rt, "Set by the album this cover is created for.") && !shows(&rt, "Select album"), "{:#?}", names(&rt));
+        act(&mut rt, |s| s.type_text("file", file));
+        submit_and_wait(&mut rt, "the cover's create");
+        // The cover's page links to its album.
+        wait(&mut rt, "the cover's page", |rt| here(rt) == ("CoverClient", ViewKind::Detail) && shows(rt, "Button Blue"));
+        act(&mut rt, |s| s.app.open("CoverClient", s.app.desc.kind_of_type("Album").unwrap(), blue.clone()));
+    }
+    wait(&mut rt, "both covers under the album", |rt| shows(rt, "Remove front.png") && shows(rt, "Remove back.png"));
+    assert!(!shows(&rt, "Detach front.png"), "a composed child is removed, not detached");
+
+    // Remove deletes the cover, after the confirmation that says so.
+    let back = rt.state.app.client.entity(&blue).and_then(|r| crate::transport::related(&r.data, "covers")).unwrap().into_iter().find(|(_, l)| l == "back.png").unwrap().0;
+    act(&mut rt, |s| s.app.ask_remove("covers", back.clone()));
+    assert!(shows(&rt, "Remove and delete back.png?") && shows(&rt, "removing it deletes it"), "{:#?}", names(&rt));
+    act(&mut rt, |s| s.app.confirm_remove());
+    wait(&mut rt, "the removed cover", |rt| idle(rt) && !shows(rt, "Remove back.png") && shows(rt, "Remove front.png"));
+    act(&mut rt, |s| s.app.open("AlbumClient", cover, back.clone()));
+    wait(&mut rt, "the deleted cover", |rt| idle(rt) && shows(rt, "The server has no such cover."));
+
+    // The Edit Form shows the covers panel too.
+    act(&mut rt, |s| s.app.gesture("AlbumClient", Gesture::Choose { action: "edit", entity: Some(blue.clone()) }));
+    wait(&mut rt, "the edit form's covers", |rt| shows(rt, "Edit Blue") && shows(rt, "Remove front.png") && shows(rt, "Button New cover…"));
+
+    // Deleting the album: the dialog counts its covers; the server deletes them with it, while
+    // the shelf (association) and the artist (aggregation) stay.
+    act(&mut rt, |s| s.app.new_child("covers", cover));
+    act(&mut rt, |s| s.type_text("file", "inlay.png"));
+    submit_and_wait(&mut rt, "the third cover");
+    act(&mut rt, |s| s.app.open("CoverClient", s.app.desc.kind_of_type("Album").unwrap(), blue.clone()));
+    wait(&mut rt, "two covers again", |rt| shows(rt, "Remove inlay.png") && shows(rt, "Remove front.png"));
+    act(&mut rt, |s| s.app.ask_delete());
+    assert!(names(&rt).iter().any(|n| n.contains("Its 2 covers (") && n.contains("are deleted with it: the album owns them by composition")), "{:#?}", names(&rt));
+    act(&mut rt, |s| s.app.confirm_delete());
+    wait(&mut rt, "the album list", |rt| idle(rt) && here(rt) == ("AlbumClient", ViewKind::List) && shows(rt, "No albums on the server"));
+    act(&mut rt, |s| s.app.gesture("CoverClient", Gesture::Choose { action: "list", entity: None }));
+    wait(&mut rt, "no cover left", |rt| idle(rt) && shows(rt, "No covers on the server"));
+    for (client, name) in [("ShelfClient", "Top"), ("ArtistClient", "Ann")] {
+        act(&mut rt, |s| s.app.gesture(client, Gesture::Choose { action: "list", entity: None }));
+        wait(&mut rt, name, |rt| idle(rt) && shows(rt, name));
+    }
+}
+
+/// Deleting an entity whose composition has no child keeps the plain confirmation.
+#[test]
+fn a_delete_without_composed_children_says_nothing_about_them() {
+    let authority = crate::authority(&format!("http://{}", serve_albums())).unwrap();
+    let mut rt = on(State::external(albums(), &authority));
+    wait(&mut rt, "the empty album list", |rt| shows(rt, "No albums on the server"));
+    act(&mut rt, |s| s.app.gesture("ShelfClient", Gesture::Choose { action: "add", entity: None }));
+    act(&mut rt, |s| s.type_text("name", "Low"));
+    submit_and_wait(&mut rt, "the shelf");
+    let low = rt.state.app.location().entity.clone().unwrap();
+    act(&mut rt, |s| s.app.gesture("AlbumClient", Gesture::Choose { action: "add", entity: None }));
+    act(&mut rt, |s| s.type_text("title", "Red"));
+    act(&mut rt, |s| s.app.picking = Some(app::Pick::Field("shelf".into())));
+    act(&mut rt, |s| s.app.picked(low.clone()));
+    submit_and_wait(&mut rt, "the album");
+    wait(&mut rt, "the album's page", |rt| shows(rt, "Button New cover…"));
+    act(&mut rt, |s| s.app.ask_delete());
+    assert!(shows(&rt, "Delete Red?") && !shows(&rt, "deleted with it"), "{:#?}", names(&rt));
+}

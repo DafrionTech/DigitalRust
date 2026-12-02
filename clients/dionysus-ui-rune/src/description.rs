@@ -110,6 +110,9 @@ pub enum Offer {
     Clear,
     Attach,
     Detach,
+    /// Deletes a child its parent owns by composition: from the parent's end, the far type's
+    /// `delete_*` on the chosen child (a composed child does not outlive its parent link).
+    Remove,
 }
 
 /// A relationship widget's offer and the one public operation that performs it (Dionysus 2.6).
@@ -165,12 +168,16 @@ pub enum Picker {
     Eager,
 }
 
-/// How a read-only value is shown.
+/// How a value is shown wherever it is shown (Object Page, List Report cell, relationship rows,
+/// the preview under its field).
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum Display {
     #[default]
     Text,
+    /// A link the system browser opens.
     Link,
+    /// The value is the location of an image (a path or a `file://` URL), shown as the image.
+    Image,
 }
 
 /// A presentation hint for one attribute or relationship end: neutral data, client side only. It
@@ -263,6 +270,10 @@ pub struct AppDescription {
     pub columns: Vec<(&'static str, Vec<&'static str>)>,
     /// The standard functions the client carries ([`Standard::ALL`] from [`AppDescription::crud`]).
     pub standard: Standard,
+    /// Whether a form's required to-one end (minimum 1) left empty is the client's problem on
+    /// Save ("Choose a …"), so the server never creates a default entity for it (true from
+    /// [`AppDescription::crud`]); false leaves it to the server's defaults (Aphrodites 1.7).
+    pub choose_required: bool,
 }
 
 impl AppDescription {
@@ -274,8 +285,11 @@ impl AppDescription {
     /// (`attach_<role>`, `detach_<role>`, from either end that reaches the other) through the
     /// server's `link_<near>_<role>` and `unlink_<near>_<role>`, whose descriptors are added: the
     /// near end is the parent's unless only the parent's end is navigable, input `id` is the near
-    /// entity and input `<role>`, the far end's role, the far one. An entity is known by its
-    /// `name`, else by its type's first value.
+    /// entity and input `<role>`, the far end's role, the far one. A composition's children, from
+    /// the parent's end, are removed (`remove_<role>`) by the far type's `delete_*`, and created
+    /// through its `create_*`, which takes the parent's role. A to-one end of any kind that the
+    /// type's `update_*` takes is selected in its Edit Form. An entity is known by its `name`,
+    /// else by its type's first value.
     pub fn crud(title: &'static str, component: &'static str, model: &'static Model, server: &'static str, types: &[&'static str]) -> AppDescription {
         let controller = types.iter().fold(Controller::new(server), |c, ty| c.crud(model, ty));
         let operations: Vec<Operation> = Dispatcher::new(MemoryStore::new(model)).controller(controller).operations().cloned().collect();
@@ -313,6 +327,15 @@ impl AppDescription {
                 }
             }
         }
+        // A composition, from the parent's end: its children are created with the parent set
+        // (the far type's `create_*` takes the parent's role) and removed by deleting them.
+        for k in &kinds {
+            for side in model.sides(k.ty).filter(|s| s.far.navigable && s.near_is_parent && s.relationship.kind == RelKind::Composition) {
+                let Some(far) = kinds.iter().find(|f| f.ty == side.far.entity_type) else { continue };
+                let role = side.far.role;
+                role_actions.push(RoleAction { client: k.client, role, offer: Offer::Remove, action: leak(format!("remove_{role}")), operation: OperationRef { controller: server, method: far.delete }, far: None, near: None });
+            }
+        }
         let labels = types
             .iter()
             .filter_map(|&ty| {
@@ -320,7 +343,7 @@ impl AppDescription {
                 Some((ty, if named { "name" } else { model.values(ty).next()?.name }))
             })
             .collect();
-        AppDescription { title, component, model, operations, kinds, page_actions: Vec::new(), role_actions, labels, hints: Vec::new(), columns: Vec::new(), standard: Standard::ALL }
+        AppDescription { title, component, model, operations, kinds, page_actions: Vec::new(), role_actions, labels, hints: Vec::new(), columns: Vec::new(), standard: Standard::ALL, choose_required: true }
     }
 
     /// This description with `hint` on `ty`'s attribute or role `name`.
@@ -343,6 +366,11 @@ impl AppDescription {
 
     pub fn hint_of(&self, ty: &str, name: &str) -> Option<&Hint> {
         self.hints.iter().find(|(t, n, _)| *t == ty && *n == name).map(|(_, _, h)| h)
+    }
+
+    /// How `ty`'s attribute `name` is shown: its hint's display, else text.
+    pub fn display_of(&self, ty: &str, name: &str) -> Display {
+        self.hint_of(ty, name).map_or(Display::Text, |h| h.display)
     }
 
     pub fn hidden(&self, ty: &str, name: &str) -> bool {

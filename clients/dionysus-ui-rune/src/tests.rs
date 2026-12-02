@@ -332,7 +332,7 @@ fn work_scenario_as_editor() {
     let after = transport::related(&rt.state.app.client.entity(&fx).unwrap().data, "primaryPoster").unwrap();
     assert_eq!(after, [(poster[0].0.clone(), "film-x.png".to_owned())]);
     act(&mut rt, State::ask_delete);
-    assert!(shows(&rt, "Its primaryPoster") && shows(&rt, "is deleted with it"), "{:#?}", names(&rt));
+    assert!(shows(&rt, "Its poster ") && shows(&rt, "is deleted with it"), "{:#?}", names(&rt));
     assert_eq!(sent_once(&mut rt, State::confirm_delete), ["delete_movie"]);
     assert_eq!(here(&rt), ("MovieClient", ViewKind::List));
     assert_eq!(listed(&rt), ["Film One"]);
@@ -402,7 +402,7 @@ fn work_scenario_as_editor() {
 
     // 13. Delete M1: the poster goes with it; D1, P1, A1 stay; A1 has no movie.
     act(&mut rt, State::ask_delete);
-    assert!(shows(&rt, "Its primaryPoster film-one.png is deleted with it"), "{:#?}", names(&rt));
+    assert!(shows(&rt, "Its poster film-one.png is deleted with it"), "{:#?}", names(&rt));
     act(&mut rt, State::confirm_delete);
     assert_eq!(listed(&rt), ["Film Two"]);
     open(&mut rt, "Actor", &a1);

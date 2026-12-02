@@ -44,6 +44,9 @@ static FILMOLOGY: LazyLock<AppDescription> = LazyLock::new(|| AppDescription {
     hints: Vec::new(),
     columns: Vec::new(),
     standard: Standard::ALL,
+    // The work scenario's step 5 creates a movie with only its name: the server's defaults fill
+    // its required date, director and poster (Aphrodites 1.7).
+    choose_required: false,
 });
 
 const fn movie_op(method: &'static str) -> OperationRef {

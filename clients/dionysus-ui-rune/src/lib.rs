@@ -24,6 +24,7 @@ pub mod filmology;
 pub mod galaxy_view;
 pub mod graph_view;
 mod http;
+pub mod picture;
 pub mod render;
 pub mod settings;
 mod settings_page;
@@ -390,7 +391,10 @@ pub fn run(description: AppDescription, options: Options) -> Result<(), RunError
     RUN.set((desc, authority, options)).map_err(|_| RunError::AlreadyRunning)?;
     rune::run(AppSpec {
         poll: Some(render::poll),
-        setup: Some(|s: &mut Ui, waker| s.app.set_wake(waker)),
+        setup: Some(|s: &mut Ui, waker| {
+            s.app.set_wake(waker.clone());
+            s.pictures = picture::Pictures::new(waker);
+        }),
         ..AppSpec::new(title, (1000.0, 760.0), init_described, render::view)
     });
     Ok(())
@@ -410,7 +414,10 @@ pub fn spec(gallery: bool) -> AppSpec<Ui> {
         scenes: SCENES,
         poll: Some(render::poll),
         // HTTP answers arrive on the worker thread, which wakes the window to deliver them.
-        setup: Some(|s: &mut Ui, waker| s.app.set_wake(waker)),
+        setup: Some(|s: &mut Ui, waker| {
+            s.app.set_wake(waker.clone());
+            s.pictures = picture::Pictures::new(waker);
+        }),
         ..AppSpec::new("Filmology", (1000.0, 760.0), init, render::view)
     }
 }
