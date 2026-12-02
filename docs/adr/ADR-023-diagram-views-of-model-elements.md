@@ -94,7 +94,9 @@ These criteria demonstrate compatibility, not certification.
 
    **Not yet done:**
    - `external` (scopes, components) and `dashed` (links) stay in `Landscape` as model facts, approved by the owner.
-   - **View state is not `DiagramViewState` yet.** Pins (`Moves`, the class editor's saved text) are keyed by element id, which equals the occurrence id wherever an element is drawn once. Using `digitalrust-view`'s `DiagramViewState` needs IRI occurrence ids, the scheme is approved; this is the next part.
+   - **Ids.** `ElementId::digitalrust` and `RelationshipId::digitalrust` build `urn:digitalrust:<component>:<type>:<id>`, percent-encoding each part. `ViewNodeId::of_element` and `ViewConnectorId::of_relationship` derive occurrence ids as Dafrion does. Test `native_occurrence_ids_are_derived_as_dafrion_derives_them` re-derives every node and connector id of a native diagram saved by Dafrion and gets the same ids. This adds `sha2` to `digitalrust-view`: it is already in the workspace (`digitalrust-codecs`) and follows from the approved derivation.
+   - **Class editor view state.** `ClassEditor::view_state` and `load_view_state` write and read pins and collapsed classes as a `DiagramViewState`, keyed by occurrence (`urn:digitalrust:<component>:Class:<id>`). Sizes have no place in Dafrion's view state, so they stay in the editor's own text. Hidden occurrences are read but not drawn yet.
+   - **Not yet using the view state:** the model and architecture views' pins (`Moves`, the architecture drag) are still keyed by element id, and nothing stores a view state yet. Storage comes with step 6.
 5. Split view edits from model edits in the Rune client.
 6. Add client and HTTP operations with a consumer-owned store.
 7. Cross-check saved views in both directions.
@@ -109,3 +111,4 @@ These criteria demonstrate compatibility, not certification.
 - 2026-12-02: Layout merge implemented: one layout in `digitalrust-view`, used by Dionysus; its own layout and `architecture.rs`'s ranking retired. Crossing counts no worse than either previous layout on four fixtures.
 - 2026-12-02: Step 4 started: Dionysus drawn items carry source references, occurrence keys are distinct, and emphasis moved to the view. `external` and `dashed` kept in the snapshot as model facts.
 - 2026-12-02: Owner approved the `urn:digitalrust` reference scheme and occurrence ids, and keeping `external` and `dashed` as model facts.
+- 2026-12-02: `urn:digitalrust` ids and Dafrion-compatible occurrence ids added to `digitalrust-view`; the class editor reads and writes its pins and collapsed classes as a `DiagramViewState`.
