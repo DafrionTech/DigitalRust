@@ -390,88 +390,49 @@ pub const GAP_Y: f32 = 110.0;
 /// Space between parallel edges of the same two nodes.
 const PARALLEL: f32 = 18.0;
 
-/// A deterministic layered layout: supertypes above subtypes and composition parents above their
-/// parts; aggregations and associations do not rank, so the diagram stays shallow. Nodes are
-/// ordered within each layer by the barycentre of their neighbours.
+/// A deterministic layered layout (`digitalrust_view::layout_graph_with`, ADR-023): supertypes
+/// above subtypes and composition parents above their parts; aggregations and associations do
+/// not rank, so the diagram stays shallow, but still order the layers and widen gaps for their
+/// labels. Each layer is centred.
 // shortcut: no dummy nodes for edges that skip layers, so a long edge may pass under a node;
 // add them (Sugiyama) when a model's diagram shows it.
 pub fn layout(g: &Graph) -> Layout {
-    let n = g.nodes.len();
-    let ranked: Vec<&Edge> = g.edges.iter().filter(|e| matches!(e.kind, EdgeKind::Inheritance | EdgeKind::Realization | EdgeKind::Composition | EdgeKind::Dependency | EdgeKind::Link) && e.from != e.to).collect();
-    // Longest path from the top; at most n passes, so a cycle cannot loop forever.
-    let mut layer = vec![0usize; n];
-    for _ in 0..n {
-        let mut moved = false;
-        for e in &ranked {
-            if layer[e.to] <= layer[e.from] && layer[e.from] + 1 < n {
-                layer[e.to] = layer[e.from] + 1;
-                moved = true;
-            }
-        }
-        if !moved {
-            break;
-        }
+    use digitalrust_view::{GraphLayoutDirection, GraphLayoutEdge, GraphLayoutNode, GraphLayoutOptions, LAYOUT_EDGE_CEILING, LAYOUT_NODE_CEILING, MAX_LAYOUT_NODE_EXTENT, MIN_LAYOUT_NODE_EXTENT};
+    if g.nodes.is_empty() {
+        return Layout::default();
     }
-    // A node nothing ranks above sits just above its highest child, not at the top.
-    for i in 0..n {
-        if ranked.iter().any(|e| e.to == i) {
-            continue;
-        }
-        if let Some(min) = ranked.iter().filter(|e| e.from == i).map(|e| layer[e.to]).min() {
-            layer[i] = min.saturating_sub(1);
-        }
+    // Input position as the occurrence id keeps the declared order where nothing else decides.
+    let id = |i: usize| format!("{i:06}");
+    let extent = |v: f32| f64::from(v).clamp(MIN_LAYOUT_NODE_EXTENT, MAX_LAYOUT_NODE_EXTENT);
+    let nodes: Vec<GraphLayoutNode> = g.nodes.iter().enumerate().map(|(i, n)| GraphLayoutNode { id: id(i), width: extent(n.size.0), height: extent(n.size.1) }).collect();
+    let edges: Vec<GraphLayoutEdge> = g
+        .edges
+        .iter()
+        .map(|e| GraphLayoutEdge {
+            source: id(e.from),
+            target: id(e.to),
+            ranks: matches!(e.kind, EdgeKind::Inheritance | EdgeKind::Realization | EdgeKind::Composition | EdgeKind::Dependency | EdgeKind::Link),
+            label_width: f64::from(label_texts(e).iter().map(|t| t.2).sum::<f32>() + 16.0).min(MAX_LAYOUT_NODE_EXTENT),
+        })
+        .collect();
+    let options = GraphLayoutOptions { direction: GraphLayoutDirection::TopToBottom, margin: 0.0, rank_gap: f64::from(GAP_Y), node_gap: f64::from(GAP_X), max_nodes: LAYOUT_NODE_CEILING, max_edges: LAYOUT_EDGE_CEILING, max_rank_size: 0 };
+    // shortcut: past 2000 nodes or 10000 edges every node sits at the origin; page or cluster
+    // such a model before drawing it.
+    let placed = digitalrust_view::layout_graph_with(&nodes, &edges, &options).unwrap_or_default();
+    let mut nodes: Vec<Rect> = (0..g.nodes.len()).map(|i| placed.get(&id(i)).map_or_else(Rect::default, |b| Rect { x: b.x() as f32, y: b.y() as f32, w: b.width() as f32, h: b.height() as f32 })).collect();
+    // Centre each layer on x = 0, and centre each node vertically in its layer.
+    let mut layers: std::collections::BTreeMap<u32, Vec<usize>> = std::collections::BTreeMap::new();
+    for (i, r) in nodes.iter().enumerate() {
+        layers.entry(r.y.to_bits()).or_default().push(i);
     }
-    let neighbours = |i: usize| g.edges.iter().filter_map(move |e| if e.from == i { Some(e.to) } else if e.to == i { Some(e.from) } else { None });
-    // A node no edge ranks (only aggregations or associations) sits just above its highest neighbour.
-    for i in 0..n {
-        if ranked.iter().any(|e| e.from == i || e.to == i) {
-            continue;
+    for row in layers.values() {
+        let left = row.iter().map(|&i| nodes[i].x).fold(f32::INFINITY, f32::min);
+        let right = row.iter().map(|&i| nodes[i].x + nodes[i].w).fold(f32::NEG_INFINITY, f32::max);
+        let height = row.iter().map(|&i| nodes[i].h).fold(0.0, f32::max);
+        for &i in row {
+            nodes[i].x -= (left + right) / 2.0;
+            nodes[i].y += (height - nodes[i].h) / 2.0;
         }
-        if let Some(min) = neighbours(i).filter(|&j| j != i).map(|j| layer[j]).min() {
-            layer[i] = min.saturating_sub(1);
-        }
-    }
-    let depth = layer.iter().max().map_or(0, |m| m + 1);
-    let mut rows: Vec<Vec<usize>> = vec![Vec::new(); depth];
-    for (i, &l) in layer.iter().enumerate() {
-        rows[l].push(i);
-    }
-    // Barycentre sweeps, down then up; ties keep the current order (stable sort).
-    for sweep in 0..4 {
-        let down = sweep % 2 == 0;
-        let order: Vec<usize> = if down { (1..depth).collect() } else { (0..depth.saturating_sub(1)).rev().collect() };
-        for l in order {
-            let other = if down { l - 1 } else { l + 1 };
-            let pos = |j: usize| rows[other].iter().position(|&k| k == j);
-            let mut keyed: Vec<(f32, usize)> = rows[l]
-                .iter()
-                .enumerate()
-                .map(|(at, &i)| {
-                    let near: Vec<f32> = neighbours(i).filter_map(pos).map(|p| p as f32).collect();
-                    (if near.is_empty() { at as f32 } else { near.iter().sum::<f32>() / near.len() as f32 }, i)
-                })
-                .collect();
-            keyed.sort_by(|a, b| a.0.total_cmp(&b.0));
-            rows[l] = keyed.into_iter().map(|(_, i)| i).collect();
-        }
-    }
-    // Neighbours in a row that an edge joins sit far enough apart for that edge's labels.
-    let gap = |a: usize, b: usize| {
-        g.edges.iter().filter(|e| (e.from, e.to) == (a, b) || (e.from, e.to) == (b, a)).map(|e| label_texts(e).iter().map(|t| t.2).sum::<f32>() + 16.0).fold(GAP_X, f32::max)
-    };
-    let mut nodes = vec![Rect::default(); n];
-    let mut y = 0.0;
-    for row in &rows {
-        let gaps: Vec<f32> = row.windows(2).map(|w| gap(w[0], w[1])).collect();
-        let width: f32 = row.iter().map(|&i| g.nodes[i].size.0).sum::<f32>() + gaps.iter().sum::<f32>();
-        let height = row.iter().map(|&i| g.nodes[i].size.1).fold(0.0, f32::max);
-        let mut x = -width / 2.0;
-        for (k, &i) in row.iter().enumerate() {
-            let (w, h) = g.nodes[i].size;
-            nodes[i] = Rect { x, y: y + (height - h) / 2.0, w, h };
-            x += w + gaps.get(k).copied().unwrap_or(0.0);
-        }
-        y += height + GAP_Y;
     }
     let edges = route(g, &nodes);
     let bounds = nodes.iter().skip(1).fold(nodes.first().copied().unwrap_or_default(), |b, r| b.union(r));

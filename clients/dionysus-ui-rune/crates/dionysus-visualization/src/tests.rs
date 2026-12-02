@@ -187,3 +187,38 @@ fn every_edge_is_labelled_and_names_cover_no_node_or_other_name() {
         assert!(names[i + 1..].iter().all(|b| cover(&a.rect, &b.rect) == 0.0), "{} covers another name", a.text);
     }
 }
+
+/// Edge pairs whose straight lines cross, not counting pairs that share a node.
+fn crossings(g: &Graph, l: &Layout) -> usize {
+    let side = |a: Point, b: Point, c: Point| ((b.x - a.x) * (c.y - a.y) - (b.y - a.y) * (c.x - a.x)).signum();
+    let mut n = 0;
+    for (i, e) in g.edges.iter().enumerate() {
+        for (j, f) in g.edges.iter().enumerate().skip(i + 1) {
+            if [e.from, e.to].iter().any(|k| *k == f.from || *k == f.to) {
+                continue;
+            }
+            let ([a, b], [c, d]) = (l.edges[i], l.edges[j]);
+            if side(a, b, c) * side(a, b, d) < 0.0 && side(c, d, a) * side(c, d, b) < 0.0 {
+                n += 1;
+            }
+        }
+    }
+    n
+}
+
+/// ADR-023 acceptance for the layout merge: on shared fixtures the shared layout crosses no more
+/// edges than either layout it replaced (Dionysus's own and Dafrion's `layout_graph` before the
+/// merge), measured once with each and recorded here as `(fixture, Dionysus, Dafrion)`.
+#[test]
+fn shared_layout_crosses_no_more_than_the_layouts_it_replaced() {
+    let fixtures = [
+        ("filmology", Graph::from_model(&MODEL), 1, 4),
+        ("small", crate::fixtures::small(), 1, 1),
+        ("stress(100, 7)", crate::fixtures::stress(100, 7), 740, 1075),
+        ("clustered(300, 6, 7)", crate::fixtures::clustered(300, 6, 7).0, 6276, 8275),
+    ];
+    for (name, g, dionysus, dafrion) in &fixtures {
+        let n = crossings(g, &layout(g));
+        assert!(n <= *dionysus.min(dafrion), "{name}: {n} crossings; Dionysus had {dionysus}, Dafrion {dafrion}");
+    }
+}

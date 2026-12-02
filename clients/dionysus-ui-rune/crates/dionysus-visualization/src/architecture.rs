@@ -518,23 +518,11 @@ struct Grid {
     bottom: f32,
 }
 
-/// Longest path along component-to-component links; at most n passes, so a cycle stops.
+/// Longest path along component-to-component links, a cycle in one rank (ADR-023).
 fn ranks(l: &Landscape) -> BTreeMap<&str, usize> {
-    let mut rank: BTreeMap<&str, usize> = l.components.iter().map(|c| (c.id.as_str(), 0)).collect();
-    for _ in 0..l.components.len() {
-        let mut moved = false;
-        for k in &l.links {
-            let (Some(&a), Some(&b)) = (rank.get(k.from.as_str()), rank.get(k.to.as_str())) else { continue };
-            if b <= a && a + 1 < l.components.len() && k.from != k.to {
-                rank.insert(k.to.as_str(), a + 1);
-                moved = true;
-            }
-        }
-        if !moved {
-            break;
-        }
-    }
-    rank
+    let ids: Vec<&str> = l.components.iter().map(|c| c.id.as_str()).collect();
+    let links: Vec<(&str, &str)> = l.links.iter().map(|k| (k.from.as_str(), k.to.as_str())).collect();
+    digitalrust_view::graph_ranks(&ids, &links)
 }
 
 /// Groups left to right: each top-level scope with its members, and each unscoped component
