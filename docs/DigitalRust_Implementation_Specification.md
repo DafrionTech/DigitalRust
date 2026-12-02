@@ -131,6 +131,7 @@ A component is done when the step that uses it passes. A trait, an empty module 
 | `digitalrust-host` | Assembly, Main, files, installation, telemetry, credentials and governed flag evaluation | Runtime and selected providers |
 | `digitalrust-codecs` | Codec registry and codecs | Format libraries chosen for the build |
 | `digitalrust-conformance` | Scenario runner, fault injection, fixtures, evidence | Public contracts and the adapters under test |
+| `digitalrust-view` | Diagram views: occurrences referring to model elements by IRI, geometry, presentation, definition, view state, layered layout (ADR-023) | `oxiri`, `serde`, `thiserror` |
 
 Four boundary rules:
 1. **Portable crates stay plain.** No Tokio, SQLite, Axum, Fabric, JNI or UniFFI in `digitalrust-core`. Proposed minimum Rust: 1.85 for portable crates and 1.88 for the server adapter, to be confirmed by builds.

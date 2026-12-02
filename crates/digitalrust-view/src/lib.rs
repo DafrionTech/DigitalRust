@@ -1,0 +1,56 @@
+//! Persistent, renderer-independent graphical views over semantic models (ADR-023; moved from
+//! Dafrion's `dafrion-view` with its serialized shape unchanged).
+//!
+//! A semantic resource owns architectural meaning, and the DAF notation catalogue owns canonical
+//! stereotype appearance. A [`View`] owns neither. It stores occurrences of semantic resources,
+//! logical geometry, connector routing, and view-specific presentation overrides. The same
+//! semantic element can therefore occur zero, one, or many times without being copied.
+//!
+//! This crate deliberately has no renderer, UI toolkit, importer, RDF backend, or DAF notation
+//! dependency. Persistence adapters may serialize the `serde` representation, and application
+//! services may validate semantic references through [`SemanticReferenceResolver`].
+
+mod definition;
+mod diagram;
+mod geometry;
+mod id;
+mod layout;
+mod model;
+mod presentation;
+mod validation;
+
+pub use geometry::{Bounds, GeometryError, Point, ViewCanvas};
+pub use id::{
+    ElementId, IdentifierError, RelationshipId, ViewConnectorId, ViewId, ViewNodeId, ViewpointId,
+};
+pub use model::{
+    ConnectorDirection, ConnectorRouting, OccurrenceMetadata, View, ViewConnector, ViewMetadata,
+    ViewNode, ViewSource,
+};
+pub use presentation::{
+    Color, ConnectorPresentation, ConnectorStyleOverrides, NodePresentation, StyleOverrides,
+};
+pub use validation::{
+    RelationshipEndpointMismatch, RelationshipEndpoints, SemanticReferenceResolver,
+    ViewValidationError,
+};
+
+pub use definition::{
+    AssertionObject, BindingDirection, BindingSpec, CustomBinding,
+    DIAGRAM_DEFINITION_SCHEMA_VERSION, DiagramDefinition, DiagramDefinitionError,
+    DiagramDefinitionFields, DiagramRequest, DiagramRequestFields, DiagramTypeId, DiagramViewState,
+    DiagramViewStateFields, Expansion, ExpansionDirection, MAX_DERIVED_CONTRIBUTORS,
+    MAX_DIAGRAM_BINDINGS, MAX_DIAGRAM_INTENT_BYTES, MAX_DIAGRAM_SELECTION, MAX_DIAGRAM_TITLE_BYTES,
+    MAX_EXPANSION_DEPTH, MAX_EXPANSION_RELATIONSHIP_TYPES, MAX_VIEW_STATE_ENTRIES, Membership,
+    MembershipMode, NativeDiagram, NativeDiagramFields, RoleName, RoleOverride, SourceReference,
+    ViewOnlyMark,
+};
+pub use diagram::{
+    Confidence, DIAGRAM_METADATA_SCHEMA_VERSION, DiagramMetadata, DiagramMetadataFields,
+    DiagramTypeSelection, DiagramValueError, MAX_DIAGRAM_TOKEN_BYTES, MAX_SNAKE_ID_BYTES,
+};
+pub use layout::{
+    GraphLayoutDirection, GraphLayoutError, GraphLayoutNode, GraphLayoutOptions,
+    LAYOUT_EDGE_CEILING, LAYOUT_NODE_CEILING, MAX_LAYOUT_ID_BYTES, MAX_LAYOUT_NODE_EXTENT,
+    MAX_LAYOUT_SPACING, MIN_LAYOUT_NODE_EXTENT, layout_graph,
+};
