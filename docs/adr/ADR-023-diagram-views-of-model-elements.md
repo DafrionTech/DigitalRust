@@ -1,0 +1,86 @@
+# ADR-023: Diagrams are views of model elements
+
+- **Date:** 2026-12-02
+- **Last reviewed revision:** DigitalRust 51c4bee; Dafrion 1441add
+- **Owner/approver:** maintainer. Owner decisions on 2026-12-02: DigitalRust is the home of the shared view types; `oxiri` approved; release order agreed; deleting a model element removes its occurrences from every diagram; layout merge approved. The rest of this ADR (the `urn:digitalrust` reference scheme, occurrence ids and the operations) awaits review
+- **Decision status:** Proposed
+- **Implementation status:** Not started
+- **Related:** ADR-001, ADR-011, ADR-014, ADR-019
+
+## Problem and constraints
+
+Every diagram element must refer to a model element, and the drawing must be kept apart from the information it shows. Dafrion already works this way. DigitalRust diagrams should work the same way, in any generated or hand-written application, and Dafrion and Dionysus must be able to read each other's saved diagrams.
+
+Dafrion (`crates/dafrion-view`, contract 4.22.0):
+
+- A diagram is a `View` with an IRI id. A `ViewNode` is one occurrence of an element. It holds its own id, an `element_id`, bounds, a z-index and presentation flags, and deliberately carries no name, notes or tags.
+- A `ViewConnector` refers to a `relationship_id`. Its ends must match the relationship's ends.
+- A native diagram persists only its `DiagramDefinition` (membership selectors, type, layout options) and its `DiagramViewState` (pins by occurrence id, hidden, collapsed). Both are versioned by the SHA-256 of the stored file, compared and swapped on every save. Every open re-renders the diagram from the current model.
+- Deleting a model element never edits a view. The member is reported as unresolved instead, and imported views draw it as an "unknown element". The owner rejected this behaviour (see Decision); [Dafrion #328](https://github.com/FreeTAKTeam/Dafrion/issues/328) changes it.
+- A rendered drawn item ("hit") names its source: a resource, a relationship, a property, an assertion, a derived value, or a view-only mark (axis, legend, label, annotation, grid, group).
+- The desktop keeps no diagram model. It sends only view-state edits (`updateDiagramState`, `addDiagramMembers`). Removing an element from a diagram and deleting it from the model are separate commands.
+
+DigitalRust today (`dionysus-visualization`):
+
+- `Landscape` and `ClassModel` mix model facts (name, kind, note, artifacts) with presentation (`focal`, `external`, `dashed`, `ClassBox::collapsed`).
+- A `Block`, `Wire` or `Node` id is the model element's id, so an element cannot appear twice. The before/after delta already produces duplicate UI keys.
+- Positions (`Moves`) are keyed by element id and kept only in the client.
+- `CanvasEdit::Delete` removes the element from the model. There is no "remove from diagram".
+- No diagram is persisted, so there is no view id, no membership and no version.
+
+## Options considered
+
+1. **Keep the current approach.** Rejected: it does not meet the requirement and cannot exchange diagrams with Dafrion.
+2. **Copy Dafrion's schema into DigitalRust and keep the two in step with conformance fixtures.** Rejected: it would duplicate logic that the register forbids duplicating, and the copies would drift.
+3. **DigitalRust depends on `dafrion-view`.** Rejected: DigitalRust is the generic framework, and Dafrion is one of its consumers (ADR-001).
+4. **Move the view model into DigitalRust as one portable crate, and have Dafrion depend on it.** Chosen by the owner for where the types live. The long-term direction is to move Dafrion onto DigitalRust, so either an existing Dafrion crate moves to DigitalRust or Dafrion uses the DigitalRust one; this ADR applies that to the view model.
+
+## Decision (proposed)
+
+- **One crate.** Move `dafrion-view`'s model into DigitalRust as `digitalrust-view`: ids, geometry, `View`, `ViewNode`, `ViewConnector`, presentation, `DiagramDefinition`, `DiagramViewState`, source references and semantic-reference validation. It must keep the existing serde shape byte-compatible with saved `*.view.json` files, and it does not depend on a renderer. Dafrion replaces `dafrion-view` with it. Dafrion-specific content stays in Dafrion: the 44-type catalogue, DAF presets, server-side SVG strategies and AI type selection.
+- **References.** Every occurrence refers to a model element, and every connector to a relationship, by IRI. A DigitalRust application without its own IRIs uses `urn:digitalrust:<component>:<type>:<id>`, built from `digitalrust-core` ids.
+- **Occurrences.** Each drawn element has its own occurrence id, separate from the element id. Native graph diagrams derive occurrence ids as Dafrion does (`{view}:node:{sha256(element)[..24]}`), so both systems produce the same ids for the same diagram.
+- **Dionysus.** `dionysus-visualization` takes the view as input:
+  - Model facts stay in the host snapshot.
+  - Presentation (focus, external, collapsed) and pins move to the view.
+  - Every `Block` and `Wire` carries its source reference.
+  - Legend, axis and labels are view-only marks.
+  - Rendering stays native in Rune. Dafrion's SVG is not adopted.
+- **Edits.** View edits (pin, hide, collapse, add member) change only the view. Model edits stay as host-answered proposals (`CanvasEdit`, `ClassEdit`). The client offers "Remove from diagram" and "Delete from model" as separate commands.
+- **Operations and storage.** The client and HTTP operations mirror Dafrion's names and shapes: `diagramScene`, `updateDiagramState`, `addDiagramMembers`, each with `expected_version`. Storage sits behind a consumer-owned interface (ADR-003, ADR-011). The version is the SHA-256 from `digitalrust-codecs`.
+- **Deleting a model element removes its occurrences from every diagram**, in the same governed change: its nodes and attached connectors, its membership entries and its pins, hidden and collapsed state. The plan lists the affected views before approval, and undo restores them. Deleting a relationship removes only its connectors. This deliberately departs from Dafrion's current behaviour; [Dafrion #328](https://github.com/FreeTAKTeam/Dafrion/issues/328) aligns Dafrion. A reference that is dangling for any other reason (such as an import inconsistency) is reported as unresolved, not removed silently.
+- **Layout (approved by the owner, 2026-12-02).** Keep one layered layout in `digitalrust-view`, starting from Dafrion's `layout_graph`. It keys by occurrence id, does not depend on input order, condenses cycles properly (strongly connected components), validates its limits and fails instead of dropping members, and supports two directions and row wrapping. Add Dionysus's strengths to it: barycentre ordering within ranks (Dafrion orders a rank by id, so it does nothing to reduce crossings) and gaps wide enough for edge labels. Which edges rank stays the caller's choice (Dionysus ranks inheritance and composition but not associations), as `layout_graph` already allows. Edge routing stays per notation. Then retire `dionysus_visualization::layout` and the separate rank function in `architecture.rs`. Acceptance for the merge: crossing counts on shared fixtures no worse than either current layout.
+
+## Consequences and risks
+
+- **New dependency:** `oxiri`, which `dafrion-view` uses to validate IRIs. Approved by the owner on 2026-12-02.
+- **Three layouts today:** `dafrion-view` has a layered layout (`layout.rs`), `dionysus-visualization` has another (`lib.rs`), and `architecture.rs` ranks on its own. The approved merge is above.
+- **Dafrion gains a dependency on DigitalRust** for its runtime crates, which today use DigitalRust only in fixtures and experiments. Release order agreed by the owner: DigitalRust releases `digitalrust-view` first, then Dafrion switches to it.
+- **Wire contract:** DigitalRust adds new operations. Dafrion's contract is unchanged apart from where the types come from, and must stay byte-identical.
+- **Untested cases:** Dafrion's native graph diagrams place each element once, so repeated occurrences of one element are not yet exercised on either side. There is no delete-diagram operation on either side.
+
+## Acceptance
+
+- Saved Dafrion `*.view.json` files, `DiagramDefinition`/`DiagramViewState` and preview hits round-trip unchanged through `digitalrust-view`, checked as conformance fixtures.
+- Dafrion's existing view tests pass on `digitalrust-view`.
+- A Dionysus diagram drawing an element twice produces distinct keys.
+- "Remove from diagram" leaves the model unchanged. "Delete from model" removes the element's occurrences from every view in the same change, and undo restores them.
+- A view saved by Dafrion opens in Dionysus, and a view saved by Dionysus opens in Dafrion.
+
+These criteria demonstrate compatibility, not certification.
+
+## Planned work
+
+1. Owner review of the remaining parts of this ADR. In parallel, [Dafrion #328](https://github.com/FreeTAKTeam/Dafrion/issues/328) changes Dafrion's delete behaviour.
+2. Add `digitalrust-view`, moved from `dafrion-view` with its tests, plus the conformance fixtures.
+3. Switch Dafrion to `digitalrust-view` and remove `dafrion-view`.
+4. Add occurrences, source references and view state to `dionysus-visualization`, and take presentation out of `Landscape` and `ClassModel`.
+5. Split view edits from model edits in the Rune client.
+6. Add client and HTTP operations with a consumer-owned store.
+7. Cross-check saved views in both directions.
+
+## Change history
+
+- 2026-12-02: Proposed after comparing Dafrion core, Dafrion desktop and Dionysus diagrams. The owner chose DigitalRust as the home of the shared view types.
+- 2026-12-02: Owner approved `oxiri` and the release order, and decided that deleting a model element removes its occurrences from every diagram ([Dafrion #328](https://github.com/FreeTAKTeam/Dafrion/issues/328)). Layout merge recommended.
+- 2026-12-02: Owner approved the layout merge: Dafrion's `layout_graph` as the base, plus Dionysus's barycentre ordering and label gaps; `dionysus_visualization::layout` and `architecture.rs`'s ranking to be retired.
