@@ -8,7 +8,9 @@ cargo build
 export DIONYSUS_CLOCK=1795867200
 app=target/debug/dionysus-ui-rune
 e=evidence
-snap() { env -u DISPLAY -u WAYLAND_DISPLAY "$app" "$@" --settle > /dev/null; }
+# An empty configuration directory: no saved setting of the person running this changes a capture.
+cfg=$(mktemp -d)
+snap() { env -u DISPLAY -u WAYLAND_DISPLAY "$app" "$@" --config-dir "$cfg" --settle > /dev/null; }
 snap --snap $e/list.png --tree $e/tree-list.json
 snap --scene movie --snap $e/movie.png --tree $e/tree-movie.json
 snap --scene director --snap $e/director.png

@@ -792,7 +792,7 @@ fn a_change_with_a_lost_answer_stays_waiting() {
 
 // ---- Visual certification (DUK Phase 5) ----
 
-use dionysus_theme::{Look, MotionPrefs, contrast};
+use dionysus_theme::{Appearance, Look, MotionPrefs, contrast};
 
 /// `c` as painted on the opaque `under`, as `#rrggbb` (sRGB blending, the window's default).
 fn painted(c: rune::Color, under: rune::Color) -> String {

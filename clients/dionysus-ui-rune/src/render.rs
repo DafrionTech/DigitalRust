@@ -17,6 +17,7 @@ use digitalrust_core::entity::Kind as RelKind;
 use digitalrust_core::id::Id;
 use rune::{Color, Current, Cx, El, Key, KeyEvent, Link, LiveRegion, ScrollSpec, TextEdit, TextStyle, Tx, col, icon, row, text};
 use rune_kit::{BySize, Button, ButtonMetrics, ButtonVariant, Cell, ControlSize, Dialog, DialogMetrics, FieldMetrics, Kit, PaletteFocus, PaletteSeed, Placement, PopupRowMetrics, Select, SelectAppearance, Spinner, Table, TableColumn, TableState, TableStyle, TextArea, TextAreaMetrics, TextInput};
+use crate::settings::{Choice, Settings};
 use dionysus_theme::{Density, Geometry, Look, Motion, TOUCH_TARGET, TYPE, TypeStep};
 use std::borrow::Cow;
 use std::ops::Deref;
@@ -40,20 +41,31 @@ pub struct Ui {
     pub open_select: Option<String>,
     /// The date field whose calendar is open.
     pub calendar: Option<Calendar>,
+    /// The Settings standard function: whether its page is open, and the saved choices. Like
+    /// `look`, no controller, descriptor or gesture sees it.
+    pub settings: Settings,
 }
 
 impl Ui {
     pub fn new(app: State) -> Self {
         let diagram = crate::diagram::new(app.desc, &app.operations);
-        let mut ui = Ui { app, fields: BTreeMap::new(), table: TableState::new().key("list"), filled_at: None, look: Look::default(), gallery: None, diagram, open_select: None, calendar: None };
+        let settings = Settings { enabled: app.desc.standard.settings, ..Settings::default() };
+        let mut ui = Ui { app, fields: BTreeMap::new(), table: TableState::new().key("list"), filled_at: None, look: Look::default(), gallery: None, diagram, open_select: None, calendar: None, settings };
         ui.sync();
         ui
     }
 
     /// A new client in place of this one, painted the same way.
     pub fn reset(&mut self, app: State) {
-        let (look, gallery) = (self.look, self.gallery);
-        *self = Ui { look, gallery, ..Ui::new(app) };
+        let (look, gallery, settings) = (self.look, self.gallery, self.settings.clone());
+        *self = Ui { look, gallery, settings, ..Ui::new(app) };
+    }
+
+    /// The person's choice on the Settings page: applied to the whole window at once, and saved
+    /// for the next start.
+    pub fn choose(&mut self, choice: Choice) {
+        self.look = crate::settings::apply(self.look, &self.settings.saved, choice);
+        self.settings.record(self.app.desc.component, choice);
     }
 
     /// The gallery shows entry `i` of [`crate::SCENES`] on a freshly seeded server.
@@ -170,7 +182,7 @@ impl Skin {
     }
 
     /// A panel on the ground: a card's fill, edge and corners, under its title.
-    fn panel(&self, key: &str, title: &str) -> El {
+    pub(crate) fn panel(&self, key: &str, title: &str) -> El {
         col()
             .key(key.to_owned())
             .gap(self.s(16.0))
@@ -188,7 +200,7 @@ impl Skin {
     }
 }
 
-fn hex(h: &str) -> Color {
+pub(crate) fn hex(h: &str) -> Color {
     rune::color::hex(h).expect("theme colours are #RRGGBB")
 }
 
@@ -267,6 +279,7 @@ pub fn view(s: &Ui, cx: &mut Cx<Ui>) -> El {
     let at = s.app.location();
     let mut layer = Vec::new();
     let page = match at.view {
+        _ if s.settings.open => crate::settings_page::page(s, k),
         ViewKind::List => list_report(s, k),
         ViewKind::Detail => object_page(s, k),
         ViewKind::Edit => form(s, k, &mut layer),
@@ -328,7 +341,7 @@ pub fn heading(t: impl Into<String>, k: &Skin) -> El {
 }
 
 /// A page's title (the type scale's display step).
-fn title(t: impl Into<String>, k: &Skin) -> El {
+pub(crate) fn title(t: impl Into<String>, k: &Skin) -> El {
     text(t).font(k.ty(TYPE.display)).color(k.c.text_strong).role("heading")
 }
 
@@ -403,16 +416,33 @@ fn sidebar(s: &Ui, k: &Skin) -> El {
         // The shell's navigation raises "list" on the controller that governs each list.
         let client = kind.client;
         nav = nav.child(
-            nav_item(kind.plural, count, here.controller == client, k)
+            nav_item(kind.plural, count, !s.settings.open && here.controller == client, k)
                 .key(format!("type-{}", kind.ty))
-                .on_press(move |s: &mut Ui| s.app.gesture(client, Gesture::Choose { action: "list", entity: None })),
+                .on_press(move |s: &mut Ui| {
+                    s.settings.open = false;
+                    s.app.gesture(client, Gesture::Choose { action: "list", entity: None })
+                }),
         );
     }
-    nav.child(k.overline("Diagrams", k.c.text_weak).px(k.s(12.0)).pt(k.s(16.0)).pb(6.0)).child(
-        nav_item("Model", None, here.view == ViewKind::Diagram, k)
+    nav = nav.child(k.overline("Diagrams", k.c.text_weak).px(k.s(12.0)).pt(k.s(16.0)).pb(6.0)).child(
+        nav_item("Model", None, !s.settings.open && here.view == ViewKind::Diagram, k)
             .key("model")
             .help("The model diagram: entity types and relationships")
-            .on_press(|s: &mut Ui| s.app.gesture(crate::app::DIAGRAM, Gesture::Choose { action: "show", entity: None })),
+            .on_press(|s: &mut Ui| {
+                s.settings.open = false;
+                s.app.gesture(crate::app::DIAGRAM, Gesture::Choose { action: "show", entity: None })
+            }),
+    );
+    // The standard functions, the same in every application, below the model's entries.
+    if !s.settings.enabled {
+        return nav;
+    }
+    nav.child(spacer().min_h(k.s(16.0))).child(rune::el().h(1.0).w_full().fill(k.divider).a11y_hidden()).child(
+        nav_item("Settings", None, s.settings.open, k)
+            .key("settings")
+            .mt(k.s(8.0))
+            .help("Theme, appearance and density of this application")
+            .on_press(|s: &mut Ui| s.settings.open = true),
     )
 }
 
@@ -437,22 +467,15 @@ fn breadcrumb(s: &Ui, k: &Skin) -> El {
     let path = s.app.client.navigation();
     let shown = &path[path.len().saturating_sub(4)..];
     let mut bar = row().key("crumbs").role("navigation").label("Breadcrumb").gap(k.s(10.0)).center_y().min_h(32.0);
+    if s.settings.open {
+        // Settings sits over the view it was opened from; Back returns there.
+        return bar.child(back(|s: &mut Ui| s.settings.open = false, k)).child(text("Settings").font(TextStyle::new(13.0, 600.0)).color(k.c.text_strong).current(Current::Location));
+    }
     if !s.app.client.can_go_back() {
         // The first view: nothing to go back to, and its title says where this is.
         return bar;
     }
-    {
-        let (font, ink) = (TextStyle::new(18.0, 500.0), k.c.text_strong);
-        bar = bar.child(
-            Button::new("Back")
-                .control_size(ControlSize::Small)
-                .help("Back to the previous view")
-                .label_with(move |_, _| text("‹").font(font).color(ink))
-                .on_press(|s: &mut Ui| s.app.back())
-                .build(k)
-                .press_on_return(),
-        );
-    }
+    bar = bar.child(back(|s: &mut Ui| s.app.back(), k));
     if path.len() > shown.len() {
         bar = bar.child(k.caption("…"));
     }
@@ -465,6 +488,18 @@ fn breadcrumb(s: &Ui, k: &Skin) -> El {
         bar = bar.child(if last { t.color(k.c.text_strong).current(Current::Location) } else { t.color(k.link) });
     }
     bar
+}
+
+/// The breadcrumb's Back button.
+fn back(f: fn(&mut Ui), k: &Skin) -> El {
+    let (font, ink) = (TextStyle::new(18.0, 500.0), k.c.text_strong);
+    Button::new("Back")
+        .control_size(ControlSize::Small)
+        .help("Back to the previous view")
+        .label_with(move |_, _| text("‹").font(font).color(ink))
+        .on_press(f)
+        .build(k)
+        .press_on_return()
 }
 
 /// The status bar: the connection, the requests in flight, the server.
@@ -1019,14 +1054,19 @@ fn picker(s: &Ui, what: &str, k: &Skin) -> El {
         .border(1.0, k.c.border_base)
         .child(k.overline(&format!("Choose for {what}"), k.c.text_weak).px(10.0).py(6.0));
     let failed = matches!(s.app.client.status(at), Status::Ended(Ending::Failed | Ending::Refused(Refused::NotAllowed | Refused::UnknownOperation)));
+    // Attaching lists only the candidates not attached yet.
+    let attached: Vec<Id> = match &s.app.picking {
+        Some(Pick::Role(role, Offer::Attach)) => at.entity.as_ref().and_then(|id| s.app.client.entity(id)).and_then(|r| related(&r.data, role)).map(|l| l.into_iter().map(|(id, _)| id).collect()).unwrap_or_default(),
+        _ => Vec::new(),
+    };
     let note = |t: &str, c: Color| text(t.to_owned()).font(k.ty(TYPE.label)).color(c).px(10.0).py(6.0);
     match s.app.client.list(at) {
         // The list failed: say so, never an empty list.
         _ if failed => panel = panel.child(note("The list could not be read; nothing to choose from yet.", k.c.danger.fg).live_region(LiveRegion::Assertive)),
         None => panel = panel.child(note("Waiting for the list…", k.c.text_weak)),
-        Some(list) if list.data.is_empty() => panel = panel.child(note("None to choose from.", k.c.text_weak)),
+        Some(list) if list.data.iter().all(|id| attached.contains(id)) => panel = panel.child(note("None to choose from.", k.c.text_weak)),
         Some(list) => {
-            for id in &list.data {
+            for id in list.data.iter().filter(|id| !attached.contains(id)) {
                 let l = s.app.client.entity(id).and_then(|r| s.app.desc.label(&r.data)).unwrap_or_else(|| "unnamed".into());
                 let id = id.clone();
                 let (font, ink, shown) = (k.ty(TYPE.body), k.c.text_strong, l.clone());
@@ -1131,6 +1171,16 @@ fn form(s: &Ui, k: &Skin, layer: &mut Vec<El>) -> El {
             values.push(one.w(220.0).min_w(220.0).grow(1.0));
         }
     }
+    // Roles to many at both ends have no field: their panels attach and detach at once, one
+    // request each, as on the Object Page (Dionysus 2.6).
+    let attached = record.map(|r| {
+        let v = s.app.view();
+        let roles = v.widgets.iter().filter(|w| w.offers.attach && !s.app.desc.hidden(kind.ty, w.name) && s.app.desc.role_action(v.controller, w.name, Offer::Attach).is_some());
+        roles.map(|w| relationship(s, v.controller, w, &r.data, k)).collect::<Vec<El>>()
+    });
+    let attached = attached.unwrap_or_default();
+    let immediate = !attached.is_empty();
+    references.extend(attached);
     let main = k.panel("values", &words(kind.ty)).w(400.0).grow(2.0).child(row().w_full().flex_wrap().gaps(k.s(16.0), k.s(20.0)).children(values));
     let (action, what) = if at.entity.is_some() { ("Save", "update") } else { ("Create", "create") };
     // Save waits while a field shows a problem; the reason is said beside it and to assistive technology.
@@ -1148,7 +1198,11 @@ fn form(s: &Ui, k: &Skin, layer: &mut Vec<El>) -> El {
         .build(k)
         .press_on_return();
     let cancel = Button::new("Cancel").control_size(ControlSize::Large).on_press(|s: &mut Ui| s.app.back()).build(k).press_on_return();
-    let note = if at.entity.is_some() { "Return in a field saves; Save sends the selections too. Other relationships change on the entity's page." } else { "Return in a field sends the form." };
+    let note = match (at.entity.is_some(), immediate) {
+        (true, true) => "Return in a field saves; Save sends the selections too. Attach and Detach take effect at once.",
+        (true, false) => "Return in a field saves; Save sends the selections too. Other relationships change on the entity's page.",
+        (false, _) => "Return in a field sends the form.",
+    };
     let note = match &blocked {
         Some(reason) => text(reason.clone()).font(k.ty(TYPE.caption)).color(k.c.danger.fg),
         None => k.caption(note),

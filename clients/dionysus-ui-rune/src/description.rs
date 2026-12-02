@@ -8,8 +8,8 @@ use digitalrust_client_core::transport::{OperationRef, Record};
 use digitalrust_client_core::view::ViewKind;
 use digitalrust_client_runtime::{ClientTarget, Keys, Target};
 use digitalrust_core::concept::Fields;
-use digitalrust_core::entity::{Kind as RelKind, Model};
-use digitalrust_core::operation::Operation;
+use digitalrust_core::entity::{End, Kind as RelKind, Model, Relationship};
+use digitalrust_core::operation::{Field, FieldType, Operation, OutputType};
 use digitalrust_runtime::dispatcher::{Controller, Dispatcher};
 use digitalrust_runtime::persistence::MemoryStore;
 
@@ -56,6 +56,32 @@ impl Kind {
             new: n("new"),
             plural: leak(format!("{ty}s")),
         }
+    }
+}
+
+/// The relationships that are to-many at both ends and not compositions, with a navigable end:
+/// no CRUD field sets them, so the server has `link_<near>_<role>` and `unlink_<near>_<role>`
+/// for each (the convention of Dafrion's DigitalRust cartridge), named in snake case.
+fn many_to_many(model: &'static Model) -> Vec<(&'static Relationship, &'static str, &'static str)> {
+    model
+        .relationships
+        .iter()
+        .filter(|r| r.kind != RelKind::Composition && r.parent.max != Some(1) && r.child.max != Some(1))
+        .filter_map(|r| {
+            let (near, far) = link_ends(r)?;
+            let name = format!("{}_{}", snake(near.entity_type), snake(far.role));
+            Some((r, leak(format!("link_{name}")), leak(format!("unlink_{name}"))))
+        })
+        .collect()
+}
+
+/// The near end of a link operation, whose entity is its input `id`, and the far end, whose
+/// role names its other input: the parent's end, unless only the parent's end is navigable.
+fn link_ends(r: &'static Relationship) -> Option<(&'static End, &'static End)> {
+    match (r.parent.navigable, r.child.navigable) {
+        (_, true) => Some((&r.parent, &r.child)),
+        (true, false) => Some((&r.child, &r.parent)),
+        (false, false) => None,
     }
 }
 
@@ -195,6 +221,25 @@ impl Hint {
     }
 }
 
+/// The standard functions (the client's frozen spots): what every application's client has,
+/// whatever its model, one switch each. All are on unless hand-written code turns one off.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Standard {
+    /// The Settings page: theme, appearance and density, saved per application.
+    pub settings: bool,
+}
+
+impl Standard {
+    /// Every standard function.
+    pub const ALL: Standard = Standard { settings: true };
+}
+
+impl Default for Standard {
+    fn default() -> Standard {
+        Standard::ALL
+    }
+}
+
 /// Everything the client shows of one application beyond its model.
 #[derive(Debug)]
 pub struct AppDescription {
@@ -216,17 +261,24 @@ pub struct AppDescription {
     /// The List Report's columns of a type, in order: (type, attributes or to-one roles). A type
     /// without an entry shows its label, its value references and its to-one aggregations.
     pub columns: Vec<(&'static str, Vec<&'static str>)>,
+    /// The standard functions the client carries ([`Standard::ALL`] from [`AppDescription::crud`]).
+    pub standard: Standard,
 }
 
 impl AppDescription {
     /// A CRUD-only application: each of `types` gets views and the operations of [`Kind::crud`],
     /// all on the one server controller `server`, whose descriptors are those
     /// `Controller::crud` publishes. Each to-one aggregation is selected by the far type's or this
-    /// type's `update_*` (from the child's end `select_<role>`, from the parent's end too). An
-    /// entity is known by its `name`, else by its type's first value.
+    /// type's `update_*` (from the child's end `select_<role>`, from the parent's end too). A
+    /// relationship that is to-many at both ends, not a composition, is attached and detached
+    /// (`attach_<role>`, `detach_<role>`, from either end that reaches the other) through the
+    /// server's `link_<near>_<role>` and `unlink_<near>_<role>`, whose descriptors are added: the
+    /// near end is the parent's unless only the parent's end is navigable, input `id` is the near
+    /// entity and input `<role>`, the far end's role, the far one. An entity is known by its
+    /// `name`, else by its type's first value.
     pub fn crud(title: &'static str, component: &'static str, model: &'static Model, server: &'static str, types: &[&'static str]) -> AppDescription {
         let controller = types.iter().fold(Controller::new(server), |c, ty| c.crud(model, ty));
-        let operations = Dispatcher::new(MemoryStore::new(model)).controller(controller).operations().cloned().collect();
+        let operations: Vec<Operation> = Dispatcher::new(MemoryStore::new(model)).controller(controller).operations().cloned().collect();
         let kinds: Vec<Kind> = types.iter().map(|ty| Kind::crud(ty, server)).collect();
         let mut role_actions = Vec::new();
         for k in &kinds {
@@ -240,6 +292,27 @@ impl AppDescription {
                 }
             }
         }
+        let (mut operations, links) = (operations, many_to_many(model));
+        for (r, link, unlink) in &links {
+            let Some((_, far)) = link_ends(r) else { continue };
+            for method in [*link, *unlink] {
+                let input = vec![Field::required("id", FieldType::Id), Field::required(far.role, FieldType::Id)];
+                operations.push(Operation { name: method.to_owned(), input, output: OutputType::Nothing });
+            }
+        }
+        // From the near end the far entity goes in `<role>`; from the far end the call is on the
+        // chosen near entity and this one goes in `<role>`.
+        for k in &kinds {
+            for side in model.sides(k.ty).filter(|s| s.far.navigable) {
+                let Some((r, link, unlink)) = links.iter().find(|(r, ..)| std::ptr::eq(*r, side.relationship)) else { continue };
+                let Some((near, far)) = link_ends(r) else { continue };
+                let role = side.far.role;
+                let (far_input, near_input) = if std::ptr::eq(side.near, near) { (Some(far.role), None) } else { (None, Some(far.role)) };
+                for (offer, verb, method) in [(Offer::Attach, "attach", *link), (Offer::Detach, "detach", *unlink)] {
+                    role_actions.push(RoleAction { client: k.client, role, offer, action: leak(format!("{verb}_{role}")), operation: OperationRef { controller: server, method }, far: far_input, near: near_input });
+                }
+            }
+        }
         let labels = types
             .iter()
             .filter_map(|&ty| {
@@ -247,7 +320,7 @@ impl AppDescription {
                 Some((ty, if named { "name" } else { model.values(ty).next()?.name }))
             })
             .collect();
-        AppDescription { title, component, model, operations, kinds, page_actions: Vec::new(), role_actions, labels, hints: Vec::new(), columns: Vec::new() }
+        AppDescription { title, component, model, operations, kinds, page_actions: Vec::new(), role_actions, labels, hints: Vec::new(), columns: Vec::new(), standard: Standard::ALL }
     }
 
     /// This description with `hint` on `ty`'s attribute or role `name`.

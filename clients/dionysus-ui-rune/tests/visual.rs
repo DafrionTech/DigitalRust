@@ -52,6 +52,9 @@ fn set() -> Vec<(String, Vec<&'static str>)> {
         set.push((format!("dafrion-dark-{scene}"), vec!["--scene", scene]));
     }
     set.push(("enterprise-light-diagram-edge".into(), vec!["--duk-theme", "enterprise", "--appearance", "light", "--scene", "diagram-edge"]));
+    // The Settings standard function: its page, and Yara chosen on it (painted without a restart).
+    set.push(("dafrion-dark-settings".into(), vec!["--scene", "settings"]));
+    set.push(("yara-dark-settings".into(), vec!["--scene", "settings-yara"]));
     set
 }
 
@@ -75,8 +78,13 @@ const GALLERIES: [(&str, &str, &str); 10] = [
 ];
 
 fn capture(exe: &str, args: &[&str], out: &Path) {
+    // An empty configuration directory of its own: no saved setting of the person running the
+    // tests changes a capture, and no capture writes into theirs.
+    let config = std::env::temp_dir().join(format!("duk-visual-config-{}", std::process::id()));
     let status = Command::new(exe)
         .args(args)
+        .arg("--config-dir")
+        .arg(&config)
         .args(["--settle", "--snap"])
         .arg(out)
         .env_remove("DISPLAY")

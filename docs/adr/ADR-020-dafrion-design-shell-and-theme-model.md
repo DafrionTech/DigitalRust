@@ -48,3 +48,4 @@ Local `cargo test` in `clients/dionysus-ui-rune`: theme tests `dafrion_is_the_de
 
 - 2026-12-01: Proposed with its first implementation.
 - 2026-12-01: Edit Form without the Read-only panel; `dafrion-dark-aggregation.png` re-blessed.
+- 2026-12-01: The sidebar ends with the Settings entry of ADR-021 (proposed); every shell reference screenshot re-blessed. The theme options' miniatures follow the ThemeSwitch board; the boards draw no Settings page.

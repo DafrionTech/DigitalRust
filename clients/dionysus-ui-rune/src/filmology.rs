@@ -2,7 +2,7 @@
 //! hard-coded before ADR-019. Its operation names follow [`Kind::crud`]'s convention; its server
 //! controllers, page action and relationship offers are Filmology's own.
 
-use crate::description::{AppDescription, Kind, Offer, PageAction, RoleAction};
+use crate::description::{AppDescription, Kind, Offer, PageAction, RoleAction, Standard};
 use digitalrust_client_core::transport::OperationRef;
 use digitalrust_conformance::filmology::MODEL;
 use digitalrust_conformance::filmology_app::dispatcher;
@@ -43,6 +43,7 @@ static FILMOLOGY: LazyLock<AppDescription> = LazyLock::new(|| AppDescription {
     labels: vec![("Movie", "name"), ("Date", "year"), ("Director", "name"), ("Actor", "name"), ("Poster", "fileName")],
     hints: Vec::new(),
     columns: Vec::new(),
+    standard: Standard::ALL,
 });
 
 const fn movie_op(method: &'static str) -> OperationRef {

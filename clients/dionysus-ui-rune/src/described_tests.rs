@@ -445,7 +445,7 @@ fn the_shell_lists_every_type_and_follows_the_navigation() {
     };
     settle_all(&mut rt);
     let entries: Vec<(String, bool)> = rt.elements().iter().filter(|e| e.path.contains("/nav/") && e.role == "button").map(|e| (e.label.clone().unwrap_or_default(), e.focusable)).collect();
-    assert_eq!(entries, [("Movies", true), ("Dates", true), ("Directors", true), ("Actors", true), ("Model", true)].map(|(l, f)| (l.to_owned(), f)));
+    assert_eq!(entries, [("Movies", true), ("Dates", true), ("Directors", true), ("Actors", true), ("Model", true), ("Settings", true)].map(|(l, f)| (l.to_owned(), f)));
     assert!(format!("{:?}", rt.accessibility_tree().nodes.iter().find(|(_, n)| n.label() == Some("Movies") && format!("{:?}", n.role()) == "Button").unwrap().1).contains("2 on the server"), "the count is said too");
     assert!(!shows(&rt, "Breadcrumb") || !rt.state.app.client.can_go_back(), "the first view has no path to show");
     let m1 = crate::movie(&mut rt.state, "Film One");
@@ -546,7 +546,7 @@ fn an_invalid_pattern_is_a_description_error() {
     let bad = AppDescription::crud("X", "x", &NOTES, "NotesController", &["Note"]).hint("Note", "title", Hint::default().matching("([a-z]", "letters"));
     let err = bad.check().unwrap_err();
     assert!(err.contains("Note.title") && err.contains("([a-z]"), "{err}");
-    let run = crate::run(bad, crate::Options { server: Some("http://127.0.0.1:1".into()) });
+    let run = crate::run(bad, crate::Options { server: Some("http://127.0.0.1:1".into()), ..crate::Options::default() });
     assert!(matches!(run, Err(crate::RunError::Description(_))), "{run:?}");
     assert_eq!(notes().check(), Ok(()));
 }
@@ -603,4 +603,273 @@ fn the_create_action_names_the_type_in_words() {
     let mut rt = on(State::new(crate::transport::InProcess::seeded()));
     settle(&mut rt);
     assert!(shows(&rt, "New movie"));
+}
+
+// ---- Many to many: no field selects it; attached and detached by convention ----
+
+static TAGS: Model = Model {
+    types: &[
+        EntityType { name: "Note", extends: None, is_abstract: false, values: &[V::text("title")], value_references: &[] },
+        EntityType { name: "Tag", extends: None, is_abstract: false, values: &[V::text("name")], value_references: &[] },
+    ],
+    relationships: &[Relationship { name: "Tag_Note", kind: RelKind::Aggregation, parent: end("Tag", "tags", 0, None), child: end("Note", "notes", 0, None) }],
+};
+
+fn tags() -> &'static AppDescription {
+    Box::leak(Box::new(AppDescription::crud("Tags", "tags", &TAGS, "TagsController", &["Note", "Tag"])))
+}
+
+/// The server Dafrion's DigitalRust cartridge generates for `TAGS`: CRUD, and `link_tag_notes`
+/// and `unlink_tag_notes`, one generic graph call each.
+fn serve_tags() -> String {
+    use digitalrust_core::operation::{Field, FieldType, Operation, Output, OutputType, id};
+    let link = |name: &str| Operation { name: name.into(), input: vec![Field::required("id", FieldType::Id), Field::required("notes", FieldType::Id)], output: OutputType::Nothing };
+    let (tx, rx) = std::sync::mpsc::channel();
+    std::thread::spawn(move || {
+        let rt = tokio::runtime::Builder::new_current_thread().enable_all().build().unwrap();
+        rt.block_on(async move {
+            let controller = Controller::new("TagsController")
+                .crud(&TAGS, "Note")
+                .crud(&TAGS, "Tag")
+                .operation(link("link_tag_notes"), |w, i| {
+                    w.graph.attach(&id(i, "id").unwrap(), "notes", &id(i, "notes").unwrap())?;
+                    Ok(Output::Nothing)
+                })
+                .operation(link("unlink_tag_notes"), |w, i| {
+                    w.graph.detach(&id(i, "id").unwrap(), "notes", &id(i, "notes").unwrap())?;
+                    Ok(Output::Nothing)
+                });
+            let server = Arc::new(Dispatcher::new(MemoryStore::new(&TAGS)).controller(controller));
+            let manifest = Manifest { id: "tags".into(), name: "Tags".into(), version: "1".into(), needs: Needs { specification: "3.0".into(), level: Level::C }, operations: server.operations().map(|o| o.name.clone()).collect(), binding: None };
+            let manager = Arc::new(ComponentManager::default());
+            manager.install(manifest, server).unwrap();
+            let codecs = Arc::new(digitalrust_codecs::CodecRegistry::default().with(digitalrust_codecs::JsonCodec));
+            let router: axum::Router = digitalrust_axum::components(manager, codecs, 64);
+            let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+            tx.send(listener.local_addr().unwrap().to_string()).unwrap();
+            axum::serve(listener, router).await.unwrap();
+        });
+    });
+    rx.recv().unwrap()
+}
+
+#[test]
+fn a_crud_description_links_many_to_many_from_both_ends() {
+    let d = tags();
+    for name in ["link_tag_notes", "unlink_tag_notes"] {
+        let op = d.operations.iter().find(|o| o.name == name).unwrap_or_else(|| panic!("{name} is described"));
+        assert_eq!(op.input.iter().map(|f| f.name.as_str()).collect::<Vec<_>>(), ["id", "notes"]);
+    }
+    for (client, role, offer, method, far, near) in [
+        ("TagClient", "notes", Offer::Attach, "link_tag_notes", Some("notes"), None),
+        ("TagClient", "notes", Offer::Detach, "unlink_tag_notes", Some("notes"), None),
+        ("NoteClient", "tags", Offer::Attach, "link_tag_notes", None, Some("notes")),
+        ("NoteClient", "tags", Offer::Detach, "unlink_tag_notes", None, Some("notes")),
+    ] {
+        let a = d.role_action(client, role, offer).unwrap_or_else(|| panic!("{client} {role} {offer:?}"));
+        assert_eq!((a.operation.method, a.far, a.near), (method, far, near));
+    }
+    assert!(d.role_action("NoteClient", "tags", Offer::Select).is_none(), "no field selects it");
+}
+
+/// Over HTTP: a note attaches a tag from a picker of the tags not attached yet, the tag's page
+/// shows the note, and the tag detaches it; the Edit Form offers the same panel.
+#[test]
+fn many_to_many_is_attached_and_detached_over_http() {
+    let authority = crate::authority(&format!("http://{}", serve_tags())).unwrap();
+    let mut rt = on(State::external(tags(), &authority));
+    wait(&mut rt, "the empty note list", |rt| shows(rt, "No notes on the server"));
+    let create = |rt: &mut Runtime<Ui>, client: &'static str, field: &str, value: &str| {
+        act(rt, |s| s.app.gesture(client, Gesture::Choose { action: "add", entity: None }));
+        act(rt, |s| s.type_text(field, value));
+        submit_and_wait(rt, value);
+        rt.state.app.location().entity.clone().unwrap()
+    };
+    let work = create(&mut rt, "TagClient", "name", "Work");
+    create(&mut rt, "TagClient", "name", "Home");
+    let plan = create(&mut rt, "NoteClient", "title", "Plan");
+    assert_eq!(here(&rt), ("NoteClient", ViewKind::Detail));
+    let tag = d_kind(&rt, "Tag");
+    let exactly = |rt: &Runtime<Ui>, label: &str| names(rt).iter().filter(|n| **n == format!("Button {label}")).count();
+
+    act(&mut rt, |s| s.app.pick(app::Pick::Role("tags", Offer::Attach), tag));
+    wait(&mut rt, "the tag picker", |rt| shows(rt, "CHOOSE FOR TAGS") && exactly(rt, "Work") == 1 && exactly(rt, "Home") == 1);
+    act(&mut rt, |s| s.app.picked(work.clone()));
+    wait(&mut rt, "the attached tag", |rt| idle(rt) && shows(rt, "Detach Work"));
+    // Picked again: only the tag not attached yet is a candidate.
+    act(&mut rt, |s| s.app.pick(app::Pick::Role("tags", Offer::Attach), tag));
+    wait(&mut rt, "the second picker", |rt| shows(rt, "CHOOSE FOR TAGS") && exactly(rt, "Home") == 1);
+    assert_eq!(exactly(&rt, "Work"), 1, "Work is shown attached, not offered again: {:#?}", names(&rt));
+    act(&mut rt, |s| s.app.picking = None);
+
+    // The Edit Form has the same panel, and Attach acts at once.
+    act(&mut rt, |s| s.app.gesture("NoteClient", Gesture::Choose { action: "edit", entity: Some(plan.clone()) }));
+    wait(&mut rt, "the edit form", |rt| shows(rt, "Edit Plan") && shows(rt, "Attach to tags") && shows(rt, "Detach Work"));
+
+    // From the tag's end: the note is there, and detaching it is one request.
+    act(&mut rt, |s| s.app.open("NoteClient", tag, work.clone()));
+    wait(&mut rt, "the tag's page", |rt| shows(rt, "Detach Plan"));
+    act(&mut rt, |s| s.app.relate("notes", Offer::Detach, Some(plan.clone())));
+    wait(&mut rt, "the detached note", |rt| idle(rt) && !shows(rt, "Detach Plan"));
+}
+
+fn d_kind(rt: &Runtime<Ui>, ty: &str) -> &'static Kind {
+    rt.state.app.desc.kind_of_type(ty).unwrap()
+}
+
+// ---- The Settings standard function ----
+
+/// An empty scratch configuration directory for one test.
+fn scratch_config(name: &str) -> std::path::PathBuf {
+    let dir = std::env::temp_dir().join(format!("duk-settings-{name}-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    dir
+}
+
+/// The in-process Filmology client started as the binaries start one: the flags `args` over the
+/// settings saved under `dir`.
+fn started(dir: &std::path::Path, args: &[&str]) -> Runtime<Ui> {
+    let mut ui = Ui::new(State::new(crate::transport::InProcess::seeded()));
+    let args: Vec<String> = args.iter().map(|a| (*a).to_owned()).collect();
+    let desc = ui.desc();
+    (ui.look, ui.settings) = crate::settings::start(desc.standard, desc.component, Some(dir), None, &args);
+    let mut rt = Runtime::new(ui, render::view, (1000.0, 760.0), Env { system_dark: true, scale: 1.0 });
+    settle(&mut rt);
+    rt
+}
+
+/// The radio buttons of the Settings page's group `key`, as (name, checked).
+fn radios(rt: &Runtime<Ui>, key: &str) -> Vec<(String, bool)> {
+    let tree = rt.accessibility_tree();
+    let checked = |label: &str| tree.nodes.iter().any(|(_, n)| n.label() == Some(label) && n.toggled() == Some(rune::accesskit::Toggled::True));
+    let inside = format!("/{key}/");
+    rt.elements().iter().filter(|e| e.role == "radio" && e.path.contains(&inside)).map(|e| e.label.clone().unwrap_or_default()).map(|l| (l.clone(), checked(&l))).collect()
+}
+
+/// Chooses the Settings page's option `label` with the pointer.
+fn choose(rt: &mut Runtime<Ui>, label: &str) {
+    let e = rt.elements().into_iter().find(|e| e.label.as_deref() == Some(label) && e.role == "radio").unwrap_or_else(|| panic!("no option {label}: {:#?}", names(rt)));
+    let (x, y) = (e.rect[0] + e.rect[2] / 2.0, e.rect[1] + e.rect[3] / 2.0);
+    rt.pointer_down(x, y);
+    rt.pointer_up(x, y);
+    settle(rt);
+}
+
+fn settings_file(dir: &std::path::Path) -> std::path::PathBuf {
+    crate::settings::file(Some(dir), "filmology").unwrap()
+}
+
+/// The Settings entry opens the page inside the shell: the breadcrumb says Settings, and the page
+/// offers exactly the theme crate's themes, the current one checked; Back returns to the view.
+#[test]
+fn the_settings_page_offers_every_theme_of_the_theme_crate() {
+    let dir = scratch_config("page");
+    let mut rt = started(&dir, &[]);
+    assert!(!shows(&rt, "Appearance"), "the page is not open at start");
+    click(&mut rt, "Settings");
+    assert!(rt.state.settings.open);
+    let crumbs: Vec<String> = rt.elements().iter().filter(|e| e.path.contains("/crumbs/")).map(|e| format!("{} {}", e.role, e.label.clone().or(e.text.clone()).unwrap_or_default())).collect();
+    assert_eq!(crumbs, ["button Back", "text ‹", "text Settings"], "the breadcrumb names the page");
+    let themes: Vec<String> = dionysus_theme::THEMES.iter().map(|t| t.name().to_owned()).collect();
+    let offered = radios(&rt, "themes");
+    assert_eq!(offered.iter().map(|(n, _)| n.clone()).collect::<Vec<_>>(), themes, "{:#?}", names(&rt));
+    assert_eq!(offered.iter().filter(|(_, c)| *c).map(|(n, _)| n.as_str()).collect::<Vec<_>>(), ["Dafrion"], "{offered:?}");
+    assert_eq!(radios(&rt, "appearances"), [("Dark".to_owned(), true), ("Light".to_owned(), false)]);
+    assert_eq!(radios(&rt, "densities"), [("Comfortable".to_owned(), true), ("Dense".to_owned(), false)]);
+    click(&mut rt, "Back");
+    assert!(!rt.state.settings.open && shows(&rt, "Film One"), "Back returns to the movie list");
+    assert!(!dir.exists(), "opening the page writes nothing");
+}
+
+/// Choosing Yara repaints the whole window at once and writes the file; the next start restores
+/// it; a flag overrides it for one run without writing; a corrupt file falls back to the defaults
+/// and the page says so in one line.
+#[test]
+fn a_chosen_theme_applies_at_once_and_survives_a_restart() {
+    let dir = scratch_config("restart");
+    let mut rt = started(&dir, &[]);
+    click(&mut rt, "Settings");
+    choose(&mut rt, "Yara");
+    assert_eq!(rt.state.look.theme, dionysus_theme::ThemeId::Yara, "applied without a restart");
+    // The window as drawn, once the colour transition has run: the shell's ground and the
+    // sidebar's chrome are Yara's.
+    for _ in 0..6 {
+        settle(&mut rt);
+    }
+    let yara = dionysus_theme::ThemeId::Yara.palette(dionysus_theme::Appearance::Dark).unwrap();
+    let fill = |key: &str| rt.elements().iter().find(|e| e.key.as_deref() == Some(key)).map(|e| e.fill.hex()[..7].to_uppercase()).unwrap();
+    assert_eq!((fill("shell"), fill("nav")), (yara.ground.to_owned(), yara.chrome.to_owned()), "the whole window is painted from Yara's tokens");
+    assert!(radios(&rt, "themes").contains(&("Yara".to_owned(), true)));
+    assert!(radios(&rt, "appearances").is_empty(), "Yara is dark only: no light or dark choice");
+    let file = settings_file(&dir);
+    let saved = std::fs::read_to_string(&file).unwrap();
+    assert!(saved.ends_with("theme = \"yara\"\n"), "{saved}");
+
+    // Restart: restored from the file, with no flag.
+    let rt = started(&dir, &[]);
+    assert_eq!(rt.state.look.theme, dionysus_theme::ThemeId::Yara);
+    assert_eq!(rt.state.settings.notice, None);
+
+    // A flag wins for this run and is not written back.
+    let mut rt = started(&dir, &["--duk-theme", "enterprise"]);
+    assert_eq!(rt.state.look.theme, dionysus_theme::ThemeId::EnterpriseLight);
+    assert_eq!(std::fs::read_to_string(&file).unwrap(), saved, "the flag is not saved");
+    // Changing another setting on the page writes that one; the saved theme stays Yara.
+    click(&mut rt, "Settings");
+    choose(&mut rt, "Dense");
+    assert_eq!((rt.state.look.theme, rt.state.look.density), (dionysus_theme::ThemeId::EnterpriseLight, dionysus_theme::Density::Dense));
+    let after = std::fs::read_to_string(&file).unwrap();
+    assert!(after.contains("theme = \"yara\"\n") && after.contains("density = \"dense\"\n"), "{after}");
+
+    // A corrupt file: the defaults, and a one-line notice on the page.
+    std::fs::write(&file, "theme = <<<\n").unwrap();
+    let mut rt = started(&dir, &[]);
+    assert_eq!((rt.state.look.theme, rt.state.look.density), (dionysus_theme::ThemeId::Dafrion, dionysus_theme::Density::Regular));
+    click(&mut rt, "Settings");
+    assert!(shows(&rt, "The saved settings could not be read, so the defaults apply"), "{:#?}", names(&rt));
+    std::fs::remove_dir_all(dir).unwrap();
+}
+
+/// Keyboard only: Tab reaches the Settings entry, Return opens the page, Tab reaches a theme and
+/// Return chooses it.
+#[test]
+fn settings_are_reached_and_chosen_by_keyboard() {
+    let dir = scratch_config("keyboard");
+    let mut rt = started(&dir, &[]);
+    let tab_to = |rt: &mut Runtime<Ui>, want: &str| {
+        for _ in 0..40 {
+            press(rt, Key::Tab);
+            if focused(rt) == want {
+                return;
+            }
+        }
+        panic!("Tab does not reach {want}: {:#?}", names(rt));
+    };
+    tab_to(&mut rt, "button Settings");
+    press(&mut rt, Key::Enter);
+    assert!(rt.state.settings.open);
+    tab_to(&mut rt, "radio Aurora");
+    press(&mut rt, Key::Enter);
+    assert_eq!(rt.state.look.theme, dionysus_theme::ThemeId::Aurora);
+    std::fs::remove_dir_all(dir).unwrap();
+}
+
+static NOTHING: Model = Model { types: &[], relationships: &[] };
+
+/// A model with no entity type still gets the whole shell with its standard functions; an
+/// application that turns Settings off by hand has no entry.
+#[test]
+fn the_shell_keeps_its_standard_functions_whatever_the_model() {
+    let port = std::net::TcpListener::bind("127.0.0.1:0").unwrap().local_addr().unwrap().port();
+    let empty: &'static AppDescription = Box::leak(Box::new(AppDescription::crud("Nothing", "nothing", &NOTHING, "C", &[])));
+    assert_eq!(empty.standard, crate::Standard::ALL);
+    let mut rt = on(State::external(empty, &format!("127.0.0.1:{port}")));
+    settle(&mut rt);
+    assert_eq!(here(&rt).1, ViewKind::Diagram, "nothing to list: the model diagram");
+    click(&mut rt, "Settings");
+    assert_eq!(radios(&rt, "themes").len(), dionysus_theme::THEMES.len());
+
+    let off = AppDescription { standard: crate::Standard { settings: false }, ..AppDescription::crud("Notes", "notes", &NOTES, "NotesController", &["Note"]) };
+    let rt = on(State::external(Box::leak(Box::new(off)), &format!("127.0.0.1:{port}")));
+    assert!(!rt.elements().iter().any(|e| e.label.as_deref() == Some("Settings")), "turned off by hand: no entry");
 }

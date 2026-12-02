@@ -95,6 +95,7 @@ Reuse upstream primitives where available. Record upstream component, wrapper or
 | AssociationWidget | Attach/detach existing entities within cardinality |
 | ValueReferenceWidget / ReadOnlyField | Never editable |
 | PermissionGuard | Hide or disable forbidden actions; unknown permission fails closed |
+| SettingsPage | A standard function (below): theme, appearance and density, applied at once and kept per application |
 | ValidationSummary | Client format checks and server field-specific refusals |
 | RequestBoundary | Distinct pending, result, not found, refusal and failure states |
 | StaleDataIndicator / ConnectionIndicator | Mark cached snapshots with time and reachability |
@@ -103,7 +104,7 @@ Widget selection: string/text → TextField/TextArea; integer/decimal → Intege
 
 ## 4. Templates and layout
 
-Mandatory generated floorplans: List Report (search/filter/sort only as supported by public operations), Object Page (properties, relationships and actions), Edit Form and operation parameter form. Optional templates: Explorer, Dashboard, Situational Awareness, Dockable Workspace. Template semantics are independent of renderer and theme. Views show labels rather than raw IDs by default. Keyboard-only operation and screen-reader labels are required in all certified views.
+Mandatory generated floorplans: List Report (search/filter/sort only as supported by public operations), Object Page (properties, relationships and actions), Edit Form and operation parameter form. Proposed (ADR-021): every client also carries standard functions, whatever its model, supplied by the framework (frozen spots) and listed by the application description (`AppDescription::standard`, all on unless hand-written code turns one off). The first is the Settings page, reached from the foot of the sidebar: the theme among all of `dionysus-theme`'s, light or dark where the theme has both, and density; a choice applies to the whole window at once and is saved per application in the user's configuration directory; command-line flags win for their run. Optional templates: Explorer, Dashboard, Situational Awareness, Dockable Workspace. Template semantics are independent of renderer and theme. Views show labels rather than raw IDs by default. Keyboard-only operation and screen-reader labels are required in all certified views.
 
 ```mermaid
 flowchart LR
@@ -177,7 +178,7 @@ flowchart TD
     H["Handwritten registered overrides"] --> R
 ```
 
-Apply G1, G2, G4 and G7. Same input produces identical generated files. Record digest and distinguish explicit dView from conventional views. Fail generation on unresolved references, unsupported types or unavailable public operations needed by views. Generated and handwritten files never mix; explicit custom registration must survive regeneration. Proposed (ADR-019): the generated client is an `AppDescription` handed to `dionysus_ui_rune::run`, connected with `--server` to the generated server; CRUD-only applications follow one naming convention (`AppDescription::crud`). No generator emits one yet. Example output: generated/descriptors/, generated/controllers/, generated/views/, generated/application.rs, generated/model_digest.rs; custom/views/, custom/controllers/, custom/themes/, custom/visualizations/. Renderer choice is a generator parameter. Runtime metadata rendering is not assumed; it remains an open logical decision. Use MVC, Command, Adapter, Strategy, Registry, State, Observer and Composite where useful, without duplicating upstream capabilities.
+Apply G1, G2, G4 and G7. Same input produces identical generated files. Record digest and distinguish explicit dView from conventional views. Fail generation on unresolved references, unsupported types or unavailable public operations needed by views. Generated and handwritten files never mix; explicit custom registration must survive regeneration. Proposed (ADR-019): the generated client is an `AppDescription` handed to `dionysus_ui_rune::run`, connected with `--server` to the generated server; CRUD-only applications follow one naming convention (`AppDescription::crud`). Dafrion's `dionysus` cartridge emits one outside this repository (not certification evidence here). Proposed (ADR-021): generated code is split into a skeleton, generated for every application whatever its model (package, entry point, `generated/application.rs` with the application's identity and its standard functions spelled out), and the model part (entity model and description); turning a standard function off is hand-written (`custom/`). Example output: generated/descriptors/, generated/controllers/, generated/views/, generated/application.rs, generated/model_digest.rs; custom/views/, custom/controllers/, custom/themes/, custom/visualizations/. Renderer choice is a generator parameter. Runtime metadata rendering is not assumed; it remains an open logical decision. Use MVC, Command, Adapter, Strategy, Registry, State, Observer and Composite where useful, without duplicating upstream capabilities.
 
 ## 8. Advanced visualization (post-conformance)
 

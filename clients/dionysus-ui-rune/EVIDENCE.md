@@ -752,6 +752,21 @@ Windows msvc 256, Android aarch64 270 (`summary.md`; axum, tokio and hyper inclu
   exception. `stacker` compiles C on Windows only; `wayland-backend` only with its `log`
   feature, which is off. None of these is a rendering engine, a WebView or a script runtime.
 - **Linked.** The binary links libc, libm and the loader only (`ldd`); it opens the system's
+## Many to many by convention (ADR-019)
+
+- A relationship to-many at both ends, not a composition, is attached and detached through the
+  server's `link_<near>_<role>` and `unlink_<near>_<role>` (Dafrion's DigitalRust cartridge
+  generates them); `AppDescription::crud` adds their descriptors and the offers from both ends.
+  `digitalrust-client-core` offers attach and detach on such an aggregation (an association had them).
+- The Edit Form of an existing entity shows those panels too (each Attach or Detach is one request,
+  at once); the picker of Attach… leaves out the entities already attached.
+- Tests: `a_crud_description_links_many_to_many_from_both_ends`,
+  `many_to_many_is_attached_and_detached_over_http` (`described_tests.rs`),
+  `a_many_to_many_aggregation_attaches_and_detaches` (`digitalrust-client-core`).
+- `dafrion-dark-aggregation.png` re-blessed (`DUK_BLESS=1 cargo test --test visual`): the Filmology
+  Edit Form now shows the Cast panel under Director; the other 36 captures are byte-identical.
+- Not done: the design's MultiSelect with chips; Save does not batch attach and detach.
+
   Vulkan, fontconfig, xkbcommon, Wayland and X11 libraries at run time (OS APIs, §1 exceptions).
 - **Licenses.** Permissive except MPL-2.0 `spellbook` (Rune's `hunspell` feature; file-level
   copyleft, compatible with EPL-2.0) and this repository's EPL-2.0 crates.
@@ -818,3 +833,23 @@ yet), and any real host (YARA's mesh view is the first intended one).
 - The stale-overwrite guard orders answers by when this client sent the requests, not by a server version.
 - Times are shown as UTC hours, minutes and seconds, without date or locale.
 - Seen event IDs are kept for the life of the client (runtime `shortcut:`). A lost change also stays waiting for the life of the client: that is rule 4.4, but nothing yet lets the person dismiss it.
+## Standard functions: Settings (ADR-021, proposed)
+
+Every client run from a description, and the Filmology client, has a Settings entry at the foot of
+the sidebar. It opens the Settings page in the shell (breadcrumb Back / Settings): the theme among
+`dionysus_theme::THEMES` as radio buttons with a miniature of each, light or dark where the theme
+has both, comfortable or dense. A choice applies to the whole window at once and is written
+atomically to `<config>/dionysus/<component>/settings.toml` (`--config-dir`, else
+`$XDG_CONFIG_HOME`, `~/.config`, `%APPDATA%`); flags win for their run and are not written back; an
+unreadable file means the defaults and a notice on the page. Tests: `settings::tests` (format,
+location, precedence, function off), `the_settings_page_offers_every_theme_of_the_theme_crate`,
+`a_chosen_theme_applies_at_once_and_survives_a_restart` (painted fills of the window, restart,
+flag, corrupt file), `settings_are_reached_and_chosen_by_keyboard`,
+`the_shell_keeps_its_standard_functions_whatever_the_model`. Reference screenshots
+`visual/dafrion-dark-settings.png` and `visual/yara-dark-settings.png` (Yara chosen on the page);
+the 27 shell screenshots were re-blessed for the new entry, the 10 gallery ones are byte-identical.
+`tests/visual.rs` and `evidence.sh` run the client with an empty `--config-dir`, so a saved
+setting of the person running them changes no capture. Not checked: a screen reader on the page;
+the `evidence/keyboard*.json` scripts, already out of step with the ADR-020 shell, were not
+updated.
+

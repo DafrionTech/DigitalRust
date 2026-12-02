@@ -26,11 +26,13 @@ The client crate exposes `AppDescription`: the model, the server's operation des
 
 `AppDescription::crud` builds a CRUD-only application by one convention: for a type `T`, snake `t`, it uses `TClient`, `read_t`, `list_t`, `create_t`, `update_t`, `delete_t`, `open_t`, `pick_t`, `new_t` and `Ts`. Every operation is on one server controller, and its descriptors are those `Controller::crud` publishes. Each to-one aggregation is selected through `update_*` from either end. The label is `name`, else the type's first value.
 
+A relationship that is to-many at both ends and not a composition has no CRUD field. By the same convention as Dafrion's DigitalRust cartridge, the server has `link_<near>_<role>` and `unlink_<near>_<role>` for it (snake case; the near end is the parent's, unless only the parent's end is navigable; input `id` is the near entity, input `<role>`, the far end's role, the far one; output nothing; one `graph.attach` or `graph.detach`). `AppDescription::crud` adds their descriptors and, from each end that reaches the other, the offers `attach_<role>` and `detach_<role>`. `digitalrust-client-core` offers attach and detach, instead of select, add and clear, on an aggregation that is to-many at both ends (an association already had them). The Rune client shows such a role in the Edit Form of an existing entity too (one request each, at once), and its picker lists only the entities not attached yet.
+
 The input that takes a call's entity is no longer a hand list. It is the operation's first identifier input, as the in-process transport already assumed.
 
 The hand-written Filmology is one instance (`src/filmology.rs`), with exactly the former values.
 
-`dionysus_ui_rune::run(AppDescription, Options) -> Result<(), RunError>` starts the client of a description. `Options::from_args()` reads `--server http://host:port`, and the server is required. The Filmology binary keeps its flags and gains `--server`. Over an external server, a connection failure shows the existing out-of-reach and request states; nothing falls back to an in-process server.
+`dionysus_ui_rune::run(AppDescription, Options) -> Result<(), RunError>` starts the client of a description. `Options::from_args()` reads `--server http://host:port`, and the server is required, and `--config-dir` (ADR-021). The Filmology binary keeps its flags and gains `--server`. Over an external server, a connection failure shows the existing out-of-reach and request states; nothing falls back to an in-process server.
 
 A presentation hint per attribute or role is client-side data:
 
@@ -91,6 +93,7 @@ Local `cargo test` in `clients/dionysus-ui-rune`, `src/described_tests.rs`:
 - a refused connection shows out of reach;
 - Yara is selectable and painted from its tokens;
 - the template compiles and describes its types;
+- `a_crud_description_links_many_to_many_from_both_ends` and `many_to_many_is_attached_and_detached_over_http` (attach from a picker of the entities not attached yet, the far end's page, detach, the Edit Form's panel), and `a_many_to_many_aggregation_attaches_and_detaches` in `digitalrust-client-core`;
 - `forms_are_checked_before_sending`, `an_invalid_pattern_is_a_description_error`, `the_date_field_has_a_calendar`, and the unit tests in `validation.rs` and `civil.rs`; read-only values are absent from forms (`a_described_client_does_crud_on_an_external_server`, `work_scenario_as_editor` steps 15–16).
 
 Not verified:
@@ -98,9 +101,12 @@ Not verified:
 - Yara's reference screenshots;
 - a screen reader on the new widgets;
 - a design review;
-- a generator emitting a description (DUK-03 and DUK-15 stay "not checked").
+- a generator emitting a description (DUK-03 and DUK-15 stay "not checked"); Dafrion's generated Filmology client was run against its generated server outside this repository (Dafrion `ci-evidence/issue-315-2026-12-01/dionysus-client-run/many-to-many/`), which is not certification evidence here.
+- The design's MultiSelect with chips for many-to-many roles in the Edit Form: the form shows the Object Page's panel instead, and Save does not batch attach and detach.
 
 ## Change history
 
 - 2026-12-01: Proposed with its first implementation.
+- 2026-12-01: Many to many by convention: `link_`/`unlink_` descriptors and attach/detach offers in `AppDescription::crud`, attach/detach on a to-many-at-both-ends aggregation in `digitalrust-client-core`, the panel in the Edit Form, the picker without the entities already attached. No new dependency or wire change; `dafrion-dark-aggregation.png` re-blessed (the Edit Form now shows Cast).
 - 2026-12-01: Read-only values and value references leave the forms; DatePicker with a calendar popover; client-side validation with `Hint::pattern`; `regex` added as a dependency (owner approval 2026-12-01).
+- 2026-12-01: `AppDescription` gains `standard` and `Options` gains `config_dir` and `default_theme` (ADR-021, proposed); a description with no entity type starts on the model diagram.

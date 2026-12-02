@@ -184,8 +184,12 @@ impl State {
     }
 
     fn with(desc: &'static AppDescription, server: Local, remote: Option<Remote>, keys: Keys) -> Self {
-        let first = desc.kinds.first().expect("a description has at least one entity type with views");
-        let start = Location { controller: first.client, view: ViewKind::List, entity: None };
+        let start = match desc.kinds.first() {
+            Some(first) => Location { controller: first.client, view: ViewKind::List, entity: None },
+            // A model with no entity type to list: the model diagram, in the shell with its
+            // standard functions.
+            None => Location { controller: DIAGRAM, view: ViewKind::Diagram, entity: None },
+        };
         let mut client = Client::new(AppClock, keys.clone(), start);
         // The only permission answer the server gives: no permission is configured for the
         // component, so every operation is allowed. Otherwise each stays unknown, offered only
