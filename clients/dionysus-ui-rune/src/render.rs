@@ -28,6 +28,7 @@ use std::time::{SystemTime, UNIX_EPOCH};
 /// The app state plus what only Rune needs: the inputs' text and the list's table.
 pub struct Ui {
     pub app: State,
+    pub(crate) lookup: Option<crate::lookup::Lookup>,
     pub fields: BTreeMap<String, TextEdit>,
     pub table: TableState,
     /// Where `fields` were filled: a form's text is the person's from then on.
@@ -72,6 +73,7 @@ impl Ui {
         let settings = Settings { enabled: app.desc.standard.settings, ..Settings::default() };
         let mut ui = Ui {
             app,
+            lookup: None,
             fields: BTreeMap::new(),
             table: TableState::new().key("list"),
             filled_at: None,
@@ -156,11 +158,12 @@ impl Ui {
 /// Delivers due answers before input routes, and wakes for the next one.
 pub fn poll(s: &mut Ui, now: f64, tx: &mut Tx) -> bool {
     let delivered = s.app.deliver(now);
+    let lookup = crate::lookup::poll(s);
     let changed = s.sync();
     if let Some(due) = s.app.next_due() {
         tx.wake_at(due);
     }
-    delivered || changed
+    delivered || changed || lookup
 }
 
 /// A [`Look`] mapped onto rune-kit's token schema (`Kit`), with what the kit has no slot for.
@@ -329,6 +332,7 @@ pub fn view(s: &Ui, cx: &mut Cx<Ui>) -> El {
     let mut layer = Vec::new();
     let page = match at.view {
         _ if s.settings.open => crate::settings_page::page(s, k),
+        _ if s.lookup.as_ref().is_some_and(|lookup| lookup.open) => crate::lookup::page(s, k),
         ViewKind::List => list_report(s, k),
         ViewKind::Detail => object_page(s, k),
         ViewKind::Edit => form(s, k, &mut layer),
@@ -459,6 +463,12 @@ fn sidebar(s: &Ui, k: &Skin) -> El {
         .gap(2.0)
         .scroll(ScrollSpec { stick_bottom: false })
         .child(k.overline("Entities", k.c.text_weak).px(k.s(12.0)).py(6.0));
+    if let Some(lookup) = &s.lookup {
+        nav = nav.child(nav_item("Inquiry", None, !s.settings.open && lookup.open, k).key("inquiry").on_press(|s: &mut Ui| {
+            s.settings.open = false;
+            if let Some(lookup) = &mut s.lookup { lookup.open = true; }
+        }));
+    }
     for kind in &s.app.desc.kinds {
         let list = Location { controller: kind.client, view: ViewKind::List, entity: None };
         let count = s.app.client.list(&list).map(|l| l.data.len());
@@ -474,11 +484,12 @@ fn sidebar(s: &Ui, k: &Skin) -> El {
         );
     }
     nav = nav.child(k.overline("Diagrams", k.c.text_weak).px(k.s(12.0)).pt(k.s(16.0)).pb(6.0)).child(
-        nav_item("Model", None, !s.settings.open && here.view == ViewKind::Diagram, k)
+        nav_item("Model", None, !s.settings.open && here.view == ViewKind::Diagram && s.lookup.as_ref().is_none_or(|lookup| !lookup.open), k)
             .key("model")
             .help("The model diagram: entity types and relationships")
             .on_press(|s: &mut Ui| {
                 s.settings.open = false;
+                if let Some(lookup) = &mut s.lookup { lookup.open = false; }
                 s.app.gesture(crate::app::DIAGRAM, Gesture::Choose { action: "show", entity: None })
             }),
     );
@@ -553,6 +564,15 @@ fn back(f: fn(&mut Ui), k: &Skin) -> El {
 
 /// The status bar: the connection, the requests in flight, the server.
 fn status_bar(s: &Ui, k: &Skin) -> El {
+    if let Some(lookup) = &s.lookup {
+        let (state, pending) = crate::lookup::status(lookup);
+        return row().key("status").w_full().px(k.s(20.0)).py(k.s(8.0)).gap(k.s(16.0)).center_y().fill(k.chrome)
+            .border_sides([1.0, 0.0, 0.0, 0.0], k.divider)
+            .child(text(state).font(k.ty(TYPE.caption)).color(k.c.text_strong).live_region(LiveRegion::Polite))
+            .child(text(pending).font(k.ty(TYPE.caption)).color(k.c.text_weak))
+            .child(spacer())
+            .child(k.caption(format!("Server: {}", s.app.remote.as_ref().map_or("unavailable", |r| r.address.as_str()))));
+    }
     let n = s.app.client.pending().len();
     let title = s.app.desc.title;
     let server = s.app.remote.as_ref().map_or_else(|| format!("in-process {title}"), |r| format!("{title} over HTTP at {}", r.address));

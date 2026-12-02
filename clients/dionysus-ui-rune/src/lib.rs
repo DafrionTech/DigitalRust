@@ -24,6 +24,7 @@ pub mod filmology;
 pub mod galaxy_view;
 pub mod graph_view;
 mod http;
+mod lookup;
 pub mod picture;
 pub mod render;
 pub mod settings;
@@ -37,6 +38,7 @@ mod described_tests;
 
 pub use description::{AppDescription, Display, Editor, Hint, Kind, Pattern, Picker, Standard};
 pub use dionysus_theme::ThemeId;
+pub use lookup::{LookupDescription, run_lookup};
 
 use app::{KINDS, State};
 use digitalrust_client_core::controller::Gesture;

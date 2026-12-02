@@ -29,6 +29,16 @@ pub struct Http {
     timeout: Duration,
 }
 
+/// A lookup answer retains the server's named temporary failure and retry hint.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum LookupOutcome {
+    Answer(Outcome),
+    Unavailable {
+        outcome: String,
+        retry_after: Option<u64>,
+    },
+}
+
 impl Http {
     /// A server at `authority` (`host:port`), over plain HTTP, waiting up to 10 seconds per call.
     // shortcut: no TLS; add rustls (hyper-rustls) before a client reaches a server off a trusted network.
@@ -92,6 +102,41 @@ impl Http {
         self.timeout = timeout;
         self
     }
+
+    /// Calls a read-only lookup using the same component operation wire as [`Transport::call`].
+    pub async fn lookup(&self, call: Call) -> Result<LookupOutcome, Unreachable> {
+        let mut input: Map<String, Json> = call
+            .input
+            .iter()
+            .map(|(name, v)| (name.clone(), value_json(v)))
+            .collect();
+        if let Some(entity) = &call.entity {
+            let field = self
+                .entity_fields
+                .get(call.operation.method)
+                .copied()
+                .unwrap_or("id");
+            input.insert(field.into(), json!(entity.as_str()));
+        }
+        let mut request = Request::post(format!(
+            "{}/operations/{}",
+            self.base, call.operation.method
+        ))
+        .header(header::HOST, &self.authority)
+        .header(header::CONTENT_TYPE, "application/json");
+        if let Some(token) = &self.token {
+            request = request.header(header::AUTHORIZATION, format!("Bearer {token}"));
+        }
+        let request = request
+            .body(Full::new(Bytes::from(Json::Object(input).to_string())))
+            .map_err(|_| Unreachable)?;
+        let (body, retry_after) =
+            tokio::time::timeout(self.timeout, exchange_with_retry(&self.authority, request))
+                .await
+                .map_err(|_| Unreachable)?
+                .ok_or(Unreachable)?;
+        Ok(lookup_outcome(&body, retry_after))
+    }
 }
 
 impl Transport for Http {
@@ -128,11 +173,38 @@ impl Transport for Http {
 
 // shortcut: one connection per call; pool them (hyper-util's client, retries off) when call rates matter.
 async fn exchange(authority: &str, request: Request<Full<Bytes>>) -> Option<Bytes> {
+    exchange_with_retry(authority, request)
+        .await
+        .map(|(body, _)| body)
+}
+
+async fn exchange_with_retry(
+    authority: &str,
+    request: Request<Full<Bytes>>,
+) -> Option<(Bytes, Option<u64>)> {
     let stream = TcpStream::connect(authority).await.ok()?;
     let (mut sender, connection) = http1::handshake(TokioIo::new(stream)).await.ok()?;
     tokio::spawn(connection);
     let response = sender.send_request(request).await.ok()?;
-    Some(response.into_body().collect().await.ok()?.to_bytes())
+    let retry = response
+        .headers()
+        .get(header::RETRY_AFTER)
+        .and_then(|h| h.to_str().ok())
+        .and_then(|s| s.parse().ok());
+    Some((response.into_body().collect().await.ok()?.to_bytes(), retry))
+}
+
+fn lookup_outcome(body: &[u8], retry_after: Option<u64>) -> LookupOutcome {
+    if let Ok(answer) = serde_json::from_slice::<Json>(body)
+        && answer["ending"].as_str() == Some("failure")
+        && let Some(name) = answer["outcome"].as_str().filter(|s| !s.is_empty())
+    {
+        return LookupOutcome::Unavailable {
+            outcome: name.to_owned(),
+            retry_after,
+        };
+    }
+    LookupOutcome::Answer(outcome(body))
 }
 
 fn outcome(body: &[u8]) -> Outcome {
@@ -262,5 +334,24 @@ mod tests {
         }
         let malformed = br#"{"ending":"result","outcome":"ok","value":{"id":"M1"}}"#;
         assert_eq!(outcome(malformed), Outcome::Failed);
+    }
+
+    #[test]
+    fn lookup_preserves_named_unavailability_but_not_plain_failure() {
+        assert_eq!(
+            lookup_outcome(br#"{"ending":"failure","outcome":"contention"}"#, Some(5)),
+            LookupOutcome::Unavailable {
+                outcome: "contention".into(),
+                retry_after: Some(5)
+            }
+        );
+        assert_eq!(
+            lookup_outcome(br#"{"ending":"failure"}"#, Some(5)),
+            LookupOutcome::Answer(Outcome::Failed)
+        );
+        assert_eq!(
+            lookup_outcome(b"not json", None),
+            LookupOutcome::Answer(Outcome::Failed)
+        );
     }
 }
