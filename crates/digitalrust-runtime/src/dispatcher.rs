@@ -7,7 +7,7 @@
 //! a request reaches this dispatcher.
 
 use crate::components::Reference;
-use crate::events::{Bus, Event};
+use crate::events::{Bus, Event, EventType};
 use crate::network::{Call, Network, Unreachable};
 use crate::persistence::{Outbox, StorageFailure, WorkError};
 use digitalrust_core::action_key::ActionKey;
@@ -21,6 +21,8 @@ use digitalrust_core::operation::{
 use digitalrust_core::validation::Refusal;
 use std::collections::BTreeMap;
 use std::sync::{Arc, Weak};
+#[cfg(feature = "telemetry")]
+use tracing::Instrument as _;
 
 /// A controller method. It stages changes on the request's graph and may raise actions; it cannot commit.
 pub type Method = Arc<dyn Fn(&mut Work<'_>, &Input) -> Result<Output, WorkError> + Send + Sync>;
@@ -439,6 +441,7 @@ pub struct Dispatcher<S> {
     network: Option<Weak<dyn Network>>,
     source: String,
     bus: Option<Arc<Bus>>,
+    event_types: Option<&'static [EventType]>,
 }
 
 impl<S: Outbox> Dispatcher<S> {
@@ -453,6 +456,7 @@ impl<S: Outbox> Dispatcher<S> {
             network: None,
             source: String::new(),
             bus: None,
+            event_types: None,
         }
     }
 
@@ -462,6 +466,35 @@ impl<S: Outbox> Dispatcher<S> {
         self.source = source.into();
         self.bus = Some(bus);
         self
+    }
+
+    /// Declares every event this dispatcher can publish. Dispatch rolls back when
+    /// an event has no source or differs from its declaration.
+    /// Names must be unique and valid AsyncAPI component keys.
+    pub fn with_event_types(mut self, types: &'static [EventType]) -> Self {
+        for (index, ty) in types.iter().enumerate() {
+            assert!(
+                !ty.name.is_empty()
+                    && ty
+                        .name
+                        .bytes()
+                        .all(|c| c.is_ascii_alphanumeric() || b"._-".contains(&c))
+                    && !types[..index].iter().any(|other| other.name == ty.name),
+                "event declarations need unique AsyncAPI component keys"
+            );
+            for (index, (name, _)) in ty.data.iter().enumerate() {
+                assert!(
+                    !ty.data[..index].iter().any(|(other, _)| other == name),
+                    "event declaration has a duplicate field"
+                );
+            }
+        }
+        self.event_types = Some(types);
+        self
+    }
+
+    pub fn event_types(&self) -> Option<&'static [EventType]> {
+        self.event_types
     }
 
     /// Where action keys into other components lead, usually the [`crate::components::ComponentManager`]
@@ -520,40 +553,85 @@ impl<S: Outbox> Dispatcher<S> {
         let Some((controller, op)) = found else {
             return Ending::Refused(Refused::UnknownOperation(operation.to_owned()));
         };
+        let request = self.run(controller, op, input);
+        #[cfg(feature = "telemetry")]
+        let request = async {
+            let start = std::time::Instant::now();
+            let ending = request.await;
+            let outcome = match &ending {
+                Ending::Result(_) => "result",
+                Ending::Refused(_) => "refused",
+                Ending::Unavailable(_) => "unavailable",
+                Ending::Failure => "failure",
+            };
+            tracing::Span::current().record("outcome", outcome);
+            tracing::event!(target: "digitalrust.metrics", tracing::Level::INFO, {
+                monotonic_counter.digitalrust.operations = 1_u64,
+                histogram.digitalrust.operation.duration_ms =
+                    start.elapsed().as_secs_f64() * 1000.0,
+                operation = op.name.as_str(),
+                outcome,
+            });
+            ending
+        }
+        .instrument(tracing::info_span!(
+            target: "digitalrust.telemetry",
+            "digitalrust.operation",
+            operation = op.name.as_str(),
+            outcome = tracing::field::Empty
+        ));
+        request.await
+    }
+
+    async fn run(&self, controller: &Controller, op: &Operation, input: Input) -> Ending {
         if let Err(refused) = op.check(&input) {
             return Ending::Refused(refused);
         }
 
         let method = &controller.methods[&op.name];
         let (routes, rules, source) = (&self.routes, &self.rules, self.source.as_str());
+        let event_types = self.event_types;
         let mut calls = Calls::default();
         let ended = loop {
             (calls.asked, calls.unavailable) = (0, None);
-            let ended = self
-                .store
-                .transaction_with_events(|graph, staged| {
-                    // shortcut: the rules compare against a full copy of the graph; keep a change log instead when graphs grow.
-                    let before = graph.clone();
-                    let output = method(
-                        &mut Work {
-                            graph: &mut *graph,
-                            staged,
-                            source,
-                            controller: controller.name,
-                            routes,
-                            calls: &mut calls,
-                        },
-                        &input,
-                    );
-                    // A method that asked a call without an answer keeps nothing, whatever it returned.
-                    if calls.pending.is_some() {
-                        return Err(StorageFailure::Failed.into());
-                    }
-                    let output = output?;
-                    rules(&before, graph)?;
-                    Ok(output)
-                })
-                .await;
+            let transaction = self.store.transaction_with_events(|graph, staged| {
+                // shortcut: the rules compare against a full copy of the graph; keep a change log instead when graphs grow.
+                let before = graph.clone();
+                let output = method(
+                    &mut Work {
+                        graph: &mut *graph,
+                        staged,
+                        source,
+                        controller: controller.name,
+                        routes,
+                        calls: &mut calls,
+                    },
+                    &input,
+                );
+                // A method that asked a call without an answer keeps nothing, whatever it returned.
+                if calls.pending.is_some() {
+                    return Err(StorageFailure::Failed.into());
+                }
+                let output = output?;
+                #[cfg(feature = "telemetry")]
+                tracing::info_span!(target: "digitalrust.telemetry", "digitalrust.rules")
+                    .in_scope(|| rules(&before, graph))?;
+                #[cfg(not(feature = "telemetry"))]
+                rules(&before, graph)?;
+                if event_types.is_some_and(|types| {
+                    staged
+                        .iter()
+                        .any(|event| !types.iter().any(|ty| ty.accepts(event)))
+                }) {
+                    return Err(StorageFailure::Failed.into());
+                }
+                Ok(output)
+            });
+            #[cfg(feature = "telemetry")]
+            let transaction = transaction.instrument(tracing::info_span!(
+                target: "digitalrust.telemetry", "digitalrust.storage"
+            ));
+            let ended = transaction.await;
             let Some(call) = calls.pending.take() else {
                 break ended;
             };
@@ -561,7 +639,14 @@ impl<S: Outbox> Dispatcher<S> {
                 return Ending::Failure;
             }
             let answer = match self.network.as_ref().and_then(Weak::upgrade) {
-                Some(network) => network.call(call.clone()).await,
+                Some(network) => {
+                    let request = network.call(call.clone());
+                    #[cfg(feature = "telemetry")]
+                    let request = request.instrument(tracing::info_span!(
+                        target: "digitalrust.telemetry", "digitalrust.peer"
+                    ));
+                    request.await
+                }
                 None => Err(Unreachable),
             };
             calls.answered.push((call, answer));
