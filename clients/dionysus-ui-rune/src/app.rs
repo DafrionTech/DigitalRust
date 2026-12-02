@@ -1,21 +1,24 @@
-//! The Filmology client: its controllers, action keys and the request queue between the
-//! runtime and the transport. Renderer-free: nothing here names the renderer.
+//! The client of one application description: its controllers, action keys and the request
+//! queue between the runtime and the transport. Renderer-free: nothing here names the renderer.
 
+pub use crate::description::{AppDescription, Editor, Hint, Kind, Offer, RoleAction};
 use crate::http::{Remote, Wake};
-use crate::transport::{InProcess, LISTS, MOVIE_CHANGED, related, show};
+use crate::transport::{InProcess, MOVIE_CHANGED, related, show};
 use digitalrust_client_core::Clock;
 use digitalrust_client_core::controller::{Action, Controller, EntityController, Gesture};
-use digitalrust_client_core::transport::{Answer, Call, Invalid, OperationRef, Outcome, Refused, Transport, Unreachable};
+use digitalrust_client_core::transport::{Answer, Call, Invalid, Outcome, Refused, Transport, Unreachable};
 use digitalrust_client_core::view::{Component, Source, ViewDescriptor, ViewKind, Widget, views};
-use digitalrust_client_runtime::{Client, ClientTarget, Dispatched, Keys, Location, RequestId, Target};
-use digitalrust_conformance::filmology::MODEL;
+use digitalrust_client_runtime::{Client, Dispatched, Keys, Location, RequestId, Target};
 use digitalrust_core::concept::{Fields, Value};
 use digitalrust_core::entity::Restriction;
 use digitalrust_core::id::Id;
 use digitalrust_core::operation::{FieldType, Operation};
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use digitalrust_runtime::events::Event;
+use std::ops::Deref;
 use std::sync::{Arc, mpsc};
+
+pub use crate::filmology::KINDS;
 
 /// HTTP mode has no event wire: it reads the view again this often, in app seconds.
 // shortcut: poll instead of events over HTTP; Dionysus specifies no client event wire. Replace
@@ -34,35 +37,6 @@ impl Clock for AppClock {
         }
     }
 }
-
-/// One entity type with views: its client controller, its server controller and operations, and
-/// the actions that open one of its entities and list its entities for a picker, from any view.
-// shortcut: written by hand from the operation descriptors' naming (`read_movie`, ...); the
-// generator emits it (DUK §7).
-#[derive(Debug)]
-pub struct Kind {
-    pub ty: &'static str,
-    pub client: &'static str,
-    pub server: &'static str,
-    pub read: &'static str,
-    pub list: &'static str,
-    pub create: &'static str,
-    pub update: &'static str,
-    pub delete: &'static str,
-    pub open: &'static str,
-    pub pick: &'static str,
-    /// Opens this type's create form from any view, to create one for a relationship widget.
-    pub new: &'static str,
-    pub plural: &'static str,
-}
-
-/// Poster has no public operation, so no views (reference section 4).
-pub const KINDS: [Kind; 4] = [
-    Kind { ty: "Movie", client: "MovieClient", server: "MovieController", read: "read_movie", list: LISTS[0].0, create: "create_movie", update: "update_movie", delete: "delete_movie", open: "open_movie", pick: "pick_movie", new: "new_movie", plural: "Movies" },
-    Kind { ty: "Date", client: "DateClient", server: "CatalogueController", read: "read_date", list: LISTS[1].0, create: "create_date", update: "update_date", delete: "delete_date", open: "open_date", pick: "pick_date", new: "new_date", plural: "Dates" },
-    Kind { ty: "Director", client: "DirectorClient", server: "CatalogueController", read: "read_director", list: LISTS[2].0, create: "create_director", update: "update_director", delete: "delete_director", open: "open_director", pick: "pick_director", new: "new_director", plural: "Directors" },
-    Kind { ty: "Actor", client: "ActorClient", server: "CatalogueController", read: "read_actor", list: LISTS[3].0, create: "create_actor", update: "update_actor", delete: "delete_actor", open: "open_actor", pick: "pick_actor", new: "new_actor", plural: "Actors" },
-];
 
 /// The model diagram's controller (DUK §8). Read-only: its keys lead only to client views, never
 /// to a server operation, because the model changes through the twin, not from the diagram.
@@ -85,102 +59,14 @@ impl Controller for DiagramController {
     }
 }
 
+/// The hand-written Filmology description's kind of `ty`.
 pub fn kind_of_type(ty: &str) -> Option<&'static Kind> {
-    KINDS.iter().find(|k| k.ty == ty)
+    crate::filmology::description().kind_of_type(ty)
 }
 
-pub fn kind_of_client(client: &str) -> &'static Kind {
-    KINDS.iter().find(|k| k.client == client).expect("every location belongs to a known client controller")
-}
-
-/// The actions an object page offers, beyond opening related entities: (controller, action, label).
-pub const PAGE_ACTIONS: [(&str, &str, &str); 1] = [("MovieClient", "show_director", "Director")];
-
-const READ_MOVIE_DIRECTOR: OperationRef = OperationRef { controller: "MovieController", method: "read_movie_director" };
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Offer {
-    Select,
-    Clear,
-    Attach,
-    Detach,
-}
-
-/// A relationship widget's offer and the one public operation that performs it (Dionysus 2.6).
-/// The call's entity is the near one; `far` names the input the chosen far entity goes in. With
-/// `near`, from the parent's end, the call is on the chosen far entity and this one goes in `near`.
-pub struct RoleAction {
-    pub client: &'static str,
-    pub role: &'static str,
-    pub offer: Offer,
-    pub action: &'static str,
-    pub operation: OperationRef,
-    pub far: Option<&'static str>,
-    pub near: Option<&'static str>,
-}
-
-const fn movie_op(method: &'static str) -> OperationRef {
-    OperationRef { controller: "MovieController", method }
-}
-
-// shortcut: by hand from Filmology's operations; the generator pairs offers with operations from
-// the descriptors (DUK §7). From a date's or director's end, selecting a movie updates that movie;
-// from an actor's end, attaching or detaching a movie is `add_cast` or `remove_cast` on that movie.
-pub const ROLE_ACTIONS: [RoleAction; 11] = [
-    RoleAction { client: "MovieClient", role: "releaseDate", offer: Offer::Select, action: "select_releaseDate", operation: movie_op("update_movie"), far: Some("releaseDate"), near: None },
-    RoleAction { client: "MovieClient", role: "director", offer: Offer::Select, action: "select_director", operation: movie_op("update_movie"), far: Some("director"), near: None },
-    RoleAction { client: "MovieClient", role: "premiereDate", offer: Offer::Select, action: "select_premiereDate", operation: movie_op("set_premiere_date"), far: Some("date"), near: None },
-    RoleAction { client: "MovieClient", role: "premiereDate", offer: Offer::Clear, action: "clear_premiereDate", operation: movie_op("clear_premiere_date"), far: None, near: None },
-    RoleAction { client: "MovieClient", role: "cast", offer: Offer::Attach, action: "attach_cast", operation: movie_op("add_cast"), far: Some("actor"), near: None },
-    RoleAction { client: "MovieClient", role: "cast", offer: Offer::Detach, action: "detach_cast", operation: movie_op("remove_cast"), far: Some("actor"), near: None },
-    RoleAction { client: "DateClient", role: "released", offer: Offer::Select, action: "select_released", operation: movie_op("update_movie"), far: None, near: Some("releaseDate") },
-    RoleAction { client: "DateClient", role: "premiered", offer: Offer::Select, action: "select_premiered", operation: movie_op("update_movie"), far: None, near: Some("premiereDate") },
-    RoleAction { client: "DirectorClient", role: "movies", offer: Offer::Select, action: "select_movies", operation: movie_op("update_movie"), far: None, near: Some("director") },
-    RoleAction { client: "ActorClient", role: "appearsIn", offer: Offer::Attach, action: "attach_appearsIn", operation: movie_op("add_cast"), far: None, near: Some("actor") },
-    RoleAction { client: "ActorClient", role: "appearsIn", offer: Offer::Detach, action: "detach_appearsIn", operation: movie_op("remove_cast"), far: None, near: Some("actor") },
-];
-
-pub fn role_action(client: &str, role: &str, offer: Offer) -> Option<&'static RoleAction> {
-    ROLE_ACTIONS.iter().find(|a| a.client == client && a.role == role && a.offer == offer)
-}
-
+/// The hand-written Filmology description's action keys.
 pub fn keys() -> Keys {
-    let mut keys = Keys::new();
-    let client = |controller, view| Target::Client(ClientTarget { controller, view });
-    for k in &KINDS {
-        let server = |method, then| Target::Server { operation: OperationRef { controller: k.server, method }, then };
-        let detail = Some(ClientTarget { controller: k.client, view: ViewKind::Detail });
-        keys.insert((k.client, "load"), server(k.list, None));
-        keys.insert((k.client, "read"), server(k.read, None));
-        keys.insert((k.client, "list"), client(k.client, ViewKind::List));
-        // Method `edit` names the form (reference section 3); with no entity it creates one.
-        keys.insert((k.client, "edit"), client(k.client, ViewKind::Edit));
-        keys.insert((k.client, "add"), client(k.client, ViewKind::Edit));
-        keys.insert((k.client, "save"), server(k.update, detail));
-        keys.insert((k.client, "create"), server(k.create, detail));
-        keys.insert((k.client, "delete"), server(k.delete, Some(ClientTarget { controller: k.client, view: ViewKind::List })));
-        // Any view may open an entity of this type, or list them to pick one.
-        for from in &KINDS {
-            keys.insert((from.client, k.open), client(k.client, ViewKind::Detail));
-            keys.insert((from.client, k.pick), server(k.list, None));
-            keys.insert((from.client, k.new), client(k.client, ViewKind::Edit));
-        }
-    }
-    // The diagram, from any view's shell; from it, each entity type's List Report by the type's
-    // `list_*` name (model-driven: one per entity type with views).
-    keys.insert((DIAGRAM, "show"), client(DIAGRAM, ViewKind::Diagram));
-    for k in &KINDS {
-        keys.insert((DIAGRAM, k.list), client(k.client, ViewKind::List));
-    }
-    for a in &ROLE_ACTIONS {
-        keys.insert((a.client, a.action), Target::Server { operation: a.operation, then: None });
-    }
-    // Reference section 5: through the server, then to the director's detail on its answer.
-    keys.insert(
-        ("MovieClient", "show_director"),
-        Target::Server { operation: READ_MOVIE_DIRECTOR, then: Some(ClientTarget { controller: "DirectorClient", view: ViewKind::Detail }) },
-    );
-    keys
+    crate::filmology::description().keys()
 }
 
 /// Reads change nothing; every other operation is a change, after which the view is read again.
@@ -195,21 +81,47 @@ pub enum Pick {
     Field(String),
 }
 
-/// One input of a form.
+/// One input of a form. A form has editable values only: read-only values and value references
+/// are shown on the Object Page, never in a form, and never sent.
 #[derive(Clone, Debug)]
 pub struct FormField {
     pub name: String,
     pub ty: FieldType,
-    pub editable: bool,
     /// What the widget says about the value: its kind and declared restrictions.
     pub about: String,
     /// For an identifier: the type it picks.
     pub far: Option<&'static Kind>,
+    /// The description's presentation hint for it, if any.
+    pub hint: Option<&'static Hint>,
+}
+
+/// A rule an input of the form on screen breaks, by the client's check (Dionysus 2.4).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Problem {
+    pub field: String,
+    /// The check's name, as the server names its own: `wrong_type`, `restriction`, `format`,
+    /// `choice` or `pattern`.
+    pub check: &'static str,
+    pub message: String,
+}
+
+/// The server this process started, in process or behind `--http`; none with `--server`.
+pub struct Local(Option<Arc<InProcess>>);
+
+impl Deref for Local {
+    type Target = InProcess;
+    /// Only Filmology's scenes and tests reach the in-process server; every request path checks
+    /// [`State::remote`] first.
+    fn deref(&self) -> &InProcess {
+        self.0.as_deref().expect("an in-process server: the client was not started with --server")
+    }
 }
 
 pub struct State {
+    /// The application the client shows.
+    pub desc: &'static AppDescription,
     pub client: Client<AppClock>,
-    pub server: Arc<InProcess>,
+    pub server: Local,
     /// Set in HTTP mode: calls go over HTTP on a worker thread.
     pub remote: Option<Remote>,
     pub controllers: Vec<EntityController>,
@@ -234,6 +146,11 @@ pub struct State {
     events: Option<mpsc::Receiver<Event>>,
     /// Over HTTP: when the view is read again next (see [`POLL`]).
     pub next_poll: f64,
+    /// The form the person is filling: its inputs edited so far, and whether Save was tried.
+    /// A field shows its problem only once edited, or after a Save attempt.
+    pub checks: Option<(Location, BTreeSet<String>, bool)>,
+    /// The description's patterns, compiled once, by their regex.
+    patterns: BTreeMap<&'static str, regex::Regex>,
 }
 
 impl State {
@@ -246,7 +163,7 @@ impl State {
     pub fn in_process(server: Arc<InProcess>, keys: Keys) -> Self {
         let (tx, rx) = mpsc::channel();
         server.bus.subscribe(MOVIE_CHANGED, move |e| tx.send(e.clone()).map_err(|_| "client closed".to_owned()));
-        let mut s = Self::with(server, None, keys);
+        let mut s = Self::with(crate::filmology::description(), Local(Some(server)), None, keys);
         s.events = Some(rx);
         s
     }
@@ -254,12 +171,25 @@ impl State {
     /// `server` served over HTTP on a local port, called as `caller` (Work step 2).
     pub fn over_http(server: InProcess, caller: &str) -> Self {
         let server = Arc::new(server);
-        let remote = Remote::start(server.clone(), caller);
-        Self::with(server, Some(remote), keys())
+        let desc = crate::filmology::description();
+        let remote = Remote::serve(desc, server.clone(), caller);
+        Self::with(desc, Local(Some(server)), Some(remote), desc.keys())
     }
 
-    fn with(server: Arc<InProcess>, remote: Option<Remote>, keys: Keys) -> Self {
-        let start = Location { controller: "MovieClient", view: ViewKind::List, entity: None };
+    /// The application `desc` on an already running server at `authority` (`host:port`), over
+    /// HTTP. Nothing runs in this process: an unreachable server shows as out of reach.
+    pub fn external(desc: &'static AppDescription, authority: &str) -> Self {
+        let remote = Remote::connect(desc, authority);
+        Self::with(desc, Local(None), Some(remote), desc.keys())
+    }
+
+    fn with(desc: &'static AppDescription, server: Local, remote: Option<Remote>, keys: Keys) -> Self {
+        let start = match desc.kinds.first() {
+            Some(first) => Location { controller: first.client, view: ViewKind::List, entity: None },
+            // A model with no entity type to list: the model diagram, in the shell with its
+            // standard functions.
+            None => Location { controller: DIAGRAM, view: ViewKind::Diagram, entity: None },
+        };
         let mut client = Client::new(AppClock, keys.clone(), start);
         // The only permission answer the server gives: no permission is configured for the
         // component, so every operation is allowed. Otherwise each stays unknown, offered only
@@ -277,12 +207,15 @@ impl State {
         }
         let mut all = Vec::new();
         let mut controllers = Vec::new();
-        for k in &KINDS {
-            all.extend(views(&MODEL, k.ty, k.client, true).expect("Filmology views generate"));
-            controllers.push(EntityController { name: k.client, entity_type: k.ty, model: &MODEL });
+        for k in &desc.kinds {
+            all.extend(views(desc.model, k.ty, k.client, true).expect("the description's views generate"));
+            controllers.push(EntityController { name: k.client, entity_type: k.ty, model: desc.model });
         }
-        let operations = server.operations();
+        let operations = desc.operations.clone();
+        // An invalid pattern checks nothing here: `run` refuses the description before this.
+        let patterns = desc.hints.iter().filter_map(|(_, _, h)| h.pattern).filter_map(|p| Some((p.regex, crate::validation::compile(&p).ok()?))).collect();
         let mut s = State {
+            desc,
             client,
             server,
             remote,
@@ -299,6 +232,8 @@ impl State {
             confirm: None,
             events: None,
             next_poll: POLL,
+            checks: None,
+            patterns,
         };
         s.refresh();
         s
@@ -315,7 +250,7 @@ impl State {
     }
 
     pub fn kind(&self) -> &'static Kind {
-        kind_of_client(self.location().controller)
+        self.desc.kind_of_client(self.location().controller)
     }
 
     /// The descriptor of the view the person is on.
@@ -464,7 +399,7 @@ impl State {
             self.client.draft_mut(&to).insert(field, Value::text(new.as_str()));
             self.refresh();
             // The new entity's label, from the same list a Select shows (a read, so the draft stays).
-            self.gesture(to.controller, Gesture::Choose { action: kind_of_client(form.controller).pick, entity: None });
+            self.gesture(to.controller, Gesture::Choose { action: self.desc.kind_of_client(form.controller).pick, entity: None });
             return;
         }
         // After a change the client shows the entity as the server has it: it reads it again (2.5).
@@ -482,13 +417,16 @@ impl State {
     /// The inputs of the form on screen: the Edit view's widgets, or the create operation's inputs.
     pub fn form_fields(&self) -> Vec<FormField> {
         let k = self.kind();
+        let desc = self.desc;
+        let hint = |name: &str| desc.hint_of(k.ty, name);
         let about = |name: &str, ty: FieldType| {
-            let mut words = vec![match ty {
-                FieldType::Integer => "whole number".to_owned(),
-                FieldType::Text => "text".to_owned(),
-                FieldType::Id => "one existing entity".to_owned(),
+            let mut words = vec![match (ty, hint(name).and_then(|h| h.editor.as_ref())) {
+                (FieldType::Integer, _) => "whole number".to_owned(),
+                (FieldType::Text, Some(e)) => editor_words(e),
+                (FieldType::Text, None) => "text".to_owned(),
+                (FieldType::Id, _) => "one existing entity".to_owned(),
             }];
-            for r in MODEL.values(k.ty).filter(|d| d.name == name).flat_map(|d| d.restrictions) {
+            for r in desc.model.values(k.ty).filter(|d| d.name == name).flat_map(|d| d.restrictions) {
                 words.push(match r {
                     Restriction::MaxChars(n) => format!("at most {n} characters"),
                     Restriction::Digits(n) => format!("{n} digits"),
@@ -502,14 +440,14 @@ impl State {
                 .view()
                 .widgets
                 .iter()
-                .filter(|w| !matches!(w.source, Source::Role(_)) || self.aggregation_input(w, &update.input))
+                .filter(|w| if matches!(w.source, Source::Role(_)) { self.aggregation_input(w, &update.input) } else { w.editable })
+                .filter(|w| !desc.hidden(k.ty, w.name))
                 .map(|w| {
                     if let Source::Role(side) = w.source {
-                        return FormField { name: w.name.to_owned(), ty: FieldType::Id, editable: true, about: about(w.name, FieldType::Id), far: kind_of_type(side.far.entity_type) };
+                        return FormField { name: w.name.to_owned(), ty: FieldType::Id, about: about(w.name, FieldType::Id), far: desc.kind_of_type(side.far.entity_type), hint: hint(w.name) };
                     }
                     let ty = if w.component == Component::IntegerField { FieldType::Integer } else { FieldType::Text };
-                    let about = if w.editable { about(w.name, ty) } else if w.component == Component::ValueReference { "value reference, read-only".into() } else { "read-only".into() };
-                    FormField { name: w.name.to_owned(), ty, editable: w.editable, about, far: None }
+                    FormField { name: w.name.to_owned(), ty, about: about(w.name, ty), far: None, hint: hint(w.name) }
                 })
                 // The owned child's values the update takes (`primaryPoster.fileName`): scenario step 5.
                 // shortcut: the answer carries no child values, so these start empty, name the child's
@@ -521,21 +459,21 @@ impl State {
                         Some(l) => format!("{}; its {role} now: {l}", about(&f.name, f.ty)),
                         None => about(&f.name, f.ty),
                     };
-                    FormField { name: f.name.clone(), ty: f.ty, editable: true, about, far: None }
+                    FormField { name: f.name.clone(), ty: f.ty, about, far: None, hint: None }
                 }))
                 .collect();
         }
-        let read_only = |name: &str| MODEL.values(k.ty).any(|d| d.name == name && d.read_only);
+        let read_only = |name: &str| desc.model.values(k.ty).any(|d| d.name == name && d.read_only);
         self.operation(k.create)
             .input
             .iter()
-            .filter(|f| !read_only(&f.name))
+            .filter(|f| !read_only(&f.name) && !desc.hidden(k.ty, &f.name))
             .map(|f| FormField {
                 name: f.name.clone(),
                 ty: f.ty,
-                editable: true,
                 about: about(&f.name, f.ty),
-                far: (f.ty == FieldType::Id).then(|| MODEL.side(k.ty, &f.name).ok().and_then(|s| kind_of_type(s.far.entity_type))).flatten(),
+                far: (f.ty == FieldType::Id).then(|| desc.model.side(k.ty, &f.name).ok().and_then(|s| desc.kind_of_type(s.far.entity_type))).flatten(),
+                hint: hint(&f.name),
             })
             .collect()
     }
@@ -570,7 +508,7 @@ impl State {
     /// entity already set in its draft. Its create is the usual one request.
     pub fn new_child(&mut self, role: &str, far: &'static Kind) {
         let at = self.location().clone();
-        let (Some(near), Ok(side)) = (at.entity.clone(), MODEL.side(self.kind().ty, role)) else { return };
+        let (Some(near), Ok(side)) = (at.entity.clone(), self.desc.model.side(self.kind().ty, role)) else { return };
         self.gesture(at.controller, Gesture::Choose { action: far.new, entity: None });
         let form = self.location().clone();
         if form != at {
@@ -592,6 +530,48 @@ impl State {
         };
         let at = self.location().clone();
         self.client.draft_mut(&at).insert(name.to_owned(), value);
+        match &mut self.checks {
+            Some((form, edited, _)) if *form == at => {
+                edited.insert(name.to_owned());
+            }
+            _ => self.checks = Some((at, BTreeSet::from([name.to_owned()]), false)),
+        }
+    }
+
+    /// Every rule an editable value of the form on screen breaks, in the form's order: the
+    /// model's type and restrictions, a date hint's calendar date, a choice's values and a
+    /// hint's pattern (one pure function each, in [`crate::validation`]).
+    pub fn problems(&self) -> Vec<Problem> {
+        if self.location().view != ViewKind::Edit {
+            return Vec::new();
+        }
+        let ty = self.kind().ty;
+        let shown = self.shown_values();
+        self.form_fields()
+            .into_iter()
+            .filter(|f| f.ty != FieldType::Id)
+            .filter_map(|f| {
+                let restrictions = self.desc.model.values(ty).find(|d| d.name == f.name).map_or(&[][..], |d| d.restrictions);
+                let pattern = f.hint.and_then(|h| h.pattern).and_then(|p| Some((self.patterns.get(p.regex)?, p.message)));
+                let rules = crate::validation::Rules { integer: f.ty == FieldType::Integer, restrictions, editor: f.hint.and_then(|h| h.editor.as_ref()), pattern };
+                let (check, message) = crate::validation::check(&rules, shown.get(&f.name).map_or("", String::as_str))?;
+                Some(Problem { field: f.name, check, message })
+            })
+            .collect()
+    }
+
+    /// Whether Save was tried on the form on screen since it was opened or last sent.
+    pub fn attempted(&self) -> bool {
+        matches!(&self.checks, Some((form, _, true)) if form == self.location())
+    }
+
+    /// The problems the form shows: of the inputs edited, or all of them after a Save attempt.
+    pub fn shown_problems(&self) -> Vec<Problem> {
+        let Some((form, edited, attempted)) = &self.checks else { return Vec::new() };
+        if form != self.location() {
+            return Vec::new();
+        }
+        self.problems().into_iter().filter(|p| *attempted || edited.contains(&p.field)).collect()
     }
 
     /// Sends the form: one request to one public operation (Dionysus 2.3).
@@ -601,6 +581,17 @@ impl State {
         let mut draft: Fields = self.client.draft(&at).cloned().unwrap_or_default();
         // An emptied whole number is left out, not sent as text.
         draft.retain(|name, v| !(*v == Value::text("") && fields.iter().any(|f| &f.name == name && f.ty == FieldType::Integer)));
+        // The client's checks first: with a problem nothing is sent, and every field shows its own.
+        // Off only for reviewer check 4, with the controller's, so the server's check answers.
+        let problems = self.early_checks && !self.problems().is_empty();
+        match &mut self.checks {
+            Some((form, _, attempted)) if *form == at => *attempted = problems,
+            _ => self.checks = Some((at.clone(), BTreeSet::new(), problems)),
+        }
+        if problems {
+            self.early = None;
+            return;
+        }
         let action = if at.entity.is_some() { "save" } else { "create" };
         self.gesture(at.controller, Gesture::Submit { action, entity: at.entity, draft });
     }
@@ -627,7 +618,7 @@ impl State {
     /// Performs a relationship offer on the entity on screen: one request (Dionysus 2.3, 2.6).
     pub fn relate(&mut self, role: &str, offer: Offer, far: Option<Id>) {
         let at = self.location().clone();
-        let Some(a) = role_action(at.controller, role, offer) else { return };
+        let Some(a) = self.desc.role_action(at.controller, role, offer) else { return };
         let (entity, draft) = match a.near {
             // From the parent's end: one request on the chosen far entity, naming this one.
             Some(input) => (far, at.entity.map(|id| (input.to_owned(), Value::text(id.as_str()))).into_iter().collect()),
@@ -659,16 +650,22 @@ impl State {
         }
     }
 
-    /// The refusal the form on screen shows: the controller's, else the server's; true when early.
-    pub fn refusal(&self) -> Option<(&Invalid, bool)> {
+    /// The refusal the form on screen shows: the client's first problem after a Save attempt,
+    /// else the controller's, else the server's; true when early (nothing was sent).
+    pub fn refusal(&self) -> Option<(Invalid, bool)> {
         let at = self.location();
+        if self.attempted()
+            && let Some(p) = self.problems().into_iter().next()
+        {
+            return Some((Invalid { check: p.check.into(), field: Some(p.field), message: p.message }, true));
+        }
         if let Some((loc, invalid)) = &self.early
             && loc == at
         {
-            return Some((invalid, true));
+            return Some((invalid.clone(), true));
         }
         match self.client.status(at) {
-            digitalrust_client_runtime::Status::Ended(digitalrust_client_runtime::Ending::Refused(Refused::InvalidInput(invalid))) => Some((invalid, false)),
+            digitalrust_client_runtime::Status::Ended(digitalrust_client_runtime::Ending::Refused(Refused::InvalidInput(invalid))) => Some((invalid.clone(), false)),
             _ => None,
         }
     }
@@ -693,15 +690,30 @@ impl State {
                 .collect();
         }
         let Some(record) = record else { return BTreeMap::new() };
+        let ty = self.kind().ty;
         self.view()
             .widgets
             .iter()
-            .filter(|w| !matches!(w.source, Source::Role(_)))
+            .filter(|w| !matches!(w.source, Source::Role(_)) && !self.desc.hidden(ty, w.name))
             .map(|w| (w.name.to_owned(), record.get(w.name).map(show).unwrap_or_default()))
             .collect()
     }
 
     pub fn open(&mut self, controller: &'static str, kind: &Kind, entity: Id) {
         self.gesture(controller, Gesture::Choose { action: kind.open, entity: Some(entity) });
+    }
+}
+
+/// What a hinted text input takes, as its widget says it.
+pub(crate) fn editor_words(editor: &Editor) -> String {
+    match editor {
+        Editor::Multiline => "multi-line text".into(),
+        Editor::RichText => "multi-line text, shown plain".into(),
+        Editor::Date => "date, YYYY-MM-DD".into(),
+        Editor::File => "file name".into(),
+        Editor::Link => "link".into(),
+        Editor::Secret => "secret text".into(),
+        Editor::Choice(values) => format!("one of {}", values.join(", ")),
+        Editor::Text | Editor::Reference => "text".into(),
     }
 }

@@ -1238,6 +1238,33 @@ pub fn gallery() -> Vec<Figure> {
     ]
 }
 
+// ---- One example per notation ----
+
+/// Each notation's example (the fixtures above and in [`crate::architecture`]), laid out: what a
+/// host would publish. The galleries and the showcase draw these.
+pub fn example(n: Notation) -> Result<Figure, String> {
+    use crate::architecture::{self as fx, delta, figure};
+    match n {
+        Notation::Architecture => figure(n, &fx::web_shop()),
+        Notation::CurrentState => figure(n, &fx::statistics_office()),
+        Notation::HighLevel => figure(n, &fx::analytics_stack()),
+        Notation::Deployment => figure(n, &fx::production()),
+        Notation::Nested => figure(n, &fx::blast_radius()),
+        Notation::Layers => figure(n, &fx::app_stack()),
+        Notation::Delta => {
+            let (b, a) = fx::order_flow();
+            delta(&b, &a)
+        }
+        Notation::Medallion => figure(n, &fx::survey_tiers()),
+        Notation::Integration => figure(n, &data_platform()),
+        Notation::Sbgn => figure(n, &carotenoid_cleavage()),
+        Notation::Schema => schema("Shop schema", &crate::class::shop_schema()),
+        Notation::Dependency => Ok(dependency("Service packages", &packages())),
+        Notation::Trace => trace(&account_access()),
+        Notation::Matrix => matrix(&platform_access()),
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

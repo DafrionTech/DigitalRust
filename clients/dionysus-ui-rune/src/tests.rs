@@ -420,8 +420,11 @@ fn work_scenario_as_editor() {
     open(&mut rt, "Movie", &m2);
     assert_eq!(value(&rt, "directorName"), "Director One");
     act(&mut rt, |a| a.gesture("MovieClient", Gesture::Choose { action: "edit", entity: Some(m2.clone()) }));
-    let field = rt.state.app.form_fields().into_iter().find(|f| f.name == "directorName").unwrap();
-    assert!(!field.editable, "read-only in the Edit Form too");
+    // Read-only values and value references are not part of a form at all.
+    let fields: Vec<String> = rt.state.app.form_fields().into_iter().map(|f| f.name).collect();
+    assert!(!fields.iter().any(|f| ["directorName", "created", "creator"].contains(&f.as_str())), "{fields:?}");
+    assert!(fields.contains(&"name".to_owned()) && fields.contains(&"runtime".to_owned()), "{fields:?}");
+    assert!(!rt.state.app.shown_values().contains_key("directorName"), "nothing to send");
     act(&mut rt, State::back);
 
     // 17. Director: through the server to P1.
@@ -789,7 +792,7 @@ fn a_change_with_a_lost_answer_stays_waiting() {
 
 // ---- Visual certification (DUK Phase 5) ----
 
-use dionysus_theme::{Look, MotionPrefs, contrast};
+use dionysus_theme::{Appearance, Look, MotionPrefs, contrast};
 
 /// `c` as painted on the opaque `under`, as `#rrggbb` (sRGB blending, the window's default).
 fn painted(c: rune::Color, under: rune::Color) -> String {

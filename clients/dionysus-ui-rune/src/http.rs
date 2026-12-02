@@ -1,9 +1,12 @@
-//! HTTP mode (`--http`): this app serves the Filmology component over HTTP on a local port, with
-//! `digitalrust-axum`, and calls it through `digitalrust-client-http` on a worker thread. The UI
-//! thread only queues calls and takes answers; the worker wakes the window when one arrives.
+//! HTTP mode: with `--http` this app serves the Filmology component over HTTP on a local port,
+//! with `digitalrust-axum`; with `--server` it calls an already running server. Either way it
+//! calls through `digitalrust-client-http` on a worker thread. The UI thread only queues calls
+//! and takes answers; the worker wakes the window when one arrives.
 
-use crate::transport::{COMPONENT, InProcess, without_entity_if_list};
-use digitalrust_client_core::transport::{Answer, Call, Outcome, Transport, Unreachable};
+use crate::description::AppDescription;
+use crate::transport::{InProcess, pack, without_entity_if_list};
+use digitalrust_client_core::transport::{Answer, Call, OperationRef, Outcome, Record, Transport, Unreachable};
+use digitalrust_core::operation::FieldType;
 use digitalrust_client_http::Http;
 use digitalrust_client_runtime::RequestId;
 use digitalrust_codecs::{CodecRegistry, JsonCodec};
@@ -23,57 +26,118 @@ pub struct Remote {
     pub unrestricted: Result<bool, Unreachable>,
 }
 
-/// The HTTP transport, with what the server cannot answer yet taken from the local store.
+/// The HTTP transport, with what the server cannot answer yet: related entities' labels, from
+/// the local store when this app serves it, else read from the server.
 struct Over {
     http: Http,
-    local: Arc<InProcess>,
+    local: Option<Arc<InProcess>>,
+    desc: &'static AppDescription,
+}
+
+impl Over {
+    async fn labelled(&self, record: Record) -> Record {
+        if let Some(local) = &self.local {
+            return local.labelled(record);
+        }
+        // shortcut: one read per related entity, sequentially; drop once Record carries labels.
+        // A label that cannot be read shows as "unnamed"; the relationship itself still shows.
+        let mut values = record.values.clone();
+        for (role, ids) in &record.related {
+            let far = self.desc.model.side(&record.entity_type, role).ok().and_then(|s| self.desc.kind_of_type(s.far.entity_type));
+            let mut labelled = Vec::new();
+            for id in ids {
+                let label = match far {
+                    Some(k) => {
+                        let read = Call { operation: OperationRef { controller: k.server, method: k.read }, entity: Some(id.clone()), input: Default::default() };
+                        match self.http.call(read).await {
+                            Ok(Outcome::Found(Answer::One(r))) => self.desc.label(&r),
+                            _ => None,
+                        }
+                    }
+                    None => None,
+                };
+                labelled.push((id.clone(), label.unwrap_or_default()));
+            }
+            pack(&mut values, role, &labelled);
+        }
+        Record { values, ..record }
+    }
 }
 
 impl Transport for Over {
     async fn call(&self, call: Call) -> Result<Outcome, Unreachable> {
         match self.http.call(without_entity_if_list(call)).await? {
-            Outcome::Found(Answer::One(r)) => Ok(Outcome::Found(Answer::One(self.local.labelled(r)))),
+            Outcome::Found(Answer::One(r)) => Ok(Outcome::Found(Answer::One(self.labelled(r).await))),
             Outcome::Found(Answer::Many(rs)) => {
-                Ok(Outcome::Found(Answer::Many(rs.into_iter().map(|r| self.local.labelled(r)).collect())))
+                let mut labelled = Vec::with_capacity(rs.len());
+                for r in rs {
+                    labelled.push(self.labelled(r).await);
+                }
+                Ok(Outcome::Found(Answer::Many(labelled)))
             }
             other => Ok(other),
         }
     }
 }
 
+/// Which server the worker calls.
+enum Server {
+    /// This app's own, served on 127.0.0.1 and called as the named caller.
+    Serve(Arc<InProcess>, String),
+    /// One already running at `host:port`, called anonymously.
+    Connect(String),
+}
+
 impl Remote {
     /// Serves `server` on 127.0.0.1 and starts the worker calling it as `caller`.
-    pub fn start(server: Arc<InProcess>, caller: &str) -> Self {
+    pub fn serve(desc: &'static AppDescription, server: Arc<InProcess>, caller: &str) -> Self {
+        Self::start(desc, Server::Serve(server, caller.to_owned()))
+    }
+
+    /// Starts the worker calling the server already running at `authority` (`host:port`).
+    pub fn connect(desc: &'static AppDescription, authority: &str) -> Self {
+        Self::start(desc, Server::Connect(authority.to_owned()))
+    }
+
+    fn start(desc: &'static AppDescription, server: Server) -> Self {
         let (calls, mut inbox) = queue::unbounded_channel::<(RequestId, Call)>();
         let (answered, answers) = mpsc::channel();
         let (ready, started) = mpsc::channel();
         let wake: Arc<Mutex<Option<Wake>>> = Arc::default();
         let waker = wake.clone();
-        let caller = caller.to_owned();
         std::thread::Builder::new()
-            .name("filmology-http".into())
+            .name("dionysus-http".into())
             .spawn(move || {
                 let rt = tokio::runtime::Builder::new_current_thread().enable_all().build().expect("a Tokio runtime");
                 rt.block_on(async move {
-                    let codecs = Arc::new(CodecRegistry::default().with(JsonCodec));
-                    // A fresh token per run proves the caller to the server (Aphrodites 3.5).
-                    let token = {
-                        use std::hash::{BuildHasher, RandomState};
-                        format!("{:016x}{:016x}", RandomState::new().hash_one(0), RandomState::new().hash_one(1))
+                    let (address, token, local) = match server {
+                        Server::Serve(server, caller) => {
+                            let codecs = Arc::new(CodecRegistry::default().with(JsonCodec));
+                            // A fresh token per run proves the caller to the server (Aphrodites 3.5).
+                            let token = {
+                                use std::hash::{BuildHasher, RandomState};
+                                format!("{:016x}{:016x}", RandomState::new().hash_one(0), RandomState::new().hash_one(1))
+                            };
+                            let callers = digitalrust_axum::Callers::default().with(&token, &caller);
+                            let router: axum::Router =
+                                digitalrust_axum::components(server.manager.clone(), codecs, 64).layer(axum::Extension(callers));
+                            let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.expect("a local port");
+                            let address = listener.local_addr().expect("a bound port").to_string();
+                            tokio::spawn(async move { axum::serve(listener, router).await });
+                            (address, Some(token), Some(server))
+                        }
+                        Server::Connect(address) => (address, None, None),
                     };
-                    let callers = digitalrust_axum::Callers::default().with(&token, &caller);
-                    let router: axum::Router =
-                        digitalrust_axum::components(server.manager.clone(), codecs, 64).layer(axum::Extension(callers));
-                    let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.expect("a local port");
-                    let address = listener.local_addr().expect("a bound port").to_string();
-                    tokio::spawn(async move { axum::serve(listener, router).await });
-                    let mut http = Http::new(address.clone()).component(COMPONENT).token(token);
-                    for method in ["read_movie_director", "add_cast", "remove_cast", "set_premiere_date", "clear_premiere_date"] {
-                        http = http.entity_field(method, "movie");
+                    let mut http = Http::new(address.clone()).component(desc.component);
+                    if let Some(token) = token {
+                        http = http.token(token);
                     }
-                    let unrestricted = http.unrestricted(COMPONENT).await;
+                    for (method, field) in entity_fields(desc) {
+                        http = http.entity_field(method, field);
+                    }
+                    let unrestricted = http.unrestricted(desc.component).await;
                     ready.send((address, unrestricted)).ok();
-                    let over = Arc::new(Over { http, local: server });
+                    let over = Arc::new(Over { http, local, desc });
                     while let Some((id, call)) = inbox.recv().await {
                         let (over, answered, waker) = (over.clone(), answered.clone(), waker.clone());
                         tokio::spawn(async move {
@@ -106,4 +170,14 @@ impl Remote {
     pub fn set_wake(&self, wake: Wake) {
         *self.wake.lock().unwrap_or_else(|e| e.into_inner()) = Some(wake);
     }
+}
+
+/// The input each operation takes the call's entity as, where it is not `id`: its first
+/// identifier input, as the in-process transport does (`movie` for the movie's relationship
+/// operations).
+pub(crate) fn entity_fields(desc: &'static AppDescription) -> Vec<(&'static str, &'static str)> {
+    desc.operations
+        .iter()
+        .filter_map(|op| op.input.iter().find(|f| f.ty == FieldType::Id).filter(|f| f.name != "id").map(|f| (op.name.as_str(), f.name.as_str())))
+        .collect()
 }

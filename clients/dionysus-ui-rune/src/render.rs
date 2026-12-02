@@ -1,19 +1,24 @@
 //! DUK on Rune: renders view descriptors as the List Report, the Object Page, the Edit Form and
-//! the create operation's parameter form (DUK §4), with the request boundary's distinct states. Views only emit gestures to their governing controller
+//! the create operation's parameter form (DUK §4) in the application shell of the floorplans
+//! (sidebar, breadcrumb, status bar), with the request boundary's distinct states. Views only emit gestures to their governing controller
 //! through [`State::gesture`]; nothing Rune-native crosses into the controller contracts.
 
-use crate::app::{FormField, KINDS, Kind, Offer, PAGE_ACTIONS, Pick, State, is_change, kind_of_client, kind_of_type, role_action};
-use crate::transport::{label, related, show};
+use crate::app::{AppClock, FormField, Kind, Offer, Pick, State, editor_words, is_change};
+use crate::civil::{self, Date};
+use digitalrust_client_core::Clock;
+use crate::description::{AppDescription, Display, Editor, Hint, noun, words};
+use crate::transport::{related, show};
 use digitalrust_client_core::controller::Gesture;
 use digitalrust_client_core::transport::{Record, Refused};
 use digitalrust_client_core::view::{Component, Source, ViewDescriptor, ViewKind, Widget};
 use digitalrust_core::operation::FieldType;
-use digitalrust_client_runtime::{Ending, Reachability, Status};
+use digitalrust_client_runtime::{Ending, Location, Reachability, Status};
 use digitalrust_core::entity::Kind as RelKind;
 use digitalrust_core::id::Id;
-use rune::{Color, Cx, El, LiveRegion, ScrollSpec, TextEdit, TextStyle, Tx, col, row, text};
-use rune_kit::{Button, ButtonVariant, Card, Cell, Dialog, FieldMetrics, Kit, PaletteFocus, PaletteSeed, Spinner, Table, TableColumn, TableState, TextInput};
-use dionysus_theme::{Density, Look, Motion};
+use rune::{Color, Current, Cx, El, Key, KeyEvent, Link, LiveRegion, ScrollSpec, TextEdit, TextStyle, Tx, col, icon, row, text};
+use rune_kit::{BySize, Button, ButtonMetrics, ButtonVariant, Cell, ControlSize, Dialog, DialogMetrics, FieldMetrics, Kit, PaletteFocus, PaletteSeed, Placement, PopupRowMetrics, Select, SelectAppearance, Spinner, Table, TableColumn, TableState, TableStyle, TextArea, TextAreaMetrics, TextInput};
+use crate::settings::{Choice, Settings};
+use dionysus_theme::{Density, Geometry, Look, Motion, TOUCH_TARGET, TYPE, TypeStep};
 use std::borrow::Cow;
 use std::ops::Deref;
 use std::collections::BTreeMap;
@@ -32,20 +37,35 @@ pub struct Ui {
     pub gallery: Option<usize>,
     /// The model diagram's view state: the class editor's camera, selection, pins and list (DUK §8).
     pub diagram: crate::diagram::Diagram,
+    /// The form input whose choice list is open.
+    pub open_select: Option<String>,
+    /// The date field whose calendar is open.
+    pub calendar: Option<Calendar>,
+    /// The Settings standard function: whether its page is open, and the saved choices. Like
+    /// `look`, no controller, descriptor or gesture sees it.
+    pub settings: Settings,
 }
 
 impl Ui {
     pub fn new(app: State) -> Self {
-        let diagram = crate::diagram::new(&app.operations);
-        let mut ui = Ui { app, fields: BTreeMap::new(), table: TableState::new().key("list"), filled_at: None, look: Look::default(), gallery: None, diagram };
+        let diagram = crate::diagram::new(app.desc, &app.operations);
+        let settings = Settings { enabled: app.desc.standard.settings, ..Settings::default() };
+        let mut ui = Ui { app, fields: BTreeMap::new(), table: TableState::new().key("list"), filled_at: None, look: Look::default(), gallery: None, diagram, open_select: None, calendar: None, settings };
         ui.sync();
         ui
     }
 
     /// A new client in place of this one, painted the same way.
     pub fn reset(&mut self, app: State) {
-        let (look, gallery) = (self.look, self.gallery);
-        *self = Ui { look, gallery, ..Ui::new(app) };
+        let (look, gallery, settings) = (self.look, self.gallery, self.settings.clone());
+        *self = Ui { look, gallery, settings, ..Ui::new(app) };
+    }
+
+    /// The person's choice on the Settings page: applied to the whole window at once, and saved
+    /// for the next start.
+    pub fn choose(&mut self, choice: Choice) {
+        self.look = crate::settings::apply(self.look, &self.settings.saved, choice);
+        self.settings.record(self.app.desc.component, choice);
     }
 
     /// The gallery shows entry `i` of [`crate::SCENES`] on a freshly seeded server.
@@ -54,6 +74,11 @@ impl Ui {
         self.reset(State::new(crate::transport::InProcess::seeded()));
         self.gallery = Some(i);
         (crate::SCENES[i].1)(self);
+    }
+
+    /// The application the client shows: the description is data, read without the controllers.
+    pub fn desc(&self) -> &'static AppDescription {
+        self.app.desc
     }
 
     /// Types `text` into the form's input `name`, as the keyboard does.
@@ -96,6 +121,16 @@ pub struct Skin {
     pub motion: Motion,
     /// StaleDataIndicator's colour; rune-kit has no "stale" state.
     pub stale: Color,
+    /// The shell's and panels' levels and edges (DUK §5), which rune-kit has no slot for.
+    pub ground: Color,
+    pub chrome: Color,
+    pub surface: Color,
+    pub raised: Color,
+    pub divider: Color,
+    pub link: Color,
+    pub accent: Color,
+    pub selection: Color,
+    pub geometry: Geometry,
 }
 
 impl Deref for Skin {
@@ -107,17 +142,65 @@ impl Deref for Skin {
 
 impl Skin {
     pub fn new(look: Look) -> Skin {
-        let stale = hex(look.palette().stale);
-        Skin { kit: kit(&look), look, motion: look.motion(), stale }
+        let p = look.palette();
+        Skin {
+            kit: kit(&look),
+            look,
+            motion: look.motion(),
+            stale: hex(p.stale),
+            ground: hex(p.ground),
+            chrome: hex(p.chrome),
+            surface: hex(p.surface),
+            raised: hex(p.raised),
+            divider: hex(p.divider),
+            link: hex(p.link),
+            accent: hex(p.accent),
+            selection: hex(p.selection),
+            geometry: look.theme.geometry(),
+        }
     }
 
     /// A gap or padding at the look's density.
     pub fn s(&self, points: f32) -> f32 {
         self.look.density.space(points)
     }
+
+    /// A step of the type scale as Rune sets it.
+    pub fn ty(&self, step: TypeStep) -> TextStyle {
+        TextStyle { tracking: step.tracking(), ..TextStyle::new(step.size, step.weight) }
+    }
+
+    /// A section or property label: small capitals with open spacing.
+    pub fn overline(&self, words: &str, color: Color) -> El {
+        let step = TYPE.overline;
+        text(if step.uppercase { words.to_uppercase() } else { words.to_owned() }).font(self.ty(step)).color(color)
+    }
+
+    /// Secondary text under or beside a control.
+    pub fn caption(&self, t: impl Into<String>) -> El {
+        text(t).font(self.ty(TYPE.caption)).color(self.c.text_weak)
+    }
+
+    /// A panel on the ground: a card's fill, edge and corners, under its title.
+    pub(crate) fn panel(&self, key: &str, title: &str) -> El {
+        col()
+            .key(key.to_owned())
+            .gap(self.s(16.0))
+            .padding(self.s(20.0))
+            .fill(self.surface)
+            .border(1.0, self.divider)
+            .radius(self.geometry.card_radius)
+            .child(text(title.to_owned()).font(self.ty(TYPE.h2)).color(self.c.text_strong).role("heading"))
+    }
+
+    /// A tinted box for one outcome (RequestStates board): the outcome's colour on its edge, a
+    /// trace of it in the fill.
+    fn tinted(&self, key: &str, tone: Color) -> El {
+        col().key(key.to_owned()).w_full().gap(self.s(6.0)).padding(self.s(16.0)).radius(self.geometry.card_radius).fill(tone.alpha(0.08)).border(1.0, tone.alpha(0.6))
+    }
 }
 
-fn hex(h: &str) -> Color {
+pub(crate) fn hex(h: &str) -> Color {
     rune::color::hex(h).expect("theme colours are #RRGGBB")
 }
 
@@ -148,10 +231,28 @@ pub fn kit(look: &Look) -> Kit {
     k.c.warning.fg = hex(p.warning);
     k.c.danger.fg = hex(p.failure);
     k.c.info.fg = hex(p.pending);
+    // Fields and secondary buttons sit one level above the panels (the design's `raised`):
+    // rune-kit fills fields with `bg_base` and secondary (Neutral) buttons with
+    // `bg_button_neutral`, edged here by the control border.
+    let raised = hex(p.raised);
+    // `page` stays the surface: diagrams and galleries are painted on it.
+    k.c.bg_base = raised;
+    k.c.bg_button_neutral = raised;
+    // Fields keep their own ring (they fall back to the buttons' when they have none).
+    let input = k.elevation.input().to_vec();
+    k.elevation.button_neutral = vec![rune::Shadow { spread: g.border_width, color: border, inset: true, ..rune::Shadow::default() }];
+    k.elevation = k.elevation.clone().with_input(input);
     k.radius.md = g.radius;
     k.radius.sm = (g.radius * 0.75).round();
-    // Text fields default to a 1 pt ring inside the edge; DUK's focus is a 2 pt ring outside it.
-    k.metrics.field = Some(FieldMetrics { radius: g.radius, focus_width: g.focus_width, focus_offset: g.focus_offset, ..FieldMetrics::kit(&k) });
+    // Buttons: 13 pt semibold labels, 32 to 44 points tall (Actions board: 36 and 40).
+    k.ty.ui_medium = TextStyle::new(TYPE.label.size, 600.0).lh(20.0);
+    let b = |height, padding_x| ButtonMetrics { height, padding_x, radius: g.radius, icon: 16.0 };
+    k.metrics.button = Some(BySize { mini: b(24.0, 8.0), small: b(32.0, 12.0), regular: b(36.0, 14.0), large: b(40.0, 16.0), extra_large: b(TOUCH_TARGET, 18.0) });
+    // Fields: 40 points tall, 12 in, the field radius; DUK's focus is a 2 pt ring outside the edge.
+    k.metrics.field = Some(FieldMetrics { height: 40.0, large_height: TOUCH_TARGET, padding_x: 12.0, radius: g.field_radius, focus_width: g.focus_width, focus_offset: g.focus_offset });
+    k.metrics.text_area = Some(TextAreaMetrics { style: TextStyle::new(TYPE.body.size, TYPE.body.weight).lh(21.0), padding: 10.0 });
+    k.metrics.popup_row = Some(PopupRowMetrics { height: 36.0, radius: k.radius.sm });
+    k.metrics.dialog = Some(DialogMetrics { radius: g.dialog_radius, padding: 22.0, title: Some(TextStyle::new(17.0, 600.0)) });
     // A field's edge is the kit's hairline ring (0.5 pt spread). R3AKT asks for 2 pt field borders
     // (§5), so its rings spread to the theme's border width; 1 pt themes keep the kit's hairline.
     if g.border_width > 1.0 {
@@ -167,6 +268,8 @@ pub fn kit(look: &Look) -> Kit {
 
 pub(crate) const PRIMARY: ButtonVariant = ButtonVariant::Contrast;
 
+/// The application shell (floorplans): the top bar, the sidebar with one entry per entity type,
+/// the breadcrumb over the page, and the status bar.
 pub fn view(s: &Ui, cx: &mut Cx<Ui>) -> El {
     let mut look = s.look;
     look.motion.reduced |= cx.system_reduced_motion();
@@ -174,22 +277,35 @@ pub fn view(s: &Ui, cx: &mut Cx<Ui>) -> El {
     // Under either preference travel jumps; rune-kit's own controls follow this.
     cx.reduced_motion(look.motion.reduced || look.motion.energy_saving);
     let at = s.app.location();
-    let main = match at.view {
+    let mut layer = Vec::new();
+    let page = match at.view {
+        _ if s.settings.open => crate::settings_page::page(s, k),
         ViewKind::List => list_report(s, k),
         ViewKind::Detail => object_page(s, k),
-        ViewKind::Edit => form(s, k),
+        ViewKind::Edit => form(s, k, &mut layer),
         ViewKind::Diagram => crate::diagram::page(s, k),
     };
+    let main = col()
+        .key("main")
+        .grow(1.0)
+        .shrink()
+        .min_w(0.0)
+        .h_full()
+        .px(k.s(32.0))
+        .py(k.s(24.0))
+        .gap(k.s(20.0))
+        .scroll(ScrollSpec { stick_bottom: false })
+        .child(breadcrumb(s, k))
+        .child(page);
     let body = col()
         .key("shell")
         .w_full()
         .h_full()
-        .fill(k.c.bg_base)
+        .fill(k.ground)
         .children(s.gallery.map(|i| gallery_bar(s, i, k)))
-        .child(header(s, k))
-        .child(col().key("main").w_full().grow(1.0).shrink().padding(k.s(20.0)).gap(k.s(14.0)).scroll(ScrollSpec { stick_bottom: false }).child(main))
+        .child(top_bar(s, k))
+        .child(row().key("frame").w_full().grow(1.0).shrink().min_h(0.0).items_stretch().child(sidebar(s, k)).child(main))
         .child(status_bar(s, k));
-    let mut layer = Vec::new();
     delete_dialog(s, k, &mut layer);
     rune_kit::root(body, layer)
 }
@@ -224,62 +340,206 @@ pub fn heading(t: impl Into<String>, k: &Skin) -> El {
     text(t).font(TextStyle::new(20.0, 600.0)).color(k.c.text_strong).role("heading")
 }
 
-fn header(s: &Ui, k: &Skin) -> El {
-    let here = s.app.location();
-    let mut bar = row().key("nav").w_full().flex_wrap().gap(k.s(6.0)).padding(k.s(10.0)).center_y().fill(k.c.layer_01).child(
-        Button::new("Back")
-            .variant(ButtonVariant::Outline)
-            .disabled(!s.app.client.can_go_back())
-            .on_press(|s: &mut Ui| s.app.back())
-            .build(k)
-            .press_on_return(),
-    );
-    bar = bar.child(text("Filmology").font(k.ty.body_medium).color(k.c.text_strong).px(k.s(10.0)));
-    // The shell's navigation raises "list" on the controller that governs each list.
-    for kind in &KINDS {
-        let current = here.view == ViewKind::List && here.controller == kind.client;
-        let b = Button::new(kind.plural)
-            .variant(if current { ButtonVariant::Neutral } else { ButtonVariant::Ghost })
-            .on_press(|s: &mut Ui| s.app.gesture(kind.client, Gesture::Choose { action: "list", entity: None }))
-            .build(k)
-            .press_on_return();
-        bar = bar.child(b);
+/// A page's title (the type scale's display step).
+pub(crate) fn title(t: impl Into<String>, k: &Skin) -> El {
+    text(t).font(k.ty(TYPE.display)).color(k.c.text_strong).role("heading")
+}
+
+fn spacer() -> El {
+    col().grow(1.0)
+}
+
+/// A ghost action in the link colour: `label` for assistive technology, `shown` on screen
+/// (`shown` is a part of `label`, so the visible words are in the accessible name).
+fn quiet(label: String, shown: String, k: &Skin) -> Button {
+    let (font, ink) = (TextStyle::new(TYPE.label.size, 600.0), k.link);
+    Button::new(label).variant(ButtonVariant::Ghost).control_size(ControlSize::Small).label_with(move |_, _| text(shown).font(font).color(ink))
+}
+
+/// The top bar: the application's name.
+fn top_bar(s: &Ui, k: &Skin) -> El {
+    row()
+        .key("top")
+        .w_full()
+        .px(k.s(20.0))
+        .py(k.s(12.0))
+        .gap(k.s(16.0))
+        .center_y()
+        .fill(k.chrome)
+        .border_sides([0.0, 0.0, 1.0, 0.0], k.divider)
+        .child(text(s.app.desc.title).font(TextStyle { tracking: -0.15, ..TextStyle::new(15.0, 700.0) }).color(k.c.text_strong))
+        .child(k.caption("Dionysus client"))
+}
+
+/// One sidebar entry: a button with the selected state as a fill, and a count when known.
+fn nav_item(label: &str, count: Option<usize>, current: bool, k: &Skin) -> El {
+    let mut e = row()
+        .role("button")
+        .label(label.to_owned())
+        .focusable(true)
+        .press_on_return()
+        .w_full()
+        .h(38.0)
+        .px(k.s(12.0))
+        .gap(k.s(10.0))
+        .center_y()
+        .radius(7.0)
+        .focus_ring(k.geometry.focus_width, k.geometry.focus_offset, k.c.border_focus)
+        .child(text(label.to_owned()).font(k.ty(TYPE.body)).color(k.c.text_strong).truncate().shrink().min_w(0.0).grow(1.0).a11y_hidden());
+    if let Some(n) = count {
+        e = e.description(format!("{n} on the server")).child(k.caption(n.to_string()).a11y_hidden());
     }
-    let on_diagram = here.view == ViewKind::Diagram;
-    bar.child(
-        Button::new("Model")
-            .variant(if on_diagram { ButtonVariant::Neutral } else { ButtonVariant::Ghost })
+    if current { e.fill(k.selection).current(Current::Page) } else { k.interactive(e) }
+}
+
+/// The sidebar: one entry per entity type of the description, in its order, with the number of
+/// entities when their list was read; then the model diagram.
+fn sidebar(s: &Ui, k: &Skin) -> El {
+    let here = s.app.location();
+    let mut nav = col()
+        .key("nav")
+        .role("navigation")
+        .label("Main")
+        .w(220.0)
+        .shrink()
+        .min_w(150.0)
+        .fill(k.chrome)
+        .border_sides([0.0, 1.0, 0.0, 0.0], k.divider)
+        .px(k.s(12.0))
+        .py(k.s(16.0))
+        .gap(2.0)
+        .scroll(ScrollSpec { stick_bottom: false })
+        .child(k.overline("Entities", k.c.text_weak).px(k.s(12.0)).py(6.0));
+    for kind in &s.app.desc.kinds {
+        let list = Location { controller: kind.client, view: ViewKind::List, entity: None };
+        let count = s.app.client.list(&list).map(|l| l.data.len());
+        // The shell's navigation raises "list" on the controller that governs each list.
+        let client = kind.client;
+        nav = nav.child(
+            nav_item(kind.plural, count, !s.settings.open && here.controller == client, k)
+                .key(format!("type-{}", kind.ty))
+                .on_press(move |s: &mut Ui| {
+                    s.settings.open = false;
+                    s.app.gesture(client, Gesture::Choose { action: "list", entity: None })
+                }),
+        );
+    }
+    nav = nav.child(k.overline("Diagrams", k.c.text_weak).px(k.s(12.0)).pt(k.s(16.0)).pb(6.0)).child(
+        nav_item("Model", None, !s.settings.open && here.view == ViewKind::Diagram, k)
+            .key("model")
             .help("The model diagram: entity types and relationships")
-            .on_press(|s: &mut Ui| s.app.gesture(crate::app::DIAGRAM, Gesture::Choose { action: "show", entity: None }))
-            .build(k)
-            .press_on_return(),
+            .on_press(|s: &mut Ui| {
+                s.settings.open = false;
+                s.app.gesture(crate::app::DIAGRAM, Gesture::Choose { action: "show", entity: None })
+            }),
+    );
+    // The standard functions, the same in every application, below the model's entries.
+    if !s.settings.enabled {
+        return nav;
+    }
+    nav.child(spacer().min_h(k.s(16.0))).child(rune::el().h(1.0).w_full().fill(k.divider).a11y_hidden()).child(
+        nav_item("Settings", None, s.settings.open, k)
+            .key("settings")
+            .mt(k.s(8.0))
+            .help("Theme, appearance and density of this application")
+            .on_press(|s: &mut Ui| s.settings.open = true),
     )
 }
 
+/// What the breadcrumb calls a view: the list's plural, the entity's label, Edit, or Model.
+pub(crate) fn crumb(s: &Ui, at: &Location) -> String {
+    if at.view == ViewKind::Diagram {
+        return "Model".into();
+    }
+    let kind = s.app.desc.kind_of_client(at.controller);
+    match (at.view, &at.entity) {
+        (ViewKind::List, _) => kind.plural.into(),
+        (ViewKind::Edit, Some(_)) => "Edit".into(),
+        (ViewKind::Edit, None) => format!("New {}", noun(kind.ty)),
+        (_, Some(id)) => s.app.client.entity(id).and_then(|r| s.app.desc.label(&r.data)).unwrap_or_else(|| kind.ty.into()),
+        (_, None) => kind.ty.into(),
+    }
+}
+
+/// The breadcrumb: Back, then the path the person navigated (Movie → Director by
+/// `show_director`), not the model's containment; the last four steps of it.
+fn breadcrumb(s: &Ui, k: &Skin) -> El {
+    let path = s.app.client.navigation();
+    let shown = &path[path.len().saturating_sub(4)..];
+    let mut bar = row().key("crumbs").role("navigation").label("Breadcrumb").gap(k.s(10.0)).center_y().min_h(32.0);
+    if s.settings.open {
+        // Settings sits over the view it was opened from; Back returns there.
+        return bar.child(back(|s: &mut Ui| s.settings.open = false, k)).child(text("Settings").font(TextStyle::new(13.0, 600.0)).color(k.c.text_strong).current(Current::Location));
+    }
+    if !s.app.client.can_go_back() {
+        // The first view: nothing to go back to, and its title says where this is.
+        return bar;
+    }
+    bar = bar.child(back(|s: &mut Ui| s.app.back(), k));
+    if path.len() > shown.len() {
+        bar = bar.child(k.caption("…"));
+    }
+    for (i, at) in shown.iter().enumerate() {
+        let last = i + 1 == shown.len();
+        if i > 0 {
+            bar = bar.child(k.caption("/").a11y_hidden());
+        }
+        let t = text(crumb(s, at)).font(TextStyle::new(13.0, if last { 600.0 } else { 400.0 }));
+        bar = bar.child(if last { t.color(k.c.text_strong).current(Current::Location) } else { t.color(k.link) });
+    }
+    bar
+}
+
+/// The breadcrumb's Back button.
+fn back(f: fn(&mut Ui), k: &Skin) -> El {
+    let (font, ink) = (TextStyle::new(18.0, 500.0), k.c.text_strong);
+    Button::new("Back")
+        .control_size(ControlSize::Small)
+        .help("Back to the previous view")
+        .label_with(move |_, _| text("‹").font(font).color(ink))
+        .on_press(f)
+        .build(k)
+        .press_on_return()
+}
+
+/// The status bar: the connection, the requests in flight, the server.
 fn status_bar(s: &Ui, k: &Skin) -> El {
     let n = s.app.client.pending().len();
-    let server = s.app.remote.as_ref().map_or_else(|| "in-process Filmology".to_owned(), |r| format!("Filmology over HTTP at {}", r.address));
-    let mut msg = if n == 0 { format!("Server: {server}. No request in flight.") } else { format!("Server: {server}. {n} request(s) in flight.") };
-    if let Reachability::Unreachable { since } = s.app.client.reachability() {
-        msg = format!("Server: {server}. Out of reach since {}. Earlier data is marked with its time. {n} request(s) waiting for an answer.", clock(since));
-    }
-    row().key("status").w_full().px(k.s(14.0)).py(k.s(6.0)).fill(k.c.layer_01).child(text(msg).font(k.ty.small).color(k.c.text_weak).live_region(LiveRegion::Polite))
+    let title = s.app.desc.title;
+    let server = s.app.remote.as_ref().map_or_else(|| format!("in-process {title}"), |r| format!("{title} over HTTP at {}", r.address));
+    let (dot, state) = match s.app.client.reachability() {
+        Reachability::Unreachable { since } => (k.c.danger.fg, format!("Out of reach since {}. Earlier data is marked with its time.", clock(since))),
+        Reachability::Reachable => (k.c.success.fg, "Connected".to_owned()),
+    };
+    let pending = match n {
+        0 => "No request in flight".to_owned(),
+        1 => "1 request in flight".to_owned(),
+        n => format!("{n} requests in flight"),
+    };
+    let small = k.ty(TYPE.caption);
+    row()
+        .key("status")
+        .w_full()
+        .px(k.s(20.0))
+        .py(k.s(8.0))
+        .gap(k.s(16.0))
+        .center_y()
+        .fill(k.chrome)
+        .border_sides([1.0, 0.0, 0.0, 0.0], k.divider)
+        .child(row().gap(6.0).center_y().child(rune::el().w(8.0).h(8.0).radius(4.0).fill(dot).a11y_hidden()).child(text(state).font(small).color(k.c.text_strong)))
+        .child(text("|").font(small).color(k.c.text_weak).a11y_hidden())
+        .child(text(pending).font(small).color(if n > 0 { k.c.info.fg } else { k.c.text_strong }).live_region(LiveRegion::Polite))
+        .child(spacer())
+        .child(text(format!("Server: {server}")).font(small).color(k.c.text_weak).truncate().shrink().min_w(0.0))
 }
 
 /// RequestBoundary (DUK §3): pending, not found, refusal and failure each with its own look and words.
 fn boundary(status: Status<'_>, what: &str, have_data: bool, k: &Skin) -> Option<El> {
     let panel = |key: &str, title: String, detail: String, tone: Color, live: LiveRegion| {
-        col()
-            .key(key)
-            .w_full()
-            .gap(k.s(4.0))
-            .padding(k.s(14.0))
-            .radius(k.radius.md)
-            .fill(k.c.layer_02)
-            .border(1.5, tone)
+        k.tinted(key, tone)
             .live_region(live)
-            .child(text(title).font(k.ty.body_medium).color(tone))
-            .child(text(detail).color(k.c.text_weak).wrap())
+            .child(text(title).font(TextStyle::new(TYPE.body.size, 600.0)).color(tone))
+            .child(text(detail).font(k.ty(TYPE.label)).color(k.c.text_weak).wrap())
     };
     match status {
         Status::Idle | Status::Ended(Ending::Found) => None,
@@ -298,19 +558,22 @@ fn boundary(status: Status<'_>, what: &str, have_data: bool, k: &Skin) -> Option
             } else {
                 format!("Loading {what}…")
             };
+            let tone = k.c.info.fg;
             Some(
                 row()
                     .key("pending")
-                    .gap(k.s(10.0))
+                    .w_full()
+                    .gap(k.s(12.0))
                     .center_y()
-                    .padding(k.s(14.0))
-                    .radius(k.radius.md)
-                    .fill(k.c.layer_02)
-                    .border(1.0, k.c.info.fg)
+                    .px(k.s(16.0))
+                    .py(k.s(12.0))
+                    .radius(k.geometry.card_radius)
+                    .fill(tone.alpha(0.08))
+                    .border(1.0, tone.alpha(0.6))
                     .busy(true)
                     .live_region(LiveRegion::Polite)
                     .children(k.motion.continuous.then(|| Spinner::new().build(k)))
-                    .child(col().gap(k.s(2.0)).child(text(title).font(k.ty.body_medium).color(k.c.info.fg)).child(text("The request is in flight. You can keep working.").color(k.c.text_weak))),
+                    .child(col().gap(k.s(2.0)).child(text(title).font(TextStyle::new(TYPE.body.size, 600.0)).color(tone)).child(text("The request is in flight. You can keep working.").font(k.ty(TYPE.label)).color(k.c.text_weak))),
             )
         }
         Status::Ended(Ending::NotFound) => Some(panel("not-found", "Not found".into(), format!("The server has no such {what}."), k.c.text_muted, LiveRegion::Polite)),
@@ -353,36 +616,34 @@ fn earlier(s: &Ui, snapshot: Option<(SystemTime, bool)>, k: &Skin) -> Option<El>
         _ => return None,
     };
     Some(
-        col()
-            .key(key)
-            .w_full()
-            .gap(k.s(4.0))
-            .padding(k.s(14.0))
-            .radius(k.radius.md)
-            .fill(k.c.layer_02)
-            .border(1.5, k.stale)
+        k.tinted(key, k.stale)
             .live_region(LiveRegion::Polite)
-            .child(text(title).font(k.ty.body_medium).color(k.stale))
-            .child(text(detail).color(k.c.text_weak).wrap()),
+            .child(text(title).font(TextStyle::new(TYPE.body.size, 600.0)).color(k.stale))
+            .child(text(detail).font(k.ty(TYPE.label)).color(k.c.text_weak).wrap()),
     )
 }
 
-/// The value an entity is shown by in a list: its label, never its identifier.
-fn list_columns(v: &ViewDescriptor) -> Vec<(String, String)> {
-    let model = &digitalrust_conformance::filmology::MODEL;
-    let label_value = crate::transport::LABELS.iter().find(|n| v.widget(n).is_some()).copied().unwrap_or("name");
-    let mut cols = vec![(label_value.to_owned(), label_value.to_owned())];
+/// The List Report's columns: the description's choice for the type, else the value an entity is
+/// shown by (its label, never its identifier), its value references and its to-one aggregations.
+pub(crate) fn list_columns(desc: &AppDescription, v: &ViewDescriptor) -> Vec<(String, String)> {
+    let model = desc.model;
+    let to_one = |name: &str| model.sides(v.entity_type).any(|s| s.far.role == name && s.far.navigable && s.far.max == Some(1));
+    if let Some((_, chosen)) = desc.columns.iter().find(|(t, _)| *t == v.entity_type) {
+        return chosen.iter().map(|&n| (if to_one(n) { format!("@{n}") } else { n.to_owned() }, desc.caption(v.entity_type, n))).collect();
+    }
+    let label_value = desc.label_attribute(v.entity_type).filter(|n| v.widget(n).is_some()).unwrap_or("name");
+    let mut cols = vec![(label_value.to_owned(), desc.caption(v.entity_type, label_value))];
     let mut covered = Vec::new();
     for w in &v.widgets {
         if let Source::ValueReference(r) = w.source {
-            cols.push((w.name.to_owned(), w.name.to_owned()));
+            cols.push((w.name.to_owned(), desc.caption(v.entity_type, w.name)));
             covered.push(r.role);
         }
     }
     // A to-one aggregation shows its label, unless a value reference already does.
     for side in model.sides(v.entity_type) {
         if side.far.navigable && side.far.max == Some(1) && side.relationship.kind == RelKind::Aggregation && !covered.contains(&side.far.role) {
-            cols.push((format!("@{}", side.far.role), side.far.role.to_owned()));
+            cols.push((format!("@{}", side.far.role), desc.caption(v.entity_type, side.far.role)));
         }
     }
     cols
@@ -399,157 +660,270 @@ fn list_ids(s: &Ui) -> &[Id] {
     s.app.client.list(s.app.location()).map_or(&[], |l| l.data.as_slice())
 }
 
+/// The List Report floorplan: the heading with the create action, the count, and the table in a
+/// panel (header row, 40 pt rows, 32 dense, the selection tinted).
 fn list_report(s: &Ui, k: &Skin) -> El {
     let v = s.app.view();
-    let kind = kind_of_client(v.controller);
+    let desc = s.app.desc;
+    let kind = desc.kind_of_client(v.controller);
     let at = s.app.location();
     let list = s.app.client.list(at);
-    let mut top = row().w_full().gap(k.s(12.0)).center_y().child(heading(kind.plural, k).grow(1.0));
+    let mut top = row()
+        .key("heading")
+        .w_full()
+        .gap(k.s(16.0))
+        .items_end()
+        .child(col().gap(4.0).grow(1.0).shrink().min_w(0.0).child(k.overline(&format!("{} · list", kind.client), k.c.text_weak)).child(title(kind.plural, k)));
     if s.app.client.permission(kind.client, "create").offered() {
         let client = kind.client;
         top = top.child(
-            Button::new(format!("Add {}", kind.ty.to_lowercase()))
+            Button::new(format!("New {}", noun(kind.ty)))
                 .variant(PRIMARY)
+                .control_size(ControlSize::Large)
                 .on_press(move |s: &mut Ui| s.app.gesture(client, Gesture::Choose { action: "add", entity: None }))
                 .build(k)
                 .press_on_return(),
         );
     }
-    let mut page = col().key("list-report").w_full().gap(k.s(14.0)).child(top);
+    let plural = kind.plural.to_lowercase();
+    let mut page = col().key("list-report").w_full().gap(k.s(20.0)).child(top);
     page = page.children(earlier(s, list.map(|l| (l.received, l.earlier)), k));
-    if let Some(b) = boundary(s.app.client.status(at), &kind.plural.to_lowercase(), list.is_some(), k) {
+    if let Some(b) = boundary(s.app.client.status(at), &plural, list.is_some(), k) {
         page = page.child(b);
     }
     let Some(list) = list else { return page };
     if list.data.is_empty() {
         return page.child(
-            col().key("empty").padding(k.s(14.0)).radius(k.radius.md).fill(k.c.layer_02).child(text(format!("No {} on the server.", kind.plural.to_lowercase())).color(k.c.text_strong)).child(
-                text("The server answered with an empty list.").color(k.c.text_weak),
-            ),
+            col()
+                .key("empty")
+                .w_full()
+                .gap(6.0)
+                .padding(k.s(16.0))
+                .radius(k.geometry.card_radius)
+                .border(1.0, k.c.border_base)
+                .border_dash(4.0, 3.0)
+                .child(text(format!("No {plural} on the server.")).font(TextStyle::new(TYPE.body.size, 600.0)).color(k.c.text_strong))
+                .child(k.caption("The server answered with an empty list.")),
         );
     }
-    let cols = list_columns(v);
+    let n = list.data.len();
+    page = page.child(row().w_full().child(spacer()).child(k.caption(format!("{n} {}", if n == 1 { noun(kind.ty) } else { plural.clone() }))));
+    let cols = list_columns(desc, v);
     let controller = v.controller;
     let open = kind.open;
+    let row_height = k.look.density.row_height();
+    let style = TableStyle {
+        row_height,
+        header_height: 40.0,
+        cell_pad: 16.0,
+        font: k.ty(TYPE.body),
+        header_font: TextStyle::new(TYPE.caption.size, 600.0),
+        text: k.c.text_strong,
+        muted: k.c.text_weak,
+        header_text: k.c.text_weak,
+        rule: k.divider,
+        selected: k.selection,
+        stripe: Color::TRANSPARENT,
+        ..TableStyle::from_kit(k)
+    };
+    let rule = k.raised;
     let mut table = Table::new(|s: &Ui| &s.table, |s: &mut Ui| &mut s.table, |s: &Ui| list_ids(s).len(), |s: &Ui, i| Cow::Borrowed(list_ids(s)[i].as_str()))
         .name(kind.plural)
+        .style(style)
+        .row(move |_: &Ui, _, r: El| r.border_sides([0.0, 0.0, 1.0, 0.0], rule))
         .on_open(move |s: &mut Ui, id: &str, _: &mut Tx| s.app.gesture(controller, Gesture::Choose { action: open, entity: Some(Id::from_text(id)) }));
     for (i, (id, title)) in cols.iter().enumerate() {
-        let c = TableColumn::new(id.clone(), title.clone());
         // Shares, not fixed widths, so a narrow window keeps every column readable.
-        table = table.column(c.flex(if i == 0 { 1.5 } else { 1.0 }));
+        table = table.column(TableColumn::new(id.clone(), title.clone()).flex(if i == 0 { 1.5 } else { 1.0 }));
     }
-    let table = table.cell(|s: &Ui, i, column| {
+    let first = cols[0].0.clone();
+    let (strong, ink) = (TextStyle::new(TYPE.body.size, 600.0), k.c.text_strong);
+    let table = table.cell(move |s: &Ui, i, column| {
         let text = s.app.client.entity(&list_ids(s)[i]).map(|r| cell_text(&r.data, column)).unwrap_or_default();
-        if text.is_empty() { Cell::text("none").muted() } else { Cell::text(text) }
+        if text.is_empty() {
+            Cell::text("—").muted()
+        } else if column == first {
+            // The entity's own name, as the List Report's first column sets it.
+            Cell::el(rune::text(text.clone()).font(strong).color(ink).truncate().shrink().min_w(0.0).help_when_truncated(text))
+        } else {
+            Cell::text(text)
+        }
     });
-    let rows = list.data.len() as f32;
-    page.child(table.build(s, k).h(40.0 + 34.0 * rows.min(12.0))).child(text("Arrow keys move, Return opens.").font(k.ty.small).color(k.c.text_weak))
+    let rows = n as f32;
+    page.child(
+        col()
+            .key("table-frame")
+            .w_full()
+            .padding(1.0)
+            .fill(k.surface)
+            .border(1.0, k.divider)
+            .radius(k.geometry.card_radius)
+            .clip_soft(0.0)
+            .child(table.build(s, k).h(40.0 + row_height * rows.min(12.0))),
+    )
+    .child(k.caption("Arrow keys move, Return opens."))
 }
 
+/// The Object Page floorplan: the type and title over the actions, then the properties and the
+/// relationships in two panels side by side (stacked when narrow).
 fn object_page(s: &Ui, k: &Skin) -> El {
     let v = s.app.view();
-    let kind = kind_of_client(v.controller);
+    let desc = s.app.desc;
+    let kind = desc.kind_of_client(v.controller);
     let at = s.app.location();
     let record = at.entity.as_ref().and_then(|id| s.app.client.entity(id));
-    let what = kind.ty.to_lowercase();
-    let mut page = col().key("object-page").w_full().gap(k.s(14.0));
+    let what = noun(kind.ty);
+    let mut page = col().key("object-page").w_full().gap(k.s(20.0));
     let banner = boundary(s.app.client.status(at), &what, record.is_some(), k);
     let stale = earlier(s, record.map(|r| (r.received, r.earlier)), k);
     let Some(record) = record else {
         // Nothing arrived: no title, no empty fields, only what the boundary says.
-        return page.child(heading(kind.ty, k)).children(stale).children(banner);
+        return page.child(title(kind.ty, k)).children(stale).children(banner);
     };
     let record = &record.data;
     page = page.child(
-        col().gap(k.s(2.0)).child(heading(label(&record.values).unwrap_or_else(|| format!("Unnamed {what}")), k)).child(text(kind.ty).font(k.ty.small).color(k.c.text_weak)),
+        col()
+            .key("title")
+            .gap(k.s(8.0))
+            .child(k.overline(&words(kind.ty), k.accent))
+            .child(title(desc.label(record).unwrap_or_else(|| format!("Unnamed {what}")), k)),
     );
     page = page.children(stale).children(banner);
     page = page.child(actions(s, v, record, k));
-    let props = v.widgets.iter().filter(|w| !matches!(w.source, Source::Role(_))).map(|w| property(s, w, k));
-    let roles = v.widgets.iter().filter(|w| matches!(w.source, Source::Role(_))).map(|w| relationship(s, v.controller, w, record, k));
+    let shown = v.widgets.iter().filter(|w| !desc.hidden(kind.ty, w.name));
+    let props = shown.clone().filter(|w| !matches!(w.source, Source::Role(_))).map(|w| property(s, kind.ty, w, desc.hint_of(kind.ty, w.name), k));
+    let roles = shown.filter(|w| matches!(w.source, Source::Role(_))).map(|w| relationship(s, v.controller, w, record, k));
     page.child(
         row()
+            .key("panels")
             .w_full()
             .flex_wrap()
-            .gap(k.s(16.0))
+            .gap(k.s(20.0))
             .align_y(rune::Align::Start)
-            // Below 680 points the relationships wrap under the properties (the narrow layout).
-            .child(Card::new().title("Properties", None).child(col().gap(k.s(6.0)).children(props)).build(k).grow(1.0).shrink().min_w(300.0))
-            .child(col().key("relationships").w(360.0).gap(k.s(12.0)).children(roles)),
+            // Each panel starts at 340 points and grows: below about 700 they stack (the narrow layout).
+            .child(k.panel("properties", "Properties").w(340.0).grow(1.0).child(row().w_full().flex_wrap().gaps(k.s(16.0), 0.0).children(props)))
+            .child(k.panel("relationships", "Relationships").w(340.0).grow(1.0).children(roles)),
     )
 }
 
 /// PermissionGuard: an action is offered only when the server allowed it (unknown fails closed).
+/// Edit is the primary action, the page's own actions secondary, Delete destructive at the end.
 fn actions(s: &Ui, v: &ViewDescriptor, record: &Record, k: &Skin) -> El {
-    let mut bar = row().key("actions").gap(k.s(8.0));
-    for (controller, action, title) in PAGE_ACTIONS {
-        if controller != v.controller || !s.app.client.permission(controller, action).offered() {
-            continue;
-        }
-        let id = record.id.clone();
-        bar = bar.child(
-            Button::new(title)
-                .variant(PRIMARY)
-                .on_press(move |s: &mut Ui| s.app.gesture(controller, Gesture::Choose { action, entity: Some(id.clone()) }))
-                .build(k)
-                .press_on_return(),
-        );
-    }
+    let mut bar = row().key("actions").w_full().flex_wrap().gap(k.s(8.0)).center_y();
     let controller = v.controller;
     if s.app.client.permission(controller, "save").offered() {
         let id = record.id.clone();
         bar = bar.child(
             Button::new("Edit")
-                .variant(ButtonVariant::Outline)
+                .variant(PRIMARY)
                 .on_press(move |s: &mut Ui| s.app.gesture(controller, Gesture::Choose { action: "edit", entity: Some(id.clone()) }))
                 .build(k)
                 .press_on_return(),
         );
     }
+    for a in &s.app.desc.page_actions {
+        let (controller, action, label) = (a.client, a.action, a.label);
+        if controller != v.controller || !s.app.client.permission(controller, action).offered() {
+            continue;
+        }
+        let id = record.id.clone();
+        bar = bar.child(
+            Button::new(label)
+                .label_with(move |font, ink| text(format!("{label} ›")).font(font).color(ink))
+                .on_press(move |s: &mut Ui| s.app.gesture(controller, Gesture::Choose { action, entity: Some(id.clone()) }))
+                .build(k)
+                .press_on_return(),
+        );
+    }
     if s.app.client.permission(controller, "delete").offered() {
-        bar = bar.child(Button::new("Delete").variant(ButtonVariant::Outline).on_press(|s: &mut Ui| s.app.ask_delete()).build(k).press_on_return());
+        bar = bar.child(spacer()).child(
+            Button::new("Delete")
+                .variant(ButtonVariant::Danger)
+                .label_with(|font, ink| text("Delete…").font(font).color(ink))
+                .on_press(|s: &mut Ui| s.app.ask_delete())
+                .build(k)
+                .press_on_return(),
+        );
     }
     bar
 }
 
-/// ReadOnlyField / ValueReferenceWidget: shown, focusable, never editable.
-fn property(s: &Ui, w: &Widget, k: &Skin) -> El {
+/// ReadOnlyField / ValueReferenceWidget on the Object Page: its label in small capitals over the
+/// value, shown, focusable and never editable. A hint shows a link as a link, multi-line text on
+/// several lines and a secret masked.
+fn property(s: &Ui, ty: &str, w: &Widget, hint: Option<&Hint>, k: &Skin) -> El {
     let name = w.name;
-    let what = match w.component {
-        Component::ValueReference => "value reference, read-only",
-        Component::ReadOnlyField => "read-only",
-        Component::IntegerField => "whole number",
-        _ => "text",
+    let editor = hint.and_then(|h| h.editor.as_ref());
+    let what = match (w.component, editor) {
+        (Component::ValueReference, _) => "value reference, read-only".to_owned(),
+        (Component::ReadOnlyField, _) => "read-only".to_owned(),
+        (Component::IntegerField, _) => "whole number".to_owned(),
+        (_, Some(e)) => editor_words(e),
+        _ => "text".to_owned(),
     };
     let edit = s.fields.get(name).cloned().unwrap_or_default();
-    let input = TextInput::new(&edit)
-        .label(name)
-        .description(what)
-        .placeholder("empty")
-        // Detail views never edit (ViewDescriptor says editable: false); read-only fields never do.
-        .read_only(!w.editable)
-        .width(None)
-        .on_edit(move |s: &mut Ui| s.fields.entry(name.to_owned()).or_default())
-        .build(k);
-    row().gap(k.s(10.0)).center_y().child(col().w(150.0).child(text(name).color(k.c.text_strong)).child(text(what).font(k.ty.small).color(k.c.text_weak))).child(input.grow(1.0))
+    let multiline = matches!(editor, Some(Editor::Multiline | Editor::RichText));
+    let shown = if hint.is_some_and(|h| h.display == Display::Link) {
+        link(edit.text.as_str(), name, k)
+    } else if multiline {
+        TextArea::new(&edit).label(name).description(what).placeholder("—").read_only(true).plain().auto_grow(1, 8).width(None).on_edit(move |s: &mut Ui| s.fields.entry(name.to_owned()).or_default()).build(k)
+    } else {
+        let input = TextInput::new(&edit)
+            .label(name)
+            .description(what)
+            .placeholder("—")
+            // Detail views never edit (ViewDescriptor says editable: false); read-only fields never do.
+            .read_only(!w.editable)
+            .plain()
+            .text_style(k.ty(TYPE.body))
+            .height(24.0)
+            .width(None)
+            .on_edit(move |s: &mut Ui| s.fields.entry(name.to_owned()).or_default());
+        if editor == Some(&Editor::Secret) { input.secure() } else { input }.build(k)
+    };
+    // shortcut: a plain field still pads its text by the field padding; pulled back so the value
+    // lines up with its label. Drop once rune-kit's plain field takes its own padding.
+    let is_link = hint.is_some_and(|h| h.display == Display::Link);
+    let shown = if is_link { shown } else { shown.ml(-12.0) };
+    let item = col().key(format!("prop-{name}")).gap(4.0).min_w(0.0).child(k.overline(&s.app.desc.caption(ty, name), k.c.text_weak)).child(shown);
+    // Two per line where there is room; long text and links across the panel.
+    if multiline || is_link { item.w_full() } else { item.w(120.0).min_w(120.0).grow(1.0).mr(k.s(16.0)) }
 }
 
-/// RelationshipPanel: one panel per role, under its role name, even between the same two types.
+/// LinkField, read-only: the value as a link the system browser opens; "—" when there is none.
+fn link(url: &str, name: &str, k: &Skin) -> El {
+    if url.is_empty() {
+        return text("—").color(k.c.text_weak);
+    }
+    text(format!("{url} ↗"))
+        .font(k.ty(TYPE.body))
+        .color(k.link)
+        .link(Link::new(0..url.len(), url).href(url).label(format!("{name}: {url}")))
+        .on_link(|_: &mut Ui, url: &str, tx: &mut Tx| {
+            // Rune checks the scheme; a value that is no web address is not opened, and says why.
+            if let Err(e) = tx.open_url(url) {
+                eprintln!("{url}: {e}");
+            }
+        })
+}
+
+/// How many a relationship end takes, as the tag says it: `1`, `0..1`, `0..*`.
+fn multiplicity(min: u32, max: Option<u32>) -> String {
+    match (min, max) {
+        (min, Some(max)) if min == max => min.to_string(),
+        (min, Some(max)) => format!("{min}..{max}"),
+        (min, None) => format!("{min}..*"),
+    }
+}
+
+/// RelationshipPanel: one widget per role, under its role name, even between the same two types.
 /// It offers what the role's kind and multiplicity allow (Dionysus 2.6), where the server has an
 /// operation for it and has allowed it; each offer is one request.
 fn relationship(s: &Ui, controller: &'static str, w: &Widget, record: &Record, k: &Skin) -> El {
     let Source::Role(side) = w.source else { unreachable!("only role widgets") };
     let far = side.far;
-    let many = match (far.min, far.max) {
-        (1, Some(1)) => "exactly one".to_owned(),
-        (0, Some(1)) => "at most one".to_owned(),
-        (0, None) => "any number".to_owned(),
-        (min, Some(max)) => format!("{min} to {max}"),
-        (min, None) => format!("at least {min}"),
-    };
-    let kind = format!("{:?} · {} · {many}", side.relationship.kind, far.entity_type);
-    let target: Option<&'static Kind> = kind_of_type(far.entity_type);
+    let tag = format!("{} · {}", format!("{:?}", side.relationship.kind).to_lowercase(), multiplicity(far.min, far.max));
+    let target: Option<&'static Kind> = s.app.desc.kind_of_type(far.entity_type);
     let role = w.name;
     // Shown when the widget's kind allows it, an operation performs it, and the server allowed that.
     let offered = |offer: Offer| {
@@ -559,12 +933,13 @@ fn relationship(s: &Ui, controller: &'static str, w: &Widget, record: &Record, k
             Offer::Attach => w.offers.attach,
             Offer::Detach => w.offers.detach,
         };
-        allows && role_action(controller, role, offer).is_some_and(|a| s.app.client.permission(controller, a.action).offered())
+        allows && s.app.desc.role_action(controller, role, offer).is_some_and(|a| s.app.client.permission(controller, a.action).offered())
     };
+    let item = |key: String| row().key(key).w_full().gap(k.s(10.0)).px(k.s(10.0)).py(4.0).min_h(40.0).center_y().fill(k.ground).border(1.0, k.divider).radius(8.0);
     let listed = related(record, role);
     let items: Vec<El> = match &listed {
-        None => vec![text("Not in the server's answer.").color(k.c.text_weak)],
-        Some(list) if list.is_empty() => vec![text("None").color(k.c.text_weak)],
+        None => vec![item("unknown".into()).child(text("Not in the server's answer.").color(k.c.text_weak))],
+        Some(list) if list.is_empty() => vec![item("none".into()).border_dash(4.0, 3.0).child(text("None").font(k.ty(TYPE.body)).color(k.c.text_weak))],
         Some(list) => list
             .iter()
             .cloned()
@@ -573,251 +948,550 @@ fn relationship(s: &Ui, controller: &'static str, w: &Widget, record: &Record, k
                     // The far type has views: opening it is a gesture on this view's controller.
                     Some(t) => {
                         let id = id.clone();
+                        let (font, ink) = (k.ty(TYPE.body), k.link);
+                        let shown = l.clone();
                         Button::new(l.clone())
-                            .variant(ButtonVariant::Outline)
-                            .help(format!("Open {} {l}", t.ty.to_lowercase()))
+                            .variant(ButtonVariant::Ghost)
+                            .control_size(ControlSize::Small)
+                            .help(format!("Open {} {l}", noun(t.ty)))
+                            .label_with(move |_, _| text(shown).font(font).color(ink))
                             .on_press(move |s: &mut Ui| s.app.open(controller, t, id.clone()))
                             .build(k)
                             .press_on_return()
                     }
                     // No public operation (Poster): shown inside this entity only.
-                    None => text(l.clone()).color(k.c.text_strong),
+                    None => text(l.clone()).font(k.ty(TYPE.body)).color(k.c.text_strong),
                 };
-                if !offered(Offer::Detach) {
-                    return open;
+                let mut e = item(format!("item-{}", id.as_str())).child(open).child(spacer());
+                if offered(Offer::Detach) {
+                    e = e.child(quiet(format!("Detach {l}"), "Detach".into(), k).on_press(move |s: &mut Ui| s.app.relate(role, Offer::Detach, Some(id.clone()))).build(k).press_on_return());
                 }
-                let detach = Button::new(format!("Detach {l}"))
-                    .variant(ButtonVariant::Ghost)
-                    .on_press(move |s: &mut Ui| s.app.relate(role, Offer::Detach, Some(id.clone())))
-                    .build(k)
-                    .press_on_return();
-                row().gap(k.s(2.0)).center_y().child(open).child(detach)
+                e
             })
             .collect(),
     };
-    let mut offers = row().gap(k.s(6.0)).flex_wrap();
-    let mut any = false;
-    let select = if far.max == Some(1) { format!("Change {role}") } else { format!("Select {}", far.entity_type.to_lowercase()) };
-    for (offer, title) in [(Offer::Select, select), (Offer::Attach, format!("Attach to {role}"))] {
+    let mut offers: Vec<El> = Vec::new();
+    let select = if far.max == Some(1) { format!("Change {role}") } else { format!("Select {}", noun(far.entity_type)) };
+    let select_shown = if far.max == Some(1) && listed.as_ref().is_some_and(|l| !l.is_empty()) { "Change…" } else { "Select…" };
+    for (offer, label, shown) in [(Offer::Select, select, select_shown), (Offer::Attach, format!("Attach to {role}"), "Attach…")] {
         if let (true, Some(t)) = (offered(offer), target) {
-            any = true;
-            offers = offers.child(
-                Button::new(title)
-                    .variant(ButtonVariant::Outline)
-                    .on_press(move |s: &mut Ui| s.app.pick(Pick::Role(role, offer), t))
-                    .build(k)
-                    .press_on_return(),
-            );
+            offers.push(quiet(label, shown.into(), k).on_press(move |s: &mut Ui| s.app.pick(Pick::Role(role, offer), t)).build(k).press_on_return());
         }
     }
     // New…: from the parent's end, the child's create form with this entity set; from the child's
     // end, through the edit form, so the new entity is selected in its draft (Aphrodites 1.5).
     if let Some(t) = target.filter(|t| w.component == Component::Aggregation && w.offers.add && s.app.can_create(t)) {
+        let label = format!("New {}…", noun(t.ty));
         let new = if side.near_is_parent {
-            Some(Button::new(format!("New {}…", t.ty.to_lowercase())).on_press(move |s: &mut Ui| s.app.new_child(role, t)))
+            Some(quiet(label.clone(), label, k).on_press(move |s: &mut Ui| s.app.new_child(role, t)))
         } else if s.app.form_selects(role) && s.app.client.permission(controller, "save").offered() {
             let id = record.id.clone();
-            Some(Button::new(format!("New {}…", t.ty.to_lowercase())).on_press(move |s: &mut Ui| {
+            Some(quiet(label.clone(), label, k).on_press(move |s: &mut Ui| {
                 s.app.gesture(controller, Gesture::Choose { action: "edit", entity: Some(id.clone()) });
                 s.app.new_related(role, t);
             }))
         } else {
             None
         };
-        if let Some(b) = new {
-            any = true;
-            offers = offers.child(b.variant(ButtonVariant::Outline).build(k).press_on_return());
-        }
+        offers.extend(new.map(|b| b.build(k).press_on_return()));
     }
     if offered(Offer::Clear) && listed.as_ref().is_some_and(|l| !l.is_empty()) {
-        any = true;
-        offers = offers.child(
-            Button::new(format!("Clear {role}"))
-                .variant(ButtonVariant::Outline)
-                .on_press(move |s: &mut Ui| s.app.relate(role, Offer::Clear, None))
-                .build(k)
-                .press_on_return(),
-        );
+        offers.push(quiet(format!("Clear {role}"), "Clear".into(), k).on_press(move |s: &mut Ui| s.app.relate(role, Offer::Clear, None)).build(k).press_on_return());
     }
-    let mut card = Card::new().title(role, None).description(kind).child(row().gap(k.s(6.0)).flex_wrap().children(items));
-    if any {
-        card = card.child(offers);
+    let head = row()
+        .key("head")
+        .w_full()
+        .flex_wrap()
+        .gap(k.s(10.0))
+        .px(k.s(12.0))
+        .py(k.s(6.0))
+        .min_h(44.0)
+        .center_y()
+        .fill(k.raised)
+        .border_sides([0.0, 0.0, 1.0, 0.0], k.divider)
+        .child(text(s.app.desc.caption(&record.entity_type, role)).font(TextStyle::new(TYPE.label.size, 600.0)).color(k.c.text_strong))
+        .child(
+            text(tag)
+                .font(TextStyle::new(11.0, 500.0))
+                .color(k.c.text_strong)
+                .px(8.0)
+                .py(2.0)
+                .radius(999.0)
+                .border(1.0, k.c.border_base),
+        )
+        .child(spacer());
+    let mut body = col().key("items").w_full().gap(k.s(8.0)).padding(k.s(10.0)).children(items);
+    // The offers under the items, at the end: a panel's header has no room for two of them.
+    if !offers.is_empty() {
+        body = body.child(row().key("offers").w_full().flex_wrap().gap(k.s(4.0)).child(spacer()).children(offers));
     }
     if matches!(&s.app.picking, Some(Pick::Role(r, _)) if *r == role) {
-        card = card.child(picker(s, role, k));
+        body = body.child(picker(s, role, k));
     }
-    card.build(k).key(format!("role-{role}")).w_full()
+    col()
+        .key(format!("role-{role}"))
+        .role("group")
+        .label(role)
+        .w_full()
+        .border(1.0, k.divider)
+        .radius(k.geometry.card_radius)
+        .clip_soft(0.0)
+        .child(head)
+        .child(body)
 }
 
-/// EntityPicker: the far type's entities, by label, as the server listed them for this view.
+/// EntityPicker: the far type's entities, by label, as the server listed them for this view, in a
+/// list box under what it fills.
 fn picker(s: &Ui, what: &str, k: &Skin) -> El {
     let at = s.app.location();
     let mut panel = col()
         .key(format!("picker-{what}"))
-        .gap(k.s(6.0))
-        .padding(k.s(8.0))
-        .radius(k.radius.sm)
-        .fill(k.c.layer_02)
-        .child(text(format!("Choose for {what}")).font(k.ty.body_medium).color(k.c.text_strong));
+        .w_full()
+        .gap(2.0)
+        .padding(6.0)
+        .radius(k.geometry.card_radius)
+        .fill(k.raised)
+        .border(1.0, k.c.border_base)
+        .child(k.overline(&format!("Choose for {what}"), k.c.text_weak).px(10.0).py(6.0));
     let failed = matches!(s.app.client.status(at), Status::Ended(Ending::Failed | Ending::Refused(Refused::NotAllowed | Refused::UnknownOperation)));
+    // Attaching lists only the candidates not attached yet.
+    let attached: Vec<Id> = match &s.app.picking {
+        Some(Pick::Role(role, Offer::Attach)) => at.entity.as_ref().and_then(|id| s.app.client.entity(id)).and_then(|r| related(&r.data, role)).map(|l| l.into_iter().map(|(id, _)| id).collect()).unwrap_or_default(),
+        _ => Vec::new(),
+    };
+    let note = |t: &str, c: Color| text(t.to_owned()).font(k.ty(TYPE.label)).color(c).px(10.0).py(6.0);
     match s.app.client.list(at) {
         // The list failed: say so, never an empty list.
-        _ if failed => panel = panel.child(text("The list could not be read; nothing to choose from yet.").color(k.c.danger.fg).live_region(LiveRegion::Assertive)),
-        None => panel = panel.child(text("Waiting for the list…").color(k.c.text_weak)),
-        Some(list) if list.data.is_empty() => panel = panel.child(text("None to choose from.").color(k.c.text_weak)),
+        _ if failed => panel = panel.child(note("The list could not be read; nothing to choose from yet.", k.c.danger.fg).live_region(LiveRegion::Assertive)),
+        None => panel = panel.child(note("Waiting for the list…", k.c.text_weak)),
+        Some(list) if list.data.iter().all(|id| attached.contains(id)) => panel = panel.child(note("None to choose from.", k.c.text_weak)),
         Some(list) => {
-            let mut options = row().gap(k.s(6.0)).flex_wrap();
-            for id in &list.data {
-                let l = s.app.client.entity(id).and_then(|r| label(&r.data.values)).unwrap_or_else(|| "unnamed".into());
+            for id in list.data.iter().filter(|id| !attached.contains(id)) {
+                let l = s.app.client.entity(id).and_then(|r| s.app.desc.label(&r.data)).unwrap_or_else(|| "unnamed".into());
                 let id = id.clone();
-                options = options.child(
-                    Button::new(l.clone())
-                        .variant(ButtonVariant::Neutral)
+                let (font, ink, shown) = (k.ty(TYPE.body), k.c.text_strong, l.clone());
+                panel = panel.child(
+                    Button::new(l)
+                        .variant(ButtonVariant::Ghost)
+                        .label_with(move |_, _| row().w_full().child(text(shown).font(font).color(ink)))
                         .on_press(move |s: &mut Ui| s.app.picked(id.clone()))
                         .build(k)
-                        .press_on_return(),
+                        .press_on_return()
+                        .w_full(),
                 );
             }
-            panel = panel.child(options);
         }
     }
-    panel.child(
-        Button::new("Cancel")
-            .variant(ButtonVariant::Ghost)
-            .on_press(|s: &mut Ui| s.app.picking = None)
-            .build(k)
-            .press_on_return(),
-    )
+    panel.child(row().w_full().child(spacer()).child(quiet("Cancel".into(), "Cancel".into(), k).on_press(|s: &mut Ui| s.app.picking = None).build(k).press_on_return()))
 }
 
-/// ValidationSummary: the check that refused, before sending or by the server (Dionysus 2.4, 2.7).
+/// ValidationSummary (Dionysus 2.4, 2.7), above the form. After a Save attempt the client's
+/// problems, one entry per field that moves focus to it; else the controller's or the server's
+/// refusal.
 fn validation_summary(s: &Ui, k: &Skin) -> Option<El> {
+    let tone = k.c.danger.fg;
+    let problems = if s.app.attempted() { s.app.shown_problems() } else { Vec::new() };
+    if !problems.is_empty() {
+        let n = problems.len();
+        let ty = s.app.kind().ty;
+        let mut panel = k
+            .tinted("validation-summary", tone)
+            .gap(k.s(4.0))
+            .role("alert")
+            .live_region(LiveRegion::Assertive)
+            .child(text(format!("{n} {} before this can be sent", if n == 1 { "problem" } else { "problems" })).font(TextStyle::new(TYPE.body.size, 600.0)).color(k.c.text_strong));
+        for p in problems {
+            let words = format!("{}: {}", s.app.desc.caption(ty, &p.field), p.message);
+            let target = format!("field-{}", p.field);
+            let entry = quiet(words.clone(), words, k).help(format!("Go to {}", p.field)).on_press_tx(move |_: &mut Ui, tx: &mut Tx| tx.focus(target.clone(), true)).build(k).press_on_return();
+            panel = panel.child(row().w_full().child(entry));
+        }
+        return Some(panel.child(k.caption("Checked before sending; nothing was sent. The server checks again when you save.")));
+    }
     let (invalid, early) = s.app.refusal()?;
     let source = if early { "Checked before sending; nothing was sent." } else { "Refused by the server; nothing was changed." };
     let concerns = invalid.field.as_deref().map_or_else(String::new, |f| format!(" · {f}"));
     Some(
-        col()
-            .key("validation-summary")
-            .w_full()
-            .gap(k.s(4.0))
-            .padding(k.s(14.0))
-            .radius(k.radius.md)
-            .fill(k.c.layer_02)
-            .border(1.5, k.c.warning.fg)
+        k.tinted("validation-summary", tone)
+            .gap(k.s(8.0))
+            .role("alert")
             .live_region(LiveRegion::Assertive)
-            .child(text(format!("Invalid input: {}{concerns}", invalid.check)).font(k.ty.body_medium).color(k.c.warning.fg))
-            .child(text(invalid.message.clone()).color(k.c.text_strong).wrap())
-            .child(text(source).font(k.ty.small).color(k.c.text_weak)),
+            .child(text(format!("Invalid input: {}{concerns}", invalid.check)).font(TextStyle::new(TYPE.body.size, 600.0)).color(k.c.text_strong))
+            .child(row().w_full().gap(8.0).child(text("●").font(k.ty(TYPE.label)).color(tone).a11y_hidden()).child(text(invalid.message.clone()).font(k.ty(TYPE.label)).color(k.link).wrap().grow(1.0).shrink().min_w(0.0)))
+            .child(k.caption(source)),
     )
 }
 
 /// EntityEditView (with an entity: its Edit view's widgets, sent to `update_*`) or the create
-/// operation's parameter form (`create_*`'s inputs). The draft stays as typed until the server
-/// accepts it; Save is one request (Dionysus 2.3, 2.7).
-fn form(s: &Ui, k: &Skin) -> El {
+/// operation's parameter form (`create_*`'s inputs). Only editable values are inputs: read-only
+/// values and value references stay on the Object Page. The draft stays as typed until the server
+/// accepts it; Save is one request (Dionysus 2.3, 2.7), refused by the client's checks first.
+/// Laid out as the Edit Form floorplan: the values in a panel, the references beside it, the
+/// actions at the foot.
+fn form(s: &Ui, k: &Skin, layer: &mut Vec<El>) -> El {
     let kind = s.app.kind();
     let at = s.app.location();
     let record = at.entity.as_ref().and_then(|id| s.app.client.entity(id));
-    let title = match (&at.entity, record) {
-        (None, _) => format!("New {}", kind.ty.to_lowercase()),
-        (Some(_), Some(r)) => format!("Edit {}", label(&r.data.values).unwrap_or_else(|| kind.ty.to_lowercase())),
-        (Some(_), None) => format!("Edit {}", kind.ty.to_lowercase()),
+    let heading = match (&at.entity, record) {
+        (None, _) => format!("New {}", noun(kind.ty)),
+        (Some(_), Some(r)) => format!("Edit {}", s.app.desc.label(&r.data).unwrap_or_else(|| noun(kind.ty))),
+        (Some(_), None) => format!("Edit {}", noun(kind.ty)),
     };
     let status = s.app.client.status(at);
     let sending = matches!(status, Status::Pending(p) if is_change(p.call.operation.method));
-    let mut page = col().key("form").w_full().gap(k.s(14.0)).child(heading(title, k));
+    let step = if at.entity.is_some() { "edit" } else { "create" };
+    let mut page = col()
+        .key("form")
+        .w_full()
+        .gap(k.s(20.0))
+        .child(col().key("heading").gap(4.0).child(k.overline(&format!("{} · {step} · draft", kind.client), k.c.text_weak)).child(title(heading, k)));
     if !matches!(status, Status::Ended(Ending::Refused(Refused::InvalidInput(_)))) {
-        page = page.children(boundary(status, &kind.ty.to_lowercase(), record.is_some(), k));
+        page = page.children(boundary(status, &noun(kind.ty), record.is_some(), k));
     }
     page = page.children(validation_summary(s, k));
     if at.entity.is_some() && record.is_none() {
         return page;
     }
-    let refused = s.app.refusal().and_then(|(i, _)| i.field.clone());
-    let fields: Vec<El> = s.app.form_fields().into_iter().map(|f| form_field(s, &f, refused.as_deref() == Some(f.name.as_str()), k)).collect();
+    // What each field says under it: the client's problem once shown, else the refusal about it.
+    let problems = s.app.shown_problems();
+    let refusal = s.app.refusal().filter(|(i, _)| i.field.is_some());
+    let message = |f: &FormField| problems.iter().find(|p| p.field == f.name).map(|p| p.message.clone()).or_else(|| refusal.as_ref().filter(|(i, _)| i.field.as_deref() == Some(f.name.as_str())).map(|(i, _)| i.message.clone()));
+    let fields = s.app.form_fields();
+    let wide = |f: &FormField| matches!(f.hint.and_then(|h| h.editor.as_ref()), Some(Editor::Multiline | Editor::RichText));
+    let mut values = Vec::new();
+    let mut references = Vec::new();
+    for f in &fields {
+        let one = form_field(s, f, message(f), k, layer);
+        if f.ty == FieldType::Id {
+            references.push(one.w_full());
+        } else if wide(f) {
+            values.push(one.w_full());
+        } else {
+            // Two or more per line where there is room (minimum 220 points each).
+            values.push(one.w(220.0).min_w(220.0).grow(1.0));
+        }
+    }
+    // Roles to many at both ends have no field: their panels attach and detach at once, one
+    // request each, as on the Object Page (Dionysus 2.6).
+    let attached = record.map(|r| {
+        let v = s.app.view();
+        let roles = v.widgets.iter().filter(|w| w.offers.attach && !s.app.desc.hidden(kind.ty, w.name) && s.app.desc.role_action(v.controller, w.name, Offer::Attach).is_some());
+        roles.map(|w| relationship(s, v.controller, w, &r.data, k)).collect::<Vec<El>>()
+    });
+    let attached = attached.unwrap_or_default();
+    let immediate = !attached.is_empty();
+    references.extend(attached);
+    let main = k.panel("values", &words(kind.ty)).w(400.0).grow(2.0).child(row().w_full().flex_wrap().gaps(k.s(16.0), k.s(20.0)).children(values));
     let (action, what) = if at.entity.is_some() { ("Save", "update") } else { ("Create", "create") };
+    // Save waits while a field shows a problem; the reason is said beside it and to assistive technology.
+    let blocked = (!problems.is_empty()).then(|| {
+        let n = problems.len();
+        let names: Vec<String> = problems.iter().map(|p| s.app.desc.caption(kind.ty, &p.field)).collect();
+        format!("{action} is unavailable until {n} {} fixed: {}.", if n == 1 { "problem is" } else { "problems are" }, names.join(", "))
+    });
     let submit = Button::new(action)
         .variant(PRIMARY)
-        .help(format!("One request to {what} this {}", kind.ty.to_lowercase()))
-        .disabled(sending)
+        .control_size(ControlSize::Large)
+        .help(blocked.clone().unwrap_or_else(|| format!("One request to {what} this {}", noun(kind.ty))))
+        .disabled(sending || blocked.is_some())
         .on_press(|s: &mut Ui| s.app.submit())
         .build(k)
         .press_on_return();
-    let cancel = Button::new("Cancel").variant(ButtonVariant::Outline).on_press(|s: &mut Ui| s.app.back()).build(k).press_on_return();
-    let note = if at.entity.is_some() { "Return in a field saves; Save sends the selections too. Other relationships change on the entity's page." } else { "Return in a field sends the form." };
-    page.child(Card::new().title("Properties", None).child(col().gap(k.s(8.0)).children(fields)).build(k).w_full())
-        .child(row().key("form-actions").gap(k.s(8.0)).child(submit).child(cancel))
-        .child(text(note).font(k.ty.small).color(k.c.text_weak))
+    let cancel = Button::new("Cancel").control_size(ControlSize::Large).on_press(|s: &mut Ui| s.app.back()).build(k).press_on_return();
+    let note = match (at.entity.is_some(), immediate) {
+        (true, true) => "Return in a field saves; Save sends the selections too. Attach and Detach take effect at once.",
+        (true, false) => "Return in a field saves; Save sends the selections too. Other relationships change on the entity's page.",
+        (false, _) => "Return in a field sends the form.",
+    };
+    let note = match &blocked {
+        Some(reason) => text(reason.clone()).font(k.ty(TYPE.caption)).color(k.c.danger.fg),
+        None => k.caption(note),
+    };
+    let mut panels = row().key("panels").w_full().flex_wrap().gap(k.s(20.0)).align_y(rune::Align::Start).child(main);
+    if !references.is_empty() {
+        panels = panels.child(col().key("side").w(280.0).grow(1.0).gap(k.s(20.0)).child(k.panel("references", "Relationships").children(references)));
+    }
+    page.child(panels).child(
+        row()
+            .key("form-actions")
+            .w_full()
+            .gap(k.s(10.0))
+            .pt(k.s(12.0))
+            .center_y()
+            .border_sides([1.0, 0.0, 0.0, 0.0], k.divider)
+            .child(note.wrap().grow(1.0).shrink().min_w(0.0))
+            .child(cancel)
+            .child(submit),
+    )
 }
 
-/// One input: a TextField or IntegerField, read-only where the model says so, or an EntityPicker.
-fn form_field(s: &Ui, f: &FormField, refused: bool, k: &Skin) -> El {
-    // The refused check, next to the widget it concerns (Dionysus 2.7).
-    let message = if refused { s.app.refusal().map(|(i, _)| i.message.clone()) } else { None };
-    let mut caption = col().w(170.0).child(text(f.name.clone()).color(k.c.text_strong)).child(text(f.about.clone()).font(k.ty.small).color(k.c.text_weak));
-    if let Some(m) = &message {
-        caption = caption.child(text(m.clone()).font(k.ty.small).color(k.c.warning.fg).wrap());
-    }
+/// One input with its label above, its control, its problem under it and what it takes: a
+/// TextField or IntegerField, or an EntityPicker; with a hint, a TextArea, a DatePicker, a
+/// Select, a link, a file name or a masked secret.
+fn form_field(s: &Ui, f: &FormField, message: Option<String>, k: &Skin, layer: &mut Vec<El>) -> El {
+    let invalid = message.is_some();
+    let about = match &message {
+        Some(m) => format!("{}. Problem: {m}", f.about),
+        None => f.about.clone(),
+    };
+    let editor = f.hint.and_then(|h| h.editor.as_ref());
     let control = if f.ty == FieldType::Id {
-        let Some(t) = f.far else { return row() };
+        let Some(t) = f.far else { return col() };
         let at = s.app.location();
         let chosen = s.app.client.draft(at).and_then(|d| d.get(&f.name)).map(show);
         // Nothing chosen in the draft: the edit form shows what the server has now.
         let current = || at.entity.as_ref().and_then(|id| s.app.client.entity(id)).and_then(|r| related(&r.data, &f.name)).and_then(|l| l.into_iter().next()).map(|(_, l)| l);
         let shown = match chosen {
-            None => current().unwrap_or_else(|| "none chosen".to_owned()),
-            Some(id) => s.app.client.entity(&Id::from_text(id)).and_then(|r| label(&r.data.values)).unwrap_or_else(|| "chosen".into()),
+            None => current(),
+            Some(id) => Some(s.app.client.entity(&Id::from_text(id)).and_then(|r| s.app.desc.label(&r.data)).unwrap_or_else(|| "chosen".into())),
         };
-        let (name, new) = (f.name.clone(), f.name.clone());
-        let mut choose = row().gap(k.s(8.0)).center_y().child(text(shown).color(k.c.text_strong)).child(
-            Button::new(format!("Select {}", f.name))
-                .variant(ButtonVariant::Outline)
-                .on_press(move |s: &mut Ui| s.app.pick(Pick::Field(name.clone()), t))
-                .build(k)
-                .press_on_return(),
-        );
-        // An aggregation always offers a new element too (Aphrodites 1.5).
-        if s.app.can_create(t) {
-            choose = choose.child(
-                Button::new(format!("New {}…", t.ty.to_lowercase()))
-                    .variant(ButtonVariant::Outline)
-                    .help(format!("Create a {} for {}", t.ty.to_lowercase(), f.name))
-                    .on_press(move |s: &mut Ui| s.app.new_related(&new, t))
-                    .build(k)
-                    .press_on_return(),
-            );
-        }
-        let mut c = col().gap(k.s(6.0)).grow(1.0).child(choose);
+        let name = f.name.clone();
+        let (font, ink) = (k.ty(TYPE.body), if shown.is_some() { k.c.text_strong } else { k.c.text_weak });
+        let words = shown.clone().unwrap_or_else(|| "None chosen".to_owned());
+        let chevron = k.glyph.chevron_down;
+        let muted = k.c.text_weak;
+        // A select-like trigger that shows the current choice and opens the picker under it.
+        let trigger = Button::new(format!("Select {} ({words})", f.name))
+            .control_size(ControlSize::Large)
+            .label_with(move |_, _| row().w_full().gap(8.0).center_y().child(text(words).font(font).color(ink).truncate().shrink().min_w(0.0).grow(1.0)).child(icon(chevron, 16.0).color(muted)))
+            .on_press(move |s: &mut Ui| s.app.pick(Pick::Field(name.clone()), t))
+            .build(k)
+            .press_on_return()
+            .w_full();
+        let mut c = col().w_full().gap(k.s(6.0)).child(trigger);
         if s.app.picking == Some(Pick::Field(f.name.clone())) {
             c = c.child(picker(s, &f.name, k));
         }
+        // An aggregation always offers a new element too (Aphrodites 1.5).
+        if s.app.can_create(t) {
+            let (new, label) = (f.name.clone(), format!("New {}…", noun(t.ty)));
+            c = c.child(
+                row().w_full().child(
+                    quiet(label.clone(), label, k)
+                        .help(format!("Create a {} for {}", noun(t.ty), f.name))
+                        .on_press(move |s: &mut Ui| s.app.new_related(&new, t))
+                        .build(k)
+                        .press_on_return(),
+                ),
+            );
+        }
         c
-    } else {
+    } else if let Some(Editor::Choice(values)) = editor {
+        choice(s, f, values, invalid, k, layer)
+    } else if let Some(Editor::Multiline | Editor::RichText) = editor {
+        // Rich text is edited and shown as plain multi-line text for now (ADR-019).
         let edit = s.fields.get(&f.name).cloned().unwrap_or_default();
         let (name, typed) = (f.name.clone(), f.name.clone());
-        let about = match &message {
-            Some(m) => format!("{}. Refused: {m}", f.about),
-            None => f.about.clone(),
-        };
-        let mut input = TextInput::new(&edit)
+        let area = TextArea::new(&edit)
             .label(f.name.clone())
             .description(about)
             .placeholder("empty")
-            .read_only(!f.editable)
-            .invalid(refused)
+            .invalid(invalid)
+            .auto_grow(3, 8)
             .width(None)
-            .on_edit(move |s: &mut Ui| s.fields.entry(name.clone()).or_default());
-        if f.editable {
-            input = input
-                .on_change(move |s: &mut Ui, _: &mut Tx| {
-                    let text = s.fields.get(&typed).map(|e| e.text.as_str().to_owned()).unwrap_or_default();
-                    s.app.set_text(&typed, &text);
-                })
-                .on_submit(|s: &mut Ui, _: &mut Tx| s.app.submit());
+            .on_edit(move |s: &mut Ui| s.fields.entry(name.clone()).or_default())
+            .on_change(move |s: &mut Ui, _: &mut Tx| {
+                let text = s.fields.get(&typed).map(|e| e.text.as_str().to_owned()).unwrap_or_default();
+                s.app.set_text(&typed, &text);
+            });
+        col().w_full().child(area.build(k))
+    } else {
+        let edit = s.fields.get(&f.name).cloned().unwrap_or_default();
+        let (name, typed) = (f.name.clone(), f.name.clone());
+        let date = editor == Some(&Editor::Date);
+        let mut input = TextInput::new(&edit)
+            .label(f.name.clone())
+            .description(about)
+            .placeholder(if date { "YYYY-MM-DD" } else { "empty" })
+            .invalid(invalid)
+            .text_style(k.ty(TYPE.body))
+            .width(None)
+            .on_edit(move |s: &mut Ui| s.fields.entry(name.clone()).or_default())
+            .on_change(move |s: &mut Ui, _: &mut Tx| {
+                let text = s.fields.get(&typed).map(|e| e.text.as_str().to_owned()).unwrap_or_default();
+                s.app.set_text(&typed, &text);
+            })
+            .on_submit(|s: &mut Ui, _: &mut Tx| s.app.submit());
+        // shortcut: a file is edited as its name in a text field; add a file chooser once the
+        // wire carries files. A secret is masked; a link edits as text.
+        if editor == Some(&Editor::Secret) {
+            input = input.secure();
         }
-        col().grow(1.0).child(input.build(k))
+        if date {
+            input = input.trailing(calendar_button(s, &f.name, k));
+            calendar(s, &f.name, k, layer);
+        }
+        // A date field is its calendar's anchor, and where focus returns when it closes.
+        col().key(format!("input-{}", f.name)).w_full().child(input.build(k))
     };
-    row().key(format!("field-{}", f.name)).gap(k.s(10.0)).center_y().child(caption).child(control)
+    let mut field = col()
+        .key(format!("field-{}", f.name))
+        .gap(6.0)
+        .min_w(0.0)
+        .child(text(s.app.desc.caption(s.app.kind().ty, &f.name)).font(k.ty(TYPE.label)).color(k.c.text_strong))
+        .child(control);
+    if let Some(m) = message {
+        field = field.child(text(format!("● {m}")).font(k.ty(TYPE.caption)).color(k.c.danger.fg).wrap());
+    }
+    field.child(k.caption(f.about.clone()).wrap())
+}
+
+/// The open calendar: which date field it fills and the day the keyboard is on.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Calendar {
+    pub field: String,
+    pub cursor: Date,
+}
+
+/// Opens the calendar of the date field `name`, on its date, else on today, focus on that day.
+pub fn open_calendar(s: &mut Ui, name: &str, tx: &mut Tx) {
+    let typed = s.fields.get(name).and_then(|e| Date::parse(e.text.as_str()));
+    let cursor = typed.unwrap_or_else(|| civil::today(AppClock.now()));
+    s.calendar = Some(Calendar { field: name.to_owned(), cursor });
+    tx.focus_when_shown(day_key(cursor), true);
+}
+
+fn day_key(d: Date) -> String {
+    format!("day-{d}")
+}
+
+/// The date field's trailing button: a drawn calendar sheet that opens or closes the calendar.
+fn calendar_button(s: &Ui, name: &str, k: &Skin) -> El {
+    let open = s.calendar.as_ref().is_some_and(|c| c.field == name);
+    let ink = k.c.text_weak;
+    let sheet = move || col().w(16.0).h(15.0).radius(3.0).border(1.5, ink).child(rune::el().w_full().h(4.0).fill(ink)).a11y_hidden();
+    let field = name.to_owned();
+    Button::new(format!("Choose a date for {name}"))
+        .variant(ButtonVariant::Ghost)
+        .control_size(ControlSize::Small)
+        .expanded(open)
+        .label_with(move |_, _| sheet())
+        .on_press_tx(move |s: &mut Ui, tx: &mut Tx| if s.calendar.take().is_none() { open_calendar(s, &field, tx) })
+        .build(k)
+        .press_on_return()
+        .has_popup(rune::HasPopup::Dialog)
+}
+
+/// DatePicker's calendar popover (Input board): the month's days under the field, Monday first,
+/// today ringed, the field's date filled. Arrows move by a day or a week, Page Up and Page Down by
+/// a month, Return chooses, Escape or a press outside closes, and focus goes back to the field.
+/// In the window's top layer, so the fields around it keep their places.
+fn calendar(s: &Ui, name: &str, k: &Skin, layer: &mut Vec<El>) {
+    let Some(cal) = s.calendar.as_ref().filter(|c| c.field == name) else { return };
+    let cursor = cal.cursor;
+    let chosen = s.fields.get(name).and_then(|e| Date::parse(e.text.as_str()));
+    let today = civil::today(AppClock.now());
+    let month = format!("{} {}", civil::MONTHS[cursor.month as usize - 1], cursor.year);
+    let step = |label: &str, shown: &'static str, months: i32| {
+        let (font, ink) = (TextStyle::new(16.0, 600.0), k.c.text_strong);
+        Button::new(label.to_owned())
+            .variant(ButtonVariant::Ghost)
+            .control_size(ControlSize::Small)
+            .label_with(move |_, _| text(shown).font(font).color(ink))
+            .on_press(move |s: &mut Ui| {
+                if let Some(c) = s.calendar.as_mut() {
+                    c.cursor = c.cursor.add_months(months);
+                }
+            })
+            .build(k)
+            .press_on_return()
+    };
+    let head = row()
+        .w_full()
+        .center_y()
+        .child(step("Previous month", "‹", -1))
+        .child(spacer())
+        .child(text(month.clone()).font(TextStyle::new(TYPE.body.size, 600.0)).color(k.c.text_strong).live_region(LiveRegion::Polite))
+        .child(spacer())
+        .child(step("Next month", "›", 1));
+    let cell = |e: El| e.w(36.0).h(32.0);
+    let weekdays = row().w_full().justify_between().a11y_hidden().children(civil::WEEKDAYS.iter().map(|d| cell(row().center().child(text(&d[..1]).font(k.ty(TYPE.caption)).color(k.c.text_weak)))));
+    let mut weeks = col().key("days").role("grid").label(month).gap(2.0).on_key(|s: &mut Ui, ev: &KeyEvent, tx: &mut Tx| {
+        let Some(c) = s.calendar.as_mut() else { return false };
+        c.cursor = match ev.key {
+            Key::Left => c.cursor.add_days(-1),
+            Key::Right => c.cursor.add_days(1),
+            Key::Up => c.cursor.add_days(-7),
+            Key::Down => c.cursor.add_days(7),
+            Key::PageUp => c.cursor.add_months(-1),
+            Key::PageDown => c.cursor.add_months(1),
+            _ => return false,
+        };
+        tx.focus_when_shown(day_key(c.cursor), true);
+        true
+    });
+    for week in cursor.month_grid().chunks(7).filter(|w| w.iter().any(Option::is_some)) {
+        let mut line = row().w_full().justify_between();
+        for day in week {
+            let Some(d) = *day else {
+                line = line.child(cell(rune::el()));
+                continue;
+            };
+            let selected = chosen == Some(d);
+            let ink = if selected { hex(k.look.palette().on_accent) } else { k.c.text_strong };
+            let font = TextStyle::new(TYPE.body.size, if selected || d == today { 600.0 } else { 400.0 });
+            let notes: Vec<&str> = [(d == today, "today"), (selected, "selected")].into_iter().filter(|n| n.0).map(|n| n.1).collect();
+            let field = name.to_owned();
+            let mut b = Button::new(d.spoken())
+                .variant(ButtonVariant::Ghost)
+                .control_size(ControlSize::Small)
+                .label_with(move |_, _| text(d.day.to_string()).font(font).color(ink))
+                .on_press(move |s: &mut Ui| {
+                    s.calendar = None;
+                    s.type_text(&field, &d.to_string());
+                })
+                .build(k)
+                .press_on_return()
+                .description(notes.join(", "));
+            if selected {
+                b = b.fill(k.accent);
+            }
+            if d == today {
+                b = b.border(1.0, k.accent);
+            }
+            line = line.child(cell(row().key(day_key(d)).child(cell(b))));
+        }
+        weeks = weeks.child(line);
+    }
+    let anchor = format!("input-{name}");
+    let content = col()
+        .key(format!("calendar-{name}"))
+        .role("dialog")
+        .label(format!("Choose a date for {name}"))
+        .w(292.0)
+        .padding(12.0)
+        .gap(6.0)
+        .focus_return(anchor.clone())
+        .modal_tx(true, |s: &mut Ui, _: &mut Tx| s.calendar = None)
+        .child(head)
+        .child(weekdays)
+        .child(weeks)
+        .child(k.caption("Arrows move, Page Up and Down change the month, Return chooses.").wrap());
+    layer.push(rune_kit::popover::anchored(k, rune_kit::popover::raised(k, content, k.geometry.card_radius), &anchor, Placement::BottomStart, 4.0));
+}
+
+/// Select: one of a fixed list of values, written into the draft as text; marked invalid with a
+/// problem.
+fn choice(s: &Ui, f: &FormField, values: &[&'static str], invalid: bool, k: &Skin, layer: &mut Vec<El>) -> El {
+    let current = s.fields.get(&f.name).map(|e| e.text.as_str()).filter(|t| !t.is_empty());
+    let (toggle, chosen) = (f.name.clone(), f.name.clone());
+    let select = Select::new(format!("choice-{}", f.name), values)
+        .label(f.name.clone())
+        .placeholder("none chosen")
+        .current(current)
+        .appearance(SelectAppearance::Field)
+        .fill()
+        .open(s.open_select.as_deref() == Some(f.name.as_str()))
+        .invalid(invalid)
+        .on_toggle(move |s: &mut Ui| s.open_select = if s.open_select.as_deref() == Some(toggle.as_str()) { None } else { Some(toggle.clone()) })
+        .on_close(|s: &mut Ui| s.open_select = None)
+        .on_choose(move |s: &mut Ui, value: &str, _: &mut Tx| {
+            s.open_select = None;
+            s.type_text(&chosen, value);
+        })
+        .build(k, layer);
+    // rune-kit's field select is 28 points tall; the design's fields are 40.
+    col().w_full().child(select.h(40.0).radius(k.geometry.field_radius))
 }
 
 /// Dialog: a delete waits for confirmation, and says what the server deletes with it (Dionysus 2.8).
@@ -825,25 +1499,27 @@ fn delete_dialog(s: &Ui, k: &Skin, layer: &mut Vec<El>) {
     let Some(id) = &s.app.confirm else { return };
     let kind = s.app.kind();
     let record = s.app.client.entity(id).map(|r| &r.data);
-    let name = record.and_then(|r| label(&r.values)).unwrap_or_else(|| kind.ty.to_lowercase());
-    let mut body = col().gap(k.s(10.0)).padding(k.s(16.0)).w_full();
+    let name = record.and_then(|r| s.app.desc.label(r)).unwrap_or_else(|| noun(kind.ty));
+    let mut body = col().gap(k.s(12.0)).padding(k.s(22.0)).w_full();
     for role in s.app.cascade() {
         let children: Vec<String> = record.and_then(|r| related(r, role)).unwrap_or_default().into_iter().map(|(_, l)| l).collect();
         let what = if children.is_empty() { role.to_owned() } else { format!("{role} {}", children.join(", ")) };
         body = body.child(
-            text(format!("Its {what} is deleted with it: the {} owns it by composition.", kind.ty.to_lowercase()))
+            text(format!("Its {what} is deleted with it: the {} owns it by composition.", noun(kind.ty)))
                 .color(k.c.warning.fg)
                 .wrap()
                 .live_region(LiveRegion::Assertive),
         );
     }
     let actions = row()
+        .w_full()
         .gap(k.s(8.0))
-        .child(Button::new(format!("Delete {name}")).variant(ButtonVariant::Danger).on_press(|s: &mut Ui| s.app.confirm_delete()).build(k).press_on_return())
-        .child(Button::new("Keep").variant(ButtonVariant::Outline).on_press(|s: &mut Ui| s.app.confirm = None).build(k).press_on_return());
-    body = body.child(text("The server decides, and may refuse.").color(k.c.text_weak)).child(actions);
+        .child(spacer())
+        .child(Button::new("Keep").control_size(ControlSize::Large).on_press(|s: &mut Ui| s.app.confirm = None).build(k).press_on_return())
+        .child(Button::new(format!("Delete {name}")).variant(ButtonVariant::Danger).control_size(ControlSize::Large).on_press(|s: &mut Ui| s.app.confirm_delete()).build(k).press_on_return());
+    body = body.child(text("The server decides, and may refuse.").font(k.ty(TYPE.label)).color(k.c.text_weak)).child(actions);
     Dialog::new("delete", format!("Delete {name}?"))
-        .description(format!("This deletes the {} on the server.", kind.ty.to_lowercase()))
+        .description(format!("This deletes the {} on the server.", noun(kind.ty)))
         .open(true)
         .fit()
         .on_close(|s: &mut Ui| s.app.confirm = None)

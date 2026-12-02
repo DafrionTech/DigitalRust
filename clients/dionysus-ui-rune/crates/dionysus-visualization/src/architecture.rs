@@ -1250,7 +1250,10 @@ pub fn delta(before: &Landscape, after: &Landscape) -> Result<Figure, String> {
     for (panel_x, l, old) in [(0.0, before, true), (after_x, after, false)] {
         let (dx, dy) = origin(panel_x);
         let (bs, ws) = panel(l, old, dx);
+        // Each panel's ids are its own, as its wires' are: a retained object is in both.
+        let side = if old { "before" } else { "after" };
         blocks.extend(bs.into_iter().map(|mut b| {
+            b.id = format!("{side}/{}", b.id);
             b.rect.y += dy;
             for run in &mut b.runs {
                 run.rect.y += dy;
@@ -1264,7 +1267,7 @@ pub fn delta(before: &Landscape, after: &Landscape) -> Result<Figure, String> {
             if let Some(l) = &mut w.label {
                 l.rect.y += dy;
             }
-            w.id = format!("{}/{}", if old { "before" } else { "after" }, w.id);
+            w.id = format!("{side}/{}", w.id);
             w
         }));
     }
@@ -1796,7 +1799,8 @@ pub(crate) mod tests {
         let want = [("api", "CHANGED"), ("queue", "ADDED"), ("worker", "MOVED"), ("dispatcher", "REMOVED"), ("enqueue", "ADDED"), ("fulfil", "REWIRED"), ("dispatch", "REMOVED")];
         assert_eq!(entries, want.iter().map(|(i, c)| (i.to_string(), *c)).collect::<Vec<_>>());
         let f = delta(&b, &a).unwrap();
-        let at = |id: &str| f.blocks.iter().filter(|x| x.id == id && x.role == Role::Node).map(|x| x.rect).collect::<Vec<_>>();
+        // Before's then After's, each panel's ids prefixed with its side.
+        let at = |id: &str| ["before", "after"].iter().filter_map(|side| f.block(&format!("{side}/{id}")).filter(|x| x.role == Role::Node)).map(|x| x.rect).collect::<Vec<_>>();
         // Retained and unmoved: the same place in both panels, up to the panel offset.
         let (s, api, store) = (at("shop"), at("api"), at("store"));
         assert_eq!(s.len(), 2);
@@ -1806,10 +1810,12 @@ pub(crate) mod tests {
         }
         let w = at("worker");
         assert_ne!(w[1].x - w[0].x, dx, "the moved worker is elsewhere after");
-        assert!(f.blocks.iter().any(|x| x.id == "dispatcher" && x.dashed), "the removed dispatcher is dashed");
+        assert!(f.blocks.iter().any(|x| x.id == "before/dispatcher" && x.dashed), "the removed dispatcher is dashed");
         assert!(f.blocks.iter().filter(|x| x.role == Role::Ledger).count() == 7);
-        assert!(f.block("queue").unwrap().name.contains("+ ADDED") && f.block("api").unwrap().name.contains("Δ CHANGED"));
+        assert!(f.block("after/queue").unwrap().name.contains("+ ADDED") && f.block("after/api").unwrap().name.contains("Δ CHANGED"));
         assert!(f.wires.iter().any(|w| w.id == "after/fulfil" && w.name.contains("↻ REWIRED")));
+        let ids: Vec<&str> = f.blocks.iter().map(|x| x.id.as_str()).collect();
+        assert_eq!(ids.iter().collect::<BTreeSet<_>>().len(), ids.len(), "every block id is unique");
         let same = delta(&a, &a).unwrap();
         assert_eq!(same.notes, vec!["The two snapshots are the same: there is no change to show.".to_owned()]);
     }

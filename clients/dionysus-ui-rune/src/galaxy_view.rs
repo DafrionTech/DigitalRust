@@ -110,7 +110,7 @@ pub fn drawing<S: 'static>(gv: &GalaxyView, k: &Skin, label: String, hooks: Hook
             // collide (rims never overlap); above it otherwise. Width from the text's length.
             let (r, tw) = (c.rim * v.zoom, words.chars().count() as f32 * 7.0 + 20.0);
             let y = if r > 40.0 { p.y - r + 4.0 } else { p.y - r - 22.0 };
-            row().absolute(p.x - tw / 2.0, y).size(tw, 20.0).center().radius(10.0).fill(k.c.bg_base).border(1.0, hue[c.hue % hue.len()]).child(text(words).font(k.ty.small).color(k.c.text_strong))
+            row().absolute(p.x - tw / 2.0, y).size(tw, 20.0).center().radius(10.0).fill(k.c.page).border(1.0, hue[c.hue % hue.len()]).child(text(words).font(k.ty.small).color(k.c.text_strong))
         };
         let tag = tag
             .key(format!("cluster-{}", c.key))

@@ -180,6 +180,16 @@ fn role_widget(side: Side) -> Widget {
                 ..Offers::default()
             },
         ),
+        // Many at both ends: no field selects it, so it is attached and detached like an
+        // association (Dionysus 2.6, AssociationWidget).
+        Kind::Aggregation if far.max != Some(1) && side.near.max != Some(1) => (
+            Component::Aggregation,
+            Offers {
+                attach: !fixed,
+                detach: !fixed,
+                ..Offers::default()
+            },
+        ),
         Kind::Aggregation => (
             Component::Aggregation,
             // From either end: pick among every existing entity, or create a new one (Aphrodites 1.5).
@@ -213,7 +223,7 @@ fn role_widget(side: Side) -> Widget {
 mod tests {
     use super::*;
     use digitalrust_conformance::filmology::MODEL;
-    use digitalrust_core::entity::{EntityType, ValueReference};
+    use digitalrust_core::entity::{End, EntityType, Relationship, ValueReference};
 
     fn movie(kind: ViewKind) -> ViewDescriptor {
         views(&MODEL, "Movie", "MovieClient", true)
@@ -301,6 +311,50 @@ mod tests {
             views(&MODEL, "Nope", "X", true).unwrap_err(),
             vec![Diagnostic::UnknownType("Nope".into())]
         );
+    }
+
+    /// An aggregation that is to-many at both ends has no field to select it: it is attached and
+    /// detached from either end, like an association.
+    #[test]
+    fn a_many_to_many_aggregation_attaches_and_detaches() {
+        const fn ty(name: &'static str) -> EntityType {
+            EntityType {
+                name,
+                extends: None,
+                is_abstract: false,
+                values: &[],
+                value_references: &[],
+            }
+        }
+        const fn end(entity_type: &'static str, role: &'static str) -> End {
+            End {
+                entity_type,
+                role,
+                min: 0,
+                max: None,
+                navigable: true,
+            }
+        }
+        static TAGS: Model = Model {
+            types: &[ty("Genre"), ty("Movie")],
+            relationships: &[Relationship {
+                name: "Genre_Movie",
+                kind: Kind::Aggregation,
+                parent: end("Genre", "genre"),
+                child: end("Movie", "movie"),
+            }],
+        };
+        for (near, role) in [("Movie", "genre"), ("Genre", "movie")] {
+            let edit = views(&TAGS, near, "X", true).unwrap().pop().unwrap();
+            let w = edit.widget(role).unwrap();
+            assert_eq!(w.component, Component::Aggregation);
+            let expected = Offers {
+                attach: true,
+                detach: true,
+                ..Offers::default()
+            };
+            assert_eq!(w.offers, expected, "{near}.{role}");
+        }
     }
 
     #[test]

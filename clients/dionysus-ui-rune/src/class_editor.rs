@@ -863,6 +863,12 @@ pub fn edit_panel<S: HasClassEditor>(ed: &ClassEditor, k: &Skin) -> El {
             "Nothing selected".to_owned()
         }
         Some(item) => {
+            // The stable id the model knows it by (Dafrion's rule: every element has one).
+            let id = match item {
+                Item::Node(i) => ed.graph.nodes[i].id.clone(),
+                Item::Edge(i) => ed.graph.edges[i].id.clone(),
+            };
+            body = body.child(line("ID", id).key("class-id"));
             for p in ed.graph.properties(item) {
                 body = body.child(line(p.name, p.value.clone()));
             }

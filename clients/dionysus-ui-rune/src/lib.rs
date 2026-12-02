@@ -2,21 +2,40 @@
 //! this process. `cargo run` opens a window; `cargo run -- --scene NAME --snap out.png` renders
 //! headless. `-- --http` calls the server over HTTP on a local port; `-- --as Reader` (or
 //! `Editor`) restricts the server to reference section 6's people and calls as that one.
+//! `-- --server http://host:port` calls an already running Filmology server instead.
+//!
+//! Another application runs the same client from its own [`AppDescription`] with [`run`]
+//! (ADR-019); its server is always an external one.
 
 #![forbid(unsafe_code)]
+
+// The generator template (`examples/crud_client.rs`) names the crate; its test compiles it here too.
+#[cfg(test)]
+extern crate self as dionysus_ui_rune;
 
 pub mod app;
 pub mod architecture_view;
 pub mod class_editor;
 pub mod bench;
+pub mod civil;
+pub mod description;
 pub mod diagram;
+pub mod filmology;
 pub mod galaxy_view;
 pub mod graph_view;
 mod http;
 pub mod render;
+pub mod settings;
+mod settings_page;
 pub mod transport;
+pub mod validation;
 #[cfg(test)]
 mod tests;
+#[cfg(test)]
+mod described_tests;
+
+pub use description::{AppDescription, Display, Editor, Hint, Kind, Pattern, Picker, Standard};
+pub use dionysus_theme::ThemeId;
 
 use app::{KINDS, State};
 use digitalrust_client_core::controller::Gesture;
@@ -27,7 +46,7 @@ use digitalrust_runtime::persistence::StorageFailure;
 use render::Ui;
 use rune::AppSpec;
 use transport::{InProcess, READER};
-use dionysus_theme::{Appearance, Density, Look, MotionPrefs, ThemeId};
+use std::path::PathBuf;
 
 /// The seeded client with every operation allowed, in process: the evidence default.
 #[cfg(test)]
@@ -37,6 +56,12 @@ fn start() -> Ui {
 
 fn init() -> Ui {
     let args = rune::extra_args();
+    if let Some(url) = value(args, "--server") {
+        let authority = authority(url).unwrap_or_else(|e| panic!("{e}"));
+        let mut ui = Ui::new(State::external(filmology::description(), &authority));
+        start_look(&mut ui, value(args, "--config-dir").map(PathBuf::from), None);
+        return ui;
+    }
     let server = InProcess::seeded();
     let caller = args.iter().position(|a| a == "--as").and_then(|i| args.get(i + 1));
     if let Some(name) = caller {
@@ -45,8 +70,14 @@ fn init() -> Ui {
     }
     let caller = caller.map_or(transport::EDITOR, String::as_str);
     let mut ui = Ui::new(if args.iter().any(|a| a == "--http") { State::over_http(server, caller) } else { State::new(server) });
-    ui.look = look(args);
+    start_look(&mut ui, value(args, "--config-dir").map(PathBuf::from), None);
     ui
+}
+
+/// The look and the Settings page at start-up: flags over the application's saved settings.
+fn start_look(ui: &mut Ui, config_dir: Option<PathBuf>, default_theme: Option<ThemeId>) {
+    let desc = ui.desc();
+    (ui.look, ui.settings) = settings::start(desc.standard, desc.component, config_dir.as_deref(), default_theme, rune::extra_args());
 }
 
 fn init_gallery() -> Ui {
@@ -58,18 +89,15 @@ fn init_gallery() -> Ui {
     ui
 }
 
-/// `--duk-theme dafrion|r3akt|enterprise|aurora`, `--appearance light|dark`, `--dense`,
-/// `--reduced-motion`, `--energy-saving`.
-fn look(args: &[String]) -> Look {
-    let value = |flag: &str| args.iter().position(|a| a == flag).and_then(|i| args.get(i + 1));
-    let theme = value("--duk-theme").map_or(ThemeId::Dafrion, |t| ThemeId::parse(t).unwrap_or_else(|| panic!("unknown theme {t}")));
-    let appearance = if value("--appearance").is_some_and(|a| a == "light") { Appearance::Light } else { Appearance::Dark };
-    let has = |flag: &str| args.iter().any(|a| a == flag);
-    Look {
-        density: if has("--dense") { Density::Dense } else { Density::Regular },
-        motion: MotionPrefs { reduced: has("--reduced-motion"), energy_saving: has("--energy-saving") },
-        ..Look::new(theme, appearance)
-    }
+fn value<'a>(args: &'a [String], flag: &str) -> Option<&'a String> {
+    args.iter().position(|a| a == flag).and_then(|i| args.get(i + 1))
+}
+
+/// `--duk-theme dafrion|r3akt|enterprise|aurora|yara`, `--appearance light|dark`, `--dense`,
+/// `--reduced-motion`, `--energy-saving`, over no saved setting.
+#[cfg(test)]
+fn look(args: &[String]) -> dionysus_theme::Look {
+    settings::look(args, settings::Saved::default(), ThemeId::Dafrion)
 }
 
 /// Delivers answers, and the rereads they lead to, until none is due.
@@ -277,7 +305,103 @@ pub const SCENES: &[(&str, Scene)] = &[
         select_in_diagram(s, movie);
         s.diagram.as_list = true;
     }),
+    // The Settings standard function: its page, and Yara chosen on it (applied, not saved).
+    ("settings", |s| {
+        settle(s);
+        s.settings.open = true;
+    }),
+    ("settings-yara", |s| {
+        settle(s);
+        s.settings.open = true;
+        s.look = settings::apply(s.look, &s.settings.saved, settings::Choice::Theme(ThemeId::Yara));
+    }),
 ];
+
+/// How [`run`] starts the client of a description.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct Options {
+    /// The server, `http://host:port`; required: a described application has no in-process server.
+    pub server: Option<String>,
+    /// Where the Settings standard function keeps its file instead of the user's configuration
+    /// directory (`--config-dir PATH`): `PATH/dionysus/<component>/settings.toml`.
+    pub config_dir: Option<PathBuf>,
+    /// The theme when neither a flag nor a saved setting chooses one; `None` is Dafrion.
+    pub default_theme: Option<ThemeId>,
+}
+
+impl Options {
+    /// From the command line: `--server http://host:port` and `--config-dir PATH`. Rune's own
+    /// flags (`--snap`, `--tree`, ...) and the look's (`--duk-theme`, `--appearance`, `--dense`,
+    /// ...) work as for Filmology; the look's flags win over the saved settings for that run.
+    pub fn from_args() -> Options {
+        let args = rune::extra_args();
+        Options { server: value(args, "--server").cloned(), config_dir: value(args, "--config-dir").map(PathBuf::from), default_theme: None }
+    }
+}
+
+/// Why [`run`] did not start the client.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum RunError {
+    /// No `--server` was given.
+    NoServer,
+    /// The server is not `http://host:port`.
+    BadServer(String),
+    /// One process runs one client: `run` was already called.
+    AlreadyRunning,
+    /// The description is wrong (an invalid pattern, say): what [`AppDescription::check`] says.
+    Description(String),
+}
+
+impl std::fmt::Display for RunError {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            RunError::NoServer => write!(f, "no server: pass --server http://host:port"),
+            RunError::BadServer(url) => write!(f, "--server {url}: expected http://host:port"),
+            RunError::AlreadyRunning => write!(f, "the client is already running in this process"),
+            RunError::Description(e) => write!(f, "the application description is wrong:\n{e}"),
+        }
+    }
+}
+
+impl std::error::Error for RunError {}
+
+/// `http://host:port` → `host:port`. Plain HTTP only: the client transport has no TLS yet.
+pub fn authority(url: &str) -> Result<String, RunError> {
+    let bad = || RunError::BadServer(url.to_owned());
+    let hostport = url.strip_prefix("http://").ok_or_else(bad)?.trim_end_matches('/');
+    let (host, port) = hostport.rsplit_once(':').ok_or_else(bad)?;
+    if host.is_empty() || hostport.contains('/') || port.parse::<u16>().is_err() {
+        return Err(bad());
+    }
+    Ok(hostport.to_owned())
+}
+
+/// What [`run`] started with: the description, the server and the options; Rune's `init` takes
+/// no argument.
+static RUN: std::sync::OnceLock<(&'static AppDescription, String, Options)> = std::sync::OnceLock::new();
+
+/// Runs the client of `description` against the server in `options` until its window closes.
+pub fn run(description: AppDescription, options: Options) -> Result<(), RunError> {
+    let authority = authority(options.server.as_deref().ok_or(RunError::NoServer)?)?;
+    description.check().map_err(RunError::Description)?;
+    let title = description.title;
+    // The client's names are `&'static str` throughout; the description lives as long as the process.
+    let desc: &'static AppDescription = Box::leak(Box::new(description));
+    RUN.set((desc, authority, options)).map_err(|_| RunError::AlreadyRunning)?;
+    rune::run(AppSpec {
+        poll: Some(render::poll),
+        setup: Some(|s: &mut Ui, waker| s.app.set_wake(waker)),
+        ..AppSpec::new(title, (1000.0, 760.0), init_described, render::view)
+    });
+    Ok(())
+}
+
+fn init_described() -> Ui {
+    let (desc, authority, options) = RUN.get().expect("run sets the description before the window opens");
+    let mut ui = Ui::new(State::external(desc, authority));
+    start_look(&mut ui, options.config_dir.clone(), options.default_theme);
+    ui
+}
 
 /// The app; `gallery` adds the showcase bar (states, themes, density, motion) to the shell.
 pub fn spec(gallery: bool) -> AppSpec<Ui> {

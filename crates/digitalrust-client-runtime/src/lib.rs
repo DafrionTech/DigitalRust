@@ -154,6 +154,11 @@ impl<C: Clock> Client<C> {
         self.navigation.last().expect("navigation is never empty")
     }
 
+    /// The views navigated through to the current one, first to last (a breadcrumb's path).
+    pub fn navigation(&self) -> &[Location] {
+        &self.navigation
+    }
+
     /// Back to the previous view; false on the first one (Dionysus 3.5).
     pub fn back(&mut self) -> bool {
         self.can_go_back() && self.navigation.pop().is_some()

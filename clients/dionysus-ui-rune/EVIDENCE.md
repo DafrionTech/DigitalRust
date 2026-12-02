@@ -241,7 +241,7 @@ The lowest of each:
 | DUK-11 Screenshot gallery for every reference state | **Shown; review not done** | `evidence/visual/`: empty, loading, populated (list and movie), error, forbidden, stale in Dafrion dark and Enterprise Light light (`<look>-<state>.png`); the movie page in Dafrion light, R3AKT and Aurora; dense (`dafrion-dark-dense-populated-list.png`); narrow at 420 pt (`enterprise-light-narrow-populated-*.png`); loading under energy saving (no spinner). Forbidden is the server refusing Reader's delete (`reader-delete`), error is the store failing (`failure`), stale is the network cut with earlier data (`out-of-reach`). The Phase 1–4 screenshots in `evidence/` are regenerated in the new Dafrion tokens. Only these combinations are committed; the gallery shows the rest. |
 | DUK-11 Design review evidence | **Not checked: needs a design review** | Typography, alignment, visual hierarchy and motion need a person (§5: screenshot tests cannot certify aesthetic quality). |
 | DUK-13 Stable screenshot regression | **Shown** | `tests/visual.rs` (part of `cargo test`) captures all 21 with the client binary and compares them with the committed PNGs: identical bytes pass; otherwise at most 0.02 % of RGBA bytes may differ (ten times the 0.002 % Phase 0 measured between lavapipe and this GPU). On this machine all 21 are byte-identical run to run. It caught a real instability on its first run: the stale panel showed the wall-clock time (fixed with `DIONYSUS_CLOCK`). Not run on lavapipe or another GPU here, so the tolerance is from Phase 0's measurement, not a new one. |
-| §5 Tokens and four themes, surface and accent | **Shown** | `dionysus-theme`: Dafrion #111827 / #A78BFA, R3AKT #F5F7F2 / #24591A, Enterprise Light #F0F3F8 / #355CC9, Aurora #0A1523 / #4ED9E3, each accent on the primary action (test `primary_actions_carry_the_accent`). Yara (§5's fifth row) is not built. |
+| §5 Tokens and five themes, surface and accent | **Shown** | `dionysus-theme`: Dafrion #111827 / #A78BFA, R3AKT #F5F7F2 / #24591A, Enterprise Light #F0F3F8 / #355CC9, Aurora #0A1523 / #4ED9E3, each accent on the primary action (test `primary_actions_carry_the_accent`). Yara (§5's fifth row) #06142F / #64BEFF is built from REM's Night ops tokens (`yara_is_rem_night_ops`, `yara_is_selectable_and_painted_from_its_tokens`); its screenshots are not captured. |
 | §5 Text contrast ≥ 4.5:1, control borders ≥ 3:1 | **Shown** (tables above) | Tests `every_theme_meets_its_contrast_floors` (tokens) and `every_look_meets_its_contrast_floors_as_painted` (the kit after mapping). Placeholder text ("empty" on a value the server left empty) is the kit's `text_faint` (3:1 by default), mapped to muted and held to the text floor. |
 | §5 R3AKT: text ≥ 7:1, borders ≥ 4.5:1, tint #92CB79 only behind text | **Shown, one gap** | Same tests, with R3AKT's floors; test `r3akt_is_light_with_2pt_borders_and_its_tint_only_behind_text`. R3AKT's text fields have a 2 pt edge: the kit draws a field's edge as its input elevation ring, and `render::kit` sets that ring's spread to the theme's border width (`Elevation::with_input`) when it is above 1 pt; the 1 pt themes keep the kit's hairline. Test `r3akt_fields_have_a_2pt_edge`; `visual/r3akt-light-populated-movie.png`. Buttons keep the kit's ring: §5 asks it of fields. |
 | §5 Focus independent of colour | **Shown** | Every rune-kit focus indicator is a 2 pt ring offset outside the control (buttons, switches, checkboxes; text fields now mapped to 2 pt outside), a change of shape; the focused element is also flagged `focused` to assistive technology (`tree-keyboard-end.json`). Ring contrast ≥ 3:1 on every surface (tables). Test `focus_is_shape_not_only_colour` checks the tokens; `keyboard-end.png` shows the ring on Back. Not measured in pixels. |
@@ -587,6 +587,93 @@ alignment, pinned elements surviving auto layout, occurrences apart from model i
 creation in the nested, layer stack and medallion notations through the gallery (the API allows
 it; only the architecture fixture has a metamodel), and a screen reader pass.
 
+## ArchitectureCanvas editing by id (DigitalRust #63)
+
+Date: 2026-12-02, same host and Rune revision as above. Reference: Dafrion's rule that every
+element and relationship in a diagram keeps a stable id and that selecting it opens the original
+for inspection and editing (`Dafrion/diagramPlan.md`).
+
+- **Edits by stable id** (`crates/dionysus-visualization/src/canvas.rs`): `CanvasEdit::Set`
+  (an element's name, tag or note, a link's label: `Field`), `CanvasEdit::Move` (an element
+  into another scope or the top level) and `CanvasEdit::Delete` (a link; a component with its
+  links; a scope only when empty). `Metamodel::check` refuses an empty name, an unchanged value,
+  a link's tag or note, an unknown id, a place the metamodel does not allow, a scope into itself
+  or its own scopes, and a scope that still holds elements, each with a reason; `title` names the
+  edit in words ("Delete Order service and its 2 links"). `value` and `place_of` read an element.
+- **Rune** (`src/architecture_view.rs`): an inspector beside the canvas names the selection's
+  id and kind and edits its name, tag and note (a link: its label); Return in a field or *Apply*
+  proposes what changed, one proposal per field; *Move to …* lists only the places the metamodel
+  allows; *Delete* and the Delete key delete. Dragging an element and letting go over another
+  scope moves it there (drawn under the pointer while dragged; the host refuses a wrong scope with
+  its reason and nothing changes). Dragging the background pans every ArchitectureCanvas, and a
+  click on empty space clears the selection. A read-only canvas names the selection's id in its
+  status line. Every edit is a `Proposal::Canvas` the host answers; the figure is laid out again
+  from the published revision and the selection follows the id.
+- **Undo** (`canvas::inverse`, `canvas::History`): the inverse of each edit is kept while it
+  waits and becomes undoable once the host accepts it. *Undo* or Ctrl+Z (⌘Z) proposes it,
+  titled "Undo: …", and the host may refuse it like any other edit. A creation's inverse is a
+  delete, a set or move's puts the old value or place back, and a delete's is
+  `CanvasEdit::Restore`, which puts the element and its links back at the indices they had, so
+  the layout is the same as before. An undo is not itself undoable, so undoing again steps
+  further back; there is no redo.
+- **Inspector fields survive a revision**: fields the person edited and has not sent yet keep
+  their text when the host publishes a new revision, so *Apply* with several fields edited sends
+  each of them (tested through Rune). *Move to …* leaves out a scope's own scopes.
+- **One example per notation**: `models::example` lays out each notation's fixture; the
+  architecture gallery and the showcase both draw from it.
+- **Gallery**: scene `edit` (Orders service renamed, the inspector showing its id) in
+  `evidence/architecture/edit.png`. The six model-diagram reference screenshots were re-captured
+  for the hint line's new wording ("Drag or arrows pan"); nothing else in them changed.
+- **Tests**: 2 in `canvas` (each edit accepted with its title, the landscape changed by id, every
+  refusal with its reason, refusals change nothing; undoing seven accepted edits newest first puts
+  the landscape back exactly, a refused edit is not undoable, an id taken again is not restored);
+  3 in the gallery through Rune (typing a new
+  name and Return renames; dragging a service onto the data zone is refused with the reason, onto
+  a new service zone moves it; the Delete key deletes a link; the inspector's Delete removes an
+  element and its links; dragging the background pans the delta and a click clears; *Undo* and
+  Ctrl+Z restore a deleted service with its links and select it, move a service back and undo a
+  rename and a creation, then the button is disabled). 71 pass in
+  `dionysus-visualization`; client suite and visual regression pass; clippy clean.
+
+Not checked: redo, free positioning (pins) inside a scope, drag-to-connect, editing facts,
+artifacts, replicas or the external and focal flags, editing in notations other than the
+architecture fixture (only it has a metamodel; the other diagrams stay read-only and show ids),
+an answer that arrives later (with a host that answers later, *Apply* on several fields sends
+them at one revision and all but the first go stale), and a screen reader pass.
+
+## Graph, UML and ER editing by id (showcase)
+
+Date: 2026-12-02, same host and Rune revision as above.
+
+- **Shared graph host**: the graph gallery's in-memory host moved unchanged into
+  `dionysus-visualization` as `edit::GraphHost` with `edit::apply` (rename, connect, delete;
+  links stay acyclic; stale by revision and touched items). The gallery uses it from there, so
+  the rules live once; its renamed-node size uses the crate's `node_size`, which ends the
+  gallery's `shortcut:` copy of it.
+- **One graph editor** (`src/graph_view.rs`, `GraphEditor`): the editing state an owning view
+  keeps over a host's graph (shown snapshot, presentation moves, selection, waiting proposals, the
+  name field) and its actions (select, rename, connect, delete, node drag). The graph gallery and
+  the showcase both use it, so edits behave one way; a drag cancelled with Escape puts the node
+  back where it was before that drag, an earlier move included.
+- **Showcase graph page** (`examples/showcase.rs`): editable through `GraphEditor` and `GraphHost`. An inspector
+  beside the canvas names the selection's stable id and kind; Return in the name field or
+  *Rename* renames, *Connect* links the first two selected nodes, *Delete* deletes; the host
+  answers at once and the selection follows the ids. Dragging a node moves it in this view only
+  (logged, never sent), and dragging the background pans.
+- **UML and ER pages**: editable, with a host palette each (UML: six value types and all six
+  relation kinds; ER: UUID, String, Integer, Date and Decimal, association and composition); the
+  class engine's well-formedness still applies. The class editor's inspector now names the
+  selection's stable id (`class-id`), in every class editor; the `class-er` reference screenshot
+  was re-captured for that line, nothing else in it changed.
+- **Tests**: 3 in the showcase (the graph renamed, connected, an edge deleted and a cycle refused
+  with the host's reason, all by id; the graph and class inspectors name the id through Rune;
+  UML and ER accept an edit and the host's model changes); 1 in the graph gallery through Rune (a
+  drag cancelled with Escape keeps the earlier move). The graph gallery's 8 tests pass on the
+  shared editor and host; client suite and visual regression pass; clippy clean.
+
+Not checked: undo on the graph page (the class pages have the editor's own undo), adding nodes
+to the graph (the host has no create), graph editing in a real window, and a screen reader pass.
+
 ## Models and dependencies (DigitalRust #97, #99–#104)
 
 Date: 2026-12-01, same host and Rune revision as above. Conventions follow diagram-design
@@ -714,6 +801,21 @@ between nodes of one column, or that skip a column, are straight lines and may c
 a self-loop is drawn as no line (it is still listed and marked as a cycle); the node limit is
 per side, so Both may show twice the limit.
 
+## Many to many by convention (ADR-019)
+
+- A relationship to-many at both ends, not a composition, is attached and detached through the
+  server's `link_<near>_<role>` and `unlink_<near>_<role>` (Dafrion's DigitalRust cartridge
+  generates them); `AppDescription::crud` adds their descriptors and the offers from both ends.
+  `digitalrust-client-core` offers attach and detach on such an aggregation (an association had them).
+- The Edit Form of an existing entity shows those panels too (each Attach or Detach is one request,
+  at once); the picker of Attach… leaves out the entities already attached.
+- Tests: `a_crud_description_links_many_to_many_from_both_ends`,
+  `many_to_many_is_attached_and_detached_over_http` (`described_tests.rs`),
+  `a_many_to_many_aggregation_attaches_and_detaches` (`digitalrust-client-core`).
+- `dafrion-dark-aggregation.png` re-blessed (`DUK_BLESS=1 cargo test --test visual`): the Filmology
+  Edit Form now shows the Cast panel under Director; the other 36 captures are byte-identical.
+- Not done: the design's MultiSelect with chips; Save does not batch attach and detach.
+
 ## Permissions: what this client does
 
 The Dionysus permission answer is an open decision (DUK §10, Dionysus open decision 3), so the client
@@ -804,6 +906,26 @@ star is still an element each frame, and cluster centres are found by an O(clust
 for tens of clusters, not for thousands. Not checked: GPU time, input latency, a screen reader on
 the gallery, the reference-screenshot regression (`tests/visual.rs` does not cover this gallery
 yet), and any real host (YARA's mesh view is the first intended one).
+
+## Standard functions: Settings (ADR-021, proposed)
+
+Every client run from a description, and the Filmology client, has a Settings entry at the foot of
+the sidebar. It opens the Settings page in the shell (breadcrumb Back / Settings): the theme among
+`dionysus_theme::THEMES` as radio buttons with a miniature of each, light or dark where the theme
+has both, comfortable or dense. A choice applies to the whole window at once and is written
+atomically to `<config>/dionysus/<component>/settings.toml` (`--config-dir`, else
+`$XDG_CONFIG_HOME`, `~/.config`, `%APPDATA%`); flags win for their run and are not written back; an
+unreadable file means the defaults and a notice on the page. Tests: `settings::tests` (format,
+location, precedence, function off), `the_settings_page_offers_every_theme_of_the_theme_crate`,
+`a_chosen_theme_applies_at_once_and_survives_a_restart` (painted fills of the window, restart,
+flag, corrupt file), `settings_are_reached_and_chosen_by_keyboard`,
+`the_shell_keeps_its_standard_functions_whatever_the_model`. Reference screenshots
+`visual/dafrion-dark-settings.png` and `visual/yara-dark-settings.png` (Yara chosen on the page);
+the 27 shell screenshots were re-blessed for the new entry, the 10 gallery ones are byte-identical.
+`tests/visual.rs` and `evidence.sh` run the client with an empty `--config-dir`, so a saved
+setting of the person running them changes no capture. Not checked: a screen reader on the page;
+the `evidence/keyboard*.json` scripts, already out of step with the ADR-020 shell, were not
+updated.
 
 ## Known limits in this client (marked `shortcut:` in the code)
 

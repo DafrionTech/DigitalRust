@@ -6,7 +6,8 @@
 //! are this view's own. Commands go to the view's one controller ([`DIAGRAM`]) as gestures and
 //! route by action key; the inspector rows are the server's property view model.
 
-use crate::app::{DIAGRAM, kind_of_type};
+use crate::app::DIAGRAM;
+use crate::description::AppDescription;
 use crate::class_editor::{self, ClassEditor, HasClassEditor};
 use crate::render::{PRIMARY, Skin, Ui};
 use digitalrust_client_core::controller::Gesture;
@@ -37,10 +38,13 @@ impl HasClassEditor for Ui {
     }
 }
 
-/// Filmology's classes from its model and the operations its server describes; read-only.
-pub fn new(operations: &[Operation]) -> Diagram {
-    let mut d = ClassEditor::new(ClassModel::from_model(&MODEL, operations), Revision(1), None, SIZE, Some(server_properties));
-    d.export_name = "filmology-model".into();
+/// The application's classes from its model and the operations its server describes; read-only.
+pub fn new(desc: &AppDescription, operations: &[Operation]) -> Diagram {
+    // shortcut: the inspector's hook is a plain `fn` and cannot carry the model, so only Filmology's
+    // inspector has the server's property rows; pass the model to the hook when another needs them.
+    let decorate = std::ptr::eq(desc.model, &MODEL).then_some(server_properties as fn(&mut Graph));
+    let mut d = ClassEditor::new(ClassModel::from_model(desc.model, operations), Revision(1), None, SIZE, decorate);
+    d.export_name = format!("{}-model", desc.title.to_lowercase());
     d
 }
 
@@ -65,12 +69,13 @@ fn server_properties(g: &mut Graph) {
 /// The diagram page: tools, the drawing (or its list alternative) and the inspector.
 pub fn page(s: &Ui, k: &Skin) -> El {
     let d = &s.diagram;
-    let label = format!("Filmology model diagram: {} entity types, {} edges", d.graph.nodes.len(), d.graph.edges.len());
+    let title = s.desc().title;
+    let label = format!("{title} model diagram: {} entity types, {} edges", d.graph.nodes.len(), d.graph.edges.len());
     col()
         .key("diagram-page")
         .w_full()
         .gap(k.s(12.0))
-        .child(class_editor::toolbar::<Ui>(d, k, "Filmology model"))
+        .child(class_editor::toolbar::<Ui>(d, k, &format!("{title} model")))
         .child(row().w_full().flex_wrap().gap(k.s(16.0)).align_y(rune::Align::Start).child(class_editor::main::<Ui>(d, k, label)).child(inspector(s, k)))
         .child(
             text("Tab moves between classes and relations; Return or Space selects. Arrow keys pan, Shift+arrows move the selected class, Ctrl+Shift+arrows resize it, + and − zoom, 0 fits, Escape clears. Drag to pan or move a class; the wheel zooms.")
@@ -96,7 +101,7 @@ fn inspector(s: &Ui, k: &Skin) -> El {
             match item {
                 Item::Node(i) => {
                     let n = &d.graph.nodes[i];
-                    body = match kind_of_type(&n.name) {
+                    body = match s.desc().kind_of_type(&n.name) {
                         // Model-driven: the type's own List Report, through the diagram's controller.
                         Some(kind) => body.child(
                             Button::new(format!("Open the {} list", kind.plural.to_lowercase()))

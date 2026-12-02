@@ -8,7 +8,7 @@ use std::fmt;
 
 use crate::canvas::CanvasEdit;
 use crate::class::ClassEdit;
-use crate::{EdgeKind, Graph, Item, Layout, Point};
+use crate::{Edge, EdgeKind, Graph, Item, Layout, Point, Property, node_size};
 
 /// The host's model version. Only the host makes a new one.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, PartialOrd, Ord, Hash)]
@@ -265,6 +265,123 @@ pub fn refresh(old: &Graph, new: &Snapshot, items: &[Item], proposals: &mut Prop
         e.answer = Some(answer.clone());
     }
     kept
+}
+
+// ---- A reference graph host ----
+
+
+/// Whether `goal` is reachable from `start` along links (a node reaches itself).
+fn reaches(g: &Graph, start: usize, goal: usize) -> bool {
+    let (mut seen, mut stack) = (vec![false; g.nodes.len()], vec![start]);
+    while let Some(i) = stack.pop() {
+        if i == goal {
+            return true;
+        }
+        if std::mem::replace(&mut seen[i], true) {
+            continue;
+        }
+        stack.extend(g.edges.iter().filter(|e| e.kind == EdgeKind::Link && e.from == i).map(|e| e.to));
+    }
+    false
+}
+
+/// `p` applied to `g`, or why not. New edges are named after the revision they make, so ids
+/// stay unique.
+pub fn apply(g: &mut Graph, p: &Proposal, at: Revision) -> Result<(), String> {
+    let gone = || "it is no longer there".to_owned();
+    match p {
+        Proposal::Rename { item, to } => {
+            let to = to.trim();
+            if to.is_empty() {
+                return Err("a name cannot be empty".into());
+            }
+            match item.find(g).ok_or_else(gone)? {
+                Item::Node(i) => (g.nodes[i].name, g.nodes[i].size) = (to.to_owned(), node_size(to)),
+                Item::Edge(i) => g.edges[i].name = to.to_owned(),
+            }
+        }
+        Proposal::Delete { item } => match item.find(g).ok_or_else(gone)? {
+            Item::Node(i) => {
+                g.nodes.remove(i);
+                g.edges.retain(|e| e.from != i && e.to != i);
+                for e in &mut g.edges {
+                    e.from -= usize::from(e.from > i);
+                    e.to -= usize::from(e.to > i);
+                }
+            }
+            Item::Edge(i) => {
+                g.edges.remove(i);
+            }
+        },
+        Proposal::Connect { from, to, kind, name } => {
+            let (a, b) = (g.node_index(from).ok_or_else(gone)?, g.node_index(to).ok_or_else(gone)?);
+            if *kind == EdgeKind::Link && reaches(g, b, a) {
+                return Err("a cycle is not allowed here".into());
+            }
+            let id = format!("e-r{}", at.0);
+            let properties = vec![Property { name: "Stable id", value: id.clone() }, Property { name: "Kind", value: kind.word().to_owned() }];
+            g.edges.push(Edge { id, from: a, to: b, kind: *kind, name: name.clone(), ends: None, properties });
+        }
+        Proposal::Class { .. } => return Err("this graph has no classes".into()),
+        Proposal::Canvas { .. } => return Err("this graph is not an architecture canvas".into()),
+    }
+    Ok(())
+}
+
+/// A reference host in memory, for galleries and tests: it owns a generic graph, validates
+/// proposals and publishes revisions. Links must stay acyclic.
+pub struct GraphHost {
+    pub current: Snapshot,
+    /// Every earlier snapshot, to judge a proposal made against one.
+    pub past: Vec<Snapshot>,
+}
+
+impl GraphHost {
+    pub fn new(graph: Graph) -> GraphHost {
+        GraphHost { current: Snapshot { revision: Revision(1), graph }, past: Vec::new() }
+    }
+
+    fn publish(&mut self, graph: Graph) {
+        let next = Snapshot { revision: Revision(self.current.revision.0 + 1), graph };
+        self.past.push(std::mem::replace(&mut self.current, next));
+    }
+
+    /// Stale when the revision is unknown or an item `p` touches changed since then (the view's
+    /// own [`refresh`] rule); otherwise applied as a new revision, or refused with the reason.
+    pub fn answer(&mut self, p: &Proposal, at: Revision) -> HostAnswer {
+        let current = self.current.revision;
+        let stale = match std::iter::once(&self.current).chain(&self.past).find(|s| s.revision == at) {
+            None => true,
+            Some(then) => {
+                let mut probe = Proposals::default();
+                probe.propose(p.clone(), then);
+                refresh(&then.graph, &self.current, &[], &mut probe);
+                probe.waiting().next().is_none()
+            }
+        };
+        if stale {
+            return HostAnswer::Stale { current };
+        }
+        let mut g = self.current.graph.clone();
+        let next = Revision(current.0 + 1);
+        match apply(&mut g, p, next) {
+            Ok(()) => {
+                self.publish(g);
+                HostAnswer::Accepted { revision: next }
+            }
+            Err(reason) => HostAnswer::Refused { reason },
+        }
+    }
+
+    /// Someone else renames node `id`; `false` when there is no such node.
+    pub fn rename_elsewhere(&mut self, id: &str) -> bool {
+        let mut g = self.current.graph.clone();
+        let Some(i) = g.node_index(id) else { return false };
+        let name = format!("{} (renamed)", g.nodes[i].name);
+        (g.nodes[i].size, g.nodes[i].name) = (node_size(&name), name);
+        self.publish(g);
+        true
+    }
 }
 
 #[cfg(test)]
