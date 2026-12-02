@@ -15,9 +15,7 @@
 use dionysus_theme::{Appearance, Look, ThemeId};
 use dionysus_ui_rune::architecture_view::{self, ArchitectureView, HasArchitectureView};
 use dionysus_ui_rune::render::Skin;
-use dionysus_visualization::architecture::{Figure, Notation, delta, figure, order_flow};
-use dionysus_visualization::architecture as fx;
-use dionysus_visualization::class::shop_schema;
+use dionysus_visualization::architecture::{Figure, Notation};
 use dionysus_visualization::models;
 use dionysus_visualization::canvas::{CanvasHost, no_rule, typed_web_shop, web_shop_metamodel};
 use dionysus_visualization::edit::{HostAnswer, Proposal, ProposalId};
@@ -47,28 +45,9 @@ fn key(n: Notation) -> &'static str {
     }
 }
 
-/// The notation's fixture, laid out: what a host would publish.
+/// The notation's example, laid out: what a host would publish.
 fn fixture(n: Notation) -> Figure {
-    let made = match n {
-        Notation::Architecture => figure(n, &fx::web_shop()),
-        Notation::CurrentState => figure(n, &fx::statistics_office()),
-        Notation::HighLevel => figure(n, &fx::analytics_stack()),
-        Notation::Deployment => figure(n, &fx::production()),
-        Notation::Nested => figure(n, &fx::blast_radius()),
-        Notation::Layers => figure(n, &fx::app_stack()),
-        Notation::Delta => {
-            let (b, a) = order_flow();
-            delta(&b, &a)
-        }
-        Notation::Medallion => figure(n, &fx::survey_tiers()),
-        Notation::Integration => figure(n, &models::data_platform()),
-        Notation::Sbgn => figure(n, &models::carotenoid_cleavage()),
-        Notation::Schema => models::schema("Shop schema", &shop_schema()),
-        Notation::Dependency => Ok(models::dependency("Service packages", &models::packages())),
-        Notation::Trace => models::trace(&models::account_access()),
-        Notation::Matrix => models::matrix(&models::platform_access()),
-    };
-    made.expect("the gallery fixtures are well formed")
+    models::example(n).expect("the gallery fixtures are well formed")
 }
 
 struct Gallery {
@@ -416,6 +395,21 @@ mod tests {
         let l = host(&rt);
         assert!(l.component("orders").is_none() && !l.links.iter().any(|k| k.from == "orders" || k.to == "orders"), "{:?} {:?}", rt.state.arch.selected, rt.state.arch.notice);
         assert_eq!(rt.state.arch.selected, None, "the deleted element is no longer selected");
+    }
+
+    /// Apply with two fields edited sends both: the first answer's new revision does not reset
+    /// the second field before it is sent.
+    #[test]
+    fn apply_sends_every_edited_field() {
+        let mut rt = runtime(Gallery::editable(Look::default()));
+        press(&mut rt, "arch-orders");
+        rt.update(|s, _| {
+            s.arch.drafts.0[0] = rune::TextEdit::new("Order service");
+            s.arch.drafts.0[2] = rune::TextEdit::new("Rust · gRPC");
+        });
+        press(&mut rt, "apply");
+        let c = rt.state.host.as_ref().unwrap().landscape.component("orders").cloned().unwrap();
+        assert_eq!((c.name.as_str(), c.note.as_str()), ("Order service", "Rust · gRPC"), "{:?}", rt.state.arch.notice);
     }
 
     /// Through Rune, undo: the button and Ctrl+Z each propose the inverse of the last accepted

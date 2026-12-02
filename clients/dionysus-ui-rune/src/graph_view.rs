@@ -4,11 +4,170 @@
 //! graph-engine gallery both draw through here, so there is one way a graph looks and reads.
 //! Elements are laid out in [`tab_order`], so Tab follows the engine's order; their keys are
 //! `node-{id}` and `edge-{index}`.
+//!
+//! [`GraphEditor`] is the editing state an owning view keeps over a host's graph: the shown
+//! snapshot, presentation moves, the selection, waiting proposals and the name field. The graph
+//! gallery and the showcase both use it, so edits behave one way.
 
 use crate::render::Skin;
-use dionysus_visualization::select::tab_order;
-use dionysus_visualization::{CLASS_HEADER, Edge, EdgeKind, EdgeLabel, Graph, Item, Layout, Node, Part, Point, Rect, Viewport, class_rows, dashes, heads};
-use rune::{Drag, El, LineCap, LiveRegion, Shape, TextStyle, Tx, canvas, col, row, text};
+use dionysus_visualization::edit::{GraphHost, HostAnswer, ItemId, Moves, Proposal, ProposalId, Proposals, Snapshot, refresh};
+use dionysus_visualization::select::{Mods, MultiSelection, tab_order};
+use dionysus_visualization::{CLASS_HEADER, Edge, EdgeKind, EdgeLabel, Graph, Item, Layout, Node, Part, Point, Rect, Viewport, class_rows, dashes, heads, labels, layout, pt};
+use rune::{Drag, El, LineCap, LiveRegion, Phase, Shape, TextEdit, TextStyle, Tx, canvas, col, row, text};
+
+/// Editing a host's graph by stable id. A node drag is a presentation move kept in this view
+/// ([`Moves`]); rename, connect and delete are proposals the host answers
+/// ([`GraphEditor::answer_waiting`]), after which the selection follows the ids.
+pub struct GraphEditor {
+    pub host: GraphHost,
+    /// The host's snapshot this view draws.
+    pub shown: Snapshot,
+    /// The layout before presentation moves.
+    pub base: Layout,
+    pub layout: Layout,
+    pub labels: Vec<EdgeLabel>,
+    pub view: Viewport,
+    pub selection: MultiSelection,
+    pub moves: Moves,
+    pub proposals: Proposals,
+    /// The name field: the primary item's name, to rename it.
+    pub name: TextEdit,
+    /// The pan, or the dragged node's corner, when a drag began.
+    pub grab: Point,
+    /// The dragged node's move before the drag, put back on cancel.
+    pub before: Option<Point>,
+}
+
+impl GraphEditor {
+    /// `graph` owned by a new reference host, fitted into `size`.
+    pub fn new(graph: Graph, size: (f32, f32)) -> GraphEditor {
+        let host = GraphHost::new(graph);
+        let shown = host.current.clone();
+        let base = layout(&shown.graph);
+        let labels = labels(&shown.graph, &base);
+        let view = Viewport::fit(size, &base.bounds);
+        GraphEditor { host, shown, layout: base.clone(), base, labels, view, selection: MultiSelection::default(), moves: Moves::default(), proposals: Proposals::default(), name: TextEdit::default(), grab: pt(0.0, 0.0), before: None }
+    }
+
+    pub fn relayout(&mut self) {
+        self.layout = self.base.clone();
+        self.moves.apply(&self.shown.graph, &mut self.layout);
+        self.labels = labels(&self.shown.graph, &self.layout);
+    }
+
+    /// A new snapshot from the host: the selection follows its ids, waiting proposals whose
+    /// items changed go stale, moves stay (by id), and the camera stays where it was.
+    pub fn adopt(&mut self, next: Snapshot) {
+        self.selection.items = refresh(&self.shown.graph, &next, &self.selection.items, &mut self.proposals);
+        self.shown = next;
+        self.base = layout(&self.shown.graph);
+        self.relayout();
+        self.view.clamp(&self.layout.bounds);
+        self.load_name();
+    }
+
+    /// Queues `p` against the shown revision.
+    pub fn propose(&mut self, p: Proposal) -> ProposalId {
+        self.proposals.propose(p, &self.shown)
+    }
+
+    /// The host answers every waiting proposal, oldest first; each accepted one publishes a
+    /// revision the view adopts before the next is answered.
+    pub fn answer_waiting(&mut self) {
+        let ids: Vec<ProposalId> = self.proposals.waiting().map(|(id, _)| id).collect();
+        for id in ids {
+            // An earlier answer's refresh may have marked this one stale.
+            let Some(e) = self.proposals.get(id).filter(|e| e.answer.is_none()) else { continue };
+            let answer = self.host.answer(&e.proposal.clone(), e.at);
+            let accepted = matches!(answer, HostAnswer::Accepted { .. });
+            // The entry was just found waiting, so the answer is taken.
+            if self.proposals.answer(id, answer).is_ok() && accepted {
+                self.adopt(self.host.current.clone());
+            }
+        }
+    }
+
+    /// Selects `item` (Ctrl toggles, Shift adds); the name field shows the primary item's name.
+    pub fn select(&mut self, item: Option<Item>, mods: Mods) {
+        self.selection.press(item, mods);
+        self.load_name();
+    }
+
+    fn load_name(&mut self) {
+        let g = &self.shown.graph;
+        let name = match self.selection.primary() {
+            Some(Item::Node(i)) => g.nodes.get(i).map(|n| n.name.clone()),
+            Some(Item::Edge(i)) => g.edges.get(i).map(|e| e.name.clone()),
+            None => None,
+        };
+        self.name = TextEdit::new(name.unwrap_or_default());
+    }
+
+    pub fn primary_id(&self) -> Option<ItemId> {
+        ItemId::of(self.selection.primary()?, &self.shown.graph)
+    }
+
+    /// The first two selected nodes, in the order picked.
+    pub fn pair(&self) -> Option<(String, String)> {
+        let mut ids = self.selection.items.iter().filter_map(|&it| match it {
+            Item::Node(i) => self.shown.graph.nodes.get(i).map(|n| n.id.clone()),
+            Item::Edge(_) => None,
+        });
+        Some((ids.next()?, ids.next()?))
+    }
+
+    pub fn connect(&mut self) {
+        if let Some((from, to)) = self.pair() {
+            self.propose(Proposal::Connect { from, to, kind: EdgeKind::Link, name: "links".into() });
+        }
+    }
+
+    pub fn delete(&mut self) {
+        if let Some(item) = self.primary_id() {
+            self.propose(Proposal::Delete { item });
+        }
+    }
+
+    /// Proposes the name field's text for the primary item.
+    pub fn rename(&mut self) {
+        let to = self.name.text.as_str().trim().to_owned();
+        if let Some(item) = self.primary_id().filter(|_| !to.is_empty()) {
+            self.propose(Proposal::Rename { item, to });
+        }
+    }
+
+    /// A presentation move of node `id` to `to`, logged.
+    pub fn move_node(&mut self, id: &str, to: Point) {
+        if let Some(ev) = self.moves.move_node(&self.shown.graph, id, to) {
+            self.proposals.log.push(ev);
+        }
+        self.relayout();
+    }
+
+    /// Dragging node `i` moves it in this view only, logged when it ends; a cancelled drag puts
+    /// back where it was before, an earlier move included.
+    pub fn drag_node(&mut self, i: usize, g: &Drag) {
+        let (Some(id), Some(r)) = (self.shown.graph.nodes.get(i).map(|n| n.id.clone()), self.layout.nodes.get(i).copied()) else { return };
+        let z = self.view.zoom;
+        let to = pt(self.grab.x + g.dx / z, self.grab.y + g.dy / z);
+        match g.phase {
+            Phase::Down => (self.grab, self.before) = (pt(r.x, r.y), self.moves.0.get(&id).copied()),
+            Phase::Move => {
+                self.moves.0.insert(id, to);
+                self.relayout();
+            }
+            Phase::Up if g.cancelled() => {
+                match self.before {
+                    Some(p) => self.moves.0.insert(id, p),
+                    None => self.moves.0.remove(&id),
+                };
+                self.relayout();
+            }
+            Phase::Up if g.dx.abs() >= 4.0 || g.dy.abs() >= 4.0 => self.move_node(&id, to),
+            Phase::Up => {}
+        }
+    }
+}
 
 /// What to draw: a graph where `layout` put it, through `view`'s camera.
 pub struct GraphView<'a> {

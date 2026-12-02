@@ -9,12 +9,12 @@
 
 use dionysus_theme::Look;
 use dionysus_ui_rune::bench;
-use dionysus_ui_rune::graph_view::{self, GraphView, Hooks, ring};
+use dionysus_ui_rune::graph_view::{self, GraphEditor, GraphView, Hooks, ring};
 use dionysus_ui_rune::render::{Skin, heading};
-use dionysus_visualization::edit::{GraphHost, HostAnswer, ItemId, Moves, Proposal, ProposalId, Proposals, Snapshot, refresh};
-use dionysus_visualization::select::{Dir, Mods, MultiSelection, along};
-use dionysus_visualization::{EdgeKind, EdgeLabel, Graph, Item, Layout, Point, Viewport, fixtures, hit, labels, layout, pt};
-use rune::{AppSpec, Cx, Drag, El, Key, KeyEvent, LiveRegion, Phase, TextEdit, Tx, WheelEvent, col, row, text};
+use dionysus_visualization::edit::{ItemId, Proposal};
+use dionysus_visualization::select::{Dir, Mods, along};
+use dionysus_visualization::{EdgeKind, Graph, Item, Viewport, fixtures, hit, pt};
+use rune::{AppSpec, Cx, Drag, El, Key, KeyEvent, LiveRegion, Phase, Tx, WheelEvent, col, row, text};
 use rune_kit::{Button, ButtonVariant, Card, TextInput};
 
 /// The drawing's size in points.
@@ -60,52 +60,16 @@ impl Fixture {
 struct Gallery {
     look: Look,
     fixture: Fixture,
-    host: GraphHost,
-    /// The host's snapshot this view draws.
-    shown: Snapshot,
-    /// The layout before presentation moves.
-    base: Layout,
-    layout: Layout,
-    labels: Vec<EdgeLabel>,
-    view: Viewport,
-    selection: MultiSelection,
-    moves: Moves,
-    proposals: Proposals,
-    rename: TextEdit,
+    /// The host's graph, its presentation and the selection: shared with the showcase.
+    ed: GraphEditor,
     panels: bool,
-    /// The pan, or the dragged node's corner, when a drag began.
-    grab: Point,
-    /// The dragged node's move before the drag, put back on cancel.
-    before: Option<Point>,
     /// Pan direction while benchmarking; `None` otherwise.
     bench: Option<f32>,
 }
 
 impl Gallery {
     fn new(fixture: Fixture) -> Gallery {
-        let host = GraphHost::new(fixture.graph());
-        let shown = host.current.clone();
-        let base = layout(&shown.graph);
-        let labels = labels(&shown.graph, &base);
-        let view = Viewport::fit(SIZE, &base.bounds);
-        Gallery {
-            look: Look::default(),
-            fixture,
-            host,
-            shown,
-            layout: base.clone(),
-            base,
-            labels,
-            view,
-            selection: MultiSelection::default(),
-            moves: Moves::default(),
-            proposals: Proposals::default(),
-            rename: TextEdit::default(),
-            panels: true,
-            grab: pt(0.0, 0.0),
-            before: None,
-            bench: None,
-        }
+        Gallery { look: Look::default(), fixture, ed: GraphEditor::new(fixture.graph(), SIZE), panels: true, bench: None }
     }
 
     /// Another fixture, from scratch; the look and the panels stay.
@@ -114,129 +78,59 @@ impl Gallery {
         *self = Gallery { look, panels, ..Gallery::new(fixture) };
     }
 
-    fn relayout(&mut self) {
-        self.layout = self.base.clone();
-        self.moves.apply(&self.shown.graph, &mut self.layout);
-        self.labels = labels(&self.shown.graph, &self.layout);
-    }
 
-    /// A new snapshot from the host: the selection follows its ids, waiting proposals whose
-    /// items changed go stale, moves stay (by id), and the camera stays where it was.
-    fn adopt(&mut self, next: Snapshot) {
-        self.selection.items = refresh(&self.shown.graph, &next, &self.selection.items, &mut self.proposals);
-        self.shown = next;
-        self.base = layout(&self.shown.graph);
-        self.relayout();
-        self.view.clamp(&self.layout.bounds);
-    }
 
-    fn propose(&mut self, p: Proposal) -> ProposalId {
-        self.proposals.propose(p, &self.shown)
-    }
 
-    /// The host answers every waiting proposal, oldest first; each accepted one publishes a
-    /// revision the view adopts before the next is answered.
-    fn answer_waiting(&mut self) {
-        let ids: Vec<ProposalId> = self.proposals.waiting().map(|(id, _)| id).collect();
-        for id in ids {
-            // An earlier answer's refresh may have marked this one stale.
-            let Some(e) = self.proposals.get(id).filter(|e| e.answer.is_none()) else { continue };
-            let answer = self.host.answer(&e.proposal.clone(), e.at);
-            let accepted = matches!(answer, HostAnswer::Accepted { .. });
-            if let Err(err) = self.proposals.answer(id, answer) {
-                // Unreachable: the entry was just found waiting. Said rather than dropped.
-                eprintln!("graph gallery: {err}");
-                continue;
-            }
-            if accepted {
-                self.adopt(self.host.current.clone());
-            }
-        }
-    }
 
     /// Someone else renames the node the oldest waiting proposal touches (else the primary
     /// node, else the first), so the stale path shows.
     fn change_elsewhere(&mut self) {
-        let waiting = self.proposals.waiting().find_map(|(_, e)| match &e.proposal {
+        let waiting = self.ed.proposals.waiting().find_map(|(_, e)| match &e.proposal {
             Proposal::Rename { item: ItemId::Node(id), .. } | Proposal::Delete { item: ItemId::Node(id) } | Proposal::Connect { from: id, .. } => Some(id.clone()),
             _ => None,
         });
-        let g = &self.shown.graph;
-        let primary = match self.selection.primary() {
+        let g = &self.ed.shown.graph;
+        let primary = match self.ed.selection.primary() {
             Some(Item::Node(i)) => g.nodes.get(i).map(|n| n.id.clone()),
             _ => None,
         };
         let Some(id) = waiting.or(primary).or_else(|| g.nodes.first().map(|n| n.id.clone())) else { return };
-        if self.host.rename_elsewhere(&id) {
-            self.adopt(self.host.current.clone());
+        if self.ed.host.rename_elsewhere(&id) {
+            self.ed.adopt(self.ed.host.current.clone());
         }
     }
 
-    fn primary_id(&self) -> Option<ItemId> {
-        ItemId::of(self.selection.primary()?, &self.shown.graph)
-    }
 
-    /// The first two selected nodes, in the order picked.
-    fn pair(&self) -> Option<(String, String)> {
-        let mut ids = self.selection.items.iter().filter_map(|&it| match it {
-            Item::Node(i) => self.shown.graph.nodes.get(i).map(|n| n.id.clone()),
-            Item::Edge(_) => None,
-        });
-        Some((ids.next()?, ids.next()?))
-    }
 
-    fn connect(&mut self) {
-        if let Some((from, to)) = self.pair() {
-            self.propose(Proposal::Connect { from, to, kind: EdgeKind::Link, name: "links".into() });
-        }
-    }
 
-    fn delete(&mut self) {
-        if let Some(item) = self.primary_id() {
-            self.propose(Proposal::Delete { item });
-        }
-    }
 
-    fn rename(&mut self) {
-        let to = self.rename.text.as_str().trim().to_owned();
-        if let Some(item) = self.primary_id().filter(|_| !to.is_empty()) {
-            self.propose(Proposal::Rename { item, to });
-        }
-    }
 
-    /// A presentation move of node `id` to `to`, logged.
-    fn move_node(&mut self, id: &str, to: Point) {
-        if let Some(ev) = self.moves.move_node(&self.shown.graph, id, to) {
-            self.proposals.log.push(ev);
-        }
-        self.relayout();
-    }
 
     fn node(&self, name: &str) -> Option<usize> {
-        self.shown.graph.nodes.iter().position(|n| n.name == name)
+        self.ed.shown.graph.nodes.iter().position(|n| n.name == name)
     }
 
     fn select(&mut self, item: Item, mods: Mods) {
-        self.selection.press(Some(item), mods);
+        self.ed.select(Some(item), mods);
         self.reveal(item);
     }
 
     fn reveal(&mut self, item: Item) {
         let r = match item {
-            Item::Node(i) => self.layout.nodes.get(i).copied(),
-            Item::Edge(i) => self.labels.iter().find(|l| l.edge == i).map(|l| l.rect),
+            Item::Node(i) => self.ed.layout.nodes.get(i).copied(),
+            Item::Edge(i) => self.ed.labels.iter().find(|l| l.edge == i).map(|l| l.rect),
         };
         if let Some(r) = r {
-            self.view.reveal(&r, &self.layout.bounds);
+            self.ed.view.reveal(&r, &self.ed.layout.bounds);
         }
     }
 
     fn zoom(&mut self, factor: f32) {
-        self.view.zoom_at(factor, pt(SIZE.0 / 2.0, SIZE.1 / 2.0), &self.layout.bounds);
+        self.ed.view.zoom_at(factor, pt(SIZE.0 / 2.0, SIZE.1 / 2.0), &self.ed.layout.bounds);
     }
 
     fn pan(&mut self, dx: f32, dy: f32) {
-        self.view.pan_by(dx, dy, &self.layout.bounds);
+        self.ed.view.pan_by(dx, dy, &self.ed.layout.bounds);
     }
 }
 
@@ -256,10 +150,10 @@ fn key(s: &mut Gallery, ev: &KeyEvent, tx: &mut Tx) -> bool {
         _ => None,
     };
     if let Some(dir) = dir.filter(|_| ev.mods.alt) {
-        let Some(Item::Node(n)) = s.selection.primary() else { return false };
-        if let Some(j) = along(&s.shown.graph, &s.layout, n, dir) {
+        let Some(Item::Node(n)) = s.ed.selection.primary() else { return false };
+        if let Some(j) = along(&s.ed.shown.graph, &s.ed.layout, n, dir) {
             s.select(Item::Node(j), Mods::default());
-            tx.focus(format!("node-{}", s.shown.graph.nodes[j].id), true);
+            tx.focus(format!("node-{}", s.ed.shown.graph.nodes[j].id), true);
         }
         return true;
     }
@@ -268,10 +162,10 @@ fn key(s: &mut Gallery, ev: &KeyEvent, tx: &mut Tx) -> bool {
         Key::Right => s.pan(-STEP, 0.0),
         Key::Up => s.pan(0.0, STEP),
         Key::Down => s.pan(0.0, -STEP),
-        Key::Escape if !s.selection.items.is_empty() => s.selection.clear(),
+        Key::Escape if !s.ed.selection.items.is_empty() => s.ed.selection.clear(),
         Key::Text(t) if t == "+" || t == "=" => s.zoom(ZOOM_STEP),
         Key::Text(t) if t == "-" => s.zoom(1.0 / ZOOM_STEP),
-        Key::Text(t) if t == "0" => s.view = Viewport::fit(SIZE, &s.layout.bounds),
+        Key::Text(t) if t == "0" => s.ed.view = Viewport::fit(SIZE, &s.ed.layout.bounds),
         _ => return false,
     }
     true
@@ -281,7 +175,7 @@ fn wheel(s: &mut Gallery, e: WheelEvent, _: &mut Tx) -> bool {
     if e.precise || e.touch {
         s.pan(e.dx, e.dy);
     } else {
-        s.view.zoom_at((e.dy / 200.0).exp(), pt(e.x, e.y), &s.layout.bounds);
+        s.ed.view.zoom_at((e.dy / 200.0).exp(), pt(e.x, e.y), &s.ed.layout.bounds);
     }
     true
 }
@@ -290,14 +184,14 @@ fn wheel(s: &mut Gallery, e: WheelEvent, _: &mut Tx) -> bool {
 /// toggles, Shift adds), or clears on empty space.
 fn drag(s: &mut Gallery, g: &mut Drag, tx: &mut Tx) {
     match g.phase {
-        Phase::Down => s.grab = s.view.pan,
+        Phase::Down => s.ed.grab = s.ed.view.pan,
         Phase::Move => {
-            s.view.pan = pt(s.grab.x + g.dx, s.grab.y + g.dy);
-            s.view.clamp(&s.layout.bounds);
+            s.ed.view.pan = pt(s.ed.grab.x + g.dx, s.ed.grab.y + g.dy);
+            s.ed.view.clamp(&s.ed.layout.bounds);
         }
         Phase::Up if !g.cancelled() && g.dx.abs() < 4.0 && g.dy.abs() < 4.0 => {
-            let at = hit(&s.layout, s.view.to_world(pt(g.x, g.y)), 6.0 / s.view.zoom);
-            s.selection.press(at, mods(tx));
+            let at = hit(&s.ed.layout, s.ed.view.to_world(pt(g.x, g.y)), 6.0 / s.ed.view.zoom);
+            s.ed.selection.press(at, mods(tx));
         }
         Phase::Up => {}
     }
@@ -305,26 +199,7 @@ fn drag(s: &mut Gallery, g: &mut Drag, tx: &mut Tx) {
 
 /// Editable mode: dragging node `i` moves it in this view only; the move is logged when it ends.
 fn drag_node(s: &mut Gallery, i: usize, g: &mut Drag, _: &mut Tx) {
-    let Some(id) = s.shown.graph.nodes.get(i).map(|n| n.id.clone()) else { return };
-    let Some(r) = s.layout.nodes.get(i).copied() else { return };
-    let z = s.view.zoom;
-    let to = pt(s.grab.x + g.dx / z, s.grab.y + g.dy / z);
-    match g.phase {
-        Phase::Down => (s.grab, s.before) = (pt(r.x, r.y), s.moves.0.get(&id).copied()),
-        Phase::Move => {
-            s.moves.0.insert(id, to);
-            s.relayout();
-        }
-        Phase::Up if g.cancelled() => {
-            match s.before {
-                Some(p) => s.moves.0.insert(id, p),
-                None => s.moves.0.remove(&id),
-            };
-            s.relayout();
-        }
-        Phase::Up if g.dx.abs() >= 4.0 || g.dy.abs() >= 4.0 => s.move_node(&id, to),
-        Phase::Up => {}
-    }
+    s.ed.drag_node(i, g);
 }
 
 fn button(label: impl Into<String>, k: &Skin, f: fn(&mut Gallery)) -> El {
@@ -337,23 +212,23 @@ fn field(name: &'static str, value: String, k: &Skin) -> El {
 
 /// The primary item: name, stable id, ports and position; the edit commands when editable.
 fn selection_panel(s: &Gallery, k: &Skin) -> El {
-    let (g, n) = (&s.shown.graph, s.selection.items.len());
+    let (g, n) = (&s.ed.shown.graph, s.ed.selection.items.len());
     let mut body = col().gap(k.s(8.0));
-    match s.selection.primary() {
+    match s.ed.selection.primary() {
         None => body = body.child(text("Select a node or an edge. Ctrl or Shift adds to the selection.").color(k.c.text_weak).wrap()),
         Some(Item::Node(i)) => {
-            let (node, r) = (&g.nodes[i], s.layout.nodes[i]);
+            let (node, r) = (&g.nodes[i], s.ed.layout.nodes[i]);
             let ports: Vec<String> = g
                 .edges
                 .iter()
-                .zip(&s.layout.edges)
+                .zip(&s.ed.layout.edges)
                 .filter_map(|(e, [a, b])| match (e.from == i, e.to == i) {
                     (true, _) => Some(format!("{} to {} at ({:.0}, {:.0})", e.name, g.nodes[e.to].name, a.x, a.y)),
                     (_, true) => Some(format!("{} from {} at ({:.0}, {:.0})", e.name, g.nodes[e.from].name, b.x, b.y)),
                     _ => None,
                 })
                 .collect();
-            let moved = if s.moves.0.contains_key(&node.id) { ", moved in this view" } else { "" };
+            let moved = if s.ed.moves.0.contains_key(&node.id) { ", moved in this view" } else { "" };
             body = body
                 .child(field("Node", node.name.clone(), k))
                 .child(field("Stable id", node.id.clone(), k))
@@ -372,30 +247,30 @@ fn selection_panel(s: &Gallery, k: &Skin) -> El {
         body = body.child(text(format!("{n} selected; this is the last one picked.")).font(k.ty.small).color(k.c.text_weak));
     }
     if s.fixture.editable() {
-        let input = TextInput::new(&s.rename).label("New name").placeholder("New name").width(None).on_edit(|s: &mut Gallery| &mut s.rename).build(k);
-        let some = s.selection.primary().is_some();
+        let input = TextInput::new(&s.ed.name).label("New name").placeholder("New name").width(None).on_edit(|s: &mut Gallery| &mut s.ed.name).build(k);
+        let some = s.ed.selection.primary().is_some();
         let act = |label: &'static str, on: bool, f: fn(&mut Gallery)| Button::new(label).variant(ButtonVariant::Outline).disabled(!on).on_press(f).build(k).press_on_return();
         body = body
-            .child(row().gap(k.s(8.0)).flex_wrap().child(act("Connect", s.pair().is_some(), Gallery::connect)).child(act("Delete", some, Gallery::delete)))
-            .child(row().gap(k.s(8.0)).center_y().child(input.grow(1.0)).child(act("Rename", some, Gallery::rename)));
+            .child(row().gap(k.s(8.0)).flex_wrap().child(act("Connect", s.ed.pair().is_some(), |s: &mut Gallery| s.ed.connect())).child(act("Delete", some, |s: &mut Gallery| s.ed.delete())))
+            .child(row().gap(k.s(8.0)).center_y().child(input.grow(1.0)).child(act("Rename", some, |s: &mut Gallery| s.ed.rename())));
     }
     Card::new().title("Selection", None).child(body).build(k).key("selection").w(380.0)
 }
 
 fn events_panel(s: &Gallery, k: &Skin) -> El {
-    let lines = s.proposals.log.iter().map(|e| text(e.describe()).color(k.c.text_strong).wrap());
+    let lines = s.ed.proposals.log.iter().map(|e| text(e.describe()).color(k.c.text_strong).wrap());
     let mut body = col().gap(k.s(6.0));
-    body = if s.proposals.log.is_empty() {
+    body = if s.ed.proposals.log.is_empty() {
         body.child(text(if s.fixture.editable() { "No edits yet. Drag a node, or select one and propose a change." } else { "Read-only: nothing to edit." }).color(k.c.text_weak).wrap())
     } else {
         body.child(col().role("list").label("Edit events").gap(k.s(4.0)).children(lines).live_region(LiveRegion::Polite))
     };
     if s.fixture.editable() {
-        let waiting = s.proposals.waiting().count();
-        let answer = Button::new(format!("Let the host answer ({waiting} waiting)")).variant(ButtonVariant::Outline).disabled(waiting == 0).on_press(Gallery::answer_waiting).build(k).press_on_return();
+        let waiting = s.ed.proposals.waiting().count();
+        let answer = Button::new(format!("Let the host answer ({waiting} waiting)")).variant(ButtonVariant::Outline).disabled(waiting == 0).on_press(|s: &mut Gallery| s.ed.answer_waiting()).build(k).press_on_return();
         body = body.child(row().gap(k.s(8.0)).flex_wrap().child(answer).child(button("Simulate a change by someone else", k, Gallery::change_elsewhere)));
     }
-    Card::new().title(format!("Edit events, revision {}", s.shown.revision.0), None).child(body).build(k).key("events").w(380.0)
+    Card::new().title(format!("Edit events, revision {}", s.ed.shown.revision.0), None).child(body).build(k).key("events").w(380.0)
 }
 
 /// Measured with `--bench` in a release build (EVIDENCE.md, graph engine gallery): the worse of
@@ -431,12 +306,12 @@ fn view(s: &Gallery, cx: &mut Cx<Gallery>) -> El {
         .child(heading("Graph engine gallery", k).grow(1.0))
         .children(pick)
         .child(button(if s.panels { "Hide panels" } else { "Show panels" }, k, |s| s.panels ^= true));
-    let g = &s.shown.graph;
-    let gv = GraphView { graph: g, layout: &s.layout, labels: &s.labels, view: s.view, selected: &s.selection.items };
+    let g = &s.ed.shown.graph;
+    let gv = GraphView { graph: g, layout: &s.ed.layout, labels: &s.ed.labels, view: s.ed.view, selected: &s.ed.selection.items };
     let drag_node = s.fixture.editable().then_some(drag_node as fn(&mut Gallery, usize, &mut Drag, &mut Tx));
     let hooks = Hooks { press: |s: &mut Gallery, item, tx| s.select(item, mods(tx)), focus: Gallery::reveal, drag_node, open: None };
     let mode = if s.fixture.editable() { "editable" } else { "read-only" };
-    let label = format!("Graph, {mode}: {} nodes, {} edges, revision {}", g.nodes.len(), g.edges.len(), s.shown.revision.0);
+    let label = format!("Graph, {mode}: {} nodes, {} edges, revision {}", g.nodes.len(), g.edges.len(), s.ed.shown.revision.0);
     let canvas = ring(k, graph_view::drawing(&gv, k, label, hooks).on_key(key).on_wheel(wheel).on_drag(drag));
     let mut main = row().w_full().flex_wrap().gap(k.s(16.0)).align_y(rune::Align::Start).child(canvas);
     if s.panels {
@@ -475,14 +350,14 @@ const SCENES: &[(&str, Scene)] = &[
     ("small-editable-events", |s| {
         s.load(Fixture::SmallEditable);
         if let Some(i) = s.node("Cache") {
-            let r = s.layout.nodes[i];
-            let id = s.shown.graph.nodes[i].id.clone();
-            s.move_node(&id, pt(r.x + 60.0, r.y + 50.0));
+            let r = s.ed.layout.nodes[i];
+            let id = s.ed.shown.graph.nodes[i].id.clone();
+            s.ed.move_node(&id, pt(r.x + 60.0, r.y + 50.0));
         }
-        s.propose(Proposal::Connect { from: "n-01".into(), to: "n-06".into(), kind: EdgeKind::Link, name: "links".into() });
-        s.propose(Proposal::Connect { from: "n-08".into(), to: "n-01".into(), kind: EdgeKind::Link, name: "links".into() });
-        s.answer_waiting();
-        s.propose(Proposal::Rename { item: ItemId::Node("n-05".into()), to: "Archive".into() });
+        s.ed.propose(Proposal::Connect { from: "n-01".into(), to: "n-06".into(), kind: EdgeKind::Link, name: "links".into() });
+        s.ed.propose(Proposal::Connect { from: "n-08".into(), to: "n-01".into(), kind: EdgeKind::Link, name: "links".into() });
+        s.ed.answer_waiting();
+        s.ed.propose(Proposal::Rename { item: ItemId::Node("n-05".into()), to: "Archive".into() });
         for name in ["Router", "Store"] {
             if let Some(i) = s.node(name) {
                 s.select(Item::Node(i), Mods { shift: true, ctrl: false });
@@ -492,7 +367,7 @@ const SCENES: &[(&str, Scene)] = &[
     // A waiting rename, then someone else renames the same node: the proposal goes stale.
     ("small-editable-stale", |s| {
         s.load(Fixture::SmallEditable);
-        s.propose(Proposal::Rename { item: ItemId::Node("n-04".into()), to: "Dispatcher".into() });
+        s.ed.propose(Proposal::Rename { item: ItemId::Node("n-04".into()), to: "Dispatcher".into() });
         s.change_elsewhere();
     }),
     ("stress-100", |s| s.load(Fixture::Stress100)),
@@ -507,9 +382,9 @@ fn poll(s: &mut Gallery, now: f64, tx: &mut Tx) -> bool {
         tx.close_window();
         return false;
     }
-    let before = s.view.pan;
+    let before = s.ed.view.pan;
     s.pan(dir * 12.0, dir * 4.0);
-    if s.view.pan == before {
+    if s.ed.view.pan == before {
         s.bench = Some(-dir);
     }
     tx.wake_at(now);
@@ -534,7 +409,7 @@ fn main() {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use dionysus_visualization::edit::Revision;
+    use dionysus_visualization::edit::{GraphHost, HostAnswer, Revision};
     use dionysus_visualization::edit::EditEvent;
     use rune::{Env, Runtime};
 
@@ -546,7 +421,7 @@ mod tests {
     }
 
     fn said(s: &Gallery) -> Vec<String> {
-        s.proposals.log.iter().map(EditEvent::describe).collect()
+        s.ed.proposals.log.iter().map(EditEvent::describe).collect()
     }
 
     fn connect(from: &str, to: &str) -> Proposal {
@@ -603,7 +478,7 @@ mod tests {
     #[test]
     fn the_events_scene_logs_a_move_an_accept_a_refusal_and_a_wait() {
         let s = scene("small-editable-events");
-        let moved = s.moves.0.get("n-06").copied().expect("Cache moved");
+        let moved = s.ed.moves.0.get("n-06").copied().expect("Cache moved");
         assert_eq!(said(&s), [
             format!("Moved Cache to ({:.0}, {:.0}). Kept in this view. Not sent to the host.", moved.x, moved.y).as_str(),
             "Connect Source to Cache. Sent at revision 1. Waiting for the host.",
@@ -612,11 +487,11 @@ mod tests {
             "Connect Reporter to Source. Refused: a cycle is not allowed here. Nothing changed.",
             "Rename Store to Archive. Sent at revision 2. Waiting for the host.",
         ]);
-        assert_eq!(s.shown.revision, Revision(2));
+        assert_eq!(s.ed.shown.revision, Revision(2));
         // The move survived the new snapshot, by id.
         let cache = s.node("Cache").expect("Cache");
-        assert_eq!((s.layout.nodes[cache].x, s.layout.nodes[cache].y), (moved.x, moved.y));
-        assert_eq!(s.selection.items.len(), 2);
+        assert_eq!((s.ed.layout.nodes[cache].x, s.ed.layout.nodes[cache].y), (moved.x, moved.y));
+        assert_eq!(s.ed.selection.items.len(), 2);
     }
 
     #[test]
@@ -624,17 +499,17 @@ mod tests {
         let mut s = Gallery::new(Fixture::SmallEditable);
         let store = s.node("Store").expect("Store");
         s.select(Item::Node(store), Mods::default());
-        s.move_node("n-05", pt(500.0, 40.0));
-        s.propose(Proposal::Rename { item: ItemId::Node("n-04".into()), to: "Dispatcher".into() });
+        s.ed.move_node("n-05", pt(500.0, 40.0));
+        s.ed.propose(Proposal::Rename { item: ItemId::Node("n-04".into()), to: "Dispatcher".into() });
         s.change_elsewhere();
-        assert_eq!(s.shown.revision, Revision(2));
-        assert_eq!(s.shown.graph.nodes[3].name, "Router (renamed)");
-        assert_eq!(s.selection.items, [Item::Node(store)]);
-        assert_eq!((s.layout.nodes[store].x, s.layout.nodes[store].y), (500.0, 40.0));
+        assert_eq!(s.ed.shown.revision, Revision(2));
+        assert_eq!(s.ed.shown.graph.nodes[3].name, "Router (renamed)");
+        assert_eq!(s.ed.selection.items, [Item::Node(store)]);
+        assert_eq!((s.ed.layout.nodes[store].x, s.ed.layout.nodes[store].y), (500.0, 40.0));
         assert_eq!(said(&s)[2..], ["The model moved to revision 2 while you edited.", "Rename Router to Dispatcher. Stale: the model is at revision 2. Nothing changed."]);
         // The host has nothing left to answer.
-        s.answer_waiting();
-        assert_eq!(s.proposals.log.len(), 4);
+        s.ed.answer_waiting();
+        assert_eq!(s.ed.proposals.log.len(), 4);
     }
 
     #[test]
@@ -643,11 +518,11 @@ mod tests {
         let (router, store) = (s.node("Router").expect("Router"), s.node("Store").expect("Store"));
         s.select(Item::Node(store), Mods::default());
         s.select(Item::Node(router), Mods { shift: true, ctrl: false });
-        s.delete();
-        s.answer_waiting();
+        s.ed.delete();
+        s.ed.answer_waiting();
         assert_eq!(said(&s).last().map(String::as_str), Some("Delete Router. Committed as revision 2."));
         let store = s.node("Store").expect("Store");
-        assert_eq!(s.selection.items, [Item::Node(store)]);
+        assert_eq!(s.ed.selection.items, [Item::Node(store)]);
         assert!(s.node("Router").is_none());
     }
 
@@ -662,6 +537,31 @@ mod tests {
         (e.rect[0], e.rect[1])
     }
 
+    /// Through Rune: a drag that Escape cancels puts the node back where it was before that
+    /// drag, keeping an earlier move.
+    #[test]
+    fn a_cancelled_drag_keeps_the_earlier_move() {
+        let mut rt = runtime(Gallery::new(Fixture::SmallEditable));
+        let (ox, oy) = origin(&rt);
+        let i = rt.state.ed.shown.graph.node_index("n-01").unwrap();
+        let at = |rt: &Runtime<Gallery>| rt.state.ed.view.to_screen(rt.state.ed.layout.nodes[i].center());
+        let drag = |rt: &mut Runtime<Gallery>, dx: f32, cancel: bool| {
+            let c = at(rt);
+            rt.pointer_down(ox + c.x, oy + c.y);
+            rt.pointer_move(ox + c.x + dx / 2.0, oy + c.y);
+            rt.pointer_move(ox + c.x + dx, oy + c.y);
+            if cancel {
+                rt.key(KeyEvent { key: Key::Escape, mods: rune::Mods::default() });
+            }
+            rt.pointer_up(ox + c.x + dx, oy + c.y);
+            rt.frame(1.0);
+        };
+        drag(&mut rt, 60.0, false);
+        let moved = rt.state.ed.moves.0.get("n-01").copied().expect("the first drag moved it");
+        drag(&mut rt, 80.0, true);
+        assert_eq!(rt.state.ed.moves.0.get("n-01").copied(), Some(moved), "back where the first drag left it");
+    }
+
     /// Through Rune: a node drag in editable mode moves it and logs once; Ctrl+press adds;
     /// Alt+Down follows an edge; Escape clears. Read-only: the same drag moves nothing.
     #[test]
@@ -670,43 +570,43 @@ mod tests {
             let mut rt = runtime(Gallery::new(if editable { Fixture::SmallEditable } else { Fixture::SmallReadOnly }));
             let (ox, oy) = origin(&rt);
             let i = rt.state.node("Cache").expect("Cache");
-            let c = rt.state.view.to_screen(rt.state.layout.nodes[i].center());
-            let before = rt.state.layout.nodes[i];
+            let c = rt.state.ed.view.to_screen(rt.state.ed.layout.nodes[i].center());
+            let before = rt.state.ed.layout.nodes[i];
             rt.pointer_down(ox + c.x, oy + c.y);
             rt.pointer_move(ox + c.x + 20.0, oy + c.y + 10.0);
             rt.pointer_move(ox + c.x + 40.0, oy + c.y + 20.0);
             rt.pointer_up(ox + c.x + 40.0, oy + c.y + 20.0);
             rt.frame(1.0 / 60.0);
-            let after = rt.state.layout.nodes[i];
-            let z = rt.state.view.zoom;
+            let after = rt.state.ed.layout.nodes[i];
+            let z = rt.state.ed.view.zoom;
             if editable {
                 assert!((after.x - before.x - 40.0 / z).abs() < 0.5 && (after.y - before.y - 20.0 / z).abs() < 0.5, "{before:?} -> {after:?}");
-                assert_eq!(rt.state.proposals.log.len(), 1);
-                assert!(rt.state.proposals.waiting().next().is_none(), "a move proposes nothing");
+                assert_eq!(rt.state.ed.proposals.log.len(), 1);
+                assert!(rt.state.ed.proposals.waiting().next().is_none(), "a move proposes nothing");
             } else {
                 assert_eq!(after, before);
-                assert!(rt.state.proposals.log.is_empty());
+                assert!(rt.state.ed.proposals.log.is_empty());
             }
         }
         let mut rt = runtime(Gallery::new(Fixture::SmallReadOnly));
         let (ox, oy) = origin(&rt);
         let click = |rt: &mut Runtime<Gallery>, name: &str| {
             let i = rt.state.node(name).expect("a node");
-            let c = rt.state.view.to_screen(rt.state.layout.nodes[i].center());
+            let c = rt.state.ed.view.to_screen(rt.state.ed.layout.nodes[i].center());
             rt.pointer_down(ox + c.x, oy + c.y);
             rt.pointer_up(ox + c.x, oy + c.y);
             rt.frame(1.0 / 60.0);
             i
         };
         let source = click(&mut rt, "Source");
-        assert_eq!(rt.state.selection.items, [Item::Node(source)]);
+        assert_eq!(rt.state.ed.selection.items, [Item::Node(source)]);
         // Alt+Down from Source follows "feeds" to Parser.
         rt.key(KeyEvent { key: Key::Down, mods: rune::Mods { alt: true, ..Default::default() } });
         rt.frame(1.0 / 60.0);
         let parser = rt.state.node("Parser").expect("Parser");
-        assert_eq!(rt.state.selection.items, [Item::Node(parser)]);
+        assert_eq!(rt.state.ed.selection.items, [Item::Node(parser)]);
         rt.key(KeyEvent { key: Key::Escape, mods: rune::Mods::default() });
         rt.frame(1.0 / 60.0);
-        assert!(rt.state.selection.items.is_empty());
+        assert!(rt.state.ed.selection.items.is_empty());
     }
 }

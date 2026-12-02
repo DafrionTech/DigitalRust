@@ -190,6 +190,13 @@ impl ArchitectureView {
                 return;
             }
         }
+        // Fields the person edited and has not sent yet survive the new revision; the rest
+        // show its values.
+        let before = self.selected.clone();
+        let edited: Vec<(usize, TextEdit)> = match before.as_deref() {
+            Some(id) => self.drafts.0.iter().enumerate().filter(|(i, d)| value(&ed.landscape, id, Field::ALL[*i]).is_some_and(|v| v != d.text)).map(|(i, d)| (i, d.clone())).collect(),
+            None => Vec::new(),
+        };
         ed.revision = revision;
         ed.landscape = landscape;
         if let Some(id) = ed.expect.take().filter(|id| self.figure.block(id).is_some()) {
@@ -199,6 +206,13 @@ impl ArchitectureView {
             self.selected = None;
         }
         self.load_drafts();
+        if self.selected == before {
+            for (i, d) in edited {
+                if let Some(slot) = self.drafts.0.get_mut(i) {
+                    *slot = d;
+                }
+            }
+        }
         self.fit();
     }
 
@@ -816,7 +830,7 @@ pub fn inspector<S: HasArchitectureView>(av: &ArchitectureView, k: &Skin) -> El 
         // Where it may go: the top level and every scope the metamodel allows, but not here.
         let here = place_of(l, id);
         let kind = kind_of(l, id).unwrap_or_default();
-        let places = std::iter::once(None).chain(l.scopes.iter().filter(|s| s.id != id).map(|s| Some(s.id.clone()))).filter(|p| *p != here && ed.metamodel.placeable(l, kind, p.as_deref()).is_ok());
+        let places = std::iter::once(None).chain(l.scopes.iter().filter(|s| s.id != id).map(|s| Some(s.id.clone()))).filter(|p| *p != here && !inside(l, p.as_deref(), id) && ed.metamodel.placeable(l, kind, p.as_deref()).is_ok());
         let moves: Vec<El> = places
             .map(|p| {
                 let name = p.as_deref().map_or_else(|| "the top level".to_owned(), |p| l.scope(p).map_or_else(|| p.to_owned(), |s| s.name.clone()));
@@ -837,6 +851,17 @@ pub fn inspector<S: HasArchitectureView>(av: &ArchitectureView, k: &Skin) -> El 
         }
     }
     panel
+}
+
+/// Whether scope `p` is `id` or one of its scopes, so `id` cannot move there.
+fn inside<'a>(l: &'a Landscape, mut p: Option<&'a str>, id: &str) -> bool {
+    while let Some(s) = p {
+        if s == id {
+            return true;
+        }
+        p = l.scope(s).and_then(|x| x.parent.as_deref());
+    }
+    false
 }
 
 /// The drawing (or its list alternative) and the legend under it; the toolbox and the

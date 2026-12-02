@@ -616,6 +616,11 @@ for inspection and editing (`Dafrion/diagramPlan.md`).
   `CanvasEdit::Restore`, which puts the element and its links back at the indices they had, so
   the layout is the same as before. An undo is not itself undoable, so undoing again steps
   further back; there is no redo.
+- **Inspector fields survive a revision**: fields the person edited and has not sent yet keep
+  their text when the host publishes a new revision, so *Apply* with several fields edited sends
+  each of them (tested through Rune). *Move to …* leaves out a scope's own scopes.
+- **One example per notation**: `models::example` lays out each notation's fixture; the
+  architecture gallery and the showcase both draw from it.
 - **Gallery**: scene `edit` (Orders service renamed, the inspector showing its id) in
   `evidence/architecture/edit.png`. The six model-diagram reference screenshots were re-captured
   for the hint line's new wording ("Drag or arrows pan"); nothing else in them changed.
@@ -645,7 +650,12 @@ Date: 2026-12-02, same host and Rune revision as above.
   links stay acyclic; stale by revision and touched items). The gallery uses it from there, so
   the rules live once; its renamed-node size uses the crate's `node_size`, which ends the
   gallery's `shortcut:` copy of it.
-- **Showcase graph page** (`examples/showcase.rs`): editable through `GraphHost`. An inspector
+- **One graph editor** (`src/graph_view.rs`, `GraphEditor`): the editing state an owning view
+  keeps over a host's graph (shown snapshot, presentation moves, selection, waiting proposals, the
+  name field) and its actions (select, rename, connect, delete, node drag). The graph gallery and
+  the showcase both use it, so edits behave one way; a drag cancelled with Escape puts the node
+  back where it was before that drag, an earlier move included.
+- **Showcase graph page** (`examples/showcase.rs`): editable through `GraphEditor` and `GraphHost`. An inspector
   beside the canvas names the selection's stable id and kind; Return in the name field or
   *Rename* renames, *Connect* links the first two selected nodes, *Delete* deletes; the host
   answers at once and the selection follows the ids. Dragging a node moves it in this view only
@@ -657,8 +667,9 @@ Date: 2026-12-02, same host and Rune revision as above.
   was re-captured for that line, nothing else in it changed.
 - **Tests**: 3 in the showcase (the graph renamed, connected, an edge deleted and a cycle refused
   with the host's reason, all by id; the graph and class inspectors name the id through Rune;
-  UML and ER accept an edit and the host's model changes). The graph gallery's 7 tests pass
-  against the shared host; client suite and visual regression pass; clippy clean.
+  UML and ER accept an edit and the host's model changes); 1 in the graph gallery through Rune (a
+  drag cancelled with Escape keeps the earlier move). The graph gallery's 8 tests pass on the
+  shared editor and host; client suite and visual regression pass; clippy clean.
 
 Not checked: undo on the graph page (the class pages have the editor's own undo), adding nodes
 to the graph (the host has no create), graph editing in a real window, and a screen reader pass.

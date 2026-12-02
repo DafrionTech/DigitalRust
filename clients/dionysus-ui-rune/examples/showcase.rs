@@ -14,16 +14,16 @@ use dionysus_theme::Look;
 use dionysus_ui_rune::architecture_view::{self, ArchitectureView, HasArchitectureView};
 use dionysus_ui_rune::class_editor::{self, ClassEditor, HasClassEditor};
 use dionysus_ui_rune::galaxy_view::{self, GalaxyView};
-use dionysus_ui_rune::graph_view::{self, GraphView, ring};
+use dionysus_ui_rune::graph_view::{self, GraphEditor, GraphView, ring};
 use dionysus_ui_rune::render::{Skin, heading};
-use dionysus_visualization::architecture::{self as fx, Figure, Notation, delta, figure, order_flow};
+use dionysus_visualization::architecture::{Figure, Notation};
 use dionysus_visualization::canvas::{CanvasHost, no_rule, typed_web_shop, web_shop_metamodel};
-use dionysus_visualization::class::{ClassEdit, ClassModel, ClassStyle, MemoryHost, Palette, checkout, order_management, order_palette, order_rule, shop_entities, shop_schema};
-use dionysus_visualization::edit::{GraphHost, HostAnswer, ItemId, Moves, Proposal, ProposalId, Proposals, Snapshot, refresh};
-use dionysus_visualization::select::{Mods, MultiSelection};
+use dionysus_visualization::class::{ClassEdit, ClassModel, ClassStyle, MemoryHost, Palette, checkout, order_management, order_palette, order_rule, shop_entities};
+use dionysus_visualization::edit::{HostAnswer, Proposal, ProposalId};
+use dionysus_visualization::select::Mods;
 use dionysus_visualization::galaxy::{Frame, Galaxy};
 use dionysus_visualization::impact::{self, Direction, Projection, Query};
-use dionysus_visualization::{EdgeKind, EdgeLabel, Graph, Item, Layout, Point, Rect, Viewport, fixtures, labels, layout, models, pt};
+use dionysus_visualization::{EdgeKind, EdgeLabel, Graph, Item, Point, Rect, Viewport, fixtures, labels, models, pt};
 use rune::{AppSpec, Cx, Drag, El, Phase, TextEdit, Tx, col, row, text};
 use rune_kit::{Badge, BadgeVariant, Button, ButtonVariant, Card, Checkbox, Progress, SegmentedControl, Select, SelectAppearance, Slider, Spinner, Switch, TextArea, TextInput};
 
@@ -51,28 +51,9 @@ enum ClassKind {
     Er,
 }
 
-/// The notation's fixture, laid out (same table as the architecture gallery's).
+/// The notation's example, laid out.
 fn fixture(n: Notation) -> Figure {
-    let made = match n {
-        Notation::Architecture => figure(n, &fx::web_shop()),
-        Notation::CurrentState => figure(n, &fx::statistics_office()),
-        Notation::HighLevel => figure(n, &fx::analytics_stack()),
-        Notation::Deployment => figure(n, &fx::production()),
-        Notation::Nested => figure(n, &fx::blast_radius()),
-        Notation::Layers => figure(n, &fx::app_stack()),
-        Notation::Delta => {
-            let (b, a) = order_flow();
-            delta(&b, &a)
-        }
-        Notation::Medallion => figure(n, &fx::survey_tiers()),
-        Notation::Integration => figure(n, &models::data_platform()),
-        Notation::Sbgn => figure(n, &models::carotenoid_cleavage()),
-        Notation::Schema => models::schema("Shop schema", &shop_schema()),
-        Notation::Dependency => Ok(models::dependency("Service packages", &models::packages())),
-        Notation::Trace => models::trace(&models::account_access()),
-        Notation::Matrix => models::matrix(&models::platform_access()),
-    };
-    made.expect("the fixtures are well formed")
+    models::example(n).expect("the fixtures are well formed")
 }
 
 fn allow(_: &ClassModel, _: &ClassEdit) -> Result<(), String> {
@@ -87,7 +68,8 @@ struct Showcase {
     canvas: Option<CanvasHost>,
     class_host: MemoryHost,
     editor: ClassEditor,
-    graph: GraphPage,
+    /// The editable graph: the shared [`GraphEditor`] over the reference host, answered at once.
+    graph: GraphEditor,
     galaxy: (Graph, Vec<String>, Galaxy, Frame, Viewport, Option<usize>),
     impact: (Graph, Projection, Vec<EdgeLabel>, Viewport, Vec<Item>),
     // The widgets page's values.
@@ -167,7 +149,7 @@ impl Showcase {
             canvas: None,
             class_host,
             editor,
-            graph: GraphPage::new(fixtures::small()),
+            graph: GraphEditor::new(fixtures::small(), SIZE),
             galaxy: (stars, cluster, galaxy, frame, sv, None),
             impact: (baseline, shown, il, iv, Vec::new()),
             name: TextEdit::default(),
@@ -271,142 +253,9 @@ impl Showcase {
     }
 }
 
-/// The editable graph: the shared reference host ([`GraphHost`]) owns the graph and answers each
-/// proposal at once; this page keeps the selection, the presentation moves (a dragged node, kept
-/// in this view only) and the inspector's name field. Every item is named by its stable id.
-struct GraphPage {
-    host: GraphHost,
-    shown: Snapshot,
-    /// The layout before presentation moves.
-    base: Layout,
-    layout: Layout,
-    labels: Vec<EdgeLabel>,
-    view: Viewport,
-    selection: MultiSelection,
-    moves: Moves,
-    proposals: Proposals,
-    name: TextEdit,
-    /// The dragged node's corner when its drag began.
-    grab: Point,
-}
-
-impl GraphPage {
-    fn new(graph: Graph) -> GraphPage {
-        let host = GraphHost::new(graph);
-        let shown = host.current.clone();
-        let base = layout(&shown.graph);
-        let labels = labels(&shown.graph, &base);
-        let view = Viewport::fit(SIZE, &base.bounds);
-        GraphPage { host, shown, layout: base.clone(), base, labels, view, selection: MultiSelection::default(), moves: Moves::default(), proposals: Proposals::default(), name: TextEdit::default(), grab: pt(0.0, 0.0) }
-    }
-
-    fn relayout(&mut self) {
-        self.layout = self.base.clone();
-        self.moves.apply(&self.shown.graph, &mut self.layout);
-        self.labels = labels(&self.shown.graph, &self.layout);
-    }
-
-    /// The host's new snapshot: the selection follows its ids, moves stay, the camera stays.
-    fn adopt(&mut self, next: Snapshot) {
-        self.selection.items = refresh(&self.shown.graph, &next, &self.selection.items, &mut self.proposals);
-        self.shown = next;
-        self.base = layout(&self.shown.graph);
-        self.relayout();
-        self.view.clamp(&self.layout.bounds);
-        self.load_name();
-    }
-
-    /// Proposes `p`; the host answers at once and each accepted answer is adopted.
-    fn propose(&mut self, p: Proposal) {
-        self.proposals.propose(p, &self.shown);
-        let ids: Vec<ProposalId> = self.proposals.waiting().map(|(id, _)| id).collect();
-        for id in ids {
-            let Some(e) = self.proposals.get(id).filter(|e| e.answer.is_none()) else { continue };
-            let answer = self.host.answer(&e.proposal.clone(), e.at);
-            let accepted = matches!(answer, HostAnswer::Accepted { .. });
-            if self.proposals.answer(id, answer).is_ok() && accepted {
-                self.adopt(self.host.current.clone());
-            }
-        }
-    }
-
-    fn select(&mut self, item: Item, mods: Mods) {
-        self.selection.press(Some(item), mods);
-        self.load_name();
-    }
-
-    /// The name field shows the primary item's name.
-    fn load_name(&mut self) {
-        let g = &self.shown.graph;
-        let name = match self.selection.primary() {
-            Some(Item::Node(i)) => g.nodes.get(i).map(|n| n.name.clone()),
-            Some(Item::Edge(i)) => g.edges.get(i).map(|e| e.name.clone()),
-            None => None,
-        };
-        self.name = TextEdit::new(name.unwrap_or_default());
-    }
-
-    fn primary_id(&self) -> Option<ItemId> {
-        ItemId::of(self.selection.primary()?, &self.shown.graph)
-    }
-
-    /// The first two selected nodes, in the order picked.
-    fn pair(&self) -> Option<(String, String)> {
-        let mut ids = self.selection.items.iter().filter_map(|&it| match it {
-            Item::Node(i) => self.shown.graph.nodes.get(i).map(|n| n.id.clone()),
-            Item::Edge(_) => None,
-        });
-        Some((ids.next()?, ids.next()?))
-    }
-
-    fn rename(&mut self) {
-        let to = self.name.text.trim().to_owned();
-        if let Some(item) = self.primary_id().filter(|_| !to.is_empty()) {
-            self.propose(Proposal::Rename { item, to });
-        }
-    }
-
-    fn connect(&mut self) {
-        if let Some((from, to)) = self.pair() {
-            self.propose(Proposal::Connect { from, to, kind: EdgeKind::Link, name: "links".into() });
-        }
-    }
-
-    fn delete(&mut self) {
-        if let Some(item) = self.primary_id() {
-            self.propose(Proposal::Delete { item });
-        }
-    }
-
-    /// Dragging node `i` moves it in this view only (presentation), logged when it ends; a
-    /// cancelled drag puts it back.
-    fn drag_node(&mut self, i: usize, d: &Drag) {
-        let (Some(id), Some(r)) = (self.shown.graph.nodes.get(i).map(|n| n.id.clone()), self.layout.nodes.get(i).copied()) else { return };
-        let to = pt(self.grab.x + d.dx / self.view.zoom, self.grab.y + d.dy / self.view.zoom);
-        match d.phase {
-            Phase::Down => self.grab = pt(r.x, r.y),
-            Phase::Move => {
-                self.moves.0.insert(id, to);
-                self.relayout();
-            }
-            Phase::Up if d.cancelled() => {
-                self.moves.0.remove(&id);
-                self.relayout();
-            }
-            Phase::Up if d.dx.abs() >= 4.0 || d.dy.abs() >= 4.0 => {
-                if let Some(ev) = self.moves.move_node(&self.shown.graph, &id, to) {
-                    self.proposals.log.push(ev);
-                }
-                self.relayout();
-            }
-            Phase::Up => {}
-        }
-    }
-}
-
 /// The graph's inspector: the selection's stable id, its name to rename, Connect for two
 /// selected nodes, Delete, and the last thing that happened.
-fn graph_inspector(gp: &GraphPage, k: &Skin) -> El {
+fn graph_inspector(gp: &GraphEditor, k: &Skin) -> El {
     let g = &gp.shown.graph;
     let (id, what) = match gp.selection.primary() {
         Some(Item::Node(i)) => (g.nodes[i].id.clone(), format!("Node {}", g.nodes[i].name)),
@@ -414,7 +263,19 @@ fn graph_inspector(gp: &GraphPage, k: &Skin) -> El {
         None => (String::new(), "Select a node or an edge. Ctrl or Shift adds to the selection; select two nodes to connect them. Drag a node to move it in this view.".to_owned()),
     };
     let some = gp.selection.primary().is_some();
-    let act = |label: &'static str, on: bool, key: &'static str, f: fn(&mut GraphPage)| Button::new(label).variant(ButtonVariant::Outline).disabled(!on).on_press(move |s: &mut Showcase| f(&mut s.graph)).build(k).press_on_return().key(key);
+    // Each action is a proposal the host answers at once.
+    let act = |label: &'static str, on: bool, key: &'static str, f: fn(&mut GraphEditor)| {
+        Button::new(label)
+            .variant(ButtonVariant::Outline)
+            .disabled(!on)
+            .on_press(move |s: &mut Showcase| {
+                f(&mut s.graph);
+                s.graph.answer_waiting();
+            })
+            .build(k)
+            .press_on_return()
+            .key(key)
+    };
     let mut panel = col().key("graph-inspector").w(220.0).gap(k.s(8.0)).role("group").label("Inspector").child(text("Inspector").font(k.ty.body_medium).color(k.c.text_strong).role("heading"));
     if some {
         panel = panel.child(text(format!("ID {id}")).font(k.ty.small_medium).color(k.c.text_strong).key("graph-id"));
@@ -423,10 +284,13 @@ fn graph_inspector(gp: &GraphPage, k: &Skin) -> El {
     if some {
         panel = panel
             .child(text("Name").font(k.ty.small).color(k.c.text_weak))
-            .child(TextInput::new(&gp.name).label("Name").placeholder("required").width(None).on_edit(|s: &mut Showcase| &mut s.graph.name).on_submit(|s: &mut Showcase, _: &mut Tx| s.graph.rename()).build(k).key("graph-name"))
-            .child(row().gap(k.s(8.0)).flex_wrap().child(act("Rename", true, "graph-rename", GraphPage::rename)).child(act("Delete", true, "graph-delete", GraphPage::delete)));
+            .child(TextInput::new(&gp.name).label("Name").placeholder("required").width(None).on_edit(|s: &mut Showcase| &mut s.graph.name).on_submit(|s: &mut Showcase, _: &mut Tx| {
+                s.graph.rename();
+                s.graph.answer_waiting();
+            }).build(k).key("graph-name"))
+            .child(row().gap(k.s(8.0)).flex_wrap().child(act("Rename", true, "graph-rename", GraphEditor::rename)).child(act("Delete", true, "graph-delete", GraphEditor::delete)));
     }
-    panel = panel.child(act("Connect", gp.pair().is_some(), "graph-connect", GraphPage::connect));
+    panel = panel.child(act("Connect", gp.pair().is_some(), "graph-connect", GraphEditor::connect));
     if let Some(e) = gp.proposals.log.last() {
         panel = panel.child(text(e.describe()).font(k.ty.small).color(k.c.text_weak).wrap().live_region(rune::LiveRegion::Polite));
     }
@@ -521,7 +385,7 @@ fn view(s: &Showcase, cx: &mut Cx<Showcase>) -> El {
             let hooks = graph_view::Hooks {
                 press: |s: &mut Showcase, item, tx: &mut Tx| {
                     let m = tx.mods();
-                    s.graph.select(item, Mods { shift: m.shift, ctrl: m.ctrl || m.cmd });
+                    s.graph.select(Some(item), Mods { shift: m.shift, ctrl: m.ctrl || m.cmd });
                 },
                 focus: |_, _| {},
                 drag_node: Some(|s: &mut Showcase, i, d: &mut Drag, _: &mut Tx| s.graph.drag_node(i, d)),
@@ -532,8 +396,7 @@ fn view(s: &Showcase, cx: &mut Cx<Showcase>) -> El {
                 graph_view::drawing(&gv, k, format!("Graph, editable: {} nodes, {} edges, revision {}", g.nodes.len(), g.edges.len(), gp.shown.revision.0), hooks).on_drag(|s: &mut Showcase, d: &mut Drag, _: &mut Tx| {
                     let gp = &mut s.graph;
                     if pan(&mut gp.view, &mut s.grab, d, &gp.layout.bounds) {
-                        gp.selection.press(None, Mods::default());
-                        gp.load_name();
+                        gp.select(None, Mods::default());
                     }
                 }),
             );
@@ -699,6 +562,7 @@ mod tests {
     }
 
     use super::*;
+    use dionysus_visualization::edit::ItemId;
     use rune::{Env, Runtime};
 
     fn runtime(page: Page) -> Runtime<Showcase> {
@@ -718,30 +582,34 @@ mod tests {
     /// nodes, delete an edge; a dragged node moves in this view only and is never sent.
     #[test]
     fn the_graph_page_edits_by_id() {
-        let mut gp = GraphPage::new(fixtures::small());
-        let node = |gp: &GraphPage, id: &str| gp.shown.graph.node_index(id).unwrap();
-        gp.select(Item::Node(node(&gp, "n-04")), Mods::default());
+        let mut gp = GraphEditor::new(fixtures::small(), SIZE);
+        let node = |gp: &GraphEditor, id: &str| gp.shown.graph.node_index(id).unwrap();
+        gp.select(Some(Item::Node(node(&gp, "n-04"))), Mods::default());
         assert_eq!(gp.name.text, "Router", "the field shows the name");
         gp.name = TextEdit::new("Dispatcher");
         gp.rename();
+        gp.answer_waiting();
         assert_eq!(gp.host.current.graph.nodes[node(&gp, "n-04")].name, "Dispatcher");
         assert_eq!(gp.primary_id(), Some(ItemId::Node("n-04".into())), "the selection follows the id");
-        gp.select(Item::Node(node(&gp, "n-01")), Mods::default());
-        gp.select(Item::Node(node(&gp, "n-06")), Mods { shift: true, ctrl: false });
+        gp.select(Some(Item::Node(node(&gp, "n-01"))), Mods::default());
+        gp.select(Some(Item::Node(node(&gp, "n-06"))), Mods { shift: true, ctrl: false });
         let edges = gp.host.current.graph.edges.len();
         gp.connect();
+        gp.answer_waiting();
         let g = &gp.host.current.graph;
         assert_eq!(g.edges.len(), edges + 1);
         assert!(g.edges.iter().any(|e| g.nodes[e.from].id == "n-01" && g.nodes[e.to].id == "n-06"));
         let e = gp.shown.graph.edges.len() - 1;
-        gp.select(Item::Edge(e), Mods::default());
+        gp.select(Some(Item::Edge(e)), Mods::default());
         gp.delete();
+        gp.answer_waiting();
         assert_eq!(gp.host.current.graph.edges.len(), edges, "{:?}", gp.proposals.log.last().map(|e| e.describe()));
         // A cycle is refused with the host's reason.
         let revision = gp.host.current.revision;
-        gp.select(Item::Node(node(&gp, "n-08")), Mods::default());
-        gp.select(Item::Node(node(&gp, "n-01")), Mods { shift: true, ctrl: false });
+        gp.select(Some(Item::Node(node(&gp, "n-08"))), Mods::default());
+        gp.select(Some(Item::Node(node(&gp, "n-01"))), Mods { shift: true, ctrl: false });
         gp.connect();
+        gp.answer_waiting();
         assert_eq!(gp.host.current.revision, revision);
         assert!(gp.proposals.log.last().unwrap().describe().contains("a cycle is not allowed here"));
     }
@@ -752,7 +620,7 @@ mod tests {
         let mut rt = runtime(Page::Graph);
         rt.update(|s, _| {
             let i = s.graph.shown.graph.node_index("n-04").unwrap();
-            s.graph.select(Item::Node(i), Mods::default());
+            s.graph.select(Some(Item::Node(i)), Mods::default());
         });
         rt.frame(1.0);
         assert!(text_of(&rt, "graph-id").contains("n-04"), "{}", text_of(&rt, "graph-id"));
