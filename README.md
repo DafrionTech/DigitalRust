@@ -36,6 +36,7 @@ See the [Architecture Decision Register](docs/adr/README.md) for adopted, propos
 | `digitalrust-host` | Server assembly and Main, files, telemetry, security, installation | `digitalrust-runtime` |
 | `digitalrust-codecs` | Codec registry, the JSON codec, CloudEvents and AsyncAPI, the manifest reader | `digitalrust-core` |
 | `digitalrust-conformance` | The Aphrodites conformance runner | `digitalrust-runtime` |
+| `digitalrust-view` | Diagram views of model elements: occurrences that refer to model elements by IRI, geometry, presentation, diagram definition and view state, layered layout; compatible with Dafrion's saved views (ADR-023) | `oxiri`, `serde`, `thiserror` (minimum Rust 1.85) |
 
 Each module's first line names its component and the Aphrodites rules it serves. Phase 4 components (service management, health, translation, other codecs, federation, provisioning) get a module when a consumer needs them. Storage and broker adapters for an existing product are built in that product's own workspace, not here.
 
@@ -56,7 +57,7 @@ cargo clippy --workspace --all-targets -- -D warnings
 Check that the portable crates still build at their minimum Rust version:
 
 ```bash
-cargo +1.85 check -p digitalrust-core -p digitalrust-codecs
+cargo +1.85 check -p digitalrust-core -p digitalrust-codecs -p digitalrust-view
 ```
 
 ### Standalone SQLite persistence
