@@ -73,7 +73,7 @@ These criteria demonstrate compatibility, not certification.
 
 1. Owner review of the remaining parts of this ADR. In parallel, [Dafrion #328](https://github.com/FreeTAKTeam/Dafrion/issues/328) changes Dafrion's delete behaviour.
 2. Add `digitalrust-view`, moved from `dafrion-view` with its tests, plus the conformance fixtures. **Done:** `crates/digitalrust-view` is Dafrion's `dafrion-view` at 1441add, with its public API and serialized shape unchanged, only renamed and reformatted. Dafrion's 36 tests pass, and two views saved by Dafrion (an imported view, and a native diagram with its definition and view state) load and save back byte for byte (`tests/dafrion_compat.rs`). The crate builds with Rust 1.85, which CI now checks. The layout merge has not started.
-3. Switch Dafrion to `digitalrust-view` and remove `dafrion-view`.
+3. Switch Dafrion to `digitalrust-view` and remove `dafrion-view`. **In review:** [Dafrion #329](https://github.com/FreeTAKTeam/Dafrion/pull/329) pins this crate by commit and deletes `dafrion-view`. Dafrion's 1405 tests pass and core contract 4.22.0 is unchanged. After the merge, it re-pins to DigitalRust `main`.
 4. Add occurrences, source references and view state to `dionysus-visualization`, and take presentation out of `Landscape` and `ClassModel`.
 5. Split view edits from model edits in the Rune client.
 6. Add client and HTTP operations with a consumer-owned store.
@@ -85,3 +85,4 @@ These criteria demonstrate compatibility, not certification.
 - 2026-12-02: Owner approved `oxiri` and the release order, and decided that deleting a model element removes its occurrences from every diagram ([Dafrion #328](https://github.com/FreeTAKTeam/Dafrion/issues/328)). Layout merge recommended.
 - 2026-12-02: Owner approved the layout merge: Dafrion's `layout_graph` as the base, plus Dionysus's barycentre ordering and label gaps; `dionysus_visualization::layout` and `architecture.rs`'s ranking to be retired.
 - 2026-12-02: Step 2 implemented: `digitalrust-view` moved from `dafrion-view`, with byte round-trip fixtures from Dafrion. Implementation status Partial.
+- 2026-12-02: Step 3 opened as [Dafrion #329](https://github.com/FreeTAKTeam/Dafrion/pull/329).
