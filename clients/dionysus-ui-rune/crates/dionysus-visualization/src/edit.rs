@@ -6,6 +6,8 @@
 use std::collections::BTreeMap;
 use std::fmt;
 
+use digitalrust_view::{ElementId, Point as ViewPoint, ViewId, ViewNodeId};
+
 use crate::canvas::CanvasEdit;
 use crate::class::ClassEdit;
 use crate::{Edge, EdgeKind, Graph, Item, Layout, Point, Property, node_size};
@@ -58,6 +60,13 @@ fn node_name(g: &Graph, id: &str) -> String {
     g.node_index(id).map_or_else(|| id.to_owned(), |i| g.nodes[i].name.clone())
 }
 
+/// The occurrence of element `id` (of `kind`, in `component`) drawn once in `view` (ADR-023):
+/// its IRI `urn:digitalrust:<component>:<kind>:<id>`, its occurrence id derived as Dafrion
+/// derives a native diagram's. `None` only for an id no IRI can hold (an empty part).
+pub fn occurrence(view: &ViewId, component: &str, kind: &str, id: &str) -> Option<ViewNodeId> {
+    ElementId::digitalrust(component, kind, id).and_then(|e| ViewNodeId::of_element(view, &e)).ok()
+}
+
 /// Presentation edits: node id → top-left in world points. Never sent to the host.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct Moves(pub BTreeMap<String, Point>);
@@ -68,6 +77,24 @@ impl Moves {
         let i = g.node_index(id)?;
         self.0.insert(id.to_owned(), to);
         Some(EditEvent::Moved { name: g.nodes[i].name.clone(), to })
+    }
+
+    /// The pins as a view state holds them: by occurrence ([`occurrence`]) of each moved id.
+    pub fn pins(&self, view: &ViewId, component: &str, kind: &str) -> BTreeMap<ViewNodeId, ViewPoint> {
+        self.0.iter().filter_map(|(id, p)| Some((occurrence(view, component, kind, id)?, ViewPoint::new(f64::from(p.x), f64::from(p.y)).ok()?))).collect()
+    }
+
+    /// Takes the pins of `ids`' occurrences from a view state's `pins`; pins of anything else
+    /// (another view, an element no longer here) are skipped. Returns how many it took.
+    pub fn load_pins<'a>(&mut self, pins: &BTreeMap<ViewNodeId, ViewPoint>, ids: impl IntoIterator<Item = &'a str>, view: &ViewId, component: &str, kind: &str) -> usize {
+        let mut taken = 0;
+        for id in ids {
+            if let Some(p) = occurrence(view, component, kind, id).and_then(|at| pins.get(&at)) {
+                self.0.insert(id.to_owned(), Point { x: p.x() as f32, y: p.y() as f32 });
+                taken += 1;
+            }
+        }
+        taken
     }
 
     /// Places moved nodes, re-ports every edge touching one and recomputes the bounds. Moves of

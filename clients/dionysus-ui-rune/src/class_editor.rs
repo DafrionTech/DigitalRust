@@ -12,8 +12,8 @@ use std::fmt::Write as _;
 use crate::graph_view::{self, GraphView, Hooks, ring};
 use crate::render::{Skin, heading};
 use dionysus_visualization::class::{self, Class, ClassEdit, ClassModel, ClassStyle, History, Member, Palette, RelEnd, Relation, is_name, over_budget, parse_member, sample, svg};
-use dionysus_visualization::edit::{HostAnswer, ItemId, Moves, ProposalId, Proposals, Revision, Snapshot, refresh};
-use digitalrust_view::{DIAGRAM_DEFINITION_SCHEMA_VERSION, DiagramViewState, DiagramViewStateFields, ElementId, Point as ViewPoint, ViewId, ViewNodeId};
+use dionysus_visualization::edit::{HostAnswer, ItemId, Moves, ProposalId, Proposals, Revision, Snapshot, occurrence, refresh};
+use digitalrust_view::{DIAGRAM_DEFINITION_SCHEMA_VERSION, DiagramViewState, DiagramViewStateFields, ViewId, ViewNodeId};
 use dionysus_visualization::select::{Dir, Mods, MultiSelection, along};
 use dionysus_visualization::{CLASS_HEADER, CLASS_PAD, CLASS_ROW, EdgeKind, EdgeLabel, Graph, Item, Layout, Point, Rect, Viewport, class_rows, hit, labels, layout, pt};
 use rune::{Drag, El, Key, KeyEvent, LiveRegion, Phase, Shape, TextEdit, Tx, WheelEvent, col, row, text};
@@ -48,8 +48,11 @@ pub struct Inline {
 
 /// A class's occurrence in a native class diagram: `None` only for an id no IRI can hold.
 fn class_occurrence(view: &ViewId, component: &str, class: &str) -> Option<ViewNodeId> {
-    ElementId::digitalrust(component, "Class", class).and_then(|e| ViewNodeId::of_element(view, &e)).ok()
+    occurrence(view, component, CLASS, class)
 }
+
+/// The type part of a class's IRI.
+const CLASS: &str = "Class";
 
 pub struct ClassEditor {
     /// The model as the host last published it.
@@ -392,9 +395,8 @@ impl ClassEditor {
     /// `urn:digitalrust:<component>:Class:<id>`. Sizes have no place there and stay in
     /// [`ClassEditor::presentation_text`]. Fails only on more entries than a view state holds.
     pub fn view_state(&self, view: &ViewId, component: &str) -> Result<DiagramViewState, String> {
-        let occurrence = |id: &str| class_occurrence(view, component, id);
-        let pins = self.moves.0.iter().filter_map(|(id, p)| Some((occurrence(id)?, ViewPoint::new(f64::from(p.x), f64::from(p.y)).ok()?))).collect();
-        let collapsed = self.collapsed.iter().filter_map(|id| occurrence(id)).collect();
+        let pins = self.moves.pins(view, component, CLASS);
+        let collapsed = self.collapsed.iter().filter_map(|id| class_occurrence(view, component, id)).collect();
         DiagramViewState::new(DiagramViewStateFields { schema_version: DIAGRAM_DEFINITION_SCHEMA_VERSION, pins, collapsed, hidden: BTreeSet::new() }).map_err(|e| e.to_string())
     }
 
@@ -402,12 +404,9 @@ impl ClassEditor {
     /// Occurrences of anything else are skipped; hidden occurrences are not drawn by this editor
     /// yet, so they are skipped too.
     pub fn load_view_state(&mut self, state: &DiagramViewState, view: &ViewId, component: &str) {
+        self.moves.load_pins(state.pins(), self.model.classes.iter().map(|c| c.id.as_str()), view, component, CLASS);
         for c in &self.model.classes {
-            let Some(at) = class_occurrence(view, component, &c.id) else { continue };
-            if let Some(p) = state.pins().get(&at) {
-                self.moves.0.insert(c.id.clone(), pt(p.x() as f32, p.y() as f32));
-            }
-            if state.collapsed().contains(&at) {
+            if class_occurrence(view, component, &c.id).is_some_and(|at| state.collapsed().contains(&at)) {
                 self.collapsed.insert(c.id.clone());
             }
         }
