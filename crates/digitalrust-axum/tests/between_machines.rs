@@ -197,6 +197,10 @@ fn dates() -> Dispatcher<MemoryStore> {
     Dispatcher::new(MemoryStore::new(&filmology::MODEL))
         .controller(controller)
         .events("machine-a/filmology", Arc::new(Bus::new(|_| {})))
+        .with_event_types(&[events::EventType {
+            name: "date_added",
+            data: &[("year", digitalrust_core::entity::ValueType::Integer)],
+        }])
 }
 
 async fn add_date(d: &Dispatcher<MemoryStore>, year: i64) -> Event {
@@ -295,15 +299,13 @@ async fn events_reach_another_process_once_each_and_repeats_survive_its_restart(
 async fn the_event_description_is_served() {
     use axum::body::{Body, to_bytes};
     use axum::http::Request;
-    use digitalrust_core::entity::ValueType;
+    use digitalrust_runtime::persistence::Store;
     use tower::ServiceExt;
 
-    let types = [events::EventType {
-        name: "date_added",
-        data: &[("year", ValueType::Integer)],
-    }];
-    let document = digitalrust_codecs::events::asyncapi("Catalogue", "0.1.0", &types);
-    let router: axum::Router = digitalrust_axum::event_description(document);
+    let dispatcher = Arc::new(dates());
+    let codecs =
+        Arc::new(digitalrust_codecs::CodecRegistry::default().with(digitalrust_codecs::JsonCodec));
+    let router: axum::Router = digitalrust_axum::router(dispatcher.clone(), codecs, 1);
     let request = Request::get("/asyncapi.json").body(Body::empty()).unwrap();
     let response = router.oneshot(request).await.unwrap();
     assert!(response.status().is_success());
@@ -318,4 +320,35 @@ async fn the_event_description_is_served() {
         doc["operations"]["send_date_added"]["bindings"]["http"]["method"],
         "POST"
     );
+    let event = add_date(&dispatcher, 1927).await;
+    let wire = digitalrust_codecs::events::to_cloudevent(&event);
+    assert_eq!(
+        digitalrust_codecs::events::from_cloudevent(wire.as_bytes()).unwrap(),
+        event
+    );
+    let wire: serde_json::Value = serde_json::from_str(&wire).unwrap();
+    assert_eq!(payload["properties"]["type"]["const"], wire["type"]);
+    assert_eq!(wire["data"]["year"], 1927);
+
+    for types in [
+        &[] as &'static [events::EventType],
+        &[events::EventType {
+            name: "date_added",
+            data: &[("year", digitalrust_core::entity::ValueType::Text)],
+        }],
+    ] {
+        let invalid = dates().with_event_types(types);
+        let input = Input::from([("year".to_owned(), Value::Int(1927))]);
+        assert_eq!(invalid.dispatch("add_date", input).await, Ending::Failure);
+        assert!(invalid.store().pending().await.unwrap().is_empty());
+        assert_eq!(
+            invalid
+                .store()
+                .transaction(|graph| Ok(graph.entities().count()))
+                .await
+                .unwrap(),
+            0,
+            "a bad publication rolls back the operation"
+        );
+    }
 }

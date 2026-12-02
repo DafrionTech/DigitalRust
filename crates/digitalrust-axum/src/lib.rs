@@ -63,6 +63,9 @@ use std::future::Future;
 use std::sync::Arc;
 use tower::ServiceBuilder;
 
+#[cfg(feature = "telemetry")]
+mod telemetry;
+
 struct Channel<S> {
     dispatcher: Arc<Dispatcher<S>>,
     codecs: Arc<CodecRegistry>,
@@ -89,7 +92,8 @@ where
     H: Clone + Send + Sync + 'static,
 {
     let description = Arc::new(description(dispatcher.operations()).to_string());
-    Router::new()
+    let event_types = dispatcher.event_types();
+    let router = Router::new()
         .route("/operations/{name}", post(call::<S>))
         .route(
             "/openapi.json",
@@ -108,7 +112,18 @@ where
                 .load_shed()
                 .concurrency_limit(max_in_flight),
         )
-        .with_state(Channel { dispatcher, codecs })
+        .with_state(Channel { dispatcher, codecs });
+    let router = match event_types {
+        Some(types) => router.merge(event_description(digitalrust_codecs::events::asyncapi(
+            "DigitalRust",
+            env!("CARGO_PKG_VERSION"),
+            types,
+        ))),
+        None => router,
+    };
+    #[cfg(feature = "telemetry")]
+    let router = router.layer(axum::middleware::from_fn(telemetry::trace_request));
+    router
 }
 
 async fn call<S: Outbox + Send + Sync + 'static>(
@@ -210,7 +225,7 @@ where
     H: Clone + Send + Sync + 'static,
 {
     // shortcut: no per-component service description yet; serve one at /components/{component}/openapi.json when a client needs it.
-    Router::new()
+    let router = Router::new()
         .route("/components", get(list))
         .route("/components/{component}/identity", get(identity))
         .route("/components/{component}/changes", post(change))
@@ -230,7 +245,10 @@ where
             manager,
             codecs,
             changes,
-        })
+        });
+    #[cfg(feature = "telemetry")]
+    let router = router.layer(axum::middleware::from_fn(telemetry::trace_request));
+    router
 }
 
 async fn list(State(c): State<Components>) -> Response {
@@ -413,7 +431,10 @@ where
             Err(_) => StatusCode::INTERNAL_SERVER_ERROR.into_response(),
         }
     };
-    Router::new().route("/events", post(route))
+    let router = Router::new().route("/events", post(route));
+    #[cfg(feature = "telemetry")]
+    let router = router.layer(axum::middleware::from_fn(telemetry::trace_request));
+    router
 }
 
 /// `GET /asyncapi.json`: the machine-readable description of the events `POST /events` takes and

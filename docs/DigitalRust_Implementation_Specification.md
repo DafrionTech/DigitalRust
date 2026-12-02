@@ -126,9 +126,9 @@ A component is done when the step that uses it passes. A trait, an empty module 
 | Crate | Owns | May depend on |
 |---|---|---|
 | `digitalrust-core` | IDs, entity and relationship descriptors, operation types and endings, action keys, rule declarations, validation, the clock | Rust and value types only |
-| `digitalrust-runtime` | Dispatcher, units of work, rules, settings, queries, components, access filter, network routing, binding and change state | Core and narrow adapter traits |
-| `digitalrust-axum` | HTTP mounting, shared by standalone and embedded servers | Axum, Tower, Tokio |
-| `digitalrust-host` | Assembly, Main, files, installation, telemetry, credentials | Runtime and selected providers |
+| `digitalrust-runtime` | Dispatcher, units of work, rules, settings, queries, components, access filter, network routing, binding and change state | Core, narrow adapter traits and optional tracing instrumentation |
+| `digitalrust-axum` | HTTP mounting and optional W3C trace context, shared by standalone and embedded servers | Axum, Tower, Tokio and optional OpenTelemetry propagation |
+| `digitalrust-host` | Assembly, Main, files, installation, telemetry, credentials and governed flag evaluation | Runtime and selected providers |
 | `digitalrust-codecs` | Codec registry and codecs | Format libraries chosen for the build |
 | `digitalrust-conformance` | Scenario runner, fault injection, fixtures, evidence | Public contracts and the adapters under test |
 
@@ -164,6 +164,26 @@ Each step has its rules and reviewer checks in Aphrodites. The fields, digests a
 | 5 · Change a setting · 5.1–5.7 | T1 | `retry_after_seconds` goes from 5 to 30 and shows in the HTTP header. A replay is applied once, a stale revision is refused, and 5 is restored by a new change. | Reports applied, pending, refused or failed, with the reason for a refusal or failure, and names the effective revision in lifecycle reports (5.5). A difference from the approved model is reported, never written back (5.7). The example HMAC key is for fixtures only. The real signature is chosen with the host owner. |
 | 6 · Change a rule · 6.1–6.3 | T2 | `silent_era_color` moves from before 1930 to before 1935, and a 1932 movie now matches. An out-of-scope write is refused. | Each request sees one rule version: a DigitalRust choice. Rule content is the declared rule's condition and assignments as JSON, for example `{"if": [{"less": ["releaseDate.year", 1935]}, {"empty": "color"}], "set": {"color": "black and white"}}`, with the conditions `less`, `between`, `empty` and `all`, and text, whole-number or `append` values. The rule's key, triggers, reads and may-change stay as declared. Content is read only once the package passes the five checks of step 5; plain-text content, such as the pinned example's, is then refused as unreadable. Only rules in the manifest's `control.rules` can change (open decision 2); the content form is DigitalRust's own (open decision 3). [Rule change][rule-change] |
 | 7 · Replace · 7.1–7.5 | T3 | Customer Inquiry 1.0.0 becomes 1.0.1 with its data, header value and revision intact. A digest mismatch is refused. On a failed start, the old build keeps serving. | In an L3 package, `expects` and `brings` are component versions. Before activation, check the candidate's ID, promised version and binding. On failure, the old build returns with its data, settings, rules and revision. First design: a supervised process with an external store, writes paused during cutover, activation journalled. Start with replacements that keep the data layout. Replacement is the only way code in a running component changes (7.5). |
+
+### Digital Thread standards
+
+[ADR-004](adr/ADR-004-digital-thread.md) defines three DigitalRust paths.
+
+- **OpenTelemetry.** Enable `telemetry` on `digitalrust-host` and on the HTTP adapter. Install
+  `Telemetry` at startup with a service name and a trace sample ratio. Use the standard
+  `OTEL_EXPORTER_OTLP_ENDPOINT` for the deployer's OTLP/HTTP collector. Run installation and
+  shutdown outside the async request path. Operation, storage, rule, synchronization and
+  peer-call spans omit inputs and values. The runtime exports operation counts and latency as
+  technical metrics. The HTTP adapter extracts W3C trace context and the peer adapter propagates
+  it. The outbox and twin reporting carry business evidence.
+- **CloudEvents.** Supply `Dispatcher::with_event_types` and an event source. The HTTP operation
+  router serves those declarations at `GET /asyncapi.json`. Undeclared events and invalid fields
+  cause the unit of work to roll back. Committed events use the existing CloudEvents JSON codec
+  and outbox, which retain their source and ID on retry.
+- **OpenFeature.** Enable `openfeature` on `digitalrust-host` and register `SettingsProvider`
+  with the SDK for the component. Supply the component's `LiveSettings` and the eligible setting
+  names. Evaluation returns typed boolean, integer or string values and the effective revision
+  from a single snapshot. Only the ChangeEngine applies governed updates.
 
 ## 6. Generator
 

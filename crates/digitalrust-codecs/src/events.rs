@@ -111,7 +111,7 @@ pub fn asyncapi(title: &str, version: &str, types: &[EventType]) -> String {
                         "source": {"type": "string", "format": "uri-reference"},
                         "type": {"const": ty.name},
                         "time": {"type": "string", "format": "date-time"},
-                        "data": {"type": "object", "properties": properties, "required": required},
+                        "data": {"type": "object", "properties": properties, "required": required, "additionalProperties": false},
                     },
                 },
             }),

@@ -43,6 +43,19 @@ async fn post(
         .header(header::CONTENT_TYPE, media_type)
         .body(Full::new(Bytes::from(body)))
         .ok()?;
+    #[cfg(feature = "telemetry")]
+    let request = {
+        use opentelemetry::global;
+        use opentelemetry_http::HeaderInjector;
+        use tracing_opentelemetry::OpenTelemetrySpanExt;
+
+        let mut request = request;
+        let context = tracing::Span::current().context();
+        global::get_text_map_propagator(|p| {
+            p.inject_context(&context, &mut HeaderInjector(request.headers_mut()));
+        });
+        request
+    };
     tokio::time::timeout(TIMEOUT, exchange(authority, request))
         .await
         .ok()

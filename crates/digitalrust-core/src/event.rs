@@ -1,6 +1,6 @@
 //! Events: the five things a receiver learns about one, and the types a component declares (Aphrodites 2.9, 2.10).
 
-use crate::concept::Fields;
+use crate::concept::{Fields, Value};
 use crate::entity::ValueType;
 use crate::id::Id;
 use std::time::{SystemTime, UNIX_EPOCH};
@@ -39,4 +39,20 @@ impl Event {
 pub struct EventType {
     pub name: &'static str,
     pub data: &'static [(&'static str, ValueType)],
+}
+
+impl EventType {
+    /// Checks one publication against the same required fields that appear in AsyncAPI.
+    pub fn accepts(&self, event: &Event) -> bool {
+        !event.source.is_empty()
+            && self.name == event.ty
+            && self.data.len() == event.data.len()
+            && self.data.iter().all(|(field, ty)| {
+                matches!(
+                    (ty, event.data.get(*field)),
+                    (ValueType::Text, Some(Value::Text(_)))
+                        | (ValueType::Integer, Some(Value::Int(_)))
+                )
+            })
+    }
 }

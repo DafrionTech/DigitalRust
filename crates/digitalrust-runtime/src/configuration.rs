@@ -258,6 +258,12 @@ impl LiveSettings {
         self.read().revision.clone()
     }
 
+    /// Settings and their revision from one effective state.
+    pub fn snapshot(&self) -> (Arc<SettingsRegistry>, String) {
+        let live = self.read();
+        (Arc::clone(&live.settings), live.revision.clone())
+    }
+
     pub(crate) fn replace(&self, revision: String, settings: SettingsRegistry) {
         let mut live = self.current.write().unwrap_or_else(|e| e.into_inner());
         (live.revision, live.settings) = (revision, Arc::new(settings));

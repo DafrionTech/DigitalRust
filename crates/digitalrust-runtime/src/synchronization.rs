@@ -260,6 +260,14 @@ impl<L: Ledger> Engine<L> {
 
     /// Runs a root action of a new flow, then every rule it triggers.
     /// `id` must be unique per request; a repeated `id` runs nothing.
+    #[cfg_attr(
+        feature = "telemetry",
+        tracing::instrument(
+            name = "digitalrust.synchronize.invoke",
+            target = "digitalrust.telemetry",
+            skip_all
+        )
+    )]
     pub fn invoke(
         &mut self,
         id: &str,
@@ -291,6 +299,14 @@ impl<L: Ledger> Engine<L> {
 
     /// Runs the rules triggered by a completion observed elsewhere, such as an event
     /// relayed from another machine. A repeated completion id runs nothing.
+    #[cfg_attr(
+        feature = "telemetry",
+        tracing::instrument(
+            name = "digitalrust.synchronize.deliver",
+            target = "digitalrust.telemetry",
+            skip_all
+        )
+    )]
     pub fn deliver(&mut self, completion: Completion) -> Report {
         let mut report = Report::default();
         if !self.ledger.first_time(&completion.id) {
