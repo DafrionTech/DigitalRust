@@ -20,6 +20,8 @@ unsafe_code = "forbid"
 digitalrust-core = { path = "../../crates/digitalrust-core" }
 dionysus-theme = { path = "crates/dionysus-theme" }
 dionysus-visualization = { path = "crates/dionysus-visualization" }
+# Diagram view state in Dafrion's format (ADR-023).
+digitalrust-view = { path = "../../crates/digitalrust-view" }
 digitalrust-client-core = { path = "../../crates/digitalrust-client-core" }
 digitalrust-client-runtime = { path = "../../crates/digitalrust-client-runtime" }
 # The Filmology server, in process: the default for evidence runs, and what HTTP mode serves.

@@ -13,6 +13,7 @@ use crate::graph_view::{self, GraphView, Hooks, ring};
 use crate::render::{Skin, heading};
 use dionysus_visualization::class::{self, Class, ClassEdit, ClassModel, ClassStyle, History, Member, Palette, RelEnd, Relation, is_name, over_budget, parse_member, sample, svg};
 use dionysus_visualization::edit::{HostAnswer, ItemId, Moves, ProposalId, Proposals, Revision, Snapshot, refresh};
+use digitalrust_view::{DIAGRAM_DEFINITION_SCHEMA_VERSION, DiagramViewState, DiagramViewStateFields, ElementId, Point as ViewPoint, ViewId, ViewNodeId};
 use dionysus_visualization::select::{Dir, Mods, MultiSelection, along};
 use dionysus_visualization::{CLASS_HEADER, CLASS_PAD, CLASS_ROW, EdgeKind, EdgeLabel, Graph, Item, Layout, Point, Rect, Viewport, class_rows, hit, labels, layout, pt};
 use rune::{Drag, El, Key, KeyEvent, LiveRegion, Phase, Shape, TextEdit, Tx, WheelEvent, col, row, text};
@@ -43,6 +44,11 @@ pub struct Inline {
     pub target: Target,
     /// Why the text was not sent: shown under the field, in words.
     pub error: Option<String>,
+}
+
+/// A class's occurrence in a native class diagram: `None` only for an id no IRI can hold.
+fn class_occurrence(view: &ViewId, component: &str, class: &str) -> Option<ViewNodeId> {
+    ElementId::digitalrust(component, "Class", class).and_then(|e| ViewNodeId::of_element(view, &e)).ok()
 }
 
 pub struct ClassEditor {
@@ -376,6 +382,33 @@ impl ClassEditor {
                     self.collapsed.insert((*id).to_owned());
                 }
                 _ => {}
+            }
+        }
+        self.rebuild();
+    }
+
+    /// Pins and collapsed classes as a diagram view state in Dafrion's format (ADR-023), keyed
+    /// by each class's occurrence in `view`; a class's IRI is
+    /// `urn:digitalrust:<component>:Class:<id>`. Sizes have no place there and stay in
+    /// [`ClassEditor::presentation_text`]. Fails only on more entries than a view state holds.
+    pub fn view_state(&self, view: &ViewId, component: &str) -> Result<DiagramViewState, String> {
+        let occurrence = |id: &str| class_occurrence(view, component, id);
+        let pins = self.moves.0.iter().filter_map(|(id, p)| Some((occurrence(id)?, ViewPoint::new(f64::from(p.x), f64::from(p.y)).ok()?))).collect();
+        let collapsed = self.collapsed.iter().filter_map(|id| occurrence(id)).collect();
+        DiagramViewState::new(DiagramViewStateFields { schema_version: DIAGRAM_DEFINITION_SCHEMA_VERSION, pins, collapsed, hidden: BTreeSet::new() }).map_err(|e| e.to_string())
+    }
+
+    /// Reads [`ClassEditor::view_state`]: the pins and collapsed state of this model's classes.
+    /// Occurrences of anything else are skipped; hidden occurrences are not drawn by this editor
+    /// yet, so they are skipped too.
+    pub fn load_view_state(&mut self, state: &DiagramViewState, view: &ViewId, component: &str) {
+        for c in &self.model.classes {
+            let Some(at) = class_occurrence(view, component, &c.id) else { continue };
+            if let Some(p) = state.pins().get(&at) {
+                self.moves.0.insert(c.id.clone(), pt(p.x() as f32, p.y() as f32));
+            }
+            if state.collapsed().contains(&at) {
+                self.collapsed.insert(c.id.clone());
             }
         }
         self.rebuild();
@@ -951,4 +984,31 @@ pub fn events<S: HasClassEditor>(ed: &ClassEditor, k: &Skin) -> El {
         body = body.child(text(n.clone()).font(k.ty.small).color(k.c.text_weak).wrap());
     }
     body
+}
+
+#[cfg(test)]
+mod view_state_tests {
+    use super::*;
+
+    #[test]
+    fn pins_and_collapsed_classes_round_trip_through_a_view_state() {
+        let model = class::order_management();
+        let new = || ClassEditor::new(model.clone(), Revision(1), None, (800.0, 600.0), None);
+        let (view, component) = (ViewId::new("urn:digitalrust:orders:diagram:classes").unwrap(), "orders");
+        let mut ed = new();
+        let (a, b) = (model.classes[0].id.clone(), model.classes[1].id.clone());
+        ed.moves.0.insert(a.clone(), pt(10.0, 20.5));
+        ed.collapsed.insert(b.clone());
+        let state = ed.view_state(&view, component).unwrap();
+        let occurrence = class_occurrence(&view, component, &a).unwrap();
+        assert!(occurrence.as_str().starts_with("urn:digitalrust:orders:diagram:classes:node:"));
+        assert_eq!(state.pins()[&occurrence].x(), 10.0);
+        let mut again = new();
+        again.load_view_state(&state, &view, component);
+        assert_eq!((again.moves.0.get(&a), again.collapsed.contains(&b)), (Some(&pt(10.0, 20.5)), true));
+        // Another view's state is another diagram's: nothing of it applies here.
+        let mut other = new();
+        other.load_view_state(&state, &ViewId::new("urn:digitalrust:orders:diagram:other").unwrap(), component);
+        assert!(other.moves.0.is_empty() && other.collapsed.is_empty());
+    }
 }

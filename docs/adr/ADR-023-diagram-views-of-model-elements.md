@@ -2,7 +2,7 @@
 
 - **Date:** 2026-12-02
 - **Last reviewed revision:** DigitalRust 51c4bee; Dafrion 1441add
-- **Owner/approver:** maintainer. Owner decisions on 2026-12-02: DigitalRust is the home of the shared view types; `oxiri` approved; release order agreed; deleting a model element removes its occurrences from every diagram; layout merge approved. The rest of this ADR (the `urn:digitalrust` reference scheme, occurrence ids and the operations) awaits review
+- **Owner/approver:** maintainer. Owner decisions on 2026-12-02: DigitalRust is the home of the shared view types; `oxiri` approved; release order agreed; deleting a model element removes its occurrences from every diagram; layout merge approved. On 2026-12-02 the owner also approved the `urn:digitalrust` reference scheme with occurrence ids, and keeping `external` and `dashed` in the snapshot as model facts. The operations await review
 - **Decision status:** Proposed
 - **Implementation status:** Partial: `digitalrust-view` exists (step 2) and holds the one shared layout, which Dionysus uses (layout merge); Dafrion is in review (step 3); Dionysus drawn items carry source references and emphasis is the view's (step 4, started); view state, edits and operations are not started
 - **Related:** ADR-001, ADR-011, ADR-014, ADR-019
@@ -42,7 +42,7 @@ DigitalRust today (`dionysus-visualization`):
 - **Occurrences.** Each drawn element has its own occurrence id, separate from the element id. Native graph diagrams derive occurrence ids as Dafrion does (`{view}:node:{sha256(element)[..24]}`), so both systems produce the same ids for the same diagram.
 - **Dionysus.** `dionysus-visualization` takes the view as input:
   - Model facts stay in the host snapshot.
-  - Presentation (focus, external, collapsed) and pins move to the view.
+  - Presentation (focus, collapsed) and pins move to the view. `external` and `dashed` say who owns an element and how a link behaves, so they stay in the snapshot as model facts (owner, 2026-12-02).
   - Every `Block` and `Wire` carries its source reference.
   - Legend, axis and labels are view-only marks.
   - Rendering stays native in Rune. Dafrion's SVG is not adopted.
@@ -93,8 +93,8 @@ These criteria demonstrate compatibility, not certification.
    - `ClassModel` already holds no presentation: collapsed classes, pins and sizes are the class editor's state.
 
    **Not yet done:**
-   - **`external` (scopes, components) and `dashed` (links) stay in `Landscape`.** They say who owns an element and how a link behaves, and the high-level and medallion layouts place by them, so they are kept as model facts. This departs from the decision text above and needs owner confirmation.
-   - **View state is not `DiagramViewState` yet.** Pins (`Moves`, the class editor's saved text) are keyed by element id, which equals the occurrence id wherever an element is drawn once. Using `digitalrust-view`'s `DiagramViewState` needs IRI occurrence ids, so it waits for review of the `urn:digitalrust` scheme.
+   - `external` (scopes, components) and `dashed` (links) stay in `Landscape` as model facts, approved by the owner.
+   - **View state is not `DiagramViewState` yet.** Pins (`Moves`, the class editor's saved text) are keyed by element id, which equals the occurrence id wherever an element is drawn once. Using `digitalrust-view`'s `DiagramViewState` needs IRI occurrence ids, the scheme is approved; this is the next part.
 5. Split view edits from model edits in the Rune client.
 6. Add client and HTTP operations with a consumer-owned store.
 7. Cross-check saved views in both directions.
@@ -107,4 +107,5 @@ These criteria demonstrate compatibility, not certification.
 - 2026-12-02: Step 2 implemented: `digitalrust-view` moved from `dafrion-view`, with byte round-trip fixtures from Dafrion. Implementation status Partial.
 - 2026-12-02: Step 3 opened as [Dafrion #329](https://github.com/FreeTAKTeam/Dafrion/pull/329).
 - 2026-12-02: Layout merge implemented: one layout in `digitalrust-view`, used by Dionysus; its own layout and `architecture.rs`'s ranking retired. Crossing counts no worse than either previous layout on four fixtures.
-- 2026-12-02: Step 4 started: Dionysus drawn items carry source references, occurrence keys are distinct, and emphasis moved to the view. `external` and `dashed` kept in the snapshot as model facts, pending owner confirmation.
+- 2026-12-02: Step 4 started: Dionysus drawn items carry source references, occurrence keys are distinct, and emphasis moved to the view. `external` and `dashed` kept in the snapshot as model facts.
+- 2026-12-02: Owner approved the `urn:digitalrust` reference scheme and occurrence ids, and keeping `external` and `dashed` as model facts.
