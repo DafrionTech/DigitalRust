@@ -44,5 +44,6 @@ and a response for an earlier input is discarded. No new dependency is added.
 
 Focused local tests exercise real HTTP found, not found, refused, unavailable
 with Retry-After and failure responses, malformed responses, and shell navigation,
-locally filtered samples, one-click HTTP lookup and rendered result fields. The generated application and physical
-desktop interaction require separate evidence; this is not certification.
+locally filtered samples, one-click HTTP lookup and rendered result fields. The initial paired Customer Inquiry generation is now implemented in [Dafrion 0717be0](https://github.com/FreeTAKTeam/Dafrion/commit/0717be064d2b2dc29d65c5c59337a50f6286644a), using the lookup runtime at [DigitalRust 3e005e3](https://github.com/FreeTAKTeam/DigitalRust/commit/3e005e39f6413947b0a216bcd236192bbd056f28). The owner reports the initial generation complete (2026-12-02). The cartridges emit the persistent server and native lookup client from the same input package; the CLI regression checks repeatable output and receipts, matching input digest and preservation of custom files. See the [generation milestone in the register](README.md#generation-milestone--2026-12-02) for the pinned evidence and remaining gates.
+
+The CRM package is unapproved and the generated service is unbound. A pinned end-to-end execution log, differential acceptance against FastAPI and physical desktop interaction remain to be recorded. Decision status remains Proposed; implementation remains Partial for this acceptance scope. This is not certification.
