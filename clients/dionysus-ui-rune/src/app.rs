@@ -142,6 +142,11 @@ pub struct State {
     pub returning: Option<(Location, String, Location)>,
     /// The entity a delete waits on the person's confirmation for (Dionysus 2.8).
     pub confirm: Option<Id>,
+    /// A composed child that Remove deletes once the person confirms: (the parent's role, the child).
+    pub removing: Option<(&'static str, Id)>,
+    /// A create form's identifier input set from the parent it is created for, by composition:
+    /// (the form, the input). It shows the parent and cannot be changed there.
+    pub fixed: Option<(Location, String)>,
     /// Events from the in-process server's bus, taken at the next delivery. None over HTTP.
     events: Option<mpsc::Receiver<Event>>,
     /// Over HTTP: when the view is read again next (see [`POLL`]).
@@ -230,6 +235,8 @@ impl State {
             picking: None,
             returning: None,
             confirm: None,
+            removing: None,
+            fixed: None,
             events: None,
             next_poll: POLL,
             checks: None,
@@ -302,6 +309,8 @@ impl State {
     fn refresh(&mut self) {
         self.picking = None;
         self.confirm = None;
+        self.removing = None;
+        self.fixed = None;
         self.reread();
     }
 
@@ -440,7 +449,7 @@ impl State {
                 .view()
                 .widgets
                 .iter()
-                .filter(|w| if matches!(w.source, Source::Role(_)) { self.aggregation_input(w, &update.input) } else { w.editable })
+                .filter(|w| if matches!(w.source, Source::Role(_)) { self.to_one_input(w, &update.input) } else { w.editable })
                 .filter(|w| !desc.hidden(k.ty, w.name))
                 .map(|w| {
                     if let Source::Role(side) = w.source {
@@ -478,15 +487,21 @@ impl State {
             .collect()
     }
 
-    /// An aggregation widget the update operation takes an identifier for: the form selects it.
-    fn aggregation_input(&self, w: &Widget, input: &[digitalrust_core::operation::Field]) -> bool {
-        w.component == Component::Aggregation && input.iter().any(|f| f.name == w.name && f.ty == FieldType::Id)
+    /// A to-one role widget, of whatever relationship kind, the update operation takes an
+    /// identifier for: the form selects it. (The generic update takes none for a composition.)
+    fn to_one_input(&self, w: &Widget, input: &[digitalrust_core::operation::Field]) -> bool {
+        matches!(w.source, Source::Role(side) if side.far.max == Some(1)) && input.iter().any(|f| f.name == w.name && f.ty == FieldType::Id)
     }
 
-    /// Whether the edit form of the entity on screen selects for the aggregation widget `role`.
+    /// Whether the edit form of the entity on screen selects for the role widget `role`.
     pub fn form_selects(&self, role: &str) -> bool {
         let input = &self.operation(self.kind().update).input;
-        self.view_of(ViewKind::Edit).widget(role).is_some_and(|w| self.aggregation_input(w, input))
+        self.view_of(ViewKind::Edit).widget(role).is_some_and(|w| self.to_one_input(w, input))
+    }
+
+    /// Whether the form on screen's identifier input `name` was set by the parent it is created for.
+    pub fn is_fixed(&self, name: &str) -> bool {
+        self.fixed.as_ref().is_some_and(|(form, input)| form == self.location() && input == name)
     }
 
     /// Whether the server allowed creating a `far` (PermissionGuard).
@@ -505,7 +520,8 @@ impl State {
     }
 
     /// New… on the parent's end `role` of the entity on screen: the child's create form, with this
-    /// entity already set in its draft. Its create is the usual one request.
+    /// entity already set in its draft (and not changeable there, for a composition: the child is
+    /// created as this one's part). Its create is the usual one request.
     pub fn new_child(&mut self, role: &str, far: &'static Kind) {
         let at = self.location().clone();
         let (Some(near), Ok(side)) = (at.entity.clone(), self.desc.model.side(self.kind().ty, role)) else { return };
@@ -513,6 +529,9 @@ impl State {
         let form = self.location().clone();
         if form != at {
             *self.client.draft_mut(&form) = Fields::from([(side.near.role.to_owned(), Value::text(near.as_str()))]);
+            if side.relationship.kind == digitalrust_core::entity::Kind::Composition {
+                self.fixed = Some((form, side.near.role.to_owned()));
+            }
         }
     }
 
@@ -547,10 +566,20 @@ impl State {
         }
         let ty = self.kind().ty;
         let shown = self.shown_values();
+        let at = self.location();
         self.form_fields()
             .into_iter()
-            .filter(|f| f.ty != FieldType::Id)
             .filter_map(|f| {
+                if f.ty == FieldType::Id {
+                    // A required end (minimum 1) left empty: the client says so, rather than
+                    // letting the server create a default entity for it (Aphrodites 1.7).
+                    let far = self.desc.model.side(ty, &f.name).ok().filter(|s| self.desc.choose_required && s.far.min >= 1)?.far;
+                    let chosen = self.client.draft(at).is_some_and(|d| d.get(&f.name).is_some_and(|v| *v != Value::text("")));
+                    let current = at.entity.as_ref().and_then(|id| self.client.entity(id)).and_then(|r| related(&r.data, &f.name)).is_some_and(|l| !l.is_empty());
+                    let what = crate::description::noun(far.entity_type);
+                    let article = if what.starts_with(['a', 'e', 'i', 'o', 'u']) { "an" } else { "a" };
+                    return (!chosen && !current).then(|| Problem { field: f.name, check: "required", message: format!("Choose {article} {what}") });
+                }
                 let restrictions = self.desc.model.values(ty).find(|d| d.name == f.name).map_or(&[][..], |d| d.restrictions);
                 let pattern = f.hint.and_then(|h| h.pattern).and_then(|p| Some((self.patterns.get(p.regex)?, p.message)));
                 let rules = crate::validation::Rules { integer: f.ty == FieldType::Integer, restrictions, editor: f.hint.and_then(|h| h.editor.as_ref()), pattern };
@@ -625,6 +654,19 @@ impl State {
             None => (at.entity, a.far.zip(far).map(|(input, id)| (input.to_owned(), Value::text(id.as_str()))).into_iter().collect()),
         };
         self.gesture(at.controller, Gesture::Submit { action: a.action, entity, draft });
+    }
+
+    /// Remove on the composed child `child` of the parent's end `role`: waits for confirmation.
+    pub fn ask_remove(&mut self, role: &'static str, child: Id) {
+        self.removing = Some((role, child));
+    }
+
+    /// The confirmed Remove: one request, the far type's delete of the child (Dionysus 2.6).
+    pub fn confirm_remove(&mut self) {
+        let Some((role, child)) = self.removing.take() else { return };
+        let at = self.location().clone();
+        let Some(a) = self.desc.role_action(at.controller, role, Offer::Remove) else { return };
+        self.gesture(at.controller, Gesture::Choose { action: a.action, entity: Some(child) });
     }
 
     /// What a delete of the entity on screen takes with it: each child it owns by composition.
@@ -710,7 +752,7 @@ pub(crate) fn editor_words(editor: &Editor) -> String {
         Editor::Multiline => "multi-line text".into(),
         Editor::RichText => "multi-line text, shown plain".into(),
         Editor::Date => "date, YYYY-MM-DD".into(),
-        Editor::File => "file name".into(),
+        Editor::File => "path of a file on this computer".into(),
         Editor::Link => "link".into(),
         Editor::Secret => "secret text".into(),
         Editor::Choice(values) => format!("one of {}", values.join(", ")),

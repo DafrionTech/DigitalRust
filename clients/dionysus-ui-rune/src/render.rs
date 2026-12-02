@@ -7,6 +7,7 @@ use crate::app::{AppClock, FormField, Kind, Offer, Pick, State, editor_words, is
 use crate::civil::{self, Date};
 use digitalrust_client_core::Clock;
 use crate::description::{AppDescription, Display, Editor, Hint, noun, words};
+use crate::picture::{Pictures, Shown};
 use crate::transport::{related, show};
 use digitalrust_client_core::controller::Gesture;
 use digitalrust_client_core::transport::{Record, Refused};
@@ -15,7 +16,7 @@ use digitalrust_core::operation::FieldType;
 use digitalrust_client_runtime::{Ending, Location, Reachability, Status};
 use digitalrust_core::entity::Kind as RelKind;
 use digitalrust_core::id::Id;
-use rune::{Color, Current, Cx, El, Key, KeyEvent, Link, LiveRegion, ScrollSpec, TextEdit, TextStyle, Tx, col, icon, row, text};
+use rune::{Color, Current, Cx, El, FileDialogOptions, FileDialogResult, Key, KeyEvent, Link, LiveRegion, ScrollSpec, SurfaceFit, TextEdit, TextStyle, Tx, col, icon, row, text};
 use rune_kit::{BySize, Button, ButtonMetrics, ButtonVariant, Cell, ControlSize, Dialog, DialogMetrics, FieldMetrics, Kit, PaletteFocus, PaletteSeed, Placement, PopupRowMetrics, Select, SelectAppearance, Spinner, Table, TableColumn, TableState, TableStyle, TextArea, TextAreaMetrics, TextInput};
 use crate::settings::{Choice, Settings};
 use dionysus_theme::{Density, Geometry, Look, Motion, TOUCH_TARGET, TYPE, TypeStep};
@@ -44,21 +45,69 @@ pub struct Ui {
     /// The Settings standard function: whether its page is open, and the saved choices. Like
     /// `look`, no controller, descriptor or gesture sees it.
     pub settings: Settings,
+    /// The images values point at (`Display::Image`), per location for the session.
+    pub pictures: Pictures,
+    /// Opens the file chooser of a file field ([`native_chooser`]; tests put a fake here).
+    pub chooser: FileChooser,
+    /// The file field whose chooser could not open, and why.
+    pub file_problem: Option<(String, String)>,
+}
+
+/// Opens a file chooser for the form input named by the `&str`; its answer goes to
+/// [`Ui::chosen`]. A seam: the client's is [`native_chooser`], tests answer with a fixed path or
+/// a cancellation, so no dialog ever shows in a test.
+pub type FileChooser = fn(&mut Ui, &str, &mut Tx);
+
+/// The operating system's file chooser, through Rune (the XDG desktop portal on Linux, the system
+/// dialogs on macOS and Windows), shown after this frame; the window keeps running while it is up.
+pub fn native_chooser(_: &mut Ui, field: &str, tx: &mut Tx) {
+    let field = field.to_owned();
+    let options = FileDialogOptions { title: format!("Choose a file for {field}"), ..FileDialogOptions::default() };
+    tx.open_file(options, move |s: &mut Ui, answer, _: &mut Tx| s.chosen(&field, answer));
 }
 
 impl Ui {
     pub fn new(app: State) -> Self {
         let diagram = crate::diagram::new(app.desc, &app.operations);
         let settings = Settings { enabled: app.desc.standard.settings, ..Settings::default() };
-        let mut ui = Ui { app, fields: BTreeMap::new(), table: TableState::new().key("list"), filled_at: None, look: Look::default(), gallery: None, diagram, open_select: None, calendar: None, settings };
+        let mut ui = Ui {
+            app,
+            fields: BTreeMap::new(),
+            table: TableState::new().key("list"),
+            filled_at: None,
+            look: Look::default(),
+            gallery: None,
+            diagram,
+            open_select: None,
+            calendar: None,
+            settings,
+            pictures: Pictures::default(),
+            chooser: native_chooser,
+            file_problem: None,
+        };
         ui.sync();
         ui
     }
 
     /// A new client in place of this one, painted the same way.
     pub fn reset(&mut self, app: State) {
-        let (look, gallery, settings) = (self.look, self.gallery, self.settings.clone());
-        *self = Ui { look, gallery, settings, ..Ui::new(app) };
+        let (look, gallery, settings, chooser) = (self.look, self.gallery, self.settings.clone(), self.chooser);
+        let pictures = std::mem::take(&mut self.pictures);
+        *self = Ui { look, gallery, settings, pictures, chooser, ..Ui::new(app) };
+    }
+
+    /// The file chooser's answer for the form input `field`: a chosen file fills it with its
+    /// absolute path; a cancellation leaves it as it was; a chooser that could not open says why.
+    pub fn chosen(&mut self, field: &str, answer: FileDialogResult) {
+        match answer {
+            Ok(Some(path)) => {
+                self.file_problem = None;
+                let path = std::path::absolute(&path).unwrap_or(path);
+                self.type_text(field, &path.to_string_lossy());
+            }
+            Ok(None) => {}
+            Err(e) => self.file_problem = Some((field.to_owned(), e.to_string())),
+        }
     }
 
     /// The person's choice on the Settings page: applied to the whole window at once, and saved
@@ -738,10 +787,18 @@ fn list_report(s: &Ui, k: &Skin) -> El {
     }
     let first = cols[0].0.clone();
     let (strong, ink) = (TextStyle::new(TYPE.body.size, 600.0), k.c.text_strong);
+    let ty = v.entity_type;
     let table = table.cell(move |s: &Ui, i, column| {
         let text = s.app.client.entity(&list_ids(s)[i]).map(|r| cell_text(&r.data, column)).unwrap_or_default();
+        let display = if column.starts_with('@') { Display::Text } else { desc.display_of(ty, column) };
         if text.is_empty() {
             Cell::text("—").muted()
+        } else if display == Display::Link {
+            Cell::el(link(&text, column, &Skin::new(s.look)).truncate().shrink().min_w(0.0))
+        } else if display == Display::Image {
+            // A thumbnail inside the row's height (40 points, 32 dense).
+            let side = row_height - 8.0;
+            Cell::el(picture(s, &text, column, [side * 1.5, side], Caption::Beside, &Skin::new(s.look)))
         } else if column == first {
             // The entity's own name, as the List Report's first column sets it.
             Cell::el(rune::text(text.clone()).font(strong).color(ink).truncate().shrink().min_w(0.0).help_when_truncated(text))
@@ -863,8 +920,11 @@ fn property(s: &Ui, ty: &str, w: &Widget, hint: Option<&Hint>, k: &Skin) -> El {
     };
     let edit = s.fields.get(name).cloned().unwrap_or_default();
     let multiline = matches!(editor, Some(Editor::Multiline | Editor::RichText));
-    let shown = if hint.is_some_and(|h| h.display == Display::Link) {
+    let display = hint.map_or(Display::Text, |h| h.display);
+    let shown = if display == Display::Link {
         link(edit.text.as_str(), name, k)
+    } else if display == Display::Image {
+        picture(s, edit.text.as_str(), name, [240.0, 180.0], Caption::Under, k)
     } else if multiline {
         TextArea::new(&edit).label(name).description(what).placeholder("—").read_only(true).plain().auto_grow(1, 8).width(None).on_edit(move |s: &mut Ui| s.fields.entry(name.to_owned()).or_default()).build(k)
     } else {
@@ -883,11 +943,53 @@ fn property(s: &Ui, ty: &str, w: &Widget, hint: Option<&Hint>, k: &Skin) -> El {
     };
     // shortcut: a plain field still pads its text by the field padding; pulled back so the value
     // lines up with its label. Drop once rune-kit's plain field takes its own padding.
-    let is_link = hint.is_some_and(|h| h.display == Display::Link);
-    let shown = if is_link { shown } else { shown.ml(-12.0) };
+    let plain = display == Display::Text;
+    let shown = if plain { shown.ml(-12.0) } else { shown };
     let item = col().key(format!("prop-{name}")).gap(4.0).min_w(0.0).child(k.overline(&s.app.desc.caption(ty, name), k.c.text_weak)).child(shown);
-    // Two per line where there is room; long text and links across the panel.
-    if multiline || is_link { item.w_full() } else { item.w(120.0).min_w(120.0).grow(1.0).mr(k.s(16.0)) }
+    // Two per line where there is room; long text, links and images across the panel.
+    if multiline || !plain { item.w_full() } else { item.w(120.0).min_w(120.0).grow(1.0).mr(k.s(16.0)) }
+}
+
+/// Where an image value's words go: under it (the Object Page: the location, and why when it
+/// cannot be shown), beside it (a List Report cell: the location), or only why when it cannot be
+/// shown (a relationship row and a field's preview, where the location is already on screen).
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub(crate) enum Caption {
+    Under,
+    Beside,
+    Why,
+}
+
+/// An image value (`Display::Image`): the image at `location`, fitted into `size` points, named
+/// for assistive technology by `name` and the file's name, the location as its description. While
+/// it loads, a skeleton of that size; when it cannot be shown, a broken-image box whose
+/// description says why. "—" when there is none.
+pub(crate) fn picture(s: &Ui, location: &str, name: &str, size: [f32; 2], caption: Caption, k: &Skin) -> El {
+    if location.is_empty() {
+        return text("—").color(k.c.text_weak);
+    }
+    let file = location.rsplit('/').next().unwrap_or(location);
+    let frame = |e: El| e.w(size[0]).min_w(size[0]).h(size[1]).radius(k.geometry.field_radius).role("image");
+    let (image, failed) = match s.pictures.get(location) {
+        Shown::Loading => (frame(rune::el()).fill(k.raised).busy(true).label(format!("{name}: {file}, loading")).description(location.to_owned()), None),
+        Shown::Loaded(pixels) => (frame(rune::el()).pixels_fit(&pixels, SurfaceFit::Fit).label(format!("{name}: {file}")).description(location.to_owned()), None),
+        Shown::Failed(why) => {
+            let glyph = text("×").font(TextStyle::new((size[1] * 0.5).clamp(12.0, 28.0), 500.0)).color(k.c.text_weak).a11y_hidden();
+            let box_ = frame(row().center()).border(1.0, k.c.border_base).border_dash(4.0, 3.0).label(format!("{name}: {file}, not shown")).description(format!("{why}: {location}")).child(glyph);
+            (box_, Some(why))
+        }
+    };
+    let words = match (caption, &failed) {
+        (Caption::Under, Some(why)) => format!("Not shown: {why}. {location}"),
+        (Caption::Under | Caption::Beside, _) => location.to_owned(),
+        (Caption::Why, Some(why)) => format!("Not shown: {why}"),
+        (Caption::Why, None) => return image,
+    };
+    let words = k.caption(words).a11y_hidden();
+    match caption {
+        Caption::Under => col().gap(6.0).min_w(0.0).child(image).child(words.wrap()),
+        _ => row().gap(8.0).center_y().min_w(0.0).child(image).child(words.truncate().shrink().min_w(0.0)),
+    }
 }
 
 /// LinkField, read-only: the value as a link the system browser opens; "—" when there is none.
@@ -932,10 +1034,13 @@ fn relationship(s: &Ui, controller: &'static str, w: &Widget, record: &Record, k
             Offer::Clear => w.offers.clear,
             Offer::Attach => w.offers.attach,
             Offer::Detach => w.offers.detach,
+            Offer::Remove => w.offers.remove,
         };
         allows && s.app.desc.role_action(controller, role, offer).is_some_and(|a| s.app.client.permission(controller, a.action).offered())
     };
     let item = |key: String| row().key(key).w_full().gap(k.s(10.0)).px(k.s(10.0)).py(4.0).min_h(40.0).center_y().fill(k.ground).border(1.0, k.divider).radius(8.0);
+    // An entity known by an image value shows it beside its label.
+    let by_image = s.app.desc.label_attribute(far.entity_type).is_some_and(|a| s.app.desc.display_of(far.entity_type, a) == Display::Image);
     let listed = related(record, role);
     let items: Vec<El> = match &listed {
         None => vec![item("unknown".into()).child(text("Not in the server's answer.").color(k.c.text_weak))],
@@ -949,22 +1054,40 @@ fn relationship(s: &Ui, controller: &'static str, w: &Widget, record: &Record, k
                     Some(t) => {
                         let id = id.clone();
                         let (font, ink) = (k.ty(TYPE.body), k.link);
-                        let shown = l.clone();
-                        Button::new(l.clone())
+                        // An entity known by an image's location shows the file's name beside the
+                        // image; its whole location stays its accessible name and help.
+                        let shown = short_label(s.app.desc, far.entity_type, &l);
+                        let button = Button::new(l.clone())
                             .variant(ButtonVariant::Ghost)
                             .control_size(ControlSize::Small)
-                            .help(format!("Open {} {l}", noun(t.ty)))
-                            .label_with(move |_, _| text(shown).font(font).color(ink))
-                            .on_press(move |s: &mut Ui| s.app.open(controller, t, id.clone()))
-                            .build(k)
-                            .press_on_return()
+                            .help(format!("Open {} {l}", noun(t.ty)));
+                        if by_image {
+                            // A file name may be long: it takes the free room and is cut short, so
+                            // the row's own offers stay on it.
+                            button
+                                .label_with(move |_, _| row().grow(1.0).min_w(0.0).child(text(shown).font(font).color(ink).truncate().shrink().min_w(0.0)))
+                                .on_press(move |s: &mut Ui| s.app.open(controller, t, id.clone()))
+                                .build(k)
+                                .press_on_return()
+                                .grow(1.0)
+                                .shrink()
+                                .min_w(0.0)
+                        } else {
+                            button.label_with(move |_, _| text(shown).font(font).color(ink)).on_press(move |s: &mut Ui| s.app.open(controller, t, id.clone())).build(k).press_on_return()
+                        }
                     }
                     // No public operation (Poster): shown inside this entity only.
                     None => text(l.clone()).font(k.ty(TYPE.body)).color(k.c.text_strong),
                 };
-                let mut e = item(format!("item-{}", id.as_str())).child(open).child(spacer());
+                let thumbnail = by_image.then(|| picture(s, &l, role, [42.0, 28.0], Caption::Why, k));
+                // The free room: an image's file name takes it, otherwise a spacer.
+                let gap = (target.is_none() || !by_image).then(spacer);
+                let mut e = item(format!("item-{}", id.as_str())).children(thumbnail).child(open).children(gap);
                 if offered(Offer::Detach) {
                     e = e.child(quiet(format!("Detach {l}"), "Detach".into(), k).on_press(move |s: &mut Ui| s.app.relate(role, Offer::Detach, Some(id.clone()))).build(k).press_on_return());
+                } else if offered(Offer::Remove) {
+                    // A composed child is deleted, not detached: it does not outlive its parent link.
+                    e = e.child(quiet(format!("Remove {l}"), "Remove…".into(), k).help(format!("Delete {l}")).on_press(move |s: &mut Ui| s.app.ask_remove(role, id.clone())).build(k).press_on_return());
                 }
                 e
             })
@@ -980,7 +1103,8 @@ fn relationship(s: &Ui, controller: &'static str, w: &Widget, record: &Record, k
     }
     // New…: from the parent's end, the child's create form with this entity set; from the child's
     // end, through the edit form, so the new entity is selected in its draft (Aphrodites 1.5).
-    if let Some(t) = target.filter(|t| w.component == Component::Aggregation && w.offers.add && s.app.can_create(t)) {
+    // A composition offers Add only from the parent's end, so its New… always sets the parent.
+    if let Some(t) = target.filter(|t| matches!(w.component, Component::Aggregation | Component::Composition) && w.offers.add && s.app.can_create(t)) {
         let label = format!("New {}…", noun(t.ty));
         let new = if side.near_is_parent {
             Some(quiet(label.clone(), label, k).on_press(move |s: &mut Ui| s.app.new_child(role, t)))
@@ -1157,7 +1281,7 @@ fn form(s: &Ui, k: &Skin, layer: &mut Vec<El>) -> El {
     let refusal = s.app.refusal().filter(|(i, _)| i.field.is_some());
     let message = |f: &FormField| problems.iter().find(|p| p.field == f.name).map(|p| p.message.clone()).or_else(|| refusal.as_ref().filter(|(i, _)| i.field.as_deref() == Some(f.name.as_str())).map(|(i, _)| i.message.clone()));
     let fields = s.app.form_fields();
-    let wide = |f: &FormField| matches!(f.hint.and_then(|h| h.editor.as_ref()), Some(Editor::Multiline | Editor::RichText));
+    let wide = |f: &FormField| matches!(f.hint.and_then(|h| h.editor.as_ref()), Some(Editor::Multiline | Editor::RichText | Editor::File));
     let mut values = Vec::new();
     let mut references = Vec::new();
     for f in &fields {
@@ -1173,14 +1297,17 @@ fn form(s: &Ui, k: &Skin, layer: &mut Vec<El>) -> El {
     }
     // Roles to many at both ends have no field: their panels attach and detach at once, one
     // request each, as on the Object Page (Dionysus 2.6).
-    let attached = record.map(|r| {
-        let v = s.app.view();
-        let roles = v.widgets.iter().filter(|w| w.offers.attach && !s.app.desc.hidden(kind.ty, w.name) && s.app.desc.role_action(v.controller, w.name, Offer::Attach).is_some());
-        roles.map(|w| relationship(s, v.controller, w, &r.data, k)).collect::<Vec<El>>()
-    });
-    let attached = attached.unwrap_or_default();
-    let immediate = !attached.is_empty();
-    references.extend(attached);
+    // So do a composition's children from the parent's end: Add opens the child's create form,
+    // Remove deletes the child.
+    let v = s.app.view();
+    let panel = |w: &&Widget, offer: Offer| !s.app.desc.hidden(kind.ty, w.name) && s.app.desc.role_action(v.controller, w.name, offer).is_some();
+    let attaching = v.widgets.iter().filter(|w| w.offers.attach && panel(w, Offer::Attach)).collect::<Vec<_>>();
+    let composing = v.widgets.iter().filter(|w| w.offers.remove && panel(w, Offer::Remove)).collect::<Vec<_>>();
+    if let Some(r) = record {
+        references.extend(attaching.iter().chain(&composing).map(|w| relationship(s, v.controller, w, &r.data, k)));
+    }
+    let immediate = record.is_some() && !attaching.is_empty();
+    let parts = record.is_some() && !composing.is_empty();
     let main = k.panel("values", &words(kind.ty)).w(400.0).grow(2.0).child(row().w_full().flex_wrap().gaps(k.s(16.0), k.s(20.0)).children(values));
     let (action, what) = if at.entity.is_some() { ("Save", "update") } else { ("Create", "create") };
     // Save waits while a field shows a problem; the reason is said beside it and to assistive technology.
@@ -1198,10 +1325,12 @@ fn form(s: &Ui, k: &Skin, layer: &mut Vec<El>) -> El {
         .build(k)
         .press_on_return();
     let cancel = Button::new("Cancel").control_size(ControlSize::Large).on_press(|s: &mut Ui| s.app.back()).build(k).press_on_return();
-    let note = match (at.entity.is_some(), immediate) {
-        (true, true) => "Return in a field saves; Save sends the selections too. Attach and Detach take effect at once.",
-        (true, false) => "Return in a field saves; Save sends the selections too. Other relationships change on the entity's page.",
-        (false, _) => "Return in a field sends the form.",
+    let note = match (at.entity.is_some(), immediate, parts) {
+        (true, true, true) => "Return in a field saves; Save sends the selections too. Attach, Detach and Remove take effect at once.",
+        (true, true, false) => "Return in a field saves; Save sends the selections too. Attach and Detach take effect at once.",
+        (true, false, true) => "Return in a field saves; Save sends the selections too. Remove takes effect at once.",
+        (true, false, false) => "Return in a field saves; Save sends the selections too. Other relationships change on the entity's page.",
+        (false, ..) => "Return in a field sends the form.",
     };
     let note = match &blocked {
         Some(reason) => text(reason.clone()).font(k.ty(TYPE.caption)).color(k.c.danger.fg),
@@ -1227,7 +1356,7 @@ fn form(s: &Ui, k: &Skin, layer: &mut Vec<El>) -> El {
 
 /// One input with its label above, its control, its problem under it and what it takes: a
 /// TextField or IntegerField, or an EntityPicker; with a hint, a TextArea, a DatePicker, a
-/// Select, a link, a file name or a masked secret.
+/// Select, a link, a file chooser or a masked secret; a link or an image previewed under it.
 fn form_field(s: &Ui, f: &FormField, message: Option<String>, k: &Skin, layer: &mut Vec<El>) -> El {
     let invalid = message.is_some();
     let about = match &message {
@@ -1248,6 +1377,11 @@ fn form_field(s: &Ui, f: &FormField, message: Option<String>, k: &Skin, layer: &
         let name = f.name.clone();
         let (font, ink) = (k.ty(TYPE.body), if shown.is_some() { k.c.text_strong } else { k.c.text_weak });
         let words = shown.clone().unwrap_or_else(|| "None chosen".to_owned());
+        // Created as the part of this parent (composition): shown, not changeable here.
+        if s.app.is_fixed(&f.name) {
+            let value = text(words.clone()).font(font).color(k.c.text_strong).label(format!("{}: {words}", f.name)).description(format!("the {} it is created for; not changeable here", noun(t.ty))).px(12.0).py(10.0).w_full().fill(k.raised).radius(k.geometry.field_radius);
+            return col().key(format!("field-{}", f.name)).gap(6.0).min_w(0.0).child(text(s.app.desc.caption(s.app.kind().ty, &f.name)).font(k.ty(TYPE.label)).color(k.c.text_strong)).child(value).child(k.caption(format!("Set by the {} this {} is created for.", noun(t.ty), noun(s.app.kind().ty))).wrap());
+        }
         let chevron = k.glyph.chevron_down;
         let muted = k.c.text_weak;
         // A select-like trigger that shows the current choice and opens the picker under it.
@@ -1278,6 +1412,8 @@ fn form_field(s: &Ui, f: &FormField, message: Option<String>, k: &Skin, layer: &
         c
     } else if let Some(Editor::Choice(values)) = editor {
         choice(s, f, values, invalid, k, layer)
+    } else if editor == Some(&Editor::File) {
+        file_field(s, f, about, invalid, k)
     } else if let Some(Editor::Multiline | Editor::RichText) = editor {
         // Rich text is edited and shown as plain multi-line text for now (ADR-019).
         let edit = s.fields.get(&f.name).cloned().unwrap_or_default();
@@ -1312,8 +1448,7 @@ fn form_field(s: &Ui, f: &FormField, message: Option<String>, k: &Skin, layer: &
                 s.app.set_text(&typed, &text);
             })
             .on_submit(|s: &mut Ui, _: &mut Tx| s.app.submit());
-        // shortcut: a file is edited as its name in a text field; add a file chooser once the
-        // wire carries files. A secret is masked; a link edits as text.
+        // A secret is masked; a link edits as text.
         if editor == Some(&Editor::Secret) {
             input = input.secure();
         }
@@ -1333,7 +1468,58 @@ fn form_field(s: &Ui, f: &FormField, message: Option<String>, k: &Skin, layer: &
     if let Some(m) = message {
         field = field.child(text(format!("● {m}")).font(k.ty(TYPE.caption)).color(k.c.danger.fg).wrap());
     }
-    field.child(k.caption(f.about.clone()).wrap())
+    if let Some((_, why)) = s.file_problem.as_ref().filter(|(at, _)| *at == f.name) {
+        field = field.child(text(format!("● The file chooser could not open: {why}")).font(k.ty(TYPE.caption)).color(k.c.danger.fg).wrap().live_region(LiveRegion::Assertive));
+    }
+    field = field.child(k.caption(f.about.clone()).wrap());
+    // A link or an image: what the value shows, under its field.
+    let value = s.fields.get(&f.name).map_or("", |e| e.text.as_str());
+    match f.hint.map_or(Display::Text, |h| h.display) {
+        _ if value.is_empty() => field,
+        Display::Link => field.child(row().key("preview").w_full().child(link(value, &f.name, k))),
+        Display::Image => field.child(row().key("preview").w_full().child(picture(s, value, &format!("Preview of {}", f.name), [96.0, 72.0], Caption::Why, k))),
+        Display::Text => field,
+    }
+}
+
+/// A file field: the path typed or chosen, a Browse… button that opens the operating system's file
+/// chooser, and Clear once it holds one. Only forms have it; read-only values have no button.
+// shortcut: the path of a file on this computer is stored as the value; the file itself is not
+// uploaded, since the generated server has no upload operation. Add one with an upload contract.
+fn file_field(s: &Ui, f: &FormField, about: String, invalid: bool, k: &Skin) -> El {
+    let edit = s.fields.get(&f.name).cloned().unwrap_or_default();
+    let (name, typed) = (f.name.clone(), f.name.clone());
+    let input = TextInput::new(&edit)
+        .label(f.name.clone())
+        .description(about)
+        .placeholder("no file chosen")
+        .invalid(invalid)
+        .text_style(k.ty(TYPE.body))
+        .width(None)
+        .on_edit(move |s: &mut Ui| s.fields.entry(name.clone()).or_default())
+        .on_change(move |s: &mut Ui, _: &mut Tx| {
+            let text = s.fields.get(&typed).map(|e| e.text.as_str().to_owned()).unwrap_or_default();
+            s.app.set_text(&typed, &text);
+        })
+        .on_submit(|s: &mut Ui, _: &mut Tx| s.app.submit());
+    let field = f.name.clone();
+    let browse = Button::new(format!("Browse files for {}", f.name))
+        .control_size(ControlSize::Large)
+        .help("Choose a file on this computer; its path fills the field")
+        .label_with(|font, ink| text("Browse…").font(font).color(ink))
+        .on_press_tx(move |s: &mut Ui, tx: &mut Tx| {
+            let choose = s.chooser;
+            choose(s, &field, tx);
+        })
+        .build(k)
+        .press_on_return()
+        .has_popup(rune::HasPopup::Dialog);
+    let mut line = row().w_full().gap(k.s(8.0)).center_y().child(col().key(format!("input-{}", f.name)).grow(1.0).shrink().min_w(0.0).child(input.build(k))).child(browse);
+    if !edit.text.is_empty() {
+        let clear = f.name.clone();
+        line = line.child(quiet(format!("Clear {}", f.name), "Clear".into(), k).on_press(move |s: &mut Ui| s.type_text(&clear, "")).build(k).press_on_return());
+    }
+    line
 }
 
 /// The open calendar: which date field it fills and the day the keyboard is on.
@@ -1494,18 +1680,68 @@ fn choice(s: &Ui, f: &FormField, values: &[&'static str], invalid: bool, k: &Ski
     col().w_full().child(select.h(40.0).radius(k.geometry.field_radius))
 }
 
+/// How an entity of `ty` known by `label` is named in a sentence or a narrow row: the file's name
+/// when the type is known by an image's location, else the label.
+fn short_label(desc: &AppDescription, ty: &str, label: &str) -> String {
+    let by_image = desc.label_attribute(ty).is_some_and(|a| desc.display_of(ty, a) == Display::Image);
+    if by_image { label.rsplit('/').next().unwrap_or(label).to_owned() } else { label.to_owned() }
+}
+
+/// Dialog: Remove on a composed child waits for confirmation, and says the child is deleted, not
+/// detached, because it does not outlive its parent link.
+fn remove_dialog(s: &Ui, k: &Skin, layer: &mut Vec<El>) {
+    let Some((role, child)) = &s.app.removing else { return };
+    let owner = noun(s.app.kind().ty);
+    let ty = s.app.desc.model.side(s.app.kind().ty, role).map(|side| side.far.entity_type).unwrap_or(role);
+    // Its label as the parent's panel lists it.
+    let on_screen = s.app.location().entity.as_ref().and_then(|id| s.app.client.entity(id));
+    let listed = on_screen.and_then(|r| related(&r.data, role)).and_then(|l| l.into_iter().find(|(id, _)| id == child)).map(|(_, l)| l);
+    let name = listed.map_or_else(|| noun(ty), |l| short_label(s.app.desc, ty, &l));
+    let actions = row()
+        .w_full()
+        .gap(k.s(8.0))
+        .child(spacer())
+        .child(Button::new("Keep").control_size(ControlSize::Large).on_press(|s: &mut Ui| s.app.removing = None).build(k).press_on_return())
+        .child(Button::new(format!("Delete {name}")).variant(ButtonVariant::Danger).control_size(ControlSize::Large).on_press(|s: &mut Ui| s.app.confirm_remove()).build(k).press_on_return());
+    let body = col()
+        .gap(k.s(12.0))
+        .padding(k.s(22.0))
+        .w_full()
+        .child(text(format!("The {owner} owns its {} by composition, so removing it deletes it: it is not kept on its own.", noun(ty))).color(k.c.warning.fg).wrap().live_region(LiveRegion::Assertive))
+        .child(text("The server decides, and may refuse.").font(k.ty(TYPE.label)).color(k.c.text_weak))
+        .child(actions);
+    Dialog::new("remove", format!("Remove and delete {name}?"))
+        .description(format!("This deletes the {} on the server.", noun(ty)))
+        .open(true)
+        .fit()
+        .on_close(|s: &mut Ui| s.app.removing = None)
+        .child(body)
+        .build(k, layer);
+}
+
 /// Dialog: a delete waits for confirmation, and says what the server deletes with it (Dionysus 2.8).
 fn delete_dialog(s: &Ui, k: &Skin, layer: &mut Vec<El>) {
+    remove_dialog(s, k, layer);
     let Some(id) = &s.app.confirm else { return };
     let kind = s.app.kind();
     let record = s.app.client.entity(id).map(|r| &r.data);
     let name = record.and_then(|r| s.app.desc.label(r)).unwrap_or_else(|| noun(kind.ty));
     let mut body = col().gap(k.s(12.0)).padding(k.s(22.0)).w_full();
     for role in s.app.cascade() {
-        let children: Vec<String> = record.and_then(|r| related(r, role)).unwrap_or_default().into_iter().map(|(_, l)| l).collect();
-        let what = if children.is_empty() { role.to_owned() } else { format!("{role} {}", children.join(", ")) };
+        // A composition: the server deletes the children with their parent. Their number when
+        // the answer has them; none to say when it shows there are none.
+        let listed = record.and_then(|r| related(r, role));
+        let far = s.app.desc.model.side(kind.ty, role).map_or(role, |side| side.far.entity_type);
+        let children: Vec<String> = listed.clone().unwrap_or_default().into_iter().map(|(_, l)| short_label(s.app.desc, far, &l)).collect();
+        let owner = noun(kind.ty);
+        let warning = match (listed.is_some(), children.len()) {
+            (true, 0) => continue,
+            (false, _) => format!("Its {role} is deleted with it: the {owner} owns it by composition."),
+            (true, 1) => format!("Its {} {} is deleted with it: the {owner} owns it by composition.", noun(far), children[0]),
+            (true, n) => format!("Its {n} {} ({}) are deleted with it: the {owner} owns them by composition.", s.app.desc.caption(kind.ty, role).to_lowercase(), children.join(", ")),
+        };
         body = body.child(
-            text(format!("Its {what} is deleted with it: the {} owns it by composition.", noun(kind.ty)))
+            text(warning)
                 .color(k.c.warning.fg)
                 .wrap()
                 .live_region(LiveRegion::Assertive),
