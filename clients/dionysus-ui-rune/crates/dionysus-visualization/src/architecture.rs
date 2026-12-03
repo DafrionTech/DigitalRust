@@ -711,6 +711,8 @@ pub enum Swatch {
     CircleLine,
     /// A data mark of this depth (a series or level, said in words too).
     Mark(usize),
+    /// The icon of [`Figure::types`] at this index: a type decorator ([`crate::decorate`]).
+    Type(usize),
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -725,6 +727,10 @@ pub struct Figure {
     /// Where it exceeds its notation's budget, or what it did not draw; empty when all is well.
     pub notes: Vec<String>,
     pub bounds: Rect,
+    /// The model types its decorators show, in legend order; empty when undecorated.
+    pub types: Vec<crate::decorate::TypeIcon>,
+    /// Type decorators, painted over their blocks ([`crate::decorate::decorate`]).
+    pub decorations: Vec<crate::decorate::Decoration>,
 }
 
 impl Figure {
@@ -1286,7 +1292,7 @@ pub(crate) fn finish(n: Notation, title: &str, blocks: Vec<Block>, wires: Vec<Wi
             add(l.rect);
         }
     }
-    Figure { notation: n, title: title.to_owned(), blocks, wires, legend, notes: Vec::new(), bounds: bounds.unwrap_or_default() }
+    Figure { notation: n, title: title.to_owned(), blocks, wires, legend, notes: Vec::new(), bounds: bounds.unwrap_or_default(), types: Vec::new(), decorations: Vec::new() }
 }
 
 /// The legend entries a figure uses, from its notation's vocabulary.
@@ -1844,6 +1850,9 @@ pub fn svg(f: &Figure) -> String {
     for k in f.blocks.iter().filter(|k| !k.role.under()) {
         block(&mut out, k);
     }
+    for d in &f.decorations {
+        svg_icon(&mut out, &f.types[d.kind], d.rect);
+    }
     for l in f.wires.iter().filter_map(|w| w.label.as_ref()) {
         let _ = writeln!(out, r##"<rect x="{:.1}" y="{:.1}" width="{:.1}" height="{:.1}" rx="8" fill="white" stroke="#bbb"/>"##, l.rect.x, l.rect.y, l.rect.w, l.rect.h);
         text(&mut out, l);
@@ -1852,6 +1861,10 @@ pub fn svg(f: &Figure) -> String {
         let y = legend_y + i as f32 * 16.0 + 8.0;
         let x = f.bounds.x;
         let _ = match swatch {
+            Swatch::Type(t) => {
+                svg_icon(&mut out, &f.types[*t], r(x + 11.0, y - 7.0, 14.0, 14.0));
+                Ok(())
+            }
             Swatch::Line | Swatch::Dashed | Swatch::AccentLine | Swatch::CircleLine => {
                 let dash = if *swatch == Swatch::Dashed { r#" stroke-dasharray="4,3""# } else { "" };
                 let c = if *swatch == Swatch::AccentLine { "#c4502f" } else { "#333" };
@@ -1877,6 +1890,25 @@ pub fn svg(f: &Figure) -> String {
     }
     out.push_str("</svg>\n");
     out
+}
+
+/// A type decorator's icon in `at`: its cells scaled into it, or its letters in a ring.
+fn svg_icon(out: &mut String, t: &crate::decorate::TypeIcon, at: Rect) {
+    use crate::decorate::{Icon, Rgba};
+    let _ = writeln!(out, r#"<g><title>{}</title>"#, xml(&t.name));
+    match &t.icon {
+        Icon::Cells { size, cells } => {
+            let k = at.w / size.max(1.0);
+            for (c, Rgba(red, g, b, a)) in cells.iter().filter(|(_, Rgba(.., a))| *a > 0) {
+                let _ = writeln!(out, r##"<rect x="{:.2}" y="{:.2}" width="{:.2}" height="{:.2}" fill="#{red:02x}{g:02x}{b:02x}" fill-opacity="{:.2}"/>"##, at.x + c.x * k, at.y + c.y * k, c.w * k, c.h * k, *a as f32 / 255.0);
+            }
+        }
+        Icon::Letters(l) => {
+            let c = at.center();
+            let _ = writeln!(out, r##"<circle cx="{:.1}" cy="{:.1}" r="{:.1}" fill="white" stroke="#333"/><text x="{:.1}" y="{:.1}" font-size="{:.1}" font-weight="bold" text-anchor="middle" fill="#111">{}</text>"##, c.x, c.y, at.w / 2.0 - 0.5, c.x, c.y + at.h * 0.18, if l.chars().count() > 1 { 6.5 } else { 8.5 }, xml(l));
+        }
+    }
+    out.push_str("</g>\n");
 }
 
 /// A filled arrowhead at `tip` for a segment arriving from `from`.

@@ -1,0 +1,233 @@
+//! Type decorators (ADR-024): a small icon in an element's top right corner that says its model
+//! type, as Dafrion draws a DAF stereotype's decoration, and the same icon in the legend with the
+//! type's name. Optional per figure ([`Decorate`]): by default a figure shows them only when it
+//! draws elements of more than one type, where they tell the types apart; a figure of one type
+//! does without. Renderer-independent: [`decorate`] adds [`Figure::types`] and
+//! [`Figure::decorations`] to any figure whose blocks name their model element, and each
+//! renderer paints them. The host supplies the icons; a type it gives none shows letters. Where
+//! an element shows its decorator, the text that names its type (its tag) is normally left out,
+//! the icon saying it ([`TypeText`]).
+
+use std::collections::BTreeSet;
+
+use crate::Rect;
+use crate::architecture::{Figure, Outline, Role, Source, Swatch, r};
+
+/// When a figure shows type decorators.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum Decorate {
+    /// Only when it draws elements of two or more types.
+    #[default]
+    Auto,
+    Always,
+    Never,
+}
+
+/// Whether an element's type is also said in text (its tag) when it has a decorator.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum TypeText {
+    /// Left out where a decorator shows the type; kept where none does.
+    #[default]
+    Auto,
+    Show,
+}
+
+/// A figure's decorator settings.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct Decorators {
+    pub show: Decorate,
+    pub type_text: TypeText,
+}
+
+/// A colour with alpha, as an icon's pixels have it.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Rgba(pub u8, pub u8, pub u8, pub u8);
+
+#[derive(Clone, Debug, PartialEq)]
+pub enum Icon {
+    /// Filled cells of a square grid `size` units wide: a pixel icon (Dafrion's are 16 by 16).
+    Cells { size: f32, cells: Vec<(Rect, Rgba)> },
+    /// One or two letters in a ring, in the text colour: a type the host gave no icon.
+    Letters(String),
+}
+
+/// A model type's icon and what a person calls the type.
+#[derive(Clone, Debug, PartialEq)]
+pub struct TypeIcon {
+    /// The host's element kind, as the figure's elements carry it.
+    pub kind: String,
+    pub name: String,
+    pub icon: Icon,
+}
+
+/// One drawn decorator: on block `block`, the icon of [`Figure::types`]`[kind]`, at `rect`.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Decoration {
+    pub block: String,
+    pub kind: usize,
+    pub rect: Rect,
+}
+
+/// A decorator's side, in world points.
+pub const ICON: f32 = 14.0;
+
+/// Decorates `f`'s elements with their types' icons when `d.show` says so: `kind_of` gives an
+/// element's kind (empty or `None`: untyped, not decorated) and the text that names its type on
+/// the element (its tag; may be empty), `icons` the host's icons. Element blocks (nodes, scopes,
+/// bands) big enough to hold one get it; a line that only names its type (that text, the type's
+/// name or its kind) is left out unless `d.type_text` says
+/// [`TypeText::Show`]; other text under it is narrowed to end before it; the type's name is added
+/// to the block's accessible name and to the legend.
+pub fn decorate(f: &mut Figure, kind_of: impl Fn(&str) -> Option<(String, String)>, icons: &[TypeIcon], d: Decorators) {
+    let mode = d.show;
+    let typed: Vec<(usize, String, String)> = f
+        .blocks
+        .iter()
+        .enumerate()
+        .filter(|(_, b)| matches!(b.role, Role::Node | Role::Scope | Role::Band) && b.shape != Outline::Text && b.rect.w >= 3.0 * ICON && b.rect.h >= 1.5 * ICON)
+        .filter_map(|(i, b)| match &b.source {
+            Source::Element(id) => kind_of(id).filter(|(k, _)| !k.is_empty()).map(|(k, text)| (i, k, text)),
+            _ => None,
+        })
+        .collect();
+    let kinds: BTreeSet<&str> = typed.iter().map(|(_, k, _)| k.as_str()).collect();
+    if mode == Decorate::Never || kinds.is_empty() || (mode == Decorate::Auto && kinds.len() < 2) {
+        return;
+    }
+    for (i, kind, text) in typed {
+        let t = match f.types.iter().position(|t| t.kind == kind) {
+            Some(t) => t,
+            None => {
+                let icon = icons.iter().find(|t| t.kind == kind).cloned().unwrap_or_else(|| {
+                    let name = local(&kind);
+                    TypeIcon { icon: Icon::Letters(letters(&name, &f.types)), kind: kind.clone(), name }
+                });
+                f.legend.push((Swatch::Type(f.types.len()), icon.name.clone()));
+                f.types.push(icon);
+                f.types.len() - 1
+            }
+        };
+        let b = &mut f.blocks[i];
+        let a = b.rect;
+        // Inside a box's or a pill's top right corner; on a shaped block's bounding box corner.
+        let inset = match b.shape {
+            Outline::Box => 4.0,
+            Outline::Pill => 4.0 + Outline::pill_end(&a) * 0.3,
+            _ => 0.0,
+        };
+        let at = r(a.x + a.w - inset - ICON, a.y + if inset > 0.0 { 4.0 } else { 0.0 }, ICON, ICON);
+        if d.type_text == TypeText::Auto {
+            // The type said in words: the element's tag, the type's name, its kind or the kind's
+            // last segment, whichever the notation drew.
+            let said = [text.as_str(), f.types[t].name.as_str(), kind.as_str(), local(&kind).as_str()].map(|w| w.trim().to_lowercase());
+            b.runs.retain(|r| !said.iter().any(|w| !w.is_empty() && r.text.trim().to_lowercase() == *w));
+        }
+        for run in &mut b.runs {
+            let beside = run.rect.y < at.y + at.h && run.rect.y + run.rect.h > at.y;
+            if beside && run.rect.x + run.rect.w > at.x - 2.0 {
+                run.rect.w = (at.x - 2.0 - run.rect.x).max(0.0);
+            }
+        }
+        b.name = format!("{}, {}", b.name, f.types[t].name);
+        f.decorations.push(Decoration { block: b.id.clone(), kind: t, rect: at });
+    }
+}
+
+/// A kind IRI's last segment: "dController" for "…/model#dController".
+fn local(kind: &str) -> String {
+    kind.rsplit(['#', '/', ':']).next().unwrap_or(kind).to_owned()
+}
+
+/// Letters for `name` that no other type in `taken` shows: its first capital, else its first
+/// two capitals, else its first two letters, else a number.
+fn letters(name: &str, taken: &[TypeIcon]) -> String {
+    let caps: String = name.chars().filter(|c| c.is_uppercase()).collect();
+    let first = name.chars().next().map(|c| c.to_uppercase().collect::<String>()).unwrap_or_default();
+    let two: String = name.chars().take(2).collect::<String>();
+    let used = |s: &str| taken.iter().any(|t| t.icon == Icon::Letters(s.to_owned()));
+    [caps.chars().take(1).collect::<String>(), caps.chars().take(2).collect(), first, two]
+        .into_iter()
+        .find(|s| !s.is_empty() && !used(s))
+        .unwrap_or_else(|| (taken.len() + 1).to_string())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::architecture::{Component, Landscape, Notation, figure};
+
+    fn two_kinds() -> Landscape {
+        let c = |id: &str, kind: &str| Component { id: id.into(), name: format!("The {id} element"), kind: kind.into(), ..Component::default() };
+        Landscape { title: "t".into(), components: vec![c("a", "urn:m#dController"), c("b", "urn:m#dTable"), c("c", "urn:m#dTable")], ..Landscape::default() }
+    }
+
+    fn kinds(l: &Landscape) -> impl Fn(&str) -> Option<(String, String)> + '_ {
+        |id| l.component(id).map(|c| (c.kind.clone(), c.tag.clone()))
+    }
+
+    fn with(show: Decorate) -> Decorators {
+        Decorators { show, ..Decorators::default() }
+    }
+
+    #[test]
+    fn two_types_are_decorated_and_listed_one_type_is_not() {
+        let l = two_kinds();
+        let mut f = figure(Notation::Architecture, &l).unwrap();
+        let table = TypeIcon { kind: "urn:m#dTable".into(), name: "Table".into(), icon: Icon::Cells { size: 16.0, cells: vec![(r(0.0, 0.0, 16.0, 16.0), Rgba(1, 2, 3, 255))] } };
+        decorate(&mut f, kinds(&l), std::slice::from_ref(&table), with(Decorate::Auto));
+        assert_eq!(f.decorations.len(), 3);
+        assert_eq!(f.types.iter().map(|t| t.name.as_str()).collect::<Vec<_>>(), ["dController", "Table"]);
+        assert_eq!(f.types[0].icon, Icon::Letters("C".into()));
+        assert!(f.legend.contains(&(Swatch::Type(1), "Table".into())));
+        // Each sits in its block's top right corner, and no text runs under it.
+        for d in &f.decorations {
+            let b = f.block(&d.block).unwrap();
+            assert!(d.rect.x + d.rect.w <= b.rect.x + b.rect.w && d.rect.y >= b.rect.y, "{d:?}");
+            assert!(b.runs.iter().all(|t| t.rect.y >= d.rect.y + d.rect.h || t.rect.y + t.rect.h <= d.rect.y || t.rect.x + t.rect.w <= d.rect.x), "{b:?}");
+            assert!(b.name.ends_with(&f.types[d.kind].name));
+        }
+
+        let one = Landscape { components: l.components[1..].to_vec(), ..l.clone() };
+        let mut g = figure(Notation::Architecture, &one).unwrap();
+        let before = g.clone();
+        decorate(&mut g, kinds(&one), &[table], with(Decorate::Auto));
+        assert_eq!(g, before, "one type: nothing to tell apart");
+        decorate(&mut g, kinds(&one), &[], with(Decorate::Always));
+        assert_eq!(g.decorations.len(), 2);
+
+        let mut h = figure(Notation::Architecture, &l).unwrap();
+        decorate(&mut h, kinds(&l), &[], with(Decorate::Never));
+        assert!(h.decorations.is_empty() && h.types.is_empty());
+    }
+
+    #[test]
+    fn a_decorated_element_leaves_its_type_text_out_unless_told_to_show_it() {
+        let mut l = two_kinds();
+        for c in &mut l.components {
+            c.tag = c.kind.rsplit('#').next().unwrap().to_owned();
+        }
+        let has_tag = |f: &Figure| f.blocks.iter().any(|b| b.runs.iter().any(|t| t.text == "DTABLE"));
+        let plain = figure(Notation::Architecture, &l).unwrap();
+        assert!(has_tag(&plain));
+        let mut auto = plain.clone();
+        decorate(&mut auto, kinds(&l), &[], Decorators::default());
+        assert!(!has_tag(&auto) && auto.blocks.iter().any(|b| b.name.contains("dTable")), "the icon and the name say it");
+        let mut shown = plain.clone();
+        decorate(&mut shown, kinds(&l), &[], Decorators { type_text: TypeText::Show, ..Decorators::default() });
+        assert!(has_tag(&shown));
+        let mut undecorated = plain.clone();
+        decorate(&mut undecorated, kinds(&l), &[], with(Decorate::Never));
+        assert!(has_tag(&undecorated), "no decorator: the text keeps saying the type");
+    }
+
+    #[test]
+    fn letters_differ_between_types() {
+        let mut taken = Vec::new();
+        for name in ["Table", "Team", "TeamTable", "Tx"] {
+            let icon = Icon::Letters(letters(name, &taken));
+            taken.push(TypeIcon { kind: name.into(), name: name.into(), icon });
+        }
+        let shown: BTreeSet<_> = taken.iter().map(|t| format!("{:?}", t.icon)).collect();
+        assert_eq!(shown.len(), 4, "{taken:?}");
+    }
+}

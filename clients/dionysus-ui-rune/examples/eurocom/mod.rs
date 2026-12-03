@@ -6,11 +6,13 @@
 //! and [`native_gap`] says why. Read-only, captured at one model revision; not a live host.
 
 mod data;
+mod icons;
 mod legacy;
 
 use dionysus_visualization::architecture::{Component, Figure, Landscape, Link, Notation, Scope, figure};
 use dionysus_visualization::board::{Board, Card, CardLink, board};
 use dionysus_visualization::charts::{Chart, Dot, Scatter, Series, bar, scatter};
+use dionysus_visualization::decorate::{Decorators, Icon, Rgba, TypeIcon, decorate};
 use dionysus_visualization::class::{Class, ClassModel, Relation};
 use dionysus_visualization::flow::{Arrow, Flow, Step, StepKind, flow};
 use dionysus_visualization::hierarchy::{Level, Part, Ranked, Region, Tree, TreeNode, Treemap, Venn, pyramid, tree, treemap, venn};
@@ -165,7 +167,27 @@ pub fn legacy(i: usize) -> Result<Figure, String> {
     let (name, _, c) = &LEGACY[i];
     let mut l = landscape(c, |_| None, Vec::new());
     l.title = format!("EuroCom legacy view “{name}”");
-    figure(Notation::Architecture, &l)
+    figure(Notation::Architecture, &l).map(typed)
+}
+
+/// The DAF types' icons, as Dafrion draws them in a decoration.
+pub fn type_icons() -> Vec<TypeIcon> {
+    icons::ICONS
+        .iter()
+        .map(|(kind, name, cells)| {
+            let cells = cells.iter().map(|&(x, y, w, h, c)| (dionysus_visualization::Rect { x: x.into(), y: y.into(), w: w.into(), h: h.into() }, Rgba((c >> 24) as u8, (c >> 16) as u8, (c >> 8) as u8, c as u8))).collect();
+            TypeIcon { kind: (*kind).into(), name: (*name).into(), icon: Icon::Cells { size: 16.0, cells } }
+        })
+        .collect()
+}
+
+/// `f` with its elements' DAF types as decorators, in place of their type tags, where it draws
+/// more than one type.
+fn typed(mut f: Figure) -> Figure {
+    // The tag a landscape gives an element is its class without DAF's `d` prefix.
+    let class = |iri: &str| CAPTURES.iter().chain(LEGACY.iter().map(|(_, _, c)| c)).flat_map(|c| c.nodes).find(|n| n.iri == iri).map(|n| (n.class.to_owned(), n.class.trim_start_matches('d').to_owned()));
+    decorate(&mut f, class, &type_icons(), Decorators::default());
+    f
 }
 
 pub fn legacy_provenance(i: usize) -> String {
@@ -186,7 +208,7 @@ pub fn native(n: Notation) -> Option<Result<Figure, String>> {
         return None;
     }
     let c = capture(key)?;
-    Some(draw(n, c))
+    Some(draw(n, c).map(typed))
 }
 
 fn draw(n: Notation, c: &Capture) -> Result<Figure, String> {

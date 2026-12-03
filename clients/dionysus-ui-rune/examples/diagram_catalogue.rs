@@ -402,6 +402,37 @@ mod tests {
     /// direction, so nothing is invented; elements the native snapshot keeps only as text are
     /// counted, not hidden. `--nocapture` prints the coverage the acceptance report quotes.
     #[test]
+    fn eurocom_pages_show_daf_type_icons_only_where_types_mix() {
+        use std::collections::BTreeSet;
+        let mut mixed = Vec::new();
+        let figures = Notation::ALL.iter().filter_map(|n| eurocom::native(*n)).chain((0..eurocom::LEGACY.len()).map(|i| Some(eurocom::legacy(i))).flatten());
+        for f in figures {
+            let f = f.unwrap();
+            let kinds: BTreeSet<usize> = f.decorations.iter().map(|d| d.kind).collect();
+            // Decorated only when two or more types are drawn, and every type so drawn has its icon
+            // and its name in the legend.
+            assert!(f.decorations.is_empty() || kinds.len() >= 2, "{}: {kinds:?}", f.title);
+            for t in &f.types {
+                assert!(matches!(t.icon, dionysus_visualization::decorate::Icon::Cells { .. }), "{}: {} has no DAF icon", f.title, t.kind);
+                assert!(f.legend.iter().any(|(_, w)| *w == t.name), "{}: {} not in the legend", f.title, t.name);
+            }
+            // The icon says the type: the element's tag no longer repeats it.
+            for d in &f.decorations {
+                let t = &f.types[d.kind];
+                let said = [t.kind.trim_start_matches('d'), t.name.as_str(), t.kind.as_str()].map(str::to_uppercase);
+                assert!(f.block(&d.block).unwrap().runs.iter().all(|r| !said.contains(&r.text.trim().to_uppercase())), "{}: {} still says its type", f.title, d.block);
+            }
+            if !kinds.is_empty() {
+                mixed.push(f.title.clone());
+            }
+        }
+        assert!(!mixed.is_empty());
+        // The legacy views draw application components only: no decorators.
+        assert!(eurocom::legacy(0).unwrap().decorations.is_empty());
+        eprintln!("decorated: {mixed:?}");
+    }
+
+    #[test]
     fn eurocom_pages_draw_core_facts_or_say_why() {
         use dionysus_visualization::architecture::Source;
         let mut drawn = 0;
