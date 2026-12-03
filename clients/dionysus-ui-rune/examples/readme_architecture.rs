@@ -1,15 +1,15 @@
 //! Render the README's architecture diagrams with Rune's headless `--snap` option.
 
-use dionysus_theme::Look;
+use dionysus_theme::{Appearance, Look, ThemeId};
 use dionysus_ui_rune::architecture_view::{self, ArchitectureView, HasArchitectureView};
 use dionysus_ui_rune::render::{Skin, heading};
 use dionysus_visualization::architecture::{
-    Component, Figure, Landscape, Link, Notation, figure_with,
+    Component, Figure, Landscape, Link, Notation, Scope, figure, figure_with,
 };
 use dionysus_visualization::flow::{Message, Participant, Sequence, sequence};
 use rune::{AppSpec, Cx, El, col, text};
 
-const SIZE: (f32, f32) = (900.0, 275.0);
+const SIZE: (f32, f32) = (800.0, 275.0);
 
 struct Page {
     canvas: ArchitectureView,
@@ -39,12 +39,6 @@ impl HasArchitectureView for Page {
 fn project() -> Page {
     let components = [
         (
-            "generator",
-            "Model and generation",
-            "Dafrion generator",
-            "Input: approved DAF 7 model",
-        ),
-        (
             "client-app",
             "Client · Dionysus",
             "Native Rust client",
@@ -62,48 +56,120 @@ fn project() -> Page {
         let mut component = Component::default();
         component.id = id.into();
         component.tag = tag.into();
-        component.external = id == "generator";
         component.name = name.into();
         component.note = note.into();
         component
     })
     .collect();
-    let links = [
-        (
-            "client-output",
-            "generator",
-            "client-app",
-            "Client descriptors",
-        ),
-        (
-            "server-output",
-            "generator",
-            "server-app",
-            "Server descriptors",
-        ),
-        ("operation", "client-app", "server-app", "HTTP / JSON"),
-    ]
-    .into_iter()
-    .map(|(id, from, to, label)| {
-        let mut link = Link::default();
-        link.id = id.into();
-        link.from = from.into();
-        link.to = to.into();
-        link.label = label.into();
-        link
-    })
-    .collect();
+    let mut operation = Link::default();
+    operation.id = "operation".into();
+    operation.from = "client-app".into();
+    operation.to = "server-app".into();
+    operation.label = "HTTP / JSON".into();
     let landscape = Landscape {
         title: "DigitalRust architecture".into(),
         components,
-        links,
+        links: vec![operation],
         ..Landscape::default()
     };
     let focal = ["operation".into()].into_iter().collect();
     Page::new(
         figure_with(Notation::Architecture, &landscape, &focal).unwrap(),
-        (852.0, 167.0),
-        "One DAF model drives the generated client and server.",
+        (752.0, 167.0),
+        "The Dionysus client invokes public operations on the Aphrodites server.",
+    )
+}
+
+fn crates() -> Page {
+    let scopes = [
+        ("repo", "DigitalRust", None),
+        ("client", "Dionysus client", Some("repo")),
+        ("server", "Aphrodites server", Some("repo")),
+        ("shared", "Shared crates", Some("repo")),
+    ]
+    .into_iter()
+    .map(|(id, name, parent)| {
+        let mut scope = Scope::default();
+        scope.id = id.into();
+        scope.name = name.into();
+        scope.parent = parent.map(String::from);
+        scope
+    })
+    .collect();
+
+    let components = [
+        (
+            "client",
+            "digitalrust-client-core",
+            "View and operation contracts",
+        ),
+        (
+            "client",
+            "digitalrust-client-runtime",
+            "Client state and navigation",
+        ),
+        ("client", "digitalrust-client-http", "HTTP client transport"),
+        ("client", "dionysus-ui-rune", "Native views and widgets"),
+        ("client", "dionysus-theme", "Palette and design tokens"),
+        ("client", "dionysus-visualization", "Diagrams and layout"),
+        ("server", "digitalrust-axum", "HTTP API and OpenAPI"),
+        (
+            "server",
+            "digitalrust-runtime",
+            "Dispatcher, rules and outbox",
+        ),
+        (
+            "server",
+            "digitalrust-host",
+            "Server assembly and lifecycle",
+        ),
+        (
+            "server",
+            "digitalrust-seaorm-sqlite",
+            "Standalone SQLite adapter",
+        ),
+        (
+            "server",
+            "digitalrust-conformance",
+            "Aphrodites conformance runner",
+        ),
+        (
+            "shared",
+            "digitalrust-core",
+            "Model and operation contracts",
+        ),
+        (
+            "shared",
+            "digitalrust-codecs",
+            "JSON, CloudEvents and manifests",
+        ),
+        (
+            "shared",
+            "digitalrust-view",
+            "Diagram view state and layout",
+        ),
+    ]
+    .into_iter()
+    .map(|(scope, name, note)| {
+        let mut component = Component::default();
+        component.id = name.into();
+        component.name = name.into();
+        component.note = note.into();
+        component.scope = Some(scope.into());
+        component
+    })
+    .collect();
+
+    let landscape = Landscape {
+        title: "DigitalRust crates and components".into(),
+        scopes,
+        components,
+        ..Landscape::default()
+    };
+    Page::new(
+        figure(Notation::Nested, &landscape).unwrap(),
+        (848.0, 580.0),
+        "Crates grouped by their role in the client, server or shared infrastructure.",
     )
 }
 
@@ -170,7 +236,7 @@ fn request() -> Page {
 }
 
 fn view(page: &Page, _: &mut Cx<Page>) -> El {
-    let skin = &Skin::new(Look::default());
+    let skin = &Skin::new(Look::new(ThemeId::Dafrion, Appearance::Light));
     let title = &page.canvas.figure.title;
     let content = col()
         .w_full()
@@ -194,7 +260,10 @@ fn view(page: &Page, _: &mut Cx<Page>) -> El {
 
 fn main() {
     let spec = AppSpec {
-        scenes: &[("request", |page| *page = request())],
+        scenes: &[
+            ("crates", |page| *page = crates()),
+            ("request", |page| *page = request()),
+        ],
         ..AppSpec::new("DigitalRust architecture", SIZE, project, view)
     };
     rune::App::new(spec).run();
