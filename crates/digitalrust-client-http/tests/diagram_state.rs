@@ -77,5 +77,34 @@ async fn diagram_state_round_trips_over_http_with_compare_and_swap() {
         http.read_diagram_state("not an iri").await,
         Err(DiagramCallError::Refused(_))
     ));
+
+    // Access: the viewer reads but cannot change; no token and an unknown token get nothing.
+    assert_eq!(
+        viewer.read_diagram_state(VIEW).await.unwrap().version,
+        saved.version
+    );
+    assert_eq!(
+        viewer
+            .update_diagram_state(&request(&saved.version, 7.0))
+            .await,
+        Err(DiagramCallError::NotAllowed)
+    );
+    for outsider in [&anonymous, &forged] {
+        assert_eq!(
+            outsider.read_diagram_state(VIEW).await,
+            Err(DiagramCallError::NotAllowed)
+        );
+        assert_eq!(
+            outsider
+                .update_diagram_state(&request(&saved.version, 7.0))
+                .await,
+            Err(DiagramCallError::NotAllowed)
+        );
+    }
+    assert_eq!(
+        http.read_diagram_state(VIEW).await.unwrap().state.pins[0].x,
+        1.0,
+        "no refused write landed"
+    );
     server.abort();
 }
