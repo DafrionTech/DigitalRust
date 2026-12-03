@@ -67,6 +67,8 @@ pub struct ClassEditor {
     pub labels: Vec<EdgeLabel>,
     /// Relations are drawn and exported without their labels (empty [`Self::labels`]).
     pub hide_labels: bool,
+    /// The legend's notation is not shown under the diagram; over-budget notes still are.
+    pub hide_legend: bool,
     pub view: Viewport,
     pub size: (f32, f32),
     pub selection: MultiSelection,
@@ -110,6 +112,7 @@ impl ClassEditor {
             layout: Layout::default(),
             labels: Vec::new(),
             hide_labels: false,
+            hide_legend: false,
             view: Viewport { zoom: 1.0, pan: pt(0.0, 0.0), size },
             size,
             selection: MultiSelection::default(),
@@ -814,6 +817,7 @@ pub fn toolbar<S: HasClassEditor>(ed: &ClassEditor, k: &Skin, title: &str) -> El
         .child(tool::<S>(collapse, k, any_class, ClassEditor::toggle_collapse))
         .child(tool::<S>("Auto layout", k, true, ClassEditor::auto_layout))
         .child(tool::<S>(if ed.hide_labels { "Show connector labels" } else { "Hide connector labels" }, k, true, ClassEditor::toggle_labels))
+        .child(tool::<S>(if ed.hide_legend { "Show legend" } else { "Hide legend" }, k, true, |e| e.hide_legend ^= true))
         .child(tool::<S>("Export SVG", k, true, ClassEditor::export_svg));
     if ed.editable() {
         tools = tools.child(tool::<S>("Add class", k, true, ClassEditor::add_class)).child(tool::<S>("Undo", k, !ed.history.undo.is_empty(), ClassEditor::undo));
@@ -909,7 +913,8 @@ pub fn list<S: HasClassEditor>(ed: &ClassEditor, k: &Skin) -> El {
 /// cardinality, keys and focal entity), each with a drawn sample where it has one, then any
 /// [`over_budget`] notes: the whole notation, used or not, under every class diagram.
 pub fn legend(ed: &ClassEditor, k: &Skin) -> El {
-    let samples = class::legend(ed.style).into_iter().map(|(kind, meaning)| {
+    let notation = if ed.hide_legend { Vec::new() } else { class::legend(ed.style) };
+    let samples = notation.into_iter().map(|(kind, meaning)| {
         // Every head on the right: a dependency's arrow is at `to`, the others at `from`.
         let (l, r) = (pt(2.0, 7.0), pt(40.0, 7.0));
         let sample_el = match kind {
