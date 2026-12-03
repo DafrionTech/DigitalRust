@@ -33,6 +33,13 @@ pub(crate) mod kit;
 pub mod flow;
 /// Editable flowchart and swimlane linked to the server's model (ADR-023 step 8).
 pub mod flow_edit;
+/// Every catalogue diagram built from linked model elements through a saved definition's role
+/// bindings (ADR-023 step 9).
+pub mod linked;
+/// Labelled fixture models for the linked catalogue, where no real model has the data.
+pub mod linked_fixtures;
+/// One editing interface for every catalogue diagram (ADR-023 step 9).
+pub mod editing;
 /// GridCanvas boards: kanban, story map, service blueprint, event model (#77, #95, #96, #115, #116).
 pub mod board;
 /// Hierarchy and sets: tree, org chart, pyramid and funnel, Venn, treemap, fishbone, loop (#105–#111).

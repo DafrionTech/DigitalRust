@@ -60,6 +60,7 @@ fn link(iri: &str, kind: &str, source: &str, target: &str, label: &str) -> Model
         source: source.into(),
         target: target.into(),
         label: label.into(),
+        properties: BTreeMap::new(),
     }
 }
 

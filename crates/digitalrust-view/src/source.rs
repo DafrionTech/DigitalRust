@@ -50,6 +50,9 @@ pub struct ModelRelationshipV1 {
     /// What it says, if anything.
     #[serde(default, skip_serializing_if = "String::is_empty")]
     pub label: String,
+    /// Values it carries (a flow's quantity), by property name or IRI, as text.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub properties: BTreeMap<String, String>,
 }
 
 /// A change to the model a diagram asks the host for. Nothing changes until the host accepts.
@@ -416,6 +419,7 @@ impl ModelSource for MemoryModelSource {
                     source: source.clone(),
                     target: target.clone(),
                     label: label.clone(),
+                    properties: BTreeMap::new(),
                 });
                 Some(iri)
             }
@@ -1002,6 +1006,7 @@ mod tests {
                 source: "urn:x:program:A".into(),
                 target: "urn:x:program:B".into(),
                 label: String::new(),
+                properties: BTreeMap::new(),
             }],
         };
         // The host's rule: a program may not call itself.

@@ -163,8 +163,8 @@ impl HasArchitectureView for Proof {
     fn arch_mut(&mut self) -> &mut ArchitectureView {
         &mut self.flow_mut().av
     }
-    fn dropped_at(&mut self, id: &str, at: Point) -> bool {
-        self.flow_mut().moved(id, at)
+    fn dropped_at(&mut self, block: &str, id: &str, from: Point, at: Point) -> bool {
+        self.flow_mut().dropped(block, id, from, at)
     }
 }
 
@@ -199,7 +199,7 @@ fn view(s: &Proof, cx: &mut Cx<Proof>) -> El {
         .child(heading("Customer Inquiry, linked to the model", k))
         .child(text(where_).font(k.ty.small).color(k.c.text_weak))
         .child(row().gap(k.s(8.0)).child(tab(Notation::Flowchart, "Flowchart")).child(tab(Notation::Swimlane, "Swimlane")).child(Button::new(format!("Theme: {}", s.look.name())).variant(ButtonVariant::Outline).on_press(|s: &mut Proof| s.look = s.look.next()).build(k).press_on_return()))
-        .child(flow_editor::toolbar::<Proof>(fs, k))
+        .child(flow_editor::toolbar::<Proof, _>(fs, k))
         .child(architecture_view::toolbar::<Proof>(&fs.av, k))
         .child(architecture_view::main::<Proof>(&fs.av, k, label))
 }

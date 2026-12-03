@@ -105,9 +105,9 @@ pub trait HasArchitectureView: 'static {
     /// [`ArchitectureView::answer`] and [`ArchitectureView::adopt`]); one that answers later
     /// leaves this empty.
     fn proposed(&mut self) {}
-    /// A block of a [`ArchitectureView::movable`] figure showing element `id` was dropped with
-    /// its press point at world point `at`; `true` when the host moved it.
-    fn dropped_at(&mut self, _id: &str, _at: Point) -> bool {
+    /// Block `block` of a [`ArchitectureView::movable`] figure, showing element `element`, was
+    /// pressed at world point `from` and dropped with it at `at`; `true` when something changed.
+    fn dropped_at(&mut self, _block: &str, _element: &str, _from: Point, _at: Point) -> bool {
         false
     }
 }
@@ -532,9 +532,10 @@ fn block_els<S: HasArchitectureView>(b: &Block, av: &ArchitectureView, k: &Skin)
                 .press_on_return(),
         );
         // An element of the host's landscape moves by dragging it onto another scope.
-        let movable = av.movable && matches!(b.role, Role::Node);
+        // A movable figure's element marks drag: its nodes, and its data marks (a bar, a dot).
+        let movable = av.movable && matches!(b.role, Role::Node | Role::Mark);
         if let Some(element) = b.source.id().filter(|id| movable || av.editing.as_ref().is_some_and(|ed| kind_of(&ed.landscape, id).is_some())) {
-            let (id, from) = (element.to_owned(), pt(b.rect.x, b.rect.y));
+            let (id, from, block) = (element.to_owned(), pt(b.rect.x, b.rect.y), b.id.clone());
             e = e.on_drag(move |s: &mut S, g: &mut Drag, _: &mut Tx| {
                 let a = s.arch_mut();
                 let far = g.dx.abs() >= 4.0 || g.dy.abs() >= 4.0;
@@ -549,7 +550,7 @@ fn block_els<S: HasArchitectureView>(b: &Block, av: &ArchitectureView, k: &Skin)
                         let press = pt(from.x + g.start_x / z, from.y + g.start_y / z);
                         if a.editing.is_none() {
                             a.moving = None;
-                            s.dropped_at(&id, pt(press.x + g.dx / z, press.y + g.dy / z));
+                            s.dropped_at(&block, &id, press, pt(press.x + g.dx / z, press.y + g.dy / z));
                         } else if a.dropped(&id, press, g.dx, g.dy) {
                             s.proposed();
                         }

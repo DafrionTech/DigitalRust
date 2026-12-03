@@ -8,6 +8,7 @@
 //! (connect two steps, add a new step, relabel one) are proposals the host answers; the diagram
 //! changes only once the host accepts, and says why when it refuses.
 
+use std::collections::BTreeMap;
 use std::sync::Arc;
 
 use digitalrust_client_http::{DiagramCallError, Http};
@@ -16,7 +17,9 @@ use digitalrust_view::{
     ModelProposalAnswer, ModelProposalRequest, ModelSource, add_diagram_members, propose_model_change, read_diagram_members, read_diagram_model, read_diagram_state, update_diagram_state,
 };
 use dionysus_visualization::Point;
-use dionysus_visualization::flow_edit::{FlowBinding, FlowEditor};
+use dionysus_visualization::editing::{DiagramEditor, Dropped, LinkedEditor};
+use dionysus_visualization::flow_edit::FlowEditor;
+use dionysus_visualization::architecture::Source;
 use rune::{El, LiveRegion, TextEdit, col, row, text};
 use rune_kit::{Button, ButtonVariant, TextInput};
 
@@ -144,9 +147,9 @@ impl FlowServer for Remote {
     }
 }
 
-/// An open linked diagram.
-pub struct FlowSession {
-    pub editor: FlowEditor,
+/// An open linked diagram of any catalogue notation.
+pub struct Session<E: DiagramEditor> {
+    pub editor: E,
     pub av: ArchitectureView,
     pub server: Box<dyn FlowServer>,
     /// The saved view state's version and the membership's, as read.
@@ -164,35 +167,46 @@ pub struct FlowSession {
     pub connect_from: Option<String>,
     /// What happened last, said.
     pub notice: String,
+    /// Which of the editor's link and element kinds a new link or element proposes.
+    pub link_kind: usize,
+    pub element_kind: usize,
+    /// The inspector: the element whose bound values are being edited, and each (role,
+    /// property, edit).
+    pub values_of: Option<String>,
+    pub values: Vec<(String, String, TextEdit)>,
 }
 
-pub trait HasFlowSession: 'static {
-    fn flow(&self) -> &FlowSession;
-    fn flow_mut(&mut self) -> &mut FlowSession;
+/// A flowchart, swimlane, process, data flow or state machine.
+pub type FlowSession = Session<FlowEditor>;
+/// Any other catalogue diagram.
+pub type LinkedSession = Session<LinkedEditor>;
+
+pub trait HasFlowSession<E: DiagramEditor = FlowEditor>: 'static {
+    fn flow(&self) -> &Session<E>;
+    fn flow_mut(&mut self) -> &mut Session<E>;
 }
 
-impl FlowSession {
+impl<E: DiagramEditor> Session<E> {
     /// Opens saved diagram `iri` from `server`: its type and bindings from its saved definition.
-    pub fn open_saved(iri: &str, title: &str, server: Box<dyn FlowServer>, size: (f32, f32)) -> Result<FlowSession, String> {
+    pub fn open_saved(iri: &str, title: &str, server: Box<dyn FlowServer>, size: (f32, f32)) -> Result<Session<E>, String> {
         let read = server.read_diagram(iri).map_err(|e| say(&e))?;
         let definition = read.definition.ok_or_else(|| format!("diagram {iri} is not defined"))?;
-        let binding = FlowBinding::from_definition(&definition)?;
         let view = digitalrust_view::ViewId::new(iri).map_err(|e| e.to_string())?;
-        Ok(FlowSession::open(FlowEditor::new(title, binding, view), server, size))
+        Ok(Session::open(E::open(title, view, &definition)?, server, size))
     }
 
     /// Opens `editor`'s diagram from `server`.
-    pub fn open(editor: FlowEditor, server: Box<dyn FlowServer>, size: (f32, f32)) -> FlowSession {
-        let mut av = ArchitectureView::new(editor.figure.clone(), size);
+    pub fn open(editor: E, server: Box<dyn FlowServer>, size: (f32, f32)) -> Session<E> {
+        let mut av = ArchitectureView::new(editor.figure().clone(), size);
         av.movable = true;
-        let mut s = FlowSession { editor, av, server, state_version: String::new(), members_version: String::new(), saved: None, search: TextEdit::default(), found: Vec::new(), new_step: TextEdit::default(), relabel: TextEdit::default(), link_label: TextEdit::default(), connect_from: None, notice: String::new() };
+        let mut s = Session { editor, av, server, state_version: String::new(), members_version: String::new(), saved: None, search: TextEdit::default(), found: Vec::new(), new_step: TextEdit::default(), relabel: TextEdit::default(), link_label: TextEdit::default(), connect_from: None, notice: String::new(), link_kind: 0, element_kind: 0, values_of: None, values: Vec::new() };
         s.reopen();
         s.av.fit();
         s
     }
 
     fn iri(&self) -> String {
-        self.editor.view.to_string()
+        self.editor.view().to_string()
     }
 
     /// Reads the diagram again: its members as the model has them now, and its saved view
@@ -209,7 +223,7 @@ impl FlowSession {
                         self.editor.load_view_state(&vs);
                         self.saved = Some(vs);
                         self.state_version = state.version;
-                        self.notice = format!("Opened {} steps from the model, revision {}.", self.editor.elements.len(), self.editor.revision);
+                        self.notice = format!("Opened {} elements from the model, revision {}.", self.editor.elements().len(), self.editor.revision());
                     }
                     Err(e) => self.notice = format!("The saved view state could not be read: {e}."),
                 }
@@ -237,7 +251,10 @@ impl FlowSession {
         // zoomed into keeps their zoom and pan.
         let whole = self.av.view.rect(&self.av.figure.bounds);
         let was_whole = whole.x >= -1.0 && whole.y >= -1.0 && whole.x + whole.w <= self.av.size.0 + 1.0 && whole.y + whole.h <= self.av.size.1 + 1.0;
-        self.av.figure = self.editor.figure.clone();
+        self.av.figure = self.editor.figure().clone();
+        if self.values_of.as_ref().is_some_and(|e| !self.editor.elements().iter().any(|x| x.iri == *e)) {
+            (self.values_of, self.values) = (None, Vec::new());
+        }
         if was_whole {
             self.av.fit();
         }
@@ -275,22 +292,47 @@ impl FlowSession {
         }
     }
 
-    /// The selected step's element IRI, if a step is selected.
+    /// The model element the selected mark shows, if it shows one.
     pub fn selected_step(&self) -> Option<String> {
-        self.av.selected.clone().filter(|id| self.editor.elements.iter().any(|e| e.iri == *id))
+        match self.editor.source_of(self.av.selected.as_deref()?)? {
+            Source::Element(iri) if self.editor.elements().iter().any(|e| e.iri == iri) => Some(iri),
+            _ => None,
+        }
     }
 
-    /// A step dropped at world point `at` snaps to the cell there.
-    pub fn moved(&mut self, iri: &str, at: Point) -> bool {
-        let cell = self.editor.cells.cell_at(at);
-        if !self.editor.move_to(iri, cell) {
-            self.sync();
-            return false;
+    /// The model relationship the selected link shows, if it shows one.
+    pub fn selected_link(&self) -> Option<String> {
+        match self.editor.source_of(self.av.selected.as_deref()?)? {
+            Source::Relationship(iri) if self.editor.links().iter().any(|l| l.iri == iri) => Some(iri),
+            _ => None,
         }
-        let (c, r) = self.editor.cell_of(iri).unwrap_or(cell);
-        self.notice = format!("Moved {} to column {}, row {}. Save keeps it.", self.editor.label(iri), c + 1, r + 1);
+    }
+
+    /// Mark `block`, showing element `iri`, dropped at world point `at`. A flow step snaps to the
+    /// cell there; a board card asks the host for the column and row there, and a chart mark
+    /// for the value there; anything else stays where the model puts it.
+    pub fn dropped(&mut self, block: &str, iri: &str, from: Point, at: Point) -> bool {
+        let changed = match self.editor.drop_at(block, iri, from, at) {
+            Dropped::Moved(said) => {
+                self.notice = said;
+                true
+            }
+            Dropped::Propose(proposal, what) => {
+                let request = self.editor.propose(proposal);
+                return self.propose(request, &what);
+            }
+            Dropped::Nothing => {
+                self.notice = "Nothing changed: this mark's place is where the model puts it.".into();
+                false
+            }
+        };
         self.sync();
-        true
+        changed
+    }
+
+    /// A flow step, dropped at world point `at`, snaps to the cell there.
+    pub fn moved(&mut self, iri: &str, at: Point) -> bool {
+        self.dropped(iri, iri, at, at)
     }
 
     pub fn hide_selected(&mut self) {
@@ -310,7 +352,7 @@ impl FlowSession {
     pub fn find(&mut self) {
         match self.server.search(self.search.text.trim(), 20) {
             Ok(found) => {
-                self.found = found.into_iter().filter(|e| !self.editor.elements.iter().any(|m| m.iri == e.iri)).collect();
+                self.found = found.into_iter().filter(|e| !self.editor.elements().iter().any(|m| m.iri == e.iri)).collect();
                 self.notice = format!("{} elements found that this diagram does not draw.", self.found.len());
             }
             Err(e) => self.notice = format!("Could not search: {}.", say(&e)),
@@ -377,52 +419,100 @@ impl FlowSession {
         }
     }
 
-    /// Proposes an arrow from the start chosen to the selected step.
+    /// The link kind a new link proposes: (role, relationship type).
+    pub fn link_kind(&self) -> Option<(String, String)> {
+        let kinds = self.editor.link_kinds();
+        kinds.get(self.link_kind % kinds.len().max(1)).cloned()
+    }
+
+    /// The element kind a new element proposes: (role, element type).
+    pub fn element_kind(&self) -> Option<(String, String)> {
+        let kinds = self.editor.element_kinds();
+        kinds.get(self.element_kind % kinds.len().max(1)).cloned()
+    }
+
+    pub fn next_link_kind(&mut self) {
+        self.link_kind = (self.link_kind + 1) % self.editor.link_kinds().len().max(1);
+    }
+
+    pub fn next_element_kind(&mut self) {
+        self.element_kind = (self.element_kind + 1) % self.editor.element_kinds().len().max(1);
+    }
+
+    /// Proposes a link of the chosen kind from the start chosen to the selected element.
     pub fn connect_to_selected(&mut self) -> bool {
-        let (Some(from), Some(to)) = (self.connect_from.clone(), self.selected_step()) else { return false };
-        let label = self.link_label.text.clone();
-        let request = self.editor.propose_link(&from, &to, &label);
-        let what = format!("a relationship from {} to {}", self.editor.label(&from), self.editor.label(&to));
+        let (Some(from), Some(to), Some((role, ty))) = (self.connect_from.clone(), self.selected_step(), self.link_kind()) else { return false };
+        let label = self.link_label.text.trim().to_owned();
+        let request = self.editor.propose(ModelProposalV1::CreateRelationship { relationship_kind: ty, source: from.clone(), target: to.clone(), label });
+        let what = format!("a {} relationship from {} to {}", role.replace('_', " "), self.editor.label(&from), self.editor.label(&to));
         self.connect_from = None;
         self.propose(request, &what)
     }
 
-    /// Proposes a new step named as typed.
+    /// Proposes a new element of the chosen kind, named as typed; once accepted it is added.
     pub fn add_new_step(&mut self) -> bool {
         let label = self.new_step.text.trim().to_owned();
+        let Some((role, kind)) = self.element_kind() else { return false };
         if label.is_empty() {
-            self.notice = "Type the new step's name first.".into();
+            self.notice = "Type the new element's name first.".into();
             return false;
         }
-        let ok = self.propose(self.editor.propose_step(&label), &format!("a new step \"{label}\""));
+        let ok = self.propose(self.editor.propose(ModelProposalV1::CreateElement { element_kind: kind, label: label.clone() }), &format!("a new {} \"{label}\"", role.replace('_', " ")));
         if ok {
             self.new_step = TextEdit::default();
         }
         ok
     }
 
-    /// Proposes deleting the selected step from the model, or the selected arrow's relationship.
+    /// Proposes deleting the selected element from the model, or the selected link's
+    /// relationship.
     pub fn delete_selected(&mut self) -> bool {
-        let Some(id) = self.av.selected.clone() else { return false };
-        if self.editor.elements.iter().any(|e| e.iri == id) {
+        if let Some(id) = self.selected_step() {
             let what = format!("deleting {} from the model", self.editor.label(&id));
             return self.propose(self.editor.propose(ModelProposalV1::DeleteElement { element: id }), &what);
         }
-        if let Some(l) = self.editor.links.iter().find(|l| l.iri == id).cloned() {
+        if let Some(l) = self.selected_link().and_then(|id| self.editor.links().iter().find(|l| l.iri == id).cloned()) {
             let what = format!("deleting the relationship from {} to {}", self.editor.label(&l.source), self.editor.label(&l.target));
             return self.propose(self.editor.propose(ModelProposalV1::DeleteRelationship { relationship: l.iri }), &what);
         }
         false
     }
 
-    /// Proposes the typed label for the selected step.
+    /// Proposes the typed label for the selected element.
     pub fn relabel_selected(&mut self) -> bool {
         let Some(iri) = self.selected_step() else { return false };
         let label = self.relabel.text.trim().to_owned();
         let what = format!("renaming {} to \"{label}\"", self.editor.label(&iri));
-        let ok = self.propose(self.editor.propose_label(&iri, &label), &what);
+        let ok = self.propose(self.editor.propose(ModelProposalV1::SetProperty { element: iri, property: "label".into(), value: label }), &what);
         if ok {
             self.relabel = TextEdit::default();
+        }
+        ok
+    }
+
+    /// Opens the selected element's bound values in the inspector.
+    pub fn edit_values(&mut self) {
+        let Some(iri) = self.selected_step() else { return };
+        self.values = self.editor.values(&iri).into_iter().map(|(role, p, now)| (role, p, TextEdit::new(&now))).collect();
+        self.notice = if self.values.is_empty() { format!("{} has no values this diagram shows.", self.editor.label(&iri)) } else { format!("Editing what {} shows; Propose values asks the host.", self.editor.label(&iri)) };
+        self.values_of = Some(iri);
+    }
+
+    /// Proposes the inspector's values, all at once: the host sets all or none.
+    pub fn propose_values(&mut self) -> bool {
+        let Some(iri) = self.values_of.clone() else { return false };
+        let now: BTreeMap<String, String> = self.editor.values(&iri).into_iter().map(|(_, p, v)| (p, v)).collect();
+        let changed: BTreeMap<String, String> = self.values.iter().filter(|(_, p, e)| now.get(p) != Some(&e.text)).map(|(_, p, e)| (p.clone(), e.text.trim().to_owned())).collect();
+        if changed.is_empty() {
+            self.notice = "Nothing changed.".into();
+            return false;
+        }
+        let what = format!("{} new values for {}", changed.len(), self.editor.label(&iri));
+        let ok = self.propose(self.editor.propose(ModelProposalV1::SetProperties { element: iri.clone(), values: changed }), &what);
+        if ok {
+            self.values_of = Some(iri);
+            self.edit_values();
+            self.notice = format!("The host accepted {what}.");
         }
         ok
     }
@@ -435,42 +525,75 @@ fn say(e: &ServerError) -> String {
     }
 }
 
-fn act<S: HasFlowSession + HasArchitectureView>(label: &str, key: &str, on: bool, k: &Skin, f: fn(&mut FlowSession)) -> El {
+fn short(iri: &str) -> &str {
+    iri.rsplit(['#', '/', ':']).next().unwrap_or(iri)
+}
+
+fn act<S: HasFlowSession<E> + HasArchitectureView, E: DiagramEditor + 'static>(label: &str, key: &str, on: bool, k: &Skin, f: fn(&mut Session<E>)) -> El {
     Button::new(label).variant(ButtonVariant::Outline).disabled(!on).on_press(move |s: &mut S| f(s.flow_mut())).build(k).press_on_return().key(key.to_owned())
 }
 
-/// The editing controls: view edits, model proposals, saving, and what happened last.
-pub fn toolbar<S: HasFlowSession + HasArchitectureView>(fs: &FlowSession, k: &Skin) -> El {
+/// The editing controls: view edits, model proposals, the values inspector, saving, and what
+/// happened last.
+pub fn toolbar<S: HasFlowSession<E> + HasArchitectureView, E: DiagramEditor + 'static>(fs: &Session<E>, k: &Skin) -> El {
     let sel = fs.selected_step();
     let selected = sel.as_deref().map(|i| fs.editor.label(i));
+    let movable = fs.editor.link_kinds().iter().any(|(r, _)| r == "flow");
     let view_edits = row()
         .gap(k.s(8.0))
         .flex_wrap()
-        .child(act::<S>(if fs.unsaved() { "Save" } else { "Saved" }, "flow-save", fs.unsaved(), k, FlowSession::save))
-        .child(act::<S>("Reopen", "flow-reopen", true, k, FlowSession::reopen))
-        .child(act::<S>("Remove from diagram", "flow-hide", sel.is_some(), k, FlowSession::hide_selected))
-        .child(act::<S>(&format!("Show {} removed", fs.editor.hidden.len()), "flow-show", !fs.editor.hidden.is_empty(), k, FlowSession::show_hidden));
+        .child(act::<S, E>(if fs.unsaved() { "Save" } else { "Saved" }, "flow-save", fs.unsaved(), k, Session::save))
+        .child(act::<S, E>("Reopen", "flow-reopen", true, k, Session::reopen))
+        .child(act::<S, E>("Remove from diagram", "flow-hide", sel.is_some(), k, Session::hide_selected))
+        .child(act::<S, E>(&format!("Show {} removed", fs.editor.hidden().len()), "flow-show", !fs.editor.hidden().is_empty(), k, Session::show_hidden));
     let field = |edit: &TextEdit, label: &str, placeholder: &str, pick: fn(&mut S) -> &mut TextEdit| TextInput::new(edit).label(label).placeholder(placeholder).width(Some(220.0)).on_edit(pick).build(k);
-    let model_edits = row()
+    let kind_word = |k: Option<(String, String)>| k.map_or_else(|| "none".to_owned(), |(r, t)| format!("{} ({})", r.replace('_', " "), short(&t)));
+    let mut model_edits = row()
         .gap(k.s(8.0))
         .flex_wrap()
         .center_y()
-        .child(act::<S>("Connect from selected", "flow-connect-from", sel.is_some(), k, FlowSession::connect_from_selected))
-        .child(field(&fs.link_label, "Arrow label", "optional", |s| &mut s.flow_mut().link_label))
-        .child(act::<S>("Connect to selected", "flow-connect-to", fs.connect_from.is_some() && sel.is_some() && fs.connect_from != sel, k, |f| {
+        .child(act::<S, E>("Connect from selected", "flow-connect-from", sel.is_some() && fs.link_kind().is_some(), k, Session::connect_from_selected));
+    if fs.editor.link_kinds().len() > 1 {
+        model_edits = model_edits.child(act::<S, E>(&format!("Link as: {}", kind_word(fs.link_kind())), "flow-link-kind", true, k, Session::next_link_kind));
+    }
+    model_edits = model_edits
+        .child(field(&fs.link_label, "Link label", "optional", |s| &mut s.flow_mut().link_label))
+        .child(act::<S, E>("Connect to selected", "flow-connect-to", fs.connect_from.is_some() && sel.is_some() && fs.connect_from != sel, k, |f| {
             f.connect_to_selected();
-        }))
-        .child(field(&fs.new_step, "New step", "its name", |s| &mut s.flow_mut().new_step))
-        .child(act::<S>("Propose new step", "flow-new-step", true, k, |f| {
+        }));
+    if fs.editor.element_kinds().len() > 1 {
+        model_edits = model_edits.child(act::<S, E>(&format!("New as: {}", kind_word(fs.element_kind())), "flow-element-kind", true, k, Session::next_element_kind));
+    }
+    model_edits = model_edits
+        .child(field(&fs.new_step, "New element", "its name", |s| &mut s.flow_mut().new_step))
+        .child(act::<S, E>("Propose new element", "flow-new-step", fs.element_kind().is_some(), k, |f| {
             f.add_new_step();
         }))
-        .child(field(&fs.relabel, "New label", "for the selected step", |s| &mut s.flow_mut().relabel))
-        .child(act::<S>("Propose label", "flow-relabel", sel.is_some(), k, |f| {
+        .child(field(&fs.relabel, "New label", "for the selected element", |s| &mut s.flow_mut().relabel))
+        .child(act::<S, E>("Propose label", "flow-relabel", sel.is_some(), k, |f| {
             f.relabel_selected();
         }))
-        .child(act::<S>("Delete from model", "flow-delete", fs.av.selected.as_ref().is_some_and(|id| fs.editor.elements.iter().any(|e| e.iri == *id) || fs.editor.links.iter().any(|l| l.iri == *id)), k, |f| {
+        .child(act::<S, E>("Delete from model", "flow-delete", sel.is_some() || fs.selected_link().is_some(), k, |f| {
             f.delete_selected();
         }));
+    // The inspector: what the selected element shows, edited as text, proposed all at once.
+    let mut inspector = row().gap(k.s(8.0)).flex_wrap().center_y().child(act::<S, E>("Edit values", "flow-edit-values", sel.as_ref().is_some_and(|i| !fs.editor.values(i).is_empty()), k, Session::edit_values));
+    for (i, (role, p, edit)) in fs.values.iter().enumerate() {
+        inspector = inspector.child(
+            TextInput::new(edit)
+                .label(format!("{} ({})", role.replace('_', " "), short(p)))
+                .placeholder("value")
+                .width(Some(160.0))
+                .on_edit(move |s: &mut S| &mut s.flow_mut().values[i].2)
+                .build(k)
+                .key(format!("flow-value-{i}")),
+        );
+    }
+    if !fs.values.is_empty() {
+        inspector = inspector.child(act::<S, E>("Propose values", "flow-propose-values", true, k, |f| {
+            f.propose_values();
+        }));
+    }
     let found = fs.found.iter().map(|e| {
         let iri = e.iri.clone();
         Button::new(format!("Add {}", e.label)).variant(ButtonVariant::Ghost).on_press(move |s: &mut S| s.flow_mut().add(&iri)).build(k).press_on_return().label(format!("Add {} ({}) to the diagram", e.label, e.iri))
@@ -480,21 +603,23 @@ pub fn toolbar<S: HasFlowSession + HasArchitectureView>(fs: &FlowSession, k: &Sk
         .flex_wrap()
         .center_y()
         .child(TextInput::new(&fs.search).label("Add existing").placeholder("search the model").width(Some(220.0)).on_edit(|s: &mut S| &mut s.flow_mut().search).on_submit(|s: &mut S, _| s.flow_mut().find()).build(k))
-        .child(act::<S>("Find", "flow-find", true, k, FlowSession::find))
+        .child(act::<S, E>("Find", "flow-find", true, k, Session::find))
         .children(found);
     let status = format!(
         "{}{}{}",
         fs.notice,
         selected.map_or(String::new(), |l| format!(" Selected: {l}.")),
-        fs.connect_from.as_deref().map_or(String::new(), |f| format!(" Arrow from {}.", fs.editor.label(f)))
+        fs.connect_from.as_deref().map_or(String::new(), |f| format!(" Link from {}.", fs.editor.label(f)))
     );
+    let view_help = if movable { "View: drag a step to another cell; remove or show elements; add existing ones. Save keeps them in this diagram only." } else { "View: remove or show elements; add existing ones. Save keeps them in this diagram only. Dragging a board card or a chart mark asks the host to change its value." };
     col()
         .key("flow-toolbar")
         .gap(k.s(8.0))
-        .child(text("View: drag a step to another cell; remove or show steps; add existing elements. Save keeps them in this diagram only.").font(k.ty.small).color(k.c.text_weak).wrap())
+        .child(text(view_help).font(k.ty.small).color(k.c.text_weak).wrap())
         .child(view_edits)
         .child(add)
         .child(text("Model: the host approves or refuses each change.").font(k.ty.small).color(k.c.text_weak).wrap())
         .child(model_edits)
+        .child(inspector)
         .child(text(status).key("flow-notice").font(k.ty.small).color(k.c.text_strong).wrap().live_region(LiveRegion::Polite))
 }
