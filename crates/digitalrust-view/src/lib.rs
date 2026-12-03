@@ -17,6 +17,7 @@ mod id;
 mod layout;
 mod model;
 mod presentation;
+mod source;
 mod store;
 mod validation;
 
@@ -54,6 +55,13 @@ pub use layout::{
     GraphLayoutDirection, GraphLayoutEdge, GraphLayoutError, GraphLayoutNode, GraphLayoutOptions,
     LAYOUT_EDGE_CEILING, LAYOUT_NODE_CEILING, MAX_LAYOUT_ID_BYTES, MAX_LAYOUT_NODE_EXTENT,
     MAX_LAYOUT_SPACING, MIN_LAYOUT_NODE_EXTENT, graph_ranks, layout_graph, layout_graph_with,
+};
+pub use source::{
+    DiagramMembersAddRequest, DiagramMembersError, DiagramMembersRead, DiagramMembersV1,
+    DiagramModelRead, MemoryModel, MemoryModelSource, ModelElementV1, ModelProposalAnswer,
+    ModelProposalRequest, ModelProposalV1, ModelRelationshipV1, ModelRule, ModelSearchResult,
+    ModelSource, add_diagram_members, allow_all, propose_model_change, read_diagram_members,
+    read_diagram_model, relationship_id,
 };
 pub use store::{
     DIAGRAM_WIRE_SCHEMA_VERSION, DiagramPinV1, DiagramStateError, DiagramStateRead,

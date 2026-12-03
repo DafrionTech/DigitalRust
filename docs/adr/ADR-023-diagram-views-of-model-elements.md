@@ -134,6 +134,14 @@ These criteria demonstrate compatibility, not certification.
    - The store is called on the request's task.
    - Delete from model does not yet clear the element from saved states.
 7. Cross-check saved views in both directions.
+8. **Editable flowchart and swimlane, linked to the server's model (proposed; owner choices of 2026-12-03).** The owner asked for every catalogue diagram to become editable, with each drawn element linked to a model element on the server, starting with the flowchart and swimlane and proven on one real Customer Inquiry diagram before the rest of the catalogue.
+   - **Model source (owner's choice).** A consumer-owned `ModelSource` interface beside `DiagramStore` in `digitalrust-view`: read elements and relationships by IRI, search them to add existing ones, and answer model proposals. The host implements it over its real model (Dafrion over its twin); DigitalRust ships a Customer Inquiry source with the GenApp elements and relationships of Dafrion's EuroCom model. Alternative not taken: model elements as entities of a DigitalRust application served by `/operations`.
+   - **Membership.** `addDiagramMembers` in Dafrion's request shape (`DiagramMembersAddRequest`): every added IRI must resolve in the model source; versioned and compared like the view state, saved as its own document next to it.
+   - **Reading a diagram's model.** The members' elements and the relationships among them, from the model source, so every drawn step and arrow carries its element or relationship IRI. Dafrion's `diagramScene` returns a rendered scene; Dionysus renders natively, so this read returns model facts only.
+   - **View edits** change only the saved view state and membership: move (pin), hide and show, add existing elements. Save and reopen restore them.
+   - **Move snaps to a grid cell (owner's choice).** Flow diagrams are laid out on a grid whose wires run only through empty gaps; dragging moves a step to another cell and is saved as a pin in cell units (x the column, y the row, whole numbers). Free positioning is not offered: it would let wires cross boxes. In a swimlane a step moves along its lane only: its lane is who performs it, a model fact.
+   - **Model edits are host-approved proposals (owner's choice for this slice):** create a relationship (draw an arrow between two steps), create an element (a new step), and edit an element's properties (its label). The host answers each; the diagram changes only after it accepts. Delete from model is not in this slice.
+   - **HTTP.** `GET /diagrams/members`, `POST /diagrams/members`, `GET /diagrams/model`, `GET /model/search` and `POST /model/proposals`, with the same caller check as `/diagrams/state`; client calls in `digitalrust-client-http`.
 
 ## Change history
 
@@ -152,3 +160,4 @@ These criteria demonstrate compatibility, not certification.
 - 2026-12-02: Diagram state routes check the caller: the `Callers` credential plus the host's `DiagramAccess`.
 - 2026-12-03: The Rune client's model diagram saves its view state through the diagram state operations, in process and over HTTP.
 - 2026-12-03: Step 3 merged: Dafrion pins `digitalrust-view` to DigitalRust `main` and no longer has `dafrion-view`.
+- 2026-12-03: Step 8 proposed: editable flowchart and swimlane linked to the server's model. Owner chose a consumer-owned model source, moves that snap to grid cells, and host-approved creation of relationships and elements and property edits for the first slice.
