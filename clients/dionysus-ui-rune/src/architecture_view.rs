@@ -19,7 +19,7 @@
 use std::collections::BTreeSet;
 use crate::graph_view::ring;
 use crate::render::Skin;
-use dionysus_visualization::architecture::{Align, Block, Figure, Head, Landscape, Notation, Role, Run, Source, Swatch, Tone, arrow, figure, svg};
+use dionysus_visualization::architecture::{Align, Block, Figure, Head, Landscape, Notation, Outline, Role, Run, Source, Swatch, Tone, arrow, figure, svg};
 use dionysus_visualization::canvas::{CanvasEdit, Field, History, Metamodel, fresh, kind_of, name_for, place_of, quicklinks, toolbox, value};
 use dionysus_visualization::edit::{HostAnswer, Proposal, ProposalId, Proposals, Revision, Snapshot};
 use dionysus_visualization::{Point, Viewport, dashes, pt};
@@ -425,6 +425,8 @@ fn paint(k: &Skin, b: &Block) -> (Option<Color>, Color) {
         Role::Node => Some([k.c.layer_02, k.c.layer_03, k.c.layer_01][b.depth.min(2)]),
         Role::Chip => Some(k.c.layer_03),
         Role::Ledger => Some(k.c.layer_01),
+        // A data mark's depth is its series or level: the strongest is the text colour, weakest none.
+        Role::Mark => Some([k.c.border_strong, k.c.text_weak, k.c.layer_03, k.c.page][b.depth.min(3)]),
     };
     (fill, border)
 }
@@ -450,13 +452,17 @@ fn block_els<S: HasArchitectureView>(b: &Block, av: &ArchitectureView, k: &Skin)
     let r = v.rect(&b.rect);
     let on = av.selected.as_deref() == Some(b.id.as_str());
     let (fill, border) = paint(k, b);
-    let mut e = row().key(format!("arch-{}", b.id)).absolute(r.x, r.y).size(r.w, r.h).radius(6.0 * v.zoom);
-    if let Some(c) = fill {
+    let mut e = row().key(format!("arch-{}", b.id)).absolute(r.x, r.y).size(r.w, r.h).radius(if b.role == Role::Mark { 2.0 } else { 6.0 } * v.zoom);
+    // A shaped block's outline is drawn by `outlines`; its box is only the button.
+    let boxed = b.shape == Outline::Box;
+    if let Some(c) = fill.filter(|_| boxed) {
         e = e.fill(c);
     }
     // Selected: a three-point accent border and the word, not the colour alone.
-    e = e.border(if on { 3.0 } else if b.accent { 2.0 } else { 1.0 }, if on { k.c.bg_accent } else { border });
-    if b.dashed {
+    if boxed || on {
+        e = e.border(if on { 3.0 } else if b.accent { 2.0 } else { 1.0 }, if on { k.c.bg_accent } else { border });
+    }
+    if b.dashed && boxed {
         e = e.border_dash(4.0 * v.zoom.max(0.5), 4.0 * v.zoom.max(0.5));
     }
     if b.role != Role::Chip {
@@ -497,6 +503,35 @@ fn block_els<S: HasArchitectureView>(b: &Block, av: &ArchitectureView, k: &Skin)
     std::iter::once(e).chain(b.runs.iter().map(|t| run_el(t, v, k))).collect()
 }
 
+/// The outlines of the shaped blocks among `blocks` (diamonds, pills, ellipses, polygons): fill,
+/// then border, dashed when the block is.
+fn outlines<'a>(blocks: impl Iterator<Item = &'a Block>, av: &ArchitectureView, k: &Skin) -> Shape {
+    let mut shape = Shape::new();
+    for b in blocks {
+        let Some(poly) = b.shape.polygon(&b.rect) else { continue };
+        let v = av.moving.as_ref().filter(|(id, ..)| b.source.id() == Some(id.as_str())).map(|(_, dx, dy)| Viewport { pan: pt(av.view.pan.x + dx, av.view.pan.y + dy), ..av.view }).unwrap_or(av.view);
+        let pts: Vec<Point> = poly.iter().map(|p| v.to_screen(*p)).collect();
+        let (fill, border) = paint(k, b);
+        let Some((first, rest)) = pts.split_first() else { continue };
+        let path = rest.iter().fold(Path::new().move_to([first.x, first.y]), |p, q| p.line_to([q.x, q.y])).close();
+        if let Some(c) = fill {
+            shape = shape.fill_path(&path, c);
+        }
+        let width = if b.accent { 2.0 } else { 1.0 };
+        if b.dashed {
+            let z = v.zoom.max(0.5);
+            for s in pts.iter().chain(std::iter::once(first)).collect::<Vec<_>>().windows(2) {
+                for [a, c] in dashes(*s[0], *s[1], 4.0 * z, 4.0 * z) {
+                    shape = shape.line([a.x, a.y], [c.x, c.y], width, LineCap::Butt, border);
+                }
+            }
+        } else {
+            shape = shape.stroke_path(&path, width, LineCap::Butt, border);
+        }
+    }
+    shape
+}
+
 /// Every wire: its segments (dashed when it says so) and an arrowhead at its end.
 fn wires_shape(av: &ArchitectureView, k: &Skin) -> Shape {
     let v = &av.view;
@@ -521,6 +556,7 @@ fn wires_shape(av: &ArchitectureView, k: &Skin) -> Shape {
         if let [.., a, b] = pts.as_slice() {
             shape = match w.head {
                 Head::Circle => ring_at(shape, *b, size * 0.8, width, colour),
+                Head::None => shape,
                 _ => tip(shape, *a, *b),
             };
         }
@@ -552,11 +588,15 @@ pub fn drawing<S: HasArchitectureView>(av: &ArchitectureView, k: &Skin, label: S
     let v = &av.view;
     let (w, h) = av.size;
     let mut children: Vec<El> = Vec::new();
-    for b in av.figure.blocks.iter().filter(|b| b.role.under()) {
+    let under = || av.figure.blocks.iter().filter(|b| b.role.under());
+    let over = || av.figure.blocks.iter().filter(|b| !b.role.under());
+    children.push(canvas(outlines(under(), av, k)).absolute(0.0, 0.0).size(w, h).a11y_hidden());
+    for b in under() {
         children.extend(block_els::<S>(b, av, k));
     }
     children.push(canvas(wires_shape(av, k)).absolute(0.0, 0.0).size(w, h).a11y_hidden());
-    for b in av.figure.blocks.iter().filter(|b| !b.role.under()) {
+    children.push(canvas(outlines(over(), av, k)).absolute(0.0, 0.0).size(w, h).a11y_hidden());
+    for b in over() {
         children.extend(block_els::<S>(b, av, k));
     }
     for wire in &av.figure.wires {
@@ -672,6 +712,7 @@ pub fn legend(av: &ArchitectureView, k: &Skin) -> El {
                     Swatch::DashedBox => b.border(1.0, k.c.border_strong).border_dash(4.0, 3.0),
                     Swatch::StrongBox => b.fill(k.c.layer_03).border(1.0, k.c.border_strong),
                     Swatch::WeakBox => b.fill(k.c.layer_01).border(1.0, k.c.border_strong),
+                    Swatch::Mark(d) => b.fill([k.c.border_strong, k.c.text_weak, k.c.layer_03, k.c.page][(*d).min(3)]).border(1.0, k.c.border_strong),
                     _ => b.fill(k.c.layer_02).border(1.0, k.c.border_strong),
                 };
                 row().size(42.0, 14.0).center().child(b).a11y_hidden()

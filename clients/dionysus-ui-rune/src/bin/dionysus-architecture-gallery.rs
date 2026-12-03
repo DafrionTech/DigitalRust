@@ -27,22 +27,7 @@ const SIZE: (f32, f32) = (1100.0, 560.0);
 const EDIT_SIZE: (f32, f32) = (860.0, 560.0);
 
 fn key(n: Notation) -> &'static str {
-    match n {
-        Notation::Architecture => "architecture",
-        Notation::CurrentState => "current-state",
-        Notation::HighLevel => "high-level",
-        Notation::Deployment => "deployment",
-        Notation::Nested => "nested",
-        Notation::Layers => "layers",
-        Notation::Delta => "delta",
-        Notation::Medallion => "medallion",
-        Notation::Integration => "integration",
-        Notation::Sbgn => "sbgn",
-        Notation::Schema => "schema",
-        Notation::Dependency => "dependency",
-        Notation::Trace => "trace",
-        Notation::Matrix => "matrix",
-    }
+    n.key()
 }
 
 /// The notation's example, laid out: what a host would publish.
@@ -138,7 +123,8 @@ fn view(s: &Gallery, cx: &mut Cx<Gallery>) -> El {
         .build(k)
         .press_on_return()
         .label(format!("Create: the web shop, editable{}", if editing { ", shown" } else { "" }));
-    let picks = Notation::ALL.iter().map(|&n| {
+    // This gallery's two groups; the whole catalogue is the `diagram_catalogue` example.
+    let picks = Notation::ALL.iter().filter(|n| matches!(n.group(), "Structure and architecture" | "Models and dependencies")).map(|&n| {
         let on = n == s.notation && !editing;
         Button::new(capitalised(n.word()))
             .variant(if on { ButtonVariant::Neutral } else { ButtonVariant::Ghost })

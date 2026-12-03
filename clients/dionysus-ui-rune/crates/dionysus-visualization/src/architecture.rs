@@ -35,11 +35,82 @@ pub enum Notation {
     /// Source, requirement, design and verification, one row per requirement (#101).
     Trace,
     /// Who may do what: components by roles, each cell a permission (#103).
-    Matrix,
+    Matrix,    /// Decisions and steps from start to end (#89).
+    Flowchart,
+    /// A flow across lanes, one per actor (#90).
+    Swimlane,
+    /// Numbered steps in sequence, each with its actor (#91).
+    Process,
+    /// Entities, processes and stores, every flow named by its data (#92).
+    DataFlow,
+    /// Messages between participants over time (#93).
+    Sequence,
+    /// States and the events that move between them (#94).
+    StateMachine,
+    /// Customer, frontstage, backstage and support on one grid (#95).
+    ServiceBlueprint,
+    /// Screens, commands, events and read models along a timeline (#96).
+    EventModeling,
+    /// Parent to children (#105).
+    Tree,
+    /// Who reports to whom, with roles and vacancies (#106).
+    OrgChart,
+    /// A ranked hierarchy, or drop-off between stages (#107).
+    Pyramid,
+    /// Two or three sets and their overlaps (#108).
+    Venn,
+    /// Part of a whole by area (#109).
+    Treemap,
+    /// Grouped causes of one effect (#110).
+    Fishbone,
+    /// A reinforcing cycle around a hub (#111).
+    Flywheel,
+    /// Events on a time axis (#112).
+    Timeline,
+    /// Tasks and phases on a calendar (#113).
+    Gantt,
+    /// Activities, critical path and float (#114).
+    ScheduleNetwork,
+    /// Work in progress by state (#115).
+    Kanban,
+    /// Backbone activities by release slices (#116).
+    StoryMap,
+    /// Numbered stages on one rail (#117).
+    Steps,
+    /// Branches, commits, merges and tags (#118).
+    GitGraph,
+    /// Stages, actions and sentiment (#119).
+    UserJourney,
+    /// Categories compared by length (#120).
+    Bar,
+    /// Trends over an ordered axis (#121).
+    Line,
+    /// Two measures per item (#122).
+    Scatter,
+    /// Several axes compared at once (#123).
+    Radar,
+    /// A magnitude around a cycle (#124).
+    Polar,
+    /// A running total and its signed steps (#125).
+    Waterfall,
+    /// A value per row and column (#126).
+    Heatmap,
+    /// Quantities that split and merge (#127).
+    Sankey,
+    /// Equal units, counted by category (#128).
+    UnitGrid,
+    /// Items on two axes, four quadrants (#129).
+    Quadrant,
+    /// A value chain by evolution (#130).
+    Wardley,
+    /// Parts pulled apart on one axis (#131).
+    Exploded,
+    /// Rooms on one plate, seen from above at an angle (#132).
+    Plan,
 }
 
 impl Notation {
-    pub const ALL: [Notation; 14] = [
+    pub const ALL: [Notation; 50] = [
         Notation::Architecture,
         Notation::CurrentState,
         Notation::HighLevel,
@@ -54,12 +125,204 @@ impl Notation {
         Notation::Dependency,
         Notation::Trace,
         Notation::Matrix,
+        Notation::Flowchart,
+        Notation::Swimlane,
+        Notation::Process,
+        Notation::DataFlow,
+        Notation::Sequence,
+        Notation::StateMachine,
+        Notation::ServiceBlueprint,
+        Notation::EventModeling,
+        Notation::Tree,
+        Notation::OrgChart,
+        Notation::Pyramid,
+        Notation::Venn,
+        Notation::Treemap,
+        Notation::Fishbone,
+        Notation::Flywheel,
+        Notation::Timeline,
+        Notation::Gantt,
+        Notation::ScheduleNetwork,
+        Notation::Kanban,
+        Notation::StoryMap,
+        Notation::Steps,
+        Notation::GitGraph,
+        Notation::UserJourney,
+        Notation::Bar,
+        Notation::Line,
+        Notation::Scatter,
+        Notation::Radar,
+        Notation::Polar,
+        Notation::Waterfall,
+        Notation::Heatmap,
+        Notation::Sankey,
+        Notation::UnitGrid,
+        Notation::Quadrant,
+        Notation::Wardley,
+        Notation::Exploded,
+        Notation::Plan,
     ];
 
     /// Laid out from a [`Landscape`] by [`figure`]; the others draw their own snapshot
     /// ([`crate::models`]).
     pub fn of_landscape(self) -> bool {
-        !matches!(self, Notation::Schema | Notation::Dependency | Notation::Trace | Notation::Matrix)
+        matches!(self, Notation::Architecture | Notation::CurrentState | Notation::HighLevel | Notation::Deployment | Notation::Nested | Notation::Layers | Notation::Delta | Notation::Medallion | Notation::Integration | Notation::Sbgn)
+    }
+
+    /// A stable kebab-case key: scene names, export file names.
+    pub fn key(self) -> &'static str {
+        match self {
+            Notation::Architecture => "architecture",
+            Notation::CurrentState => "current-state",
+            Notation::HighLevel => "high-level",
+            Notation::Deployment => "deployment",
+            Notation::Nested => "nested",
+            Notation::Layers => "layers",
+            Notation::Delta => "delta",
+            Notation::Medallion => "medallion",
+            Notation::Integration => "integration",
+            Notation::Sbgn => "sbgn",
+            Notation::Schema => "schema",
+            Notation::Dependency => "dependency",
+            Notation::Trace => "trace",
+            Notation::Matrix => "matrix",
+            Notation::Flowchart => "flowchart",
+            Notation::Swimlane => "swimlane",
+            Notation::Process => "process",
+            Notation::DataFlow => "data-flow",
+            Notation::Sequence => "sequence",
+            Notation::StateMachine => "state-machine",
+            Notation::ServiceBlueprint => "service-blueprint",
+            Notation::EventModeling => "event-model",
+            Notation::Tree => "tree",
+            Notation::OrgChart => "org-chart",
+            Notation::Pyramid => "pyramid",
+            Notation::Venn => "venn",
+            Notation::Treemap => "treemap",
+            Notation::Fishbone => "fishbone",
+            Notation::Flywheel => "loop",
+            Notation::Timeline => "timeline",
+            Notation::Gantt => "gantt",
+            Notation::ScheduleNetwork => "schedule-network",
+            Notation::Kanban => "kanban",
+            Notation::StoryMap => "story-map",
+            Notation::Steps => "steps",
+            Notation::GitGraph => "git-graph",
+            Notation::UserJourney => "user-journey",
+            Notation::Bar => "bar",
+            Notation::Line => "line",
+            Notation::Scatter => "scatter",
+            Notation::Radar => "radar",
+            Notation::Polar => "polar",
+            Notation::Waterfall => "waterfall",
+            Notation::Heatmap => "heatmap",
+            Notation::Sankey => "sankey",
+            Notation::UnitGrid => "unit-grid",
+            Notation::Quadrant => "quadrant",
+            Notation::Wardley => "wardley",
+            Notation::Exploded => "exploded",
+            Notation::Plan => "plan",
+        }
+    }
+
+    /// Its issue in the diagram catalogue tracker (#74).
+    pub fn issue(self) -> u32 {
+        match self {
+            Notation::Architecture => 81,
+            Notation::CurrentState => 82,
+            Notation::HighLevel => 83,
+            Notation::Deployment => 84,
+            Notation::Nested => 85,
+            Notation::Layers => 86,
+            Notation::Delta => 87,
+            Notation::Medallion => 88,
+            Notation::Integration => 102,
+            Notation::Sbgn => 104,
+            Notation::Schema => 99,
+            Notation::Dependency => 100,
+            Notation::Trace => 101,
+            Notation::Matrix => 103,
+            Notation::Flowchart => 89,
+            Notation::Swimlane => 90,
+            Notation::Process => 91,
+            Notation::DataFlow => 92,
+            Notation::Sequence => 93,
+            Notation::StateMachine => 94,
+            Notation::ServiceBlueprint => 95,
+            Notation::EventModeling => 96,
+            Notation::Tree => 105,
+            Notation::OrgChart => 106,
+            Notation::Pyramid => 107,
+            Notation::Venn => 108,
+            Notation::Treemap => 109,
+            Notation::Fishbone => 110,
+            Notation::Flywheel => 111,
+            Notation::Timeline => 112,
+            Notation::Gantt => 113,
+            Notation::ScheduleNetwork => 114,
+            Notation::Kanban => 115,
+            Notation::StoryMap => 116,
+            Notation::Steps => 117,
+            Notation::GitGraph => 118,
+            Notation::UserJourney => 119,
+            Notation::Bar => 120,
+            Notation::Line => 121,
+            Notation::Scatter => 122,
+            Notation::Radar => 123,
+            Notation::Polar => 124,
+            Notation::Waterfall => 125,
+            Notation::Heatmap => 126,
+            Notation::Sankey => 127,
+            Notation::UnitGrid => 128,
+            Notation::Quadrant => 129,
+            Notation::Wardley => 130,
+            Notation::Exploded => 131,
+            Notation::Plan => 132,
+        }
+    }
+
+    /// Its group in the diagram catalogue (#74).
+    pub fn group(self) -> &'static str {
+        match self {
+            Notation::Architecture | Notation::CurrentState | Notation::HighLevel | Notation::Deployment | Notation::Nested | Notation::Layers | Notation::Delta | Notation::Medallion => "Structure and architecture",
+            Notation::Integration | Notation::Sbgn | Notation::Schema | Notation::Dependency | Notation::Trace | Notation::Matrix => "Models and dependencies",
+            Notation::Flowchart => "Flow and process",
+            Notation::Swimlane => "Flow and process",
+            Notation::Process => "Flow and process",
+            Notation::DataFlow => "Flow and process",
+            Notation::Sequence => "Flow and process",
+            Notation::StateMachine => "Flow and process",
+            Notation::ServiceBlueprint => "Flow and process",
+            Notation::EventModeling => "Flow and process",
+            Notation::Tree => "Hierarchy and sets",
+            Notation::OrgChart => "Hierarchy and sets",
+            Notation::Pyramid => "Hierarchy and sets",
+            Notation::Venn => "Hierarchy and sets",
+            Notation::Treemap => "Hierarchy and sets",
+            Notation::Fishbone => "Hierarchy and sets",
+            Notation::Flywheel => "Hierarchy and sets",
+            Notation::Timeline => "Planning and time",
+            Notation::Gantt => "Planning and time",
+            Notation::ScheduleNetwork => "Planning and time",
+            Notation::Kanban => "Planning and time",
+            Notation::StoryMap => "Planning and time",
+            Notation::Steps => "Planning and time",
+            Notation::GitGraph => "Planning and time",
+            Notation::UserJourney => "Planning and time",
+            Notation::Bar => "Data charts",
+            Notation::Line => "Data charts",
+            Notation::Scatter => "Data charts",
+            Notation::Radar => "Data charts",
+            Notation::Polar => "Data charts",
+            Notation::Waterfall => "Data charts",
+            Notation::Heatmap => "Data charts",
+            Notation::Sankey => "Data charts",
+            Notation::UnitGrid => "Data charts",
+            Notation::Quadrant => "Strategy and spatial",
+            Notation::Wardley => "Strategy and spatial",
+            Notation::Exploded => "Strategy and spatial",
+            Notation::Plan => "Strategy and spatial",
+        }
     }
 
     pub fn word(self) -> &'static str {
@@ -78,6 +341,42 @@ impl Notation {
             Notation::Dependency => "dependency graph",
             Notation::Trace => "requirement traceability",
             Notation::Matrix => "security matrix",
+            Notation::Flowchart => "flowchart",
+            Notation::Swimlane => "swimlane",
+            Notation::Process => "process",
+            Notation::DataFlow => "data flow",
+            Notation::Sequence => "sequence",
+            Notation::StateMachine => "state machine",
+            Notation::ServiceBlueprint => "service blueprint",
+            Notation::EventModeling => "event model",
+            Notation::Tree => "tree",
+            Notation::OrgChart => "org chart",
+            Notation::Pyramid => "pyramid or funnel",
+            Notation::Venn => "Venn",
+            Notation::Treemap => "treemap",
+            Notation::Fishbone => "fishbone",
+            Notation::Flywheel => "loop",
+            Notation::Timeline => "timeline",
+            Notation::Gantt => "Gantt",
+            Notation::ScheduleNetwork => "schedule network",
+            Notation::Kanban => "kanban",
+            Notation::StoryMap => "story map",
+            Notation::Steps => "steps",
+            Notation::GitGraph => "git graph",
+            Notation::UserJourney => "user journey",
+            Notation::Bar => "bar chart",
+            Notation::Line => "line chart",
+            Notation::Scatter => "scatter plot",
+            Notation::Radar => "radar chart",
+            Notation::Polar => "polar chart",
+            Notation::Waterfall => "waterfall",
+            Notation::Heatmap => "heatmap",
+            Notation::Sankey => "Sankey",
+            Notation::UnitGrid => "unit grid",
+            Notation::Quadrant => "quadrant",
+            Notation::Wardley => "Wardley map",
+            Notation::Exploded => "exploded axonometric",
+            Notation::Plan => "axonometric plan",
         }
     }
 }
@@ -260,6 +559,9 @@ pub enum Role {
     Chip,
     /// A line of the architecture delta's change ledger.
     Ledger,
+    /// A data mark: a bar, a dot, a wedge, a set, a face. Painted over wires, which may meet
+    /// it; marks may overlap each other where the notation means them to (a Venn's sets).
+    Mark,
 }
 
 impl Role {
@@ -291,6 +593,8 @@ impl Source {
 
 #[derive(Clone, Debug, PartialEq)]
 pub struct Block {
+    /// The outline drawn for it; its `rect` is always the bounding box.
+    pub shape: Outline,
     /// This occurrence's key, unique in its figure: the element's id where it is drawn once; a
     /// chip: its node's id, "/", its index; the delta: "before/" or "after/" and the id.
     pub id: String,
@@ -324,6 +628,52 @@ pub struct Wire {
     pub head: Head,
 }
 
+/// A block's outline. Text runs stay inside the bounding box, so a shaped block's runs are
+/// placed where its shape has room.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub enum Outline {
+    /// A rectangle with rounded corners.
+    #[default]
+    Box,
+    /// A stadium: a flowchart's start or end, a state, a step.
+    Pill,
+    /// A diamond: a decision.
+    Diamond,
+    /// An ellipse in the box: a set, a dot, a commit, an initial state.
+    Ellipse,
+    /// A closed polygon in world points: a wedge, a band, a trapezoid, a face.
+    Polygon(Vec<Point>),
+    /// No outline and no fill: a text label only.
+    Text,
+}
+
+impl Outline {
+    /// The outline as a closed polygon around `at` (ellipses and pills in short segments),
+    /// or `None` for a plain box or bare text.
+    pub fn polygon(&self, at: &Rect) -> Option<Vec<Point>> {
+        let c = at.center();
+        let arc = |cx: f32, cy: f32, rx: f32, ry: f32, from: f32, n: usize| (0..=n).map(move |i| {
+            let t = (from + 180.0 * i as f32 / n as f32).to_radians();
+            pt(cx + rx * t.cos(), cy + ry * t.sin())
+        });
+        match self {
+            Outline::Box | Outline::Text => None,
+            Outline::Diamond => Some(vec![pt(c.x, at.y), pt(at.x + at.w, c.y), pt(c.x, at.y + at.h), pt(at.x, c.y)]),
+            Outline::Ellipse => Some((0..48).map(|i| {
+                let t = (i as f32 * 7.5).to_radians();
+                pt(c.x + at.w / 2.0 * t.cos(), c.y + at.h / 2.0 * t.sin())
+            }).collect()),
+            Outline::Pill => {
+                let rad = (at.h / 2.0).min(at.w / 2.0);
+                let mut v: Vec<Point> = arc(at.x + at.w - rad, c.y, rad, rad, -90.0, 12).collect();
+                v.extend(arc(at.x + rad, c.y, rad, rad, 90.0, 12));
+                Some(v)
+            }
+            Outline::Polygon(p) => Some(p.clone()),
+        }
+    }
+}
+
 /// What a wire's ends show.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum Head {
@@ -334,6 +684,8 @@ pub enum Head {
     Both,
     /// An open circle at the last point: modulation.
     Circle,
+    /// No head: an axis, a grid line, a lifeline, a chart's line.
+    None,
 }
 
 /// A legend entry's mark.
@@ -351,6 +703,8 @@ pub enum Swatch {
     WeakBox,
     /// A line ending in an open circle.
     CircleLine,
+    /// A data mark of this depth (a series or level, said in words too).
+    Mark(usize),
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -500,11 +854,12 @@ pub(crate) fn node_blocks(c: &Component, at: Rect, status: &str, removed: bool) 
             words.push(w.to_owned());
         }
     }
-    let mut out = vec![Block { id: c.id.clone(), source: Source::Element(c.id.clone()), role: Role::Node, rect: at, runs, depth: 0, dashed: c.external || removed, accent: c.focal, name: words.join(", ") }];
+    let mut out = vec![Block { shape: Outline::Box, id: c.id.clone(), source: Source::Element(c.id.clone()), role: Role::Node, rect: at, runs, depth: 0, dashed: c.external || removed, accent: c.focal, name: words.join(", ") }];
     for (i, (n, v)) in c.artifacts.iter().enumerate() {
         let chip = r(at.x + PAD, y + CHIP_GAP / 2.0 + i as f32 * (CHIP + CHIP_GAP), at.w - 2.0 * PAD, CHIP);
         let inner = r(chip.x + 8.0, chip.y, chip.w - 16.0, CHIP);
         out.push(Block {
+            shape: Outline::Box,
             id: format!("{}/{i}", c.id), source: Source::Element(c.id.clone()),
             role: Role::Chip,
             rect: chip,
@@ -535,7 +890,7 @@ pub(crate) fn scope_block(s: &Scope, at: Rect, depth: usize, dashed: bool) -> Bl
     let what = if s.external { ", external" } else { "" };
     let focal = if s.focal { ", focal" } else { "" };
     let note = if s.note.is_empty() { String::new() } else { format!(", {}", s.note) };
-    Block { id: s.id.clone(), source: Source::Element(s.id.clone()), role: Role::Scope, rect: at, runs, depth, dashed, accent: s.focal, name: format!("{}{note}{what}{focal}", s.name) }
+    Block { shape: Outline::Box, id: s.id.clone(), source: Source::Element(s.id.clone()), role: Role::Scope, rect: at, runs, depth, dashed, accent: s.focal, name: format!("{}{note}{what}{focal}", s.name) }
 }
 
 // ---- Columns: architecture, current state, high level, deployment, the delta ----
@@ -762,7 +1117,7 @@ pub(crate) fn bars(l: &Landscape, x: f32, w: f32, mut y: f32, out: &mut Vec<Bloc
         if !c.note.is_empty() {
             runs.push(run(inner, c.note.clone(), 10.0, false, Align::End, Tone::Weak));
         }
-        out.push(Block { id: c.id.clone(), source: Source::Element(c.id.clone()), role: Role::Band, rect: at, runs, depth: 1, dashed: c.external, accent: c.focal, name: format!("{}, cross-cutting{}", c.name, if c.note.is_empty() { String::new() } else { format!(", {}", c.note) }) });
+        out.push(Block { shape: Outline::Box, id: c.id.clone(), source: Source::Element(c.id.clone()), role: Role::Band, rect: at, runs, depth: 1, dashed: c.external, accent: c.focal, name: format!("{}, cross-cutting{}", c.name, if c.note.is_empty() { String::new() } else { format!(", {}", c.note) }) });
         y += 40.0;
     }
 }
@@ -941,6 +1296,7 @@ fn columns(n: Notation, l: &Landscape) -> Figure {
         for (i, at) in &g.frames {
             let s = &l.scopes[*i];
             blocks.push(Block {
+                shape: Outline::Box,
                 id: format!("{}/phase", s.id), source: Source::Element(s.id.clone()),
                 role: Role::Band,
                 rect: r(at.x, -44.0, at.w, 28.0),
@@ -988,7 +1344,7 @@ fn nested(l: &Landscape) -> Figure {
     // Lays out `id`'s content at (x, y), siblings along a row at even depths, a column at odd.
     fn place(l: &Landscape, s: &Scope, x: f32, y: f32, depth: usize, out: &mut Vec<Block>) -> Rect {
         let at = out.len();
-        out.push(Block { id: String::new(), source: Source::ViewOnly, role: Role::Scope, rect: Rect::default(), runs: Vec::new(), depth, dashed: false, accent: false, name: String::new() });
+        out.push(Block { shape: Outline::Box, id: String::new(), source: Source::ViewOnly, role: Role::Scope, rect: Rect::default(), runs: Vec::new(), depth, dashed: false, accent: false, name: String::new() });
         let top = SCOPE_TOP;
         let (mut cx, mut cy) = (x + SCOPE_PAD, y + top);
         let (mut w, mut h): (f32, f32) = (0.0, 0.0);
@@ -1064,7 +1420,7 @@ fn layers(l: &Landscape) -> Figure {
         if s.focal {
             name.push_str(", focal");
         }
-        blocks.push(Block { id: s.id.clone(), source: Source::Element(s.id.clone()), role: Role::Band, rect: at, runs, depth: i % 2, dashed: s.external, accent: s.focal, name });
+        blocks.push(Block { shape: Outline::Box, id: s.id.clone(), source: Source::Element(s.id.clone()), role: Role::Band, rect: at, runs, depth: i % 2, dashed: s.external, accent: s.focal, name });
     }
     let mut wires = Vec::new();
     if !l.axis.is_empty() && !top.is_empty() {
@@ -1107,7 +1463,7 @@ fn medallion(l: &Landscape) -> Figure {
         }
         let facts: Vec<String> = s.facts.iter().map(|(a, b)| format!("{a}: {b}")).collect();
         let kind = if s.focal { ", focal" } else if s.external { ", cold" } else { "" };
-        blocks.push(Block { id: s.id.clone(), source: Source::Element(s.id.clone()), role: Role::Band, rect: card, runs, depth: 0, dashed: s.external, accent: s.focal, name: format!("Tier {} of {}, {}{}{kind}, {}", i + 1, tiers.len(), s.name, if s.tag.is_empty() { String::new() } else { format!(" ({})", s.tag) }, facts.join("; ")) });
+        blocks.push(Block { shape: Outline::Box, id: s.id.clone(), source: Source::Element(s.id.clone()), role: Role::Band, rect: card, runs, depth: 0, dashed: s.external, accent: s.focal, name: format!("Tier {} of {}, {}{}{kind}, {}", i + 1, tiers.len(), s.name, if s.tag.is_empty() { String::new() } else { format!(" ({})", s.tag) }, facts.join("; ")) });
         // Promotions attach just under the header band.
         at.insert(s.id.clone(), Placed { rect: r(x, head - 12.0, tier_w, 24.0), col: i });
         cols.push((x, x + tier_w));
@@ -1320,7 +1676,7 @@ pub fn delta(before: &Landscape, after: &Landscape) -> Result<Figure, String> {
         let h = ls.len() as f32 * LINE + 6.0;
         let at = r(pw + 32.0 + 12.0, y, ledger_w - 24.0, h);
         let runs = ls.iter().enumerate().map(|(k, t)| run(r(at.x + 6.0, at.y + 3.0 + k as f32 * LINE, at.w - 12.0, LINE), t.clone(), 10.0, k == 0, Align::Start, Tone::Strong)).collect();
-        blocks.push(Block { id: format!("ledger/{i}"), source: Source::ViewOnly, role: Role::Ledger, rect: at, runs, depth: 0, dashed: e.change == "REMOVED", accent: false, name: format!("{} {}", e.change.to_lowercase(), e.text) });
+        blocks.push(Block { shape: Outline::Box, id: format!("ledger/{i}"), source: Source::ViewOnly, role: Role::Ledger, rect: at, runs, depth: 0, dashed: e.change == "REMOVED", accent: false, name: format!("{} {}", e.change.to_lowercase(), e.text) });
         y += h + 4.0;
     }
     let legend = vec![
@@ -1386,10 +1742,15 @@ pub fn svg(f: &Figure) -> String {
             (_, _, Role::Chip) => ("#f1f1f1", "#999"),
             (_, _, Role::Node) if k.depth == 1 => ("#dcdcdc", "#333"),
             (_, _, Role::Node) if k.depth == 2 => ("#f3f3f3", "#333"),
+            (_, _, Role::Mark) => (["#bdbdbd", "#7a7a7a", "#e6e6e6", "#ffffff"][k.depth.min(3)], "#333"),
             _ => ("white", "#333"),
         };
         let dash = if k.dashed || (k.role == Role::Scope && k.depth > 0 && !k.accent && fill == "none") { r#" stroke-dasharray="4,4""# } else { "" };
-        let _ = writeln!(out, r#"<g><title>{}</title><rect x="{:.1}" y="{:.1}" width="{:.1}" height="{:.1}" rx="6" fill="{fill}" stroke="{stroke}" stroke-width="1.2"{dash}/>"#, xml(&k.name), k.rect.x, k.rect.y, k.rect.w, k.rect.h);
+        let _ = match (&k.shape, k.shape.polygon(&k.rect)) {
+            (Outline::Text, _) => writeln!(out, r#"<g><title>{}</title>"#, xml(&k.name)),
+            (_, Some(p)) => writeln!(out, r#"<g><title>{}</title><polygon points="{}" fill="{fill}" stroke="{stroke}" stroke-width="1.2"{dash}/>"#, xml(&k.name), p.iter().map(|p| format!("{:.1},{:.1}", p.x, p.y)).collect::<Vec<_>>().join(" ")),
+            _ => writeln!(out, r#"<g><title>{}</title><rect x="{:.1}" y="{:.1}" width="{:.1}" height="{:.1}" rx="{}" fill="{fill}" stroke="{stroke}" stroke-width="1.2"{dash}/>"#, xml(&k.name), k.rect.x, k.rect.y, k.rect.w, k.rect.h, if k.role == Role::Mark { 2 } else { 6 }),
+        };
         for t in &k.runs {
             text(out, t);
         }
@@ -1412,6 +1773,7 @@ pub fn svg(f: &Figure) -> String {
                 Head::Circle => {
                     let _ = writeln!(out, r#"<circle cx="{:.1}" cy="{:.1}" r="5" fill="white" stroke="{colour}" stroke-width="1.2"/>"#, b.x, b.y);
                 }
+                Head::None => {}
                 _ => poly(&mut out, *a, *b),
             }
         }
@@ -1442,6 +1804,7 @@ pub fn svg(f: &Figure) -> String {
                     Swatch::DashedBox => ("none", "#777", r#" stroke-dasharray="4,3""#),
                     Swatch::StrongBox => ("#dcdcdc", "#333", ""),
                     Swatch::WeakBox => ("#f3f3f3", "#333", ""),
+                    Swatch::Mark(d) => (["#bdbdbd", "#7a7a7a", "#e6e6e6", "#ffffff"][(*d).min(3)], "#333", ""),
                     _ => ("white", "#333", ""),
                 };
                 writeln!(out, r#"<rect x="{:.1}" y="{:.1}" width="36" height="10" rx="2" fill="{fill}" stroke="{stroke}"{dash}/>"#, x, y - 5.0)
@@ -1702,10 +2065,22 @@ pub(crate) mod tests {
     }
 
     /// Does the orthogonal segment p–q pass through the inside of `b` (shrunk a little)?
-    fn crosses(p: Point, q: Point, b: &Rect) -> bool {
+    pub(crate) fn crosses(p: Point, q: Point, b: &Rect) -> bool {
         let s = r(b.x + 2.0, b.y + 2.0, b.w - 4.0, b.h - 4.0);
-        let (x0, x1, y0, y1) = (p.x.min(q.x), p.x.max(q.x), p.y.min(q.y), p.y.max(q.y));
-        x1 > s.x && x0 < s.x + s.w && y1 > s.y && y0 < s.y + s.h
+        // Clip the segment to the box (Liang–Barsky): any part left inside is a crossing.
+        let (dx, dy) = (q.x - p.x, q.y - p.y);
+        let (mut t0, mut t1) = (0.0f32, 1.0f32);
+        for (pp, qq) in [(-dx, p.x - s.x), (dx, s.x + s.w - p.x), (-dy, p.y - s.y), (dy, s.y + s.h - p.y)] {
+            if pp == 0.0 {
+                if qq <= 0.0 {
+                    return false;
+                }
+            } else {
+                let t = qq / pp;
+                if pp < 0.0 { t0 = t0.max(t) } else { t1 = t1.min(t) }
+            }
+        }
+        t0 < t1
     }
 
     // The geometry test of every structure and architecture issue: at 100 % nothing that should
@@ -1811,7 +2186,9 @@ pub(crate) mod tests {
             for w in &f.wires {
                 for s in w.points.windows(2) {
                     for b in f.blocks.iter().filter(|b| b.role == Role::Node) {
-                        assert!(!crosses(s[0], s[1], &b.rect), "{what}: wire {} runs through {}", w.name, b.name);
+                        // A shaped node is met on its outline, inside its box: test its middle.
+                        let core = if b.shape == Outline::Box { b.rect } else { crate::kit::inner(&b.shape, b.rect) };
+                        assert!(!crosses(s[0], s[1], &core), "{what}: wire {} runs through {}", w.name, b.name);
                     }
                 }
             }
