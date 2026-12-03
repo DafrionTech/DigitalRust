@@ -61,10 +61,11 @@ pub use layout::{
     MAX_LAYOUT_SPACING, MIN_LAYOUT_NODE_EXTENT, graph_ranks, layout_graph, layout_graph_with,
 };
 pub use source::{
-    DiagramMembersAddRequest, DiagramMembersError, DiagramMembersRead, DiagramMembersV1,
-    DiagramModelRead, MemoryModel, MemoryModelSource, ModelElementV1, ModelProposalAnswer,
-    ModelProposalRequest, ModelProposalV1, ModelRelationshipV1, ModelRule, ModelSearchResult,
-    ModelSource, add_diagram_members, allow_all, propose_model_change, read_diagram_members,
+    DIAGRAM_INDEX, DiagramCreateRequest, DiagramMembersAddRequest, DiagramMembersError,
+    DiagramMembersRead, DiagramMembersV1, DiagramModelRead, DiagramRead, MemoryModel,
+    MemoryModelSource, ModelElementV1, ModelProposalAnswer, ModelProposalRequest, ModelProposalV1,
+    ModelRelationshipV1, ModelRule, ModelSearchResult, ModelSource, add_diagram_members, allow_all,
+    create_diagram, forget_element, propose_model_change, read_diagram, read_diagram_members,
     read_diagram_model, relationship_id,
 };
 pub use store::{

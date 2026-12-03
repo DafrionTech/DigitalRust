@@ -12,7 +12,9 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
+
 use digitalrust_view::{
+    BindingDirection, BindingSpec, CustomBinding, DiagramDefinition, RoleName,
     DIAGRAM_DEFINITION_SCHEMA_VERSION, DIAGRAM_WIRE_SCHEMA_VERSION, DiagramModelRead, DiagramViewState, DiagramViewStateFields, ElementId, ModelElementV1, ModelProposalRequest,
     ModelProposalV1, ModelRelationshipV1, Point as ViewPoint, ViewId, ViewNodeId,
 };
@@ -44,6 +46,82 @@ pub struct FlowBinding {
     pub new_link_kind: String,
     /// The element type a new step proposes.
     pub new_step_kind: String,
+}
+
+/// The role a swimlane's lane elements fill, and the role of the link from a lane to the
+/// steps in it.
+pub const LANE_ROLE: &str = "lane";
+pub const IN_LANE_ROLE: &str = "in_lane";
+/// Parameters a flow saves beside its bindings.
+pub const NEW_LINK: &str = "new_link_kind";
+pub const NEW_STEP: &str = "new_step_kind";
+const LANE_PARAMETER: &str = "lane_";
+const OTHER_LANE: &str = "other_lane";
+
+impl FlowBinding {
+    /// The saved type of a flow notation: its catalogue key in snake case.
+    pub fn diagram_type(n: Notation) -> String {
+        n.key().replace('-', "_")
+    }
+
+    /// This binding as a saved definition's role bindings and parameters: one role per step
+    /// kind, filled by its element types; in a swimlane, the lane role (the owner types) and the
+    /// lane-to-step link; the new link's and new step's types, and the named lanes, as
+    /// parameters.
+    pub fn saved(&self) -> Result<(Vec<CustomBinding>, BTreeMap<String, String>), String> {
+        let role = |r: &str| RoleName::new(r).map_err(|e| e.to_string());
+        let mut bindings = Vec::new();
+        for kind in StepKind::ALL {
+            let types: Vec<String> = self.steps.iter().filter(|(_, k)| *k == kind).map(|(t, _)| t.clone()).collect();
+            if !types.is_empty() {
+                bindings.push(CustomBinding { role: role(kind.role())?, class_iris: types, binding: BindingSpec::Resource {} });
+            }
+        }
+        let mut parameters = BTreeMap::from([(NEW_LINK.to_owned(), self.new_link_kind.clone()), (NEW_STEP.to_owned(), self.new_step_kind.clone())]);
+        if let Some(l) = &self.lanes {
+            bindings.push(CustomBinding { role: role(LANE_ROLE)?, class_iris: l.owners.clone(), binding: BindingSpec::Resource {} });
+            bindings.push(CustomBinding { role: role(IN_LANE_ROLE)?, class_iris: l.owners.clone(), binding: BindingSpec::Relationship { relationship_type: l.owns.clone(), direction: BindingDirection::Outgoing } });
+            // Each named lane: a numbered role listing its types, its name a parameter.
+            let mut names: Vec<&String> = Vec::new();
+            for (_, lane) in &l.others {
+                if !names.contains(&lane) {
+                    names.push(lane);
+                }
+            }
+            for (i, lane) in names.iter().enumerate() {
+                let types: Vec<String> = l.others.iter().filter(|(_, n)| n == *lane).map(|(t, _)| t.clone()).collect();
+                bindings.push(CustomBinding { role: role(&format!("{LANE_PARAMETER}{}", i + 1))?, class_iris: types, binding: BindingSpec::Resource {} });
+                parameters.insert(format!("{LANE_PARAMETER}{}_name", i + 1), (*lane).clone());
+            }
+            parameters.insert(OTHER_LANE.into(), l.other.clone());
+        }
+        Ok((bindings, parameters))
+    }
+
+    /// The binding a saved definition holds; refused for a type that is not a flow notation.
+    pub fn from_definition(d: &DiagramDefinition) -> Result<FlowBinding, String> {
+        let notation = Notation::ALL.into_iter().find(|n| Self::diagram_type(*n) == d.diagram_type().as_str()).filter(|n| matches!(n, Notation::Flowchart | Notation::Swimlane | Notation::Process | Notation::DataFlow | Notation::StateMachine)).ok_or_else(|| format!("{} is not a flow diagram", d.diagram_type().as_str()))?;
+        let mut steps = Vec::new();
+        let mut lanes: Option<LaneRule> = None;
+        for b in d.bindings() {
+            let r = b.role.as_str();
+            if let Some(kind) = StepKind::ALL.into_iter().find(|k| k.role() == r) {
+                steps.extend(b.class_iris.iter().map(|t| (t.clone(), kind)));
+            } else if r == LANE_ROLE {
+                lanes.get_or_insert_with(LaneRule::default).owners = b.class_iris.clone();
+            } else if let (IN_LANE_ROLE, BindingSpec::Relationship { relationship_type, .. }) = (r, &b.binding) {
+                lanes.get_or_insert_with(LaneRule::default).owns = relationship_type.clone();
+            } else if r.strip_prefix(LANE_PARAMETER).is_some_and(|n| n.parse::<usize>().is_ok()) {
+                let name = d.parameters().get(&format!("{r}_name")).cloned().unwrap_or_else(|| r.to_owned());
+                lanes.get_or_insert_with(LaneRule::default).others.extend(b.class_iris.iter().map(|t| (t.clone(), name.clone())));
+            }
+        }
+        let p = d.parameters();
+        if let Some(l) = &mut lanes {
+            l.other = p.get(OTHER_LANE).cloned().unwrap_or_else(|| "Other".into());
+        }
+        Ok(FlowBinding { notation, steps, lanes, new_link_kind: p.get(NEW_LINK).cloned().unwrap_or_default(), new_step_kind: p.get(NEW_STEP).cloned().unwrap_or_default() })
+    }
 }
 
 /// A diagram linked to the model, with its view edits.
@@ -225,6 +303,11 @@ impl FlowEditor {
         self.elements.iter().find(|e| e.iri == iri).map_or_else(|| iri.to_owned(), |e| e.label.clone())
     }
 
+    /// Any proposal, against the revision read.
+    pub fn propose(&self, proposal: ModelProposalV1) -> ModelProposalRequest {
+        self.request(proposal)
+    }
+
     fn request(&self, proposal: ModelProposalV1) -> ModelProposalRequest {
         ModelProposalRequest { schema_version: DIAGRAM_WIRE_SCHEMA_VERSION.into(), expected_revision: self.revision.clone(), proposal }
     }
@@ -326,6 +409,28 @@ mod tests {
         let (c, r) = ed.cell_of("urn:t:table").unwrap();
         assert!(ed.move_to("urn:t:table", (c + 2, 0)));
         assert_eq!(ed.cell_of("urn:t:table"), Some((c + 2, r)), "same lane, new column");
+    }
+
+    #[test]
+    fn a_binding_round_trips_through_a_saved_definition() {
+        use digitalrust_view::{DiagramCreateRequest, MemoryDiagramStore, MemoryModel, MemoryModelSource, allow_all, create_diagram};
+        for n in [Notation::Flowchart, Notation::Swimlane] {
+            let binding = editor(n).binding;
+            let (bindings, parameters) = binding.saved().unwrap();
+            let model = MemoryModel { elements: read().elements, relationships: read().relationships };
+            let (store, src) = (MemoryDiagramStore::default(), MemoryModelSource::new(model, "urn:digitalrust:t", allow_all));
+            let request = DiagramCreateRequest { schema_version: "1.0".into(), iri: "urn:t:diagram:flow".into(), diagram_type: FlowBinding::diagram_type(n), resources: vec!["urn:t:a".into()], bindings, parameters };
+            let saved = create_diagram(&store, &src, &request).unwrap().definition.unwrap();
+            let mut back = FlowBinding::from_definition(&saved).unwrap();
+            let mut want = binding.clone();
+            back.steps.sort_by_key(|(t, k)| (t.clone(), k.role()));
+            want.steps.sort_by_key(|(t, k)| (t.clone(), k.role()));
+            if let (Some(a), Some(b)) = (&mut back.lanes, &mut want.lanes) {
+                a.others.sort();
+                b.others.sort();
+            }
+            assert_eq!(back, want, "{}", n.word());
+        }
     }
 
     #[test]

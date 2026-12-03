@@ -22,9 +22,10 @@ use axum::response::{IntoResponse, Response};
 use axum::routing::{get, post};
 use digitalrust_runtime::iam::Caller;
 use digitalrust_view::{
-    DIAGRAM_WIRE_SCHEMA_VERSION, DiagramMembersAddRequest, DiagramMembersError, DiagramStateError,
-    DiagramStateUpdateRequest, DiagramStore, ModelProposalRequest, ModelSearchResult, ModelSource,
-    ViewId, add_diagram_members, propose_model_change, read_diagram_members, read_diagram_model,
+    DIAGRAM_WIRE_SCHEMA_VERSION, DiagramCreateRequest, DiagramMembersAddRequest,
+    DiagramMembersError, DiagramStateError, DiagramStateUpdateRequest, DiagramStore,
+    ModelProposalRequest, ModelSearchResult, ModelSource, ViewId, add_diagram_members,
+    create_diagram, propose_model_change, read_diagram, read_diagram_members, read_diagram_model,
     read_diagram_state, update_diagram_state,
 };
 
@@ -98,8 +99,13 @@ pub fn named_model_callers() -> ModelAccess {
 ///   "elements","relationships","unresolved"}`: the members as the model has them now.
 /// - `GET /model/search?text=&limit=`: 200 `{"schema_version","revision","elements"}`.
 /// - `POST /model/proposals` with `{"schema_version":"1.0","expected_revision","proposal"}`: 200
-///   with the host's answer, `{"answer":"accepted","revision","created"?}` or
-///   `{"answer":"refused","revision","reason"}`.
+///   with the host's answer, `{"answer":"accepted","revision","created"?,"removed_from"?}` or
+///   `{"answer":"refused","revision","reason"}`. An accepted deletion of an element removes it
+///   from every saved diagram first, and `removed_from` lists them.
+/// - `GET /diagrams/definition?iri=`: 200 `{"schema_version","view_iri","version","definition"}`,
+///   the saved type, membership and role bindings (ADR-023 step 9).
+/// - `POST /diagrams` with `{"schema_version":"1.0","iri","diagram_type","resources","bindings"}`:
+///   defines a new diagram; 409 when it is already defined.
 ///
 /// Views are checked by `access` as for `/diagrams/state`; search and proposals by `model`.
 pub fn diagram_model<H>(
@@ -178,6 +184,7 @@ where
             Err(error) => failure(StatusCode::INTERNAL_SERVER_ERROR, &error.to_string()),
         }
     };
+    let (pst, psrc) = (Arc::clone(&store), Arc::clone(&source));
     let propose = move |callers: Option<Extension<Callers>>, headers: HeaderMap, body: Bytes| async move {
         let request: ModelProposalRequest = match serde_json::from_slice(&body) {
             Ok(request) => request,
@@ -186,16 +193,43 @@ where
         if let Some(refused) = refuse_model(&model, callers, &headers, true) {
             return refused;
         }
-        match propose_model_change(source.as_ref(), &request) {
-            Ok(answer) => ok(json!(answer)),
-            Err(error) => failure(StatusCode::INTERNAL_SERVER_ERROR, &error.to_string()),
+        members_answer(
+            propose_model_change(pst.as_ref(), psrc.as_ref(), &request).map(|a| json!(a)),
+        )
+    };
+    let (st, acc) = (Arc::clone(&store), Arc::clone(&access));
+    let definition = move |RawQuery(query): RawQuery,
+                           callers: Option<Extension<Callers>>,
+                           headers: HeaderMap| async move {
+        let Some(iri) = iri_of(query) else {
+            return failure(
+                StatusCode::BAD_REQUEST,
+                "the query must give the view's iri",
+            );
+        };
+        if let Some(refused) = refuse(&acc, callers, &headers, &iri, false) {
+            return refused;
         }
+        members_answer(read_diagram(st.as_ref(), &iri).map(|r| json!(r)))
+    };
+    let (st, src, acc) = (Arc::clone(&store), Arc::clone(&source), Arc::clone(&access));
+    let create = move |callers: Option<Extension<Callers>>, headers: HeaderMap, body: Bytes| async move {
+        let request: DiagramCreateRequest = match serde_json::from_slice(&body) {
+            Ok(request) => request,
+            Err(error) => return failure(StatusCode::BAD_REQUEST, &error.to_string()),
+        };
+        if let Some(refused) = refuse(&acc, callers, &headers, &request.iri, true) {
+            return refused;
+        }
+        members_answer(create_diagram(st.as_ref(), src.as_ref(), &request).map(|r| json!(r)))
     };
     Router::new()
         .route("/diagrams/members", get(members).post(add))
         .route("/diagrams/model", get(read_model))
         .route("/model/search", get(search))
         .route("/model/proposals", post(propose))
+        .route("/diagrams/definition", get(definition))
+        .route("/diagrams", post(create))
 }
 
 fn refuse_model(

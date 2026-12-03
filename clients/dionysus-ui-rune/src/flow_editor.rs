@@ -12,11 +12,11 @@ use std::sync::Arc;
 
 use digitalrust_client_http::{DiagramCallError, Http};
 use digitalrust_view::{
-    DIAGRAM_WIRE_SCHEMA_VERSION, DiagramMembersAddRequest, DiagramMembersRead, DiagramModelRead, DiagramStateRead, DiagramStateUpdateRequest, DiagramStore, DiagramViewState, ModelElementV1,
+    DIAGRAM_WIRE_SCHEMA_VERSION, DiagramMembersAddRequest, DiagramMembersRead, DiagramModelRead, DiagramRead, ModelProposalV1, read_diagram, DiagramStateRead, DiagramStateUpdateRequest, DiagramStore, DiagramViewState, ModelElementV1,
     ModelProposalAnswer, ModelProposalRequest, ModelSource, add_diagram_members, propose_model_change, read_diagram_members, read_diagram_model, read_diagram_state, update_diagram_state,
 };
 use dionysus_visualization::Point;
-use dionysus_visualization::flow_edit::FlowEditor;
+use dionysus_visualization::flow_edit::{FlowBinding, FlowEditor};
 use rune::{El, LiveRegion, TextEdit, col, row, text};
 use rune_kit::{Button, ButtonVariant, TextInput};
 
@@ -34,6 +34,7 @@ pub enum ServerError {
 
 /// The server a linked diagram reads and saves through.
 pub trait FlowServer {
+    fn read_diagram(&self, iri: &str) -> Result<DiagramRead, ServerError>;
     fn read_model(&self, iri: &str) -> Result<DiagramModelRead, ServerError>;
     fn read_members(&self, iri: &str) -> Result<DiagramMembersRead, ServerError>;
     fn read_state(&self, iri: &str) -> Result<DiagramStateRead, ServerError>;
@@ -54,6 +55,9 @@ fn other(e: impl std::fmt::Display) -> ServerError {
 }
 
 impl FlowServer for Local {
+    fn read_diagram(&self, iri: &str) -> Result<DiagramRead, ServerError> {
+        read_diagram(self.store.as_ref(), iri).map_err(other)
+    }
     fn read_model(&self, iri: &str) -> Result<DiagramModelRead, ServerError> {
         read_diagram_model(self.store.as_ref(), self.source.as_ref(), iri).map_err(other)
     }
@@ -80,7 +84,7 @@ impl FlowServer for Local {
         self.source.search(text, limit).map_err(other)
     }
     fn propose(&self, request: &ModelProposalRequest) -> Result<ModelProposalAnswer, ServerError> {
-        propose_model_change(self.source.as_ref(), request).map_err(other)
+        propose_model_change(self.store.as_ref(), self.source.as_ref(), request).map_err(other)
     }
 }
 
@@ -114,6 +118,9 @@ fn call<T>(r: Result<T, DiagramCallError>) -> Result<T, ServerError> {
 }
 
 impl FlowServer for Remote {
+    fn read_diagram(&self, iri: &str) -> Result<DiagramRead, ServerError> {
+        call(self.runtime.block_on(self.http.read_diagram(iri)))
+    }
     fn read_model(&self, iri: &str) -> Result<DiagramModelRead, ServerError> {
         call(self.runtime.block_on(self.http.read_diagram_model(iri)))
     }
@@ -165,6 +172,15 @@ pub trait HasFlowSession: 'static {
 }
 
 impl FlowSession {
+    /// Opens saved diagram `iri` from `server`: its type and bindings from its saved definition.
+    pub fn open_saved(iri: &str, title: &str, server: Box<dyn FlowServer>, size: (f32, f32)) -> Result<FlowSession, String> {
+        let read = server.read_diagram(iri).map_err(|e| say(&e))?;
+        let definition = read.definition.ok_or_else(|| format!("diagram {iri} is not defined"))?;
+        let binding = FlowBinding::from_definition(&definition)?;
+        let view = digitalrust_view::ViewId::new(iri).map_err(|e| e.to_string())?;
+        Ok(FlowSession::open(FlowEditor::new(title, binding, view), server, size))
+    }
+
     /// Opens `editor`'s diagram from `server`.
     pub fn open(editor: FlowEditor, server: Box<dyn FlowServer>, size: (f32, f32)) -> FlowSession {
         let mut av = ArchitectureView::new(editor.figure.clone(), size);
@@ -323,13 +339,23 @@ impl FlowSession {
     /// created element is added to this diagram.
     fn propose(&mut self, request: ModelProposalRequest, what: &str) -> bool {
         match self.server.propose(&request) {
-            Ok(ModelProposalAnswer::Accepted { created, .. }) => {
-                if let Some(iri) = created.filter(|_| matches!(request.proposal, digitalrust_view::ModelProposalV1::CreateElement { .. })) {
+            Ok(ModelProposalAnswer::Accepted { created, removed_from, .. }) => {
+                if let Some(iri) = created.filter(|_| matches!(request.proposal, ModelProposalV1::CreateElement { .. })) {
                     self.add(&iri);
                 } else {
-                    self.refresh_model();
+                    // A deletion changed this diagram's saved definition and view state too.
+                    if removed_from.is_empty() {
+                        self.refresh_model();
+                    } else {
+                        let unsaved = self.unsaved();
+                        self.reopen();
+                        if unsaved {
+                            self.notice = "Unsaved changes to this diagram were dropped.".into();
+                        }
+                    }
                 }
-                self.notice = format!("The host accepted {what}.");
+                let also = if removed_from.is_empty() { String::new() } else { format!(" It was removed from {} saved diagrams.", removed_from.len()) };
+                self.notice = format!("The host accepted {what}.{also}");
                 true
             }
             Ok(ModelProposalAnswer::Refused { reason, .. }) => {
@@ -373,6 +399,20 @@ impl FlowSession {
             self.new_step = TextEdit::default();
         }
         ok
+    }
+
+    /// Proposes deleting the selected step from the model, or the selected arrow's relationship.
+    pub fn delete_selected(&mut self) -> bool {
+        let Some(id) = self.av.selected.clone() else { return false };
+        if self.editor.elements.iter().any(|e| e.iri == id) {
+            let what = format!("deleting {} from the model", self.editor.label(&id));
+            return self.propose(self.editor.propose(ModelProposalV1::DeleteElement { element: id }), &what);
+        }
+        if let Some(l) = self.editor.links.iter().find(|l| l.iri == id).cloned() {
+            let what = format!("deleting the relationship from {} to {}", self.editor.label(&l.source), self.editor.label(&l.target));
+            return self.propose(self.editor.propose(ModelProposalV1::DeleteRelationship { relationship: l.iri }), &what);
+        }
+        false
     }
 
     /// Proposes the typed label for the selected step.
@@ -427,6 +467,9 @@ pub fn toolbar<S: HasFlowSession + HasArchitectureView>(fs: &FlowSession, k: &Sk
         .child(field(&fs.relabel, "New label", "for the selected step", |s| &mut s.flow_mut().relabel))
         .child(act::<S>("Propose label", "flow-relabel", sel.is_some(), k, |f| {
             f.relabel_selected();
+        }))
+        .child(act::<S>("Delete from model", "flow-delete", fs.av.selected.as_ref().is_some_and(|id| fs.editor.elements.iter().any(|e| e.iri == *id) || fs.editor.links.iter().any(|l| l.iri == *id)), k, |f| {
+            f.delete_selected();
         }));
     let found = fs.found.iter().map(|e| {
         let iri = e.iri.clone();

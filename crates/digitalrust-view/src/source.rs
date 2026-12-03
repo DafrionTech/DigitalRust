@@ -14,6 +14,10 @@ use thiserror::Error;
 
 use crate::id::{ElementId, RelationshipId, ViewId};
 use crate::store::{DIAGRAM_WIRE_SCHEMA_VERSION, DiagramStore, StoreFailure, version_of};
+use crate::{
+    CustomBinding, DIAGRAM_DEFINITION_SCHEMA_VERSION, DiagramDefinition, DiagramDefinitionFields,
+    DiagramTypeId, DiagramTypeSelection, GraphLayoutOptions, Membership, MembershipMode,
+};
 
 /// One model element, as a diagram reads it.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -80,6 +84,24 @@ pub enum ModelProposalV1 {
         /// New value.
         value: String,
     },
+    /// Sets several properties of one element at once: all or none.
+    SetProperties {
+        /// Element IRI.
+        element: String,
+        /// Property name or IRI → new value.
+        values: BTreeMap<String, String>,
+    },
+    /// Deletes a relationship.
+    DeleteRelationship {
+        /// Relationship IRI.
+        relationship: String,
+    },
+    /// Deletes an element and every relationship touching it; on acceptance it leaves every
+    /// saved diagram too ([`propose_model_change`]).
+    DeleteElement {
+        /// Element IRI.
+        element: String,
+    },
 }
 
 /// A proposal with the model revision it was made against.
@@ -105,6 +127,9 @@ pub enum ModelProposalAnswer {
         /// The IRI of what was created, for a creation.
         #[serde(default, skip_serializing_if = "Option::is_none")]
         created: Option<String>,
+        /// The saved diagrams a deleted element was removed from.
+        #[serde(default, skip_serializing_if = "Vec::is_empty")]
+        removed_from: Vec<String>,
     },
     /// Not applied, with the host's reason; the model stays at `revision`.
     Refused {
@@ -336,17 +361,22 @@ impl ModelSource for MemoryModelSource {
                 element,
                 property,
                 value,
-            } => {
-                if model.element(element).is_none() {
-                    Some(format!("{element} is not in the model"))
-                } else if property.trim().is_empty()
-                    || (property == "label" && value.trim().is_empty())
-                {
-                    Some("a property needs a name, and a label cannot be empty".into())
+            } => property_problem(model, element, std::iter::once((property, value))),
+            ModelProposalV1::SetProperties { element, values } => {
+                if values.is_empty() {
+                    Some("no properties to set".into())
                 } else {
-                    None
+                    property_problem(model, element, values.iter())
                 }
             }
+            ModelProposalV1::DeleteRelationship { relationship } => {
+                (!model.relationships.iter().any(|r| r.iri == *relationship))
+                    .then(|| format!("{relationship} is not in the model"))
+            }
+            ModelProposalV1::DeleteElement { element } => model
+                .element(element)
+                .is_none()
+                .then(|| format!("{element} is not in the model")),
         };
         if let Some(reason) = problem.or_else(|| (self.rule)(model, &request.proposal).err()) {
             return refuse(*revision, reason);
@@ -394,13 +424,22 @@ impl ModelSource for MemoryModelSource {
                 property,
                 value,
             } => {
-                if let Some(e) = model.elements.iter_mut().find(|e| e.iri == *element) {
-                    if property == "label" {
-                        e.label = value.trim().to_owned();
-                    } else {
-                        e.properties.insert(property.clone(), value.clone());
-                    }
-                }
+                set_properties(model, element, std::iter::once((property, value)));
+                None
+            }
+            ModelProposalV1::SetProperties { element, values } => {
+                set_properties(model, element, values.iter());
+                None
+            }
+            ModelProposalV1::DeleteRelationship { relationship } => {
+                model.relationships.retain(|r| r.iri != *relationship);
+                None
+            }
+            ModelProposalV1::DeleteElement { element } => {
+                model.elements.retain(|e| e.iri != *element);
+                model
+                    .relationships
+                    .retain(|r| r.source != *element && r.target != *element);
                 None
             }
         };
@@ -408,11 +447,41 @@ impl ModelSource for MemoryModelSource {
         Ok(ModelProposalAnswer::Accepted {
             revision: revision.to_string(),
             created,
+            removed_from: Vec::new(),
         })
     }
 }
 
-// ---- Membership ----
+fn property_problem<'a>(
+    model: &MemoryModel,
+    element: &str,
+    mut values: impl Iterator<Item = (&'a String, &'a String)>,
+) -> Option<String> {
+    if model.element(element).is_none() {
+        return Some(format!("{element} is not in the model"));
+    }
+    values
+        .find(|(p, v)| p.trim().is_empty() || (p.as_str() == "label" && v.trim().is_empty()))
+        .map(|_| "a property needs a name, and a label cannot be empty".to_owned())
+}
+
+fn set_properties<'a>(
+    model: &mut MemoryModel,
+    element: &str,
+    values: impl Iterator<Item = (&'a String, &'a String)>,
+) {
+    if let Some(e) = model.elements.iter_mut().find(|e| e.iri == element) {
+        for (property, value) in values {
+            if property == "label" {
+                e.label = value.trim().to_owned();
+            } else {
+                e.properties.insert(property.clone(), value.clone());
+            }
+        }
+    }
+}
+
+// ---- Saved diagrams: definition and membership ----
 
 /// The elements a saved diagram draws, in the order they were added.
 #[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
@@ -422,14 +491,14 @@ pub struct DiagramMembersV1 {
     pub resources: Vec<String>,
 }
 
-/// A diagram's membership and the version to send back with a change.
+/// A diagram's membership and the version to send back with a change: its definition's.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct DiagramMembersRead {
     /// Wire schema version.
     pub schema_version: String,
     /// Saved view IRI.
     pub view_iri: String,
-    /// Current version; `""` when nothing is saved yet.
+    /// The definition's current version; `""` when the diagram is not defined.
     pub version: String,
     /// Element IRIs.
     pub resources: Vec<String>,
@@ -450,6 +519,41 @@ pub struct DiagramMembersAddRequest {
     pub resources: Vec<String>,
 }
 
+/// Defines a new saved diagram: its type, its first members and the role bindings that say
+/// which element types, properties and relationships fill its roles. Refused when the diagram
+/// is already defined.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct DiagramCreateRequest {
+    /// Wire schema version; must equal `1.0`.
+    pub schema_version: String,
+    /// The new view's IRI.
+    pub iri: String,
+    /// Its catalogue type, such as `flowchart`.
+    pub diagram_type: String,
+    /// Resource IRIs to draw; each must resolve in the current model.
+    pub resources: Vec<String>,
+    /// Role bindings.
+    #[serde(default)]
+    pub bindings: Vec<CustomBinding>,
+    /// Settings no role carries, such as the relationship type a drawn link proposes.
+    #[serde(default)]
+    pub parameters: BTreeMap<String, String>,
+}
+
+/// A saved diagram's definition, and its version.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct DiagramRead {
+    /// Wire schema version.
+    pub schema_version: String,
+    /// Saved view IRI.
+    pub view_iri: String,
+    /// Current version; `""` when the diagram is not defined.
+    pub version: String,
+    /// The definition, when there is one.
+    pub definition: Option<DiagramDefinition>,
+}
+
 /// A diagram's members as the model has them now.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct DiagramModelRead {
@@ -457,7 +561,7 @@ pub struct DiagramModelRead {
     pub schema_version: String,
     /// Saved view IRI.
     pub view_iri: String,
-    /// The membership's version.
+    /// The definition's version.
     pub members_version: String,
     /// The model revision read.
     pub revision: String,
@@ -469,22 +573,23 @@ pub struct DiagramModelRead {
     pub unresolved: Vec<String>,
 }
 
-/// Why a membership read or change did not happen.
+/// Why a definition or membership read or change did not happen.
 #[derive(Debug, Clone, PartialEq, Error)]
 pub enum DiagramMembersError {
-    /// The request is malformed, or an IRI does not resolve in the model.
-    #[error("invalid diagram members request: {0}")]
+    /// The request is malformed, an IRI does not resolve in the model, or the diagram is not
+    /// defined (or already is, for a creation).
+    #[error("invalid diagram request: {0}")]
     Invalid(String),
-    /// The membership changed since `expected_version` was read.
-    #[error("diagram {view} changed since it was read; its membership version is now {current}")]
+    /// The definition changed since `expected_version` was read.
+    #[error("diagram {view} changed since it was read; its version is now {current}")]
     Conflict {
         /// View IRI.
         view: String,
         /// The version now saved.
         current: String,
     },
-    /// What is saved is not a membership.
-    #[error("saved membership of diagram {view} is corrupt: {message}")]
+    /// What is saved is not a definition.
+    #[error("saved definition of diagram {view} is corrupt: {message}")]
     Corrupt {
         /// View IRI.
         view: String,
@@ -496,46 +601,189 @@ pub enum DiagramMembersError {
     Store(#[from] StoreFailure),
 }
 
-/// Where a view's membership is saved: next to its view state, under `{view}:members`.
-fn members_key(iri: &str) -> Result<(ViewId, ViewId), DiagramMembersError> {
-    let invalid = |e: crate::IdentifierError| DiagramMembersError::Invalid(e.to_string());
+/// The saved diagrams' IRIs, so a deleted element can be removed from every one.
+pub const DIAGRAM_INDEX: &str = "urn:digitalrust:diagrams:index";
+
+fn invalid(e: impl std::fmt::Display) -> DiagramMembersError {
+    DiagramMembersError::Invalid(e.to_string())
+}
+
+/// Where a view's definition is saved: next to its view state, under `{view}:definition`.
+fn definition_key(iri: &str) -> Result<(ViewId, ViewId), DiagramMembersError> {
     Ok((
         ViewId::new(iri).map_err(invalid)?,
-        ViewId::new(format!("{iri}:members")).map_err(invalid)?,
+        ViewId::new(format!("{iri}:definition")).map_err(invalid)?,
     ))
 }
 
-fn read_members(
+/// A view, its definition's key, the bytes saved there, and the definition they hold.
+type SavedDefinition = (ViewId, ViewId, Option<Vec<u8>>, Option<DiagramDefinition>);
+
+fn read_definition(
     store: &dyn DiagramStore,
     iri: &str,
-) -> Result<(ViewId, Option<Vec<u8>>, DiagramMembersV1), DiagramMembersError> {
-    let (view, key) = members_key(iri)?;
+) -> Result<SavedDefinition, DiagramMembersError> {
+    let (view, key) = definition_key(iri)?;
     let bytes = store.read(&key)?;
-    let members = match &bytes {
-        Some(b) => serde_json::from_slice(b).map_err(|e| DiagramMembersError::Corrupt {
-            view: view.to_string(),
-            message: e.to_string(),
-        })?,
-        None => DiagramMembersV1::default(),
+    let definition = match &bytes {
+        Some(b) => Some(
+            serde_json::from_slice(b).map_err(|e| DiagramMembersError::Corrupt {
+                view: view.to_string(),
+                message: e.to_string(),
+            })?,
+        ),
+        None => None,
     };
-    Ok((view, bytes, members))
+    Ok((view, key, bytes, definition))
 }
 
-/// The elements saved diagram `iri` draws, and the membership's version.
+fn encode<T: Serialize>(value: &T) -> Result<Vec<u8>, DiagramMembersError> {
+    let mut bytes = serde_json::to_vec_pretty(value).map_err(invalid)?;
+    bytes.push(b'\n');
+    Ok(bytes)
+}
+
+fn check_schema(version: &str) -> Result<(), DiagramMembersError> {
+    if version != DIAGRAM_WIRE_SCHEMA_VERSION {
+        return Err(invalid(format!(
+            "schema_version must be {DIAGRAM_WIRE_SCHEMA_VERSION}, got {version}"
+        )));
+    }
+    Ok(())
+}
+
+fn resolve(
+    source: &dyn ModelSource,
+    resources: &[String],
+) -> Result<Vec<ElementId>, DiagramMembersError> {
+    let ids = resources
+        .iter()
+        .map(|r| ElementId::new(r.as_str()).map_err(invalid))
+        .collect::<Result<Vec<_>, _>>()?;
+    let found: BTreeSet<String> = source
+        .elements(resources)?
+        .into_iter()
+        .map(|e| e.iri)
+        .collect();
+    if let Some(missing) = resources.iter().find(|r| !found.contains(*r)) {
+        return Err(invalid(format!("{missing} is not in the model")));
+    }
+    Ok(ids)
+}
+
+/// Saved diagram `iri`'s definition and its version.
+pub fn read_diagram(
+    store: &dyn DiagramStore,
+    iri: &str,
+) -> Result<DiagramRead, DiagramMembersError> {
+    let (view, _, bytes, definition) = read_definition(store, iri)?;
+    Ok(DiagramRead {
+        schema_version: DIAGRAM_WIRE_SCHEMA_VERSION.into(),
+        view_iri: view.to_string(),
+        version: bytes.as_deref().map(version_of).unwrap_or_default(),
+        definition,
+    })
+}
+
+/// Defines diagram `request.iri`: an explicit type, a fixed membership of `request.resources`
+/// (each an element of `source`) and `request.bindings`. Refused when it is already defined.
+/// It joins the index of saved diagrams.
+pub fn create_diagram(
+    store: &dyn DiagramStore,
+    source: &dyn ModelSource,
+    request: &DiagramCreateRequest,
+) -> Result<DiagramRead, DiagramMembersError> {
+    check_schema(&request.schema_version)?;
+    let resources = resolve(source, &request.resources)?;
+    let definition = DiagramDefinition::new(DiagramDefinitionFields {
+        include_external: false,
+        schema_version: DIAGRAM_DEFINITION_SCHEMA_VERSION,
+        diagram_type: DiagramTypeId::new(request.diagram_type.as_str()).map_err(invalid)?,
+        variant: None,
+        selection: DiagramTypeSelection::Explicit,
+        membership: Membership {
+            mode: MembershipMode::Fixed,
+            snapshot: None,
+            resources,
+            relationships: Vec::new(),
+            exclusions: Vec::new(),
+            expansion: None,
+        },
+        preset: None,
+        role_overrides: Vec::new(),
+        group_by: None,
+        order_by: None,
+        layout: GraphLayoutOptions::default(),
+        bindings: request.bindings.clone(),
+        parameters: request.parameters.clone(),
+    })
+    .map_err(invalid)?;
+    let (view, key) = definition_key(&request.iri)?;
+    let bytes = encode(&definition)?;
+    let version = version_of(&bytes);
+    if !store.swap(&key, None, bytes)? {
+        return Err(DiagramMembersError::Conflict {
+            view: view.to_string(),
+            current: store
+                .read(&key)?
+                .as_deref()
+                .map(version_of)
+                .unwrap_or_default(),
+        });
+    }
+    // The index is only ever added to; a concurrent writer is retried.
+    let index = ViewId::new(DIAGRAM_INDEX).map_err(invalid)?;
+    for _ in 0..16 {
+        let current = store.read(&index)?;
+        let mut members: DiagramMembersV1 = match &current {
+            Some(b) => serde_json::from_slice(b).map_err(|e| DiagramMembersError::Corrupt {
+                view: DIAGRAM_INDEX.into(),
+                message: e.to_string(),
+            })?,
+            None => DiagramMembersV1::default(),
+        };
+        if members.resources.contains(&request.iri) || {
+            members.resources.push(request.iri.clone());
+            store.swap(&index, current.as_deref(), encode(&members)?)?
+        } {
+            return Ok(DiagramRead {
+                schema_version: DIAGRAM_WIRE_SCHEMA_VERSION.into(),
+                view_iri: view.to_string(),
+                version,
+                definition: Some(definition),
+            });
+        }
+    }
+    Err(DiagramMembersError::Store(StoreFailure(
+        "the diagram index kept changing; try again".into(),
+    )))
+}
+
+/// The elements saved diagram `iri` draws, and its definition's version.
 pub fn read_diagram_members(
     store: &dyn DiagramStore,
     iri: &str,
 ) -> Result<DiagramMembersRead, DiagramMembersError> {
-    let (view, bytes, members) = read_members(store, iri)?;
+    let d = read_diagram(store, iri)?;
+    let resources = d
+        .definition
+        .map(|d| {
+            d.membership()
+                .resources
+                .iter()
+                .map(ToString::to_string)
+                .collect()
+        })
+        .unwrap_or_default();
     Ok(DiagramMembersRead {
-        schema_version: DIAGRAM_WIRE_SCHEMA_VERSION.into(),
-        view_iri: view.to_string(),
-        version: bytes.as_deref().map(version_of).unwrap_or_default(),
-        resources: members.resources,
+        schema_version: d.schema_version,
+        view_iri: d.view_iri,
+        version: d.version,
+        resources,
     })
 }
 
-/// Adds `request.resources` to diagram `request.iri`'s membership if its version is still
+/// Adds `request.resources` to diagram `request.iri`'s membership if its definition is still
 /// `request.expected_version`. Every IRI must be an element of `source`; ones already drawn are
 /// kept once. Validated whole before anything is written.
 pub fn add_diagram_members(
@@ -543,29 +791,17 @@ pub fn add_diagram_members(
     source: &dyn ModelSource,
     request: &DiagramMembersAddRequest,
 ) -> Result<DiagramMembersRead, DiagramMembersError> {
-    if request.schema_version != DIAGRAM_WIRE_SCHEMA_VERSION {
-        return Err(DiagramMembersError::Invalid(format!(
-            "schema_version must be {DIAGRAM_WIRE_SCHEMA_VERSION}, got {}",
-            request.schema_version
-        )));
-    }
+    check_schema(&request.schema_version)?;
     if request.resources.is_empty() {
-        return Err(DiagramMembersError::Invalid("no resources to add".into()));
+        return Err(invalid("no resources to add"));
     }
-    for iri in &request.resources {
-        ElementId::new(iri.as_str()).map_err(|e| DiagramMembersError::Invalid(e.to_string()))?;
-    }
-    let found: BTreeSet<String> = source
-        .elements(&request.resources)?
-        .into_iter()
-        .map(|e| e.iri)
-        .collect();
-    if let Some(missing) = request.resources.iter().find(|r| !found.contains(*r)) {
-        return Err(DiagramMembersError::Invalid(format!(
-            "{missing} is not in the model"
+    let added = resolve(source, &request.resources)?;
+    let (view, key, current, definition) = read_definition(store, &request.iri)?;
+    let Some(definition) = definition else {
+        return Err(invalid(format!(
+            "diagram {view} is not defined; create it first"
         )));
-    }
-    let (view, current, mut members) = read_members(store, &request.iri)?;
+    };
     let current_version = current.as_deref().map(version_of).unwrap_or_default();
     if current_version != request.expected_version {
         return Err(DiagramMembersError::Conflict {
@@ -573,28 +809,35 @@ pub fn add_diagram_members(
             current: current_version,
         });
     }
-    for r in &request.resources {
-        if !members.resources.contains(r) {
-            members.resources.push(r.clone());
+    let mut membership = definition.membership().clone();
+    for r in added {
+        if !membership.resources.contains(&r) {
+            membership.resources.push(r);
         }
     }
-    let mut bytes = serde_json::to_vec_pretty(&members)
-        .map_err(|e| DiagramMembersError::Invalid(e.to_string()))?;
-    bytes.push(b'\n');
+    let next = definition.with_membership(membership).map_err(invalid)?;
+    let bytes = encode(&next)?;
     let version = version_of(&bytes);
-    let (_, key) = members_key(&request.iri)?;
     if !store.swap(&key, current.as_deref(), bytes)? {
-        let now = store.read(&key)?;
         return Err(DiagramMembersError::Conflict {
             view: view.to_string(),
-            current: now.as_deref().map(version_of).unwrap_or_default(),
+            current: store
+                .read(&key)?
+                .as_deref()
+                .map(version_of)
+                .unwrap_or_default(),
         });
     }
     Ok(DiagramMembersRead {
         schema_version: DIAGRAM_WIRE_SCHEMA_VERSION.into(),
         view_iri: view.to_string(),
         version,
-        resources: members.resources,
+        resources: next
+            .membership()
+            .resources
+            .iter()
+            .map(ToString::to_string)
+            .collect(),
     })
 }
 
@@ -631,12 +874,96 @@ pub fn read_diagram_model(
     })
 }
 
-/// `request`'s answer from `source`, the host. The source checks the revision.
+/// Removes element `iri` from every saved diagram: its membership, and its occurrence's pin,
+/// hidden and collapsed state. Returns the diagrams that drew it. Each document is
+/// compare-and-swapped; a concurrent writer is retried.
+pub fn forget_element(
+    store: &dyn DiagramStore,
+    iri: &str,
+) -> Result<Vec<String>, DiagramMembersError> {
+    let element = ElementId::new(iri).map_err(invalid)?;
+    let index = ViewId::new(DIAGRAM_INDEX).map_err(invalid)?;
+    let views: DiagramMembersV1 = match store.read(&index)? {
+        Some(b) => serde_json::from_slice(&b).map_err(|e| DiagramMembersError::Corrupt {
+            view: DIAGRAM_INDEX.into(),
+            message: e.to_string(),
+        })?,
+        None => DiagramMembersV1::default(),
+    };
+    let mut affected = Vec::new();
+    for view_iri in &views.resources {
+        let mut drew = false;
+        for _ in 0..16 {
+            let (_, key, current, definition) = read_definition(store, view_iri)?;
+            let Some(definition) = definition else { break };
+            if !definition.membership().resources.contains(&element) {
+                break;
+            }
+            let mut membership = definition.membership().clone();
+            membership.resources.retain(|r| *r != element);
+            let next = definition.with_membership(membership).map_err(invalid)?;
+            if store.swap(&key, current.as_deref(), encode(&next)?)? {
+                drew = true;
+                break;
+            }
+        }
+        // Its occurrence in the view state, whether or not it was still a member.
+        let view = ViewId::new(view_iri.as_str()).map_err(invalid)?;
+        let occurrence = crate::ViewNodeId::of_element(&view, &element).map_err(invalid)?;
+        for _ in 0..16 {
+            let current = store.read(&view)?;
+            let Some(bytes) = &current else { break };
+            let state: crate::DiagramViewState =
+                serde_json::from_slice(bytes).map_err(|e| DiagramMembersError::Corrupt {
+                    view: view_iri.clone(),
+                    message: e.to_string(),
+                })?;
+            if !state.pins().contains_key(&occurrence)
+                && !state.hidden().contains(&occurrence)
+                && !state.collapsed().contains(&occurrence)
+            {
+                break;
+            }
+            let mut pins = state.pins().clone();
+            pins.remove(&occurrence);
+            let keep = |set: &BTreeSet<crate::ViewNodeId>| {
+                set.iter().filter(|o| **o != occurrence).cloned().collect()
+            };
+            let next = crate::DiagramViewState::new(crate::DiagramViewStateFields {
+                schema_version: DIAGRAM_DEFINITION_SCHEMA_VERSION,
+                pins,
+                collapsed: keep(state.collapsed()),
+                hidden: keep(state.hidden()),
+            })
+            .map_err(invalid)?;
+            if store.swap(&view, current.as_deref(), encode(&next)?)? {
+                drew = true;
+                break;
+            }
+        }
+        if drew {
+            affected.push(view_iri.clone());
+        }
+    }
+    Ok(affected)
+}
+
+/// `request`'s answer from `source`, the host. When the host accepts deleting an element, the
+/// element is removed from every saved diagram in `store`, and the answer lists them.
 pub fn propose_model_change(
+    store: &dyn DiagramStore,
     source: &dyn ModelSource,
     request: &ModelProposalRequest,
-) -> Result<ModelProposalAnswer, StoreFailure> {
-    source.propose(request)
+) -> Result<ModelProposalAnswer, DiagramMembersError> {
+    let mut answer = source.propose(request)?;
+    if let (
+        ModelProposalV1::DeleteElement { element },
+        ModelProposalAnswer::Accepted { removed_from, .. },
+    ) = (&request.proposal, &mut answer)
+    {
+        *removed_from = forget_element(store, element)?;
+    }
+    Ok(answer)
 }
 
 /// A relationship's IRI as the view's id type, for drawn connectors.
@@ -707,17 +1034,58 @@ mod tests {
         )
     }
 
+    fn create(
+        store: &MemoryDiagramStore,
+        src: &MemoryModelSource,
+        iri: &str,
+        r: &[&str],
+    ) -> Result<DiagramRead, DiagramMembersError> {
+        let binding = CustomBinding {
+            role: crate::RoleName::new("step").unwrap(),
+            class_iris: vec![CONTROLLER.into()],
+            binding: crate::BindingSpec::Resource {},
+        };
+        create_diagram(
+            store,
+            src,
+            &DiagramCreateRequest {
+                schema_version: "1.0".into(),
+                iri: iri.into(),
+                diagram_type: "flowchart".into(),
+                resources: r.iter().map(|s| (*s).to_owned()).collect(),
+                bindings: vec![binding],
+                parameters: BTreeMap::new(),
+            },
+        )
+    }
+
     #[test]
     fn members_resolve_are_versioned_and_never_lost() {
         let (store, src) = (MemoryDiagramStore::default(), source());
         assert_eq!(read_diagram_members(&store, VIEW).unwrap().version, "");
-        let first = add(&store, &src, "", &["urn:x:program:A", "urn:x:program:B"]).unwrap();
+        assert!(
+            matches!(
+                add(&store, &src, "", &["urn:x:program:A"]),
+                Err(DiagramMembersError::Invalid(_))
+            ),
+            "not defined yet"
+        );
+        let created = create(&store, &src, VIEW, &["urn:x:program:A"]).unwrap();
+        assert!(
+            matches!(
+                create(&store, &src, VIEW, &["urn:x:program:A"]),
+                Err(DiagramMembersError::Conflict { .. })
+            ),
+            "defined once"
+        );
+        let d = read_diagram(&store, VIEW).unwrap().definition.unwrap();
+        assert_eq!(
+            (d.diagram_type().as_str(), d.bindings().len()),
+            ("flowchart", 1),
+            "the type and bindings are saved"
+        );
+        let first = add(&store, &src, &created.version, &["urn:x:program:B"]).unwrap();
         assert_eq!(first.resources.len(), 2);
-        // A stale writer is refused; nothing is written.
-        assert!(matches!(
-            add(&store, &src, "", &["urn:x:program:C"]),
-            Err(DiagramMembersError::Conflict { .. })
-        ));
         // An element not in the model is refused whole.
         assert!(matches!(
             add(
@@ -728,6 +1096,13 @@ mod tests {
             ),
             Err(DiagramMembersError::Invalid(_))
         ));
+        assert!(
+            matches!(
+                add(&store, &src, &created.version, &["urn:x:program:C"]),
+                Err(DiagramMembersError::Conflict { .. })
+            ),
+            "a stale membership"
+        );
         let second = add(
             &store,
             &src,
@@ -746,6 +1121,119 @@ mod tests {
             (3, 1, 0)
         );
         assert_eq!(m.members_version, second.version);
+    }
+
+    #[test]
+    fn deleting_an_element_removes_it_from_every_saved_diagram() {
+        let (store, src) = (MemoryDiagramStore::default(), source());
+        let other = "urn:digitalrust:customer-inquiry:diagram:other";
+        create(&store, &src, VIEW, &["urn:x:program:A", "urn:x:program:B"]).unwrap();
+        create(&store, &src, other, &["urn:x:program:C"]).unwrap();
+        // B is pinned and hidden in the first diagram's view state.
+        let view = ViewId::new(VIEW).unwrap();
+        let b = crate::ViewNodeId::of_element(&view, &ElementId::new("urn:x:program:B").unwrap())
+            .unwrap();
+        let state = crate::DiagramViewState::new(crate::DiagramViewStateFields {
+            schema_version: DIAGRAM_DEFINITION_SCHEMA_VERSION,
+            pins: [(b.clone(), crate::Point::new(1.0, 2.0).unwrap())].into(),
+            collapsed: BTreeSet::new(),
+            hidden: [b.clone()].into(),
+        })
+        .unwrap();
+        crate::update_diagram_state(
+            &store,
+            &crate::DiagramStateUpdateRequest {
+                schema_version: "1.0".into(),
+                iri: VIEW.into(),
+                expected_version: String::new(),
+                state: (&state).into(),
+            },
+        )
+        .unwrap();
+        let ask = |p: ModelProposalV1| {
+            propose_model_change(
+                &store,
+                &src,
+                &ModelProposalRequest {
+                    schema_version: "1.0".into(),
+                    expected_revision: src.revision().unwrap(),
+                    proposal: p,
+                },
+            )
+            .unwrap()
+        };
+        let ModelProposalAnswer::Accepted { removed_from, .. } =
+            ask(ModelProposalV1::DeleteElement {
+                element: "urn:x:program:B".into(),
+            })
+        else {
+            panic!("accepted")
+        };
+        assert_eq!(
+            removed_from,
+            vec![VIEW.to_owned()],
+            "only the diagram that drew it"
+        );
+        assert_eq!(
+            read_diagram_members(&store, VIEW).unwrap().resources,
+            vec!["urn:x:program:A"]
+        );
+        let after = crate::read_diagram_state(&store, VIEW).unwrap().state;
+        assert!(after.pins.is_empty() && after.hidden.is_empty());
+        let m = read_diagram_model(&store, &src, VIEW).unwrap();
+        assert!(
+            m.relationships.is_empty() && m.unresolved.is_empty(),
+            "its relationships went with it"
+        );
+        // A relationship goes alone; several properties change together or not at all.
+        assert!(
+            matches!(
+                ask(ModelProposalV1::DeleteRelationship {
+                    relationship: "urn:x:rel:call:A:B".into()
+                }),
+                ModelProposalAnswer::Refused { .. }
+            ),
+            "already gone with B"
+        );
+        let both: BTreeMap<String, String> = [
+            ("start".to_owned(), "3".to_owned()),
+            ("end".to_owned(), "5".to_owned()),
+        ]
+        .into();
+        assert!(matches!(
+            ask(ModelProposalV1::SetProperties {
+                element: "urn:x:program:A".into(),
+                values: both
+            }),
+            ModelProposalAnswer::Accepted { .. }
+        ));
+        let a = src
+            .snapshot()
+            .element("urn:x:program:A")
+            .unwrap()
+            .properties
+            .clone();
+        assert_eq!((a["start"].as_str(), a["end"].as_str()), ("3", "5"));
+        let bad: BTreeMap<String, String> = [
+            ("start".to_owned(), "9".to_owned()),
+            ("label".to_owned(), " ".to_owned()),
+        ]
+        .into();
+        assert!(matches!(
+            ask(ModelProposalV1::SetProperties {
+                element: "urn:x:program:A".into(),
+                values: bad
+            }),
+            ModelProposalAnswer::Refused { .. }
+        ));
+        assert_eq!(
+            src.snapshot()
+                .element("urn:x:program:A")
+                .unwrap()
+                .properties["start"],
+            "3",
+            "none applied"
+        );
     }
 
     #[test]
@@ -775,6 +1263,7 @@ mod tests {
         let ModelProposalAnswer::Accepted {
             revision,
             created: Some(iri),
+            ..
         } = ask("1", link("urn:x:program:B", "urn:x:program:C"))
         else {
             panic!("accepted")

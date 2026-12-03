@@ -41,6 +41,25 @@ pub enum StepKind {
 }
 
 impl StepKind {
+    pub const ALL: [StepKind; 11] = [StepKind::Action, StepKind::Start, StepKind::End, StepKind::Decision, StepKind::Data, StepKind::Entity, StepKind::Process, StepKind::Store, StepKind::Initial, StepKind::State, StepKind::Final];
+
+    /// Its role name in a saved diagram's bindings (ADR-023 step 9).
+    pub fn role(self) -> &'static str {
+        match self {
+            StepKind::Action => "action",
+            StepKind::Start => "start",
+            StepKind::End => "end",
+            StepKind::Decision => "decision",
+            StepKind::Data => "data",
+            StepKind::Entity => "entity",
+            StepKind::Process => "process",
+            StepKind::Store => "store",
+            StepKind::Initial => "initial",
+            StepKind::State => "state",
+            StepKind::Final => "final",
+        }
+    }
+
     fn shape(self) -> Outline {
         match self {
             StepKind::Start | StepKind::End | StepKind::Process | StepKind::State => Outline::Pill,

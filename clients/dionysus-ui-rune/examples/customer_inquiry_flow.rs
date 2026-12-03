@@ -25,7 +25,7 @@ use digitalrust_conformance::customer_inquiry_model::{self as ci, OWNED_OPERATIO
 use digitalrust_runtime::iam::Caller;
 use std::path::{Path, PathBuf};
 
-use digitalrust_view::{DIAGRAM_WIRE_SCHEMA_VERSION, DiagramMembersAddRequest, DiagramStore, FileDiagramStore, FileModelSource, MemoryDiagramStore, ModelSource, ViewId, add_diagram_members, read_diagram_members};
+use digitalrust_view::{DIAGRAM_WIRE_SCHEMA_VERSION, DiagramCreateRequest, DiagramStore, FileDiagramStore, FileModelSource, MemoryDiagramStore, ModelSource, create_diagram, read_diagram};
 use dionysus_theme::Look;
 use dionysus_ui_rune::architecture_view::{self, ArchitectureView, HasArchitectureView};
 use dionysus_ui_rune::flow_editor::{self, FlowServer, FlowSession, HasFlowSession, Local, Remote};
@@ -33,7 +33,7 @@ use dionysus_ui_rune::render::{Skin, heading};
 use dionysus_visualization::Point;
 use dionysus_visualization::architecture::Notation;
 use dionysus_visualization::flow::StepKind;
-use dionysus_visualization::flow_edit::{FlowBinding, FlowEditor, LaneRule};
+use dionysus_visualization::flow_edit::{FlowBinding, LaneRule};
 use rune::{AppSpec, Cx, El, col, row, text};
 use rune_kit::{Button, ButtonVariant};
 
@@ -72,12 +72,14 @@ pub fn seeded_in(data: Option<&Path>) -> (Arc<dyn DiagramStore>, Arc<dyn ModelSo
         Some(dir) => (Arc::new(FileDiagramStore::new(dir.join("diagrams"))), Arc::new(FileModelSource::open(dir.join("model.json"), ci::model, ci::NAMESPACE, ci::rule).expect("the saved model is readable"))),
         None => (Arc::new(MemoryDiagramStore::default()), Arc::new(ci::source())),
     };
-    for view in [FLOWCHART, SWIMLANE] {
-        if !read_diagram_members(store.as_ref(), view).expect("the store is readable").version.is_empty() {
+    for (view, n) in [(FLOWCHART, Notation::Flowchart), (SWIMLANE, Notation::Swimlane)] {
+        if read_diagram(store.as_ref(), view).expect("the store is readable").definition.is_some() {
             continue;
         }
-        let request = DiagramMembersAddRequest { schema_version: DIAGRAM_WIRE_SCHEMA_VERSION.into(), iri: view.into(), expected_version: String::new(), resources: [ci::SERVICE, ci::LGICUS01, ci::RULE_104, ci::LGICDB01, ci::RULE_140, ci::RULE_192].map(String::from).to_vec() };
-        add_diagram_members(store.as_ref(), source.as_ref(), &request).expect("the seed members are in the model");
+        // The diagram's type and bindings are saved with it (ADR-023 step 9).
+        let (bindings, parameters) = binding(n).saved().expect("a valid binding");
+        let request = DiagramCreateRequest { schema_version: DIAGRAM_WIRE_SCHEMA_VERSION.into(), iri: view.into(), diagram_type: FlowBinding::diagram_type(n), resources: [ci::SERVICE, ci::LGICUS01, ci::RULE_104, ci::LGICDB01, ci::RULE_140, ci::RULE_192].map(String::from).to_vec(), bindings, parameters };
+        create_diagram(store.as_ref(), source.as_ref(), &request).expect("the seed members are in the model");
     }
     (store, source)
 }
@@ -124,8 +126,7 @@ impl Link {
 /// Opens one of the two diagrams.
 pub fn open(link: &Link, n: Notation) -> FlowSession {
     let (title, iri) = if n == Notation::Swimlane { ("Customer Inquiry by program", SWIMLANE) } else { ("Customer Inquiry", FLOWCHART) };
-    let editor = FlowEditor::new(title, binding(n), ViewId::new(iri).expect("an IRI"));
-    let mut s = FlowSession::open(editor, link.server(), SIZE);
+    let mut s = FlowSession::open_saved(iri, title, link.server(), SIZE).expect("the diagram is defined");
     s.av.export_name = if n == Notation::Swimlane { "customer-inquiry-swimlane".into() } else { "customer-inquiry-flowchart".into() };
     s
 }
@@ -382,6 +383,28 @@ mod tests {
         // Not seeded again over what was saved; the other diagram is still the seeded one.
         assert_eq!(open(&link, Notation::Swimlane).editor.elements.len(), 6);
         std::fs::remove_dir_all(&dir).unwrap();
+    }
+
+    /// Deleting from the model: a step, with the host's approval, leaves both saved diagrams;
+    /// an arrow's relationship goes alone.
+    #[test]
+    fn deleting_from_the_model_leaves_every_diagram() {
+        let (store, source) = seeded();
+        let link = Link::InProcess(store, source);
+        let mut fs = open(&link, Notation::Flowchart);
+        let steps = |b: &FlowBinding| b.steps.iter().map(|(t, k)| (t.clone(), k.role())).collect::<std::collections::BTreeSet<_>>();
+        assert_eq!(steps(&fs.editor.binding), steps(&binding(Notation::Flowchart)), "read from the saved definition");
+        assert_eq!(fs.editor.binding.new_link_kind, binding(Notation::Flowchart).new_link_kind);
+        fs.av.select(Some(ci::RULE_140.into()));
+        assert!(fs.delete_selected(), "{}", fs.notice);
+        assert!(fs.notice.contains("removed from 2 saved diagrams"), "{}", fs.notice);
+        assert!(!fs.editor.elements.iter().any(|e| e.iri == ci::RULE_140));
+        assert!(!open(&link, Notation::Swimlane).editor.elements.iter().any(|e| e.iri == ci::RULE_140), "the other diagram too");
+        let call = "urn:dafrion:demo:genapp:relationship:call:LGICUS01:LGICDB01";
+        fs.av.select(Some(call.into()));
+        assert!(fs.delete_selected(), "{}", fs.notice);
+        assert!(!fs.av.figure.wires.iter().any(|w| w.source.id() == Some(call)));
+        assert_eq!(fs.editor.elements.len(), 5, "both programs stay");
     }
 
     /// Two people with the same diagram open: the second save is told, and gets the first one's.

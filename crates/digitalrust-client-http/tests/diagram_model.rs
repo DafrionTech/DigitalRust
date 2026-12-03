@@ -7,8 +7,8 @@ use digitalrust_client_http::{DiagramCallError, Http};
 use digitalrust_conformance::customer_inquiry_model::{self as ci, FLOW_VIEW};
 use digitalrust_runtime::iam::Caller;
 use digitalrust_view::{
-    DiagramMembersAddRequest, MemoryDiagramStore, ModelProposalAnswer, ModelProposalRequest,
-    ModelProposalV1,
+    DiagramCreateRequest, DiagramMembersAddRequest, MemoryDiagramStore, ModelProposalAnswer,
+    ModelProposalRequest, ModelProposalV1,
 };
 use std::sync::Arc;
 
@@ -45,10 +45,46 @@ async fn a_diagram_links_to_the_model_and_the_host_answers_changes() {
     let http = Http::new(address.to_string()).token("editor-token");
     let viewer = Http::new(address.to_string()).token("viewer-token");
 
+    let created = http
+        .create_diagram(&DiagramCreateRequest {
+            schema_version: "1.0".into(),
+            iri: FLOW_VIEW.into(),
+            diagram_type: "flowchart".into(),
+            resources: vec![ci::SERVICE.into()],
+            bindings: vec![],
+            parameters: Default::default(),
+        })
+        .await
+        .unwrap();
+    assert!(
+        matches!(
+            http.create_diagram(&DiagramCreateRequest {
+                schema_version: "1.0".into(),
+                iri: FLOW_VIEW.into(),
+                diagram_type: "flowchart".into(),
+                resources: vec![ci::SERVICE.into()],
+                bindings: vec![],
+                parameters: Default::default()
+            })
+            .await,
+            Err(DiagramCallError::Conflict { .. })
+        ),
+        "defined once"
+    );
+    assert_eq!(
+        http.read_diagram(FLOW_VIEW)
+            .await
+            .unwrap()
+            .definition
+            .unwrap()
+            .diagram_type()
+            .as_str(),
+        "flowchart"
+    );
     let first = http
         .add_diagram_members(&add(
-            "",
-            &[ci::SERVICE, ci::LGICUS01, ci::LGICDB01, ci::RULE_104],
+            &created.version,
+            &[ci::LGICUS01, ci::LGICDB01, ci::RULE_104],
         ))
         .await
         .unwrap();
@@ -75,7 +111,8 @@ async fn a_diagram_links_to_the_model_and_the_host_answers_changes() {
 
     // A stale writer, an element the model does not have, and a viewer are all refused.
     assert!(matches!(
-        http.add_diagram_members(&add("", &[ci::TABLE])).await,
+        http.add_diagram_members(&add(&created.version, &[ci::TABLE]))
+            .await,
         Err(DiagramCallError::Conflict { .. })
     ));
     assert!(matches!(
@@ -140,6 +177,29 @@ async fn a_diagram_links_to_the_model_and_the_host_answers_changes() {
             .len(),
         3,
         "the new relationship is read back"
+    );
+    // Deleting an element the host allows takes it out of the saved diagram too.
+    let ModelProposalAnswer::Accepted { removed_from, .. } = http
+        .propose_model_change(&ask(
+            "2",
+            ModelProposalV1::DeleteElement {
+                element: ci::RULE_104.into(),
+            },
+        ))
+        .await
+        .unwrap()
+    else {
+        panic!("accepted")
+    };
+    assert_eq!(removed_from, vec![FLOW_VIEW.to_owned()]);
+    assert!(
+        !http
+            .read_diagram_members(FLOW_VIEW)
+            .await
+            .unwrap()
+            .resources
+            .iter()
+            .any(|r| r == ci::RULE_104)
     );
     server.abort();
 }
