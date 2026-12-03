@@ -14,6 +14,8 @@ unsafe_code = "forbid"
 [dependencies]
 # The DAF model descriptors the model graph is built from.
 digitalrust-core = { path = "../../../../crates/digitalrust-core" }
+# The shared layered layout (ADR-023).
+digitalrust-view = { path = "../../../../crates/digitalrust-view" }
 
 [dev-dependencies]
 digitalrust-conformance = { path = "../../../../crates/digitalrust-conformance" }

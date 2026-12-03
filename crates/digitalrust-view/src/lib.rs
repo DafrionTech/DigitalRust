@@ -50,7 +50,7 @@ pub use diagram::{
     DiagramTypeSelection, DiagramValueError, MAX_DIAGRAM_TOKEN_BYTES, MAX_SNAKE_ID_BYTES,
 };
 pub use layout::{
-    GraphLayoutDirection, GraphLayoutError, GraphLayoutNode, GraphLayoutOptions,
+    GraphLayoutDirection, GraphLayoutEdge, GraphLayoutError, GraphLayoutNode, GraphLayoutOptions,
     LAYOUT_EDGE_CEILING, LAYOUT_NODE_CEILING, MAX_LAYOUT_ID_BYTES, MAX_LAYOUT_NODE_EXTENT,
-    MAX_LAYOUT_SPACING, MIN_LAYOUT_NODE_EXTENT, layout_graph,
+    MAX_LAYOUT_SPACING, MIN_LAYOUT_NODE_EXTENT, graph_ranks, layout_graph, layout_graph_with,
 };

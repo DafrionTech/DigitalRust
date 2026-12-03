@@ -201,6 +201,16 @@ pub enum GraphLayoutError {
         /// Missing ID.
         id: String,
     },
+    /// An edge's label width is not finite or outside `0..=MAX_LAYOUT_NODE_EXTENT`.
+    #[error(
+        "graph layout edge {index} label width must be finite and within 0..={MAX_LAYOUT_NODE_EXTENT}, got {value}"
+    )]
+    InvalidLabelWidth {
+        /// Input position of the edge.
+        index: usize,
+        /// Rejected value.
+        value: f64,
+    },
     /// A computed bound was rejected by the geometry model.
     #[error("graph layout produced invalid geometry for `{id}`: {source}")]
     Geometry {
@@ -212,13 +222,48 @@ pub enum GraphLayoutError {
     },
 }
 
-/// Places a directed multigraph without changing its meaning. Input ordering is irrelevant:
-/// rank members are ordered by occurrence ID. Duplicate identities are errors; callers wanting
-/// several occurrences of one resource must provide different occurrence IDs. Self-loops and
-/// repeated edges are accepted; they do not affect placement.
+/// An edge for [`layout_graph_with`].
+#[derive(Debug, Clone, PartialEq)]
+pub struct GraphLayoutEdge {
+    /// Source occurrence ID.
+    pub source: String,
+    /// Target occurrence ID.
+    pub target: String,
+    /// Whether the edge orders ranks (target after source). A non-ranking edge, such as a UML
+    /// association, still pulls its ends together within and across ranks.
+    pub ranks: bool,
+    /// Room the edge's labels need: two rank neighbours it joins are at least this far apart.
+    pub label_width: f64,
+}
+
+/// Places a directed multigraph without changing its meaning. Every edge ranks and has no
+/// label; see [`layout_graph_with`].
 pub fn layout_graph(
     nodes: &[GraphLayoutNode],
     edges: &[(String, String)],
+    options: &GraphLayoutOptions,
+) -> Result<BTreeMap<String, Bounds>, GraphLayoutError> {
+    let edges: Vec<_> = edges
+        .iter()
+        .map(|(source, target)| GraphLayoutEdge {
+            source: source.clone(),
+            target: target.clone(),
+            ranks: true,
+            label_width: 0.0,
+        })
+        .collect();
+    layout_graph_with(nodes, &edges, options)
+}
+
+/// Places a directed multigraph without changing its meaning. Input ordering is irrelevant:
+/// ranks start in occurrence-ID order and barycentre sweeps then reorder them to reduce
+/// crossings. A source sits just above its highest successor, and a node no ranking edge touches
+/// just above its highest neighbour. Duplicate identities are errors; callers wanting several
+/// occurrences of one resource must provide different occurrence IDs. Self-loops and repeated
+/// edges are accepted; they do not affect placement.
+pub fn layout_graph_with(
+    nodes: &[GraphLayoutNode],
+    edges: &[GraphLayoutEdge],
     options: &GraphLayoutOptions,
 ) -> Result<BTreeMap<String, Bounds>, GraphLayoutError> {
     options.validate()?;
@@ -254,7 +299,9 @@ pub fn layout_graph(
         .collect();
     let mut outgoing = vec![BTreeSet::new(); nodes.len()];
     let mut incoming = outgoing.clone();
-    for (index, (source, target)) in edges.iter().enumerate() {
+    let mut neighbours = outgoing.clone();
+    let mut labels: BTreeMap<(usize, usize), f64> = BTreeMap::new();
+    for (index, edge) in edges.iter().enumerate() {
         let endpoint = |end, id: &String| {
             indices
                 .get(id.as_str())
@@ -265,36 +312,63 @@ pub fn layout_graph(
                     id: id.clone(),
                 })
         };
-        let source = endpoint("source", source)?;
-        let target = endpoint("target", target)?;
-        outgoing[source].insert(target);
-        incoming[target].insert(source);
+        let source = endpoint("source", &edge.source)?;
+        let target = endpoint("target", &edge.target)?;
+        let width = edge.label_width;
+        if !width.is_finite() || !(0.0..=MAX_LAYOUT_NODE_EXTENT).contains(&width) {
+            return Err(GraphLayoutError::InvalidLabelWidth {
+                index,
+                value: width,
+            });
+        }
+        if source == target {
+            continue;
+        }
+        if edge.ranks {
+            outgoing[source].insert(target);
+            incoming[target].insert(source);
+        }
+        neighbours[source].insert(target);
+        neighbours[target].insert(source);
+        let pair = (source.min(target), source.max(target));
+        let room = labels.entry(pair).or_insert(0.0);
+        *room = room.max(width);
     }
     let outgoing: Vec<Vec<usize>> = outgoing
         .into_iter()
         .map(|v| v.into_iter().collect())
         .collect();
     let (components, count) = strongly_connected_components(&outgoing, &incoming);
-    let ranks = longest_path_ranks(&outgoing, &components, count);
+    let component_ranks = longest_path_ranks(&outgoing, &components, count);
+    let mut ranks: Vec<usize> = components.iter().map(|&c| component_ranks[c]).collect();
+    tighten(&mut ranks, &components, &outgoing, &incoming, &neighbours);
 
-    let mut levels: BTreeMap<usize, Vec<&GraphLayoutNode>> = BTreeMap::new();
-    for (i, node) in nodes.iter().enumerate() {
-        levels.entry(ranks[components[i]]).or_default().push(node);
+    let mut levels: BTreeMap<usize, Vec<usize>> = BTreeMap::new();
+    for (i, &rank) in ranks.iter().enumerate() {
+        levels.entry(rank).or_default().push(i);
     }
+    let mut levels: Vec<Vec<usize>> = levels.into_values().collect();
+    reduce_crossings(&mut levels, &neighbours);
+    let gap = |a: usize, b: usize| {
+        labels
+            .get(&(a.min(b), a.max(b)))
+            .map_or(options.node_gap, |w| w.max(options.node_gap))
+    };
     let mut placed = BTreeMap::new();
     let mut major = options.margin;
-    let mut bands: Vec<Vec<&GraphLayoutNode>> = Vec::new();
-    for level in levels.into_values() {
+    let mut bands: Vec<Vec<usize>> = Vec::new();
+    for level in levels {
         if options.max_rank_size == 0 {
             bands.push(level);
         } else {
             bands.extend(level.chunks(options.max_rank_size).map(<[_]>::to_vec));
         }
     }
-    for level in bands {
+    for band in bands {
         let mut minor = options.margin;
         let mut major_size: f64 = 0.0;
-        for node in level {
+        for (k, &i) in band.iter().enumerate() {
+            let node = nodes[i];
             let (x, y, extent, cross) = match options.direction {
                 GraphLayoutDirection::LeftToRight => (major, minor, node.width, node.height),
                 GraphLayoutDirection::TopToBottom => (minor, major, node.height, node.width),
@@ -306,12 +380,122 @@ pub fn layout_graph(
                 }
             })?;
             placed.insert(node.id.clone(), bounds);
-            minor += cross + options.node_gap;
+            minor += cross + band.get(k + 1).map_or(0.0, |&next| gap(i, next));
             major_size = major_size.max(extent);
         }
         major += major_size + options.rank_gap;
     }
     Ok(placed)
+}
+
+/// Longest-path rank of each node, every cycle condensed into one rank: the ranks
+/// [`layout_graph`] starts from, for callers that group rather than place. Edges naming an
+/// unknown node, and self-loops, are ignored; a repeated ID is one node.
+pub fn graph_ranks<'a>(ids: &[&'a str], edges: &[(&str, &str)]) -> BTreeMap<&'a str, usize> {
+    let index: BTreeMap<&str, usize> = ids.iter().enumerate().map(|(i, &id)| (id, i)).collect();
+    let mut outgoing = vec![BTreeSet::new(); ids.len()];
+    let mut incoming = outgoing.clone();
+    for (source, target) in edges {
+        if let (Some(&a), Some(&b)) = (index.get(source), index.get(target)) {
+            if a != b {
+                outgoing[a].insert(b);
+                incoming[b].insert(a);
+            }
+        }
+    }
+    let outgoing: Vec<Vec<usize>> = outgoing
+        .into_iter()
+        .map(|v| v.into_iter().collect())
+        .collect();
+    let (components, count) = strongly_connected_components(&outgoing, &incoming);
+    let ranks = longest_path_ranks(&outgoing, &components, count);
+    index
+        .into_iter()
+        .map(|(id, i)| (id, ranks[components[i]]))
+        .collect()
+}
+
+/// Moves a source component down to just above its highest successor, then a node no ranking
+/// edge touches to just above its highest neighbour, so neither stretches its edges from the
+/// first rank.
+fn tighten(
+    ranks: &mut [usize],
+    components: &[usize],
+    outgoing: &[Vec<usize>],
+    incoming: &[BTreeSet<usize>],
+    neighbours: &[BTreeSet<usize>],
+) {
+    let len = ranks.len();
+    let mut members: BTreeMap<usize, Vec<usize>> = BTreeMap::new();
+    for (i, &component) in components.iter().enumerate() {
+        members.entry(component).or_default().push(i);
+    }
+    for group in members.values() {
+        let outside = |&j: &usize| components[j] != components[group[0]];
+        if group.iter().any(|&i| incoming[i].iter().any(outside)) {
+            continue;
+        }
+        if let Some(lowest) = group
+            .iter()
+            .flat_map(|&i| outgoing[i].iter().filter(|j| outside(j)))
+            .map(|&j| ranks[j])
+            .min()
+        {
+            for &i in group {
+                ranks[i] = lowest.saturating_sub(1);
+            }
+        }
+    }
+    for i in 0..len {
+        if !outgoing[i].is_empty() || !incoming[i].is_empty() {
+            continue;
+        }
+        if let Some(lowest) = neighbours[i].iter().map(|&j| ranks[j]).min() {
+            ranks[i] = lowest.saturating_sub(1);
+        }
+    }
+}
+
+/// Barycentre sweeps, down then up: each node moves to the mean position of its neighbours in
+/// the rank just swept. A node with none keeps its place; ties keep the current order.
+fn reduce_crossings(levels: &mut [Vec<usize>], neighbours: &[BTreeSet<usize>]) {
+    const SWEEPS: usize = 4;
+    let depth = levels.len();
+    for sweep in 0..SWEEPS {
+        let down = sweep % 2 == 0;
+        let order: Vec<usize> = if down {
+            (1..depth).collect()
+        } else {
+            (0..depth.saturating_sub(1)).rev().collect()
+        };
+        for l in order {
+            let other = if down { l - 1 } else { l + 1 };
+            let position: BTreeMap<usize, usize> = levels[other]
+                .iter()
+                .enumerate()
+                .map(|(p, &i)| (i, p))
+                .collect();
+            let mut keyed: Vec<(f64, usize)> = levels[l]
+                .iter()
+                .enumerate()
+                .map(|(at, &i)| {
+                    let near: Vec<f64> = neighbours[i]
+                        .iter()
+                        .filter_map(|j| position.get(j))
+                        .map(|&p| p as f64)
+                        .collect();
+                    let key = if near.is_empty() {
+                        at as f64
+                    } else {
+                        near.iter().sum::<f64>() / near.len() as f64
+                    };
+                    (key, i)
+                })
+                .collect();
+            keyed.sort_by(|a, b| a.0.total_cmp(&b.0));
+            levels[l] = keyed.into_iter().map(|(_, i)| i).collect();
+        }
+    }
 }
 
 fn validate_node(index: usize, node: &GraphLayoutNode) -> Result<(), GraphLayoutError> {
@@ -691,6 +875,94 @@ mod tests {
                 Err(GraphLayoutError::InvalidLimit { .. })
             ));
         }
+    }
+
+    fn labelled(source: &str, target: &str, ranks: bool, label_width: f64) -> GraphLayoutEdge {
+        GraphLayoutEdge {
+            source: source.into(),
+            target: target.into(),
+            ranks,
+            label_width,
+        }
+    }
+
+    #[test]
+    fn graph_ranks_condense_cycles_and_ignore_unknown_ends() {
+        let ranks = graph_ranks(
+            &["a", "b", "c", "d", "a"],
+            &[
+                ("a", "b"),
+                ("b", "c"),
+                ("c", "b"),
+                ("c", "d"),
+                ("d", "d"),
+                ("q", "a"),
+            ],
+        );
+        assert_eq!(
+            ranks.into_iter().collect::<Vec<_>>(),
+            [("a", 0), ("b", 1), ("c", 1), ("d", 2)]
+        );
+    }
+
+    #[test]
+    fn barycentre_ordering_uncrosses_a_rank() {
+        // In ID order a→y and b→x cross; the sweep puts y above x.
+        let result = layout_graph(
+            &[node("a"), node("b"), node("x"), node("y")],
+            &[edge("a", "y"), edge("b", "x")],
+            &GraphLayoutOptions::default(),
+        )
+        .unwrap();
+        assert!(result["a"].y() < result["b"].y());
+        assert!(result["y"].y() < result["x"].y());
+    }
+
+    #[test]
+    fn sources_and_unranked_nodes_sit_next_to_their_neighbours() {
+        let options = GraphLayoutOptions {
+            direction: GraphLayoutDirection::TopToBottom,
+            ..GraphLayoutOptions::default()
+        };
+        let result = layout_graph_with(
+            &[node("a"), node("b"), node("c"), node("late"), node("loose")],
+            &[
+                labelled("a", "b", true, 0.0),
+                labelled("b", "c", true, 0.0),
+                labelled("late", "c", true, 0.0),
+                labelled("loose", "b", false, 0.0),
+            ],
+            &options,
+        )
+        .unwrap();
+        assert_eq!(result["late"].y().to_bits(), result["b"].y().to_bits());
+        assert_eq!(result["loose"].y().to_bits(), result["a"].y().to_bits());
+    }
+
+    #[test]
+    fn rank_neighbours_leave_room_for_labels() {
+        let options = GraphLayoutOptions {
+            direction: GraphLayoutDirection::TopToBottom,
+            node_gap: 10.0,
+            ..GraphLayoutOptions::default()
+        };
+        let result = layout_graph_with(
+            &[node("a"), node("b"), node("c")],
+            &[labelled("a", "b", false, 300.0)],
+            &options,
+        )
+        .unwrap();
+        let (a, b, c) = (&result["a"], &result["b"], &result["c"]);
+        assert_eq!(b.x() - (a.x() + a.width()), 300.0);
+        assert_eq!(c.x() - (b.x() + b.width()), 10.0);
+        assert!(matches!(
+            layout_graph_with(
+                &[node("a")],
+                &[labelled("a", "a", true, f64::NAN)],
+                &options
+            ),
+            Err(GraphLayoutError::InvalidLabelWidth { index: 0, .. })
+        ));
     }
 
     #[test]

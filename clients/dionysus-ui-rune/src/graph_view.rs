@@ -10,6 +10,9 @@
 //! gallery and the showcase both use it, so edits behave one way.
 
 use crate::render::Skin;
+use std::collections::BTreeSet;
+
+use digitalrust_view::{DIAGRAM_DEFINITION_SCHEMA_VERSION, DiagramViewState, DiagramViewStateFields, ViewId};
 use dionysus_visualization::edit::{GraphHost, HostAnswer, ItemId, Moves, Proposal, ProposalId, Proposals, Snapshot, refresh};
 use dionysus_visualization::select::{Mods, MultiSelection, tab_order};
 use dionysus_visualization::{CLASS_HEADER, Edge, EdgeKind, EdgeLabel, Graph, Item, Layout, Node, Part, Point, Rect, Viewport, class_rows, dashes, heads, labels, layout, pt};
@@ -47,6 +50,21 @@ impl GraphEditor {
         let labels = labels(&shown.graph, &base);
         let view = Viewport::fit(size, &base.bounds);
         GraphEditor { host, shown, layout: base.clone(), base, labels, view, selection: MultiSelection::default(), moves: Moves::default(), proposals: Proposals::default(), name: TextEdit::default(), grab: pt(0.0, 0.0), before: None }
+    }
+
+    /// The pins as a diagram view state in Dafrion's format (ADR-023), keyed by each node's
+    /// occurrence in `view`; a node's IRI is `urn:digitalrust:<component>:<kind>:<id>`, `kind`
+    /// naming what the graph's nodes are (an entity type, for a model diagram). Fails only on
+    /// more pins than a view state holds.
+    pub fn view_state(&self, view: &ViewId, component: &str, kind: &str) -> Result<DiagramViewState, String> {
+        DiagramViewState::new(DiagramViewStateFields { schema_version: DIAGRAM_DEFINITION_SCHEMA_VERSION, pins: self.moves.pins(view, component, kind), collapsed: BTreeSet::new(), hidden: BTreeSet::new() }).map_err(|e| e.to_string())
+    }
+
+    /// Takes the pins of this graph's nodes from a view state, and lays out again.
+    pub fn load_view_state(&mut self, state: &DiagramViewState, view: &ViewId, component: &str, kind: &str) {
+        let ids: Vec<String> = self.shown.graph.nodes.iter().map(|n| n.id.clone()).collect();
+        self.moves.load_pins(state.pins(), ids.iter().map(String::as_str), view, component, kind);
+        self.relayout();
     }
 
     pub fn relayout(&mut self) {
@@ -401,4 +419,29 @@ pub fn drawing<S: 'static>(gv: &GraphView, k: &Skin, label: String, hooks: Hooks
         .children(node_els)
         .children(pills)
         .child(zoom)
+}
+
+#[cfg(test)]
+mod view_state_tests {
+    use super::*;
+    use dionysus_visualization::fixtures::small;
+
+    #[test]
+    fn model_diagram_pins_round_trip_through_a_view_state() {
+        let view = ViewId::new("urn:digitalrust:filmology:diagram:model").unwrap();
+        let mut ed = GraphEditor::new(small(), (800.0, 600.0));
+        let id = ed.shown.graph.nodes[2].id.clone();
+        ed.moves.0.insert(id.clone(), pt(-40.0, 75.25));
+        ed.relayout();
+        let state = ed.view_state(&view, "filmology", "EntityType").unwrap();
+        assert_eq!(state.pins().len(), 1);
+        let mut again = GraphEditor::new(small(), (800.0, 600.0));
+        again.load_view_state(&state, &view, "filmology", "EntityType");
+        assert_eq!(again.moves, ed.moves);
+        assert_eq!((again.layout.nodes[2].x, again.layout.nodes[2].y), (-40.0, 75.25));
+        // The same pins under another type are another element's: nothing applies.
+        let mut other = GraphEditor::new(small(), (800.0, 600.0));
+        other.load_view_state(&state, &view, "filmology", "Class");
+        assert!(other.moves.0.is_empty());
+    }
 }

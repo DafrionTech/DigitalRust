@@ -100,8 +100,9 @@ pub struct Scope {
     pub facts: Vec<(String, String)>,
     /// Outside our responsibility (a source zone, a cold tier): dashed.
     pub external: bool,
-    /// The point that matters: drawn in the accent.
-    pub focal: bool,
+    /// The point that matters, drawn in the accent: the view's emphasis, not the host's
+    /// ([`figure_with`]; fixtures set it directly).
+    pub(crate) focal: bool,
 }
 
 /// A thing that runs or holds data: a service, a store, a host, a tool.
@@ -124,7 +125,8 @@ pub struct Component {
     /// A pain point, in words.
     pub flag: String,
     pub external: bool,
-    pub focal: bool,
+    /// The view's emphasis, as [`Scope`]'s.
+    pub(crate) focal: bool,
 }
 
 /// A directed connection between two components or two scopes.
@@ -139,7 +141,8 @@ pub struct Link {
     pub label: String,
     /// Async, optional, read-back, external or lifecycle.
     pub dashed: bool,
-    pub focal: bool,
+    /// The view's emphasis, as [`Scope`]'s.
+    pub(crate) focal: bool,
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
@@ -159,6 +162,16 @@ impl Landscape {
 
     pub fn component(&self, id: &str) -> Option<&Component> {
         self.components.iter().find(|c| c.id == id)
+    }
+
+    /// This snapshot without the components whose ids are in `hidden` and the links touching
+    /// them: what one diagram draws after they were removed from it, not from the model
+    /// (ADR-023). Scopes always stay.
+    pub fn without(&self, hidden: &BTreeSet<String>) -> Landscape {
+        let mut l = self.clone();
+        l.components.retain(|c| !hidden.contains(&c.id));
+        l.links.retain(|k| !hidden.contains(&k.from) && !hidden.contains(&k.to));
+        l
     }
 
     pub(crate) fn name(&self, id: &str) -> String {
@@ -256,10 +269,33 @@ impl Role {
     }
 }
 
+/// What a drawn item shows (ADR-023): a model element or relationship, by the host's id, or a
+/// mark of the view itself (a frame, a band, a ledger line, an axis).
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub enum Source {
+    Element(String),
+    Relationship(String),
+    #[default]
+    ViewOnly,
+}
+
+impl Source {
+    /// The model element or relationship's id; `None` for a view-only mark.
+    pub fn id(&self) -> Option<&str> {
+        match self {
+            Source::Element(id) | Source::Relationship(id) => Some(id),
+            Source::ViewOnly => None,
+        }
+    }
+}
+
 #[derive(Clone, Debug, PartialEq)]
 pub struct Block {
-    /// The host's stable id (a chip: its node's id, "/", its index).
+    /// This occurrence's key, unique in its figure: the element's id where it is drawn once; a
+    /// chip: its node's id, "/", its index; the delta: "before/" or "after/" and the id.
     pub id: String,
+    /// The model element it shows; several occurrences may show the same one.
+    pub source: Source,
     pub role: Role,
     pub rect: Rect,
     pub runs: Vec<Run>,
@@ -274,7 +310,10 @@ pub struct Block {
 
 #[derive(Clone, Debug, PartialEq)]
 pub struct Wire {
+    /// This occurrence's key, unique in its figure.
     pub id: String,
+    /// The relationship it shows, or [`Source::ViewOnly`] for an axis.
+    pub source: Source,
     /// An orthogonal polyline; the arrow is at the last point.
     pub points: Vec<Point>,
     pub dashed: bool,
@@ -461,12 +500,12 @@ pub(crate) fn node_blocks(c: &Component, at: Rect, status: &str, removed: bool) 
             words.push(w.to_owned());
         }
     }
-    let mut out = vec![Block { id: c.id.clone(), role: Role::Node, rect: at, runs, depth: 0, dashed: c.external || removed, accent: c.focal, name: words.join(", ") }];
+    let mut out = vec![Block { id: c.id.clone(), source: Source::Element(c.id.clone()), role: Role::Node, rect: at, runs, depth: 0, dashed: c.external || removed, accent: c.focal, name: words.join(", ") }];
     for (i, (n, v)) in c.artifacts.iter().enumerate() {
         let chip = r(at.x + PAD, y + CHIP_GAP / 2.0 + i as f32 * (CHIP + CHIP_GAP), at.w - 2.0 * PAD, CHIP);
         let inner = r(chip.x + 8.0, chip.y, chip.w - 16.0, CHIP);
         out.push(Block {
-            id: format!("{}/{i}", c.id),
+            id: format!("{}/{i}", c.id), source: Source::Element(c.id.clone()),
             role: Role::Chip,
             rect: chip,
             runs: vec![run(inner, n.clone(), 11.0, false, Align::Start, Tone::Strong), run(inner, v.clone(), 9.0, false, Align::End, Tone::Weak)],
@@ -496,7 +535,7 @@ pub(crate) fn scope_block(s: &Scope, at: Rect, depth: usize, dashed: bool) -> Bl
     let what = if s.external { ", external" } else { "" };
     let focal = if s.focal { ", focal" } else { "" };
     let note = if s.note.is_empty() { String::new() } else { format!(", {}", s.note) };
-    Block { id: s.id.clone(), role: Role::Scope, rect: at, runs, depth, dashed, accent: s.focal, name: format!("{}{note}{what}{focal}", s.name) }
+    Block { id: s.id.clone(), source: Source::Element(s.id.clone()), role: Role::Scope, rect: at, runs, depth, dashed, accent: s.focal, name: format!("{}{note}{what}{focal}", s.name) }
 }
 
 // ---- Columns: architecture, current state, high level, deployment, the delta ----
@@ -518,23 +557,11 @@ struct Grid {
     bottom: f32,
 }
 
-/// Longest path along component-to-component links; at most n passes, so a cycle stops.
+/// Longest path along component-to-component links, a cycle in one rank (ADR-023).
 fn ranks(l: &Landscape) -> BTreeMap<&str, usize> {
-    let mut rank: BTreeMap<&str, usize> = l.components.iter().map(|c| (c.id.as_str(), 0)).collect();
-    for _ in 0..l.components.len() {
-        let mut moved = false;
-        for k in &l.links {
-            let (Some(&a), Some(&b)) = (rank.get(k.from.as_str()), rank.get(k.to.as_str())) else { continue };
-            if b <= a && a + 1 < l.components.len() && k.from != k.to {
-                rank.insert(k.to.as_str(), a + 1);
-                moved = true;
-            }
-        }
-        if !moved {
-            break;
-        }
-    }
-    rank
+    let ids: Vec<&str> = l.components.iter().map(|c| c.id.as_str()).collect();
+    let links: Vec<(&str, &str)> = l.links.iter().map(|k| (k.from.as_str(), k.to.as_str())).collect();
+    digitalrust_view::graph_ranks(&ids, &links)
 }
 
 /// Groups left to right: each top-level scope with its members, and each unscoped component
@@ -711,7 +738,7 @@ fn route(links: &[(&Link, String)], at: &BTreeMap<String, Placed>, cols: &[(f32,
         });
         let manner = if k.dashed { ", dashed" } else { "" };
         let focal = if k.focal { ", focal" } else { "" };
-        wires.push(Wire { id: k.id.clone(), points, dashed: k.dashed, accent: k.focal, label, name: format!("{} to {}{says}{manner}{focal}", names(&k.from), names(&k.to)), head: Head::Arrow });
+        wires.push(Wire { id: k.id.clone(), source: Source::Relationship(k.id.clone()), points, dashed: k.dashed, accent: k.focal, label, name: format!("{} to {}{says}{manner}{focal}", names(&k.from), names(&k.to)), head: Head::Arrow });
     }
     wires
 }
@@ -735,7 +762,7 @@ pub(crate) fn bars(l: &Landscape, x: f32, w: f32, mut y: f32, out: &mut Vec<Bloc
         if !c.note.is_empty() {
             runs.push(run(inner, c.note.clone(), 10.0, false, Align::End, Tone::Weak));
         }
-        out.push(Block { id: c.id.clone(), role: Role::Band, rect: at, runs, depth: 1, dashed: c.external, accent: c.focal, name: format!("{}, cross-cutting{}", c.name, if c.note.is_empty() { String::new() } else { format!(", {}", c.note) }) });
+        out.push(Block { id: c.id.clone(), source: Source::Element(c.id.clone()), role: Role::Band, rect: at, runs, depth: 1, dashed: c.external, accent: c.focal, name: format!("{}, cross-cutting{}", c.name, if c.note.is_empty() { String::new() } else { format!(", {}", c.note) }) });
         y += 40.0;
     }
 }
@@ -744,6 +771,23 @@ pub(crate) fn budget(notes: &mut Vec<String>, what: &str, have: usize, max: usiz
     if have > max {
         notes.push(format!("{have} {what}, over the {max} this diagram reads well with; {then}."));
     }
+}
+
+/// `l` laid out as `n`, with the scopes, components and links whose ids are in `focal` drawn in
+/// the accent (ADR-023: emphasis belongs to the view; the host's snapshot carries none). Ids
+/// not in `l` are ignored.
+pub fn figure_with(n: Notation, l: &Landscape, focal: &BTreeSet<String>) -> Result<Figure, String> {
+    let mut l = l.clone();
+    for s in &mut l.scopes {
+        s.focal |= focal.contains(&s.id);
+    }
+    for c in &mut l.components {
+        c.focal |= focal.contains(&c.id);
+    }
+    for k in &mut l.links {
+        k.focal |= focal.contains(&k.id);
+    }
+    figure(n, &l)
 }
 
 /// `l` laid out as `n`. The host's snapshot is checked first. [`Notation::Delta`] compares
@@ -897,7 +941,7 @@ fn columns(n: Notation, l: &Landscape) -> Figure {
         for (i, at) in &g.frames {
             let s = &l.scopes[*i];
             blocks.push(Block {
-                id: format!("{}/phase", s.id),
+                id: format!("{}/phase", s.id), source: Source::Element(s.id.clone()),
                 role: Role::Band,
                 rect: r(at.x, -44.0, at.w, 28.0),
                 runs: vec![run(r(at.x + 8.0, -44.0, at.w - 16.0, 28.0), upper(&s.name), 9.5, true, Align::Middle, Tone::Strong)],
@@ -912,7 +956,7 @@ fn columns(n: Notation, l: &Landscape) -> Figure {
             let all = inside.iter().fold(*first, |a, b| union(a, *b));
             let at = r(all.x - 16.0, all.y, all.w + 32.0, all.h);
             let name = if l.axis.is_empty() { "Cluster".to_owned() } else { l.axis.clone() };
-            blocks.push(scope_block(&Scope { id: "cluster".into(), name, ..Scope::default() }, at, 0, false));
+            blocks.push(Block { source: Source::ViewOnly, ..scope_block(&Scope { id: "cluster".into(), name, ..Scope::default() }, at, 0, false) });
         }
         ceiling = -44.0;
     }
@@ -944,7 +988,7 @@ fn nested(l: &Landscape) -> Figure {
     // Lays out `id`'s content at (x, y), siblings along a row at even depths, a column at odd.
     fn place(l: &Landscape, s: &Scope, x: f32, y: f32, depth: usize, out: &mut Vec<Block>) -> Rect {
         let at = out.len();
-        out.push(Block { id: String::new(), role: Role::Scope, rect: Rect::default(), runs: Vec::new(), depth, dashed: false, accent: false, name: String::new() });
+        out.push(Block { id: String::new(), source: Source::ViewOnly, role: Role::Scope, rect: Rect::default(), runs: Vec::new(), depth, dashed: false, accent: false, name: String::new() });
         let top = SCOPE_TOP;
         let (mut cx, mut cy) = (x + SCOPE_PAD, y + top);
         let (mut w, mut h): (f32, f32) = (0.0, 0.0);
@@ -1020,7 +1064,7 @@ fn layers(l: &Landscape) -> Figure {
         if s.focal {
             name.push_str(", focal");
         }
-        blocks.push(Block { id: s.id.clone(), role: Role::Band, rect: at, runs, depth: i % 2, dashed: s.external, accent: s.focal, name });
+        blocks.push(Block { id: s.id.clone(), source: Source::Element(s.id.clone()), role: Role::Band, rect: at, runs, depth: i % 2, dashed: s.external, accent: s.focal, name });
     }
     let mut wires = Vec::new();
     if !l.axis.is_empty() && !top.is_empty() {
@@ -1029,7 +1073,7 @@ fn layers(l: &Landscape) -> Figure {
         let points = if down { vec![hi, lo] } else { vec![lo, hi] };
         let lw = label_w(&l.axis);
         let label = run(r(x - 24.0 - lw / 2.0, -26.0, lw, LABEL_H), l.axis.clone(), 9.0, true, Align::Middle, Tone::Weak);
-        wires.push(Wire { id: "axis".into(), points, dashed: false, accent: false, label: Some(label), name: format!("Direction: {}", l.axis), head: Head::Arrow });
+        wires.push(Wire { id: "axis".into(), source: Source::ViewOnly, points, dashed: false, accent: false, label: Some(label), name: format!("Direction: {}", l.axis), head: Head::Arrow });
     }
     let legend = legend_for(Notation::Layers, &blocks, &[]);
     finish(Notation::Layers, &l.title, blocks, wires, legend)
@@ -1063,7 +1107,7 @@ fn medallion(l: &Landscape) -> Figure {
         }
         let facts: Vec<String> = s.facts.iter().map(|(a, b)| format!("{a}: {b}")).collect();
         let kind = if s.focal { ", focal" } else if s.external { ", cold" } else { "" };
-        blocks.push(Block { id: s.id.clone(), role: Role::Band, rect: card, runs, depth: 0, dashed: s.external, accent: s.focal, name: format!("Tier {} of {}, {}{}{kind}, {}", i + 1, tiers.len(), s.name, if s.tag.is_empty() { String::new() } else { format!(" ({})", s.tag) }, facts.join("; ")) });
+        blocks.push(Block { id: s.id.clone(), source: Source::Element(s.id.clone()), role: Role::Band, rect: card, runs, depth: 0, dashed: s.external, accent: s.focal, name: format!("Tier {} of {}, {}{}{kind}, {}", i + 1, tiers.len(), s.name, if s.tag.is_empty() { String::new() } else { format!(" ({})", s.tag) }, facts.join("; ")) });
         // Promotions attach just under the header band.
         at.insert(s.id.clone(), Placed { rect: r(x, head - 12.0, tier_w, 24.0), col: i });
         cols.push((x, x + tier_w));
@@ -1242,7 +1286,7 @@ pub fn delta(before: &Landscape, after: &Landscape) -> Result<Figure, String> {
     let after_x = pw + 32.0 + ledger_w + 32.0;
     let mut blocks = Vec::new();
     let mut wires = Vec::new();
-    let frame = |id: &str, name: &str, x: f32, w: f32| scope_block(&Scope { id: id.into(), name: name.into(), ..Scope::default() }, r(x, 0.0, w, ph), 0, false);
+    let frame = |id: &str, name: &str, x: f32, w: f32| Block { source: Source::ViewOnly, ..scope_block(&Scope { id: id.into(), name: name.into(), ..Scope::default() }, r(x, 0.0, w, ph), 0, false) };
     let title = |l: &Landscape, word: &str| if l.title.is_empty() { word.to_owned() } else { format!("{word} · {}", l.title) };
     blocks.push(frame("before", &title(before, "Before"), 0.0, pw));
     blocks.push(frame("changes", "Changes", pw + 32.0, ledger_w));
@@ -1276,7 +1320,7 @@ pub fn delta(before: &Landscape, after: &Landscape) -> Result<Figure, String> {
         let h = ls.len() as f32 * LINE + 6.0;
         let at = r(pw + 32.0 + 12.0, y, ledger_w - 24.0, h);
         let runs = ls.iter().enumerate().map(|(k, t)| run(r(at.x + 6.0, at.y + 3.0 + k as f32 * LINE, at.w - 12.0, LINE), t.clone(), 10.0, k == 0, Align::Start, Tone::Strong)).collect();
-        blocks.push(Block { id: format!("ledger/{i}"), role: Role::Ledger, rect: at, runs, depth: 0, dashed: e.change == "REMOVED", accent: false, name: format!("{} {}", e.change.to_lowercase(), e.text) });
+        blocks.push(Block { id: format!("ledger/{i}"), source: Source::ViewOnly, role: Role::Ledger, rect: at, runs, depth: 0, dashed: e.change == "REMOVED", accent: false, name: format!("{} {}", e.change.to_lowercase(), e.text) });
         y += h + 4.0;
     }
     let legend = vec![
@@ -1676,6 +1720,31 @@ pub(crate) mod tests {
         }
     }
 
+    // ADR-023: every drawn item names what it shows, and what it names is in the host's snapshot;
+    // frames, bands, ledger lines and the axis are the view's own.
+    #[test]
+    fn every_drawn_item_refers_to_a_model_element_or_is_view_only() {
+        let (b, a) = order_flow();
+        let known = |id: &str| [&b, &a].iter().chain([&web_shop(), &statistics_office(), &analytics_stack(), &production(), &blast_radius(), &app_stack(), &survey_tiers()].iter()).any(|l| l.component(id).is_some() || l.scope(id).is_some() || l.links.iter().any(|k| k.id == id));
+        for f in gallery() {
+            for (key, source) in f.blocks.iter().map(|x| (&x.id, &x.source)).chain(f.wires.iter().map(|w| (&w.id, &w.source))) {
+                match source {
+                    Source::Element(id) | Source::Relationship(id) => assert!(known(id), "{key} in the {} shows unknown {id}", f.notation.word()),
+                    Source::ViewOnly => assert!(!known(key) || f.notation == Notation::Delta, "{key} in the {} is a model element drawn as view-only", f.notation.word()),
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn emphasis_comes_from_the_view() {
+        let plain = figure(Notation::Architecture, &web_shop()).unwrap();
+        assert!(!plain.block("orders").unwrap().accent);
+        let f = figure_with(Notation::Architecture, &web_shop(), &BTreeSet::from(["orders".to_owned(), "nowhere".to_owned()])).unwrap();
+        assert!(f.block("orders").unwrap().accent && f.block("orders").unwrap().name.contains("focal"));
+        assert_eq!(f.blocks.len(), plain.blocks.len(), "emphasis adds and removes nothing");
+    }
+
     // Every creation is followed by a fresh layout: the grown figure must stay as clean as the
     // fixtures, whatever the canvas added and wherever.
     #[test]
@@ -1816,6 +1885,9 @@ pub(crate) mod tests {
         assert!(f.wires.iter().any(|w| w.id == "after/fulfil" && w.name.contains("↻ REWIRED")));
         let ids: Vec<&str> = f.blocks.iter().map(|x| x.id.as_str()).collect();
         assert_eq!(ids.iter().collect::<BTreeSet<_>>().len(), ids.len(), "every block id is unique");
+        // ADR-023: a retained component is drawn twice, under two keys, showing one element.
+        let api: Vec<&str> = f.blocks.iter().filter(|x| x.role == Role::Node && x.source == Source::Element("api".into())).map(|x| x.id.as_str()).collect();
+        assert_eq!(api, ["before/api", "after/api"]);
         let same = delta(&a, &a).unwrap();
         assert_eq!(same.notes, vec!["The two snapshots are the same: there is no change to show.".to_owned()]);
     }
