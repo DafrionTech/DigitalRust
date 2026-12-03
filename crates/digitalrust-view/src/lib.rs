@@ -11,8 +11,8 @@
 //! services may validate semantic references through [`SemanticReferenceResolver`].
 
 mod definition;
-mod files;
 mod diagram;
+mod files;
 mod geometry;
 mod id;
 mod layout;
@@ -52,18 +52,20 @@ pub use diagram::{
     Confidence, DIAGRAM_METADATA_SCHEMA_VERSION, DiagramMetadata, DiagramMetadataFields,
     DiagramTypeSelection, DiagramValueError, MAX_DIAGRAM_TOKEN_BYTES, MAX_SNAKE_ID_BYTES,
 };
+pub use files::{
+    FileDiagramStore, FileModelSource, MAX_STORED_FILE_BYTES, read_bounded, write_file_durably,
+};
 pub use layout::{
     GraphLayoutDirection, GraphLayoutEdge, GraphLayoutError, GraphLayoutNode, GraphLayoutOptions,
     LAYOUT_EDGE_CEILING, LAYOUT_NODE_CEILING, MAX_LAYOUT_ID_BYTES, MAX_LAYOUT_NODE_EXTENT,
     MAX_LAYOUT_SPACING, MIN_LAYOUT_NODE_EXTENT, graph_ranks, layout_graph, layout_graph_with,
 };
-pub use files::{FileDiagramStore, FileModelSource, MAX_STORED_FILE_BYTES, read_bounded, write_file_durably};
 pub use source::{
     DIAGRAM_INDEX, DiagramCreateRequest, DiagramMembersAddRequest, DiagramMembersError,
-    DiagramMembersRead, DiagramMembersV1, DiagramModelRead, DiagramRead, create_diagram,
-    forget_element, read_diagram, MemoryModel, MemoryModelSource, ModelElementV1, ModelProposalAnswer,
-    ModelProposalRequest, ModelProposalV1, ModelRelationshipV1, ModelRule, ModelSearchResult,
-    ModelSource, add_diagram_members, allow_all, propose_model_change, read_diagram_members,
+    DiagramMembersRead, DiagramMembersV1, DiagramModelRead, DiagramRead, MemoryModel,
+    MemoryModelSource, ModelElementV1, ModelProposalAnswer, ModelProposalRequest, ModelProposalV1,
+    ModelRelationshipV1, ModelRule, ModelSearchResult, ModelSource, add_diagram_members, allow_all,
+    create_diagram, forget_element, propose_model_change, read_diagram, read_diagram_members,
     read_diagram_model, relationship_id,
 };
 pub use store::{
