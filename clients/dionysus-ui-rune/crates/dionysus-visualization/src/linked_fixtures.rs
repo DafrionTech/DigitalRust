@@ -460,7 +460,8 @@ pub fn fixture(n: Notation) -> Option<Fixture> {
             .param("top_right", "Big bets")
             .el("csv", "feature", "CSV export", &[("effort", "1"), ("value", "7")])
             .el("sso", "feature", "SSO", &[("effort", "8"), ("value", "9")])
-            .el("dark", "feature", "Dark mode", &[("effort", "2"), ("value", "3")]),
+            .el("dark", "feature", "Dark mode", &[("effort", "2"), ("value", "3")])
+            .el("audit", "feature", "Audit log", &[("effort", "5"), ("value", "6")]),
         Wardley => f
             .res("capability", &["capability"])
             .prop("visibility", &["capability"], "visibility")

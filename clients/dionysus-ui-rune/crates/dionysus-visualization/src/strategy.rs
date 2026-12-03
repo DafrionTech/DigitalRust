@@ -51,7 +51,7 @@ pub struct Quadrant {
     pub items: Vec<Item>,
 }
 
-const Q: f32 = 480.0;
+pub(crate) const Q: f32 = 480.0;
 
 /// Four named quadrants split at the middle of two axes, each item a dot at its position with
 /// its name beside it (moved down instead of covering another). Refused for a position

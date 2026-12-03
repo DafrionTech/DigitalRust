@@ -369,13 +369,13 @@ impl crate::editing::DiagramEditor for FlowEditor {
     fn show_hidden(&mut self) -> usize {
         FlowEditor::show_hidden(self)
     }
-    fn drop_at(&mut self, iri: &str, at: crate::Point) -> Option<String> {
+    fn drop_at(&mut self, _: &str, iri: &str, _: crate::Point, at: crate::Point) -> crate::editing::Dropped {
         let cell = self.cells.cell_at(at);
         if !self.move_to(iri, cell) {
-            return None;
+            return crate::editing::Dropped::Nothing;
         }
         let (c, r) = self.cell_of(iri).unwrap_or(cell);
-        Some(format!("Moved {} to column {}, row {}. Save keeps it.", self.label(iri), c + 1, r + 1))
+        crate::editing::Dropped::Moved(format!("Moved {} to column {}, row {}. Save keeps it.", self.label(iri), c + 1, r + 1))
     }
     fn link_kinds(&self) -> Vec<(String, String)> {
         vec![("flow".into(), self.binding.new_link_kind.clone())]

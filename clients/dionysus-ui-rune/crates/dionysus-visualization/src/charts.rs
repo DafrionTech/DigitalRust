@@ -102,7 +102,7 @@ fn category_labels(blocks: &mut Vec<Block>, c: &Chart, x: &dyn Fn(usize) -> f32,
 
 // ---- Bar (#120) ----
 
-const PLOT_H: f32 = 300.0;
+pub(crate) const PLOT_H: f32 = 300.0;
 
 /// Vertical bars from zero, grouped by category when there are several series, each value
 /// written over its bar. Refused for a negative value (use a waterfall).
@@ -216,7 +216,7 @@ pub struct Scatter {
     pub focal: Option<usize>,
 }
 
-const SCATTER_W: f32 = 520.0;
+pub(crate) const SCATTER_W: f32 = 520.0;
 
 /// Each item a dot at (x, y) on zero-based axes, shaded by group; the focal dot labelled.
 pub fn scatter(s: &Scatter) -> Result<Figure, String> {
@@ -270,7 +270,7 @@ pub fn scatter(s: &Scatter) -> Result<Figure, String> {
 
 // ---- Radar (#123) and polar (#124) ----
 
-const RADIUS: f32 = 150.0;
+pub(crate) const RADIUS: f32 = 150.0;
 
 fn around_circle(k: usize, i: usize) -> f32 {
     (-90.0 + 360.0 * i as f32 / k as f32).to_radians()

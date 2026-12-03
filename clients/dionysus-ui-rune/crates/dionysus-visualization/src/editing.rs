@@ -33,9 +33,10 @@ pub trait DiagramEditor {
     fn load_view_state(&mut self, state: &DiagramViewState);
     fn hide(&mut self, iri: &str) -> bool;
     fn show_hidden(&mut self) -> usize;
-    /// A step dropped at `at` moves there where the notation lays out on a grid: what happened,
-    /// or `None` when it did not move.
-    fn drop_at(&mut self, iri: &str, at: Point) -> Option<String>;
+    /// Mark `block`, showing element `iri`, was pressed at world point `from` and dropped at
+    /// `at`: a flow step moves to the cell there (a view edit); a board card asks for the column
+    /// and row there, a chart mark for the value its end was dragged to (a model proposal).
+    fn drop_at(&mut self, block: &str, iri: &str, from: Point, at: Point) -> Dropped;
     /// The relationship roles a drawn link may propose: (role, relationship type).
     fn link_kinds(&self) -> Vec<(String, String)>;
     /// The element roles a new element may propose: (role, element type).
@@ -57,6 +58,16 @@ pub trait DiagramEditor {
         let f = self.figure();
         f.block(drawn).map(|b| b.source.clone()).or_else(|| f.wires.iter().find(|w| w.id == drawn).map(|w| w.source.clone())).filter(|s| s.id().is_some())
     }
+}
+
+/// What a drop did or asks for.
+#[derive(Clone, Debug, PartialEq)]
+pub enum Dropped {
+    Nothing,
+    /// Moved in this diagram only, as said.
+    Moved(String),
+    /// A model change for the host, and what it is in words.
+    Propose(ModelProposalV1, String),
 }
 
 /// The occurrence of element `iri` in `view`.
@@ -162,8 +173,12 @@ impl DiagramEditor for LinkedEditor {
         self.rebuild();
         n
     }
-    fn drop_at(&mut self, _: &str, _: Point) -> Option<String> {
-        None
+    fn drop_at(&mut self, block: &str, _: &str, from: Point, at: Point) -> Dropped {
+        let model = Model { elements: self.elements.iter().filter(|e| !self.hidden.contains(&e.iri)).collect(), links: &self.links };
+        match crate::linked::drag(self.notation, &self.roles, &model, &self.figure, block, from, at) {
+            Some(d) => Dropped::Propose(ModelProposalV1::SetProperties { element: d.element, values: d.values }, d.what),
+            None => Dropped::Nothing,
+        }
     }
     fn link_kinds(&self) -> Vec<(String, String)> {
         self.roles.relationships.iter().flat_map(|(r, v)| v.iter().map(move |(t, _)| (r.clone(), t.clone()))).collect()

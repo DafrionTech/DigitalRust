@@ -17,7 +17,7 @@ use digitalrust_view::{
     ModelProposalAnswer, ModelProposalRequest, ModelSource, add_diagram_members, propose_model_change, read_diagram_members, read_diagram_model, read_diagram_state, update_diagram_state,
 };
 use dionysus_visualization::Point;
-use dionysus_visualization::editing::{DiagramEditor, LinkedEditor};
+use dionysus_visualization::editing::{DiagramEditor, Dropped, LinkedEditor};
 use dionysus_visualization::flow_edit::FlowEditor;
 use dionysus_visualization::architecture::Source;
 use rune::{El, LiveRegion, TextEdit, col, row, text};
@@ -308,17 +308,31 @@ impl<E: DiagramEditor> Session<E> {
         }
     }
 
-    /// A mark dropped at world point `at`: a flow step snaps to the cell there; elsewhere the
-    /// layout is the model's, and nothing moves.
-    pub fn moved(&mut self, iri: &str, at: Point) -> bool {
-        let moved = self.editor.drop_at(iri, at);
-        if let Some(said) = &moved {
-            self.notice = said.clone();
-        } else if !self.editor.link_kinds().is_empty() && self.editor.values(iri).is_empty() {
-            self.notice = "This diagram lays itself out from the model; change what it shows with Edit values.".into();
-        }
+    /// Mark `block`, showing element `iri`, dropped at world point `at`. A flow step snaps to the
+    /// cell there; a board card asks the host for the column and row there, and a chart mark
+    /// for the value there; anything else stays where the model puts it.
+    pub fn dropped(&mut self, block: &str, iri: &str, from: Point, at: Point) -> bool {
+        let changed = match self.editor.drop_at(block, iri, from, at) {
+            Dropped::Moved(said) => {
+                self.notice = said;
+                true
+            }
+            Dropped::Propose(proposal, what) => {
+                let request = self.editor.propose(proposal);
+                return self.propose(request, &what);
+            }
+            Dropped::Nothing => {
+                self.notice = "Nothing changed: this mark's place is where the model puts it.".into();
+                false
+            }
+        };
         self.sync();
-        moved.is_some()
+        changed
+    }
+
+    /// A flow step, dropped at world point `at`, snaps to the cell there.
+    pub fn moved(&mut self, iri: &str, at: Point) -> bool {
+        self.dropped(iri, iri, at, at)
     }
 
     pub fn hide_selected(&mut self) {
@@ -597,7 +611,7 @@ pub fn toolbar<S: HasFlowSession<E> + HasArchitectureView, E: DiagramEditor + 's
         selected.map_or(String::new(), |l| format!(" Selected: {l}.")),
         fs.connect_from.as_deref().map_or(String::new(), |f| format!(" Link from {}.", fs.editor.label(f)))
     );
-    let view_help = if movable { "View: drag a step to another cell; remove or show elements; add existing ones. Save keeps them in this diagram only." } else { "View: remove or show elements; add existing ones. Save keeps them in this diagram only. The layout follows the model." };
+    let view_help = if movable { "View: drag a step to another cell; remove or show elements; add existing ones. Save keeps them in this diagram only." } else { "View: remove or show elements; add existing ones. Save keeps them in this diagram only. Dragging a board card or a chart mark asks the host to change its value." };
     col()
         .key("flow-toolbar")
         .gap(k.s(8.0))

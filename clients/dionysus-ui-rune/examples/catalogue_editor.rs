@@ -439,10 +439,10 @@ impl HasArchitectureView for Editor {
             Open::Failed(_, av) => av,
         }
     }
-    fn dropped_at(&mut self, id: &str, at: Point) -> bool {
+    fn dropped_at(&mut self, block: &str, id: &str, from: Point, at: Point) -> bool {
         match &mut self.open {
-            Open::Flow(s) => s.moved(id, at),
-            Open::Linked(s) => s.moved(id, at),
+            Open::Flow(s) => s.dropped(block, id, from, at),
+            Open::Linked(s) => s.dropped(block, id, from, at),
             Open::Failed(..) => false,
         }
     }
@@ -647,6 +647,45 @@ mod tests {
         let page = e.page;
         e.show(page);
         assert!(e.linked().editor.hidden.contains(&member));
+    }
+
+    /// Drags `key`'s mark by (dx, dy) screen points through Rune, as a person would.
+    fn drag(rt: &mut Runtime<Editor>, key: &str, dx: f32, dy: f32) {
+        let el = rt.elements().into_iter().find(|e| e.key.as_deref() == Some(key)).unwrap_or_else(|| panic!("{key} drawn"));
+        let (x, y) = (el.rect[0] + el.rect[2] / 2.0, el.rect[1] + el.rect[3] / 2.0);
+        rt.pointer_down(x, y);
+        for i in 1..=4 {
+            rt.pointer_move(x + dx * i as f32 / 4.0, y + dy * i as f32 / 4.0);
+        }
+        rt.pointer_up(x + dx, y + dy);
+        rt.frame(1.0 / 60.0);
+    }
+
+    /// Through Rune: dragging a EuroCom bar up asks the host for the value there, and the bar
+    /// grows once it accepts; dragging a board card onto the next column moves it there.
+    #[test]
+    fn dragging_a_bar_or_a_card_changes_its_value_through_the_host() {
+        let mut e = editor(false);
+        e.show_key("bar");
+        let mut rt = Runtime::new(e, view, (1280.0, 1000.0), Env { system_dark: true, scale: 1.0 });
+        rt.frame(0.0);
+        let bar = rt.state.linked().editor.figure.blocks.iter().find(|b| b.id.starts_with("bar-0-")).unwrap().clone();
+        drag(&mut rt, &format!("arch-{}", bar.id), 0.0, -60.0);
+        let after = rt.state.linked().editor.figure.block(&bar.id).unwrap().rect;
+        assert!(after.h > bar.rect.h + 20.0, "{} → {}: {}", bar.rect.h, after.h, rt.state.linked().notice);
+        assert!(rt.state.linked().notice.starts_with("The host accepted setting"), "{}", rt.state.linked().notice);
+
+        rt.update(|s, _| s.show_key("service-blueprint"));
+        rt.frame(1.0);
+        let s = rt.state.linked();
+        let card = "urn:fixture:service-blueprint:in";
+        let (r, next) = (s.editor.figure.block(card).unwrap().rect, s.editor.figure.block("column-1").unwrap().rect);
+        let z = s.av.view.zoom;
+        drag(&mut rt, &format!("arch-{card}"), (next.center().x - r.center().x) * z, 0.0);
+        let s = rt.state.linked();
+        let moved = s.editor.figure.block(card).unwrap().rect;
+        let col = s.editor.figure.block("column-1").unwrap().rect;
+        assert!(moved.x >= col.x - 1.0 && moved.x + moved.w <= col.x + col.w + 1.0, "{}", s.notice);
     }
 
     /// Through Rune: a linked page draws its toolbar with the values inspector.

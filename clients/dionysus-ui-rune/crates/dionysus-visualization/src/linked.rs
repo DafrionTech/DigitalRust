@@ -176,6 +176,170 @@ fn ordered<'a>(roles: &Roles, mut v: Vec<&'a ModelElementV1>) -> Vec<&'a ModelEl
     v
 }
 
+/// A board's columns and rows, in order: the saved order (`columns`, `rows` parameters), then
+/// any value the cards have that it does not list; one unnamed one where there is none.
+fn board_axes(roles: &Roles, cards: &[&ModelElementV1]) -> (Vec<String>, Vec<String>) {
+    let axis = |role: &str| -> Vec<String> {
+        let mut v: Vec<String> = roles.param(&format!("{role}s")).map(|o| o.split(',').map(|s| s.trim().to_owned()).filter(|s| !s.is_empty()).collect()).unwrap_or_default();
+        for x in cards.iter().filter_map(|c| roles.value(role, c)).collect::<BTreeSet<_>>() {
+            if !v.iter().any(|k| k == x) {
+                v.push(x.to_owned());
+            }
+        }
+        if v.is_empty() {
+            v.push(String::new());
+        }
+        v
+    };
+    (axis("column"), axis("row"))
+}
+
+/// A value change a drag proposes: the element, its new values by property, and what it is.
+#[derive(Clone, Debug, PartialEq)]
+pub struct DragEdit {
+    pub element: String,
+    pub values: BTreeMap<String, String>,
+    pub what: String,
+}
+
+/// The property of role `role` that applies to `e`.
+fn predicate(roles: &Roles, role: &str, e: &ModelElementV1) -> Option<String> {
+    roles.properties.get(role)?.iter().find(|p| p.classes.contains(&e.kind)).map(|p| p.predicate.clone())
+}
+
+/// `v` written as the values it replaces are: whole when they all are, else to two decimals.
+fn written(v: f64, whole: bool) -> String {
+    if whole { format!("{}", v.round()) } else { format!("{:.2}", v).trim_end_matches('0').trim_end_matches('.').to_owned() }
+}
+
+fn whole(values: impl IntoIterator<Item = f64>) -> bool {
+    values.into_iter().all(|v| v.fract().abs() < 1e-9)
+}
+
+/// The point of a chart mark that shows its value: a bar's or a step's top, a point's or a dot's
+/// centre, a wedge's outer edge on its middle. Dragging moves it by as much as the pointer moved.
+pub fn anchor(f: &Figure, block: &str) -> Option<crate::Point> {
+    let b = f.block(block)?;
+    let r = b.rect;
+    Some(match b.shape.polygon(&r).filter(|_| block.starts_with("wedge-")) {
+        Some(p) => p.iter().copied().max_by(|a, c| a.x.hypot(a.y).total_cmp(&c.x.hypot(c.y)))?,
+        None if block.starts_with("bar-") || block.starts_with("step-") => crate::pt(r.x + r.w / 2.0, r.y),
+        None => r.center(),
+    })
+}
+
+/// What dropping `block` (drawn by [`build`] from `m` as `n`), pressed at world point `from`, at
+/// `at` changes: a board card's column and row where it was dropped, or the value a chart mark's
+/// [`anchor`] was dragged to. `None` when the drop changes nothing or the mark shows nothing that
+/// can be set (a total, an axis).
+pub fn drag(n: Notation, roles: &Roles, m: &Model, f: &Figure, block: &str, from: crate::Point, at: crate::Point) -> Option<DragEdit> {
+    let iri = f.block(block)?.source.id()?.to_owned();
+    // A chart mark's value end moves with the pointer; a card goes where it is dropped.
+    let at = match (n, anchor(f, block)) {
+        (Notation::Kanban | Notation::StoryMap | Notation::ServiceBlueprint | Notation::EventModeling, _) | (_, None) => at,
+        (_, Some(a)) => crate::pt(a.x + at.x - from.x, a.y + at.y - from.y),
+    };
+    let e = m.element(&iri)?;
+    let mut values = BTreeMap::new();
+    let mut set = |role: &str, v: String| {
+        if let Some(p) = predicate(roles, role, e).filter(|p| e.properties.get(p) != Some(&v)) {
+            values.insert(p, v);
+        }
+    };
+    match n {
+        Notation::Kanban | Notation::StoryMap | Notation::ServiceBlueprint | Notation::EventModeling => {
+            let cards = m.by_role(roles, "card");
+            let (columns, rows) = board_axes(roles, &cards);
+            let nearest = |prefix: &str, along: fn(&crate::Rect) -> (f32, f32), v: f32| {
+                f.blocks.iter().filter_map(|b| Some((b.id.strip_prefix(prefix)?.parse::<usize>().ok()?, along(&b.rect)))).min_by(|a, b| dist(a.1, v).total_cmp(&dist(b.1, v))).map(|(i, _)| i)
+            };
+            if let Some(c) = nearest("column-", |r| (r.x, r.x + r.w), at.x).and_then(|i| columns.get(i)).filter(|c| !c.is_empty()) {
+                set("column", c.clone());
+            }
+            if let Some(r) = nearest("row-", |r| (r.y, r.y + r.h), at.y).and_then(|i| rows.get(i)).filter(|r| !r.is_empty()) {
+                set("row", r.clone());
+            }
+        }
+        Notation::Bar | Notation::Line | Notation::Waterfall | Notation::Radar | Notation::Polar => {
+            let cats = m.by_role(roles, "category");
+            let series = roles.properties.get("value").cloned().unwrap_or_default();
+            // Which series: a bar's or point's id says; a wedge or a step is the first.
+            let j = block.strip_prefix("bar-").or_else(|| block.strip_prefix("point-")).and_then(|r| r.split('-').next()?.parse::<usize>().ok()).unwrap_or(0);
+            let p = series.get(j)?.predicate.clone();
+            let all: Vec<f64> = series.iter().flat_map(|s| cats.iter().filter_map(|c| c.properties.get(&s.predicate)?.trim().parse::<f64>().ok())).collect();
+            let mine: Vec<f64> = cats.iter().filter_map(|c| c.properties.get(&p)?.trim().parse::<f64>().ok()).collect();
+            let h = f64::from(charts::PLOT_H);
+            let v = match n {
+                Notation::Bar => {
+                    let top = charts::nice(all.iter().copied().fold(0.0, f64::max)).1;
+                    ((h - f64::from(at.y)) / h * top).max(0.0)
+                }
+                Notation::Line => {
+                    let (lo_v, hi_v) = all.iter().fold((f64::MAX, f64::MIN), |(a, b), v| (a.min(*v), b.max(*v)));
+                    let lo = if lo_v >= 0.0 { 0.0 } else { -charts::nice(-lo_v).1 };
+                    let top = lo + charts::nice(hi_v - lo).1;
+                    lo + (h - f64::from(at.y)) / h * (top - lo)
+                }
+                Notation::Waterfall => {
+                    // The first value is the start total; each later one changes the total, so the
+                    // drop point is the total after it.
+                    let i = cats.iter().position(|c| c.iri == iri)?;
+                    let totals: Vec<f64> = mine.iter().scan(0.0, |t, v| { *t += v; Some(*t) }).collect();
+                    let top = charts::nice(totals.iter().copied().fold(0.0, f64::max)).1;
+                    let at_v = ((h - f64::from(at.y)) / h * top).max(0.0);
+                    if i == 0 { at_v } else { at_v - totals[i - 1] }
+                }
+                Notation::Radar => {
+                    let top = charts::nice(all.iter().copied().fold(0.0, f64::max)).1;
+                    f64::from(at.x.hypot(at.y) / charts::RADIUS) * top
+                }
+                _ => {
+                    let top = charts::nice(mine.iter().copied().fold(0.0, f64::max)).1;
+                    f64::from(at.x.hypot(at.y) / charts::RADIUS).powi(2) * top
+                }
+            };
+            let v = if n == Notation::Waterfall { v } else { v.max(0.0) };
+            // The mark's own series: its property, not the role's first binding.
+            let w = written(v, whole(mine));
+            if e.properties.get(&p) != Some(&w) {
+                values.insert(p, w);
+            }
+        }
+        Notation::Scatter => {
+            let items = m.by_role(roles, "item");
+            let col = |r: &str| items.iter().filter_map(|x| roles.value(r, x)?.trim().parse::<f64>().ok()).collect::<Vec<_>>();
+            let (xs, ys) = (col("x"), col("y"));
+            let tx = charts::nice(xs.iter().copied().fold(0.0, f64::max)).1;
+            let ty = charts::nice(ys.iter().copied().fold(0.0, f64::max)).1;
+            set("x", written((f64::from(at.x / charts::SCATTER_W) * tx).max(0.0), whole(xs)));
+            set("y", written(((f64::from(charts::PLOT_H) - f64::from(at.y)) / f64::from(charts::PLOT_H) * ty).max(0.0), whole(ys)));
+        }
+        Notation::Quadrant => {
+            let items = m.by_role(roles, "item");
+            let col = |r: &str| items.iter().filter_map(|x| roles.value(r, x)?.trim().parse::<f64>().ok()).collect::<Vec<_>>();
+            let (xs, ys) = (col("x"), col("y"));
+            let span = |v: &[f64]| v.iter().fold((f64::MAX, f64::MIN), |(a, b), x| (a.min(*x), b.max(*x)));
+            let ((x0, x1), (y0, y1)) = (span(&xs), span(&ys));
+            let q = f64::from(strategy::Q);
+            let nx = (f64::from(at.x) / q).clamp(0.0, 1.0);
+            let ny = (1.0 - f64::from(at.y) / q).clamp(0.0, 1.0);
+            // A position is relative to the values' range; the range's ends stay where they are.
+            set("x", written(if x1 > x0 { x0 + nx * (x1 - x0) } else { x0 }, whole(xs)));
+            set("y", written(if y1 > y0 { y0 + ny * (y1 - y0) } else { y0 }, whole(ys)));
+        }
+        _ => return None,
+    }
+    if values.is_empty() {
+        return None;
+    }
+    let said: Vec<String> = values.iter().map(|(p, v)| format!("{} to {v}", short(p))).collect();
+    Some(DragEdit { element: iri, values, what: format!("setting {}'s {}", e.label, said.join(" and ")) })
+}
+
+fn dist((a, b): (f32, f32), v: f32) -> f32 {
+    if v < a { a - v } else if v > b { v - b } else { 0.0 }
+}
+
 /// A date `YYYY-MM-DD…` in years.
 fn years(v: &str) -> Result<f64, String> {
     let p: Vec<f64> = v.get(..10).unwrap_or(v).split('-').map(|x| x.parse::<f64>()).collect::<Result<_, _>>().map_err(|_| format!("`{v}` is not a date"))?;
@@ -328,17 +492,7 @@ pub fn build(n: Notation, title: &str, roles: &Roles, m: &Model) -> Result<Figur
         }
         Notation::Kanban | Notation::StoryMap | Notation::ServiceBlueprint | Notation::EventModeling => {
             let cards = m.by_role(roles, "card");
-            let axis = |role: &str| -> Vec<String> {
-                if let Some(order) = roles.param(&format!("{role}s")) {
-                    return order.split(',').map(|s| s.trim().to_owned()).filter(|s| !s.is_empty()).collect();
-                }
-                cards.iter().filter_map(|c| roles.value(role, c)).map(String::from).collect::<BTreeSet<_>>().into_iter().collect()
-            };
-            let (columns, mut rows) = (axis("column"), axis("row"));
-            if rows.is_empty() {
-                rows.push(String::new());
-            }
-            let columns = if columns.is_empty() { vec![String::new()] } else { columns };
+            let (columns, rows) = board_axes(roles, &cards);
             let at = |v: &[String], x: Option<&str>| v.iter().position(|k| Some(k.as_str()) == x).unwrap_or(0);
             let cards_v = cards.iter().map(|c| board::Card { id: c.iri.clone(), row: at(&rows, roles.value("row", c)), col: at(&columns, roles.value("column", c)), text: c.label.clone(), ..board::Card::default() }).collect();
             let links = m.links(roles, "link").iter().map(|l| board::CardLink { from: l.source.clone(), to: l.target.clone(), label: l.label.clone() }).collect();
@@ -657,6 +811,64 @@ mod tests {
             built += 1;
         }
         assert_eq!(built, 44, "every notation but the five flows (their own editor) and the delta");
+    }
+
+    /// Dragging a board card or a chart mark asks for the values that put it where it was
+    /// dropped: applied as the host would, and drawn again, the mark is there.
+    #[test]
+    fn a_dragged_mark_lands_where_it_was_dropped() {
+        use crate::{Point, Rect};
+        let centre = |r: &Rect| r.center();
+        let radius = |f: &Figure, id: &str| f.block(id).and_then(|b| b.shape.polygon(&b.rect)).map(|p| p.iter().map(|q| q.x.hypot(q.y)).fold(0.0, f32::max)).unwrap();
+        // (notation, mark, where to drop it, how far off the mark may land)
+        type Case<'a> = (Notation, &'a str, Box<dyn Fn(&Figure) -> Point + 'a>, Box<dyn Fn(&Figure, Point) -> f32 + 'a>);
+        let cases: Vec<Case> = vec![
+            (Notation::Kanban, "urn:fixture:kanban:a", Box::new(|f| centre(&f.block("column-2").unwrap().rect)), Box::new(|f, at| (centre(&f.block("urn:fixture:kanban:a").unwrap().rect).x - at.x).abs())),
+            (Notation::StoryMap, "urn:fixture:story-map:search", Box::new(|f| Point { x: centre(&f.block("column-1").unwrap().rect).x, y: centre(&f.block("row-2").unwrap().rect).y }), Box::new(|f, at| { let r = f.block("urn:fixture:story-map:search").unwrap().rect; let (row, col) = (f.block("row-2").unwrap().rect, f.block("column-1").unwrap().rect); if r.y >= row.y && r.y + r.h <= row.y + row.h && r.x >= col.x - 1.0 && r.x + r.w <= col.x + col.w + 1.0 { 0.0 } else { (r.center().x - at.x).abs() + (r.center().y - at.y).abs() } })),
+            (Notation::Bar, "bar-0-0", Box::new(|_| Point { x: 40.0, y: 150.0 }), Box::new(|f, at| (f.block("bar-0-0").unwrap().rect.y - at.y).abs())),
+            (Notation::Bar, "bar-1-2", Box::new(|_| Point { x: 40.0, y: 60.0 }), Box::new(|f, at| (f.block("bar-1-2").unwrap().rect.y - at.y).abs())),
+            (Notation::Line, "point-1-1", Box::new(|_| Point { x: 0.0, y: 120.0 }), Box::new(|f, at| (centre(&f.block("point-1-1").unwrap().rect).y - at.y).abs())),
+            (Notation::Waterfall, "step-1", Box::new(|_| Point { x: 0.0, y: 30.0 }), Box::new(|f, at| (f.block("step-1").unwrap().rect.y - at.y).abs())),
+            (Notation::Scatter, "dot-0", Box::new(|_| Point { x: 260.0, y: 100.0 }), Box::new(|f, at| { let c = centre(&f.block("dot-0").unwrap().rect); (c.x - at.x).abs().max((c.y - at.y).abs()) })),
+            (Notation::Radar, "point-0-1", Box::new(|_| Point { x: 90.0, y: 0.0 }), Box::new(|f, at| (centre(&f.block("point-0-1").unwrap().rect).x.hypot(centre(&f.block("point-0-1").unwrap().rect).y) - at.x.hypot(at.y)).abs())),
+            (Notation::Polar, "wedge-1", Box::new(|_| Point { x: 110.0, y: 0.0 }), Box::new(move |f, at| (radius(f, "wedge-1") - at.x.hypot(at.y)).abs())),
+            // Whole scores snap: effort 6 of 1..8 and value 5 of 3..9 (one score point is 80 points here).
+            (Notation::Quadrant, "dot-3", Box::new(|_| Point { x: 5.0 / 7.0 * 480.0, y: (1.0 - 2.0 / 6.0) * 480.0 }), Box::new(|f, at| { let c = centre(&f.block("dot-3").unwrap().rect); (c.x - at.x).abs().max((c.y - at.y).abs()) })),
+        ];
+        for (n, mark, target, off) in cases {
+            let fx = fixture(n).unwrap();
+            let roles = Roles::from_bindings(&fx.bindings, &fx.parameters);
+            let mut model = fx.model.clone();
+            let f = build(n, &fx.title, &roles, &Model { elements: model.elements.iter().collect(), links: &model.relationships }).unwrap();
+            let at = target(&f);
+            // Pressed on the mark's value end, so the end goes where it is dropped.
+            let from = anchor(&f, mark).unwrap_or(at);
+            let edit = drag(n, &roles, &Model { elements: model.elements.iter().collect(), links: &model.relationships }, &f, mark, from, at).unwrap_or_else(|| panic!("{}: {mark} changes nothing", n.word()));
+            let e = model.elements.iter_mut().find(|e| e.iri == edit.element).unwrap();
+            e.properties.extend(edit.values.clone());
+            let after = build(n, &fx.title, &roles, &Model { elements: model.elements.iter().collect(), links: &model.relationships }).unwrap();
+            let missed = off(&after, at);
+            assert!(missed <= 3.0, "{} {mark}: {:?} landed {missed} points off", n.word(), edit.values);
+        }
+        // A mark that shows no settable value: a waterfall's end total (derived), an axis.
+        let fx = fixture(Notation::Waterfall).unwrap();
+        let roles = Roles::from_bindings(&fx.bindings, &fx.parameters);
+        let m = Model { elements: fx.model.elements.iter().collect(), links: &fx.model.relationships };
+        let f = build(Notation::Waterfall, &fx.title, &roles, &m).unwrap();
+        let o = Point { x: 0.0, y: 0.0 };
+        assert_eq!(drag(Notation::Waterfall, &roles, &m, &f, "step-3", o, o), None, "the end total is derived");
+        assert_eq!(drag(Notation::Waterfall, &roles, &m, &f, "tick-1", o, o), None);
+        // Pressed in a bar's middle and dragged up 40 points: its top goes up 40 points.
+        let fx = fixture(Notation::Bar).unwrap();
+        let roles = Roles::from_bindings(&fx.bindings, &fx.parameters);
+        let mut model = fx.model.clone();
+        let f = build(Notation::Bar, &fx.title, &roles, &Model { elements: model.elements.iter().collect(), links: &model.relationships }).unwrap();
+        let bar = f.block("bar-0-1").unwrap().rect;
+        let press = bar.center();
+        let edit = drag(Notation::Bar, &roles, &Model { elements: model.elements.iter().collect(), links: &model.relationships }, &f, "bar-0-1", press, Point { x: press.x, y: press.y - 40.0 }).unwrap();
+        model.elements.iter_mut().find(|e| e.iri == edit.element).unwrap().properties.extend(edit.values);
+        let after = build(Notation::Bar, &fx.title, &roles, &Model { elements: model.elements.iter().collect(), links: &model.relationships }).unwrap();
+        assert!((after.block("bar-0-1").unwrap().rect.y - (bar.y - 40.0)).abs() <= 1.0, "the top moved with the pointer");
     }
 
     /// What an inspector offers is the bound properties of the selected element.

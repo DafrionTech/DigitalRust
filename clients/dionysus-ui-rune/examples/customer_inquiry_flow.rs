@@ -163,8 +163,8 @@ impl HasArchitectureView for Proof {
     fn arch_mut(&mut self) -> &mut ArchitectureView {
         &mut self.flow_mut().av
     }
-    fn dropped_at(&mut self, id: &str, at: Point) -> bool {
-        self.flow_mut().moved(id, at)
+    fn dropped_at(&mut self, block: &str, id: &str, from: Point, at: Point) -> bool {
+        self.flow_mut().dropped(block, id, from, at)
     }
 }
 
