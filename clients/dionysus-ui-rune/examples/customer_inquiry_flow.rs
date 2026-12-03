@@ -6,7 +6,10 @@
 //! source (`digitalrust_conformance::customer_inquiry_model`), a diagram store, and the routes
 //! `/diagrams/state`, `/diagrams/members`, `/diagrams/model`, `/model/search` and
 //! `/model/proposals`; the client edits through them over HTTP. `-- --in-process` calls the same
-//! operations without HTTP. Headless: `-- --scene NAME --snap out.png`, NAME one of [`SCENES`].
+//! operations without HTTP. Saved diagrams and the model's accepted changes are kept in files
+//! (`FileDiagramStore`, `model.json`) under `$XDG_DATA_HOME/digitalrust/customer-inquiry-flow`
+//! (or `~/.local/share/...`), so they outlive a restart; `-- --data DIR` keeps them elsewhere,
+//! `-- --memory` nowhere. Delete the folder to start again from the twin's model. Headless: `-- --scene NAME --snap out.png`, NAME one of [`SCENES`].
 //!
 //! Try: drag LGICDB01 to another cell; select a rule and Remove from diagram; search "customer"
 //! and add Customer Record and CUSTOMER; Save, then Reopen. Select the CICS service, Connect from
@@ -20,7 +23,9 @@ use std::sync::Arc;
 use digitalrust_axum::{Callers, DiagramAccess, ModelAccess};
 use digitalrust_conformance::customer_inquiry_model::{self as ci, OWNED_OPERATION, daf, rel};
 use digitalrust_runtime::iam::Caller;
-use digitalrust_view::{DIAGRAM_WIRE_SCHEMA_VERSION, DiagramMembersAddRequest, DiagramStore, MemoryDiagramStore, ModelSource, ViewId, add_diagram_members};
+use std::path::{Path, PathBuf};
+
+use digitalrust_view::{DIAGRAM_WIRE_SCHEMA_VERSION, DiagramMembersAddRequest, DiagramStore, FileDiagramStore, FileModelSource, MemoryDiagramStore, ModelSource, ViewId, add_diagram_members, read_diagram_members};
 use dionysus_theme::Look;
 use dionysus_ui_rune::architecture_view::{self, ArchitectureView, HasArchitectureView};
 use dionysus_ui_rune::flow_editor::{self, FlowServer, FlowSession, HasFlowSession, Local, Remote};
@@ -51,16 +56,35 @@ pub fn binding(n: Notation) -> FlowBinding {
     }
 }
 
-/// The server's state: one model and one store, both diagrams seeded with the inquiry's
-/// service, programs and rules (the record and the table are left for "Add existing").
-pub fn seeded() -> (Arc<dyn DiagramStore>, Arc<dyn ModelSource>) {
-    let store: Arc<dyn DiagramStore> = Arc::new(MemoryDiagramStore::default());
-    let source: Arc<dyn ModelSource> = Arc::new(ci::source());
+/// Where the proof keeps its diagrams and model by default: `$XDG_DATA_HOME` (or
+/// `~/.local/share`) `/digitalrust/customer-inquiry-flow`.
+pub fn default_data() -> Option<PathBuf> {
+    let base = std::env::var_os("XDG_DATA_HOME").map(PathBuf::from).or_else(|| std::env::var_os("HOME").map(|h| PathBuf::from(h).join(".local/share")))?;
+    Some(base.join("digitalrust/customer-inquiry-flow"))
+}
+
+/// The server's state: one model and one store, in memory or in `data` (diagrams under
+/// `diagrams/`, the model in `model.json`). A diagram never saved is seeded with the inquiry's
+/// service, programs and rules (the record and the table are left for "Add existing"); one
+/// already saved is left as it is.
+pub fn seeded_in(data: Option<&Path>) -> (Arc<dyn DiagramStore>, Arc<dyn ModelSource>) {
+    let (store, source): (Arc<dyn DiagramStore>, Arc<dyn ModelSource>) = match data {
+        Some(dir) => (Arc::new(FileDiagramStore::new(dir.join("diagrams"))), Arc::new(FileModelSource::open(dir.join("model.json"), ci::model, ci::NAMESPACE, ci::rule).expect("the saved model is readable"))),
+        None => (Arc::new(MemoryDiagramStore::default()), Arc::new(ci::source())),
+    };
     for view in [FLOWCHART, SWIMLANE] {
+        if !read_diagram_members(store.as_ref(), view).expect("the store is readable").version.is_empty() {
+            continue;
+        }
         let request = DiagramMembersAddRequest { schema_version: DIAGRAM_WIRE_SCHEMA_VERSION.into(), iri: view.into(), expected_version: String::new(), resources: [ci::SERVICE, ci::LGICUS01, ci::RULE_104, ci::LGICDB01, ci::RULE_140, ci::RULE_192].map(String::from).to_vec() };
         add_diagram_members(store.as_ref(), source.as_ref(), &request).expect("the seed members are in the model");
     }
     (store, source)
+}
+
+/// [`seeded_in`] in memory.
+pub fn seeded() -> (Arc<dyn DiagramStore>, Arc<dyn ModelSource>) {
+    seeded_in(None)
 }
 
 /// Serves `store` and `source` on a free local port, on a thread of its own; its address.
@@ -112,11 +136,13 @@ pub struct Proof {
     pub flowchart: FlowSession,
     pub swimlane: FlowSession,
     pub showing: Notation,
+    /// Where diagrams and model are kept; `None` in memory.
+    pub data: Option<PathBuf>,
 }
 
 impl Proof {
     pub fn new(link: Link) -> Proof {
-        Proof { look: Look::default(), flowchart: open(&link, Notation::Flowchart), swimlane: open(&link, Notation::Swimlane), link, showing: Notation::Flowchart }
+        Proof { look: Look::default(), flowchart: open(&link, Notation::Flowchart), swimlane: open(&link, Notation::Swimlane), link, showing: Notation::Flowchart, data: None }
     }
 }
 
@@ -153,6 +179,11 @@ fn view(s: &Proof, cx: &mut Cx<Proof>) -> El {
         Link::Http(a) => format!("Linked to the Customer Inquiry model on the server at http://{a}."),
         Link::InProcess(..) => "Linked to the Customer Inquiry model in this process.".to_owned(),
     };
+    let kept = match &s.data {
+        Some(dir) => format!(" Diagrams and model are kept in {}, so they outlive a restart.", dir.display()),
+        None => " Nothing is kept on disk (--memory).".to_owned(),
+    };
+    let where_ = format!("{where_}{kept}");
     let fs = s.flow();
     let f = &fs.av.figure;
     let label = format!("{}: {}, {} steps, {} arrows, editable", if s.showing == Notation::Swimlane { "Swimlane" } else { "Flowchart" }, f.title, fs.editor.elements.len() - fs.editor.hidden.len(), f.wires.len());
@@ -172,18 +203,28 @@ fn view(s: &Proof, cx: &mut Cx<Proof>) -> El {
         .child(architecture_view::main::<Proof>(&fs.av, k, label))
 }
 
-fn link_from_args() -> Link {
-    if std::env::args().any(|a| a == "--in-process") {
-        let (store, source) = seeded();
-        Link::InProcess(store, source)
-    } else {
-        let (store, source) = seeded();
-        Link::Http(serve(store, source))
+/// `--memory` keeps nothing on disk; `--data DIR` keeps diagrams and model in DIR; otherwise
+/// [`default_data`].
+fn data_from_args() -> Option<PathBuf> {
+    let args: Vec<String> = std::env::args().collect();
+    if args.iter().any(|a| a == "--memory") {
+        return None;
     }
+    args.iter().position(|a| a == "--data").and_then(|i| args.get(i + 1)).map(PathBuf::from).or_else(default_data)
+}
+
+fn link_from_args() -> (Link, Option<PathBuf>) {
+    let data = data_from_args();
+    let (store, source) = seeded_in(data.as_deref());
+    let link = if std::env::args().any(|a| a == "--in-process") { Link::InProcess(store, source) } else { Link::Http(serve(store, source)) };
+    (link, data)
 }
 
 fn init() -> Proof {
-    Proof::new(link_from_args())
+    let (link, data) = link_from_args();
+    let mut p = Proof::new(link);
+    p.data = data;
+    p
 }
 
 type Scene = fn(&mut Proof);
@@ -301,6 +342,46 @@ mod tests {
         stale.expected_revision = "1".into();
         assert!(matches!(fs.server.propose(&stale).unwrap(), ModelProposalAnswer::Refused { .. }));
         assert_eq!(fs.editor.label(&step), "LGICDB02 (new)");
+    }
+
+    /// A restart: the server and the client stop; a new server on the same folder serves the
+    /// saved diagram, and the model the host accepted changes into.
+    #[test]
+    fn saved_diagrams_and_accepted_changes_outlive_a_restart() {
+        let dir = std::env::temp_dir().join(format!("customer-inquiry-restart-{}-{}", std::process::id(), std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap().as_nanos()));
+        let (cell, step) = {
+            let (store, source) = seeded_in(Some(&dir));
+            let link = Link::Http(serve(store, source));
+            let mut fs = open(&link, Notation::Flowchart);
+            let (c, r) = fs.editor.cell_of(ci::LGICDB01).unwrap();
+            assert!(fs.editor.move_to(ci::LGICDB01, (c + 1, r)));
+            fs.editor.hide(ci::RULE_140);
+            fs.add(ci::TABLE);
+            fs.av.select(Some(ci::SERVICE.into()));
+            fs.connect_from_selected();
+            fs.av.select(Some(ci::LGICUS01.into()));
+            assert!(fs.connect_to_selected(), "{}", fs.notice);
+            fs.new_step = rune::TextEdit::new("LGICDB02");
+            assert!(fs.add_new_step(), "{}", fs.notice);
+            fs.save();
+            assert!(!fs.unsaved(), "{}", fs.notice);
+            let step = fs.editor.elements.iter().find(|e| e.label == "LGICDB02").unwrap().iri.clone();
+            ((c + 1, r), step)
+        };
+        // Everything in memory is gone; only the folder is left.
+        let (store, source) = seeded_in(Some(&dir));
+        let link = Link::Http(serve(store, source));
+        let fs = open(&link, Notation::Flowchart);
+        assert_eq!(fs.editor.cell_of(ci::LGICDB01), Some(cell));
+        assert!(fs.editor.hidden.contains(ci::RULE_140));
+        assert!(fs.editor.elements.iter().any(|e| e.iri == ci::TABLE), "the added member");
+        assert!(fs.editor.elements.iter().any(|e| e.iri == step), "the step the host created");
+        assert!(fs.editor.links.iter().any(|l| l.source == ci::SERVICE && l.target == ci::LGICUS01), "the relationship the host accepted");
+        assert!(fs.editor.unresolved.is_empty());
+        assert_eq!(fs.editor.revision, "3", "the model's revision carries on");
+        // Not seeded again over what was saved; the other diagram is still the seeded one.
+        assert_eq!(open(&link, Notation::Swimlane).editor.elements.len(), 6);
+        std::fs::remove_dir_all(&dir).unwrap();
     }
 
     /// Two people with the same diagram open: the second save is told, and gets the first one's.

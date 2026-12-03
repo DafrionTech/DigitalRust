@@ -146,7 +146,8 @@ pub trait ModelSource: Send + Sync {
 pub type ModelRule = fn(&MemoryModel, &ModelProposalV1) -> Result<(), String>;
 
 /// The model a [`MemoryModelSource`] holds.
-#[derive(Debug, Clone, Default, PartialEq, Eq)]
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
 pub struct MemoryModel {
     /// Elements, in the order given.
     pub elements: Vec<ModelElementV1>,
@@ -183,10 +184,29 @@ impl MemoryModelSource {
         Self { model: Mutex::new((model, 1)), namespace: namespace.into(), rule }
     }
 
+    /// A source over `model` as it was saved at `revision` (1 or more), so a host that keeps
+    /// its model in a file starts where it stopped.
+    #[must_use]
+    pub fn at_revision(model: MemoryModel, namespace: impl Into<String>, rule: ModelRule, revision: u64) -> Self {
+        Self { model: Mutex::new((model, revision.max(1))), namespace: namespace.into(), rule }
+    }
+
     /// A copy of the model as it is now.
     #[must_use]
     pub fn snapshot(&self) -> MemoryModel {
         self.model.lock().unwrap_or_else(PoisonError::into_inner).0.clone()
+    }
+
+    /// Puts back `model` at `revision`: a host undoing a change it could not keep.
+    pub fn restore(&self, model: MemoryModel, revision: u64) {
+        *self.model.lock().unwrap_or_else(PoisonError::into_inner) = (model, revision);
+    }
+
+    /// The model as it is now with its revision, read together.
+    #[must_use]
+    pub fn snapshot_at(&self) -> (MemoryModel, u64) {
+        let m = self.model.lock().unwrap_or_else(PoisonError::into_inner);
+        (m.0.clone(), m.1)
     }
 }
 
