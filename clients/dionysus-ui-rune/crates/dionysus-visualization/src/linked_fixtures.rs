@@ -25,6 +25,11 @@ pub fn class(name: &str) -> String {
     format!("urn:fixture:class:{name}")
 }
 
+/// A fixture property, `urn:fixture:prop:<name>`: bindings name properties by IRI.
+pub fn prop(name: &str) -> String {
+    format!("urn:fixture:prop:{name}")
+}
+
 /// A fixture relationship type, `urn:fixture:rel:<name>`.
 pub fn rel(name: &str) -> String {
     format!("urn:fixture:rel:{name}")
@@ -50,7 +55,7 @@ impl F {
     }
 
     fn prop(self, role: &str, classes: &[&str], predicate: &str) -> F {
-        self.bind(role, classes, BindingSpec::Property { predicate: predicate.into() })
+        self.bind(role, classes, BindingSpec::Property { predicate: prop(predicate) })
     }
 
     /// A relationship role; `out` when the bound element is the relationship's source.
@@ -69,7 +74,7 @@ impl F {
 
     fn el(mut self, slug: &str, c: &str, label: &str, props: &[(&str, &str)]) -> F {
         let iri = self.iri(slug);
-        self.fx.model.elements.push(ModelElementV1 { iri, kind: class(c), label: label.into(), properties: props.iter().map(|(k, v)| ((*k).into(), (*v).into())).collect() });
+        self.fx.model.elements.push(ModelElementV1 { iri, kind: class(c), label: label.into(), properties: props.iter().map(|(k, v)| (prop(k), (*v).into())).collect() });
         self
     }
 
@@ -80,7 +85,7 @@ impl F {
     fn ln_props(mut self, ty: &str, from: &str, to: &str, label: &str, props: &[(&str, &str)]) -> F {
         let (s, t) = (self.iri(from), self.iri(to));
         let iri = format!("urn:fixture:{}:rel:{from}:{ty}:{to}", self.key);
-        self.fx.model.relationships.push(ModelRelationshipV1 { iri, kind: rel(ty), source: s, target: t, label: label.into(), properties: props.iter().map(|(k, v)| ((*k).into(), (*v).into())).collect() });
+        self.fx.model.relationships.push(ModelRelationshipV1 { iri, kind: rel(ty), source: s, target: t, label: label.into(), properties: props.iter().map(|(k, v)| (prop(k), (*v).into())).collect() });
         self
     }
 }
@@ -213,6 +218,8 @@ pub fn fixture(n: Notation) -> Option<Fixture> {
             .link_role("derives", &["requirement"], "derives", true)
             .link_role("satisfies", &["requirement"], "satisfies", false)
             .link_role("verifies", &["requirement"], "verifies", false)
+            .prop("statement", &["requirement"], "statement")
+            .prop("text", &["source", "design", "test"], "text")
             .el("r1", "requirement", "REQ-1", &[("statement", "Every account signs in with a second factor.")])
             .el("r2", "requirement", "REQ-2", &[("statement", "Sessions end after 15 minutes idle.")])
             .el("pol", "source", "POL-7", &[("text", "Access policy")])

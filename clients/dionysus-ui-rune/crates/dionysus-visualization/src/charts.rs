@@ -453,6 +453,9 @@ const BINS: [usize; 4] = [3, 2, 0, 1];
 /// One cell per row and column, shaded in four equal bins of the range and each saying its
 /// value. Refused when the values do not match the rows and columns.
 pub fn heatmap(h: &Heat) -> Result<Figure, String> {
+    if h.rows.is_empty() || h.columns.is_empty() {
+        return Err("a heatmap needs at least one row and one column".into());
+    }
     if h.values.len() != h.rows.len() || h.values.iter().any(|r| r.len() != h.columns.len()) {
         return Err(format!("the values are not {} rows of {}", h.rows.len(), h.columns.len()));
     }

@@ -14,7 +14,7 @@
 //! | architecture, IT current state, high level, deployment, nested, layer stack, medallion, data platform integration, SBGN | `component`, `scope` | `group` | `contains` (scope to member), `link`, `artifact` (host to what runs on it) |
 //! | database schema | `table` | | `key` |
 //! | dependency graph | `node` | | `depends` |
-//! | requirement traceability | `requirement` | | `derives`, `satisfies`, `verifies` |
+//! | requirement traceability | `requirement` | `statement`, `text` (of a cited element) | `derives`, `satisfies`, `verifies` |
 //! | security matrix | `row`, `column` | | `access` (its label is the permission) |
 //! | sequence | `participant` | | `message` |
 //! | kanban, story map, service blueprint, event model | `card` | `column`, `row` | `link` |
@@ -256,6 +256,11 @@ pub fn build(n: Notation, title: &str, roles: &Roles, m: &Model) -> Result<Figur
                 (k.id, k.name) = (format!("group:{g}"), g);
                 scopes.push(k);
             }
+            // A high level is phases with their components; without phases it would be bare
+            // labels and no connections.
+            if n == Notation::HighLevel && scopes.is_empty() {
+                return Err("a high level needs its phases (scope role) and nothing fills them".into());
+            }
             // A link joins components, or tiers (a medallion's promotions).
             let drawn = |i: &str| components.iter().any(|c| c.id == i) || scopes.iter().any(|s| s.id == i);
             let links = m
@@ -287,9 +292,9 @@ pub fn build(n: Notation, title: &str, roles: &Roles, m: &Model) -> Result<Figur
             Ok(models::dependency(&t, &g))
         }
         Notation::Trace => {
-            let cite = |role: &str, r: &str| m.links(roles, role).iter().find_map(|l| if l.source == r { Some(l.target.clone()) } else if l.target == r { Some(l.source.clone()) } else { None }).map(|o| models::Cited { id: m.label(&o), text: m.element(&o).and_then(|e| e.properties.get("text")).cloned().unwrap_or_default() });
+            let cite = |role: &str, r: &str| m.links(roles, role).iter().find_map(|l| if l.source == r { Some(l.target.clone()) } else if l.target == r { Some(l.source.clone()) } else { None }).map(|o| models::Cited { id: m.label(&o), text: m.element(&o).and_then(|e| roles.value("text", e)).unwrap_or_default().to_owned() });
             let reqs = m.by_role(roles, "requirement");
-            let rows = reqs.iter().map(|r| models::TraceRow { id: r.label.clone(), statement: r.properties.get("statement").cloned().unwrap_or_default(), source: cite("derives", &r.iri).unwrap_or_default(), design: cite("satisfies", &r.iri), test: cite("verifies", &r.iri), focal: false }).collect();
+            let rows = reqs.iter().map(|r| models::TraceRow { id: r.label.clone(), statement: roles.value("statement", r).unwrap_or_default().to_owned(), source: cite("derives", &r.iri).unwrap_or_default(), design: cite("satisfies", &r.iri), test: cite("verifies", &r.iri), focal: false }).collect();
             let f = models::trace(&models::Trace { title: t, rows })?;
             let mut tags = Vec::new();
             for r in &reqs {
@@ -662,7 +667,7 @@ mod tests {
         let task = &fx.model.elements[0];
         let mut got = roles.editable(task);
         got.sort();
-        assert_eq!(got, vec![("end".to_owned(), "finishDate".to_owned()), ("phase".into(), "phase".into()), ("start".into(), "startDate".into())]);
+        assert_eq!(got, vec![("end".to_owned(), crate::linked_fixtures::prop("finishDate")), ("phase".into(), crate::linked_fixtures::prop("phase")), ("start".into(), crate::linked_fixtures::prop("startDate"))]);
         assert_eq!(roles.value("start", task), Some("2025-01-01"));
     }
 

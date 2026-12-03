@@ -332,6 +332,65 @@ fn blank() -> Figure {
     crate::architecture::finish(Notation::Flowchart, "", Vec::new(), Vec::new(), Vec::new())
 }
 
+impl crate::editing::DiagramEditor for FlowEditor {
+    fn open(title: &str, view: ViewId, definition: &DiagramDefinition) -> Result<FlowEditor, String> {
+        Ok(FlowEditor::new(title, FlowBinding::from_definition(definition)?, view))
+    }
+    fn view(&self) -> &ViewId {
+        &self.view
+    }
+    fn figure(&self) -> &Figure {
+        &self.figure
+    }
+    fn elements(&self) -> &[ModelElementV1] {
+        &self.elements
+    }
+    fn links(&self) -> &[ModelRelationshipV1] {
+        &self.links
+    }
+    fn revision(&self) -> &str {
+        &self.revision
+    }
+    fn hidden(&self) -> &BTreeSet<String> {
+        &self.hidden
+    }
+    fn load_model(&mut self, read: &DiagramModelRead) {
+        FlowEditor::load_model(self, read);
+    }
+    fn view_state(&self) -> Result<DiagramViewState, String> {
+        FlowEditor::view_state(self)
+    }
+    fn load_view_state(&mut self, state: &DiagramViewState) {
+        FlowEditor::load_view_state(self, state);
+    }
+    fn hide(&mut self, iri: &str) -> bool {
+        FlowEditor::hide(self, iri)
+    }
+    fn show_hidden(&mut self) -> usize {
+        FlowEditor::show_hidden(self)
+    }
+    fn drop_at(&mut self, iri: &str, at: crate::Point) -> Option<String> {
+        let cell = self.cells.cell_at(at);
+        if !self.move_to(iri, cell) {
+            return None;
+        }
+        let (c, r) = self.cell_of(iri).unwrap_or(cell);
+        Some(format!("Moved {} to column {}, row {}. Save keeps it.", self.label(iri), c + 1, r + 1))
+    }
+    fn link_kinds(&self) -> Vec<(String, String)> {
+        vec![("flow".into(), self.binding.new_link_kind.clone())]
+    }
+    fn element_kinds(&self) -> Vec<(String, String)> {
+        vec![("step".into(), self.binding.new_step_kind.clone())]
+    }
+    fn values(&self, _: &str) -> Vec<(String, String, String)> {
+        Vec::new()
+    }
+    fn label(&self, iri: &str) -> String {
+        FlowEditor::label(self, iri)
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

@@ -21,7 +21,7 @@ fn unique<'a>(ids: impl Iterator<Item = &'a String>) -> Result<(), String> {
 
 fn number(v: f64) -> String {
     let n = v.round() as i64;
-    let s = n.abs().to_string();
+    let s = n.unsigned_abs().to_string();
     let mut out = String::new();
     for (i, c) in s.chars().enumerate() {
         if i > 0 && (s.len() - i).is_multiple_of(3) {
@@ -33,6 +33,9 @@ fn number(v: f64) -> String {
 }
 
 pub(crate) fn fmt_value(v: f64) -> String {
+    if !v.is_finite() {
+        return "?".into();
+    }
     if v.fract().abs() < 1e-9 || v.abs() >= 100.0 { number(v) } else { format!("{v:.1}") }
 }
 
@@ -679,5 +682,6 @@ mod tests {
         gone.parts[0].value = 0.0;
         assert!(treemap(&gone).is_err());
         assert_eq!(fmt_value(12000.0), "12,000");
+        assert_eq!((fmt_value(f64::MIN), fmt_value(f64::INFINITY)), ("-9,223,372,036,854,775,808".to_owned(), "?".to_owned()), "never an overflow");
     }
 }
