@@ -117,14 +117,14 @@ These criteria demonstrate compatibility, not certification.
    - **Store.** `digitalrust_view::DiagramStore` is the consumer-owned interface: it reads bytes and swaps them only if they are still what the caller read. `MemoryDiagramStore` is the in-memory version.
    - **Operations.** `read_diagram_state` and `update_diagram_state` validate the whole request before anything is written. A version is the hex SHA-256 of the stored bytes, and `""` means never saved. A concurrent change is a conflict, never a lost update. The version uses the same SHA-256 hex as `digitalrust-codecs::digest`, but is computed in `digitalrust-view` so the portable crate does not depend on codecs.
    - **Wire.** The types use Dafrion's field names and schema version `1.0`: `DiagramStateUpdateRequest`, `DiagramViewStateV1`, `DiagramPinV1`, `DiagramStateUpdateResult`. A request JSON in Dafrion's shape parses as is. `DiagramStateRead` is DigitalRust's own; Dafrion returns the version with its rendered scene instead.
-   - **HTTP.** `digitalrust_axum::diagrams(store)` serves `GET /diagrams/state?iri=` and `PUT /diagrams/state`: 200, 409 with `current_version`, 400 or 500.
-   - **Client.** `digitalrust_client_http::Http::read_diagram_state` and `update_diagram_state`. Test `diagram_state_round_trips_over_http_with_compare_and_swap` saves, reads back, and refuses a stale writer over real HTTP.
+   - **HTTP.** `digitalrust_axum::diagrams(store, access)` serves `GET /diagrams/state?iri=` and `PUT /diagrams/state`: 200, 409 with `current_version`, 400 or 500.
+   - **Access.** Each request is made as the caller its credential proves, through the same `Callers` layer as component operations (Aphrodites 3.5); no credential is anonymous. A bare name, another scheme or an unknown token gets 403, and so does a caller the host's `DiagramAccess(caller, view, write)` refuses. Nothing is read or written then. `named_callers()` is a ready-made access rule: named callers may read and change every diagram, anonymous callers nothing. The client reports 403 as `DiagramCallError::NotAllowed`.
+   - **Client.** `digitalrust_client_http::Http::read_diagram_state` and `update_diagram_state`. Test `diagram_state_round_trips_over_http_with_compare_and_swap` saves, reads back, and refuses a stale writer over real HTTP. It also checks that a read-only caller cannot write, and that no token or an unknown token gets nothing.
    - **Dependencies.** `serde_json` becomes a normal dependency of `digitalrust-view`, which now saves JSON. `digitalrust-axum` and `digitalrust-client-http` now depend on `digitalrust-view`.
 
    **Not yet:**
    - `diagramScene` and `addDiagramMembers`. Dionysus renders natively and has no membership definition yet.
    - The Rune client does not save through these calls yet.
-   - The routes check no caller.
    - The store is called on the request's task.
    - Delete from model does not yet clear the element from saved states.
 7. Cross-check saved views in both directions.
@@ -143,3 +143,4 @@ These criteria demonstrate compatibility, not certification.
 - 2026-12-02: The model diagram reads and writes its pins as a `DiagramViewState` too, through `Moves`.
 - 2026-12-02: Step 5 started: "Remove from diagram" and "Delete from model" are separate commands in the class editor and the architecture view.
 - 2026-12-02: Step 6 started on the owner's go-ahead: view-state store, operations, HTTP routes and client calls, in Dafrion's wire shape.
+- 2026-12-02: Diagram state routes check the caller: the `Callers` credential plus the host's `DiagramAccess`.

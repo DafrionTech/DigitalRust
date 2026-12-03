@@ -43,7 +43,7 @@
 //!   scheme, or a bare name in `x-digitalrust-caller` is refused as not allowed (403).
 
 mod diagrams;
-pub use diagrams::diagrams;
+pub use diagrams::{DiagramAccess, diagrams, named_callers};
 
 use axum::body::Bytes;
 use axum::error_handling::HandleErrorLayer;

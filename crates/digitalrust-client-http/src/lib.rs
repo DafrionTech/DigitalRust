@@ -180,6 +180,8 @@ pub enum DiagramCallError {
     Unreachable,
     /// The saved state changed since it was read; read it again (409).
     Conflict { current_version: String },
+    /// The caller may not read or change this diagram, or its credential is not accepted (403).
+    NotAllowed,
     /// The server refused the request or failed, with its message.
     Refused(String),
 }
@@ -229,6 +231,7 @@ impl Http {
         match status {
             200 => serde_json::from_slice(&body)
                 .map_err(|e| DiagramCallError::Refused(format!("unexpected answer: {e}"))),
+            403 => Err(DiagramCallError::NotAllowed),
             409 => Err(DiagramCallError::Conflict {
                 current_version: json["current_version"]
                     .as_str()
