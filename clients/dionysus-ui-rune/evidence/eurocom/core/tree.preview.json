@@ -1,0 +1,491 @@
+{
+ "schema_version": "1.0",
+ "diagram_type": "tree",
+ "renderer_version": "dafrion-hierarchy/1.0.0",
+ "view_iri": "urn:dafrion:diagram:preview:7139526fa9d7ae29e063a17602201aca",
+ "width": 1488.0,
+ "height": 280.0,
+ "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"1488\" height=\"280\" viewBox=\"0 0 1488 280\">\n<g font-family=\"Arial, Helvetica, sans-serif\" font-size=\"12\">\n<rect x=\"24\" y=\"216\" width=\"168\" height=\"40\" rx=\"3\" ry=\"3\" fill=\"#00000000\" stroke=\"#6FB3E8\" stroke-width=\"1\"/>\n<text x=\"108\" y=\"229\" fill=\"#D8E4EE\" text-anchor=\"middle\" dominant-baseline=\"middle\" data-wrapped=\"false\"><tspan x=\"108\" dy=\"0\">Improve Customer</tspan><tspan x=\"108\" dy=\"14\">Satisfaction</tspan></text>\n<rect x=\"216\" y=\"216\" width=\"168\" height=\"40\" rx=\"3\" ry=\"3\" fill=\"#00000000\" stroke=\"#6FB3E8\" stroke-width=\"1\"/>\n<text x=\"300\" y=\"229\" fill=\"#D8E4EE\" text-anchor=\"middle\" dominant-baseline=\"middle\" data-wrapped=\"false\"><tspan x=\"300\" dy=\"0\">Improve UK's Customer</tspan><tspan x=\"300\" dy=\"14\">Base</tspan></text>\n<rect x=\"408\" y=\"216\" width=\"168\" height=\"40\" rx=\"3\" ry=\"3\" fill=\"#00000000\" stroke=\"#6FB3E8\" stroke-width=\"1\"/>\n<text x=\"492\" y=\"229\" fill=\"#D8E4EE\" text-anchor=\"middle\" dominant-baseline=\"middle\" data-wrapped=\"false\"><tspan x=\"492\" dy=\"0\">Increase 'Activities per Field</tspan><tspan x=\"492\" dy=\"14\">Worker per Day' ratio</tspan></text>\n<rect x=\"600\" y=\"216\" width=\"168\" height=\"40\" rx=\"3\" ry=\"3\" fill=\"#00000000\" stroke=\"#6FB3E8\" stroke-width=\"1\"/>\n<text x=\"684\" y=\"229\" fill=\"#D8E4EE\" text-anchor=\"middle\" dominant-baseline=\"middle\" data-wrapped=\"false\"><tspan x=\"684\" dy=\"0\">Increase 'closed Tasks per</tspan><tspan x=\"684\" dy=\"14\">Activity' ratio</tspan></text>\n<rect x=\"600\" y=\"24\" width=\"168\" height=\"40\" rx=\"3\" ry=\"3\" fill=\"#00000000\" stroke=\"#6FB3E8\" stroke-width=\"1\"/>\n<text x=\"684\" y=\"37\" fill=\"#D8E4EE\" text-anchor=\"middle\" dominant-baseline=\"middle\" data-wrapped=\"false\"><tspan x=\"684\" dy=\"0\">MISSION: Constantly</tspan><tspan x=\"684\" dy=\"14\">providing high-quality\u2026</tspan></text>\n<rect x=\"792\" y=\"216\" width=\"168\" height=\"40\" rx=\"3\" ry=\"3\" fill=\"#00000000\" stroke=\"#6FB3E8\" stroke-width=\"1\"/>\n<text x=\"876\" y=\"236\" fill=\"#D8E4EE\" text-anchor=\"middle\" dominant-baseline=\"middle\" data-wrapped=\"false\">Reduce cost per Task</text>\n<rect x=\"984\" y=\"216\" width=\"168\" height=\"40\" rx=\"3\" ry=\"3\" fill=\"#00000000\" stroke=\"#6FB3E8\" stroke-width=\"1\"/>\n<text x=\"1068\" y=\"236\" fill=\"#D8E4EE\" text-anchor=\"middle\" dominant-baseline=\"middle\" data-wrapped=\"false\">Reduce reaction time</text>\n<rect x=\"1176\" y=\"216\" width=\"168\" height=\"40\" rx=\"3\" ry=\"3\" fill=\"#00000000\" stroke=\"#6FB3E8\" stroke-width=\"1\"/>\n<text x=\"1260\" y=\"236\" fill=\"#D8E4EE\" text-anchor=\"middle\" dominant-baseline=\"middle\" data-wrapped=\"false\">Reduce travel cost</text>\n<rect x=\"600\" y=\"120\" width=\"168\" height=\"40\" rx=\"3\" ry=\"3\" fill=\"#00000000\" stroke=\"#6FB3E8\" stroke-width=\"1\"/>\n<text x=\"684\" y=\"133\" fill=\"#D8E4EE\" text-anchor=\"middle\" dominant-baseline=\"middle\" data-wrapped=\"false\"><tspan x=\"684\" dy=\"0\">VISION: Gain market share</tspan><tspan x=\"684\" dy=\"14\">by winning contracts for\u2026</tspan></text>\n<line x1=\"1068\" y1=\"216\" x2=\"1068\" y2=\"188\" stroke=\"#6FB3E8\" stroke-width=\"1.3\" />\n<line x1=\"1068\" y1=\"188\" x2=\"684\" y2=\"188\" stroke=\"#6FB3E8\" stroke-width=\"1.3\" />\n<line x1=\"684\" y1=\"188\" x2=\"684\" y2=\"160\" stroke=\"#6FB3E8\" stroke-width=\"1.3\" />\n<line x1=\"492\" y1=\"216\" x2=\"492\" y2=\"188\" stroke=\"#6FB3E8\" stroke-width=\"1.3\" />\n<line x1=\"492\" y1=\"188\" x2=\"684\" y2=\"188\" stroke=\"#6FB3E8\" stroke-width=\"1.3\" />\n<line x1=\"684\" y1=\"188\" x2=\"684\" y2=\"160\" stroke=\"#6FB3E8\" stroke-width=\"1.3\" />\n<line x1=\"300\" y1=\"216\" x2=\"300\" y2=\"188\" stroke=\"#6FB3E8\" stroke-width=\"1.3\" />\n<line x1=\"300\" y1=\"188\" x2=\"684\" y2=\"188\" stroke=\"#6FB3E8\" stroke-width=\"1.3\" />\n<line x1=\"684\" y1=\"188\" x2=\"684\" y2=\"160\" stroke=\"#6FB3E8\" stroke-width=\"1.3\" />\n<line x1=\"1260\" y1=\"216\" x2=\"1260\" y2=\"188\" stroke=\"#6FB3E8\" stroke-width=\"1.3\" />\n<line x1=\"1260\" y1=\"188\" x2=\"684\" y2=\"188\" stroke=\"#6FB3E8\" stroke-width=\"1.3\" />\n<line x1=\"684\" y1=\"188\" x2=\"684\" y2=\"160\" stroke=\"#6FB3E8\" stroke-width=\"1.3\" />\n<line x1=\"108\" y1=\"216\" x2=\"108\" y2=\"188\" stroke=\"#6FB3E8\" stroke-width=\"1.3\" />\n<line x1=\"108\" y1=\"188\" x2=\"684\" y2=\"188\" stroke=\"#6FB3E8\" stroke-width=\"1.3\" />\n<line x1=\"684\" y1=\"188\" x2=\"684\" y2=\"160\" stroke=\"#6FB3E8\" stroke-width=\"1.3\" />\n<line x1=\"684\" y1=\"216\" x2=\"684\" y2=\"188\" stroke=\"#6FB3E8\" stroke-width=\"1.3\" />\n<line x1=\"684\" y1=\"188\" x2=\"684\" y2=\"188\" stroke=\"#6FB3E8\" stroke-width=\"1.3\" />\n<line x1=\"684\" y1=\"188\" x2=\"684\" y2=\"160\" stroke=\"#6FB3E8\" stroke-width=\"1.3\" />\n<line x1=\"876\" y1=\"216\" x2=\"876\" y2=\"188\" stroke=\"#6FB3E8\" stroke-width=\"1.3\" />\n<line x1=\"876\" y1=\"188\" x2=\"684\" y2=\"188\" stroke=\"#6FB3E8\" stroke-width=\"1.3\" />\n<line x1=\"684\" y1=\"188\" x2=\"684\" y2=\"160\" stroke=\"#6FB3E8\" stroke-width=\"1.3\" />\n<line x1=\"684\" y1=\"120\" x2=\"684\" y2=\"92\" stroke=\"#6FB3E8\" stroke-width=\"1.3\" />\n<line x1=\"684\" y1=\"92\" x2=\"684\" y2=\"92\" stroke=\"#6FB3E8\" stroke-width=\"1.3\" />\n<line x1=\"684\" y1=\"92\" x2=\"684\" y2=\"64\" stroke=\"#6FB3E8\" stroke-width=\"1.3\" />\n</g>\n</svg>\n",
+ "hits": [
+  {
+   "occurrence_id": "urn:dafrion:diagram:preview:7139526fa9d7ae29e063a17602201aca:connector:272160a203e2a0014113862e",
+   "source": {
+    "kind": "relationship",
+    "iri": "urn:daf:model:2b098f05-3cc7-4637-9a68-0dad07564747#relationship_d74584d9_6817_49ae_8f63_327903122703",
+    "source": "urn:daf:model:2b098f05-3cc7-4637-9a68-0dad07564747#element_48ef2ea3_87b0_49c5_9e12_cf711d23fbec",
+    "target": "urn:daf:model:2b098f05-3cc7-4637-9a68-0dad07564747#element_fc7d9f82_d2d2_477d_9419_20881f9498d6"
+   },
+   "role": "parent_link",
+   "label": "",
+   "bounds": {
+    "x": 492.0,
+    "y": 160.0,
+    "width": 192.0,
+    "height": 56.0
+   },
+   "path": [
+    [
+     492.0,
+     216.0
+    ],
+    [
+     492.0,
+     188.0
+    ],
+    [
+     684.0,
+     188.0
+    ],
+    [
+     684.0,
+     160.0
+    ]
+   ]
+  },
+  {
+   "occurrence_id": "urn:dafrion:diagram:preview:7139526fa9d7ae29e063a17602201aca:connector:3a811223a0114038dbae7352",
+   "source": {
+    "kind": "relationship",
+    "iri": "urn:daf:model:2b098f05-3cc7-4637-9a68-0dad07564747#relationship_f998d277_14a6_4400_a5b2_04e361a3ffa5",
+    "source": "urn:daf:model:2b098f05-3cc7-4637-9a68-0dad07564747#element_fc7d9f82_d2d2_477d_9419_20881f9498d6",
+    "target": "urn:daf:model:2b098f05-3cc7-4637-9a68-0dad07564747#element_ea4fc4d6_d1e2_4b7f_8758_a0b8b864a8ad"
+   },
+   "role": "parent_link",
+   "label": "",
+   "bounds": {
+    "x": 684.0,
+    "y": 64.0,
+    "width": 1.0,
+    "height": 56.0
+   },
+   "path": [
+    [
+     684.0,
+     120.0
+    ],
+    [
+     684.0,
+     92.0
+    ],
+    [
+     684.0,
+     92.0
+    ],
+    [
+     684.0,
+     64.0
+    ]
+   ]
+  },
+  {
+   "occurrence_id": "urn:dafrion:diagram:preview:7139526fa9d7ae29e063a17602201aca:connector:4e402bb79b08a5ada1758431",
+   "source": {
+    "kind": "relationship",
+    "iri": "urn:daf:model:2b098f05-3cc7-4637-9a68-0dad07564747#relationship_3e3024ae_7ff2_4924_89e3_ae743cb7167b",
+    "source": "urn:daf:model:2b098f05-3cc7-4637-9a68-0dad07564747#element_00048765_49f0_48bb_a899_38f5f82e9840",
+    "target": "urn:daf:model:2b098f05-3cc7-4637-9a68-0dad07564747#element_fc7d9f82_d2d2_477d_9419_20881f9498d6"
+   },
+   "role": "parent_link",
+   "label": "",
+   "bounds": {
+    "x": 684.0,
+    "y": 160.0,
+    "width": 384.0,
+    "height": 56.0
+   },
+   "path": [
+    [
+     1068.0,
+     216.0
+    ],
+    [
+     1068.0,
+     188.0
+    ],
+    [
+     684.0,
+     188.0
+    ],
+    [
+     684.0,
+     160.0
+    ]
+   ]
+  },
+  {
+   "occurrence_id": "urn:dafrion:diagram:preview:7139526fa9d7ae29e063a17602201aca:connector:8cae24e7e0b5595ca253191b",
+   "source": {
+    "kind": "relationship",
+    "iri": "urn:daf:model:2b098f05-3cc7-4637-9a68-0dad07564747#relationship_b5695b89_a53d_435e_b230_fc6fec7ac97a",
+    "source": "urn:daf:model:2b098f05-3cc7-4637-9a68-0dad07564747#element_6ccb67d9_dce8_48d3_8a5a_3d86aa7dea16",
+    "target": "urn:daf:model:2b098f05-3cc7-4637-9a68-0dad07564747#element_fc7d9f82_d2d2_477d_9419_20881f9498d6"
+   },
+   "role": "parent_link",
+   "label": "",
+   "bounds": {
+    "x": 684.0,
+    "y": 160.0,
+    "width": 576.0,
+    "height": 56.0
+   },
+   "path": [
+    [
+     1260.0,
+     216.0
+    ],
+    [
+     1260.0,
+     188.0
+    ],
+    [
+     684.0,
+     188.0
+    ],
+    [
+     684.0,
+     160.0
+    ]
+   ]
+  },
+  {
+   "occurrence_id": "urn:dafrion:diagram:preview:7139526fa9d7ae29e063a17602201aca:connector:ac8283d130aedb1acc5180c0",
+   "source": {
+    "kind": "relationship",
+    "iri": "urn:daf:model:2b098f05-3cc7-4637-9a68-0dad07564747#relationship_652a6ce9_af4e_4bb9_8a8b_bb5902afc0e0",
+    "source": "urn:daf:model:2b098f05-3cc7-4637-9a68-0dad07564747#element_9c1b1f39_b89a_4c6e_96c6_322cc780b8bd",
+    "target": "urn:daf:model:2b098f05-3cc7-4637-9a68-0dad07564747#element_fc7d9f82_d2d2_477d_9419_20881f9498d6"
+   },
+   "role": "parent_link",
+   "label": "",
+   "bounds": {
+    "x": 108.0,
+    "y": 160.0,
+    "width": 576.0,
+    "height": 56.0
+   },
+   "path": [
+    [
+     108.0,
+     216.0
+    ],
+    [
+     108.0,
+     188.0
+    ],
+    [
+     684.0,
+     188.0
+    ],
+    [
+     684.0,
+     160.0
+    ]
+   ]
+  },
+  {
+   "occurrence_id": "urn:dafrion:diagram:preview:7139526fa9d7ae29e063a17602201aca:connector:b6adc7c8b1cdb1ba19b7a7fa",
+   "source": {
+    "kind": "relationship",
+    "iri": "urn:daf:model:2b098f05-3cc7-4637-9a68-0dad07564747#relationship_380af218_5c01_48d7_8352_788a54bfee00",
+    "source": "urn:daf:model:2b098f05-3cc7-4637-9a68-0dad07564747#element_db0df061_7980_49a6_8f51_b5b8a1fdadcf",
+    "target": "urn:daf:model:2b098f05-3cc7-4637-9a68-0dad07564747#element_fc7d9f82_d2d2_477d_9419_20881f9498d6"
+   },
+   "role": "parent_link",
+   "label": "",
+   "bounds": {
+    "x": 684.0,
+    "y": 160.0,
+    "width": 192.0,
+    "height": 56.0
+   },
+   "path": [
+    [
+     876.0,
+     216.0
+    ],
+    [
+     876.0,
+     188.0
+    ],
+    [
+     684.0,
+     188.0
+    ],
+    [
+     684.0,
+     160.0
+    ]
+   ]
+  },
+  {
+   "occurrence_id": "urn:dafrion:diagram:preview:7139526fa9d7ae29e063a17602201aca:connector:ba3de763696eaa2c60e29335",
+   "source": {
+    "kind": "relationship",
+    "iri": "urn:daf:model:2b098f05-3cc7-4637-9a68-0dad07564747#relationship_8177fd68_276c_4b88_a140_661083327320",
+    "source": "urn:daf:model:2b098f05-3cc7-4637-9a68-0dad07564747#element_b189f7f7_da95_4bf7_9fc9_9aa01892d637",
+    "target": "urn:daf:model:2b098f05-3cc7-4637-9a68-0dad07564747#element_fc7d9f82_d2d2_477d_9419_20881f9498d6"
+   },
+   "role": "parent_link",
+   "label": "",
+   "bounds": {
+    "x": 684.0,
+    "y": 160.0,
+    "width": 1.0,
+    "height": 56.0
+   },
+   "path": [
+    [
+     684.0,
+     216.0
+    ],
+    [
+     684.0,
+     188.0
+    ],
+    [
+     684.0,
+     188.0
+    ],
+    [
+     684.0,
+     160.0
+    ]
+   ]
+  },
+  {
+   "occurrence_id": "urn:dafrion:diagram:preview:7139526fa9d7ae29e063a17602201aca:connector:d7d4af026fbe7b766ba915d8",
+   "source": {
+    "kind": "relationship",
+    "iri": "urn:daf:model:2b098f05-3cc7-4637-9a68-0dad07564747#relationship_acc0ea90_60c8_40ce_a69c_884b61e32cfb",
+    "source": "urn:daf:model:2b098f05-3cc7-4637-9a68-0dad07564747#element_57d4bd2d_4c67_4dba_a533_f308f254af4a",
+    "target": "urn:daf:model:2b098f05-3cc7-4637-9a68-0dad07564747#element_fc7d9f82_d2d2_477d_9419_20881f9498d6"
+   },
+   "role": "parent_link",
+   "label": "",
+   "bounds": {
+    "x": 300.0,
+    "y": 160.0,
+    "width": 384.0,
+    "height": 56.0
+   },
+   "path": [
+    [
+     300.0,
+     216.0
+    ],
+    [
+     300.0,
+     188.0
+    ],
+    [
+     684.0,
+     188.0
+    ],
+    [
+     684.0,
+     160.0
+    ]
+   ]
+  },
+  {
+   "occurrence_id": "urn:dafrion:diagram:preview:7139526fa9d7ae29e063a17602201aca:node:46abf9cadd326a109ccb06b6",
+   "source": {
+    "kind": "resource",
+    "iri": "urn:daf:model:2b098f05-3cc7-4637-9a68-0dad07564747#element_9c1b1f39_b89a_4c6e_96c6_322cc780b8bd"
+   },
+   "role": "node",
+   "label": "Improve Customer Satisfaction",
+   "bounds": {
+    "x": 24.0,
+    "y": 216.0,
+    "width": 168.0,
+    "height": 40.0
+   },
+   "path": []
+  },
+  {
+   "occurrence_id": "urn:dafrion:diagram:preview:7139526fa9d7ae29e063a17602201aca:node:7c88a7805207eb215977f28b",
+   "source": {
+    "kind": "resource",
+    "iri": "urn:daf:model:2b098f05-3cc7-4637-9a68-0dad07564747#element_48ef2ea3_87b0_49c5_9e12_cf711d23fbec"
+   },
+   "role": "node",
+   "label": "Increase 'Activities per Field Worker per Day' ratio",
+   "bounds": {
+    "x": 408.0,
+    "y": 216.0,
+    "width": 168.0,
+    "height": 40.0
+   },
+   "path": []
+  },
+  {
+   "occurrence_id": "urn:dafrion:diagram:preview:7139526fa9d7ae29e063a17602201aca:node:84d875b7a703029574c29d0e",
+   "source": {
+    "kind": "resource",
+    "iri": "urn:daf:model:2b098f05-3cc7-4637-9a68-0dad07564747#element_fc7d9f82_d2d2_477d_9419_20881f9498d6"
+   },
+   "role": "node",
+   "label": "VISION: Gain market share by winning contracts for newly erected transmitter generations",
+   "bounds": {
+    "x": 600.0,
+    "y": 120.0,
+    "width": 168.0,
+    "height": 40.0
+   },
+   "path": []
+  },
+  {
+   "occurrence_id": "urn:dafrion:diagram:preview:7139526fa9d7ae29e063a17602201aca:node:903ae4464de369aca106f281",
+   "source": {
+    "kind": "resource",
+    "iri": "urn:daf:model:2b098f05-3cc7-4637-9a68-0dad07564747#element_b189f7f7_da95_4bf7_9fc9_9aa01892d637"
+   },
+   "role": "node",
+   "label": "Increase 'closed Tasks per Activity' ratio",
+   "bounds": {
+    "x": 600.0,
+    "y": 216.0,
+    "width": 168.0,
+    "height": 40.0
+   },
+   "path": []
+  },
+  {
+   "occurrence_id": "urn:dafrion:diagram:preview:7139526fa9d7ae29e063a17602201aca:node:b3d1da5f64e083e19ebebbaf",
+   "source": {
+    "kind": "resource",
+    "iri": "urn:daf:model:2b098f05-3cc7-4637-9a68-0dad07564747#element_00048765_49f0_48bb_a899_38f5f82e9840"
+   },
+   "role": "node",
+   "label": "Reduce reaction time",
+   "bounds": {
+    "x": 984.0,
+    "y": 216.0,
+    "width": 168.0,
+    "height": 40.0
+   },
+   "path": []
+  },
+  {
+   "occurrence_id": "urn:dafrion:diagram:preview:7139526fa9d7ae29e063a17602201aca:node:c9c1e3432c1787847aa63766",
+   "source": {
+    "kind": "resource",
+    "iri": "urn:daf:model:2b098f05-3cc7-4637-9a68-0dad07564747#element_57d4bd2d_4c67_4dba_a533_f308f254af4a"
+   },
+   "role": "node",
+   "label": "Improve UK's Customer Base ",
+   "bounds": {
+    "x": 216.0,
+    "y": 216.0,
+    "width": 168.0,
+    "height": 40.0
+   },
+   "path": []
+  },
+  {
+   "occurrence_id": "urn:dafrion:diagram:preview:7139526fa9d7ae29e063a17602201aca:node:cc1a31967933a51ca1b2eb3a",
+   "source": {
+    "kind": "resource",
+    "iri": "urn:daf:model:2b098f05-3cc7-4637-9a68-0dad07564747#element_ea4fc4d6_d1e2_4b7f_8758_a0b8b864a8ad"
+   },
+   "role": "node",
+   "label": "MISSION: Constantly providing high-quality services for our partners in the mobile telecommunications sector",
+   "bounds": {
+    "x": 600.0,
+    "y": 24.0,
+    "width": 168.0,
+    "height": 40.0
+   },
+   "path": []
+  },
+  {
+   "occurrence_id": "urn:dafrion:diagram:preview:7139526fa9d7ae29e063a17602201aca:node:ce17fca9aa7de6cf45608a29",
+   "source": {
+    "kind": "resource",
+    "iri": "urn:daf:model:2b098f05-3cc7-4637-9a68-0dad07564747#element_6ccb67d9_dce8_48d3_8a5a_3d86aa7dea16"
+   },
+   "role": "node",
+   "label": "Reduce travel cost",
+   "bounds": {
+    "x": 1176.0,
+    "y": 216.0,
+    "width": 168.0,
+    "height": 40.0
+   },
+   "path": []
+  },
+  {
+   "occurrence_id": "urn:dafrion:diagram:preview:7139526fa9d7ae29e063a17602201aca:node:e7d09a52aa0c520441decdf3",
+   "source": {
+    "kind": "resource",
+    "iri": "urn:daf:model:2b098f05-3cc7-4637-9a68-0dad07564747#element_db0df061_7980_49a6_8f51_b5b8a1fdadcf"
+   },
+   "role": "node",
+   "label": "Reduce cost per Task",
+   "bounds": {
+    "x": 792.0,
+    "y": 216.0,
+    "width": 168.0,
+    "height": 40.0
+   },
+   "path": []
+  }
+ ],
+ "selection": [
+  {
+   "iri": "urn:daf:model:2b098f05-3cc7-4637-9a68-0dad07564747#element_00048765_49f0_48bb_a899_38f5f82e9840",
+   "kind": "resource",
+   "outcome": "included"
+  },
+  {
+   "iri": "urn:daf:model:2b098f05-3cc7-4637-9a68-0dad07564747#element_48ef2ea3_87b0_49c5_9e12_cf711d23fbec",
+   "kind": "resource",
+   "outcome": "included"
+  },
+  {
+   "iri": "urn:daf:model:2b098f05-3cc7-4637-9a68-0dad07564747#element_57d4bd2d_4c67_4dba_a533_f308f254af4a",
+   "kind": "resource",
+   "outcome": "included"
+  },
+  {
+   "iri": "urn:daf:model:2b098f05-3cc7-4637-9a68-0dad07564747#element_6ccb67d9_dce8_48d3_8a5a_3d86aa7dea16",
+   "kind": "resource",
+   "outcome": "included"
+  },
+  {
+   "iri": "urn:daf:model:2b098f05-3cc7-4637-9a68-0dad07564747#element_9c1b1f39_b89a_4c6e_96c6_322cc780b8bd",
+   "kind": "resource",
+   "outcome": "included"
+  },
+  {
+   "iri": "urn:daf:model:2b098f05-3cc7-4637-9a68-0dad07564747#element_b189f7f7_da95_4bf7_9fc9_9aa01892d637",
+   "kind": "resource",
+   "outcome": "included"
+  },
+  {
+   "iri": "urn:daf:model:2b098f05-3cc7-4637-9a68-0dad07564747#element_db0df061_7980_49a6_8f51_b5b8a1fdadcf",
+   "kind": "resource",
+   "outcome": "included"
+  },
+  {
+   "iri": "urn:daf:model:2b098f05-3cc7-4637-9a68-0dad07564747#element_ea4fc4d6_d1e2_4b7f_8758_a0b8b864a8ad",
+   "kind": "resource",
+   "outcome": "included"
+  },
+  {
+   "iri": "urn:daf:model:2b098f05-3cc7-4637-9a68-0dad07564747#element_fc7d9f82_d2d2_477d_9419_20881f9498d6",
+   "kind": "resource",
+   "outcome": "included"
+  }
+ ],
+ "readiness": {
+  "status": "ready_with_warnings",
+  "warnings": [
+   "1 participant(s) lack a value for `parent_link`"
+  ]
+ },
+ "diagnostics": [],
+ "source_revision": "5f120904bb43b6687acbc8649c7b8951a8be21388192822e0f27917345bc1a64",
+ "canonical_digest": "9ef890e0f240c40a3294800775bef638efc014f851c39010bc23511734eb923f"
+}

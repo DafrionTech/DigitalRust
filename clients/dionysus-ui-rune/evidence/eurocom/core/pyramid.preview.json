@@ -1,0 +1,363 @@
+{
+ "schema_version": "1.0",
+ "diagram_type": "pyramid_funnel",
+ "renderer_version": "dafrion-sets/1.0.0",
+ "view_iri": "urn:dafrion:diagram:preview:2d961eb9fe185209770e3c91bc180738",
+ "width": 864.0,
+ "height": 586.0,
+ "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"864\" height=\"586\" viewBox=\"0 0 864 586\">\n<g font-family=\"Arial, Helvetica, sans-serif\" font-size=\"12\">\n<polygon points=\"325.778,32 338.222,32 363.111,84 300.889,84\" fill=\"#4E9CD8\" stroke=\"#13283B\" stroke-width=\"1\"/>\n<text x=\"332\" y=\"44\" fill=\"#D8E4EE\" text-anchor=\"middle\" dominant-baseline=\"middle\" data-wrapped=\"false\"><tspan x=\"332\" dy=\"0\">Improve</tspan><tspan x=\"332\" dy=\"14\">Customer</tspan><tspan x=\"332\" dy=\"14\">Satisfacti\u2026</tspan></text>\n<polygon points=\"300.889,90 363.111,90 394.222,142 269.778,142\" fill=\"#E8B04A\" stroke=\"#13283B\" stroke-width=\"1\"/>\n<text x=\"332\" y=\"109\" fill=\"#D8E4EE\" text-anchor=\"middle\" dominant-baseline=\"middle\" data-wrapped=\"false\"><tspan x=\"332\" dy=\"0\">Improve UK's</tspan><tspan x=\"332\" dy=\"14\">Customer Base</tspan></text>\n<polygon points=\"269.778,148 394.222,148 425.333,200 238.667,200\" fill=\"#5CB88A\" stroke=\"#13283B\" stroke-width=\"1\"/>\n<text x=\"332\" y=\"167\" fill=\"#D8E4EE\" text-anchor=\"middle\" dominant-baseline=\"middle\" data-wrapped=\"false\"><tspan x=\"332\" dy=\"0\">Increase 'Activities per Field</tspan><tspan x=\"332\" dy=\"14\">Worker per Day' ratio</tspan></text>\n<polygon points=\"238.667,206 425.333,206 456.444,258 207.556,258\" fill=\"#D9667A\" stroke=\"#13283B\" stroke-width=\"1\"/>\n<text x=\"332\" y=\"232\" fill=\"#D8E4EE\" text-anchor=\"middle\" dominant-baseline=\"middle\" data-wrapped=\"false\">Increase 'closed Tasks per Activity' ratio</text>\n<polygon points=\"207.556,264 456.444,264 487.556,316 176.444,316\" fill=\"#9C84D8\" stroke=\"#13283B\" stroke-width=\"1\"/>\n<text x=\"332\" y=\"283\" fill=\"#D8E4EE\" text-anchor=\"middle\" dominant-baseline=\"middle\" data-wrapped=\"false\"><tspan x=\"332\" dy=\"0\">MISSION: Constantly providing high-quality services for</tspan><tspan x=\"332\" dy=\"14\">our partners in the mobile telecommunications sector</tspan></text>\n<polygon points=\"176.444,322 487.556,322 518.667,374 145.333,374\" fill=\"#4AC0C0\" stroke=\"#13283B\" stroke-width=\"1\"/>\n<text x=\"332\" y=\"348\" fill=\"#D8E4EE\" text-anchor=\"middle\" dominant-baseline=\"middle\" data-wrapped=\"false\">Reduce cost per Task</text>\n<polygon points=\"145.333,380 518.667,380 549.778,432 114.222,432\" fill=\"#C07A4A\" stroke=\"#13283B\" stroke-width=\"1\"/>\n<text x=\"332\" y=\"406\" fill=\"#D8E4EE\" text-anchor=\"middle\" dominant-baseline=\"middle\" data-wrapped=\"false\">Reduce reaction time</text>\n<polygon points=\"114.222,438 549.778,438 580.889,490 83.111,490\" fill=\"#A8B84A\" stroke=\"#13283B\" stroke-width=\"1\"/>\n<text x=\"332\" y=\"464\" fill=\"#D8E4EE\" text-anchor=\"middle\" dominant-baseline=\"middle\" data-wrapped=\"false\">Reduce travel cost</text>\n<polygon points=\"83.111,496 580.889,496 612,548 52,548\" fill=\"#4E9CD8\" stroke=\"#13283B\" stroke-width=\"1\"/>\n<text x=\"332\" y=\"522\" fill=\"#D8E4EE\" text-anchor=\"middle\" dominant-baseline=\"middle\" data-wrapped=\"false\">VISION: Gain market share by winning contracts for newly erected transmitter generations</text>\n</g>\n</svg>\n",
+ "hits": [
+  {
+   "occurrence_id": "urn:dafrion:diagram:preview:2d961eb9fe185209770e3c91bc180738:node:05c84c6d88f75b55c03aa1fc",
+   "source": {
+    "kind": "resource",
+    "iri": "urn:daf:model:2b098f05-3cc7-4637-9a68-0dad07564747#element_db0df061_7980_49a6_8f51_b5b8a1fdadcf"
+   },
+   "role": "level",
+   "label": "Reduce cost per Task",
+   "bounds": {
+    "x": 145.33333333333334,
+    "y": 322.0,
+    "width": 373.3333333333333,
+    "height": 52.0
+   },
+   "path": []
+  },
+  {
+   "occurrence_id": "urn:dafrion:diagram:preview:2d961eb9fe185209770e3c91bc180738:node:2b23f3d6d7ad7132774e2700",
+   "source": {
+    "kind": "resource",
+    "iri": "urn:daf:model:2b098f05-3cc7-4637-9a68-0dad07564747#element_6ccb67d9_dce8_48d3_8a5a_3d86aa7dea16"
+   },
+   "role": "level",
+   "label": "Reduce travel cost",
+   "bounds": {
+    "x": 83.11111111111111,
+    "y": 438.0,
+    "width": 497.77777777777777,
+    "height": 52.0
+   },
+   "path": []
+  },
+  {
+   "occurrence_id": "urn:dafrion:diagram:preview:2d961eb9fe185209770e3c91bc180738:node:3f6753f47df7821a926e44f4",
+   "source": {
+    "kind": "resource",
+    "iri": "urn:daf:model:2b098f05-3cc7-4637-9a68-0dad07564747#element_fc7d9f82_d2d2_477d_9419_20881f9498d6"
+   },
+   "role": "level",
+   "label": "VISION: Gain market share by winning contracts for newly erected transmitter generations",
+   "bounds": {
+    "x": 52.0,
+    "y": 496.0,
+    "width": 560.0,
+    "height": 52.0
+   },
+   "path": []
+  },
+  {
+   "occurrence_id": "urn:dafrion:diagram:preview:2d961eb9fe185209770e3c91bc180738:node:57d0f6e7ff10fd8f1347a2ba",
+   "source": {
+    "kind": "resource",
+    "iri": "urn:daf:model:2b098f05-3cc7-4637-9a68-0dad07564747#element_b189f7f7_da95_4bf7_9fc9_9aa01892d637"
+   },
+   "role": "level",
+   "label": "Increase 'closed Tasks per Activity' ratio",
+   "bounds": {
+    "x": 207.55555555555554,
+    "y": 206.0,
+    "width": 248.88888888888889,
+    "height": 52.0
+   },
+   "path": []
+  },
+  {
+   "occurrence_id": "urn:dafrion:diagram:preview:2d961eb9fe185209770e3c91bc180738:node:6e67afa38b90463157c29d11",
+   "source": {
+    "kind": "resource",
+    "iri": "urn:daf:model:2b098f05-3cc7-4637-9a68-0dad07564747#element_48ef2ea3_87b0_49c5_9e12_cf711d23fbec"
+   },
+   "role": "level",
+   "label": "Increase 'Activities per Field Worker per Day' ratio",
+   "bounds": {
+    "x": 238.66666666666669,
+    "y": 148.0,
+    "width": 186.66666666666666,
+    "height": 52.0
+   },
+   "path": []
+  },
+  {
+   "occurrence_id": "urn:dafrion:diagram:preview:2d961eb9fe185209770e3c91bc180738:node:76b732b58b6376ade71490b5",
+   "source": {
+    "kind": "resource",
+    "iri": "urn:daf:model:2b098f05-3cc7-4637-9a68-0dad07564747#element_00048765_49f0_48bb_a899_38f5f82e9840"
+   },
+   "role": "level",
+   "label": "Reduce reaction time",
+   "bounds": {
+    "x": 114.22222222222223,
+    "y": 380.0,
+    "width": 435.55555555555554,
+    "height": 52.0
+   },
+   "path": []
+  },
+  {
+   "occurrence_id": "urn:dafrion:diagram:preview:2d961eb9fe185209770e3c91bc180738:node:79567364e662338ad166755e",
+   "source": {
+    "kind": "resource",
+    "iri": "urn:daf:model:2b098f05-3cc7-4637-9a68-0dad07564747#element_9c1b1f39_b89a_4c6e_96c6_322cc780b8bd"
+   },
+   "role": "level",
+   "label": "Improve Customer Satisfaction",
+   "bounds": {
+    "x": 300.8888888888889,
+    "y": 32.0,
+    "width": 62.22222222222222,
+    "height": 52.0
+   },
+   "path": []
+  },
+  {
+   "occurrence_id": "urn:dafrion:diagram:preview:2d961eb9fe185209770e3c91bc180738:node:856748095e4ed625f7e37e85",
+   "source": {
+    "kind": "resource",
+    "iri": "urn:daf:model:2b098f05-3cc7-4637-9a68-0dad07564747#element_57d4bd2d_4c67_4dba_a533_f308f254af4a"
+   },
+   "role": "level",
+   "label": "Improve UK's Customer Base ",
+   "bounds": {
+    "x": 269.77777777777777,
+    "y": 90.0,
+    "width": 124.44444444444444,
+    "height": 52.0
+   },
+   "path": []
+  },
+  {
+   "occurrence_id": "urn:dafrion:diagram:preview:2d961eb9fe185209770e3c91bc180738:node:94c8f97ab1c09711248379d5",
+   "source": {
+    "kind": "resource",
+    "iri": "urn:daf:model:2b098f05-3cc7-4637-9a68-0dad07564747#element_ea4fc4d6_d1e2_4b7f_8758_a0b8b864a8ad"
+   },
+   "role": "level",
+   "label": "MISSION: Constantly providing high-quality services for our partners in the mobile telecommunications sector",
+   "bounds": {
+    "x": 176.44444444444446,
+    "y": 264.0,
+    "width": 311.1111111111111,
+    "height": 52.0
+   },
+   "path": []
+  },
+  {
+   "occurrence_id": "urn:dafrion:diagram:preview:2d961eb9fe185209770e3c91bc180738:property:13f1a00c8c27555517049c7c",
+   "source": {
+    "kind": "property",
+    "owner": "urn:daf:model:2b098f05-3cc7-4637-9a68-0dad07564747#element_db0df061_7980_49a6_8f51_b5b8a1fdadcf",
+    "property": "https://freetakteam.github.io/DAF/property#dGoal__Priority"
+   },
+   "role": "order",
+   "label": "order: 50",
+   "bounds": {
+    "x": 145.33333333333334,
+    "y": 322.0,
+    "width": 373.3333333333333,
+    "height": 52.0
+   },
+   "path": []
+  },
+  {
+   "occurrence_id": "urn:dafrion:diagram:preview:2d961eb9fe185209770e3c91bc180738:property:22316640c66826fb62bee037",
+   "source": {
+    "kind": "property",
+    "owner": "urn:daf:model:2b098f05-3cc7-4637-9a68-0dad07564747#element_48ef2ea3_87b0_49c5_9e12_cf711d23fbec",
+    "property": "https://freetakteam.github.io/DAF/property#dGoal__Priority"
+   },
+   "role": "order",
+   "label": "order: 50",
+   "bounds": {
+    "x": 238.66666666666669,
+    "y": 148.0,
+    "width": 186.66666666666666,
+    "height": 52.0
+   },
+   "path": []
+  },
+  {
+   "occurrence_id": "urn:dafrion:diagram:preview:2d961eb9fe185209770e3c91bc180738:property:2cc935e7d7ca2ded5fcd5956",
+   "source": {
+    "kind": "property",
+    "owner": "urn:daf:model:2b098f05-3cc7-4637-9a68-0dad07564747#element_ea4fc4d6_d1e2_4b7f_8758_a0b8b864a8ad",
+    "property": "https://freetakteam.github.io/DAF/property#dGoal__Priority"
+   },
+   "role": "order",
+   "label": "order: 50",
+   "bounds": {
+    "x": 176.44444444444446,
+    "y": 264.0,
+    "width": 311.1111111111111,
+    "height": 52.0
+   },
+   "path": []
+  },
+  {
+   "occurrence_id": "urn:dafrion:diagram:preview:2d961eb9fe185209770e3c91bc180738:property:735b96b7ec997d14ed932fa3",
+   "source": {
+    "kind": "property",
+    "owner": "urn:daf:model:2b098f05-3cc7-4637-9a68-0dad07564747#element_b189f7f7_da95_4bf7_9fc9_9aa01892d637",
+    "property": "https://freetakteam.github.io/DAF/property#dGoal__Priority"
+   },
+   "role": "order",
+   "label": "order: 50",
+   "bounds": {
+    "x": 207.55555555555554,
+    "y": 206.0,
+    "width": 248.88888888888889,
+    "height": 52.0
+   },
+   "path": []
+  },
+  {
+   "occurrence_id": "urn:dafrion:diagram:preview:2d961eb9fe185209770e3c91bc180738:property:8e9f35dedbddca0f3de12a63",
+   "source": {
+    "kind": "property",
+    "owner": "urn:daf:model:2b098f05-3cc7-4637-9a68-0dad07564747#element_00048765_49f0_48bb_a899_38f5f82e9840",
+    "property": "https://freetakteam.github.io/DAF/property#dGoal__Priority"
+   },
+   "role": "order",
+   "label": "order: 50",
+   "bounds": {
+    "x": 114.22222222222223,
+    "y": 380.0,
+    "width": 435.55555555555554,
+    "height": 52.0
+   },
+   "path": []
+  },
+  {
+   "occurrence_id": "urn:dafrion:diagram:preview:2d961eb9fe185209770e3c91bc180738:property:a6e1b854972e11eac5a143d9",
+   "source": {
+    "kind": "property",
+    "owner": "urn:daf:model:2b098f05-3cc7-4637-9a68-0dad07564747#element_6ccb67d9_dce8_48d3_8a5a_3d86aa7dea16",
+    "property": "https://freetakteam.github.io/DAF/property#dGoal__Priority"
+   },
+   "role": "order",
+   "label": "order: 50",
+   "bounds": {
+    "x": 83.11111111111111,
+    "y": 438.0,
+    "width": 497.77777777777777,
+    "height": 52.0
+   },
+   "path": []
+  },
+  {
+   "occurrence_id": "urn:dafrion:diagram:preview:2d961eb9fe185209770e3c91bc180738:property:abf3244da357b76d8f0a1f62",
+   "source": {
+    "kind": "property",
+    "owner": "urn:daf:model:2b098f05-3cc7-4637-9a68-0dad07564747#element_9c1b1f39_b89a_4c6e_96c6_322cc780b8bd",
+    "property": "https://freetakteam.github.io/DAF/property#dGoal__Priority"
+   },
+   "role": "order",
+   "label": "order: 50",
+   "bounds": {
+    "x": 300.8888888888889,
+    "y": 32.0,
+    "width": 62.22222222222222,
+    "height": 52.0
+   },
+   "path": []
+  },
+  {
+   "occurrence_id": "urn:dafrion:diagram:preview:2d961eb9fe185209770e3c91bc180738:property:d141e9fe473c49870af704b7",
+   "source": {
+    "kind": "property",
+    "owner": "urn:daf:model:2b098f05-3cc7-4637-9a68-0dad07564747#element_57d4bd2d_4c67_4dba_a533_f308f254af4a",
+    "property": "https://freetakteam.github.io/DAF/property#dGoal__Priority"
+   },
+   "role": "order",
+   "label": "order: 50",
+   "bounds": {
+    "x": 269.77777777777777,
+    "y": 90.0,
+    "width": 124.44444444444444,
+    "height": 52.0
+   },
+   "path": []
+  },
+  {
+   "occurrence_id": "urn:dafrion:diagram:preview:2d961eb9fe185209770e3c91bc180738:property:fe01c0791e9397ee4bdefd9b",
+   "source": {
+    "kind": "property",
+    "owner": "urn:daf:model:2b098f05-3cc7-4637-9a68-0dad07564747#element_fc7d9f82_d2d2_477d_9419_20881f9498d6",
+    "property": "https://freetakteam.github.io/DAF/property#dGoal__Priority"
+   },
+   "role": "order",
+   "label": "order: 50",
+   "bounds": {
+    "x": 52.0,
+    "y": 496.0,
+    "width": 560.0,
+    "height": 52.0
+   },
+   "path": []
+  }
+ ],
+ "selection": [
+  {
+   "iri": "urn:daf:model:2b098f05-3cc7-4637-9a68-0dad07564747#element_00048765_49f0_48bb_a899_38f5f82e9840",
+   "kind": "resource",
+   "outcome": "included"
+  },
+  {
+   "iri": "urn:daf:model:2b098f05-3cc7-4637-9a68-0dad07564747#element_48ef2ea3_87b0_49c5_9e12_cf711d23fbec",
+   "kind": "resource",
+   "outcome": "included"
+  },
+  {
+   "iri": "urn:daf:model:2b098f05-3cc7-4637-9a68-0dad07564747#element_57d4bd2d_4c67_4dba_a533_f308f254af4a",
+   "kind": "resource",
+   "outcome": "included"
+  },
+  {
+   "iri": "urn:daf:model:2b098f05-3cc7-4637-9a68-0dad07564747#element_6ccb67d9_dce8_48d3_8a5a_3d86aa7dea16",
+   "kind": "resource",
+   "outcome": "included"
+  },
+  {
+   "iri": "urn:daf:model:2b098f05-3cc7-4637-9a68-0dad07564747#element_9c1b1f39_b89a_4c6e_96c6_322cc780b8bd",
+   "kind": "resource",
+   "outcome": "included"
+  },
+  {
+   "iri": "urn:daf:model:2b098f05-3cc7-4637-9a68-0dad07564747#element_b189f7f7_da95_4bf7_9fc9_9aa01892d637",
+   "kind": "resource",
+   "outcome": "included"
+  },
+  {
+   "iri": "urn:daf:model:2b098f05-3cc7-4637-9a68-0dad07564747#element_db0df061_7980_49a6_8f51_b5b8a1fdadcf",
+   "kind": "resource",
+   "outcome": "included"
+  },
+  {
+   "iri": "urn:daf:model:2b098f05-3cc7-4637-9a68-0dad07564747#element_ea4fc4d6_d1e2_4b7f_8758_a0b8b864a8ad",
+   "kind": "resource",
+   "outcome": "included"
+  },
+  {
+   "iri": "urn:daf:model:2b098f05-3cc7-4637-9a68-0dad07564747#element_fc7d9f82_d2d2_477d_9419_20881f9498d6",
+   "kind": "resource",
+   "outcome": "included"
+  }
+ ],
+ "readiness": {
+  "status": "ready"
+ },
+ "diagnostics": [
+  "widths show rank order, not measured quantities (not every level has a non-negative quantity)"
+ ],
+ "source_revision": "5f120904bb43b6687acbc8649c7b8951a8be21388192822e0f27917345bc1a64",
+ "canonical_digest": "c4a5767111d2e735041437f25dd2329fe9c8895873d3825451053745f4c98946"
+}

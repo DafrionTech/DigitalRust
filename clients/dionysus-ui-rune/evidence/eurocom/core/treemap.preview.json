@@ -1,0 +1,475 @@
+{
+ "schema_version": "1.0",
+ "diagram_type": "treemap",
+ "renderer_version": "dafrion-chart/1.0.0",
+ "view_iri": "urn:dafrion:diagram:preview:9a04dc86b6d99d7ece7270f4800790a4",
+ "width": 888.0,
+ "height": 488.0,
+ "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"888\" height=\"488\" viewBox=\"0 0 888 488\">\n<g font-family=\"Arial, Helvetica, sans-serif\" font-size=\"12\">\n<rect x=\"24\" y=\"24\" width=\"262.5\" height=\"440\" rx=\"3\" ry=\"3\" fill=\"#4E9CD8\" stroke=\"#13283B\" stroke-width=\"1\"/>\n<text x=\"30\" y=\"36\" fill=\"#D8E4EE\" text-anchor=\"start\" dominant-baseline=\"middle\" data-wrapped=\"false\">#FTEs of Technician (480)</text>\n<rect x=\"286.5\" y=\"24\" width=\"228.047\" height=\"242.686\" rx=\"3\" ry=\"3\" fill=\"#E8B04A\" stroke=\"#13283B\" stroke-width=\"1\"/>\n<text x=\"292.5\" y=\"36\" fill=\"#D8E4EE\" text-anchor=\"start\" dominant-baseline=\"middle\" data-wrapped=\"false\">#FTEs of Doorkeeper (230)</text>\n<rect x=\"286.5\" y=\"266.686\" width=\"228.047\" height=\"197.314\" rx=\"3\" ry=\"3\" fill=\"#5CB88A\" stroke=\"#13283B\" stroke-width=\"1\"/>\n<text x=\"292.5\" y=\"278.686\" fill=\"#D8E4EE\" text-anchor=\"start\" dominant-baseline=\"middle\" data-wrapped=\"false\">Count of ERP system (187)</text>\n<rect x=\"514.547\" y=\"24\" width=\"186.289\" height=\"187.293\" rx=\"3\" ry=\"3\" fill=\"#D9667A\" stroke=\"#13283B\" stroke-width=\"1\"/>\n<text x=\"520.547\" y=\"36\" fill=\"#D8E4EE\" text-anchor=\"start\" dominant-baseline=\"middle\" data-wrapped=\"false\">Count of Call center Worker\u2026</text>\n<rect x=\"700.836\" y=\"24\" width=\"163.164\" height=\"187.293\" rx=\"3\" ry=\"3\" fill=\"#9C84D8\" stroke=\"#13283B\" stroke-width=\"1\"/>\n<text x=\"706.836\" y=\"36\" fill=\"#D8E4EE\" text-anchor=\"start\" dominant-baseline=\"middle\" data-wrapped=\"false\">Count of Admin (127)</text>\n<rect x=\"514.547\" y=\"211.293\" width=\"200.912\" height=\"147.313\" rx=\"3\" ry=\"3\" fill=\"#4AC0C0\" stroke=\"#13283B\" stroke-width=\"1\"/>\n<text x=\"520.547\" y=\"223.293\" fill=\"#D8E4EE\" text-anchor=\"start\" dominant-baseline=\"middle\" data-wrapped=\"false\">Count of Allocator (123)</text>\n<rect x=\"514.547\" y=\"358.605\" width=\"200.912\" height=\"105.395\" rx=\"3\" ry=\"3\" fill=\"#C07A4A\" stroke=\"#13283B\" stroke-width=\"1\"/>\n<text x=\"520.547\" y=\"370.605\" fill=\"#D8E4EE\" text-anchor=\"start\" dominant-baseline=\"middle\" data-wrapped=\"false\">Count of Technician (88)</text>\n<rect x=\"715.459\" y=\"211.293\" width=\"148.541\" height=\"85.856\" rx=\"3\" ry=\"3\" fill=\"#A8B84A\" stroke=\"#13283B\" stroke-width=\"1\"/>\n<text x=\"721.459\" y=\"223.293\" fill=\"#D8E4EE\" text-anchor=\"start\" dominant-baseline=\"middle\" data-wrapped=\"false\">Count of Customer (53)</text>\n<rect x=\"715.459\" y=\"297.148\" width=\"148.541\" height=\"80.996\" rx=\"3\" ry=\"3\" fill=\"#4E9CD8\" stroke=\"#13283B\" stroke-width=\"1\"/>\n<text x=\"721.459\" y=\"309.148\" fill=\"#D8E4EE\" text-anchor=\"start\" dominant-baseline=\"middle\" data-wrapped=\"false\">Count of EuroCom\u2026</text>\n<rect x=\"715.459\" y=\"378.144\" width=\"70.067\" height=\"85.856\" rx=\"3\" ry=\"3\" fill=\"#E8B04A\" stroke=\"#13283B\" stroke-width=\"1\"/>\n<text x=\"721.459\" y=\"390.144\" fill=\"#D8E4EE\" text-anchor=\"start\" dominant-baseline=\"middle\" data-wrapped=\"false\">#FTEs of\u2026</text>\n<rect x=\"785.525\" y=\"378.144\" width=\"78.475\" height=\"61.326\" rx=\"3\" ry=\"3\" fill=\"#5CB88A\" stroke=\"#13283B\" stroke-width=\"1\"/>\n<text x=\"791.525\" y=\"390.144\" fill=\"#D8E4EE\" text-anchor=\"start\" dominant-baseline=\"middle\" data-wrapped=\"false\">Count of\u2026</text>\n<rect x=\"785.525\" y=\"439.47\" width=\"78.475\" height=\"24.53\" rx=\"3\" ry=\"3\" fill=\"#D9667A\" stroke=\"#13283B\" stroke-width=\"1\"/>\n<text x=\"791.525\" y=\"451.47\" fill=\"#D8E4EE\" text-anchor=\"start\" dominant-baseline=\"middle\" data-wrapped=\"false\">#FTEs of\u2026</text>\n</g>\n</svg>\n",
+ "hits": [
+  {
+   "occurrence_id": "urn:dafrion:diagram:preview:9a04dc86b6d99d7ece7270f4800790a4:node:1aac2a25f98cc6951dcd52c6",
+   "source": {
+    "kind": "resource",
+    "iri": "urn:dafrion:quantity:480e5616-1615-598f-9f73-02ac8b38eeb6"
+   },
+   "role": "node",
+   "label": "Count of Admin",
+   "bounds": {
+    "x": 700.8362247242646,
+    "y": 24.0,
+    "width": 163.1637752757353,
+    "height": 187.2926447574335
+   },
+   "path": []
+  },
+  {
+   "occurrence_id": "urn:dafrion:diagram:preview:9a04dc86b6d99d7ece7270f4800790a4:node:2149fd6d51f78a44f74c696b",
+   "source": {
+    "kind": "resource",
+    "iri": "urn:dafrion:quantity:1973e8d5-6578-5598-a7ce-e380cdcda739"
+   },
+   "role": "node",
+   "label": "#FTEs of Technician",
+   "bounds": {
+    "x": 24.0,
+    "y": 24.0,
+    "width": 262.5,
+    "height": 440.0
+   },
+   "path": []
+  },
+  {
+   "occurrence_id": "urn:dafrion:diagram:preview:9a04dc86b6d99d7ece7270f4800790a4:node:302c724a77e978711e3fd139",
+   "source": {
+    "kind": "resource",
+    "iri": "urn:dafrion:quantity:35a421ff-f3e4-55f2-90f5-8f56043ef3c5"
+   },
+   "role": "node",
+   "label": "Count of Call center Worker",
+   "bounds": {
+    "x": 514.546875,
+    "y": 24.0,
+    "width": 186.2893497242647,
+    "height": 187.2926447574335
+   },
+   "path": []
+  },
+  {
+   "occurrence_id": "urn:dafrion:diagram:preview:9a04dc86b6d99d7ece7270f4800790a4:node:62edef33686755e11a5306db",
+   "source": {
+    "kind": "resource",
+    "iri": "urn:dafrion:quantity:436353b3-10fc-5f8a-aabb-69277e703d52"
+   },
+   "role": "node",
+   "label": "#FTEs of Doorkeeper",
+   "bounds": {
+    "x": 286.5,
+    "y": 24.0,
+    "width": 228.046875,
+    "height": 242.68585131894486
+   },
+   "path": []
+  },
+  {
+   "occurrence_id": "urn:dafrion:diagram:preview:9a04dc86b6d99d7ece7270f4800790a4:node:6fe9fc9c24877b8c95055d0a",
+   "source": {
+    "kind": "resource",
+    "iri": "urn:dafrion:quantity:12b54113-85f9-51b9-95c8-866079a81fb7"
+   },
+   "role": "node",
+   "label": "Count of ERP system",
+   "bounds": {
+    "x": 286.5,
+    "y": 266.68585131894486,
+    "width": 228.046875,
+    "height": 197.31414868105514
+   },
+   "path": []
+  },
+  {
+   "occurrence_id": "urn:dafrion:diagram:preview:9a04dc86b6d99d7ece7270f4800790a4:node:82e71cd0650e19d6a34f6bbe",
+   "source": {
+    "kind": "resource",
+    "iri": "urn:dafrion:quantity:0ad037f2-35f9-599b-853c-6fbf8f0b75aa"
+   },
+   "role": "node",
+   "label": "Count of Allocator",
+   "bounds": {
+    "x": 514.546875,
+    "y": 211.2926447574335,
+    "width": 200.91174216621255,
+    "height": 147.31281845893687
+   },
+   "path": []
+  },
+  {
+   "occurrence_id": "urn:dafrion:diagram:preview:9a04dc86b6d99d7ece7270f4800790a4:node:9c2ce529fff29d64df13d566",
+   "source": {
+    "kind": "resource",
+    "iri": "urn:dafrion:quantity:0faa87ee-b81a-56e6-a873-1e90cb067f4c"
+   },
+   "role": "node",
+   "label": "Count of Technician",
+   "bounds": {
+    "x": 514.546875,
+    "y": 358.60546321637037,
+    "width": 200.91174216621255,
+    "height": 105.39453678362963
+   },
+   "path": []
+  },
+  {
+   "occurrence_id": "urn:dafrion:diagram:preview:9a04dc86b6d99d7ece7270f4800790a4:node:ab033ec093c1487c25becea7",
+   "source": {
+    "kind": "resource",
+    "iri": "urn:dafrion:quantity:5e45ce48-3fb2-5ee7-ae24-45d4493fe6d1"
+   },
+   "role": "node",
+   "label": "#FTEs of Telesales Agent",
+   "bounds": {
+    "x": 785.5253071821501,
+    "y": 439.4697988500806,
+    "width": 78.47469281785027,
+    "height": 24.53020114991937
+   },
+   "path": []
+  },
+  {
+   "occurrence_id": "urn:dafrion:diagram:preview:9a04dc86b6d99d7ece7270f4800790a4:node:ae3098c12237f0e6902af6c0",
+   "source": {
+    "kind": "resource",
+    "iri": "urn:dafrion:quantity:6c219d67-3c3f-5b38-bf91-33dfb5c37406"
+   },
+   "role": "node",
+   "label": "Count of Region Manager",
+   "bounds": {
+    "x": 785.5253071821501,
+    "y": 378.1442959752819,
+    "width": 78.47469281784993,
+    "height": 61.325502874798694
+   },
+   "path": []
+  },
+  {
+   "occurrence_id": "urn:dafrion:diagram:preview:9a04dc86b6d99d7ece7270f4800790a4:node:b52558a6bdf0c75b7173f706",
+   "source": {
+    "kind": "resource",
+    "iri": "urn:dafrion:quantity:534b1099-35e6-5efa-9836-c5733b5c4471"
+   },
+   "role": "node",
+   "label": "#FTEs of Finance Team",
+   "bounds": {
+    "x": 715.4586171662125,
+    "y": 378.1442959752819,
+    "width": 70.06669001593752,
+    "height": 85.85570402471807
+   },
+   "path": []
+  },
+  {
+   "occurrence_id": "urn:dafrion:diagram:preview:9a04dc86b6d99d7ece7270f4800790a4:node:c43c87f36aaedced6eff1627",
+   "source": {
+    "kind": "resource",
+    "iri": "urn:dafrion:quantity:4540d2b7-1250-59e1-b3e6-f84f4fd298f1"
+   },
+   "role": "node",
+   "label": "Count of EuroCom Employee",
+   "bounds": {
+    "x": 715.4586171662125,
+    "y": 297.14834878215163,
+    "width": 148.54138283378745,
+    "height": 80.9959471931303
+   },
+   "path": []
+  },
+  {
+   "occurrence_id": "urn:dafrion:diagram:preview:9a04dc86b6d99d7ece7270f4800790a4:node:c6bd133db7a00a4e9d2b9f7f",
+   "source": {
+    "kind": "resource",
+    "iri": "urn:dafrion:quantity:346e83cd-a06a-5310-b02c-99f0b8a6c537"
+   },
+   "role": "node",
+   "label": "Count of Customer",
+   "bounds": {
+    "x": 715.4586171662125,
+    "y": 211.2926447574335,
+    "width": 148.54138283378745,
+    "height": 85.85570402471812
+   },
+   "path": []
+  },
+  {
+   "occurrence_id": "urn:dafrion:diagram:preview:9a04dc86b6d99d7ece7270f4800790a4:property:16602a62ebd38b0d3b407227",
+   "source": {
+    "kind": "property",
+    "owner": "urn:dafrion:quantity:534b1099-35e6-5efa-9836-c5733b5c4471",
+    "property": "https://freetakteam.github.io/DAF/property#dQuantityValue__amount"
+   },
+   "role": "weight",
+   "label": "#FTEs of Finance Team weight: 25",
+   "bounds": {
+    "x": 715.4586171662125,
+    "y": 378.1442959752819,
+    "width": 70.06669001593752,
+    "height": 85.85570402471807
+   },
+   "path": []
+  },
+  {
+   "occurrence_id": "urn:dafrion:diagram:preview:9a04dc86b6d99d7ece7270f4800790a4:property:34ea998597a21b1a577eb4f3",
+   "source": {
+    "kind": "property",
+    "owner": "urn:dafrion:quantity:4540d2b7-1250-59e1-b3e6-f84f4fd298f1",
+    "property": "https://freetakteam.github.io/DAF/property#dQuantityValue__amount"
+   },
+   "role": "weight",
+   "label": "Count of EuroCom Employee weight: 50",
+   "bounds": {
+    "x": 715.4586171662125,
+    "y": 297.14834878215163,
+    "width": 148.54138283378745,
+    "height": 80.9959471931303
+   },
+   "path": []
+  },
+  {
+   "occurrence_id": "urn:dafrion:diagram:preview:9a04dc86b6d99d7ece7270f4800790a4:property:3870e586ce752dd5950a5c1c",
+   "source": {
+    "kind": "property",
+    "owner": "urn:dafrion:quantity:12b54113-85f9-51b9-95c8-866079a81fb7",
+    "property": "https://freetakteam.github.io/DAF/property#dQuantityValue__amount"
+   },
+   "role": "weight",
+   "label": "Count of ERP system weight: 187",
+   "bounds": {
+    "x": 286.5,
+    "y": 266.68585131894486,
+    "width": 228.046875,
+    "height": 197.31414868105514
+   },
+   "path": []
+  },
+  {
+   "occurrence_id": "urn:dafrion:diagram:preview:9a04dc86b6d99d7ece7270f4800790a4:property:6358bc65f6ed3d372474263e",
+   "source": {
+    "kind": "property",
+    "owner": "urn:dafrion:quantity:6c219d67-3c3f-5b38-bf91-33dfb5c37406",
+    "property": "https://freetakteam.github.io/DAF/property#dQuantityValue__amount"
+   },
+   "role": "weight",
+   "label": "Count of Region Manager weight: 20",
+   "bounds": {
+    "x": 785.5253071821501,
+    "y": 378.1442959752819,
+    "width": 78.47469281784993,
+    "height": 61.325502874798694
+   },
+   "path": []
+  },
+  {
+   "occurrence_id": "urn:dafrion:diagram:preview:9a04dc86b6d99d7ece7270f4800790a4:property:645377796117131293aec4ba",
+   "source": {
+    "kind": "property",
+    "owner": "urn:dafrion:quantity:346e83cd-a06a-5310-b02c-99f0b8a6c537",
+    "property": "https://freetakteam.github.io/DAF/property#dQuantityValue__amount"
+   },
+   "role": "weight",
+   "label": "Count of Customer weight: 53",
+   "bounds": {
+    "x": 715.4586171662125,
+    "y": 211.2926447574335,
+    "width": 148.54138283378745,
+    "height": 85.85570402471812
+   },
+   "path": []
+  },
+  {
+   "occurrence_id": "urn:dafrion:diagram:preview:9a04dc86b6d99d7ece7270f4800790a4:property:853b04b623e02d3e658dd937",
+   "source": {
+    "kind": "property",
+    "owner": "urn:dafrion:quantity:436353b3-10fc-5f8a-aabb-69277e703d52",
+    "property": "https://freetakteam.github.io/DAF/property#dQuantityValue__amount"
+   },
+   "role": "weight",
+   "label": "#FTEs of Doorkeeper weight: 230",
+   "bounds": {
+    "x": 286.5,
+    "y": 24.0,
+    "width": 228.046875,
+    "height": 242.68585131894486
+   },
+   "path": []
+  },
+  {
+   "occurrence_id": "urn:dafrion:diagram:preview:9a04dc86b6d99d7ece7270f4800790a4:property:8e3c9d6034c9aee07b56c246",
+   "source": {
+    "kind": "property",
+    "owner": "urn:dafrion:quantity:0ad037f2-35f9-599b-853c-6fbf8f0b75aa",
+    "property": "https://freetakteam.github.io/DAF/property#dQuantityValue__amount"
+   },
+   "role": "weight",
+   "label": "Count of Allocator weight: 123",
+   "bounds": {
+    "x": 514.546875,
+    "y": 211.2926447574335,
+    "width": 200.91174216621255,
+    "height": 147.31281845893687
+   },
+   "path": []
+  },
+  {
+   "occurrence_id": "urn:dafrion:diagram:preview:9a04dc86b6d99d7ece7270f4800790a4:property:a0cafa8b28a3f603fb045d20",
+   "source": {
+    "kind": "property",
+    "owner": "urn:dafrion:quantity:1973e8d5-6578-5598-a7ce-e380cdcda739",
+    "property": "https://freetakteam.github.io/DAF/property#dQuantityValue__amount"
+   },
+   "role": "weight",
+   "label": "#FTEs of Technician weight: 480",
+   "bounds": {
+    "x": 24.0,
+    "y": 24.0,
+    "width": 262.5,
+    "height": 440.0
+   },
+   "path": []
+  },
+  {
+   "occurrence_id": "urn:dafrion:diagram:preview:9a04dc86b6d99d7ece7270f4800790a4:property:a1a603c345d1a4c4617fd873",
+   "source": {
+    "kind": "property",
+    "owner": "urn:dafrion:quantity:35a421ff-f3e4-55f2-90f5-8f56043ef3c5",
+    "property": "https://freetakteam.github.io/DAF/property#dQuantityValue__amount"
+   },
+   "role": "weight",
+   "label": "Count of Call center Worker weight: 145",
+   "bounds": {
+    "x": 514.546875,
+    "y": 24.0,
+    "width": 186.2893497242647,
+    "height": 187.2926447574335
+   },
+   "path": []
+  },
+  {
+   "occurrence_id": "urn:dafrion:diagram:preview:9a04dc86b6d99d7ece7270f4800790a4:property:a7d363d463cacd39ec888fbb",
+   "source": {
+    "kind": "property",
+    "owner": "urn:dafrion:quantity:0faa87ee-b81a-56e6-a873-1e90cb067f4c",
+    "property": "https://freetakteam.github.io/DAF/property#dQuantityValue__amount"
+   },
+   "role": "weight",
+   "label": "Count of Technician weight: 88",
+   "bounds": {
+    "x": 514.546875,
+    "y": 358.60546321637037,
+    "width": 200.91174216621255,
+    "height": 105.39453678362963
+   },
+   "path": []
+  },
+  {
+   "occurrence_id": "urn:dafrion:diagram:preview:9a04dc86b6d99d7ece7270f4800790a4:property:ddbff25b7f5b3d7e1e97515b",
+   "source": {
+    "kind": "property",
+    "owner": "urn:dafrion:quantity:480e5616-1615-598f-9f73-02ac8b38eeb6",
+    "property": "https://freetakteam.github.io/DAF/property#dQuantityValue__amount"
+   },
+   "role": "weight",
+   "label": "Count of Admin weight: 127",
+   "bounds": {
+    "x": 700.8362247242646,
+    "y": 24.0,
+    "width": 163.1637752757353,
+    "height": 187.2926447574335
+   },
+   "path": []
+  },
+  {
+   "occurrence_id": "urn:dafrion:diagram:preview:9a04dc86b6d99d7ece7270f4800790a4:property:e8293acc60b3d23ffd2a3bf3",
+   "source": {
+    "kind": "property",
+    "owner": "urn:dafrion:quantity:5e45ce48-3fb2-5ee7-ae24-45d4493fe6d1",
+    "property": "https://freetakteam.github.io/DAF/property#dQuantityValue__amount"
+   },
+   "role": "weight",
+   "label": "#FTEs of Telesales Agent weight: 8",
+   "bounds": {
+    "x": 785.5253071821501,
+    "y": 439.4697988500806,
+    "width": 78.47469281785027,
+    "height": 24.53020114991937
+   },
+   "path": []
+  }
+ ],
+ "selection": [
+  {
+   "iri": "urn:dafrion:quantity:0ad037f2-35f9-599b-853c-6fbf8f0b75aa",
+   "kind": "resource",
+   "outcome": "included"
+  },
+  {
+   "iri": "urn:dafrion:quantity:0faa87ee-b81a-56e6-a873-1e90cb067f4c",
+   "kind": "resource",
+   "outcome": "included"
+  },
+  {
+   "iri": "urn:dafrion:quantity:12b54113-85f9-51b9-95c8-866079a81fb7",
+   "kind": "resource",
+   "outcome": "included"
+  },
+  {
+   "iri": "urn:dafrion:quantity:1973e8d5-6578-5598-a7ce-e380cdcda739",
+   "kind": "resource",
+   "outcome": "included"
+  },
+  {
+   "iri": "urn:dafrion:quantity:346e83cd-a06a-5310-b02c-99f0b8a6c537",
+   "kind": "resource",
+   "outcome": "included"
+  },
+  {
+   "iri": "urn:dafrion:quantity:35a421ff-f3e4-55f2-90f5-8f56043ef3c5",
+   "kind": "resource",
+   "outcome": "included"
+  },
+  {
+   "iri": "urn:dafrion:quantity:436353b3-10fc-5f8a-aabb-69277e703d52",
+   "kind": "resource",
+   "outcome": "included"
+  },
+  {
+   "iri": "urn:dafrion:quantity:4540d2b7-1250-59e1-b3e6-f84f4fd298f1",
+   "kind": "resource",
+   "outcome": "included"
+  },
+  {
+   "iri": "urn:dafrion:quantity:480e5616-1615-598f-9f73-02ac8b38eeb6",
+   "kind": "resource",
+   "outcome": "included"
+  },
+  {
+   "iri": "urn:dafrion:quantity:534b1099-35e6-5efa-9836-c5733b5c4471",
+   "kind": "resource",
+   "outcome": "included"
+  },
+  {
+   "iri": "urn:dafrion:quantity:5e45ce48-3fb2-5ee7-ae24-45d4493fe6d1",
+   "kind": "resource",
+   "outcome": "included"
+  },
+  {
+   "iri": "urn:dafrion:quantity:6c219d67-3c3f-5b38-bf91-33dfb5c37406",
+   "kind": "resource",
+   "outcome": "included"
+  }
+ ],
+ "readiness": {
+  "status": "ready"
+ },
+ "diagnostics": [],
+ "source_revision": "5f120904bb43b6687acbc8649c7b8951a8be21388192822e0f27917345bc1a64",
+ "canonical_digest": "b0300b7690a91b15d148eb4d86afbfc15ca4a2aadb3113e31c41bc070ab710af"
+}

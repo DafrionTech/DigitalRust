@@ -1,0 +1,42 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1104" height="212" viewBox="0 0 1104 212">
+<g font-family="Arial, Helvetica, sans-serif" font-size="12">
+<line x1="24" y1="44" x2="924" y2="44" stroke="#3A4A5A" stroke-width="1" />
+<line x1="24" y1="40" x2="24" y2="48" stroke="#3A4A5A" stroke-width="1" />
+<text x="24" y="25" fill="#8FA3B5" text-anchor="middle" dominant-baseline="middle" data-wrapped="false">2017-01</text>
+<line x1="122.093" y1="40" x2="122.093" y2="48" stroke="#3A4A5A" stroke-width="1" />
+<text x="122.093" y="25" fill="#8FA3B5" text-anchor="middle" dominant-baseline="middle" data-wrapped="false">2017-05</text>
+<line x1="222.638" y1="40" x2="222.638" y2="48" stroke="#3A4A5A" stroke-width="1" />
+<text x="222.638" y="25" fill="#8FA3B5" text-anchor="middle" dominant-baseline="middle" data-wrapped="false">2017-09</text>
+<line x1="322.365" y1="40" x2="322.365" y2="48" stroke="#3A4A5A" stroke-width="1" />
+<text x="322.365" y="25" fill="#8FA3B5" text-anchor="middle" dominant-baseline="middle" data-wrapped="false">2018-01</text>
+<line x1="420.458" y1="40" x2="420.458" y2="48" stroke="#3A4A5A" stroke-width="1" />
+<text x="420.458" y="25" fill="#8FA3B5" text-anchor="middle" dominant-baseline="middle" data-wrapped="false">2018-05</text>
+<line x1="521.003" y1="40" x2="521.003" y2="48" stroke="#3A4A5A" stroke-width="1" />
+<text x="521.003" y="25" fill="#8FA3B5" text-anchor="middle" dominant-baseline="middle" data-wrapped="false">2018-09</text>
+<line x1="620.73" y1="40" x2="620.73" y2="48" stroke="#3A4A5A" stroke-width="1" />
+<text x="620.73" y="25" fill="#8FA3B5" text-anchor="middle" dominant-baseline="middle" data-wrapped="false">2019-01</text>
+<line x1="718.823" y1="40" x2="718.823" y2="48" stroke="#3A4A5A" stroke-width="1" />
+<text x="718.823" y="25" fill="#8FA3B5" text-anchor="middle" dominant-baseline="middle" data-wrapped="false">2019-05</text>
+<line x1="819.368" y1="40" x2="819.368" y2="48" stroke="#3A4A5A" stroke-width="1" />
+<text x="819.368" y="25" fill="#8FA3B5" text-anchor="middle" dominant-baseline="middle" data-wrapped="false">2019-09</text>
+<line x1="919.095" y1="40" x2="919.095" y2="48" stroke="#3A4A5A" stroke-width="1" />
+<text x="919.095" y="25" fill="#8FA3B5" text-anchor="middle" dominant-baseline="middle" data-wrapped="false">2020-01</text>
+<ellipse cx="24" cy="70" rx="5" ry="5" fill="#2F7FC1" stroke="#6FB3E8" stroke-width="1"/>
+<text x="34" y="70" fill="#D8E4EE" text-anchor="start" dominant-baseline="middle" data-wrapped="false">Customer Improvement…</text>
+<ellipse cx="323.183" cy="70" rx="5" ry="5" fill="#2F7FC1" stroke="#6FB3E8" stroke-width="1"/>
+<text x="333.183" y="70" fill="#D8E4EE" text-anchor="start" dominant-baseline="middle" data-wrapped="false">5G Program (2018-01-02)</text>
+<ellipse cx="323.183" cy="98" rx="5" ry="5" fill="#2F7FC1" stroke="#6FB3E8" stroke-width="1"/>
+<text x="333.183" y="98" fill="#D8E4EE" text-anchor="start" dominant-baseline="middle" data-wrapped="false">Big Data &amp; Search…</text>
+<ellipse cx="323.183" cy="126" rx="5" ry="5" fill="#2F7FC1" stroke="#6FB3E8" stroke-width="1"/>
+<text x="333.183" y="126" fill="#D8E4EE" text-anchor="start" dominant-baseline="middle" data-wrapped="false">Multi-Channel Customer…</text>
+<ellipse cx="326.452" cy="154" rx="5" ry="5" fill="#2F7FC1" stroke="#6FB3E8" stroke-width="1"/>
+<text x="336.452" y="154" fill="#D8E4EE" text-anchor="start" dominant-baseline="middle" data-wrapped="false">Integrate Field with Call…</text>
+<ellipse cx="625.635" cy="70" rx="5" ry="5" fill="#2F7FC1" stroke="#6FB3E8" stroke-width="1"/>
+<text x="635.635" y="70" fill="#D8E4EE" text-anchor="start" dominant-baseline="middle" data-wrapped="false">Virtual Routing…</text>
+<ellipse cx="919.095" cy="70" rx="5" ry="5" fill="#2F7FC1" stroke="#6FB3E8" stroke-width="1"/>
+<text x="929.095" y="70" fill="#D8E4EE" text-anchor="start" dominant-baseline="middle" data-wrapped="false">Next gen Web Portal…</text>
+<ellipse cx="924" cy="98" rx="5" ry="5" fill="#2F7FC1" stroke="#6FB3E8" stroke-width="1"/>
+<text x="934" y="98" fill="#D8E4EE" text-anchor="start" dominant-baseline="middle" data-wrapped="false">Account Setup and…</text>
+<line x1="24" y1="180" x2="924" y2="180" stroke="#3A4A5A" stroke-width="0.5" stroke-dasharray="7 5" />
+</g>
+</svg>

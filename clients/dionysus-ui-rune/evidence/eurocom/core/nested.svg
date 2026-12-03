@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="652" height="196" viewBox="0 0 652 196">
+<g font-family="Arial, Helvetica, sans-serif" font-size="12">
+<rect x="24" y="24" width="580" height="148" rx="3" ry="3" fill="#00000000" stroke="#3A4A5A" stroke-width="1"/>
+<text x="40" y="37" fill="#D8E4EE" text-anchor="start" dominant-baseline="middle" data-wrapped="false">South</text>
+<rect x="38" y="50" width="168" height="40" rx="3" ry="3" fill="#00000000" stroke="#6FB3E8" stroke-width="1"/>
+<text x="122" y="70" fill="#D8E4EE" text-anchor="middle" dominant-baseline="middle" data-wrapped="false">CRM Server</text>
+<rect x="230" y="50" width="168" height="40" rx="3" ry="3" fill="#00000000" stroke="#6FB3E8" stroke-width="1"/>
+<text x="314" y="70" fill="#D8E4EE" text-anchor="middle" dominant-baseline="middle" data-wrapped="false">Mainframe</text>
+<rect x="422" y="50" width="168" height="40" rx="3" ry="3" fill="#00000000" stroke="#6FB3E8" stroke-width="1"/>
+<text x="506" y="63" fill="#D8E4EE" text-anchor="middle" dominant-baseline="middle" data-wrapped="false"><tspan x="506" dy="0">Redundant Data center</tspan><tspan x="506" dy="14">Bologna</tspan></text>
+<rect x="38" y="104" width="168" height="40" rx="3" ry="3" fill="#00000000" stroke="#6FB3E8" stroke-width="1"/>
+<text x="122" y="124" fill="#D8E4EE" text-anchor="middle" dominant-baseline="middle" data-wrapped="false">SAP Server</text>
+</g>
+</svg>

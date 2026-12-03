@@ -1,0 +1,47 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="924" height="444" viewBox="0 0 924 444">
+<g font-family="Arial, Helvetica, sans-serif" font-size="12">
+<line x1="104" y1="404" x2="744" y2="404" stroke="#3A4A5A" stroke-width="1" />
+<line x1="104" y1="404" x2="104" y2="408" stroke="#3A4A5A" stroke-width="1" />
+<text x="104" y="418" fill="#8FA3B5" text-anchor="middle" dominant-baseline="middle" data-wrapped="false">1</text>
+<line x1="264" y1="404" x2="264" y2="408" stroke="#3A4A5A" stroke-width="1" />
+<text x="264" y="418" fill="#8FA3B5" text-anchor="middle" dominant-baseline="middle" data-wrapped="false">2</text>
+<line x1="424" y1="404" x2="424" y2="408" stroke="#3A4A5A" stroke-width="1" />
+<text x="424" y="418" fill="#8FA3B5" text-anchor="middle" dominant-baseline="middle" data-wrapped="false">3</text>
+<line x1="584" y1="404" x2="584" y2="408" stroke="#3A4A5A" stroke-width="1" />
+<text x="584" y="418" fill="#8FA3B5" text-anchor="middle" dominant-baseline="middle" data-wrapped="false">4</text>
+<line x1="744" y1="404" x2="744" y2="408" stroke="#3A4A5A" stroke-width="1" />
+<text x="744" y="418" fill="#8FA3B5" text-anchor="middle" dominant-baseline="middle" data-wrapped="false">5</text>
+<line x1="104" y1="44" x2="104" y2="404" stroke="#3A4A5A" stroke-width="1" />
+<line x1="100" y1="404" x2="104" y2="404" stroke="#3A4A5A" stroke-width="1" />
+<line x1="104" y1="404" x2="744" y2="404" stroke="#3A4A5A3C" stroke-width="1" stroke-dasharray="7 5" />
+<text x="96" y="404" fill="#8FA3B5" text-anchor="end" dominant-baseline="middle" data-wrapped="false">1</text>
+<line x1="100" y1="314" x2="104" y2="314" stroke="#3A4A5A" stroke-width="1" />
+<line x1="104" y1="314" x2="744" y2="314" stroke="#3A4A5A3C" stroke-width="1" stroke-dasharray="7 5" />
+<text x="96" y="314" fill="#8FA3B5" text-anchor="end" dominant-baseline="middle" data-wrapped="false">2</text>
+<line x1="100" y1="224" x2="104" y2="224" stroke="#3A4A5A" stroke-width="1" />
+<line x1="104" y1="224" x2="744" y2="224" stroke="#3A4A5A3C" stroke-width="1" stroke-dasharray="7 5" />
+<text x="96" y="224" fill="#8FA3B5" text-anchor="end" dominant-baseline="middle" data-wrapped="false">3</text>
+<line x1="100" y1="134" x2="104" y2="134" stroke="#3A4A5A" stroke-width="1" />
+<line x1="104" y1="134" x2="744" y2="134" stroke="#3A4A5A3C" stroke-width="1" stroke-dasharray="7 5" />
+<text x="96" y="134" fill="#8FA3B5" text-anchor="end" dominant-baseline="middle" data-wrapped="false">4</text>
+<line x1="100" y1="44" x2="104" y2="44" stroke="#3A4A5A" stroke-width="1" />
+<line x1="104" y1="44" x2="744" y2="44" stroke="#3A4A5A3C" stroke-width="1" stroke-dasharray="7 5" />
+<text x="96" y="44" fill="#8FA3B5" text-anchor="end" dominant-baseline="middle" data-wrapped="false">5</text>
+<ellipse cx="744" cy="404" rx="5" ry="5" fill="#2F7FC1AA" stroke="#2F7FC1" stroke-width="1"/>
+<text x="754" y="406" fill="#8FA3B5" text-anchor="start" dominant-baseline="middle" data-wrapped="false">Employees Security…</text>
+<ellipse cx="264" cy="314" rx="5" ry="5" fill="#2F7FC1AA" stroke="#2F7FC1" stroke-width="1"/>
+<text x="274" y="316" fill="#8FA3B5" text-anchor="start" dominant-baseline="middle" data-wrapped="false">Enterprise</text>
+<ellipse cx="424" cy="44" rx="5" ry="5" fill="#2F7FC1AA" stroke="#2F7FC1" stroke-width="1"/>
+<text x="434" y="46" fill="#8FA3B5" text-anchor="start" dominant-baseline="middle" data-wrapped="false">Go to Market</text>
+<ellipse cx="744" cy="314" rx="5" ry="5" fill="#2F7FC1AA" stroke="#2F7FC1" stroke-width="1"/>
+<text x="754" y="316" fill="#8FA3B5" text-anchor="start" dominant-baseline="middle" data-wrapped="false">HR</text>
+<ellipse cx="744" cy="44" rx="5" ry="5" fill="#2F7FC1AA" stroke="#2F7FC1" stroke-width="1"/>
+<text x="754" y="46" fill="#8FA3B5" text-anchor="start" dominant-baseline="middle" data-wrapped="false">IT Service Provisioning</text>
+<ellipse cx="744" cy="134" rx="5" ry="5" fill="#2F7FC1AA" stroke="#2F7FC1" stroke-width="1"/>
+<text x="754" y="136" fill="#8FA3B5" text-anchor="start" dominant-baseline="middle" data-wrapped="false">Repair</text>
+<ellipse cx="584" cy="134" rx="5" ry="5" fill="#2F7FC1AA" stroke="#2F7FC1" stroke-width="1"/>
+<text x="594" y="136" fill="#8FA3B5" text-anchor="start" dominant-baseline="middle" data-wrapped="false">Sales Planning</text>
+<ellipse cx="104" cy="224" rx="5" ry="5" fill="#2F7FC1AA" stroke="#2F7FC1" stroke-width="1"/>
+<text x="114" y="226" fill="#8FA3B5" text-anchor="start" dominant-baseline="middle" data-wrapped="false">Technical Infrastructure…</text>
+</g>
+</svg>

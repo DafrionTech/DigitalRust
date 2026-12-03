@@ -1,0 +1,170 @@
+{
+  "id": "urn:dafrion:diagram:6bfa7fffa1bab3f5fe5f73ad5708bf10",
+  "name": "EuroCom Goal Aggregation Smoke View",
+  "description": null,
+  "viewpoint": null,
+  "nodes": [
+    {
+      "id": "urn:dafrion:diagram:6bfa7fffa1bab3f5fe5f73ad5708bf10:node:5c9047c9df2e62f2d5f60635",
+      "element_id": "urn:daf:model:2b098f05-3cc7-4637-9a68-0dad07564747#element_97eaf66d_516c_45ce_943f_ea754ed441e0",
+      "bounds": {
+        "x": 204.0,
+        "y": 76.0,
+        "width": 150.0,
+        "height": 70.0
+      },
+      "z_index": 1,
+      "presentation": {
+        "label_visible": true,
+        "stereotype_visible": true,
+        "collapsed": false,
+        "rectangle_notation": false,
+        "is_composite": false,
+        "style_overrides": {
+          "fill_color": null,
+          "line_color": null,
+          "text_color": null,
+          "line_width": null
+        }
+      },
+      "metadata": {
+        "attributes": {}
+      }
+    },
+    {
+      "id": "urn:dafrion:diagram:6bfa7fffa1bab3f5fe5f73ad5708bf10:node:03f3dbb13ba664742b678950",
+      "element_id": "urn:daf:model:2b098f05-3cc7-4637-9a68-0dad07564747#element_a79b12ad_38ff_4ab2_bacd_7e0690ca7e6c",
+      "bounds": {
+        "x": 64.0,
+        "y": 76.0,
+        "width": 100.0,
+        "height": 70.0
+      },
+      "z_index": 1,
+      "presentation": {
+        "label_visible": true,
+        "stereotype_visible": true,
+        "collapsed": false,
+        "rectangle_notation": false,
+        "is_composite": false,
+        "style_overrides": {
+          "fill_color": null,
+          "line_color": null,
+          "text_color": null,
+          "line_width": null
+        }
+      },
+      "metadata": {
+        "attributes": {}
+      }
+    }
+  ],
+  "connectors": [
+    {
+      "id": "urn:dafrion:diagram:6bfa7fffa1bab3f5fe5f73ad5708bf10:connector:8db3dc4ddc118cdbbee89709",
+      "relationship_id": "urn:daf:model:2b098f05-3cc7-4637-9a68-0dad07564747#relationship_70b9c208_91cc_4e57_9e07_a0dbad97f5e0",
+      "source_node": "urn:dafrion:diagram:6bfa7fffa1bab3f5fe5f73ad5708bf10:node:03f3dbb13ba664742b678950",
+      "target_node": "urn:dafrion:diagram:6bfa7fffa1bab3f5fe5f73ad5708bf10:node:5c9047c9df2e62f2d5f60635",
+      "direction": "source-to-destination",
+      "routing": {
+        "kind": "orthogonal",
+        "waypoints": [
+          {
+            "x": 184.0,
+            "y": 111.0
+          },
+          {
+            "x": 184.0,
+            "y": 111.0
+          }
+        ]
+      },
+      "z_index": 0,
+      "presentation": {
+        "label_visible": true,
+        "source_label_visible": true,
+        "target_label_visible": true,
+        "style_overrides": {
+          "line_color": null,
+          "text_color": null,
+          "line_width": null
+        }
+      },
+      "metadata": {
+        "attributes": {}
+      }
+    }
+  ],
+  "canvas": {
+    "width": 420.0,
+    "height": 212.0,
+    "scale": 1.0
+  },
+  "metadata": {
+    "source": {
+      "kind": "native"
+    },
+    "diagram": {
+      "provenance": {
+        "schema_version": 1,
+        "request_id": "legacy-eurocom-graphical-smoke",
+        "request_digest": "sha256:0ef7ce1ddae40e0cd8953d5ff36b4476da0cd878192dd0d7ab314a3e70372f31",
+        "twin_id": "eurocom-reference",
+        "diagram_type": "architecture",
+        "renderer_version": "dafrion-graph/1.0.0",
+        "source_revision": "5f120904bb43b6687acbc8649c7b8951a8be21388192822e0f27917345bc1a64",
+        "type_selection": {
+          "method": "explicit"
+        }
+      },
+      "definition": {
+        "schema_version": 1,
+        "diagram_type": "architecture",
+        "variant": null,
+        "selection": {
+          "method": "explicit"
+        },
+        "membership": {
+          "mode": "live",
+          "resources": [
+            "urn:daf:model:2b098f05-3cc7-4637-9a68-0dad07564747#element_a79b12ad_38ff_4ab2_bacd_7e0690ca7e6c",
+            "urn:daf:model:2b098f05-3cc7-4637-9a68-0dad07564747#element_97eaf66d_516c_45ce_943f_ea754ed441e0"
+          ],
+          "relationships": [
+            "urn:daf:model:2b098f05-3cc7-4637-9a68-0dad07564747#relationship_70b9c208_91cc_4e57_9e07_a0dbad97f5e0"
+          ],
+          "exclusions": [],
+          "expansion": null
+        },
+        "preset": null,
+        "role_overrides": [],
+        "group_by": null,
+        "order_by": null,
+        "layout": {
+          "direction": "top_to_bottom",
+          "margin": 48.0,
+          "rank_gap": 56.0,
+          "node_gap": 40.0,
+          "max_nodes": 250,
+          "max_edges": 1000,
+          "max_rank_size": 8
+        }
+      },
+      "state": {
+        "schema_version": 1,
+        "pins": {
+          "urn:dafrion:diagram:6bfa7fffa1bab3f5fe5f73ad5708bf10:node:03f3dbb13ba664742b678950": {
+            "x": 30.0,
+            "y": 55.0
+          },
+          "urn:dafrion:diagram:6bfa7fffa1bab3f5fe5f73ad5708bf10:node:5c9047c9df2e62f2d5f60635": {
+            "x": 270.0,
+            "y": 55.0
+          }
+        },
+        "collapsed": [],
+        "hidden": []
+      }
+    }
+  }
+}

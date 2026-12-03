@@ -1,0 +1,433 @@
+{
+ "schema_version": "1.0",
+ "diagram_type": "data_flow",
+ "renderer_version": "dafrion-structure/1.0.0",
+ "view_iri": "urn:dafrion:diagram:preview:8d46ddc8359533e561b07afd39786ede",
+ "width": 1016.0,
+ "height": 192.0,
+ "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"1016\" height=\"192\" viewBox=\"0 0 1016 192\">\n<g font-family=\"Arial, Helvetica, sans-serif\" font-size=\"12\">\n<rect x=\"24\" y=\"24\" width=\"200\" height=\"36\" rx=\"3\" ry=\"3\" fill=\"#00000000\" stroke=\"#6FB3E8\" stroke-width=\"1\"/>\n<text x=\"34\" y=\"38\" fill=\"#D8E4EE\" text-anchor=\"start\" dominant-baseline=\"middle\" data-wrapped=\"false\">Check SLA</text>\n<rect x=\"24\" y=\"132\" width=\"200\" height=\"36\" rx=\"3\" ry=\"3\" fill=\"#00000000\" stroke=\"#6FB3E8\" stroke-width=\"1\"/>\n<text x=\"34\" y=\"146\" fill=\"#D8E4EE\" text-anchor=\"start\" dominant-baseline=\"middle\" data-wrapped=\"false\">Employee</text>\n<rect x=\"504\" y=\"24\" width=\"200\" height=\"36\" rx=\"3\" ry=\"3\" fill=\"#00000000\" stroke=\"#6FB3E8\" stroke-width=\"1\"/>\n<text x=\"514\" y=\"38\" fill=\"#D8E4EE\" text-anchor=\"start\" dominant-baseline=\"middle\" data-wrapped=\"false\">Get sales by employees and SLA</text>\n<rect x=\"504\" y=\"132\" width=\"200\" height=\"36\" rx=\"3\" ry=\"3\" fill=\"#00000000\" stroke=\"#6FB3E8\" stroke-width=\"1\"/>\n<text x=\"514\" y=\"146\" fill=\"#D8E4EE\" text-anchor=\"start\" dominant-baseline=\"middle\" data-wrapped=\"false\">SLA</text>\n<rect x=\"264\" y=\"132\" width=\"200\" height=\"36\" rx=\"3\" ry=\"3\" fill=\"#00000000\" stroke=\"#6FB3E8\" stroke-width=\"1\"/>\n<text x=\"274\" y=\"146\" fill=\"#D8E4EE\" text-anchor=\"start\" dominant-baseline=\"middle\" data-wrapped=\"false\">Sale</text>\n<rect x=\"744\" y=\"132\" width=\"200\" height=\"36\" rx=\"3\" ry=\"3\" fill=\"#00000000\" stroke=\"#6FB3E8\" stroke-width=\"1\"/>\n<text x=\"754\" y=\"146\" fill=\"#D8E4EE\" text-anchor=\"start\" dominant-baseline=\"middle\" data-wrapped=\"false\">Transmitter</text>\n<rect x=\"744\" y=\"24\" width=\"200\" height=\"36\" rx=\"3\" ry=\"3\" fill=\"#00000000\" stroke=\"#6FB3E8\" stroke-width=\"1\"/>\n<text x=\"754\" y=\"38\" fill=\"#D8E4EE\" text-anchor=\"start\" dominant-baseline=\"middle\" data-wrapped=\"false\">account management</text>\n<rect x=\"264\" y=\"24\" width=\"200\" height=\"36\" rx=\"3\" ry=\"3\" fill=\"#00000000\" stroke=\"#6FB3E8\" stroke-width=\"1\"/>\n<text x=\"274\" y=\"38\" fill=\"#D8E4EE\" text-anchor=\"start\" dominant-baseline=\"middle\" data-wrapped=\"false\">account sales</text>\n<line x1=\"124\" y1=\"60\" x2=\"124\" y2=\"96\" stroke=\"#6FB3E8\" stroke-width=\"1.3\" />\n<line x1=\"124\" y1=\"96\" x2=\"604\" y2=\"96\" stroke=\"#6FB3E8\" stroke-width=\"1.3\" />\n<line x1=\"604\" y1=\"96\" x2=\"604\" y2=\"132\" stroke=\"#6FB3E8\" stroke-width=\"1.3\" />\n<polygon points=\"604,132 599.5,123 608.5,123\" fill=\"#6FB3E8\" stroke=\"#6FB3E8\" stroke-width=\"1\"/>\n<line x1=\"844\" y1=\"60\" x2=\"844\" y2=\"96\" stroke=\"#6FB3E8\" stroke-width=\"1.3\" />\n<line x1=\"844\" y1=\"96\" x2=\"604\" y2=\"96\" stroke=\"#6FB3E8\" stroke-width=\"1.3\" />\n<line x1=\"604\" y1=\"96\" x2=\"604\" y2=\"132\" stroke=\"#6FB3E8\" stroke-width=\"1.3\" />\n<polygon points=\"604,132 599.5,123 608.5,123\" fill=\"#6FB3E8\" stroke=\"#6FB3E8\" stroke-width=\"1\"/>\n<line x1=\"604\" y1=\"60\" x2=\"604\" y2=\"96\" stroke=\"#6FB3E8\" stroke-width=\"1.3\" />\n<line x1=\"604\" y1=\"96\" x2=\"364\" y2=\"96\" stroke=\"#6FB3E8\" stroke-width=\"1.3\" />\n<line x1=\"364\" y1=\"96\" x2=\"364\" y2=\"132\" stroke=\"#6FB3E8\" stroke-width=\"1.3\" />\n<polygon points=\"364,132 359.5,123 368.5,123\" fill=\"#6FB3E8\" stroke=\"#6FB3E8\" stroke-width=\"1\"/>\n<line x1=\"844\" y1=\"60\" x2=\"844\" y2=\"96\" stroke=\"#6FB3E8\" stroke-width=\"1.3\" />\n<line x1=\"844\" y1=\"96\" x2=\"844\" y2=\"96\" stroke=\"#6FB3E8\" stroke-width=\"1.3\" />\n<line x1=\"844\" y1=\"96\" x2=\"844\" y2=\"132\" stroke=\"#6FB3E8\" stroke-width=\"1.3\" />\n<polygon points=\"844,132 839.5,123 848.5,123\" fill=\"#6FB3E8\" stroke=\"#6FB3E8\" stroke-width=\"1\"/>\n<line x1=\"604\" y1=\"60\" x2=\"604\" y2=\"96\" stroke=\"#6FB3E8\" stroke-width=\"1.3\" />\n<line x1=\"604\" y1=\"96\" x2=\"604\" y2=\"96\" stroke=\"#6FB3E8\" stroke-width=\"1.3\" />\n<line x1=\"604\" y1=\"96\" x2=\"604\" y2=\"132\" stroke=\"#6FB3E8\" stroke-width=\"1.3\" />\n<polygon points=\"604,132 599.5,123 608.5,123\" fill=\"#6FB3E8\" stroke=\"#6FB3E8\" stroke-width=\"1\"/>\n<line x1=\"364\" y1=\"60\" x2=\"364\" y2=\"96\" stroke=\"#6FB3E8\" stroke-width=\"1.3\" />\n<line x1=\"364\" y1=\"96\" x2=\"124\" y2=\"96\" stroke=\"#6FB3E8\" stroke-width=\"1.3\" />\n<line x1=\"124\" y1=\"96\" x2=\"124\" y2=\"132\" stroke=\"#6FB3E8\" stroke-width=\"1.3\" />\n<polygon points=\"124,132 119.5,123 128.5,123\" fill=\"#6FB3E8\" stroke=\"#6FB3E8\" stroke-width=\"1\"/>\n<line x1=\"604\" y1=\"60\" x2=\"604\" y2=\"96\" stroke=\"#6FB3E8\" stroke-width=\"1.3\" />\n<line x1=\"604\" y1=\"96\" x2=\"124\" y2=\"96\" stroke=\"#6FB3E8\" stroke-width=\"1.3\" />\n<line x1=\"124\" y1=\"96\" x2=\"124\" y2=\"132\" stroke=\"#6FB3E8\" stroke-width=\"1.3\" />\n<polygon points=\"124,132 119.5,123 128.5,123\" fill=\"#6FB3E8\" stroke=\"#6FB3E8\" stroke-width=\"1\"/>\n</g>\n</svg>\n",
+ "hits": [
+  {
+   "occurrence_id": "urn:dafrion:diagram:preview:8d46ddc8359533e561b07afd39786ede:connector:02cd91316782c9d31d5da876",
+   "source": {
+    "kind": "relationship",
+    "iri": "urn:daf:model:2b098f05-3cc7-4637-9a68-0dad07564747#relationship_4cf6675f_c02e_4c60_93e8_f9b55a35733f",
+    "source": "urn:daf:model:2b098f05-3cc7-4637-9a68-0dad07564747#element_4fda221c_eee4_4bd2_8f2a_75d33965ddf4",
+    "target": "urn:daf:model:2b098f05-3cc7-4637-9a68-0dad07564747#element_7d5a6344_d2d1_41a0_a5a6_0d8b22ccd96a"
+   },
+   "role": "flow",
+   "label": "",
+   "bounds": {
+    "x": 364.0,
+    "y": 60.0,
+    "width": 240.0,
+    "height": 72.0
+   },
+   "path": [
+    [
+     604.0,
+     60.0
+    ],
+    [
+     604.0,
+     96.0
+    ],
+    [
+     364.0,
+     96.0
+    ],
+    [
+     364.0,
+     132.0
+    ]
+   ]
+  },
+  {
+   "occurrence_id": "urn:dafrion:diagram:preview:8d46ddc8359533e561b07afd39786ede:connector:041d77ad4e0af4306bb584e9",
+   "source": {
+    "kind": "relationship",
+    "iri": "urn:daf:model:2b098f05-3cc7-4637-9a68-0dad07564747#relationship_1e77c4a6_3e23_4b4f_a599_8a9d4fb1b10c",
+    "source": "urn:daf:model:2b098f05-3cc7-4637-9a68-0dad07564747#element_d47cab5b_03c0_4ba6_a1b0_665ae6e0b43b",
+    "target": "urn:daf:model:2b098f05-3cc7-4637-9a68-0dad07564747#element_d022a97f_fcd3_4867_a946_b5395f3fb2b5"
+   },
+   "role": "flow",
+   "label": "",
+   "bounds": {
+    "x": 604.0,
+    "y": 60.0,
+    "width": 240.0,
+    "height": 72.0
+   },
+   "path": [
+    [
+     844.0,
+     60.0
+    ],
+    [
+     844.0,
+     96.0
+    ],
+    [
+     604.0,
+     96.0
+    ],
+    [
+     604.0,
+     132.0
+    ]
+   ]
+  },
+  {
+   "occurrence_id": "urn:dafrion:diagram:preview:8d46ddc8359533e561b07afd39786ede:connector:4725fa0545edcb6f9031bb91",
+   "source": {
+    "kind": "relationship",
+    "iri": "urn:daf:model:2b098f05-3cc7-4637-9a68-0dad07564747#relationship_bea784b5970a57cc8fee0c91e19e3e9c",
+    "source": "urn:daf:model:2b098f05-3cc7-4637-9a68-0dad07564747#element_4de2e15e_619e_427b_aa25_6a8cd4d22d94",
+    "target": "urn:daf:model:2b098f05-3cc7-4637-9a68-0dad07564747#element_7cce6b92_8d65_43fa_96ee_4470d319a623"
+   },
+   "role": "flow",
+   "label": "",
+   "bounds": {
+    "x": 124.0,
+    "y": 60.0,
+    "width": 240.0,
+    "height": 72.0
+   },
+   "path": [
+    [
+     364.0,
+     60.0
+    ],
+    [
+     364.0,
+     96.0
+    ],
+    [
+     124.0,
+     96.0
+    ],
+    [
+     124.0,
+     132.0
+    ]
+   ]
+  },
+  {
+   "occurrence_id": "urn:dafrion:diagram:preview:8d46ddc8359533e561b07afd39786ede:connector:770ed0eeaf5029586aee287e",
+   "source": {
+    "kind": "relationship",
+    "iri": "urn:daf:model:2b098f05-3cc7-4637-9a68-0dad07564747#relationship_f61f375b_9ce0_45cc_900a_8937c6ca7aa0",
+    "source": "urn:daf:model:2b098f05-3cc7-4637-9a68-0dad07564747#element_4fda221c_eee4_4bd2_8f2a_75d33965ddf4",
+    "target": "urn:daf:model:2b098f05-3cc7-4637-9a68-0dad07564747#element_7cce6b92_8d65_43fa_96ee_4470d319a623"
+   },
+   "role": "flow",
+   "label": "",
+   "bounds": {
+    "x": 124.0,
+    "y": 60.0,
+    "width": 480.0,
+    "height": 72.0
+   },
+   "path": [
+    [
+     604.0,
+     60.0
+    ],
+    [
+     604.0,
+     96.0
+    ],
+    [
+     124.0,
+     96.0
+    ],
+    [
+     124.0,
+     132.0
+    ]
+   ]
+  },
+  {
+   "occurrence_id": "urn:dafrion:diagram:preview:8d46ddc8359533e561b07afd39786ede:connector:80b6f9cf9b2e569662211e06",
+   "source": {
+    "kind": "relationship",
+    "iri": "urn:daf:model:2b098f05-3cc7-4637-9a68-0dad07564747#relationship_1232f5ee_2dfb_4be5_b321_788d1cf85bd9",
+    "source": "urn:daf:model:2b098f05-3cc7-4637-9a68-0dad07564747#element_3bda590f_b1be_48eb_9b4c_a0875af46ad7",
+    "target": "urn:daf:model:2b098f05-3cc7-4637-9a68-0dad07564747#element_d022a97f_fcd3_4867_a946_b5395f3fb2b5"
+   },
+   "role": "flow",
+   "label": "",
+   "bounds": {
+    "x": 124.0,
+    "y": 60.0,
+    "width": 480.0,
+    "height": 72.0
+   },
+   "path": [
+    [
+     124.0,
+     60.0
+    ],
+    [
+     124.0,
+     96.0
+    ],
+    [
+     604.0,
+     96.0
+    ],
+    [
+     604.0,
+     132.0
+    ]
+   ]
+  },
+  {
+   "occurrence_id": "urn:dafrion:diagram:preview:8d46ddc8359533e561b07afd39786ede:connector:bb620c3053b738f8103845f5",
+   "source": {
+    "kind": "relationship",
+    "iri": "urn:daf:model:2b098f05-3cc7-4637-9a68-0dad07564747#relationship_aafabd825678528a8cb1670d1e87e0f8",
+    "source": "urn:daf:model:2b098f05-3cc7-4637-9a68-0dad07564747#element_d47cab5b_03c0_4ba6_a1b0_665ae6e0b43b",
+    "target": "urn:daf:model:2b098f05-3cc7-4637-9a68-0dad07564747#element_d77c045a_34c3_43d9_9c1f_19d86f03426c"
+   },
+   "role": "flow",
+   "label": "",
+   "bounds": {
+    "x": 844.0,
+    "y": 60.0,
+    "width": 1.0,
+    "height": 72.0
+   },
+   "path": [
+    [
+     844.0,
+     60.0
+    ],
+    [
+     844.0,
+     96.0
+    ],
+    [
+     844.0,
+     96.0
+    ],
+    [
+     844.0,
+     132.0
+    ]
+   ]
+  },
+  {
+   "occurrence_id": "urn:dafrion:diagram:preview:8d46ddc8359533e561b07afd39786ede:connector:cf4bcebe0749089a478813b8",
+   "source": {
+    "kind": "relationship",
+    "iri": "urn:daf:model:2b098f05-3cc7-4637-9a68-0dad07564747#relationship_b831ce6d_3324_4cf6_b6c7_b5eb630be722",
+    "source": "urn:daf:model:2b098f05-3cc7-4637-9a68-0dad07564747#element_4fda221c_eee4_4bd2_8f2a_75d33965ddf4",
+    "target": "urn:daf:model:2b098f05-3cc7-4637-9a68-0dad07564747#element_d022a97f_fcd3_4867_a946_b5395f3fb2b5"
+   },
+   "role": "flow",
+   "label": "",
+   "bounds": {
+    "x": 604.0,
+    "y": 60.0,
+    "width": 1.0,
+    "height": 72.0
+   },
+   "path": [
+    [
+     604.0,
+     60.0
+    ],
+    [
+     604.0,
+     96.0
+    ],
+    [
+     604.0,
+     96.0
+    ],
+    [
+     604.0,
+     132.0
+    ]
+   ]
+  },
+  {
+   "occurrence_id": "urn:dafrion:diagram:preview:8d46ddc8359533e561b07afd39786ede:node:0c1eb0a574bcb56aa7359091",
+   "source": {
+    "kind": "resource",
+    "iri": "urn:daf:model:2b098f05-3cc7-4637-9a68-0dad07564747#element_d77c045a_34c3_43d9_9c1f_19d86f03426c"
+   },
+   "role": "node",
+   "label": "Transmitter",
+   "bounds": {
+    "x": 744.0,
+    "y": 132.0,
+    "width": 200.0,
+    "height": 36.0
+   },
+   "path": []
+  },
+  {
+   "occurrence_id": "urn:dafrion:diagram:preview:8d46ddc8359533e561b07afd39786ede:node:22ecbcc0181da2f67d6e3b99",
+   "source": {
+    "kind": "resource",
+    "iri": "urn:daf:model:2b098f05-3cc7-4637-9a68-0dad07564747#element_7d5a6344_d2d1_41a0_a5a6_0d8b22ccd96a"
+   },
+   "role": "node",
+   "label": "Sale",
+   "bounds": {
+    "x": 264.0,
+    "y": 132.0,
+    "width": 200.0,
+    "height": 36.0
+   },
+   "path": []
+  },
+  {
+   "occurrence_id": "urn:dafrion:diagram:preview:8d46ddc8359533e561b07afd39786ede:node:3a4f5cac79fbb5d0a15492b4",
+   "source": {
+    "kind": "resource",
+    "iri": "urn:daf:model:2b098f05-3cc7-4637-9a68-0dad07564747#element_4fda221c_eee4_4bd2_8f2a_75d33965ddf4"
+   },
+   "role": "node",
+   "label": "Get sales by employees and SLA",
+   "bounds": {
+    "x": 504.0,
+    "y": 24.0,
+    "width": 200.0,
+    "height": 36.0
+   },
+   "path": []
+  },
+  {
+   "occurrence_id": "urn:dafrion:diagram:preview:8d46ddc8359533e561b07afd39786ede:node:7d0e6bb335a588a30f7461d7",
+   "source": {
+    "kind": "resource",
+    "iri": "urn:daf:model:2b098f05-3cc7-4637-9a68-0dad07564747#element_4de2e15e_619e_427b_aa25_6a8cd4d22d94"
+   },
+   "role": "node",
+   "label": "account sales",
+   "bounds": {
+    "x": 264.0,
+    "y": 24.0,
+    "width": 200.0,
+    "height": 36.0
+   },
+   "path": []
+  },
+  {
+   "occurrence_id": "urn:dafrion:diagram:preview:8d46ddc8359533e561b07afd39786ede:node:88d5cae443b90eace2d6f2d9",
+   "source": {
+    "kind": "resource",
+    "iri": "urn:daf:model:2b098f05-3cc7-4637-9a68-0dad07564747#element_3bda590f_b1be_48eb_9b4c_a0875af46ad7"
+   },
+   "role": "node",
+   "label": "Check SLA",
+   "bounds": {
+    "x": 24.0,
+    "y": 24.0,
+    "width": 200.0,
+    "height": 36.0
+   },
+   "path": []
+  },
+  {
+   "occurrence_id": "urn:dafrion:diagram:preview:8d46ddc8359533e561b07afd39786ede:node:90272de8664d2ae7b144416a",
+   "source": {
+    "kind": "resource",
+    "iri": "urn:daf:model:2b098f05-3cc7-4637-9a68-0dad07564747#element_d47cab5b_03c0_4ba6_a1b0_665ae6e0b43b"
+   },
+   "role": "node",
+   "label": "account management",
+   "bounds": {
+    "x": 744.0,
+    "y": 24.0,
+    "width": 200.0,
+    "height": 36.0
+   },
+   "path": []
+  },
+  {
+   "occurrence_id": "urn:dafrion:diagram:preview:8d46ddc8359533e561b07afd39786ede:node:995c1c08dd39574b8f0b1262",
+   "source": {
+    "kind": "resource",
+    "iri": "urn:daf:model:2b098f05-3cc7-4637-9a68-0dad07564747#element_d022a97f_fcd3_4867_a946_b5395f3fb2b5"
+   },
+   "role": "node",
+   "label": "SLA",
+   "bounds": {
+    "x": 504.0,
+    "y": 132.0,
+    "width": 200.0,
+    "height": 36.0
+   },
+   "path": []
+  },
+  {
+   "occurrence_id": "urn:dafrion:diagram:preview:8d46ddc8359533e561b07afd39786ede:node:e9cabb3dc3c4b0cea51357ab",
+   "source": {
+    "kind": "resource",
+    "iri": "urn:daf:model:2b098f05-3cc7-4637-9a68-0dad07564747#element_7cce6b92_8d65_43fa_96ee_4470d319a623"
+   },
+   "role": "node",
+   "label": "Employee",
+   "bounds": {
+    "x": 24.0,
+    "y": 132.0,
+    "width": 200.0,
+    "height": 36.0
+   },
+   "path": []
+  }
+ ],
+ "selection": [
+  {
+   "iri": "urn:daf:model:2b098f05-3cc7-4637-9a68-0dad07564747#element_3bda590f_b1be_48eb_9b4c_a0875af46ad7",
+   "kind": "resource",
+   "outcome": "included"
+  },
+  {
+   "iri": "urn:daf:model:2b098f05-3cc7-4637-9a68-0dad07564747#element_4de2e15e_619e_427b_aa25_6a8cd4d22d94",
+   "kind": "resource",
+   "outcome": "included"
+  },
+  {
+   "iri": "urn:daf:model:2b098f05-3cc7-4637-9a68-0dad07564747#element_4fda221c_eee4_4bd2_8f2a_75d33965ddf4",
+   "kind": "resource",
+   "outcome": "included"
+  },
+  {
+   "iri": "urn:daf:model:2b098f05-3cc7-4637-9a68-0dad07564747#element_7cce6b92_8d65_43fa_96ee_4470d319a623",
+   "kind": "resource",
+   "outcome": "included"
+  },
+  {
+   "iri": "urn:daf:model:2b098f05-3cc7-4637-9a68-0dad07564747#element_7d5a6344_d2d1_41a0_a5a6_0d8b22ccd96a",
+   "kind": "resource",
+   "outcome": "included"
+  },
+  {
+   "iri": "urn:daf:model:2b098f05-3cc7-4637-9a68-0dad07564747#element_d022a97f_fcd3_4867_a946_b5395f3fb2b5",
+   "kind": "resource",
+   "outcome": "included"
+  },
+  {
+   "iri": "urn:daf:model:2b098f05-3cc7-4637-9a68-0dad07564747#element_d47cab5b_03c0_4ba6_a1b0_665ae6e0b43b",
+   "kind": "resource",
+   "outcome": "included"
+  },
+  {
+   "iri": "urn:daf:model:2b098f05-3cc7-4637-9a68-0dad07564747#element_d77c045a_34c3_43d9_9c1f_19d86f03426c",
+   "kind": "resource",
+   "outcome": "included"
+  }
+ ],
+ "readiness": {
+  "status": "ready"
+ },
+ "diagnostics": [],
+ "source_revision": "5f120904bb43b6687acbc8649c7b8951a8be21388192822e0f27917345bc1a64",
+ "canonical_digest": "132510fbaaf0802e04daa3e42564509f50385bf3e9d67750048ef8ff46d9f590",
+ "layout_editable": true
+}

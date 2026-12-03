@@ -1,0 +1,1594 @@
+{
+  "id": "urn:dafrion:diagram:5d97ce87f2a0da9de7998079c1031c1e",
+  "name": "Eurocom KPIs",
+  "description": null,
+  "viewpoint": null,
+  "nodes": [
+    {
+      "id": "urn:dafrion:diagram:5d97ce87f2a0da9de7998079c1031c1e:node:b88bee714d434180030fa320",
+      "element_id": "urn:daf:model:2b098f05-3cc7-4637-9a68-0dad07564747#element_050804cf_06bb_4096_842e_82adeb89288e",
+      "bounds": {
+        "x": 64.0,
+        "y": 504.0,
+        "width": 199.0,
+        "height": 70.0
+      },
+      "z_index": 1,
+      "presentation": {
+        "label_visible": true,
+        "stereotype_visible": true,
+        "collapsed": false,
+        "rectangle_notation": false,
+        "is_composite": false,
+        "style_overrides": {
+          "fill_color": null,
+          "line_color": null,
+          "text_color": null,
+          "line_width": null
+        }
+      },
+      "metadata": {
+        "attributes": {}
+      }
+    },
+    {
+      "id": "urn:dafrion:diagram:5d97ce87f2a0da9de7998079c1031c1e:node:ec7bc076ec5873e3ee4db66e",
+      "element_id": "urn:daf:model:2b098f05-3cc7-4637-9a68-0dad07564747#element_10c4759f_bfc2_487c_9ab6_e922b8d1035d",
+      "bounds": {
+        "x": 864.0,
+        "y": 76.0,
+        "width": 217.0,
+        "height": 100.0
+      },
+      "z_index": 1,
+      "presentation": {
+        "label_visible": true,
+        "stereotype_visible": true,
+        "collapsed": false,
+        "rectangle_notation": false,
+        "is_composite": false,
+        "style_overrides": {
+          "fill_color": null,
+          "line_color": null,
+          "text_color": null,
+          "line_width": null
+        }
+      },
+      "metadata": {
+        "attributes": {}
+      }
+    },
+    {
+      "id": "urn:dafrion:diagram:5d97ce87f2a0da9de7998079c1031c1e:node:3d5d4af8dace78909ac09d5f",
+      "element_id": "urn:daf:model:2b098f05-3cc7-4637-9a68-0dad07564747#element_1162f5eb_1352_4bcc_bebc_5e7aa50b6c9c",
+      "bounds": {
+        "x": 1120.0,
+        "y": 76.0,
+        "width": 200.0,
+        "height": 100.0
+      },
+      "z_index": 1,
+      "presentation": {
+        "label_visible": true,
+        "stereotype_visible": true,
+        "collapsed": false,
+        "rectangle_notation": false,
+        "is_composite": false,
+        "style_overrides": {
+          "fill_color": null,
+          "line_color": null,
+          "text_color": null,
+          "line_width": null
+        }
+      },
+      "metadata": {
+        "attributes": {}
+      }
+    },
+    {
+      "id": "urn:dafrion:diagram:5d97ce87f2a0da9de7998079c1031c1e:node:98adac81abd084bbc9c32bc2",
+      "element_id": "urn:daf:model:2b098f05-3cc7-4637-9a68-0dad07564747#element_13eb16b4_ebe0_4243_8031_c0d501ab2259",
+      "bounds": {
+        "x": 1360.0,
+        "y": 76.0,
+        "width": 200.0,
+        "height": 100.0
+      },
+      "z_index": 1,
+      "presentation": {
+        "label_visible": true,
+        "stereotype_visible": true,
+        "collapsed": false,
+        "rectangle_notation": false,
+        "is_composite": false,
+        "style_overrides": {
+          "fill_color": null,
+          "line_color": null,
+          "text_color": null,
+          "line_width": null
+        }
+      },
+      "metadata": {
+        "attributes": {}
+      }
+    },
+    {
+      "id": "urn:dafrion:diagram:5d97ce87f2a0da9de7998079c1031c1e:node:559d941e12c374445d8b1845",
+      "element_id": "urn:daf:model:2b098f05-3cc7-4637-9a68-0dad07564747#element_3444e6b2_c44d_4fed_914a_8822487775a2",
+      "bounds": {
+        "x": 64.0,
+        "y": 204.0,
+        "width": 200.0,
+        "height": 100.0
+      },
+      "z_index": 1,
+      "presentation": {
+        "label_visible": true,
+        "stereotype_visible": true,
+        "collapsed": false,
+        "rectangle_notation": false,
+        "is_composite": false,
+        "style_overrides": {
+          "fill_color": null,
+          "line_color": null,
+          "text_color": null,
+          "line_width": null
+        }
+      },
+      "metadata": {
+        "attributes": {}
+      }
+    },
+    {
+      "id": "urn:dafrion:diagram:5d97ce87f2a0da9de7998079c1031c1e:node:1cd2caf394c09363ba7d9cbc",
+      "element_id": "urn:daf:model:2b098f05-3cc7-4637-9a68-0dad07564747#element_4241b29c_f5b0_4478_8fad_cbc74efdd3b2",
+      "bounds": {
+        "x": 304.0,
+        "y": 504.0,
+        "width": 238.0,
+        "height": 70.0
+      },
+      "z_index": 1,
+      "presentation": {
+        "label_visible": true,
+        "stereotype_visible": true,
+        "collapsed": false,
+        "rectangle_notation": false,
+        "is_composite": false,
+        "style_overrides": {
+          "fill_color": null,
+          "line_color": null,
+          "text_color": null,
+          "line_width": null
+        }
+      },
+      "metadata": {
+        "attributes": {}
+      }
+    },
+    {
+      "id": "urn:dafrion:diagram:5d97ce87f2a0da9de7998079c1031c1e:node:e8d2afc48597d0791cd7aaec",
+      "element_id": "urn:daf:model:2b098f05-3cc7-4637-9a68-0dad07564747#element_439f8bd2_a15e_4b49_9cd5_77f6c7a54a29",
+      "bounds": {
+        "x": 820.0,
+        "y": 504.0,
+        "width": 242.0,
+        "height": 70.0
+      },
+      "z_index": 1,
+      "presentation": {
+        "label_visible": true,
+        "stereotype_visible": true,
+        "collapsed": false,
+        "rectangle_notation": false,
+        "is_composite": false,
+        "style_overrides": {
+          "fill_color": null,
+          "line_color": null,
+          "text_color": null,
+          "line_width": null
+        }
+      },
+      "metadata": {
+        "attributes": {}
+      }
+    },
+    {
+      "id": "urn:dafrion:diagram:5d97ce87f2a0da9de7998079c1031c1e:node:14fcbd577efa45adf68c9c3a",
+      "element_id": "urn:daf:model:2b098f05-3cc7-4637-9a68-0dad07564747#element_524d2072_dc5d_423d_9664_3b1df8ddf836",
+      "bounds": {
+        "x": 304.0,
+        "y": 204.0,
+        "width": 196.0,
+        "height": 100.0
+      },
+      "z_index": 1,
+      "presentation": {
+        "label_visible": true,
+        "stereotype_visible": true,
+        "collapsed": false,
+        "rectangle_notation": false,
+        "is_composite": false,
+        "style_overrides": {
+          "fill_color": null,
+          "line_color": null,
+          "text_color": null,
+          "line_width": null
+        }
+      },
+      "metadata": {
+        "attributes": {}
+      }
+    },
+    {
+      "id": "urn:dafrion:diagram:5d97ce87f2a0da9de7998079c1031c1e:node:bba6aedca50ef87ade1da684",
+      "element_id": "urn:daf:model:2b098f05-3cc7-4637-9a68-0dad07564747#element_53ce1221_00c3_4f3d_9d2a_532fa4579e8f",
+      "bounds": {
+        "x": 796.0,
+        "y": 404.0,
+        "width": 200.0,
+        "height": 70.0
+      },
+      "z_index": 1,
+      "presentation": {
+        "label_visible": true,
+        "stereotype_visible": true,
+        "collapsed": false,
+        "rectangle_notation": false,
+        "is_composite": false,
+        "style_overrides": {
+          "fill_color": null,
+          "line_color": null,
+          "text_color": null,
+          "line_width": null
+        }
+      },
+      "metadata": {
+        "attributes": {}
+      }
+    },
+    {
+      "id": "urn:dafrion:diagram:5d97ce87f2a0da9de7998079c1031c1e:node:db11590ea0fbe378c417ad4b",
+      "element_id": "urn:daf:model:2b098f05-3cc7-4637-9a68-0dad07564747#element_5e176b29_5833_4464_91fc_6fbcad6a4dd4",
+      "bounds": {
+        "x": 600.0,
+        "y": 76.0,
+        "width": 223.0,
+        "height": 100.0
+      },
+      "z_index": 1,
+      "presentation": {
+        "label_visible": true,
+        "stereotype_visible": true,
+        "collapsed": false,
+        "rectangle_notation": false,
+        "is_composite": false,
+        "style_overrides": {
+          "fill_color": null,
+          "line_color": null,
+          "text_color": null,
+          "line_width": null
+        }
+      },
+      "metadata": {
+        "attributes": {}
+      }
+    },
+    {
+      "id": "urn:dafrion:diagram:5d97ce87f2a0da9de7998079c1031c1e:node:6b4386e0e77bf5438c1792e0",
+      "element_id": "urn:daf:model:2b098f05-3cc7-4637-9a68-0dad07564747#element_5f62826f_922f_4a38_a51c_eff762f1f8a3",
+      "bounds": {
+        "x": 580.0,
+        "y": 504.0,
+        "width": 199.0,
+        "height": 70.0
+      },
+      "z_index": 1,
+      "presentation": {
+        "label_visible": true,
+        "stereotype_visible": true,
+        "collapsed": false,
+        "rectangle_notation": false,
+        "is_composite": false,
+        "style_overrides": {
+          "fill_color": null,
+          "line_color": null,
+          "text_color": null,
+          "line_width": null
+        }
+      },
+      "metadata": {
+        "attributes": {}
+      }
+    },
+    {
+      "id": "urn:dafrion:diagram:5d97ce87f2a0da9de7998079c1031c1e:node:19df60b990af057ec5462028",
+      "element_id": "urn:daf:model:2b098f05-3cc7-4637-9a68-0dad07564747#element_64445f01_edd0_4f43_bdcc_a5390251edfd",
+      "bounds": {
+        "x": 1752.0,
+        "y": 404.0,
+        "width": 199.0,
+        "height": 70.0
+      },
+      "z_index": 1,
+      "presentation": {
+        "label_visible": true,
+        "stereotype_visible": true,
+        "collapsed": false,
+        "rectangle_notation": false,
+        "is_composite": false,
+        "style_overrides": {
+          "fill_color": null,
+          "line_color": null,
+          "text_color": null,
+          "line_width": null
+        }
+      },
+      "metadata": {
+        "attributes": {}
+      }
+    },
+    {
+      "id": "urn:dafrion:diagram:5d97ce87f2a0da9de7998079c1031c1e:node:dcef6f1b9a0201f3f9d97149",
+      "element_id": "urn:daf:model:2b098f05-3cc7-4637-9a68-0dad07564747#element_6ac75f7f_603e_4693_87e6_6810a70d8677",
+      "bounds": {
+        "x": 1600.0,
+        "y": 76.0,
+        "width": 196.0,
+        "height": 100.0
+      },
+      "z_index": 1,
+      "presentation": {
+        "label_visible": true,
+        "stereotype_visible": true,
+        "collapsed": false,
+        "rectangle_notation": false,
+        "is_composite": false,
+        "style_overrides": {
+          "fill_color": null,
+          "line_color": null,
+          "text_color": null,
+          "line_width": null
+        }
+      },
+      "metadata": {
+        "attributes": {}
+      }
+    },
+    {
+      "id": "urn:dafrion:diagram:5d97ce87f2a0da9de7998079c1031c1e:node:b3c8c58ae292602ca1346e89",
+      "element_id": "urn:daf:model:2b098f05-3cc7-4637-9a68-0dad07564747#element_6cf34e46_b9d8_4f52_a671_40b9e4317719",
+      "bounds": {
+        "x": 1276.0,
+        "y": 404.0,
+        "width": 200.0,
+        "height": 70.0
+      },
+      "z_index": 1,
+      "presentation": {
+        "label_visible": true,
+        "stereotype_visible": true,
+        "collapsed": false,
+        "rectangle_notation": false,
+        "is_composite": false,
+        "style_overrides": {
+          "fill_color": null,
+          "line_color": null,
+          "text_color": null,
+          "line_width": null
+        }
+      },
+      "metadata": {
+        "attributes": {}
+      }
+    },
+    {
+      "id": "urn:dafrion:diagram:5d97ce87f2a0da9de7998079c1031c1e:node:3cb81c5ac74e0bb50d1b75a6",
+      "element_id": "urn:daf:model:2b098f05-3cc7-4637-9a68-0dad07564747#element_6f8b1880_6f95_417b_975f_279175458283",
+      "bounds": {
+        "x": 1836.0,
+        "y": 76.0,
+        "width": 210.0,
+        "height": 100.0
+      },
+      "z_index": 1,
+      "presentation": {
+        "label_visible": true,
+        "stereotype_visible": true,
+        "collapsed": false,
+        "rectangle_notation": false,
+        "is_composite": false,
+        "style_overrides": {
+          "fill_color": null,
+          "line_color": null,
+          "text_color": null,
+          "line_width": null
+        }
+      },
+      "metadata": {
+        "attributes": {}
+      }
+    },
+    {
+      "id": "urn:dafrion:diagram:5d97ce87f2a0da9de7998079c1031c1e:node:13934d754bf861a707d516b4",
+      "element_id": "urn:daf:model:2b098f05-3cc7-4637-9a68-0dad07564747#element_71455864_20cf_4292_a35e_2f90e087b586",
+      "bounds": {
+        "x": 540.0,
+        "y": 204.0,
+        "width": 200.0,
+        "height": 100.0
+      },
+      "z_index": 1,
+      "presentation": {
+        "label_visible": true,
+        "stereotype_visible": true,
+        "collapsed": false,
+        "rectangle_notation": false,
+        "is_composite": false,
+        "style_overrides": {
+          "fill_color": null,
+          "line_color": null,
+          "text_color": null,
+          "line_width": null
+        }
+      },
+      "metadata": {
+        "attributes": {}
+      }
+    },
+    {
+      "id": "urn:dafrion:diagram:5d97ce87f2a0da9de7998079c1031c1e:node:3bb4452b8c6844c64ce694e4",
+      "element_id": "urn:daf:model:2b098f05-3cc7-4637-9a68-0dad07564747#element_75e390df_a8e2_43d3_b10a_aed9f59ec7b5",
+      "bounds": {
+        "x": 1516.0,
+        "y": 404.0,
+        "width": 199.0,
+        "height": 70.0
+      },
+      "z_index": 1,
+      "presentation": {
+        "label_visible": true,
+        "stereotype_visible": true,
+        "collapsed": false,
+        "rectangle_notation": false,
+        "is_composite": false,
+        "style_overrides": {
+          "fill_color": null,
+          "line_color": null,
+          "text_color": null,
+          "line_width": null
+        }
+      },
+      "metadata": {
+        "attributes": {}
+      }
+    },
+    {
+      "id": "urn:dafrion:diagram:5d97ce87f2a0da9de7998079c1031c1e:node:233b07c1f75defbf18b30ba1",
+      "element_id": "urn:daf:model:2b098f05-3cc7-4637-9a68-0dad07564747#element_b190a4fa_bdd9_4d90_9cc6_ccb2048ffef3",
+      "bounds": {
+        "x": 556.0,
+        "y": 404.0,
+        "width": 200.0,
+        "height": 70.0
+      },
+      "z_index": 1,
+      "presentation": {
+        "label_visible": true,
+        "stereotype_visible": true,
+        "collapsed": false,
+        "rectangle_notation": false,
+        "is_composite": false,
+        "style_overrides": {
+          "fill_color": null,
+          "line_color": null,
+          "text_color": null,
+          "line_width": null
+        }
+      },
+      "metadata": {
+        "attributes": {}
+      }
+    },
+    {
+      "id": "urn:dafrion:diagram:5d97ce87f2a0da9de7998079c1031c1e:node:7c03ee697f8cde8f8e7b4927",
+      "element_id": "urn:daf:model:2b098f05-3cc7-4637-9a68-0dad07564747#element_b286938d_c919_49f0_90cc_59fe8381aa19",
+      "bounds": {
+        "x": 1104.0,
+        "y": 504.0,
+        "width": 200.0,
+        "height": 70.0
+      },
+      "z_index": 1,
+      "presentation": {
+        "label_visible": true,
+        "stereotype_visible": true,
+        "collapsed": false,
+        "rectangle_notation": false,
+        "is_composite": false,
+        "style_overrides": {
+          "fill_color": null,
+          "line_color": null,
+          "text_color": null,
+          "line_width": null
+        }
+      },
+      "metadata": {
+        "attributes": {}
+      }
+    },
+    {
+      "id": "urn:dafrion:diagram:5d97ce87f2a0da9de7998079c1031c1e:node:0a075e640e52ed6a4bf8fa88",
+      "element_id": "urn:daf:model:2b098f05-3cc7-4637-9a68-0dad07564747#element_d4de0060_eb5e_4240_bb88_782676b00078",
+      "bounds": {
+        "x": 64.0,
+        "y": 404.0,
+        "width": 200.0,
+        "height": 70.0
+      },
+      "z_index": 1,
+      "presentation": {
+        "label_visible": true,
+        "stereotype_visible": true,
+        "collapsed": false,
+        "rectangle_notation": false,
+        "is_composite": false,
+        "style_overrides": {
+          "fill_color": null,
+          "line_color": null,
+          "text_color": null,
+          "line_width": null
+        }
+      },
+      "metadata": {
+        "attributes": {}
+      }
+    },
+    {
+      "id": "urn:dafrion:diagram:5d97ce87f2a0da9de7998079c1031c1e:node:6e6d7f7e984cb09a76e3a711",
+      "element_id": "urn:daf:model:2b098f05-3cc7-4637-9a68-0dad07564747#element_db937b24_3608_429b_a1ae_2fc4921dbccf",
+      "bounds": {
+        "x": 364.0,
+        "y": 76.0,
+        "width": 196.0,
+        "height": 100.0
+      },
+      "z_index": 1,
+      "presentation": {
+        "label_visible": true,
+        "stereotype_visible": true,
+        "collapsed": false,
+        "rectangle_notation": false,
+        "is_composite": false,
+        "style_overrides": {
+          "fill_color": null,
+          "line_color": null,
+          "text_color": null,
+          "line_width": null
+        }
+      },
+      "metadata": {
+        "attributes": {}
+      }
+    },
+    {
+      "id": "urn:dafrion:diagram:5d97ce87f2a0da9de7998079c1031c1e:node:6f4470222a59d932abfb3d7b",
+      "element_id": "urn:daf:model:2b098f05-3cc7-4637-9a68-0dad07564747#element_e08b14da_2ba9_48f5_a058_25eaf5baa88f",
+      "bounds": {
+        "x": 304.0,
+        "y": 404.0,
+        "width": 210.0,
+        "height": 70.0
+      },
+      "z_index": 1,
+      "presentation": {
+        "label_visible": true,
+        "stereotype_visible": true,
+        "collapsed": false,
+        "rectangle_notation": false,
+        "is_composite": false,
+        "style_overrides": {
+          "fill_color": null,
+          "line_color": null,
+          "text_color": null,
+          "line_width": null
+        }
+      },
+      "metadata": {
+        "attributes": {}
+      }
+    },
+    {
+      "id": "urn:dafrion:diagram:5d97ce87f2a0da9de7998079c1031c1e:node:72fc684c2689718265451c7b",
+      "element_id": "urn:daf:model:2b098f05-3cc7-4637-9a68-0dad07564747#element_e7db10a9_181a_46f2_a0a0_8a8aa25cdf79",
+      "bounds": {
+        "x": 1036.0,
+        "y": 404.0,
+        "width": 200.0,
+        "height": 70.0
+      },
+      "z_index": 1,
+      "presentation": {
+        "label_visible": true,
+        "stereotype_visible": true,
+        "collapsed": false,
+        "rectangle_notation": false,
+        "is_composite": false,
+        "style_overrides": {
+          "fill_color": null,
+          "line_color": null,
+          "text_color": null,
+          "line_width": null
+        }
+      },
+      "metadata": {
+        "attributes": {}
+      }
+    },
+    {
+      "id": "urn:dafrion:diagram:5d97ce87f2a0da9de7998079c1031c1e:node:8a8bc90f0ac26945b365c873",
+      "element_id": "urn:daf:model:2b098f05-3cc7-4637-9a68-0dad07564747#element_eb62bbcb_635e_42d2_944f_3d0f196a88c1",
+      "bounds": {
+        "x": 64.0,
+        "y": 76.0,
+        "width": 260.0,
+        "height": 100.0
+      },
+      "z_index": 1,
+      "presentation": {
+        "label_visible": true,
+        "stereotype_visible": true,
+        "collapsed": false,
+        "rectangle_notation": false,
+        "is_composite": false,
+        "style_overrides": {
+          "fill_color": null,
+          "line_color": null,
+          "text_color": null,
+          "line_width": null
+        }
+      },
+      "metadata": {
+        "attributes": {}
+      }
+    }
+  ],
+  "connectors": [
+    {
+      "id": "urn:dafrion:diagram:5d97ce87f2a0da9de7998079c1031c1e:connector:5afdd380ac22c175d7f39074",
+      "relationship_id": "urn:daf:model:2b098f05-3cc7-4637-9a68-0dad07564747#relationship_0cadc83f_7558_44a1_92d7_5db179a43a99",
+      "source_node": "urn:dafrion:diagram:5d97ce87f2a0da9de7998079c1031c1e:node:233b07c1f75defbf18b30ba1",
+      "target_node": "urn:dafrion:diagram:5d97ce87f2a0da9de7998079c1031c1e:node:ec7bc076ec5873e3ee4db66e",
+      "direction": "source-to-destination",
+      "routing": {
+        "kind": "orthogonal",
+        "waypoints": [
+          {
+            "x": 656.0,
+            "y": 354.0
+          },
+          {
+            "x": 766.0,
+            "y": 354.0
+          },
+          {
+            "x": 766.0,
+            "y": 190.0
+          },
+          {
+            "x": 972.5,
+            "y": 190.0
+          }
+        ]
+      },
+      "z_index": 0,
+      "presentation": {
+        "label_visible": true,
+        "source_label_visible": true,
+        "target_label_visible": true,
+        "style_overrides": {
+          "line_color": null,
+          "text_color": null,
+          "line_width": null
+        }
+      },
+      "metadata": {
+        "attributes": {}
+      }
+    },
+    {
+      "id": "urn:dafrion:diagram:5d97ce87f2a0da9de7998079c1031c1e:connector:b6e5f0c43affc1fbc1eea6e7",
+      "relationship_id": "urn:daf:model:2b098f05-3cc7-4637-9a68-0dad07564747#relationship_0fe33fcc_c548_454f_ad68_3f5aff221484",
+      "source_node": "urn:dafrion:diagram:5d97ce87f2a0da9de7998079c1031c1e:node:6f4470222a59d932abfb3d7b",
+      "target_node": "urn:dafrion:diagram:5d97ce87f2a0da9de7998079c1031c1e:node:db11590ea0fbe378c417ad4b",
+      "direction": "source-to-destination",
+      "routing": {
+        "kind": "orthogonal",
+        "waypoints": [
+          {
+            "x": 409.0,
+            "y": 354.0
+          },
+          {
+            "x": 766.0,
+            "y": 354.0
+          },
+          {
+            "x": 766.0,
+            "y": 190.0
+          },
+          {
+            "x": 711.5,
+            "y": 190.0
+          }
+        ]
+      },
+      "z_index": 0,
+      "presentation": {
+        "label_visible": true,
+        "source_label_visible": true,
+        "target_label_visible": true,
+        "style_overrides": {
+          "line_color": null,
+          "text_color": null,
+          "line_width": null
+        }
+      },
+      "metadata": {
+        "attributes": {}
+      }
+    },
+    {
+      "id": "urn:dafrion:diagram:5d97ce87f2a0da9de7998079c1031c1e:connector:0cdafca28c960f8a2d4a83d2",
+      "relationship_id": "urn:daf:model:2b098f05-3cc7-4637-9a68-0dad07564747#relationship_1e7da8e7_2df0_445d_ab39_e0b177622c6b",
+      "source_node": "urn:dafrion:diagram:5d97ce87f2a0da9de7998079c1031c1e:node:0a075e640e52ed6a4bf8fa88",
+      "target_node": "urn:dafrion:diagram:5d97ce87f2a0da9de7998079c1031c1e:node:6e6d7f7e984cb09a76e3a711",
+      "direction": "source-to-destination",
+      "routing": {
+        "kind": "orthogonal",
+        "waypoints": [
+          {
+            "x": 164.0,
+            "y": 354.0
+          },
+          {
+            "x": 510.0,
+            "y": 354.0
+          },
+          {
+            "x": 510.0,
+            "y": 190.0
+          },
+          {
+            "x": 462.0,
+            "y": 190.0
+          }
+        ]
+      },
+      "z_index": 0,
+      "presentation": {
+        "label_visible": true,
+        "source_label_visible": true,
+        "target_label_visible": true,
+        "style_overrides": {
+          "line_color": null,
+          "text_color": null,
+          "line_width": null
+        }
+      },
+      "metadata": {
+        "attributes": {}
+      }
+    },
+    {
+      "id": "urn:dafrion:diagram:5d97ce87f2a0da9de7998079c1031c1e:connector:5fbe28b33f3e5f6899776f00",
+      "relationship_id": "urn:daf:model:2b098f05-3cc7-4637-9a68-0dad07564747#relationship_24cb02e84b6057a9b217910a7e9421d5",
+      "source_node": "urn:dafrion:diagram:5d97ce87f2a0da9de7998079c1031c1e:node:3bb4452b8c6844c64ce694e4",
+      "target_node": "urn:dafrion:diagram:5d97ce87f2a0da9de7998079c1031c1e:node:b3c8c58ae292602ca1346e89",
+      "direction": "source-to-destination",
+      "routing": {
+        "kind": "orthogonal",
+        "waypoints": [
+          {
+            "x": 1496.0,
+            "y": 439.0
+          },
+          {
+            "x": 1496.0,
+            "y": 439.0
+          }
+        ]
+      },
+      "z_index": 0,
+      "presentation": {
+        "label_visible": true,
+        "source_label_visible": true,
+        "target_label_visible": true,
+        "style_overrides": {
+          "line_color": null,
+          "text_color": null,
+          "line_width": null
+        }
+      },
+      "metadata": {
+        "attributes": {}
+      }
+    },
+    {
+      "id": "urn:dafrion:diagram:5d97ce87f2a0da9de7998079c1031c1e:connector:dc0e744786c6bbda4b542305",
+      "relationship_id": "urn:daf:model:2b098f05-3cc7-4637-9a68-0dad07564747#relationship_2af27af8_b47e_4b2c_a887_8b1ab3f62d79",
+      "source_node": "urn:dafrion:diagram:5d97ce87f2a0da9de7998079c1031c1e:node:6f4470222a59d932abfb3d7b",
+      "target_node": "urn:dafrion:diagram:5d97ce87f2a0da9de7998079c1031c1e:node:3d5d4af8dace78909ac09d5f",
+      "direction": "source-to-destination",
+      "routing": {
+        "kind": "orthogonal",
+        "waypoints": [
+          {
+            "x": 409.0,
+            "y": 354.0
+          },
+          {
+            "x": 766.0,
+            "y": 354.0
+          },
+          {
+            "x": 766.0,
+            "y": 190.0
+          },
+          {
+            "x": 1220.0,
+            "y": 190.0
+          }
+        ]
+      },
+      "z_index": 0,
+      "presentation": {
+        "label_visible": true,
+        "source_label_visible": true,
+        "target_label_visible": true,
+        "style_overrides": {
+          "line_color": null,
+          "text_color": null,
+          "line_width": null
+        }
+      },
+      "metadata": {
+        "attributes": {}
+      }
+    },
+    {
+      "id": "urn:dafrion:diagram:5d97ce87f2a0da9de7998079c1031c1e:connector:e6eda74fd3d8aae5f761e294",
+      "relationship_id": "urn:daf:model:2b098f05-3cc7-4637-9a68-0dad07564747#relationship_3cadbec0_353e_4b11_bebe_946a5eef7f29",
+      "source_node": "urn:dafrion:diagram:5d97ce87f2a0da9de7998079c1031c1e:node:bba6aedca50ef87ade1da684",
+      "target_node": "urn:dafrion:diagram:5d97ce87f2a0da9de7998079c1031c1e:node:1cd2caf394c09363ba7d9cbc",
+      "direction": "source-to-destination",
+      "routing": {
+        "kind": "orthogonal",
+        "waypoints": [
+          {
+            "x": 896.0,
+            "y": 489.0
+          },
+          {
+            "x": 423.0,
+            "y": 489.0
+          }
+        ]
+      },
+      "z_index": 0,
+      "presentation": {
+        "label_visible": true,
+        "source_label_visible": true,
+        "target_label_visible": true,
+        "style_overrides": {
+          "line_color": null,
+          "text_color": null,
+          "line_width": null
+        }
+      },
+      "metadata": {
+        "attributes": {}
+      }
+    },
+    {
+      "id": "urn:dafrion:diagram:5d97ce87f2a0da9de7998079c1031c1e:connector:efe66c6beaf3135a43b9bd8e",
+      "relationship_id": "urn:daf:model:2b098f05-3cc7-4637-9a68-0dad07564747#relationship_4ac606ccebb350798378f69cc27f879c",
+      "source_node": "urn:dafrion:diagram:5d97ce87f2a0da9de7998079c1031c1e:node:1cd2caf394c09363ba7d9cbc",
+      "target_node": "urn:dafrion:diagram:5d97ce87f2a0da9de7998079c1031c1e:node:b88bee714d434180030fa320",
+      "direction": "source-to-destination",
+      "routing": {
+        "kind": "orthogonal",
+        "waypoints": [
+          {
+            "x": 283.5,
+            "y": 539.0
+          },
+          {
+            "x": 283.5,
+            "y": 539.0
+          }
+        ]
+      },
+      "z_index": 0,
+      "presentation": {
+        "label_visible": true,
+        "source_label_visible": true,
+        "target_label_visible": true,
+        "style_overrides": {
+          "line_color": null,
+          "text_color": null,
+          "line_width": null
+        }
+      },
+      "metadata": {
+        "attributes": {}
+      }
+    },
+    {
+      "id": "urn:dafrion:diagram:5d97ce87f2a0da9de7998079c1031c1e:connector:18baadb96e69c9737efc214c",
+      "relationship_id": "urn:daf:model:2b098f05-3cc7-4637-9a68-0dad07564747#relationship_4e100b3b_b41e_4cec_b46a_35b6eaeeab55",
+      "source_node": "urn:dafrion:diagram:5d97ce87f2a0da9de7998079c1031c1e:node:72fc684c2689718265451c7b",
+      "target_node": "urn:dafrion:diagram:5d97ce87f2a0da9de7998079c1031c1e:node:3cb81c5ac74e0bb50d1b75a6",
+      "direction": "source-to-destination",
+      "routing": {
+        "kind": "orthogonal",
+        "waypoints": [
+          {
+            "x": 1136.0,
+            "y": 354.0
+          },
+          {
+            "x": 766.0,
+            "y": 354.0
+          },
+          {
+            "x": 766.0,
+            "y": 190.0
+          },
+          {
+            "x": 1941.0,
+            "y": 190.0
+          }
+        ]
+      },
+      "z_index": 0,
+      "presentation": {
+        "label_visible": true,
+        "source_label_visible": true,
+        "target_label_visible": true,
+        "style_overrides": {
+          "line_color": null,
+          "text_color": null,
+          "line_width": null
+        }
+      },
+      "metadata": {
+        "attributes": {}
+      }
+    },
+    {
+      "id": "urn:dafrion:diagram:5d97ce87f2a0da9de7998079c1031c1e:connector:8e8f92beff098615afd928fa",
+      "relationship_id": "urn:daf:model:2b098f05-3cc7-4637-9a68-0dad07564747#relationship_5060ff7dfe925c5aa9aa938dc4579f2d",
+      "source_node": "urn:dafrion:diagram:5d97ce87f2a0da9de7998079c1031c1e:node:6b4386e0e77bf5438c1792e0",
+      "target_node": "urn:dafrion:diagram:5d97ce87f2a0da9de7998079c1031c1e:node:72fc684c2689718265451c7b",
+      "direction": "source-to-destination",
+      "routing": {
+        "kind": "orthogonal",
+        "waypoints": [
+          {
+            "x": 679.5,
+            "y": 489.0
+          },
+          {
+            "x": 1136.0,
+            "y": 489.0
+          }
+        ]
+      },
+      "z_index": 0,
+      "presentation": {
+        "label_visible": true,
+        "source_label_visible": true,
+        "target_label_visible": true,
+        "style_overrides": {
+          "line_color": null,
+          "text_color": null,
+          "line_width": null
+        }
+      },
+      "metadata": {
+        "attributes": {}
+      }
+    },
+    {
+      "id": "urn:dafrion:diagram:5d97ce87f2a0da9de7998079c1031c1e:connector:bbaba56b28402e56f30271cc",
+      "relationship_id": "urn:daf:model:2b098f05-3cc7-4637-9a68-0dad07564747#relationship_5406ac93badf56a5abc6d1638e46c460",
+      "source_node": "urn:dafrion:diagram:5d97ce87f2a0da9de7998079c1031c1e:node:3bb4452b8c6844c64ce694e4",
+      "target_node": "urn:dafrion:diagram:5d97ce87f2a0da9de7998079c1031c1e:node:233b07c1f75defbf18b30ba1",
+      "direction": "source-to-destination",
+      "routing": {
+        "kind": "orthogonal",
+        "waypoints": [
+          {
+            "x": 1615.5,
+            "y": 489.0
+          },
+          {
+            "x": 656.0,
+            "y": 489.0
+          }
+        ]
+      },
+      "z_index": 0,
+      "presentation": {
+        "label_visible": true,
+        "source_label_visible": true,
+        "target_label_visible": true,
+        "style_overrides": {
+          "line_color": null,
+          "text_color": null,
+          "line_width": null
+        }
+      },
+      "metadata": {
+        "attributes": {}
+      }
+    },
+    {
+      "id": "urn:dafrion:diagram:5d97ce87f2a0da9de7998079c1031c1e:connector:f1da0dbcc59c99ae3a376f67",
+      "relationship_id": "urn:daf:model:2b098f05-3cc7-4637-9a68-0dad07564747#relationship_631231aa_8105_437e_9c33_317eb830acb9",
+      "source_node": "urn:dafrion:diagram:5d97ce87f2a0da9de7998079c1031c1e:node:72fc684c2689718265451c7b",
+      "target_node": "urn:dafrion:diagram:5d97ce87f2a0da9de7998079c1031c1e:node:559d941e12c374445d8b1845",
+      "direction": "source-to-destination",
+      "routing": {
+        "kind": "orthogonal",
+        "waypoints": [
+          {
+            "x": 1136.0,
+            "y": 354.0
+          },
+          {
+            "x": 164.0,
+            "y": 354.0
+          }
+        ]
+      },
+      "z_index": 0,
+      "presentation": {
+        "label_visible": true,
+        "source_label_visible": true,
+        "target_label_visible": true,
+        "style_overrides": {
+          "line_color": null,
+          "text_color": null,
+          "line_width": null
+        }
+      },
+      "metadata": {
+        "attributes": {}
+      }
+    },
+    {
+      "id": "urn:dafrion:diagram:5d97ce87f2a0da9de7998079c1031c1e:connector:bc1d4da13932320af171a66f",
+      "relationship_id": "urn:daf:model:2b098f05-3cc7-4637-9a68-0dad07564747#relationship_6b30f41e_7d54_4291_bf3e_a7dd3e6b87c3",
+      "source_node": "urn:dafrion:diagram:5d97ce87f2a0da9de7998079c1031c1e:node:72fc684c2689718265451c7b",
+      "target_node": "urn:dafrion:diagram:5d97ce87f2a0da9de7998079c1031c1e:node:98adac81abd084bbc9c32bc2",
+      "direction": "source-to-destination",
+      "routing": {
+        "kind": "orthogonal",
+        "waypoints": [
+          {
+            "x": 1136.0,
+            "y": 354.0
+          },
+          {
+            "x": 766.0,
+            "y": 354.0
+          },
+          {
+            "x": 766.0,
+            "y": 190.0
+          },
+          {
+            "x": 1460.0,
+            "y": 190.0
+          }
+        ]
+      },
+      "z_index": 0,
+      "presentation": {
+        "label_visible": true,
+        "source_label_visible": true,
+        "target_label_visible": true,
+        "style_overrides": {
+          "line_color": null,
+          "text_color": null,
+          "line_width": null
+        }
+      },
+      "metadata": {
+        "attributes": {}
+      }
+    },
+    {
+      "id": "urn:dafrion:diagram:5d97ce87f2a0da9de7998079c1031c1e:connector:10bb37c8e3bb36283cd2ed3f",
+      "relationship_id": "urn:daf:model:2b098f05-3cc7-4637-9a68-0dad07564747#relationship_9cd170f58eef5c409ada92b08a7ded9a",
+      "source_node": "urn:dafrion:diagram:5d97ce87f2a0da9de7998079c1031c1e:node:6f4470222a59d932abfb3d7b",
+      "target_node": "urn:dafrion:diagram:5d97ce87f2a0da9de7998079c1031c1e:node:14fcbd577efa45adf68c9c3a",
+      "direction": "source-to-destination",
+      "routing": {
+        "kind": "orthogonal",
+        "waypoints": [
+          {
+            "x": 409.0,
+            "y": 354.0
+          },
+          {
+            "x": 402.0,
+            "y": 354.0
+          }
+        ]
+      },
+      "z_index": 0,
+      "presentation": {
+        "label_visible": true,
+        "source_label_visible": true,
+        "target_label_visible": true,
+        "style_overrides": {
+          "line_color": null,
+          "text_color": null,
+          "line_width": null
+        }
+      },
+      "metadata": {
+        "attributes": {}
+      }
+    },
+    {
+      "id": "urn:dafrion:diagram:5d97ce87f2a0da9de7998079c1031c1e:connector:ff23bcdf9c3c2f7df6c40bc9",
+      "relationship_id": "urn:daf:model:2b098f05-3cc7-4637-9a68-0dad07564747#relationship_aa49bcdba07657ae93ea9e34e43adc21",
+      "source_node": "urn:dafrion:diagram:5d97ce87f2a0da9de7998079c1031c1e:node:e8d2afc48597d0791cd7aaec",
+      "target_node": "urn:dafrion:diagram:5d97ce87f2a0da9de7998079c1031c1e:node:6b4386e0e77bf5438c1792e0",
+      "direction": "source-to-destination",
+      "routing": {
+        "kind": "orthogonal",
+        "waypoints": [
+          {
+            "x": 799.5,
+            "y": 539.0
+          },
+          {
+            "x": 799.5,
+            "y": 539.0
+          }
+        ]
+      },
+      "z_index": 0,
+      "presentation": {
+        "label_visible": true,
+        "source_label_visible": true,
+        "target_label_visible": true,
+        "style_overrides": {
+          "line_color": null,
+          "text_color": null,
+          "line_width": null
+        }
+      },
+      "metadata": {
+        "attributes": {}
+      }
+    },
+    {
+      "id": "urn:dafrion:diagram:5d97ce87f2a0da9de7998079c1031c1e:connector:6247f2eaffbd684bbdf606cb",
+      "relationship_id": "urn:daf:model:2b098f05-3cc7-4637-9a68-0dad07564747#relationship_aff0095e_87c0_4292_9d9f_703d5369b5fe",
+      "source_node": "urn:dafrion:diagram:5d97ce87f2a0da9de7998079c1031c1e:node:bba6aedca50ef87ade1da684",
+      "target_node": "urn:dafrion:diagram:5d97ce87f2a0da9de7998079c1031c1e:node:dcef6f1b9a0201f3f9d97149",
+      "direction": "source-to-destination",
+      "routing": {
+        "kind": "orthogonal",
+        "waypoints": [
+          {
+            "x": 896.0,
+            "y": 354.0
+          },
+          {
+            "x": 766.0,
+            "y": 354.0
+          },
+          {
+            "x": 766.0,
+            "y": 190.0
+          },
+          {
+            "x": 1698.0,
+            "y": 190.0
+          }
+        ]
+      },
+      "z_index": 0,
+      "presentation": {
+        "label_visible": true,
+        "source_label_visible": true,
+        "target_label_visible": true,
+        "style_overrides": {
+          "line_color": null,
+          "text_color": null,
+          "line_width": null
+        }
+      },
+      "metadata": {
+        "attributes": {}
+      }
+    },
+    {
+      "id": "urn:dafrion:diagram:5d97ce87f2a0da9de7998079c1031c1e:connector:b965301f8d21a7f3fad43120",
+      "relationship_id": "urn:daf:model:2b098f05-3cc7-4637-9a68-0dad07564747#relationship_bd22ac06a9ed5b0787b54862239e5f2d",
+      "source_node": "urn:dafrion:diagram:5d97ce87f2a0da9de7998079c1031c1e:node:6b4386e0e77bf5438c1792e0",
+      "target_node": "urn:dafrion:diagram:5d97ce87f2a0da9de7998079c1031c1e:node:6f4470222a59d932abfb3d7b",
+      "direction": "source-to-destination",
+      "routing": {
+        "kind": "orthogonal",
+        "waypoints": [
+          {
+            "x": 679.5,
+            "y": 489.0
+          },
+          {
+            "x": 409.0,
+            "y": 489.0
+          }
+        ]
+      },
+      "z_index": 0,
+      "presentation": {
+        "label_visible": true,
+        "source_label_visible": true,
+        "target_label_visible": true,
+        "style_overrides": {
+          "line_color": null,
+          "text_color": null,
+          "line_width": null
+        }
+      },
+      "metadata": {
+        "attributes": {}
+      }
+    },
+    {
+      "id": "urn:dafrion:diagram:5d97ce87f2a0da9de7998079c1031c1e:connector:d4df3c4b5e98e1f0240dac52",
+      "relationship_id": "urn:daf:model:2b098f05-3cc7-4637-9a68-0dad07564747#relationship_ca8cf0aebce55fee85b8f29975292f0c",
+      "source_node": "urn:dafrion:diagram:5d97ce87f2a0da9de7998079c1031c1e:node:3bb4452b8c6844c64ce694e4",
+      "target_node": "urn:dafrion:diagram:5d97ce87f2a0da9de7998079c1031c1e:node:0a075e640e52ed6a4bf8fa88",
+      "direction": "source-to-destination",
+      "routing": {
+        "kind": "orthogonal",
+        "waypoints": [
+          {
+            "x": 1615.5,
+            "y": 489.0
+          },
+          {
+            "x": 164.0,
+            "y": 489.0
+          }
+        ]
+      },
+      "z_index": 0,
+      "presentation": {
+        "label_visible": true,
+        "source_label_visible": true,
+        "target_label_visible": true,
+        "style_overrides": {
+          "line_color": null,
+          "text_color": null,
+          "line_width": null
+        }
+      },
+      "metadata": {
+        "attributes": {}
+      }
+    },
+    {
+      "id": "urn:dafrion:diagram:5d97ce87f2a0da9de7998079c1031c1e:connector:21c828918faa176857ca07bd",
+      "relationship_id": "urn:daf:model:2b098f05-3cc7-4637-9a68-0dad07564747#relationship_e7e76ecd_eb9a_4f0d_946b_6b5737e2bf0b",
+      "source_node": "urn:dafrion:diagram:5d97ce87f2a0da9de7998079c1031c1e:node:6f4470222a59d932abfb3d7b",
+      "target_node": "urn:dafrion:diagram:5d97ce87f2a0da9de7998079c1031c1e:node:8a8bc90f0ac26945b365c873",
+      "direction": "source-to-destination",
+      "routing": {
+        "kind": "orthogonal",
+        "waypoints": [
+          {
+            "x": 409.0,
+            "y": 354.0
+          },
+          {
+            "x": 274.0,
+            "y": 354.0
+          },
+          {
+            "x": 274.0,
+            "y": 190.0
+          },
+          {
+            "x": 194.0,
+            "y": 190.0
+          }
+        ]
+      },
+      "z_index": 0,
+      "presentation": {
+        "label_visible": true,
+        "source_label_visible": true,
+        "target_label_visible": true,
+        "style_overrides": {
+          "line_color": null,
+          "text_color": null,
+          "line_width": null
+        }
+      },
+      "metadata": {
+        "attributes": {}
+      }
+    },
+    {
+      "id": "urn:dafrion:diagram:5d97ce87f2a0da9de7998079c1031c1e:connector:45cd63605979b646a9aa131e",
+      "relationship_id": "urn:daf:model:2b098f05-3cc7-4637-9a68-0dad07564747#relationship_f2834ab616f45982a440f51334242415",
+      "source_node": "urn:dafrion:diagram:5d97ce87f2a0da9de7998079c1031c1e:node:19df60b990af057ec5462028",
+      "target_node": "urn:dafrion:diagram:5d97ce87f2a0da9de7998079c1031c1e:node:3bb4452b8c6844c64ce694e4",
+      "direction": "source-to-destination",
+      "routing": {
+        "kind": "orthogonal",
+        "waypoints": [
+          {
+            "x": 1733.5,
+            "y": 439.0
+          },
+          {
+            "x": 1733.5,
+            "y": 439.0
+          }
+        ]
+      },
+      "z_index": 0,
+      "presentation": {
+        "label_visible": true,
+        "source_label_visible": true,
+        "target_label_visible": true,
+        "style_overrides": {
+          "line_color": null,
+          "text_color": null,
+          "line_width": null
+        }
+      },
+      "metadata": {
+        "attributes": {}
+      }
+    },
+    {
+      "id": "urn:dafrion:diagram:5d97ce87f2a0da9de7998079c1031c1e:connector:943a1ec12bdafd443d3bd179",
+      "relationship_id": "urn:daf:model:2b098f05-3cc7-4637-9a68-0dad07564747#relationship_f4bc785a_0a78_4173_846e_6c042a31998b",
+      "source_node": "urn:dafrion:diagram:5d97ce87f2a0da9de7998079c1031c1e:node:bba6aedca50ef87ade1da684",
+      "target_node": "urn:dafrion:diagram:5d97ce87f2a0da9de7998079c1031c1e:node:13934d754bf861a707d516b4",
+      "direction": "source-to-destination",
+      "routing": {
+        "kind": "orthogonal",
+        "waypoints": [
+          {
+            "x": 896.0,
+            "y": 354.0
+          },
+          {
+            "x": 640.0,
+            "y": 354.0
+          }
+        ]
+      },
+      "z_index": 0,
+      "presentation": {
+        "label_visible": true,
+        "source_label_visible": true,
+        "target_label_visible": true,
+        "style_overrides": {
+          "line_color": null,
+          "text_color": null,
+          "line_width": null
+        }
+      },
+      "metadata": {
+        "attributes": {}
+      }
+    }
+  ],
+  "canvas": {
+    "width": 2112.0,
+    "height": 640.0,
+    "scale": 1.0
+  },
+  "metadata": {
+    "source": {
+      "kind": "native"
+    },
+    "diagram": {
+      "provenance": {
+        "schema_version": 1,
+        "request_id": "legacy-8b90d0c9_2641_4668_90d6_b8aa190aa46d",
+        "request_digest": "sha256:edfa9da1e1a8c64f926e2def60d37b1a8a59b5c4d07679cd1e71dd319552432b",
+        "twin_id": "eurocom-reference",
+        "diagram_type": "architecture",
+        "renderer_version": "dafrion-graph/1.0.0",
+        "source_revision": "5f120904bb43b6687acbc8649c7b8951a8be21388192822e0f27917345bc1a64",
+        "type_selection": {
+          "method": "explicit"
+        }
+      },
+      "definition": {
+        "schema_version": 1,
+        "diagram_type": "architecture",
+        "variant": null,
+        "selection": {
+          "method": "explicit"
+        },
+        "membership": {
+          "mode": "live",
+          "resources": [
+            "urn:daf:model:2b098f05-3cc7-4637-9a68-0dad07564747#element_b286938d_c919_49f0_90cc_59fe8381aa19",
+            "urn:daf:model:2b098f05-3cc7-4637-9a68-0dad07564747#element_13eb16b4_ebe0_4243_8031_c0d501ab2259",
+            "urn:daf:model:2b098f05-3cc7-4637-9a68-0dad07564747#element_3444e6b2_c44d_4fed_914a_8822487775a2",
+            "urn:daf:model:2b098f05-3cc7-4637-9a68-0dad07564747#element_4241b29c_f5b0_4478_8fad_cbc74efdd3b2",
+            "urn:daf:model:2b098f05-3cc7-4637-9a68-0dad07564747#element_439f8bd2_a15e_4b49_9cd5_77f6c7a54a29",
+            "urn:daf:model:2b098f05-3cc7-4637-9a68-0dad07564747#element_5f62826f_922f_4a38_a51c_eff762f1f8a3",
+            "urn:daf:model:2b098f05-3cc7-4637-9a68-0dad07564747#element_050804cf_06bb_4096_842e_82adeb89288e",
+            "urn:daf:model:2b098f05-3cc7-4637-9a68-0dad07564747#element_6f8b1880_6f95_417b_975f_279175458283",
+            "urn:daf:model:2b098f05-3cc7-4637-9a68-0dad07564747#element_e7db10a9_181a_46f2_a0a0_8a8aa25cdf79",
+            "urn:daf:model:2b098f05-3cc7-4637-9a68-0dad07564747#element_524d2072_dc5d_423d_9664_3b1df8ddf836",
+            "urn:daf:model:2b098f05-3cc7-4637-9a68-0dad07564747#element_e08b14da_2ba9_48f5_a058_25eaf5baa88f",
+            "urn:daf:model:2b098f05-3cc7-4637-9a68-0dad07564747#element_6ac75f7f_603e_4693_87e6_6810a70d8677",
+            "urn:daf:model:2b098f05-3cc7-4637-9a68-0dad07564747#element_53ce1221_00c3_4f3d_9d2a_532fa4579e8f",
+            "urn:daf:model:2b098f05-3cc7-4637-9a68-0dad07564747#element_db937b24_3608_429b_a1ae_2fc4921dbccf",
+            "urn:daf:model:2b098f05-3cc7-4637-9a68-0dad07564747#element_d4de0060_eb5e_4240_bb88_782676b00078",
+            "urn:daf:model:2b098f05-3cc7-4637-9a68-0dad07564747#element_10c4759f_bfc2_487c_9ab6_e922b8d1035d",
+            "urn:daf:model:2b098f05-3cc7-4637-9a68-0dad07564747#element_b190a4fa_bdd9_4d90_9cc6_ccb2048ffef3",
+            "urn:daf:model:2b098f05-3cc7-4637-9a68-0dad07564747#element_75e390df_a8e2_43d3_b10a_aed9f59ec7b5",
+            "urn:daf:model:2b098f05-3cc7-4637-9a68-0dad07564747#element_64445f01_edd0_4f43_bdcc_a5390251edfd",
+            "urn:daf:model:2b098f05-3cc7-4637-9a68-0dad07564747#element_6cf34e46_b9d8_4f52_a671_40b9e4317719",
+            "urn:daf:model:2b098f05-3cc7-4637-9a68-0dad07564747#element_71455864_20cf_4292_a35e_2f90e087b586",
+            "urn:daf:model:2b098f05-3cc7-4637-9a68-0dad07564747#element_eb62bbcb_635e_42d2_944f_3d0f196a88c1",
+            "urn:daf:model:2b098f05-3cc7-4637-9a68-0dad07564747#element_5e176b29_5833_4464_91fc_6fbcad6a4dd4",
+            "urn:daf:model:2b098f05-3cc7-4637-9a68-0dad07564747#element_1162f5eb_1352_4bcc_bebc_5e7aa50b6c9c"
+          ],
+          "relationships": [
+            "urn:daf:model:2b098f05-3cc7-4637-9a68-0dad07564747#relationship_3cadbec0_353e_4b11_bebe_946a5eef7f29",
+            "urn:daf:model:2b098f05-3cc7-4637-9a68-0dad07564747#relationship_631231aa_8105_437e_9c33_317eb830acb9",
+            "urn:daf:model:2b098f05-3cc7-4637-9a68-0dad07564747#relationship_0cadc83f_7558_44a1_92d7_5db179a43a99",
+            "urn:daf:model:2b098f05-3cc7-4637-9a68-0dad07564747#relationship_4e100b3b_b41e_4cec_b46a_35b6eaeeab55",
+            "urn:daf:model:2b098f05-3cc7-4637-9a68-0dad07564747#relationship_6b30f41e_7d54_4291_bf3e_a7dd3e6b87c3",
+            "urn:daf:model:2b098f05-3cc7-4637-9a68-0dad07564747#relationship_1e7da8e7_2df0_445d_ab39_e0b177622c6b",
+            "urn:daf:model:2b098f05-3cc7-4637-9a68-0dad07564747#relationship_0fe33fcc_c548_454f_ad68_3f5aff221484",
+            "urn:daf:model:2b098f05-3cc7-4637-9a68-0dad07564747#relationship_2af27af8_b47e_4b2c_a887_8b1ab3f62d79",
+            "urn:daf:model:2b098f05-3cc7-4637-9a68-0dad07564747#relationship_f4bc785a_0a78_4173_846e_6c042a31998b",
+            "urn:daf:model:2b098f05-3cc7-4637-9a68-0dad07564747#relationship_e7e76ecd_eb9a_4f0d_946b_6b5737e2bf0b",
+            "urn:daf:model:2b098f05-3cc7-4637-9a68-0dad07564747#relationship_aff0095e_87c0_4292_9d9f_703d5369b5fe"
+          ],
+          "exclusions": [],
+          "expansion": null
+        },
+        "preset": null,
+        "role_overrides": [],
+        "group_by": null,
+        "order_by": null,
+        "layout": {
+          "direction": "top_to_bottom",
+          "margin": 48.0,
+          "rank_gap": 56.0,
+          "node_gap": 40.0,
+          "max_nodes": 250,
+          "max_edges": 1000,
+          "max_rank_size": 8
+        }
+      },
+      "state": {
+        "schema_version": 1,
+        "pins": {
+          "urn:dafrion:diagram:5d97ce87f2a0da9de7998079c1031c1e:node:0a075e640e52ed6a4bf8fa88": {
+            "x": 213.0,
+            "y": 287.0
+          },
+          "urn:dafrion:diagram:5d97ce87f2a0da9de7998079c1031c1e:node:13934d754bf861a707d516b4": {
+            "x": 414.0,
+            "y": 646.0
+          },
+          "urn:dafrion:diagram:5d97ce87f2a0da9de7998079c1031c1e:node:14fcbd577efa45adf68c9c3a": {
+            "x": 407.0,
+            "y": 534.0
+          },
+          "urn:dafrion:diagram:5d97ce87f2a0da9de7998079c1031c1e:node:19df60b990af057ec5462028": {
+            "x": 46.0,
+            "y": 112.0
+          },
+          "urn:dafrion:diagram:5d97ce87f2a0da9de7998079c1031c1e:node:1cd2caf394c09363ba7d9cbc": {
+            "x": 389.0,
+            "y": 112.0
+          },
+          "urn:dafrion:diagram:5d97ce87f2a0da9de7998079c1031c1e:node:233b07c1f75defbf18b30ba1": {
+            "x": 40.0,
+            "y": 287.0
+          },
+          "urn:dafrion:diagram:5d97ce87f2a0da9de7998079c1031c1e:node:3bb4452b8c6844c64ce694e4": {
+            "x": 39.0,
+            "y": 20.0
+          },
+          "urn:dafrion:diagram:5d97ce87f2a0da9de7998079c1031c1e:node:3cb81c5ac74e0bb50d1b75a6": {
+            "x": 903.0,
+            "y": 326.0
+          },
+          "urn:dafrion:diagram:5d97ce87f2a0da9de7998079c1031c1e:node:3d5d4af8dace78909ac09d5f": {
+            "x": 407.0,
+            "y": 752.0
+          },
+          "urn:dafrion:diagram:5d97ce87f2a0da9de7998079c1031c1e:node:559d941e12c374445d8b1845": {
+            "x": 928.0,
+            "y": 395.0
+          },
+          "urn:dafrion:diagram:5d97ce87f2a0da9de7998079c1031c1e:node:6b4386e0e77bf5438c1792e0": {
+            "x": 723.0,
+            "y": 203.0
+          },
+          "urn:dafrion:diagram:5d97ce87f2a0da9de7998079c1031c1e:node:6e6d7f7e984cb09a76e3a711": {
+            "x": 211.0,
+            "y": 546.0
+          },
+          "urn:dafrion:diagram:5d97ce87f2a0da9de7998079c1031c1e:node:6f4470222a59d932abfb3d7b": {
+            "x": 387.0,
+            "y": 478.0
+          },
+          "urn:dafrion:diagram:5d97ce87f2a0da9de7998079c1031c1e:node:72fc684c2689718265451c7b": {
+            "x": 669.0,
+            "y": 282.0
+          },
+          "urn:dafrion:diagram:5d97ce87f2a0da9de7998079c1031c1e:node:7c03ee697f8cde8f8e7b4927": {
+            "x": 50.0,
+            "y": 201.0
+          },
+          "urn:dafrion:diagram:5d97ce87f2a0da9de7998079c1031c1e:node:8a8bc90f0ac26945b365c873": {
+            "x": 407.0,
+            "y": 590.0
+          },
+          "urn:dafrion:diagram:5d97ce87f2a0da9de7998079c1031c1e:node:98adac81abd084bbc9c32bc2": {
+            "x": 903.0,
+            "y": 502.0
+          },
+          "urn:dafrion:diagram:5d97ce87f2a0da9de7998079c1031c1e:node:b3c8c58ae292602ca1346e89": {
+            "x": 20.0,
+            "y": 537.0
+          },
+          "urn:dafrion:diagram:5d97ce87f2a0da9de7998079c1031c1e:node:b88bee714d434180030fa320": {
+            "x": 384.0,
+            "y": 201.0
+          },
+          "urn:dafrion:diagram:5d97ce87f2a0da9de7998079c1031c1e:node:bba6aedca50ef87ade1da684": {
+            "x": 380.0,
+            "y": 287.0
+          },
+          "urn:dafrion:diagram:5d97ce87f2a0da9de7998079c1031c1e:node:db11590ea0fbe378c417ad4b": {
+            "x": 403.0,
+            "y": 740.0
+          },
+          "urn:dafrion:diagram:5d97ce87f2a0da9de7998079c1031c1e:node:dcef6f1b9a0201f3f9d97149": {
+            "x": 385.0,
+            "y": 391.0
+          },
+          "urn:dafrion:diagram:5d97ce87f2a0da9de7998079c1031c1e:node:e8d2afc48597d0791cd7aaec": {
+            "x": 724.0,
+            "y": 111.0
+          },
+          "urn:dafrion:diagram:5d97ce87f2a0da9de7998079c1031c1e:node:ec7bc076ec5873e3ee4db66e": {
+            "x": 56.0,
+            "y": 390.0
+          }
+        },
+        "collapsed": [],
+        "hidden": []
+      }
+    }
+  }
+}

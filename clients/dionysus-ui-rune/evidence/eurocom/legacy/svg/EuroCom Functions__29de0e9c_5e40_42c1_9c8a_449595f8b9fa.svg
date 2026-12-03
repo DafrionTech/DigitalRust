@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="560" height="412" viewBox="0 0 560 412">
+<g font-family="Arial, Helvetica, sans-serif" font-size="12">
+<path d="M284 -4 L512 -4 L512 112 L284 112 Z" fill="none" stroke="#3A4A5A" stroke-width="1" stroke-dasharray="7 5" />
+<text x="298" y="9" fill="#8FA3B5" text-anchor="start" dominant-baseline="middle" data-wrapped="false" font-size="10" font-weight="bold">APPLICATION</text>
+<path d="M4 -8 L312 -8 L312 364 L4 364 Z" fill="none" stroke="#3A4A5A" stroke-width="1" stroke-dasharray="7 5" />
+<text x="18" y="5" fill="#8FA3B5" text-anchor="start" dominant-baseline="middle" data-wrapped="false" font-size="10" font-weight="bold">OTHER</text>
+<line x1="301" y1="61" x2="223" y2="61" stroke="#8FA3B5" stroke-width="1" />
+<line x1="223" y1="61" x2="223" y2="57.5" stroke="#8FA3B5" stroke-width="1" />
+<line x1="223" y1="57.5" x2="197" y2="57.5" stroke="#8FA3B5" stroke-width="1" />
+<polygon points="301,61 292,55 283,61 292,67" fill="#00000000" stroke="#8FA3B5" stroke-width="1"/>
+<path d="M109 181 M109 196 L197.5 181 L286 196 L286 256 L197.5 241 L109 256 L109 196" fill="#00000000" stroke="#4F81BD" stroke-width="1" />
+<text x="197.5" y="214" fill="#D8E4EE" text-anchor="middle" dominant-baseline="alphabetic" data-wrapped="false">Assign Task</text>
+<rect x="301" y="26" width="197" height="70" rx="0" ry="0" fill="#00000000" stroke="#4F81BD" stroke-width="1"/>
+<rect x="299" y="35.5" width="4" height="5.5" rx="0" ry="0" fill="#00000000" stroke="#4F81BD" stroke-width="1"/>
+<rect x="299" y="46.5" width="4" height="5.5" rx="0" ry="0" fill="#00000000" stroke="#4F81BD" stroke-width="1"/>
+<text x="409.5" y="54" fill="#D8E4EE" text-anchor="middle" dominant-baseline="alphabetic" data-wrapped="false">&lt;&lt;dApplicationComponent&gt;&gt;</text>
+<text x="409.5" y="68" fill="#D8E4EE" text-anchor="middle" dominant-baseline="alphabetic" data-wrapped="false">AS 400 Financial</text>
+<ellipse cx="315" cy="89" rx="14" ry="7" fill="#DE6767" stroke="#DE6767" stroke-width="1"/>
+<path d="M117 271 M117 286 L205.5 271 L294 286 L294 346 L205.5 331 L117 346 L117 286" fill="#00000000" stroke="#4F81BD" stroke-width="1" />
+<text x="205.5" y="304" fill="#D8E4EE" text-anchor="middle" dominant-baseline="alphabetic" data-wrapped="false">Manage SLA</text>
+<path d="M20 20 M20 35 L108.5 20 L197 35 L197 95 L108.5 80 L20 95 L20 35" fill="#00000000" stroke="#4F81BD" stroke-width="1" />
+<text x="108.5" y="53" fill="#D8E4EE" text-anchor="middle" dominant-baseline="alphabetic" data-wrapped="false">Check account</text>
+</g>
+</svg>

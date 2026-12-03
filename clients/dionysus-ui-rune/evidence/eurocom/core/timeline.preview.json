@@ -1,0 +1,333 @@
+{
+ "schema_version": "1.0",
+ "diagram_type": "timeline",
+ "renderer_version": "dafrion-board/1.0.0",
+ "view_iri": "urn:dafrion:diagram:preview:4902d80ab23a1947835259ac2ab5e7c6",
+ "width": 1104.0,
+ "height": 212.0,
+ "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"1104\" height=\"212\" viewBox=\"0 0 1104 212\">\n<g font-family=\"Arial, Helvetica, sans-serif\" font-size=\"12\">\n<line x1=\"24\" y1=\"44\" x2=\"924\" y2=\"44\" stroke=\"#3A4A5A\" stroke-width=\"1\" />\n<line x1=\"24\" y1=\"40\" x2=\"24\" y2=\"48\" stroke=\"#3A4A5A\" stroke-width=\"1\" />\n<text x=\"24\" y=\"25\" fill=\"#8FA3B5\" text-anchor=\"middle\" dominant-baseline=\"middle\" data-wrapped=\"false\">2017-01</text>\n<line x1=\"122.093\" y1=\"40\" x2=\"122.093\" y2=\"48\" stroke=\"#3A4A5A\" stroke-width=\"1\" />\n<text x=\"122.093\" y=\"25\" fill=\"#8FA3B5\" text-anchor=\"middle\" dominant-baseline=\"middle\" data-wrapped=\"false\">2017-05</text>\n<line x1=\"222.638\" y1=\"40\" x2=\"222.638\" y2=\"48\" stroke=\"#3A4A5A\" stroke-width=\"1\" />\n<text x=\"222.638\" y=\"25\" fill=\"#8FA3B5\" text-anchor=\"middle\" dominant-baseline=\"middle\" data-wrapped=\"false\">2017-09</text>\n<line x1=\"322.365\" y1=\"40\" x2=\"322.365\" y2=\"48\" stroke=\"#3A4A5A\" stroke-width=\"1\" />\n<text x=\"322.365\" y=\"25\" fill=\"#8FA3B5\" text-anchor=\"middle\" dominant-baseline=\"middle\" data-wrapped=\"false\">2018-01</text>\n<line x1=\"420.458\" y1=\"40\" x2=\"420.458\" y2=\"48\" stroke=\"#3A4A5A\" stroke-width=\"1\" />\n<text x=\"420.458\" y=\"25\" fill=\"#8FA3B5\" text-anchor=\"middle\" dominant-baseline=\"middle\" data-wrapped=\"false\">2018-05</text>\n<line x1=\"521.003\" y1=\"40\" x2=\"521.003\" y2=\"48\" stroke=\"#3A4A5A\" stroke-width=\"1\" />\n<text x=\"521.003\" y=\"25\" fill=\"#8FA3B5\" text-anchor=\"middle\" dominant-baseline=\"middle\" data-wrapped=\"false\">2018-09</text>\n<line x1=\"620.73\" y1=\"40\" x2=\"620.73\" y2=\"48\" stroke=\"#3A4A5A\" stroke-width=\"1\" />\n<text x=\"620.73\" y=\"25\" fill=\"#8FA3B5\" text-anchor=\"middle\" dominant-baseline=\"middle\" data-wrapped=\"false\">2019-01</text>\n<line x1=\"718.823\" y1=\"40\" x2=\"718.823\" y2=\"48\" stroke=\"#3A4A5A\" stroke-width=\"1\" />\n<text x=\"718.823\" y=\"25\" fill=\"#8FA3B5\" text-anchor=\"middle\" dominant-baseline=\"middle\" data-wrapped=\"false\">2019-05</text>\n<line x1=\"819.368\" y1=\"40\" x2=\"819.368\" y2=\"48\" stroke=\"#3A4A5A\" stroke-width=\"1\" />\n<text x=\"819.368\" y=\"25\" fill=\"#8FA3B5\" text-anchor=\"middle\" dominant-baseline=\"middle\" data-wrapped=\"false\">2019-09</text>\n<line x1=\"919.095\" y1=\"40\" x2=\"919.095\" y2=\"48\" stroke=\"#3A4A5A\" stroke-width=\"1\" />\n<text x=\"919.095\" y=\"25\" fill=\"#8FA3B5\" text-anchor=\"middle\" dominant-baseline=\"middle\" data-wrapped=\"false\">2020-01</text>\n<ellipse cx=\"24\" cy=\"70\" rx=\"5\" ry=\"5\" fill=\"#2F7FC1\" stroke=\"#6FB3E8\" stroke-width=\"1\"/>\n<text x=\"34\" y=\"70\" fill=\"#D8E4EE\" text-anchor=\"start\" dominant-baseline=\"middle\" data-wrapped=\"false\">Customer Improvement\u2026</text>\n<ellipse cx=\"323.183\" cy=\"70\" rx=\"5\" ry=\"5\" fill=\"#2F7FC1\" stroke=\"#6FB3E8\" stroke-width=\"1\"/>\n<text x=\"333.183\" y=\"70\" fill=\"#D8E4EE\" text-anchor=\"start\" dominant-baseline=\"middle\" data-wrapped=\"false\">5G Program (2018-01-02)</text>\n<ellipse cx=\"323.183\" cy=\"98\" rx=\"5\" ry=\"5\" fill=\"#2F7FC1\" stroke=\"#6FB3E8\" stroke-width=\"1\"/>\n<text x=\"333.183\" y=\"98\" fill=\"#D8E4EE\" text-anchor=\"start\" dominant-baseline=\"middle\" data-wrapped=\"false\">Big Data &amp; Search\u2026</text>\n<ellipse cx=\"323.183\" cy=\"126\" rx=\"5\" ry=\"5\" fill=\"#2F7FC1\" stroke=\"#6FB3E8\" stroke-width=\"1\"/>\n<text x=\"333.183\" y=\"126\" fill=\"#D8E4EE\" text-anchor=\"start\" dominant-baseline=\"middle\" data-wrapped=\"false\">Multi-Channel Customer\u2026</text>\n<ellipse cx=\"326.452\" cy=\"154\" rx=\"5\" ry=\"5\" fill=\"#2F7FC1\" stroke=\"#6FB3E8\" stroke-width=\"1\"/>\n<text x=\"336.452\" y=\"154\" fill=\"#D8E4EE\" text-anchor=\"start\" dominant-baseline=\"middle\" data-wrapped=\"false\">Integrate Field with Call\u2026</text>\n<ellipse cx=\"625.635\" cy=\"70\" rx=\"5\" ry=\"5\" fill=\"#2F7FC1\" stroke=\"#6FB3E8\" stroke-width=\"1\"/>\n<text x=\"635.635\" y=\"70\" fill=\"#D8E4EE\" text-anchor=\"start\" dominant-baseline=\"middle\" data-wrapped=\"false\">Virtual Routing\u2026</text>\n<ellipse cx=\"919.095\" cy=\"70\" rx=\"5\" ry=\"5\" fill=\"#2F7FC1\" stroke=\"#6FB3E8\" stroke-width=\"1\"/>\n<text x=\"929.095\" y=\"70\" fill=\"#D8E4EE\" text-anchor=\"start\" dominant-baseline=\"middle\" data-wrapped=\"false\">Next gen Web Portal\u2026</text>\n<ellipse cx=\"924\" cy=\"98\" rx=\"5\" ry=\"5\" fill=\"#2F7FC1\" stroke=\"#6FB3E8\" stroke-width=\"1\"/>\n<text x=\"934\" y=\"98\" fill=\"#D8E4EE\" text-anchor=\"start\" dominant-baseline=\"middle\" data-wrapped=\"false\">Account Setup and\u2026</text>\n<line x1=\"24\" y1=\"180\" x2=\"924\" y2=\"180\" stroke=\"#3A4A5A\" stroke-width=\"0.5\" stroke-dasharray=\"7 5\" />\n</g>\n</svg>\n",
+ "hits": [
+  {
+   "occurrence_id": "urn:dafrion:diagram:preview:4902d80ab23a1947835259ac2ab5e7c6:node:214a1158602b2ed76075fcbb",
+   "source": {
+    "kind": "resource",
+    "iri": "urn:daf:model:2b098f05-3cc7-4637-9a68-0dad07564747#element_38e8c2f5_71b5_4386_8442_e98dceac1888"
+   },
+   "role": "event",
+   "label": "Big Data & Search Solutions",
+   "bounds": {
+    "x": 318.18256130790195,
+    "y": 90.0,
+    "width": 155.0,
+    "height": 16.0
+   },
+   "path": []
+  },
+  {
+   "occurrence_id": "urn:dafrion:diagram:preview:4902d80ab23a1947835259ac2ab5e7c6:node:2b5b9d2142a821726178c2d2",
+   "source": {
+    "kind": "resource",
+    "iri": "urn:daf:model:2b098f05-3cc7-4637-9a68-0dad07564747#element_2f6fc31f_5a56_47bf_9a1e_70d669eadeb0"
+   },
+   "role": "event",
+   "label": "Multi-Channel Customer Journey",
+   "bounds": {
+    "x": 318.18256130790195,
+    "y": 118.0,
+    "width": 155.0,
+    "height": 16.0
+   },
+   "path": []
+  },
+  {
+   "occurrence_id": "urn:dafrion:diagram:preview:4902d80ab23a1947835259ac2ab5e7c6:node:56dd556c5c4ee4cf8b6917ba",
+   "source": {
+    "kind": "resource",
+    "iri": "urn:daf:model:2b098f05-3cc7-4637-9a68-0dad07564747#element_2a82b7e0_0366_4d1d_b2de_a9207480e60a"
+   },
+   "role": "event",
+   "label": "Next gen Web Portal",
+   "bounds": {
+    "x": 914.0953678474115,
+    "y": 62.0,
+    "width": 155.0,
+    "height": 16.0
+   },
+   "path": []
+  },
+  {
+   "occurrence_id": "urn:dafrion:diagram:preview:4902d80ab23a1947835259ac2ab5e7c6:node:6ca18d3a3c816ae05233f1a8",
+   "source": {
+    "kind": "resource",
+    "iri": "urn:daf:model:2b098f05-3cc7-4637-9a68-0dad07564747#element_0005251c_21b3_461b_b27d_785d772aa1d6"
+   },
+   "role": "event",
+   "label": "Customer Improvement",
+   "bounds": {
+    "x": 19.0,
+    "y": 62.0,
+    "width": 155.0,
+    "height": 16.0
+   },
+   "path": []
+  },
+  {
+   "occurrence_id": "urn:dafrion:diagram:preview:4902d80ab23a1947835259ac2ab5e7c6:node:78e4fbbe23fc50c92df98fd8",
+   "source": {
+    "kind": "resource",
+    "iri": "urn:daf:model:2b098f05-3cc7-4637-9a68-0dad07564747#element_6349628c_ac90_4998_96f4_3d58a6e231d5"
+   },
+   "role": "event",
+   "label": "Integrate Field with Call Center",
+   "bounds": {
+    "x": 321.4523160762943,
+    "y": 146.0,
+    "width": 155.0,
+    "height": 16.0
+   },
+   "path": []
+  },
+  {
+   "occurrence_id": "urn:dafrion:diagram:preview:4902d80ab23a1947835259ac2ab5e7c6:node:c858445f36063ea88b36e02d",
+   "source": {
+    "kind": "resource",
+    "iri": "urn:daf:model:2b098f05-3cc7-4637-9a68-0dad07564747#element_28c6a54f_9818_43fc_9aab_b707071fa070"
+   },
+   "role": "event",
+   "label": "5G Program",
+   "bounds": {
+    "x": 318.18256130790195,
+    "y": 62.0,
+    "width": 155.0,
+    "height": 16.0
+   },
+   "path": []
+  },
+  {
+   "occurrence_id": "urn:dafrion:diagram:preview:4902d80ab23a1947835259ac2ab5e7c6:node:d2762356c0c005e9a4c69c99",
+   "source": {
+    "kind": "resource",
+    "iri": "urn:daf:model:2b098f05-3cc7-4637-9a68-0dad07564747#element_bc75ab85_80aa_48a1_a87a_1336e2a59ffe"
+   },
+   "role": "event",
+   "label": "Virtual Routing",
+   "bounds": {
+    "x": 620.6348773841962,
+    "y": 62.0,
+    "width": 155.0,
+    "height": 16.0
+   },
+   "path": []
+  },
+  {
+   "occurrence_id": "urn:dafrion:diagram:preview:4902d80ab23a1947835259ac2ab5e7c6:node:de068e4bfc3e987b03e9ee91",
+   "source": {
+    "kind": "resource",
+    "iri": "urn:daf:model:2b098f05-3cc7-4637-9a68-0dad07564747#element_5cd4a413_93b5_4e80_ab07_9e23789e4879"
+   },
+   "role": "event",
+   "label": "Account Setup and Verification",
+   "bounds": {
+    "x": 919.0,
+    "y": 90.0,
+    "width": 155.0,
+    "height": 16.0
+   },
+   "path": []
+  },
+  {
+   "occurrence_id": "urn:dafrion:diagram:preview:4902d80ab23a1947835259ac2ab5e7c6:property:1886a8f62fc7269f0a9a498c",
+   "source": {
+    "kind": "property",
+    "owner": "urn:daf:model:2b098f05-3cc7-4637-9a68-0dad07564747#element_2a82b7e0_0366_4d1d_b2de_a9207480e60a",
+    "property": "https://freetakteam.github.io/DAF/property#dInitiative__startDate"
+   },
+   "role": "date",
+   "label": "date: 2020-01-01",
+   "bounds": {
+    "x": 914.0953678474115,
+    "y": 65.0,
+    "width": 10.0,
+    "height": 10.0
+   },
+   "path": []
+  },
+  {
+   "occurrence_id": "urn:dafrion:diagram:preview:4902d80ab23a1947835259ac2ab5e7c6:property:3607ab5886ad60d4b7536883",
+   "source": {
+    "kind": "property",
+    "owner": "urn:daf:model:2b098f05-3cc7-4637-9a68-0dad07564747#element_bc75ab85_80aa_48a1_a87a_1336e2a59ffe",
+    "property": "https://freetakteam.github.io/DAF/property#dInitiative__startDate"
+   },
+   "role": "date",
+   "label": "date: 2019-01-07",
+   "bounds": {
+    "x": 620.6348773841962,
+    "y": 65.0,
+    "width": 10.0,
+    "height": 10.0
+   },
+   "path": []
+  },
+  {
+   "occurrence_id": "urn:dafrion:diagram:preview:4902d80ab23a1947835259ac2ab5e7c6:property:4df8c7ba5c22c9838289835e",
+   "source": {
+    "kind": "property",
+    "owner": "urn:daf:model:2b098f05-3cc7-4637-9a68-0dad07564747#element_0005251c_21b3_461b_b27d_785d772aa1d6",
+    "property": "https://freetakteam.github.io/DAF/property#dInitiative__startDate"
+   },
+   "role": "date",
+   "label": "date: 2017-01-01",
+   "bounds": {
+    "x": 19.0,
+    "y": 65.0,
+    "width": 10.0,
+    "height": 10.0
+   },
+   "path": []
+  },
+  {
+   "occurrence_id": "urn:dafrion:diagram:preview:4902d80ab23a1947835259ac2ab5e7c6:property:7410d009b41f5b35b42618fd",
+   "source": {
+    "kind": "property",
+    "owner": "urn:daf:model:2b098f05-3cc7-4637-9a68-0dad07564747#element_38e8c2f5_71b5_4386_8442_e98dceac1888",
+    "property": "https://freetakteam.github.io/DAF/property#dInitiative__startDate"
+   },
+   "role": "date",
+   "label": "date: 2018-01-02",
+   "bounds": {
+    "x": 318.18256130790195,
+    "y": 93.0,
+    "width": 10.0,
+    "height": 10.0
+   },
+   "path": []
+  },
+  {
+   "occurrence_id": "urn:dafrion:diagram:preview:4902d80ab23a1947835259ac2ab5e7c6:property:85b19db6f5c100269b4f535b",
+   "source": {
+    "kind": "property",
+    "owner": "urn:daf:model:2b098f05-3cc7-4637-9a68-0dad07564747#element_2f6fc31f_5a56_47bf_9a1e_70d669eadeb0",
+    "property": "https://freetakteam.github.io/DAF/property#dInitiative__startDate"
+   },
+   "role": "date",
+   "label": "date: 2018-01-02",
+   "bounds": {
+    "x": 318.18256130790195,
+    "y": 121.0,
+    "width": 10.0,
+    "height": 10.0
+   },
+   "path": []
+  },
+  {
+   "occurrence_id": "urn:dafrion:diagram:preview:4902d80ab23a1947835259ac2ab5e7c6:property:b8944de5ac570ad01b9b76d4",
+   "source": {
+    "kind": "property",
+    "owner": "urn:daf:model:2b098f05-3cc7-4637-9a68-0dad07564747#element_5cd4a413_93b5_4e80_ab07_9e23789e4879",
+    "property": "https://freetakteam.github.io/DAF/property#dInitiative__startDate"
+   },
+   "role": "date",
+   "label": "date: 2020-01-07",
+   "bounds": {
+    "x": 919.0,
+    "y": 93.0,
+    "width": 10.0,
+    "height": 10.0
+   },
+   "path": []
+  },
+  {
+   "occurrence_id": "urn:dafrion:diagram:preview:4902d80ab23a1947835259ac2ab5e7c6:property:e78b0b5415049c2b9540bacb",
+   "source": {
+    "kind": "property",
+    "owner": "urn:daf:model:2b098f05-3cc7-4637-9a68-0dad07564747#element_6349628c_ac90_4998_96f4_3d58a6e231d5",
+    "property": "https://freetakteam.github.io/DAF/property#dInitiative__startDate"
+   },
+   "role": "date",
+   "label": "date: 2018-01-06",
+   "bounds": {
+    "x": 321.4523160762943,
+    "y": 149.0,
+    "width": 10.0,
+    "height": 10.0
+   },
+   "path": []
+  },
+  {
+   "occurrence_id": "urn:dafrion:diagram:preview:4902d80ab23a1947835259ac2ab5e7c6:property:ee25bdf5bac51dbf6046aa55",
+   "source": {
+    "kind": "property",
+    "owner": "urn:daf:model:2b098f05-3cc7-4637-9a68-0dad07564747#element_28c6a54f_9818_43fc_9aab_b707071fa070",
+    "property": "https://freetakteam.github.io/DAF/property#dInitiative__startDate"
+   },
+   "role": "date",
+   "label": "date: 2018-01-02",
+   "bounds": {
+    "x": 318.18256130790195,
+    "y": 65.0,
+    "width": 10.0,
+    "height": 10.0
+   },
+   "path": []
+  }
+ ],
+ "selection": [
+  {
+   "iri": "urn:daf:model:2b098f05-3cc7-4637-9a68-0dad07564747#element_0005251c_21b3_461b_b27d_785d772aa1d6",
+   "kind": "resource",
+   "outcome": "included"
+  },
+  {
+   "iri": "urn:daf:model:2b098f05-3cc7-4637-9a68-0dad07564747#element_28c6a54f_9818_43fc_9aab_b707071fa070",
+   "kind": "resource",
+   "outcome": "included"
+  },
+  {
+   "iri": "urn:daf:model:2b098f05-3cc7-4637-9a68-0dad07564747#element_2a82b7e0_0366_4d1d_b2de_a9207480e60a",
+   "kind": "resource",
+   "outcome": "included"
+  },
+  {
+   "iri": "urn:daf:model:2b098f05-3cc7-4637-9a68-0dad07564747#element_2f6fc31f_5a56_47bf_9a1e_70d669eadeb0",
+   "kind": "resource",
+   "outcome": "included"
+  },
+  {
+   "iri": "urn:daf:model:2b098f05-3cc7-4637-9a68-0dad07564747#element_38e8c2f5_71b5_4386_8442_e98dceac1888",
+   "kind": "resource",
+   "outcome": "included"
+  },
+  {
+   "iri": "urn:daf:model:2b098f05-3cc7-4637-9a68-0dad07564747#element_5cd4a413_93b5_4e80_ab07_9e23789e4879",
+   "kind": "resource",
+   "outcome": "included"
+  },
+  {
+   "iri": "urn:daf:model:2b098f05-3cc7-4637-9a68-0dad07564747#element_6349628c_ac90_4998_96f4_3d58a6e231d5",
+   "kind": "resource",
+   "outcome": "included"
+  },
+  {
+   "iri": "urn:daf:model:2b098f05-3cc7-4637-9a68-0dad07564747#element_bc75ab85_80aa_48a1_a87a_1336e2a59ffe",
+   "kind": "resource",
+   "outcome": "included"
+  }
+ ],
+ "readiness": {
+  "status": "ready"
+ },
+ "diagnostics": [],
+ "source_revision": "5f120904bb43b6687acbc8649c7b8951a8be21388192822e0f27917345bc1a64",
+ "canonical_digest": "3f773f7b96a0e7f9caa29ec02b35df7602992c6fa1aedb0cd9e0a7b8ad79ed21",
+ "date_axes": [
+  {
+   "roles": [
+    "date"
+   ],
+   "origin": "2017-01-01",
+   "x0": 24.0,
+   "units_per_day": 0.8174386920980926
+  }
+ ]
+}

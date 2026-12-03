@@ -1,0 +1,232 @@
+{
+ "schema_version": "1.0",
+ "diagram_type": "nested",
+ "renderer_version": "dafrion-hierarchy/1.0.0",
+ "view_iri": "urn:dafrion:diagram:preview:a1f1a6e88c824ca1657248b0386594ee",
+ "width": 652.0,
+ "height": 196.0,
+ "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"652\" height=\"196\" viewBox=\"0 0 652 196\">\n<g font-family=\"Arial, Helvetica, sans-serif\" font-size=\"12\">\n<rect x=\"24\" y=\"24\" width=\"580\" height=\"148\" rx=\"3\" ry=\"3\" fill=\"#00000000\" stroke=\"#3A4A5A\" stroke-width=\"1\"/>\n<text x=\"40\" y=\"37\" fill=\"#D8E4EE\" text-anchor=\"start\" dominant-baseline=\"middle\" data-wrapped=\"false\">South</text>\n<rect x=\"38\" y=\"50\" width=\"168\" height=\"40\" rx=\"3\" ry=\"3\" fill=\"#00000000\" stroke=\"#6FB3E8\" stroke-width=\"1\"/>\n<text x=\"122\" y=\"70\" fill=\"#D8E4EE\" text-anchor=\"middle\" dominant-baseline=\"middle\" data-wrapped=\"false\">CRM Server</text>\n<rect x=\"230\" y=\"50\" width=\"168\" height=\"40\" rx=\"3\" ry=\"3\" fill=\"#00000000\" stroke=\"#6FB3E8\" stroke-width=\"1\"/>\n<text x=\"314\" y=\"70\" fill=\"#D8E4EE\" text-anchor=\"middle\" dominant-baseline=\"middle\" data-wrapped=\"false\">Mainframe</text>\n<rect x=\"422\" y=\"50\" width=\"168\" height=\"40\" rx=\"3\" ry=\"3\" fill=\"#00000000\" stroke=\"#6FB3E8\" stroke-width=\"1\"/>\n<text x=\"506\" y=\"63\" fill=\"#D8E4EE\" text-anchor=\"middle\" dominant-baseline=\"middle\" data-wrapped=\"false\"><tspan x=\"506\" dy=\"0\">Redundant Data center</tspan><tspan x=\"506\" dy=\"14\">Bologna</tspan></text>\n<rect x=\"38\" y=\"104\" width=\"168\" height=\"40\" rx=\"3\" ry=\"3\" fill=\"#00000000\" stroke=\"#6FB3E8\" stroke-width=\"1\"/>\n<text x=\"122\" y=\"124\" fill=\"#D8E4EE\" text-anchor=\"middle\" dominant-baseline=\"middle\" data-wrapped=\"false\">SAP Server</text>\n</g>\n</svg>\n",
+ "hits": [
+  {
+   "occurrence_id": "urn:dafrion:diagram:preview:a1f1a6e88c824ca1657248b0386594ee:connector:a88eae3fe33c1a31f0448c97",
+   "source": {
+    "kind": "relationship",
+    "iri": "urn:daf:model:2b098f05-3cc7-4637-9a68-0dad07564747#relationship_917cdc08_d895_4465_aeb2_4f04a752df16",
+    "source": "urn:daf:model:2b098f05-3cc7-4637-9a68-0dad07564747#element_f3cdbbd2_39eb_47b2_af93_378ae0083f43",
+    "target": "urn:daf:model:2b098f05-3cc7-4637-9a68-0dad07564747#element_073431a0_460c_4d93_982d_7f07e779e3c2"
+   },
+   "role": "containment",
+   "label": "",
+   "bounds": {
+    "x": 122.0,
+    "y": 98.0,
+    "width": 192.0,
+    "height": 26.0
+   },
+   "path": [
+    [
+     314.0,
+     98.0
+    ],
+    [
+     122.0,
+     124.0
+    ]
+   ]
+  },
+  {
+   "occurrence_id": "urn:dafrion:diagram:preview:a1f1a6e88c824ca1657248b0386594ee:connector:ad8b6b67b6b18d826abee8ca",
+   "source": {
+    "kind": "relationship",
+    "iri": "urn:daf:model:2b098f05-3cc7-4637-9a68-0dad07564747#relationship_63349a64_a42b_4e5c_a4db_65d531692668",
+    "source": "urn:daf:model:2b098f05-3cc7-4637-9a68-0dad07564747#element_f3cdbbd2_39eb_47b2_af93_378ae0083f43",
+    "target": "urn:daf:model:2b098f05-3cc7-4637-9a68-0dad07564747#element_1ec6028d_6f9c_4a45_a2a4_959887f5ec06"
+   },
+   "role": "containment",
+   "label": "",
+   "bounds": {
+    "x": 122.0,
+    "y": 70.0,
+    "width": 192.0,
+    "height": 28.0
+   },
+   "path": [
+    [
+     314.0,
+     98.0
+    ],
+    [
+     122.0,
+     70.0
+    ]
+   ]
+  },
+  {
+   "occurrence_id": "urn:dafrion:diagram:preview:a1f1a6e88c824ca1657248b0386594ee:connector:aebe840751bf2af126cf0f3c",
+   "source": {
+    "kind": "relationship",
+    "iri": "urn:daf:model:2b098f05-3cc7-4637-9a68-0dad07564747#relationship_d871a45f_fa76_4027_8417_3362e7f393c7",
+    "source": "urn:daf:model:2b098f05-3cc7-4637-9a68-0dad07564747#element_f3cdbbd2_39eb_47b2_af93_378ae0083f43",
+    "target": "urn:daf:model:2b098f05-3cc7-4637-9a68-0dad07564747#element_05de5a3b_def8_4f4b_acdf_559b9db368ef"
+   },
+   "role": "containment",
+   "label": "",
+   "bounds": {
+    "x": 314.0,
+    "y": 70.0,
+    "width": 1.0,
+    "height": 28.0
+   },
+   "path": [
+    [
+     314.0,
+     98.0
+    ],
+    [
+     314.0,
+     70.0
+    ]
+   ]
+  },
+  {
+   "occurrence_id": "urn:dafrion:diagram:preview:a1f1a6e88c824ca1657248b0386594ee:connector:f9e245c0781439b6e50769ed",
+   "source": {
+    "kind": "relationship",
+    "iri": "urn:daf:model:2b098f05-3cc7-4637-9a68-0dad07564747#relationship_c8f663db_c13a_438c_8b75_69665f8d447e",
+    "source": "urn:daf:model:2b098f05-3cc7-4637-9a68-0dad07564747#element_f3cdbbd2_39eb_47b2_af93_378ae0083f43",
+    "target": "urn:daf:model:2b098f05-3cc7-4637-9a68-0dad07564747#element_84e5e9ec_8df4_40a4_9f73_7931f3d0d531"
+   },
+   "role": "containment",
+   "label": "",
+   "bounds": {
+    "x": 314.0,
+    "y": 70.0,
+    "width": 192.0,
+    "height": 28.0
+   },
+   "path": [
+    [
+     314.0,
+     98.0
+    ],
+    [
+     506.0,
+     70.0
+    ]
+   ]
+  },
+  {
+   "occurrence_id": "urn:dafrion:diagram:preview:a1f1a6e88c824ca1657248b0386594ee:node:6392b71166405ad4f5f1f3e9",
+   "source": {
+    "kind": "resource",
+    "iri": "urn:daf:model:2b098f05-3cc7-4637-9a68-0dad07564747#element_073431a0_460c_4d93_982d_7f07e779e3c2"
+   },
+   "role": "member",
+   "label": "SAP Server",
+   "bounds": {
+    "x": 38.0,
+    "y": 104.0,
+    "width": 168.0,
+    "height": 40.0
+   },
+   "path": []
+  },
+  {
+   "occurrence_id": "urn:dafrion:diagram:preview:a1f1a6e88c824ca1657248b0386594ee:node:8616bd24eff8bcdb5c2ec5b0",
+   "source": {
+    "kind": "resource",
+    "iri": "urn:daf:model:2b098f05-3cc7-4637-9a68-0dad07564747#element_1ec6028d_6f9c_4a45_a2a4_959887f5ec06"
+   },
+   "role": "member",
+   "label": "CRM Server",
+   "bounds": {
+    "x": 38.0,
+    "y": 50.0,
+    "width": 168.0,
+    "height": 40.0
+   },
+   "path": []
+  },
+  {
+   "occurrence_id": "urn:dafrion:diagram:preview:a1f1a6e88c824ca1657248b0386594ee:node:90b48e3461bbac9637c6d93d",
+   "source": {
+    "kind": "resource",
+    "iri": "urn:daf:model:2b098f05-3cc7-4637-9a68-0dad07564747#element_f3cdbbd2_39eb_47b2_af93_378ae0083f43"
+   },
+   "role": "container",
+   "label": "South",
+   "bounds": {
+    "x": 24.0,
+    "y": 24.0,
+    "width": 580.0,
+    "height": 148.0
+   },
+   "path": []
+  },
+  {
+   "occurrence_id": "urn:dafrion:diagram:preview:a1f1a6e88c824ca1657248b0386594ee:node:9c891f81238f05324f3cadad",
+   "source": {
+    "kind": "resource",
+    "iri": "urn:daf:model:2b098f05-3cc7-4637-9a68-0dad07564747#element_05de5a3b_def8_4f4b_acdf_559b9db368ef"
+   },
+   "role": "member",
+   "label": "Mainframe",
+   "bounds": {
+    "x": 230.0,
+    "y": 50.0,
+    "width": 168.0,
+    "height": 40.0
+   },
+   "path": []
+  },
+  {
+   "occurrence_id": "urn:dafrion:diagram:preview:a1f1a6e88c824ca1657248b0386594ee:node:c7ef7883e3fea8849077a774",
+   "source": {
+    "kind": "resource",
+    "iri": "urn:daf:model:2b098f05-3cc7-4637-9a68-0dad07564747#element_84e5e9ec_8df4_40a4_9f73_7931f3d0d531"
+   },
+   "role": "member",
+   "label": "Redundant Data center Bologna",
+   "bounds": {
+    "x": 422.0,
+    "y": 50.0,
+    "width": 168.0,
+    "height": 40.0
+   },
+   "path": []
+  }
+ ],
+ "selection": [
+  {
+   "iri": "urn:daf:model:2b098f05-3cc7-4637-9a68-0dad07564747#element_05de5a3b_def8_4f4b_acdf_559b9db368ef",
+   "kind": "resource",
+   "outcome": "included"
+  },
+  {
+   "iri": "urn:daf:model:2b098f05-3cc7-4637-9a68-0dad07564747#element_073431a0_460c_4d93_982d_7f07e779e3c2",
+   "kind": "resource",
+   "outcome": "included"
+  },
+  {
+   "iri": "urn:daf:model:2b098f05-3cc7-4637-9a68-0dad07564747#element_1ec6028d_6f9c_4a45_a2a4_959887f5ec06",
+   "kind": "resource",
+   "outcome": "included"
+  },
+  {
+   "iri": "urn:daf:model:2b098f05-3cc7-4637-9a68-0dad07564747#element_84e5e9ec_8df4_40a4_9f73_7931f3d0d531",
+   "kind": "resource",
+   "outcome": "included"
+  },
+  {
+   "iri": "urn:daf:model:2b098f05-3cc7-4637-9a68-0dad07564747#element_f3cdbbd2_39eb_47b2_af93_378ae0083f43",
+   "kind": "resource",
+   "outcome": "included"
+  }
+ ],
+ "readiness": {
+  "status": "ready"
+ },
+ "diagnostics": [],
+ "source_revision": "5f120904bb43b6687acbc8649c7b8951a8be21388192822e0f27917345bc1a64",
+ "canonical_digest": "4011a4dc117be5d6d7d8c97137536d86afa390c0574e24b424ace5bb6ec4929c"
+}

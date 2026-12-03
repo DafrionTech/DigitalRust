@@ -1,0 +1,136 @@
+{
+ "schema_version": "1.0",
+ "diagram_type": "story_map",
+ "renderer_version": "dafrion-board/1.0.0",
+ "view_iri": "urn:dafrion:diagram:preview:ef996821934febed26cb44e66f72478c",
+ "width": 566.0,
+ "height": 228.0,
+ "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"566\" height=\"228\" viewBox=\"0 0 566 228\">\n<g font-family=\"Arial, Helvetica, sans-serif\" font-size=\"12\">\n<rect x=\"134\" y=\"24\" width=\"180\" height=\"40\" rx=\"3\" ry=\"3\" fill=\"#00000000\" stroke=\"#6FB3E8\" stroke-width=\"1\"/>\n<text x=\"142\" y=\"44\" fill=\"#D8E4EE\" text-anchor=\"start\" dominant-baseline=\"middle\" data-wrapped=\"true\">Customer services</text>\n<rect x=\"134\" y=\"76\" width=\"180\" height=\"40\" rx=\"3\" ry=\"3\" fill=\"#00000000\" stroke=\"#6FB3E8\" stroke-width=\"1\"/>\n<text x=\"142\" y=\"96\" fill=\"#D8E4EE\" text-anchor=\"start\" dominant-baseline=\"middle\" data-wrapped=\"true\">takes Trouble Call</text>\n<text x=\"26\" y=\"44\" fill=\"#8FA3B5\" text-anchor=\"start\" dominant-baseline=\"middle\" data-wrapped=\"false\">Activities</text>\n<text x=\"26\" y=\"96\" fill=\"#8FA3B5\" text-anchor=\"start\" dominant-baseline=\"middle\" data-wrapped=\"false\">Tasks</text>\n<line x1=\"24\" y1=\"140\" x2=\"518\" y2=\"140\" stroke=\"#E8B04A\" stroke-width=\"1.2\" stroke-dasharray=\"7 5\" />\n<text x=\"26\" y=\"153\" fill=\"#E8B04A\" text-anchor=\"start\" dominant-baseline=\"middle\" data-wrapped=\"false\">Unreleased</text>\n<rect x=\"134\" y=\"152\" width=\"180\" height=\"40\" rx=\"3\" ry=\"3\" fill=\"#00000000\" stroke=\"#6FB3E8\" stroke-width=\"1\"/>\n<text x=\"142\" y=\"151\" fill=\"#D8E4EE\" text-anchor=\"start\" dominant-baseline=\"middle\" data-wrapped=\"true\"><tspan x=\"142\" dy=\"0\">As a Call center Manager I</tspan><tspan x=\"142\" dy=\"14\">want to take over a trouble call</tspan><tspan x=\"142\" dy=\"14\">so that I serve a difficult</tspan><tspan x=\"142\" dy=\"14\">customer</tspan></text>\n</g>\n</svg>\n",
+ "hits": [
+  {
+   "occurrence_id": "urn:dafrion:diagram:preview:ef996821934febed26cb44e66f72478c:connector:0c3e6fa355740cceaa13edbe",
+   "source": {
+    "kind": "relationship",
+    "iri": "urn:daf:model:2b098f05-3cc7-4637-9a68-0dad07564747#relationship_de385ff4_349c_4e87_8ca6_3b62b8acd4c0",
+    "source": "urn:daf:model:2b098f05-3cc7-4637-9a68-0dad07564747#element_8b048dc7_d862_4de5_9945_bdf302483e60",
+    "target": "urn:daf:model:2b098f05-3cc7-4637-9a68-0dad07564747#element_8ae1471b_c8c5_4129_9161_149bba18ed92"
+   },
+   "role": "placement",
+   "label": "",
+   "bounds": {
+    "x": 224.0,
+    "y": 96.0,
+    "width": 1.0,
+    "height": 76.0
+   },
+   "path": [
+    [
+     224.0,
+     172.0
+    ],
+    [
+     224.0,
+     96.0
+    ]
+   ]
+  },
+  {
+   "occurrence_id": "urn:dafrion:diagram:preview:ef996821934febed26cb44e66f72478c:connector:e42f188c6bffe85fd30b06e4",
+   "source": {
+    "kind": "relationship",
+    "iri": "urn:daf:model:2b098f05-3cc7-4637-9a68-0dad07564747#relationship_cc60f22b_5ef8_49eb_88fb_65a3ef50aa53",
+    "source": "urn:daf:model:2b098f05-3cc7-4637-9a68-0dad07564747#element_8ae1471b_c8c5_4129_9161_149bba18ed92",
+    "target": "urn:daf:model:2b098f05-3cc7-4637-9a68-0dad07564747#element_e997a733_ac97_4cd8_ad4e_b8202b677758"
+   },
+   "role": "placement",
+   "label": "",
+   "bounds": {
+    "x": 224.0,
+    "y": 44.0,
+    "width": 1.0,
+    "height": 52.0
+   },
+   "path": [
+    [
+     224.0,
+     96.0
+    ],
+    [
+     224.0,
+     44.0
+    ]
+   ]
+  },
+  {
+   "occurrence_id": "urn:dafrion:diagram:preview:ef996821934febed26cb44e66f72478c:node:69e8cc7d0c819021f3a2d31d",
+   "source": {
+    "kind": "resource",
+    "iri": "urn:daf:model:2b098f05-3cc7-4637-9a68-0dad07564747#element_8b048dc7_d862_4de5_9945_bdf302483e60"
+   },
+   "role": "story",
+   "label": "As a Call center Manager I want to take over a trouble call so that I serve a difficult customer",
+   "bounds": {
+    "x": 134.0,
+    "y": 152.0,
+    "width": 180.0,
+    "height": 40.0
+   },
+   "path": []
+  },
+  {
+   "occurrence_id": "urn:dafrion:diagram:preview:ef996821934febed26cb44e66f72478c:node:a36817223a011d1f45f29a74",
+   "source": {
+    "kind": "resource",
+    "iri": "urn:daf:model:2b098f05-3cc7-4637-9a68-0dad07564747#element_8ae1471b_c8c5_4129_9161_149bba18ed92"
+   },
+   "role": "task",
+   "label": "takes Trouble Call",
+   "bounds": {
+    "x": 134.0,
+    "y": 76.0,
+    "width": 180.0,
+    "height": 40.0
+   },
+   "path": []
+  },
+  {
+   "occurrence_id": "urn:dafrion:diagram:preview:ef996821934febed26cb44e66f72478c:node:e2247ea3670402db32cd6e5e",
+   "source": {
+    "kind": "resource",
+    "iri": "urn:daf:model:2b098f05-3cc7-4637-9a68-0dad07564747#element_e997a733_ac97_4cd8_ad4e_b8202b677758"
+   },
+   "role": "activity",
+   "label": "Customer services",
+   "bounds": {
+    "x": 134.0,
+    "y": 24.0,
+    "width": 180.0,
+    "height": 40.0
+   },
+   "path": []
+  }
+ ],
+ "selection": [
+  {
+   "iri": "urn:daf:model:2b098f05-3cc7-4637-9a68-0dad07564747#element_8ae1471b_c8c5_4129_9161_149bba18ed92",
+   "kind": "resource",
+   "outcome": "included"
+  },
+  {
+   "iri": "urn:daf:model:2b098f05-3cc7-4637-9a68-0dad07564747#element_8b048dc7_d862_4de5_9945_bdf302483e60",
+   "kind": "resource",
+   "outcome": "included"
+  },
+  {
+   "iri": "urn:daf:model:2b098f05-3cc7-4637-9a68-0dad07564747#element_e997a733_ac97_4cd8_ad4e_b8202b677758",
+   "kind": "resource",
+   "outcome": "included"
+  }
+ ],
+ "readiness": {
+  "status": "ready"
+ },
+ "diagnostics": [],
+ "source_revision": "5f120904bb43b6687acbc8649c7b8951a8be21388192822e0f27917345bc1a64",
+ "canonical_digest": "ff50dbe8144d7695112740340f3bf142785512415816d477a89c70f30f498e20"
+}

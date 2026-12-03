@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="566" height="228" viewBox="0 0 566 228">
+<g font-family="Arial, Helvetica, sans-serif" font-size="12">
+<rect x="134" y="24" width="180" height="40" rx="3" ry="3" fill="#00000000" stroke="#6FB3E8" stroke-width="1"/>
+<text x="142" y="44" fill="#D8E4EE" text-anchor="start" dominant-baseline="middle" data-wrapped="true">Customer services</text>
+<rect x="134" y="76" width="180" height="40" rx="3" ry="3" fill="#00000000" stroke="#6FB3E8" stroke-width="1"/>
+<text x="142" y="96" fill="#D8E4EE" text-anchor="start" dominant-baseline="middle" data-wrapped="true">takes Trouble Call</text>
+<text x="26" y="44" fill="#8FA3B5" text-anchor="start" dominant-baseline="middle" data-wrapped="false">Activities</text>
+<text x="26" y="96" fill="#8FA3B5" text-anchor="start" dominant-baseline="middle" data-wrapped="false">Tasks</text>
+<line x1="24" y1="140" x2="518" y2="140" stroke="#E8B04A" stroke-width="1.2" stroke-dasharray="7 5" />
+<text x="26" y="153" fill="#E8B04A" text-anchor="start" dominant-baseline="middle" data-wrapped="false">Unreleased</text>
+<rect x="134" y="152" width="180" height="40" rx="3" ry="3" fill="#00000000" stroke="#6FB3E8" stroke-width="1"/>
+<text x="142" y="151" fill="#D8E4EE" text-anchor="start" dominant-baseline="middle" data-wrapped="true"><tspan x="142" dy="0">As a Call center Manager I</tspan><tspan x="142" dy="14">want to take over a trouble call</tspan><tspan x="142" dy="14">so that I serve a difficult</tspan><tspan x="142" dy="14">customer</tspan></text>
+</g>
+</svg>

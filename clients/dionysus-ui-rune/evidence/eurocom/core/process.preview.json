@@ -1,0 +1,708 @@
+{
+ "schema_version": "1.0",
+ "diagram_type": "process",
+ "renderer_version": "dafrion-process/1.0.0",
+ "view_iri": "urn:dafrion:diagram:preview:462669ae621e816cd93abdc483565ab0",
+ "width": 940.0,
+ "height": 472.0,
+ "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"940\" height=\"472\" viewBox=\"0 0 940 472\">\n<g font-family=\"Arial, Helvetica, sans-serif\" font-size=\"12\">\n<rect x=\"48\" y=\"48\" width=\"110\" height=\"44\" rx=\"3\" ry=\"3\" fill=\"#00000000\" stroke=\"#6FB3E8\" stroke-width=\"1\"/>\n<text x=\"103\" y=\"70\" fill=\"#D8E4EE\" text-anchor=\"middle\" dominant-baseline=\"middle\" data-wrapped=\"false\">Call Center</text>\n<rect x=\"48\" y=\"164\" width=\"230\" height=\"44\" rx=\"3\" ry=\"3\" fill=\"#00000000\" stroke=\"#6FB3E8\" stroke-width=\"1\"/>\n<text x=\"163\" y=\"186\" fill=\"#D8E4EE\" text-anchor=\"middle\" dominant-baseline=\"middle\" data-wrapped=\"false\">Customer Relationship Management</text>\n<rect x=\"48\" y=\"396\" width=\"144\" height=\"44\" rx=\"3\" ry=\"3\" fill=\"#00000000\" stroke=\"#6FB3E8\" stroke-width=\"1\"/>\n<text x=\"120\" y=\"418\" fill=\"#D8E4EE\" text-anchor=\"middle\" dominant-baseline=\"middle\" data-wrapped=\"false\">Customer Support</text>\n<rect x=\"426\" y=\"48\" width=\"172\" height=\"44\" rx=\"3\" ry=\"3\" fill=\"#00000000\" stroke=\"#6FB3E8\" stroke-width=\"1\"/>\n<text x=\"512\" y=\"70\" fill=\"#D8E4EE\" text-anchor=\"middle\" dominant-baseline=\"middle\" data-wrapped=\"false\">Customer acquisition</text>\n<rect x=\"303\" y=\"280\" width=\"151\" height=\"44\" rx=\"3\" ry=\"3\" fill=\"#00000000\" stroke=\"#6FB3E8\" stroke-width=\"1\"/>\n<text x=\"378.5\" y=\"302\" fill=\"#D8E4EE\" text-anchor=\"middle\" dominant-baseline=\"middle\" data-wrapped=\"false\">Customer services</text>\n<rect x=\"48\" y=\"280\" width=\"207\" height=\"44\" rx=\"3\" ry=\"3\" fill=\"#00000000\" stroke=\"#6FB3E8\" stroke-width=\"1\"/>\n<text x=\"151.5\" y=\"302\" fill=\"#D8E4EE\" text-anchor=\"middle\" dominant-baseline=\"middle\" data-wrapped=\"false\">Field Services Management</text>\n<rect x=\"240\" y=\"396\" width=\"230\" height=\"44\" rx=\"3\" ry=\"3\" fill=\"#00000000\" stroke=\"#6FB3E8\" stroke-width=\"1\"/>\n<text x=\"355\" y=\"418\" fill=\"#D8E4EE\" text-anchor=\"middle\" dominant-baseline=\"middle\" data-wrapped=\"false\">Get sales by employees and SLA</text>\n<rect x=\"518\" y=\"396\" width=\"130\" height=\"44\" rx=\"3\" ry=\"3\" fill=\"#00000000\" stroke=\"#6FB3E8\" stroke-width=\"1\"/>\n<text x=\"583\" y=\"418\" fill=\"#D8E4EE\" text-anchor=\"middle\" dominant-baseline=\"middle\" data-wrapped=\"false\">Perform Repair</text>\n<rect x=\"696\" y=\"396\" width=\"172\" height=\"44\" rx=\"3\" ry=\"3\" fill=\"#00000000\" stroke=\"#6FB3E8\" stroke-width=\"1\"/>\n<text x=\"782\" y=\"418\" fill=\"#D8E4EE\" text-anchor=\"middle\" dominant-baseline=\"middle\" data-wrapped=\"false\">Performs Maintenance</text>\n<rect x=\"484\" y=\"164\" width=\"158\" height=\"44\" rx=\"3\" ry=\"3\" fill=\"#00000000\" stroke=\"#6FB3E8\" stroke-width=\"1\"/>\n<text x=\"563\" y=\"186\" fill=\"#D8E4EE\" text-anchor=\"middle\" dominant-baseline=\"middle\" data-wrapped=\"false\">ProcureTrasmitters</text>\n<rect x=\"326\" y=\"164\" width=\"110\" height=\"44\" rx=\"3\" ry=\"3\" fill=\"#00000000\" stroke=\"#6FB3E8\" stroke-width=\"1\"/>\n<text x=\"381\" y=\"186\" fill=\"#D8E4EE\" text-anchor=\"middle\" dominant-baseline=\"middle\" data-wrapped=\"false\">Procurement</text>\n<rect x=\"206\" y=\"48\" width=\"172\" height=\"44\" rx=\"3\" ry=\"3\" fill=\"#00000000\" stroke=\"#6FB3E8\" stroke-width=\"1\"/>\n<text x=\"292\" y=\"70\" fill=\"#D8E4EE\" text-anchor=\"middle\" dominant-baseline=\"middle\" data-wrapped=\"false\">Warehouse management</text>\n<line x1=\"512\" y1=\"92\" x2=\"512\" y2=\"116\" stroke=\"#6FB3E8\" stroke-width=\"1.3\" />\n<line x1=\"512\" y1=\"116\" x2=\"658\" y2=\"116\" stroke=\"#6FB3E8\" stroke-width=\"1.3\" />\n<line x1=\"658\" y1=\"116\" x2=\"658\" y2=\"348\" stroke=\"#6FB3E8\" stroke-width=\"1.3\" />\n<line x1=\"658\" y1=\"348\" x2=\"583\" y2=\"348\" stroke=\"#6FB3E8\" stroke-width=\"1.3\" />\n<line x1=\"583\" y1=\"348\" x2=\"583\" y2=\"396\" stroke=\"#6FB3E8\" stroke-width=\"1.3\" />\n<polygon points=\"583,396 578.5,387 587.5,387\" fill=\"#6FB3E8\" stroke=\"#6FB3E8\" stroke-width=\"1\"/>\n<line x1=\"103\" y1=\"92\" x2=\"103\" y2=\"122\" stroke=\"#6FB3E8\" stroke-width=\"1.3\" />\n<line x1=\"103\" y1=\"122\" x2=\"163\" y2=\"122\" stroke=\"#6FB3E8\" stroke-width=\"1.3\" />\n<line x1=\"163\" y1=\"122\" x2=\"163\" y2=\"164\" stroke=\"#6FB3E8\" stroke-width=\"1.3\" />\n<polygon points=\"163,164 158.5,155 167.5,155\" fill=\"#6FB3E8\" stroke=\"#6FB3E8\" stroke-width=\"1\"/>\n<line x1=\"151.5\" y1=\"324\" x2=\"151.5\" y2=\"360\" stroke=\"#6FB3E8\" stroke-width=\"1.3\" />\n<line x1=\"151.5\" y1=\"360\" x2=\"583\" y2=\"360\" stroke=\"#6FB3E8\" stroke-width=\"1.3\" />\n<line x1=\"583\" y1=\"360\" x2=\"583\" y2=\"396\" stroke=\"#6FB3E8\" stroke-width=\"1.3\" />\n<polygon points=\"583,396 578.5,387 587.5,387\" fill=\"#6FB3E8\" stroke=\"#6FB3E8\" stroke-width=\"1\"/>\n<line x1=\"292\" y1=\"92\" x2=\"292\" y2=\"134\" stroke=\"#6FB3E8\" stroke-width=\"1.3\" />\n<line x1=\"292\" y1=\"134\" x2=\"563\" y2=\"134\" stroke=\"#6FB3E8\" stroke-width=\"1.3\" />\n<line x1=\"563\" y1=\"134\" x2=\"563\" y2=\"164\" stroke=\"#6FB3E8\" stroke-width=\"1.3\" />\n<polygon points=\"563,164 558.5,155 567.5,155\" fill=\"#6FB3E8\" stroke=\"#6FB3E8\" stroke-width=\"1\"/>\n<line x1=\"163\" y1=\"208\" x2=\"163\" y2=\"256\" stroke=\"#6FB3E8\" stroke-width=\"1.3\" />\n<line x1=\"163\" y1=\"256\" x2=\"32\" y2=\"256\" stroke=\"#6FB3E8\" stroke-width=\"1.3\" />\n<line x1=\"32\" y1=\"256\" x2=\"32\" y2=\"372\" stroke=\"#6FB3E8\" stroke-width=\"1.3\" />\n<line x1=\"32\" y1=\"372\" x2=\"120\" y2=\"372\" stroke=\"#6FB3E8\" stroke-width=\"1.3\" />\n<line x1=\"120\" y1=\"372\" x2=\"120\" y2=\"396\" stroke=\"#6FB3E8\" stroke-width=\"1.3\" />\n<polygon points=\"120,396 115.5,387 124.5,387\" fill=\"#6FB3E8\" stroke=\"#6FB3E8\" stroke-width=\"1\"/>\n<line x1=\"292\" y1=\"92\" x2=\"292\" y2=\"116\" stroke=\"#6FB3E8\" stroke-width=\"1.3\" />\n<line x1=\"292\" y1=\"116\" x2=\"381\" y2=\"116\" stroke=\"#6FB3E8\" stroke-width=\"1.3\" />\n<line x1=\"381\" y1=\"116\" x2=\"381\" y2=\"164\" stroke=\"#6FB3E8\" stroke-width=\"1.3\" />\n<polygon points=\"381,164 376.5,155 385.5,155\" fill=\"#6FB3E8\" stroke=\"#6FB3E8\" stroke-width=\"1\"/>\n<line x1=\"139.5\" y1=\"280\" x2=\"139.5\" y2=\"258\" stroke=\"#6FB3E8\" stroke-width=\"1.3\" />\n<line x1=\"139.5\" y1=\"258\" x2=\"163.5\" y2=\"258\" stroke=\"#6FB3E8\" stroke-width=\"1.3\" />\n<line x1=\"163.5\" y1=\"258\" x2=\"163.5\" y2=\"280\" stroke=\"#6FB3E8\" stroke-width=\"1.3\" />\n<polygon points=\"163.5,280 159,271 168,271\" fill=\"#6FB3E8\" stroke=\"#6FB3E8\" stroke-width=\"1\"/>\n<line x1=\"151.5\" y1=\"324\" x2=\"151.5\" y2=\"360\" stroke=\"#6FB3E8\" stroke-width=\"1.3\" />\n<line x1=\"151.5\" y1=\"360\" x2=\"355\" y2=\"360\" stroke=\"#6FB3E8\" stroke-width=\"1.3\" />\n<line x1=\"355\" y1=\"360\" x2=\"355\" y2=\"396\" stroke=\"#6FB3E8\" stroke-width=\"1.3\" />\n<polygon points=\"355,396 350.5,387 359.5,387\" fill=\"#6FB3E8\" stroke=\"#6FB3E8\" stroke-width=\"1\"/>\n<line x1=\"163\" y1=\"208\" x2=\"163\" y2=\"250\" stroke=\"#6FB3E8\" stroke-width=\"1.3\" />\n<line x1=\"163\" y1=\"250\" x2=\"378.5\" y2=\"250\" stroke=\"#6FB3E8\" stroke-width=\"1.3\" />\n<line x1=\"378.5\" y1=\"250\" x2=\"378.5\" y2=\"280\" stroke=\"#6FB3E8\" stroke-width=\"1.3\" />\n<polygon points=\"378.5,280 374,271 383,271\" fill=\"#6FB3E8\" stroke=\"#6FB3E8\" stroke-width=\"1\"/>\n<line x1=\"151.5\" y1=\"324\" x2=\"151.5\" y2=\"372\" stroke=\"#6FB3E8\" stroke-width=\"1.3\" />\n<line x1=\"151.5\" y1=\"372\" x2=\"782\" y2=\"372\" stroke=\"#6FB3E8\" stroke-width=\"1.3\" />\n<line x1=\"782\" y1=\"372\" x2=\"782\" y2=\"396\" stroke=\"#6FB3E8\" stroke-width=\"1.3\" />\n<polygon points=\"782,396 777.5,387 786.5,387\" fill=\"#6FB3E8\" stroke=\"#6FB3E8\" stroke-width=\"1\"/>\n<line x1=\"151.5\" y1=\"324\" x2=\"151.5\" y2=\"348\" stroke=\"#6FB3E8\" stroke-width=\"1.3\" />\n<line x1=\"151.5\" y1=\"348\" x2=\"120\" y2=\"348\" stroke=\"#6FB3E8\" stroke-width=\"1.3\" />\n<line x1=\"120\" y1=\"348\" x2=\"120\" y2=\"396\" stroke=\"#6FB3E8\" stroke-width=\"1.3\" />\n<polygon points=\"120,396 115.5,387 124.5,387\" fill=\"#6FB3E8\" stroke=\"#6FB3E8\" stroke-width=\"1\"/>\n<line x1=\"381\" y1=\"208\" x2=\"381\" y2=\"238\" stroke=\"#6FB3E8\" stroke-width=\"1.3\" />\n<line x1=\"381\" y1=\"238\" x2=\"151.5\" y2=\"238\" stroke=\"#6FB3E8\" stroke-width=\"1.3\" />\n<line x1=\"151.5\" y1=\"238\" x2=\"151.5\" y2=\"280\" stroke=\"#6FB3E8\" stroke-width=\"1.3\" />\n<polygon points=\"151.5,280 147,271 156,271\" fill=\"#6FB3E8\" stroke=\"#6FB3E8\" stroke-width=\"1\"/>\n</g>\n</svg>\n",
+ "hits": [
+  {
+   "occurrence_id": "urn:dafrion:diagram:preview:462669ae621e816cd93abdc483565ab0:connector:346f1f433e4eba395363fa21",
+   "source": {
+    "kind": "relationship",
+    "iri": "urn:daf:model:2b098f05-3cc7-4637-9a68-0dad07564747#relationship_2201bbba_d10c_46ec_9565_f852eca5c3b8",
+    "source": "urn:daf:model:2b098f05-3cc7-4637-9a68-0dad07564747#element_4e5b17dc_7c3d_4aa1_bd8f_0052f67b24b8",
+    "target": "urn:daf:model:2b098f05-3cc7-4637-9a68-0dad07564747#element_11c00595_dfab_426f_a41e_a1af571bd3bc"
+   },
+   "role": "flow",
+   "label": "",
+   "bounds": {
+    "x": 103.0,
+    "y": 92.0,
+    "width": 60.0,
+    "height": 72.0
+   },
+   "path": [
+    [
+     103.0,
+     92.0
+    ],
+    [
+     103.0,
+     122.0
+    ],
+    [
+     163.0,
+     122.0
+    ],
+    [
+     163.0,
+     164.0
+    ]
+   ]
+  },
+  {
+   "occurrence_id": "urn:dafrion:diagram:preview:462669ae621e816cd93abdc483565ab0:connector:35c09cec1564fea2544e0b76",
+   "source": {
+    "kind": "relationship",
+    "iri": "urn:daf:model:2b098f05-3cc7-4637-9a68-0dad07564747#relationship_fd951d65_bfe6_4728_83af_7f81e0fe9fa7",
+    "source": "urn:daf:model:2b098f05-3cc7-4637-9a68-0dad07564747#element_75622737_4a5e_4998_9905_80ad2218f9ee",
+    "target": "urn:daf:model:2b098f05-3cc7-4637-9a68-0dad07564747#element_d0962d4a_792e_445b_9139_2078a6441c40"
+   },
+   "role": "flow",
+   "label": "",
+   "bounds": {
+    "x": 151.5,
+    "y": 208.0,
+    "width": 229.5,
+    "height": 72.0
+   },
+   "path": [
+    [
+     381.0,
+     208.0
+    ],
+    [
+     381.0,
+     238.0
+    ],
+    [
+     151.5,
+     238.0
+    ],
+    [
+     151.5,
+     280.0
+    ]
+   ]
+  },
+  {
+   "occurrence_id": "urn:dafrion:diagram:preview:462669ae621e816cd93abdc483565ab0:connector:500a7c75d2f586038d302ba4",
+   "source": {
+    "kind": "relationship",
+    "iri": "urn:daf:model:2b098f05-3cc7-4637-9a68-0dad07564747#relationship_abc60364_b9d6_45fb_8382_db8ddf53b8d5",
+    "source": "urn:daf:model:2b098f05-3cc7-4637-9a68-0dad07564747#element_d0962d4a_792e_445b_9139_2078a6441c40",
+    "target": "urn:daf:model:2b098f05-3cc7-4637-9a68-0dad07564747#element_e31d9c2d_9e87_4606_80d9_2efb93c4076a"
+   },
+   "role": "flow",
+   "label": "",
+   "bounds": {
+    "x": 151.5,
+    "y": 324.0,
+    "width": 630.5,
+    "height": 72.0
+   },
+   "path": [
+    [
+     151.5,
+     324.0
+    ],
+    [
+     151.5,
+     372.0
+    ],
+    [
+     782.0,
+     372.0
+    ],
+    [
+     782.0,
+     396.0
+    ]
+   ]
+  },
+  {
+   "occurrence_id": "urn:dafrion:diagram:preview:462669ae621e816cd93abdc483565ab0:connector:65ae92c0dfea67cee4e2df8a",
+   "source": {
+    "kind": "relationship",
+    "iri": "urn:daf:model:2b098f05-3cc7-4637-9a68-0dad07564747#relationship_c2b1a6b2_7b7e_450a_853d_402693db02f5",
+    "source": "urn:daf:model:2b098f05-3cc7-4637-9a68-0dad07564747#element_d0962d4a_792e_445b_9139_2078a6441c40",
+    "target": "urn:daf:model:2b098f05-3cc7-4637-9a68-0dad07564747#element_25f1d7e2_3339_4f9c_b6ef_6c91543e5b26"
+   },
+   "role": "flow",
+   "label": "",
+   "bounds": {
+    "x": 120.0,
+    "y": 324.0,
+    "width": 31.5,
+    "height": 72.0
+   },
+   "path": [
+    [
+     151.5,
+     324.0
+    ],
+    [
+     151.5,
+     348.0
+    ],
+    [
+     120.0,
+     348.0
+    ],
+    [
+     120.0,
+     396.0
+    ]
+   ]
+  },
+  {
+   "occurrence_id": "urn:dafrion:diagram:preview:462669ae621e816cd93abdc483565ab0:connector:6ca289782829faf9ed4607a3",
+   "source": {
+    "kind": "relationship",
+    "iri": "urn:daf:model:2b098f05-3cc7-4637-9a68-0dad07564747#relationship_7de822d1_689c_4ee6_8bc1_c2d41189646e",
+    "source": "urn:daf:model:2b098f05-3cc7-4637-9a68-0dad07564747#element_d0962d4a_792e_445b_9139_2078a6441c40",
+    "target": "urn:daf:model:2b098f05-3cc7-4637-9a68-0dad07564747#element_d0962d4a_792e_445b_9139_2078a6441c40"
+   },
+   "role": "flow",
+   "label": "",
+   "bounds": {
+    "x": 139.5,
+    "y": 258.0,
+    "width": 24.0,
+    "height": 22.0
+   },
+   "path": [
+    [
+     139.5,
+     280.0
+    ],
+    [
+     139.5,
+     258.0
+    ],
+    [
+     163.5,
+     258.0
+    ],
+    [
+     163.5,
+     280.0
+    ]
+   ]
+  },
+  {
+   "occurrence_id": "urn:dafrion:diagram:preview:462669ae621e816cd93abdc483565ab0:connector:7b5c330d4e8cc62a1f56e87a",
+   "source": {
+    "kind": "relationship",
+    "iri": "urn:daf:model:2b098f05-3cc7-4637-9a68-0dad07564747#relationship_75d460b4_d416_4975_b108_e2c0ca192eb6",
+    "source": "urn:daf:model:2b098f05-3cc7-4637-9a68-0dad07564747#element_7709ed0f_6aeb_4973_8e8e_76e3de15a25d",
+    "target": "urn:daf:model:2b098f05-3cc7-4637-9a68-0dad07564747#element_75622737_4a5e_4998_9905_80ad2218f9ee"
+   },
+   "role": "flow",
+   "label": "",
+   "bounds": {
+    "x": 292.0,
+    "y": 92.0,
+    "width": 89.0,
+    "height": 72.0
+   },
+   "path": [
+    [
+     292.0,
+     92.0
+    ],
+    [
+     292.0,
+     116.0
+    ],
+    [
+     381.0,
+     116.0
+    ],
+    [
+     381.0,
+     164.0
+    ]
+   ]
+  },
+  {
+   "occurrence_id": "urn:dafrion:diagram:preview:462669ae621e816cd93abdc483565ab0:connector:7bca843615e400d99ec980ed",
+   "source": {
+    "kind": "relationship",
+    "iri": "urn:daf:model:2b098f05-3cc7-4637-9a68-0dad07564747#relationship_21fe5d3e_0afb_4f14_bc6c_b5a83b2fe70a",
+    "source": "urn:daf:model:2b098f05-3cc7-4637-9a68-0dad07564747#element_ae72902e_8427_45c1_b3b9_13f0d000601e",
+    "target": "urn:daf:model:2b098f05-3cc7-4637-9a68-0dad07564747#element_d33a6b61_ee5c_4786_9715_102b6305046b"
+   },
+   "role": "flow",
+   "label": "",
+   "bounds": {
+    "x": 512.0,
+    "y": 92.0,
+    "width": 146.0,
+    "height": 304.0
+   },
+   "path": [
+    [
+     512.0,
+     92.0
+    ],
+    [
+     512.0,
+     116.0
+    ],
+    [
+     658.0,
+     116.0
+    ],
+    [
+     658.0,
+     348.0
+    ],
+    [
+     583.0,
+     348.0
+    ],
+    [
+     583.0,
+     396.0
+    ]
+   ]
+  },
+  {
+   "occurrence_id": "urn:dafrion:diagram:preview:462669ae621e816cd93abdc483565ab0:connector:7dfd8ff514dd324534bad569",
+   "source": {
+    "kind": "relationship",
+    "iri": "urn:daf:model:2b098f05-3cc7-4637-9a68-0dad07564747#relationship_4e3b3a5d_7e3c_4721_b2ba_b4ef7cc1500b",
+    "source": "urn:daf:model:2b098f05-3cc7-4637-9a68-0dad07564747#element_7709ed0f_6aeb_4973_8e8e_76e3de15a25d",
+    "target": "urn:daf:model:2b098f05-3cc7-4637-9a68-0dad07564747#element_89bc17b6_00cf_486c_a967_83c9a89c5992"
+   },
+   "role": "flow",
+   "label": "",
+   "bounds": {
+    "x": 292.0,
+    "y": 92.0,
+    "width": 271.0,
+    "height": 72.0
+   },
+   "path": [
+    [
+     292.0,
+     92.0
+    ],
+    [
+     292.0,
+     134.0
+    ],
+    [
+     563.0,
+     134.0
+    ],
+    [
+     563.0,
+     164.0
+    ]
+   ]
+  },
+  {
+   "occurrence_id": "urn:dafrion:diagram:preview:462669ae621e816cd93abdc483565ab0:connector:7fff027df2a8bce7a00e4adc",
+   "source": {
+    "kind": "relationship",
+    "iri": "urn:daf:model:2b098f05-3cc7-4637-9a68-0dad07564747#relationship_5bcb0b90_bc91_45a1_9d58_9d64c12aba19",
+    "source": "urn:daf:model:2b098f05-3cc7-4637-9a68-0dad07564747#element_11c00595_dfab_426f_a41e_a1af571bd3bc",
+    "target": "urn:daf:model:2b098f05-3cc7-4637-9a68-0dad07564747#element_25f1d7e2_3339_4f9c_b6ef_6c91543e5b26"
+   },
+   "role": "flow",
+   "label": "",
+   "bounds": {
+    "x": 32.0,
+    "y": 208.0,
+    "width": 131.0,
+    "height": 188.0
+   },
+   "path": [
+    [
+     163.0,
+     208.0
+    ],
+    [
+     163.0,
+     256.0
+    ],
+    [
+     32.0,
+     256.0
+    ],
+    [
+     32.0,
+     372.0
+    ],
+    [
+     120.0,
+     372.0
+    ],
+    [
+     120.0,
+     396.0
+    ]
+   ]
+  },
+  {
+   "occurrence_id": "urn:dafrion:diagram:preview:462669ae621e816cd93abdc483565ab0:connector:8376fbcec33a773901e62b6e",
+   "source": {
+    "kind": "relationship",
+    "iri": "urn:daf:model:2b098f05-3cc7-4637-9a68-0dad07564747#relationship_8fa6ca96_91de_4e6d_8cf8_90a3ce8b352d",
+    "source": "urn:daf:model:2b098f05-3cc7-4637-9a68-0dad07564747#element_d0962d4a_792e_445b_9139_2078a6441c40",
+    "target": "urn:daf:model:2b098f05-3cc7-4637-9a68-0dad07564747#element_4fda221c_eee4_4bd2_8f2a_75d33965ddf4"
+   },
+   "role": "flow",
+   "label": "",
+   "bounds": {
+    "x": 151.5,
+    "y": 324.0,
+    "width": 203.5,
+    "height": 72.0
+   },
+   "path": [
+    [
+     151.5,
+     324.0
+    ],
+    [
+     151.5,
+     360.0
+    ],
+    [
+     355.0,
+     360.0
+    ],
+    [
+     355.0,
+     396.0
+    ]
+   ]
+  },
+  {
+   "occurrence_id": "urn:dafrion:diagram:preview:462669ae621e816cd93abdc483565ab0:connector:90e7f6960ecb9065733c7a27",
+   "source": {
+    "kind": "relationship",
+    "iri": "urn:daf:model:2b098f05-3cc7-4637-9a68-0dad07564747#relationship_a01ca297_511b_4fd8_868e_8261ee6c97aa",
+    "source": "urn:daf:model:2b098f05-3cc7-4637-9a68-0dad07564747#element_11c00595_dfab_426f_a41e_a1af571bd3bc",
+    "target": "urn:daf:model:2b098f05-3cc7-4637-9a68-0dad07564747#element_e997a733_ac97_4cd8_ad4e_b8202b677758"
+   },
+   "role": "flow",
+   "label": "",
+   "bounds": {
+    "x": 163.0,
+    "y": 208.0,
+    "width": 215.5,
+    "height": 72.0
+   },
+   "path": [
+    [
+     163.0,
+     208.0
+    ],
+    [
+     163.0,
+     250.0
+    ],
+    [
+     378.5,
+     250.0
+    ],
+    [
+     378.5,
+     280.0
+    ]
+   ]
+  },
+  {
+   "occurrence_id": "urn:dafrion:diagram:preview:462669ae621e816cd93abdc483565ab0:connector:f8afb6fdbc332f47f30c41a1",
+   "source": {
+    "kind": "relationship",
+    "iri": "urn:daf:model:2b098f05-3cc7-4637-9a68-0dad07564747#relationship_2889011c_2fa4_4e57_9e24_82e72154bad2",
+    "source": "urn:daf:model:2b098f05-3cc7-4637-9a68-0dad07564747#element_d0962d4a_792e_445b_9139_2078a6441c40",
+    "target": "urn:daf:model:2b098f05-3cc7-4637-9a68-0dad07564747#element_d33a6b61_ee5c_4786_9715_102b6305046b"
+   },
+   "role": "flow",
+   "label": "",
+   "bounds": {
+    "x": 151.5,
+    "y": 324.0,
+    "width": 431.5,
+    "height": 72.0
+   },
+   "path": [
+    [
+     151.5,
+     324.0
+    ],
+    [
+     151.5,
+     360.0
+    ],
+    [
+     583.0,
+     360.0
+    ],
+    [
+     583.0,
+     396.0
+    ]
+   ]
+  },
+  {
+   "occurrence_id": "urn:dafrion:diagram:preview:462669ae621e816cd93abdc483565ab0:node:1b198fc5ebddef8dc609a930",
+   "source": {
+    "kind": "resource",
+    "iri": "urn:daf:model:2b098f05-3cc7-4637-9a68-0dad07564747#element_d0962d4a_792e_445b_9139_2078a6441c40"
+   },
+   "role": "activity",
+   "label": "Field Services Management",
+   "bounds": {
+    "x": 48.0,
+    "y": 280.0,
+    "width": 207.0,
+    "height": 44.0
+   },
+   "path": []
+  },
+  {
+   "occurrence_id": "urn:dafrion:diagram:preview:462669ae621e816cd93abdc483565ab0:node:1d18aa23894d70dac957299f",
+   "source": {
+    "kind": "resource",
+    "iri": "urn:daf:model:2b098f05-3cc7-4637-9a68-0dad07564747#element_4fda221c_eee4_4bd2_8f2a_75d33965ddf4"
+   },
+   "role": "activity",
+   "label": "Get sales by employees and SLA",
+   "bounds": {
+    "x": 240.0,
+    "y": 396.0,
+    "width": 230.0,
+    "height": 44.0
+   },
+   "path": []
+  },
+  {
+   "occurrence_id": "urn:dafrion:diagram:preview:462669ae621e816cd93abdc483565ab0:node:2b0b333a610607ffd8a46f9f",
+   "source": {
+    "kind": "resource",
+    "iri": "urn:daf:model:2b098f05-3cc7-4637-9a68-0dad07564747#element_7709ed0f_6aeb_4973_8e8e_76e3de15a25d"
+   },
+   "role": "activity",
+   "label": "Warehouse management",
+   "bounds": {
+    "x": 206.0,
+    "y": 48.0,
+    "width": 172.0,
+    "height": 44.0
+   },
+   "path": []
+  },
+  {
+   "occurrence_id": "urn:dafrion:diagram:preview:462669ae621e816cd93abdc483565ab0:node:315b4459d90a3aa079596151",
+   "source": {
+    "kind": "resource",
+    "iri": "urn:daf:model:2b098f05-3cc7-4637-9a68-0dad07564747#element_89bc17b6_00cf_486c_a967_83c9a89c5992"
+   },
+   "role": "activity",
+   "label": "ProcureTrasmitters",
+   "bounds": {
+    "x": 484.0,
+    "y": 164.0,
+    "width": 158.0,
+    "height": 44.0
+   },
+   "path": []
+  },
+  {
+   "occurrence_id": "urn:dafrion:diagram:preview:462669ae621e816cd93abdc483565ab0:node:3333326b4161366b0089b27f",
+   "source": {
+    "kind": "resource",
+    "iri": "urn:daf:model:2b098f05-3cc7-4637-9a68-0dad07564747#element_11c00595_dfab_426f_a41e_a1af571bd3bc"
+   },
+   "role": "activity",
+   "label": "Customer Relationship Management",
+   "bounds": {
+    "x": 48.0,
+    "y": 164.0,
+    "width": 230.0,
+    "height": 44.0
+   },
+   "path": []
+  },
+  {
+   "occurrence_id": "urn:dafrion:diagram:preview:462669ae621e816cd93abdc483565ab0:node:414eb00638097b501559a4ea",
+   "source": {
+    "kind": "resource",
+    "iri": "urn:daf:model:2b098f05-3cc7-4637-9a68-0dad07564747#element_4e5b17dc_7c3d_4aa1_bd8f_0052f67b24b8"
+   },
+   "role": "activity",
+   "label": "Call Center",
+   "bounds": {
+    "x": 48.0,
+    "y": 48.0,
+    "width": 110.0,
+    "height": 44.0
+   },
+   "path": []
+  },
+  {
+   "occurrence_id": "urn:dafrion:diagram:preview:462669ae621e816cd93abdc483565ab0:node:4d8c1129618755c04eeb3bce",
+   "source": {
+    "kind": "resource",
+    "iri": "urn:daf:model:2b098f05-3cc7-4637-9a68-0dad07564747#element_ae72902e_8427_45c1_b3b9_13f0d000601e"
+   },
+   "role": "activity",
+   "label": "Customer acquisition",
+   "bounds": {
+    "x": 426.0,
+    "y": 48.0,
+    "width": 172.0,
+    "height": 44.0
+   },
+   "path": []
+  },
+  {
+   "occurrence_id": "urn:dafrion:diagram:preview:462669ae621e816cd93abdc483565ab0:node:51587e14dc68e5c4343f46eb",
+   "source": {
+    "kind": "resource",
+    "iri": "urn:daf:model:2b098f05-3cc7-4637-9a68-0dad07564747#element_e997a733_ac97_4cd8_ad4e_b8202b677758"
+   },
+   "role": "activity",
+   "label": "Customer services",
+   "bounds": {
+    "x": 303.0,
+    "y": 280.0,
+    "width": 151.0,
+    "height": 44.0
+   },
+   "path": []
+  },
+  {
+   "occurrence_id": "urn:dafrion:diagram:preview:462669ae621e816cd93abdc483565ab0:node:81f8351f6afa90ed07b4aba2",
+   "source": {
+    "kind": "resource",
+    "iri": "urn:daf:model:2b098f05-3cc7-4637-9a68-0dad07564747#element_e31d9c2d_9e87_4606_80d9_2efb93c4076a"
+   },
+   "role": "activity",
+   "label": "Performs Maintenance",
+   "bounds": {
+    "x": 696.0,
+    "y": 396.0,
+    "width": 172.0,
+    "height": 44.0
+   },
+   "path": []
+  },
+  {
+   "occurrence_id": "urn:dafrion:diagram:preview:462669ae621e816cd93abdc483565ab0:node:b8050f41c1ecbd86f94e897a",
+   "source": {
+    "kind": "resource",
+    "iri": "urn:daf:model:2b098f05-3cc7-4637-9a68-0dad07564747#element_75622737_4a5e_4998_9905_80ad2218f9ee"
+   },
+   "role": "activity",
+   "label": "Procurement",
+   "bounds": {
+    "x": 326.0,
+    "y": 164.0,
+    "width": 110.0,
+    "height": 44.0
+   },
+   "path": []
+  },
+  {
+   "occurrence_id": "urn:dafrion:diagram:preview:462669ae621e816cd93abdc483565ab0:node:c1917cb74c588caa7c55cb60",
+   "source": {
+    "kind": "resource",
+    "iri": "urn:daf:model:2b098f05-3cc7-4637-9a68-0dad07564747#element_d33a6b61_ee5c_4786_9715_102b6305046b"
+   },
+   "role": "activity",
+   "label": "Perform Repair",
+   "bounds": {
+    "x": 518.0,
+    "y": 396.0,
+    "width": 130.0,
+    "height": 44.0
+   },
+   "path": []
+  },
+  {
+   "occurrence_id": "urn:dafrion:diagram:preview:462669ae621e816cd93abdc483565ab0:node:f3888529d1d09ebbf71a9a49",
+   "source": {
+    "kind": "resource",
+    "iri": "urn:daf:model:2b098f05-3cc7-4637-9a68-0dad07564747#element_25f1d7e2_3339_4f9c_b6ef_6c91543e5b26"
+   },
+   "role": "activity",
+   "label": "Customer Support",
+   "bounds": {
+    "x": 48.0,
+    "y": 396.0,
+    "width": 144.0,
+    "height": 44.0
+   },
+   "path": []
+  }
+ ],
+ "selection": [
+  {
+   "iri": "urn:daf:model:2b098f05-3cc7-4637-9a68-0dad07564747#element_11c00595_dfab_426f_a41e_a1af571bd3bc",
+   "kind": "resource",
+   "outcome": "included"
+  },
+  {
+   "iri": "urn:daf:model:2b098f05-3cc7-4637-9a68-0dad07564747#element_25f1d7e2_3339_4f9c_b6ef_6c91543e5b26",
+   "kind": "resource",
+   "outcome": "included"
+  },
+  {
+   "iri": "urn:daf:model:2b098f05-3cc7-4637-9a68-0dad07564747#element_4e5b17dc_7c3d_4aa1_bd8f_0052f67b24b8",
+   "kind": "resource",
+   "outcome": "included"
+  },
+  {
+   "iri": "urn:daf:model:2b098f05-3cc7-4637-9a68-0dad07564747#element_4fda221c_eee4_4bd2_8f2a_75d33965ddf4",
+   "kind": "resource",
+   "outcome": "included"
+  },
+  {
+   "iri": "urn:daf:model:2b098f05-3cc7-4637-9a68-0dad07564747#element_75622737_4a5e_4998_9905_80ad2218f9ee",
+   "kind": "resource",
+   "outcome": "included"
+  },
+  {
+   "iri": "urn:daf:model:2b098f05-3cc7-4637-9a68-0dad07564747#element_7709ed0f_6aeb_4973_8e8e_76e3de15a25d",
+   "kind": "resource",
+   "outcome": "included"
+  },
+  {
+   "iri": "urn:daf:model:2b098f05-3cc7-4637-9a68-0dad07564747#element_89bc17b6_00cf_486c_a967_83c9a89c5992",
+   "kind": "resource",
+   "outcome": "included"
+  },
+  {
+   "iri": "urn:daf:model:2b098f05-3cc7-4637-9a68-0dad07564747#element_ae72902e_8427_45c1_b3b9_13f0d000601e",
+   "kind": "resource",
+   "outcome": "included"
+  },
+  {
+   "iri": "urn:daf:model:2b098f05-3cc7-4637-9a68-0dad07564747#element_d0962d4a_792e_445b_9139_2078a6441c40",
+   "kind": "resource",
+   "outcome": "included"
+  },
+  {
+   "iri": "urn:daf:model:2b098f05-3cc7-4637-9a68-0dad07564747#element_d33a6b61_ee5c_4786_9715_102b6305046b",
+   "kind": "resource",
+   "outcome": "included"
+  },
+  {
+   "iri": "urn:daf:model:2b098f05-3cc7-4637-9a68-0dad07564747#element_e31d9c2d_9e87_4606_80d9_2efb93c4076a",
+   "kind": "resource",
+   "outcome": "included"
+  },
+  {
+   "iri": "urn:daf:model:2b098f05-3cc7-4637-9a68-0dad07564747#element_e997a733_ac97_4cd8_ad4e_b8202b677758",
+   "kind": "resource",
+   "outcome": "included"
+  }
+ ],
+ "readiness": {
+  "status": "ready"
+ },
+ "diagnostics": [],
+ "source_revision": "5f120904bb43b6687acbc8649c7b8951a8be21388192822e0f27917345bc1a64",
+ "canonical_digest": "7e3c75fd827f7db115e47aefbef1c2213fe1e558acd305fc7363ce90e7ccf8cf",
+ "layout_editable": true
+}
