@@ -25,6 +25,20 @@ pub mod canvas;
 /// Models and dependencies drawn as ArchitectureCanvas figures: database schema, dependency
 /// graph, requirement traceability, security matrix, data platform integration, SBGN (#99–#104).
 pub mod models;
+/// Shared constructors and the grid router of the catalogue's figures (#74).
+pub(crate) mod kit;
+/// Flow and process: flowchart, swimlane, process, data flow, state machine, sequence (#89–#94).
+pub mod flow;
+/// GridCanvas boards: kanban, story map, service blueprint, event model (#77, #95, #96, #115, #116).
+pub mod board;
+/// Hierarchy and sets: tree, org chart, pyramid and funnel, Venn, treemap, fishbone, loop (#105–#111).
+pub mod hierarchy;
+/// Planning and time: timeline, Gantt, schedule network, steps, git graph, user journey (#112–#119).
+pub mod planning;
+/// Data charts: bar, line, scatter, radar, polar, waterfall, heatmap, Sankey, unit grid (#120–#128).
+pub mod charts;
+/// Strategy and spatial: quadrant, Wardley map, exploded axonometric, axonometric plan (#129–#132).
+pub mod strategy;
 
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub struct Point {

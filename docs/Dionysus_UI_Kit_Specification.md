@@ -182,7 +182,7 @@ Apply G1, G2, G4 and G7. Same input produces identical generated files. Record d
 
 ## 8. Advanced visualization (post-conformance)
 
-Shared algorithms and renderer-independent data for GraphCanvas, DiagramEditor, ProcessCanvas (BPMN), StockFlowCanvas, MapCanvas, RadarCanvas, Timeline, ChartPanel, MatrixView, TopologyView, ImpactGraph and SimulationPlayer. First prove a DAF diagram editor: zoom/pan, node/edge selection, property inspection and model-driven commands. Reuse existing Dafrion/R3AKT algorithms after checking interfaces; no requirement to port existing product frontends. Handwritten views may use renderer-native graphics but must obey controller rules.
+Shared algorithms and renderer-independent data for GraphCanvas, DiagramEditor, ProcessCanvas (BPMN), StockFlowCanvas, MapCanvas, RadarCanvas, Timeline, ChartPanel, MatrixView, TopologyView, ImpactGraph and SimulationPlayer. First prove a DAF diagram editor: zoom/pan, node/edge selection, property inspection and model-driven commands. Reuse existing Dafrion/R3AKT algorithms after checking interfaces; no requirement to port existing product frontends. Handwritten views may use renderer-native graphics but must obey controller rules. The diagram catalogue (#74) is implemented as typed host snapshots laid out onto ArchitectureCanvas's renderer-independent display list (boxes, stadiums, diamonds, ellipses, polygons, data marks, wires), one module per catalogue group in `dionysus-visualization`; the separate ChartView, TimeView, GridCanvas, MatrixView, SequenceView and IsoView widgets are served by that display list (ADR-014, approved by the owner on 2026-12-03).
 
 ## 9. Certification matrix
 

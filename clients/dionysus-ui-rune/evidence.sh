@@ -76,6 +76,13 @@ done
 for scene in create create-quicklink create-after create-light; do
   env -u DISPLAY -u WAYLAND_DISPLAY target/debug/dionysus-architecture-gallery --scene $scene --settle --snap $e/architecture/$scene.png > /dev/null
 done
+# The rest of the diagram catalogue (DigitalRust #74: #89-#96, #105-#132): one fixture per notation, dark and light.
+mkdir -p $e/catalogue
+for scene in flowchart swimlane process data-flow sequence state-machine service-blueprint event-model tree org-chart pyramid venn treemap fishbone loop timeline gantt schedule-network kanban story-map steps git-graph user-journey bar line scatter radar polar waterfall heatmap sankey unit-grid quadrant wardley exploded plan; do
+  for look in "" -light; do
+    env -u DISPLAY -u WAYLAND_DISPLAY target/debug/dionysus-architecture-gallery --scene $scene$look --settle --snap $e/catalogue/$scene$look.png > /dev/null
+  done
+done
 # Visual certification (Phase 5): the reference screenshots in evidence/visual/ (tests/visual.rs).
 DUK_BLESS=1 cargo test --test visual
 cargo test 2>&1 | grep -E '^test |test result' > $e/tests.txt
