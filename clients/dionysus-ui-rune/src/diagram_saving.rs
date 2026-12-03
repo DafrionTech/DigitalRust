@@ -51,7 +51,6 @@ pub fn keep_saved(s: &mut Ui) -> (bool, Option<f64>) {
             DiagramAnswer::Read(Ok(read)) => match DiagramViewState::try_from(&read.state) {
                 Ok(state) => {
                     let d = &mut s.diagram;
-                    (d.moves.0, d.collapsed, d.hidden) = Default::default();
                     d.load_view_state(&state, &view, component);
                     s.diagram_saving.saved = d.view_state(&view, component).ok();
                     s.diagram_saving.version = Some(read.version);
