@@ -219,6 +219,31 @@ pub struct Hooks<S> {
 pub const ROWS_FROM_ZOOM: f32 = 0.4;
 
 /// The look's focus ring around `e`.
+/// A legend inside its drawing: `rows` on an opaque panel in the bottom-left corner, so the
+/// drawing can take the legend's room. `None` without rows. The zoom badge is top-left.
+pub fn legend_panel(key: &str, label: &str, rows: Vec<El>, frame_h: f32, k: &Skin) -> Option<El> {
+    const PAD: f32 = 6.0;
+    let n = rows.len() as f32;
+    if n == 0.0 {
+        return None;
+    }
+    let gap = k.s(2.0);
+    let h = n * k.ty.small.line_height.max(14.0) + (n - 1.0) * gap + 2.0 * PAD + 2.0;
+    Some(col().key(key).absolute(8.0, (frame_h - h - 8.0).max(8.0)).padding(PAD).gap(gap).radius(4.0).fill(k.c.page).border(1.0, k.c.border_base).role("list").label(label).children(rows))
+}
+
+/// The height [`legend_panel`] takes with `rows` rows, and its gap, for Fit to keep clear.
+/// shortcut: a 16-point line assumed (small text in every theme today); measure if one differs.
+pub fn legend_room(rows: usize) -> f32 {
+    if rows == 0 { 0.0 } else { rows as f32 * 18.0 + 24.0 }
+}
+
+/// Fits `bounds` above a legend of `rows` rows at the bottom of a `size` drawing.
+pub fn fit_above_legend(size: (f32, f32), bounds: &Rect, rows: usize) -> Viewport {
+    let room = legend_room(rows).min(size.1 / 2.0);
+    Viewport { size, ..Viewport::fit((size.0, size.1 - room), bounds) }
+}
+
 pub fn ring(k: &Skin, e: El) -> El {
     let g = k.look.theme.geometry();
     e.focus_ring(g.focus_width, g.focus_offset, k.c.border_focus)
@@ -403,7 +428,7 @@ pub fn drawing<S: 'static>(gv: &GraphView, k: &Skin, label: String, hooks: Hooks
         pills.push(ring(k, pill));
     }
     let (w, h) = v.size;
-    let zoom = row().absolute(8.0, h - 26.0).px(6.0).py(2.0).radius(4.0).fill(k.c.layer_01).border(1.0, k.c.border_base).child(text(format!("Zoom {:.0} %", z * 100.0)).font(k.ty.small).color(k.c.text_weak)).live_region(LiveRegion::Polite);
+    let zoom = row().absolute(8.0, 8.0).px(6.0).py(2.0).radius(4.0).fill(k.c.layer_01).border(1.0, k.c.border_base).child(text(format!("Zoom {:.0} %", z * 100.0)).font(k.ty.small).color(k.c.text_weak)).live_region(LiveRegion::Polite);
     col()
         .key("diagram")
         .size(w, h)
