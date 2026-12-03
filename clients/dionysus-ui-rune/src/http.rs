@@ -7,7 +7,8 @@ use crate::description::AppDescription;
 use crate::transport::{InProcess, pack, without_entity_if_list};
 use digitalrust_client_core::transport::{Answer, Call, OperationRef, Outcome, Record, Transport, Unreachable};
 use digitalrust_core::operation::FieldType;
-use digitalrust_client_http::Http;
+use digitalrust_client_http::{DiagramCallError, Http};
+use digitalrust_view::{DiagramStateRead, DiagramStateUpdateRequest, DiagramStateUpdateResult, DiagramStore};
 use digitalrust_client_runtime::RequestId;
 use digitalrust_codecs::{CodecRegistry, JsonCodec};
 use std::sync::{Arc, Mutex, mpsc};
@@ -17,9 +18,25 @@ use tokio::sync::mpsc as queue;
 pub type Wake = Arc<dyn Fn() + Send + Sync>;
 type Answered = (RequestId, Result<Outcome, Unreachable>);
 
+/// A saved diagram's view state to read, or to replace (ADR-023).
+#[derive(Clone, Debug)]
+pub enum DiagramJob {
+    Read(String),
+    Update(DiagramStateUpdateRequest),
+}
+
+/// The server's answer to a [`DiagramJob`].
+#[derive(Clone, Debug, PartialEq)]
+pub enum DiagramAnswer {
+    Read(Result<DiagramStateRead, DiagramCallError>),
+    Updated(Result<DiagramStateUpdateResult, DiagramCallError>),
+}
+
 pub struct Remote {
     calls: queue::UnboundedSender<(RequestId, Call)>,
     answers: mpsc::Receiver<Answered>,
+    diagram_jobs: queue::UnboundedSender<DiagramJob>,
+    diagram_answers: mpsc::Receiver<DiagramAnswer>,
     wake: Arc<Mutex<Option<Wake>>>,
     pub address: String,
     /// The server's listing of the component: no permission configured (Aphrodites 2.13).
@@ -82,16 +99,18 @@ impl Transport for Over {
 
 /// Which server the worker calls.
 enum Server {
-    /// This app's own, served on 127.0.0.1 and called as the named caller.
-    Serve(Arc<InProcess>, String),
+    /// This app's own, served on 127.0.0.1 and called as the named caller, its diagrams saved in
+    /// the store.
+    Serve(Arc<InProcess>, String, Arc<dyn DiagramStore>),
     /// One already running at `host:port`, called anonymously.
     Connect(String),
 }
 
 impl Remote {
-    /// Serves `server` on 127.0.0.1 and starts the worker calling it as `caller`.
-    pub fn serve(desc: &'static AppDescription, server: Arc<InProcess>, caller: &str) -> Self {
-        Self::start(desc, Server::Serve(server, caller.to_owned()))
+    /// Serves `server`, and diagrams saved in `diagrams`, on 127.0.0.1 and starts the worker
+    /// calling it as `caller`.
+    pub fn serve(desc: &'static AppDescription, server: Arc<InProcess>, caller: &str, diagrams: Arc<dyn DiagramStore>) -> Self {
+        Self::start(desc, Server::Serve(server, caller.to_owned(), diagrams))
     }
 
     /// Starts the worker calling the server already running at `authority` (`host:port`).
@@ -102,6 +121,8 @@ impl Remote {
     fn start(desc: &'static AppDescription, server: Server) -> Self {
         let (calls, mut inbox) = queue::unbounded_channel::<(RequestId, Call)>();
         let (answered, answers) = mpsc::channel();
+        let (diagram_jobs, mut diagram_inbox) = queue::unbounded_channel::<DiagramJob>();
+        let (diagram_answered, diagram_answers) = mpsc::channel();
         let (ready, started) = mpsc::channel();
         let wake: Arc<Mutex<Option<Wake>>> = Arc::default();
         let waker = wake.clone();
@@ -111,7 +132,7 @@ impl Remote {
                 let rt = tokio::runtime::Builder::new_current_thread().enable_all().build().expect("a Tokio runtime");
                 rt.block_on(async move {
                     let (address, token, local) = match server {
-                        Server::Serve(server, caller) => {
+                        Server::Serve(server, caller, diagrams) => {
                             let codecs = Arc::new(CodecRegistry::default().with(JsonCodec));
                             // A fresh token per run proves the caller to the server (Aphrodites 3.5).
                             let token = {
@@ -119,8 +140,10 @@ impl Remote {
                                 format!("{:016x}{:016x}", RandomState::new().hash_one(0), RandomState::new().hash_one(1))
                             };
                             let callers = digitalrust_axum::Callers::default().with(&token, &caller);
-                            let router: axum::Router =
-                                digitalrust_axum::components(server.manager.clone(), codecs, 64).layer(axum::Extension(callers));
+                            // The diagrams this app saves: every named caller may read and change them.
+                            let router: axum::Router = digitalrust_axum::components(server.manager.clone(), codecs, 64)
+                                .merge(digitalrust_axum::diagrams(diagrams, digitalrust_axum::named_callers()))
+                                .layer(axum::Extension(callers));
                             let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.expect("a local port");
                             let address = listener.local_addr().expect("a bound port").to_string();
                             tokio::spawn(async move { axum::serve(listener, router).await });
@@ -129,9 +152,26 @@ impl Remote {
                         Server::Connect(address) => (address, None, None),
                     };
                     let mut http = Http::new(address.clone()).component(desc.component);
+                    let mut diagram_http = Http::new(address.clone());
                     if let Some(token) = token {
-                        http = http.token(token);
+                        http = http.token(token.clone());
+                        diagram_http = diagram_http.token(token);
                     }
+                    // Diagram jobs run one after another, in order, beside the component calls.
+                    let diagram_waker = waker.clone();
+                    tokio::spawn(async move {
+                        while let Some(job) = diagram_inbox.recv().await {
+                            let answer = match job {
+                                DiagramJob::Read(iri) => DiagramAnswer::Read(diagram_http.read_diagram_state(&iri).await),
+                                DiagramJob::Update(request) => DiagramAnswer::Updated(diagram_http.update_diagram_state(&request).await),
+                            };
+                            if diagram_answered.send(answer).is_ok()
+                                && let Some(wake) = diagram_waker.lock().unwrap_or_else(|e| e.into_inner()).clone()
+                            {
+                                wake();
+                            }
+                        }
+                    });
                     for (method, field) in entity_fields(desc) {
                         http = http.entity_field(method, field);
                     }
@@ -153,13 +193,23 @@ impl Remote {
             })
             .expect("the HTTP worker thread starts");
         let (address, unrestricted) = started.recv().expect("the HTTP worker reports its port");
-        Remote { calls, answers, wake, address, unrestricted }
+        Remote { calls, answers, diagram_jobs, diagram_answers, wake, address, unrestricted }
     }
 
     /// Queues a call; nothing waits for its answer.
     pub fn send(&self, id: RequestId, call: Call) {
         // A stopped worker leaves the request pending, as a lost answer does.
         self.calls.send((id, call)).ok();
+    }
+
+    /// Queues a diagram job; its answer comes from [`Remote::diagram_answers`].
+    pub fn send_diagram(&self, job: DiagramJob) {
+        self.diagram_jobs.send(job).ok();
+    }
+
+    /// The diagram answers that arrived since the last look.
+    pub fn diagram_answers(&self) -> Vec<DiagramAnswer> {
+        self.diagram_answers.try_iter().collect()
     }
 
     /// The answers that arrived since the last look.

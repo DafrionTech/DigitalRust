@@ -20,6 +20,7 @@ pub mod bench;
 pub mod civil;
 pub mod description;
 pub mod diagram;
+pub mod diagram_saving;
 pub mod filmology;
 pub mod galaxy_view;
 pub mod graph_view;
