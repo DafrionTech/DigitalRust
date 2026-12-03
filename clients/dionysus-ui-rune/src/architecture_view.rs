@@ -21,7 +21,7 @@ use crate::graph_view::ring;
 use crate::render::Skin;
 use dionysus_visualization::architecture::{Align, Block, Figure, Head, Landscape, Notation, Outline, Role, Run, Source, Swatch, Tone, arrow, figure, svg};
 use dionysus_visualization::canvas::{CanvasEdit, Field, History, Metamodel, fresh, kind_of, name_for, place_of, quicklinks, toolbox, value};
-use dionysus_visualization::decorate::{Decorators, Icon, Rgba, TypeIcon, decorate};
+use dionysus_visualization::decorate::{Decorators, Icon, Rgba, TypeIcon, decorate, frame};
 use dionysus_visualization::edit::{HostAnswer, Proposal, ProposalId, Proposals, Revision, Snapshot};
 use dionysus_visualization::{Point, Viewport, dashes, pt};
 use rune::{Color, Drag, El, Key, KeyEvent, LineCap, LiveRegion, Path, Phase, Shape, TextEdit, TextStyle, Tx, WheelEvent, canvas, col, row, text};
@@ -726,6 +726,29 @@ fn icon_el(icon: &Icon, side: f32, k: &Skin) -> El {
                 sh.rect([c.x * s, c.y * s, c.w * s, c.h * s], colour)
             });
             canvas(shape).size(side, side).a11y_hidden()
+        }
+        Icon::Vector { size, parts } => {
+            // Stroke widths stay in points under a view box: scale them with the icon. Rune draws
+            // dashed strokes solid.
+            let inner = side - 2.0;
+            let k = inner / size.max(1.0);
+            let colour = |Rgba(r, g, b, a): Rgba| rune::color::hex(&format!("#{r:02x}{g:02x}{b:02x}")).unwrap_or(Color::WHITE).alpha(a as f32 / 255.0);
+            let shape = parts.iter().fold(Shape::new().view_box(*size, *size), |sh, p| {
+                let sh = match p.fill {
+                    Some(c) => sh.fill_svg(&p.d, colour(c)),
+                    None => sh,
+                };
+                match p.stroke {
+                    Some((c, w)) => sh.stroke_svg(&p.d, w * k, LineCap::Round, colour(c)),
+                    None => sh,
+                }
+            });
+            // In a rounded frame of its own colour, transparent inside, as Dafrion draws it.
+            let framed = row().size(side, side).center().radius(3.0).child(canvas(shape).size(inner, inner)).a11y_hidden();
+            match frame(parts) {
+                Some(c) => framed.border(0.75, colour(c)),
+                None => framed,
+            }
         }
         Icon::Letters(l) => row()
             .size(side, side)

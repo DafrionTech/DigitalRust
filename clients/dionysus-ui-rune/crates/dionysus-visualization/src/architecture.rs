@@ -1892,7 +1892,7 @@ pub fn svg(f: &Figure) -> String {
     out
 }
 
-/// A type decorator's icon in `at`: its cells scaled into it, or its letters in a ring.
+/// A type decorator's icon in `at`: its cells or vector parts scaled into it, or its letters in a ring.
 fn svg_icon(out: &mut String, t: &crate::decorate::TypeIcon, at: Rect) {
     use crate::decorate::{Icon, Rgba};
     let _ = writeln!(out, r#"<g><title>{}</title>"#, xml(&t.name));
@@ -1902,6 +1902,19 @@ fn svg_icon(out: &mut String, t: &crate::decorate::TypeIcon, at: Rect) {
             for (c, Rgba(red, g, b, a)) in cells.iter().filter(|(_, Rgba(.., a))| *a > 0) {
                 let _ = writeln!(out, r##"<rect x="{:.2}" y="{:.2}" width="{:.2}" height="{:.2}" fill="#{red:02x}{g:02x}{b:02x}" fill-opacity="{:.2}"/>"##, at.x + c.x * k, at.y + c.y * k, c.w * k, c.h * k, *a as f32 / 255.0);
             }
+        }
+        Icon::Vector { size, parts } => {
+            if let Some(Rgba(fr, fg, fb, _)) = crate::decorate::frame(parts) {
+                let _ = writeln!(out, r##"<rect x="{:.2}" y="{:.2}" width="{:.2}" height="{:.2}" rx="3" fill="none" stroke="#{fr:02x}{fg:02x}{fb:02x}" stroke-width="0.75"/>"##, at.x + 0.375, at.y + 0.375, at.w - 0.75, at.h - 0.75);
+            }
+            let _ = writeln!(out, r#"<g transform="translate({:.2} {:.2}) scale({:.4})" stroke-linecap="round" stroke-linejoin="round">"#, at.x + 1.0, at.y + 1.0, (at.w - 2.0) / size.max(1.0));
+            for p in parts {
+                let paint = |c: Option<Rgba>| c.map_or_else(|| "none".to_owned(), |Rgba(red, g, b, _)| format!("#{red:02x}{g:02x}{b:02x}"));
+                let (stroke, width) = p.stroke.map_or((None, 0.0), |(c, w)| (Some(c), w));
+                let dash = if p.dashed { r#" stroke-dasharray="3 2.25""# } else { "" };
+                let _ = writeln!(out, r#"<path d="{}" fill="{}" stroke="{}" stroke-width="{width}"{dash}/>"#, xml(&p.d), paint(p.fill), paint(stroke));
+            }
+            out.push_str("</g>\n");
         }
         Icon::Letters(l) => {
             let c = at.center();

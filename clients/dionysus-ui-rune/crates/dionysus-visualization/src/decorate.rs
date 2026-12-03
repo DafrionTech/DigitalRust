@@ -30,6 +30,8 @@ pub enum TypeText {
     #[default]
     Auto,
     Show,
+    /// Left out everywhere, decorated or not: the reader asked for names only.
+    Hide,
 }
 
 /// A figure's decorator settings.
@@ -45,10 +47,25 @@ pub struct Rgba(pub u8, pub u8, pub u8, pub u8);
 
 #[derive(Clone, Debug, PartialEq)]
 pub enum Icon {
-    /// Filled cells of a square grid `size` units wide: a pixel icon (Dafrion's are 16 by 16).
+    /// Filled cells of a square grid `size` units wide: a pixel icon.
     Cells { size: f32, cells: Vec<(Rect, Rgba)> },
+    /// A vector drawing on a square grid `size` units wide, painted part by part in order (DAF 7's
+    /// icons are 24 by 24).
+    Vector { size: f32, parts: Vec<VectorPart> },
     /// One or two letters in a ring, in the text colour: a type the host gave no icon.
     Letters(String),
+}
+
+/// One painted outline of a vector icon: SVG path data in the icon's grid, filled and then
+/// stroked as given (`None`: not painted).
+#[derive(Clone, Debug, PartialEq)]
+pub struct VectorPart {
+    pub d: String,
+    pub fill: Option<Rgba>,
+    /// Colour and width in grid units.
+    pub stroke: Option<(Rgba, f32)>,
+    /// A dashed stroke; renderers without dashes draw it solid.
+    pub dashed: bool,
 }
 
 /// A model type's icon and what a person calls the type.
@@ -69,7 +86,13 @@ pub struct Decoration {
 }
 
 /// A decorator's side, in world points.
-pub const ICON: f32 = 14.0;
+pub const ICON: f32 = 16.0;
+
+/// A vector icon's frame, as Dafrion draws it: a rounded rectangle outlined in the icon's own
+/// domain colour (its first stroke), with a transparent inside. `None` for an icon with no stroke.
+pub fn frame(parts: &[VectorPart]) -> Option<Rgba> {
+    parts.iter().find_map(|p| p.stroke.map(|(c, _)| c))
+}
 
 /// Decorates `f`'s elements with their types' icons when `d.show` says so: `kind_of` gives an
 /// element's kind (empty or `None`: untyped, not decorated) and the text that names its type on
@@ -92,6 +115,12 @@ pub fn decorate(f: &mut Figure, kind_of: impl Fn(&str) -> Option<(String, String
         .collect();
     let kinds: BTreeSet<&str> = typed.iter().map(|(_, k, _)| k.as_str()).collect();
     if mode == Decorate::Never || kinds.is_empty() || (mode == Decorate::Auto && kinds.len() < 2) {
+        if d.type_text == TypeText::Hide {
+            for (i, kind, text) in &typed {
+                let name = icons.iter().find(|t| t.kind == *kind).map_or_else(|| local(kind), |t| t.name.clone());
+                untype(&mut f.blocks[*i], [text, &name, kind, &local(kind)]);
+            }
+        }
         return;
     }
     for (i, kind, text) in typed {
@@ -116,11 +145,8 @@ pub fn decorate(f: &mut Figure, kind_of: impl Fn(&str) -> Option<(String, String
             _ => 0.0,
         };
         let at = r(a.x + a.w - inset - ICON, a.y + if inset > 0.0 { 4.0 } else { 0.0 }, ICON, ICON);
-        if d.type_text == TypeText::Auto {
-            // The type said in words: the element's tag, the type's name, its kind or the kind's
-            // last segment, whichever the notation drew.
-            let said = [text.as_str(), f.types[t].name.as_str(), kind.as_str(), local(&kind).as_str()].map(|w| w.trim().to_lowercase());
-            b.runs.retain(|r| !said.iter().any(|w| !w.is_empty() && r.text.trim().to_lowercase() == *w));
+        if d.type_text != TypeText::Show {
+            untype(b, [&text, &f.types[t].name, &kind, &local(&kind)]);
         }
         for run in &mut b.runs {
             let beside = run.rect.y < at.y + at.h && run.rect.y + run.rect.h > at.y;
@@ -131,6 +157,13 @@ pub fn decorate(f: &mut Figure, kind_of: impl Fn(&str) -> Option<(String, String
         b.name = format!("{}, {}", b.name, f.types[t].name);
         f.decorations.push(Decoration { block: b.id.clone(), kind: t, rect: at });
     }
+}
+
+/// Drops `b`'s lines that only name its type: its tag, the type's name, its kind or the kind's
+/// last segment, whichever the notation drew.
+fn untype(b: &mut crate::architecture::Block, said: [&String; 4]) {
+    let said = said.map(|w| w.trim().to_lowercase());
+    b.runs.retain(|r| !said.iter().any(|w| !w.is_empty() && r.text.trim().to_lowercase() == *w));
 }
 
 /// A kind IRI's last segment: "dController" for "…/model#dController".
@@ -218,6 +251,27 @@ mod tests {
         let mut undecorated = plain.clone();
         decorate(&mut undecorated, kinds(&l), &[], with(Decorate::Never));
         assert!(has_tag(&undecorated), "no decorator: the text keeps saying the type");
+        // Hide: the reader asked for names only, decorated or not.
+        for show in [Decorate::Auto, Decorate::Never] {
+            let mut hidden = plain.clone();
+            decorate(&mut hidden, kinds(&l), &[], Decorators { show, type_text: TypeText::Hide });
+            assert!(!has_tag(&hidden), "{show:?}");
+            assert!(hidden.blocks.iter().any(|b| b.runs.iter().any(|t| t.text == "The b element")), "the name stays");
+        }
+    }
+
+    /// A vector icon (DAF 7's) is exported as its paths, scaled from its grid into the decorator.
+    #[test]
+    fn a_vector_icon_is_exported_as_paths() {
+        let l = two_kinds();
+        let mut f = figure(Notation::Architecture, &l).unwrap();
+        let part = VectorPart { d: "M4 8l4-4h12".into(), fill: Some(Rgba(0xDF, 0xE5, 0xEE, 255)), stroke: Some((Rgba(0x44, 0x53, 0x6A, 255), 1.75)), dashed: true };
+        let table = TypeIcon { kind: "urn:m#dTable".into(), name: "Table".into(), icon: Icon::Vector { size: 24.0, parts: vec![part] } };
+        decorate(&mut f, kinds(&l), &[table], Decorators::default());
+        let svg = crate::architecture::svg(&f);
+        assert!(svg.contains(r##"<path d="M4 8l4-4h12" fill="#dfe5ee" stroke="#44536a" stroke-width="1.75" stroke-dasharray="3 2.25"/>"##), "{svg}");
+        assert!(svg.contains(&format!("scale({:.4})", (ICON - 2.0) / 24.0)), "the icon sits inside its tile");
+        assert!(svg.contains(r##"rx="3" fill="none" stroke="#44536a""##), "framed in its own colour, transparent inside");
     }
 
     #[test]

@@ -45,8 +45,15 @@ Option 3. `dionysus_visualization::decorate`:
   them. An editable Rune canvas decorates from its landscape's kinds
   (`ArchitectureView::with_types`); a read-only figure is decorated by its host.
 
-The EuroCom catalogue decorates with Dafrion's DAF icons (EPL-2.0, as DigitalRust), vendored as
-Rust data by `evidence/eurocom/tools/emit_icons.py` from Dafrion's notation assets.
+The EuroCom catalogue decorates with the DAF 7 icon set (DAF 7.0.0 Beta 10, imported into Dafrion's
+notation as `assets/icons/vector` by Dafrion `a5c0355`; EPL-2.0, as DigitalRust), vendored as Rust
+data by `evidence/eurocom/tools/emit_icons.py`. They are vector drawings on a 24 by 24 grid:
+`Icon::Vector` holds their outlines as SVG path data (`VectorPart`: fill, stroke, width, dash),
+which the SVG export writes as paths and the Rune canvas paints with its SVG path support (dashes
+drawn solid). As Dafrion draws them, a vector icon sits in a rounded frame outlined in its own
+domain colour (`frame`: its first stroke), transparent inside: no filled tile, and the pale body
+tints DAF 7 gives its icons for a light element are left out by `emit_icons.py` (solid fills that
+draw part of an icon stay), so the element's own fill shows through in either theme. The decorator is 16 points square (`ICON`).
 
 ## Consequences
 
@@ -58,8 +65,8 @@ Rust data by `evidence/eurocom/tools/emit_icons.py` from Dafrion's notation asse
 
 ## Not yet
 
-- A saved diagram's choice (`Decorate` as a diagram definition parameter, ADR-023) and a toolbar
-  switch for the reader.
+- A saved diagram's choice (`Decorate` as a diagram definition parameter, ADR-023). The reader's
+  switches exist in the catalogue (below) but are kept per session, not saved with the diagram.
 - Icons for relationship types.
 
 ## Acceptance
@@ -71,6 +78,23 @@ Rust data by `evidence/eurocom/tools/emit_icons.py` from Dafrion's notation asse
   that mixes types shows each type's DAF icon in the legend and drops the decorated elements'
   type tags; a one-type page shows none.
 
+## Reader's switches
+
+The catalogue gives every EuroCom diagram two switches beside its toolbar:
+
+- **Icons:** Auto, Always or Never (`Decorate`).
+- **Type names:** Auto, Always or Never. `TypeText` gains `Hide`, which leaves the type's name out of
+  every typed element, decorated or not.
+
+Auto is the rule above, and each switch says what Auto decided for that diagram ("auto, shown
+(2 types)", "auto, off (one type)", "auto, hidden under icons"). A choice belongs to its diagram,
+returning to Auto forgets it, and redrawing keeps the reader's zoom, pan, selection and list view.
+Test: `each_eurocom_diagram_manages_its_icons_and_type_names`; `TypeText::Hide` in
+`a_decorated_element_leaves_its_type_text_out_unless_told_to_show_it`.
+
 ## Change history
 
 - 2026-12-03: Proposed with its first implementation.
+- 2026-12-03: DAF 7 vector icons (`Icon::Vector`, `VectorPart`, `frame`) replace the DAF 6 pixel
+  icons in the EuroCom catalogue; `ICON` 14 → 16 points.
+- 2026-12-03: Reader's switches for icons and type names per diagram in the catalogue; `TypeText::Hide`.

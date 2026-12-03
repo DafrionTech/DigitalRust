@@ -155,7 +155,9 @@ The saved diagrams were created in a scratch Core state root, and the model was 
 
 ## DAF type decorators (ADR-024)
 
-Every EuroCom page, the 26 notations and the 36 legacy views, is drawn with the ADR-024 type decorators and Dafrion's DAF stereotype icons. The icons are vendored as Rust data in `examples/eurocom/icons.rs` by `tools/emit_icons.py` from Dafrion's notation assets.
+Every EuroCom page, the 26 notations and the 36 legacy views, is drawn with the ADR-024 type decorators and the **DAF 7 icon set**. The icons are the 24 × 24 vector icons Dafrion imported from DAF 7.0.0 Beta 10 (`assets/icons/vector`, Dafrion `a5c0355`), vendored as path data in `examples/eurocom/icons.rs` by `tools/emit_icons.py`. All 34 EuroCom classes have one. Each icon is drawn as vectors, 16 points square, in a rounded frame of its own domain colour with a transparent inside, as Dafrion draws it.
+
+Each diagram has two switches, Icons and Type names (Auto / Always / Never). Auto applies the rule below, and each switch says what Auto decided for that diagram.
 
 - **Where they appear:** decorators appear only where a page mixes types (`Decorate::Auto`). Each element of a known type carries its 16 × 16 DAF icon in its top-right corner, and each type is named once in the legend with its icon.
 - **Type tags:** the decorated elements' type tags are dropped, because the icon, the legend and the accessible name already say the type.
