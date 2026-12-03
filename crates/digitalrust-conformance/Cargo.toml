@@ -13,6 +13,8 @@ workspace = true
 [dependencies]
 digitalrust-runtime.workspace = true
 digitalrust-core.workspace = true
+# Customer Inquiry's architecture model for linked diagrams (ADR-023 step 8).
+digitalrust-view = { path = "../digitalrust-view" }
 
 [dev-dependencies]
 digitalrust-codecs.workspace = true

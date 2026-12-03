@@ -733,6 +733,26 @@ impl DiagramDefinition {
         self.include_external
     }
 
+    /// This definition with `membership` instead, validated as [`DiagramDefinition::new`]
+    /// validates (DigitalRust: a diagram's members grow and shrink in place, ADR-023 step 9).
+    pub fn with_membership(&self, membership: Membership) -> Result<Self, DiagramDefinitionError> {
+        Self::new(DiagramDefinitionFields {
+            include_external: self.include_external,
+            schema_version: self.schema_version,
+            diagram_type: self.diagram_type.clone(),
+            variant: self.variant.clone(),
+            selection: self.selection.clone(),
+            membership,
+            preset: self.preset.clone(),
+            role_overrides: self.role_overrides.clone(),
+            group_by: self.group_by.clone(),
+            order_by: self.order_by.clone(),
+            layout: self.layout,
+            bindings: self.bindings.clone(),
+            parameters: self.parameters.clone(),
+        })
+    }
+
     /// Validates every field before the definition can be saved or rendered.
     pub fn new(fields: DiagramDefinitionFields) -> Result<Self, DiagramDefinitionError> {
         if fields.schema_version != DIAGRAM_DEFINITION_SCHEMA_VERSION {

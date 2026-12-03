@@ -22,6 +22,8 @@ pub mod description;
 pub mod diagram;
 pub mod diagram_saving;
 pub mod filmology;
+/// Flowcharts and swimlanes linked to the model on a server, edited in place (ADR-023 step 8).
+pub mod flow_editor;
 pub mod galaxy_view;
 pub mod graph_view;
 mod http;

@@ -16,7 +16,9 @@
 //!   ``{"ending":"refused","reason":"invalid_input","check":"restriction","field":"year","message":"`year` breaks Digits(4)"}``.
 //! - `GET /openapi.json`: the service description, generated from the operation descriptors (1.21).
 //!
-//! [`diagrams`] saves diagram view state at `GET`/`PUT /diagrams/state` (ADR-023).
+//! [`diagrams`] saves diagram view state at `GET`/`PUT /diagrams/state` (ADR-023); [`diagram_model`]
+//! serves diagrams linked to the host's model: membership, the members' model, search and
+//! host-approved proposals (ADR-023 step 8).
 //!
 //! [`events`] takes events from another machine at `POST /events`, and [`event_description`]
 //! serves their AsyncAPI description at `GET /asyncapi.json` (2.9, 2.10).
@@ -43,7 +45,9 @@
 //!   scheme, or a bare name in `x-digitalrust-caller` is refused as not allowed (403).
 
 mod diagrams;
-pub use diagrams::{DiagramAccess, diagrams, named_callers};
+pub use diagrams::{
+    DiagramAccess, ModelAccess, diagram_model, diagrams, named_callers, named_model_callers,
+};
 
 use axum::body::Bytes;
 use axum::error_handling::HandleErrorLayer;

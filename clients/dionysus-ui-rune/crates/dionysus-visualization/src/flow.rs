@@ -6,7 +6,7 @@
 //! Conventions follow the diagram-design references (Cathryn Lavery, MIT): one accent for the
 //! point that matters, colour also said in words, and a note instead of overlap past budget.
 
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 
 use crate::architecture::{Figure, Head, LABEL_H, Notation, Outline, Role, Source, Swatch, Tone, Wire, budget, finish, label_w, r, run, text_w, upper, Align};
 use crate::kit::{Spec, around, block, centred, inner, line, ln, measure, pill, route, slanted, titled};
@@ -41,6 +41,25 @@ pub enum StepKind {
 }
 
 impl StepKind {
+    pub const ALL: [StepKind; 11] = [StepKind::Action, StepKind::Start, StepKind::End, StepKind::Decision, StepKind::Data, StepKind::Entity, StepKind::Process, StepKind::Store, StepKind::Initial, StepKind::State, StepKind::Final];
+
+    /// Its role name in a saved diagram's bindings (ADR-023 step 9).
+    pub fn role(self) -> &'static str {
+        match self {
+            StepKind::Action => "action",
+            StepKind::Start => "start",
+            StepKind::End => "end",
+            StepKind::Decision => "decision",
+            StepKind::Data => "data",
+            StepKind::Entity => "entity",
+            StepKind::Process => "process",
+            StepKind::Store => "store",
+            StepKind::Initial => "initial",
+            StepKind::State => "state",
+            StepKind::Final => "final",
+        }
+    }
+
     fn shape(self) -> Outline {
         match self {
             StepKind::Start | StepKind::End | StepKind::Process | StepKind::State => Outline::Pill,
@@ -153,10 +172,49 @@ fn style(n: Notation) -> Style {
 
 const HEAD_W: f32 = 150.0;
 
+/// Where a flow's steps landed on its grid, and the grid itself, so a drop point becomes a cell.
+/// Cells are (column, row) as drawn: a flowchart's column is across, its row down the flow; a
+/// swimlane's column is along the flow and its row is the lane.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct Cells {
+    pub across: bool,
+    pub lanes: bool,
+    /// Each rank's span along the flow, and each slot's across it, in world points.
+    pub ranks: Vec<(f32, f32)>,
+    pub slots: Vec<(f32, f32)>,
+    /// Each step's cell, by step id.
+    pub at: BTreeMap<String, (usize, usize)>,
+}
+
+impl Cells {
+    /// The cell under `p`: the nearest rank and slot, or one past the last.
+    pub fn cell_at(&self, p: crate::Point) -> (usize, usize) {
+        let near = |spans: &[(f32, f32)], v: f32| {
+            if spans.last().is_some_and(|l| v > l.1 + 24.0) {
+                return spans.len();
+            }
+            (0..spans.len()).min_by(|&a, &b| dist(spans[a], v).total_cmp(&dist(spans[b], v))).unwrap_or(0)
+        };
+        let (along, across) = if self.across { (p.x, p.y) } else { (p.y, p.x) };
+        let (rank, slot) = (near(&self.ranks, along), near(&self.slots, across));
+        if self.across { (rank, slot) } else { (slot, rank) }
+    }
+}
+
+fn dist((a, b): (f32, f32), v: f32) -> f32 {
+    if v < a { a - v } else if v > b { v - b } else { 0.0 }
+}
+
 /// `f` drawn as `n`: one of [`Notation::Flowchart`], [`Notation::Swimlane`],
 /// [`Notation::Process`], [`Notation::DataFlow`] and [`Notation::StateMachine`]. Refused when
 /// an id repeats or a reference does not resolve.
 pub fn flow(n: Notation, f: &Flow) -> Result<Figure, String> {
+    flow_pinned(n, f, &BTreeMap::new()).map(|(fig, _)| fig)
+}
+
+/// [`flow`] with steps pinned to cells (by step id, as [`Cells`] numbers them), and where every
+/// step landed. A swimlane step keeps its lane: only its column is pinned.
+pub fn flow_pinned(n: Notation, f: &Flow, pins: &BTreeMap<String, (usize, usize)>) -> Result<(Figure, Cells), String> {
     let st = style(n);
     if !matches!(n, Notation::Flowchart | Notation::Swimlane | Notation::Process | Notation::DataFlow | Notation::StateMachine) {
         return Err(format!("a {} is not drawn from a flow", n.word()));
@@ -196,7 +254,16 @@ pub fn flow(n: Notation, f: &Flow) -> Result<Figure, String> {
     }).collect();
     let labels: Vec<Option<(f32, f32)>> = f.arrows.iter().map(|a| (!a.label.is_empty()).then(|| (label_w(&a.label), LABEL_H))).collect();
     let lanes: Vec<usize> = f.steps.iter().map(|s| f.lanes.iter().position(|(id, _)| *id == s.lane).unwrap_or(0)).collect();
-    let laid = route(&Spec { sizes: &sizes, shapes: &shapes, edges: &edges, labels: &labels, lanes: st.lanes.then_some(lanes.as_slice()), lane_count: if st.lanes { f.lanes.len() } else { 0 }, across: st.across });
+    // Drawn (column, row) to the router's (rank, slot).
+    let pinned: Vec<Option<(usize, usize)>> = f.steps.iter().map(|s| pins.get(&s.id).map(|&(c, r)| if st.across { (c, r) } else { (r, c) })).collect();
+    let laid = route(&Spec { sizes: &sizes, shapes: &shapes, edges: &edges, labels: &labels, lanes: st.lanes.then_some(lanes.as_slice()), lane_count: if st.lanes { f.lanes.len() } else { 0 }, pinned: &pinned, across: st.across });
+    let cells = Cells {
+        across: st.across,
+        lanes: st.lanes,
+        ranks: laid.ranks.clone(),
+        slots: laid.slots.clone(),
+        at: f.steps.iter().enumerate().map(|(i, s)| (s.id.clone(), if st.across { (laid.rank[i], laid.slot[i]) } else { (laid.slot[i], laid.rank[i]) })).collect(),
+    };
     let mut blocks = Vec::new();
     if st.lanes {
         let right = laid.at.iter().map(|a| a.x + a.w).fold(0.0, f32::max) + 24.0;
@@ -287,7 +354,7 @@ pub fn flow(n: Notation, f: &Flow) -> Result<Figure, String> {
     }
     let accents = f.steps.iter().filter(|s| s.focal).count() + f.arrows.iter().filter(|a| a.focal).count();
     budget(notes, "accent elements", accents, 2, "keep the accent for the point that matters");
-    Ok(fig)
+    Ok((fig, cells))
 }
 
 fn upper_first(s: &str) -> String {
