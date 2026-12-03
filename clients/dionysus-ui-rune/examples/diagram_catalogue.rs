@@ -24,6 +24,7 @@ use dionysus_ui_rune::class_editor::{self, ClassEditor, HasClassEditor};
 use dionysus_ui_rune::render::{Skin, heading};
 use dionysus_visualization::architecture::Notation;
 use dionysus_visualization::class::{ClassStyle, checkout, shop_entities};
+use dionysus_visualization::decorate::{Decorate, Decorators, TypeText};
 use dionysus_visualization::edit::Revision;
 use dionysus_visualization::models;
 use rune::{AppSpec, Cx, El, col, row, text};
@@ -124,6 +125,8 @@ struct Catalogue {
     eurocom: bool,
     /// Why the page has no EuroCom drawing.
     gap: Option<String>,
+    /// Each EuroCom diagram's decorator settings, where the reader changed them from the rule.
+    decorators: Vec<(Page, Decorators)>,
 }
 
 impl HasArchitectureView for Catalogue {
@@ -144,8 +147,8 @@ impl HasClassEditor for Catalogue {
     }
 }
 
-fn figure_view(n: Notation, size: (f32, f32), euro: bool) -> Result<ArchitectureView, String> {
-    let f = if euro { eurocom::native(n).unwrap_or_else(|| Err(eurocom::native_gap(n.key()).unwrap_or_default()))? } else { models::example(n).expect("every catalogue fixture is well formed") };
+fn figure_view(n: Notation, size: (f32, f32), euro: bool, d: Decorators) -> Result<ArchitectureView, String> {
+    let f = if euro { eurocom::native_with(n, d).unwrap_or_else(|| Err(eurocom::native_gap(n.key()).unwrap_or_default()))? } else { models::example(n).expect("every catalogue fixture is well formed") };
     let mut a = ArchitectureView::new(f, size);
     a.export_name = if euro { format!("eurocom-{}", n.key()) } else { n.key().into() };
     Ok(a)
@@ -166,18 +169,18 @@ fn class_view(page: Page, size: (f32, f32), euro: bool) -> ClassEditor {
 impl Catalogue {
     fn new() -> Catalogue {
         let first = Notation::Flowchart;
-        Catalogue { look: Look::default(), page: Page::Figure(first), arch: figure_view(first, SIZE, false).expect("built-in example"), editor: class_view(Page::Uml, SIZE, false), size: SIZE, eurocom: false, gap: None }
+        Catalogue { look: Look::default(), page: Page::Figure(first), arch: figure_view(first, SIZE, false, Decorators::default()).expect("built-in example"), editor: class_view(Page::Uml, SIZE, false), size: SIZE, eurocom: false, gap: None, decorators: Vec::new() }
     }
 
     fn show(&mut self, page: Page) {
         self.page = page;
         self.gap = None;
         match page {
-            Page::Figure(n) => match figure_view(n, self.size, self.eurocom) {
+            Page::Figure(n) => match figure_view(n, self.size, self.eurocom, self.decorators()) {
                 Ok(a) => self.arch = a,
                 Err(why) => self.gap = Some(why),
             },
-            Page::Legacy(i) => match eurocom::legacy(i) {
+            Page::Legacy(i) => match eurocom::legacy_with(i, self.decorators()) {
                 Ok(f) => {
                     let mut a = ArchitectureView::new(f, self.size);
                     a.export_name = format!("eurocom-legacy-{}", i + 1);
@@ -187,6 +190,29 @@ impl Catalogue {
             },
             _ => self.editor = class_view(page, self.size, self.eurocom),
         }
+    }
+
+    /// The shown diagram's decorator settings: the rule unless the reader changed them.
+    fn decorators(&self) -> Decorators {
+        self.decorators.iter().find(|(p, _)| *p == self.page).map_or_else(Decorators::default, |(_, d)| *d)
+    }
+
+    /// Whether the shown page is a EuroCom diagram, whose elements have DAF types.
+    fn typed_page(&self) -> bool {
+        self.gap.is_none() && (matches!(self.page, Page::Legacy(_)) || (self.eurocom && matches!(self.page, Page::Figure(_))))
+    }
+
+    /// Changes the shown diagram's settings and redraws it; the view's zoom and pan are kept.
+    fn set_decorators(&mut self, change: impl FnOnce(&mut Decorators)) {
+        let mut d = self.decorators();
+        change(&mut d);
+        self.decorators.retain(|(p, _)| *p != self.page);
+        if d != Decorators::default() {
+            self.decorators.push((self.page, d));
+        }
+        let (view, selected, as_list) = (self.arch.view, self.arch.selected.clone(), self.arch.as_list);
+        self.show(self.page);
+        (self.arch.view, self.arch.selected, self.arch.as_list) = (view, selected, as_list);
     }
 
     fn page_key(&self) -> &'static str {
@@ -221,6 +247,46 @@ impl Catalogue {
 fn capitalised(s: &str) -> String {
     let mut c = s.chars();
     c.next().map(|f| f.to_uppercase().chain(c).collect()).unwrap_or_default()
+}
+
+/// The shown diagram's two decorator switches: icons and type names. Each says what the rule
+/// (Auto) decided for this diagram, and a press steps to the next choice.
+fn decorator_bar(s: &Catalogue, k: &Skin) -> El {
+    let d = s.decorators();
+    let f = &s.arch.figure;
+    let shown = !f.decorations.is_empty();
+    let icons = match d.show {
+        Decorate::Auto if shown => format!("Icons: auto, shown ({} types)", f.types.len()),
+        Decorate::Auto => "Icons: auto, off (one type)".to_owned(),
+        Decorate::Always => "Icons: always".to_owned(),
+        Decorate::Never => "Icons: never".to_owned(),
+    };
+    let names = match d.type_text {
+        TypeText::Auto if shown => "Type names: auto, hidden under icons".to_owned(),
+        TypeText::Auto => "Type names: auto, shown".to_owned(),
+        TypeText::Show => "Type names: always".to_owned(),
+        TypeText::Hide => "Type names: never".to_owned(),
+    };
+    row()
+        .gap(k.s(8.0))
+        .center_y()
+        .child(
+            Button::new(icons)
+                .variant(ButtonVariant::Outline)
+                .on_press(|s: &mut Catalogue| s.set_decorators(|d| d.show = match d.show { Decorate::Auto => Decorate::Always, Decorate::Always => Decorate::Never, Decorate::Never => Decorate::Auto }))
+                .build(k)
+                .press_on_return()
+                .key("icons"),
+        )
+        .child(
+            Button::new(names)
+                .variant(ButtonVariant::Outline)
+                .on_press(|s: &mut Catalogue| s.set_decorators(|d| d.type_text = match d.type_text { TypeText::Auto => TypeText::Show, TypeText::Show => TypeText::Hide, TypeText::Hide => TypeText::Auto }))
+                .build(k)
+                .press_on_return()
+                .key("type-names"),
+        )
+        .child(text("Auto: icons where a diagram mixes types; the type name in text only where no icon says it.").font(k.ty.small).color(k.c.text_weak))
 }
 
 fn view(s: &Catalogue, cx: &mut Cx<Catalogue>) -> El {
@@ -273,6 +339,7 @@ fn view(s: &Catalogue, cx: &mut Cx<Catalogue>) -> El {
                 .child(text(if matches!(s.page, Page::Legacy(_)) { f.title.clone() } else { format!("{}: {}", s.page.name(), f.title) }).font(k.ty.body_medium).color(k.c.text_strong).role("heading").key("title"))
                 .children(match s.page { Page::Legacy(i) => Some(eurocom::legacy_provenance(i)), _ => s.eurocom.then(|| eurocom::provenance(s.page_key())).flatten() }.map(|p| text(p).font(k.ty.small).color(k.c.text_weak).key("provenance")))
                 .child(architecture_view::toolbar::<Catalogue>(&s.arch, k))
+                .children(s.typed_page().then(|| decorator_bar(s, k)))
                 .child(architecture_view::main::<Catalogue>(&s.arch, k, label))
         }
         (_, _) => {
@@ -402,6 +469,37 @@ mod tests {
     /// direction, so nothing is invented; elements the native snapshot keeps only as text are
     /// counted, not hidden. `--nocapture` prints the coverage the acceptance report quotes.
     #[test]
+    fn eurocom_pages_show_daf_type_icons_only_where_types_mix() {
+        use std::collections::BTreeSet;
+        let mut mixed = Vec::new();
+        let figures = Notation::ALL.iter().filter_map(|n| eurocom::native(*n)).chain((0..eurocom::LEGACY.len()).map(|i| Some(eurocom::legacy(i))).flatten());
+        for f in figures {
+            let f = f.unwrap();
+            let kinds: BTreeSet<usize> = f.decorations.iter().map(|d| d.kind).collect();
+            // Decorated only when two or more types are drawn, and every type so drawn has its icon
+            // and its name in the legend.
+            assert!(f.decorations.is_empty() || kinds.len() >= 2, "{}: {kinds:?}", f.title);
+            for t in &f.types {
+                assert!(matches!(t.icon, dionysus_visualization::decorate::Icon::Vector { .. }), "{}: {} has no DAF 7 icon", f.title, t.kind);
+                assert!(f.legend.iter().any(|(_, w)| *w == t.name), "{}: {} not in the legend", f.title, t.name);
+            }
+            // The icon says the type: the element's tag no longer repeats it.
+            for d in &f.decorations {
+                let t = &f.types[d.kind];
+                let said = [t.kind.trim_start_matches('d'), t.name.as_str(), t.kind.as_str()].map(str::to_uppercase);
+                assert!(f.block(&d.block).unwrap().runs.iter().all(|r| !said.contains(&r.text.trim().to_uppercase())), "{}: {} still says its type", f.title, d.block);
+            }
+            if !kinds.is_empty() {
+                mixed.push(f.title.clone());
+            }
+        }
+        assert!(!mixed.is_empty());
+        // The legacy views draw application components only: no decorators.
+        assert!(eurocom::legacy(0).unwrap().decorations.is_empty());
+        eprintln!("decorated: {mixed:?}");
+    }
+
+    #[test]
     fn eurocom_pages_draw_core_facts_or_say_why() {
         use dionysus_visualization::architecture::Source;
         let mut drawn = 0;
@@ -469,6 +567,40 @@ mod tests {
             assert!(s.gap.is_none(), "{name}");
             println!("{name}: {} elements, {rels} relationships; notes {:?}", nodes.len(), f.notes);
         }
+    }
+
+    /// Every EuroCom diagram can turn icons and type names on or off; Auto is the rule (icons
+    /// where types mix, type names only where no icon shows); a choice belongs to its diagram.
+    #[test]
+    fn each_eurocom_diagram_manages_its_icons_and_type_names() {
+        let mut s = Catalogue::new();
+        s.set_eurocom(true);
+        // Deployment mixes locations and nodes: Auto shows icons and drops the type names.
+        s.show(Page::Figure(Notation::Deployment));
+        assert!(s.typed_page() && !s.arch.figure.decorations.is_empty());
+        let tagged = |s: &Catalogue| s.arch.figure.blocks.iter().any(|b| b.runs.iter().any(|r| ["NODE", "LOCATION", "DEPLOYMENTNODE"].contains(&r.text.trim().to_uppercase().as_str())));
+        assert!(!tagged(&s), "Auto: an icon says the type");
+        s.set_decorators(|d| d.type_text = TypeText::Show);
+        assert!(!s.arch.figure.decorations.is_empty() && tagged(&s), "type names shown beside the icons");
+        s.set_decorators(|d| d.show = Decorate::Never);
+        assert!(s.arch.figure.decorations.is_empty() && s.arch.figure.types.is_empty());
+        // Another diagram keeps the rule; coming back restores this one's choice.
+        s.show(Page::Legacy(0));
+        assert_eq!(s.decorators(), Decorators::default());
+        assert!(s.arch.figure.decorations.is_empty(), "one type: Auto shows no icons");
+        s.set_decorators(|d| d.show = Decorate::Always);
+        assert!(!s.arch.figure.decorations.is_empty(), "Always decorates a one-type diagram");
+        s.set_decorators(|d| d.type_text = TypeText::Hide);
+        s.show(Page::Figure(Notation::Deployment));
+        assert_eq!(s.decorators(), Decorators { show: Decorate::Never, type_text: TypeText::Show });
+        // Hide drops the type names even without icons; back to Auto forgets the choice.
+        s.set_decorators(|d| d.type_text = TypeText::Hide);
+        assert!(s.arch.figure.decorations.is_empty() && !tagged(&s));
+        s.set_decorators(|d| *d = Decorators::default());
+        assert!(!s.decorators.iter().any(|(p, _)| *p == Page::Figure(Notation::Deployment)));
+        // Built-in examples have no DAF types: no switches.
+        s.set_eurocom(false);
+        assert!(!s.typed_page());
     }
 
     /// The EuroCom switch keeps the page and shows the reason where EuroCom has no drawing.

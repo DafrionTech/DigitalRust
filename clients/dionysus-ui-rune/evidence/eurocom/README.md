@@ -153,3 +153,19 @@ The saved diagrams were created in a scratch Core state root, and the model was 
   - Built-in examples, which have at most one unscoped component, are unchanged; the visual regression references pass.
 - 9 views exceed the native 8-component budget and are noted on their pages.
 
+## DAF type decorators (ADR-024)
+
+Every EuroCom page, the 26 notations and the 36 legacy views, is drawn with the ADR-024 type decorators and the **DAF 7 icon set**. The icons are the 24 × 24 vector icons Dafrion imported from DAF 7.0.0 Beta 10 (`assets/icons/vector`, Dafrion `a5c0355`), vendored as path data in `examples/eurocom/icons.rs` by `tools/emit_icons.py`. All 34 EuroCom classes have one. Each icon is drawn as vectors, 16 points square, in a rounded frame of its own domain colour with a transparent inside, as Dafrion draws it.
+
+Each diagram has two switches, Icons and Type names (Auto / Always / Never). Auto applies the rule below, and each switch says what Auto decided for that diagram.
+
+- **Where they appear:** decorators appear only where a page mixes types (`Decorate::Auto`). Each element of a known type carries its 16 × 16 DAF icon in its top-right corner, and each type is named once in the legend with its icon.
+- **Type tags:** the decorated elements' type tags are dropped, because the icon, the legend and the accessible name already say the type.
+- **One-type pages:** a page that draws a single type (for example the capability catalogs, or the kanban of initiatives) is not decorated.
+- **Decorated pages:**
+  - Notations: architecture, deployment, nested, dependency, process, org chart, story map.
+  - Legacy views: every view that mixes types, such as EuroCom Location / Node, Eurocom KPIs, Functional requirements and Multi Channel Impact. Multi Channel Impact shows eight types.
+- **Test:** `eurocom_pages_show_daf_type_icons_only_where_types_mix` checks that every type drawn has a DAF icon and is in the legend, and that no decorated element still names its type.
+- **Screenshots:** `native/` and `legacy/native/` were re-captured with decorators (Dafrion dark theme).
+- **Not decorated:** chart marks (bars, dots, wedges) and the UML/ER class editor pages are not decorated (ADR-024 "Not yet" and its chart rule).
+

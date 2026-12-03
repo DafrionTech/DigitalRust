@@ -21,6 +21,7 @@ use crate::graph_view::ring;
 use crate::render::Skin;
 use dionysus_visualization::architecture::{Align, Block, Figure, Head, Landscape, Notation, Outline, Role, Run, Source, Swatch, Tone, arrow, figure, svg};
 use dionysus_visualization::canvas::{CanvasEdit, Field, History, Metamodel, fresh, kind_of, name_for, place_of, quicklinks, toolbox, value};
+use dionysus_visualization::decorate::{Decorators, Icon, Rgba, TypeIcon, decorate, frame};
 use dionysus_visualization::edit::{HostAnswer, Proposal, ProposalId, Proposals, Revision, Snapshot};
 use dionysus_visualization::{Point, Viewport, dashes, pt};
 use rune::{Color, Drag, El, Key, KeyEvent, LineCap, LiveRegion, Path, Phase, Shape, TextEdit, TextStyle, Tx, WheelEvent, canvas, col, row, text};
@@ -50,6 +51,8 @@ pub struct ArchitectureView {
     pub drafts: Drafts,
     /// The element being dragged and how far, in screen points: drawn there until dropped.
     pub moving: Option<(String, f32, f32)>,
+    /// When an editable canvas shows type decorators, and the host's icons ([`Self::with_types`]).
+    pub types: (Decorators, Vec<TypeIcon>),
     /// Read-only figures whose element blocks the host lets people drag: a drop calls
     /// [`HasArchitectureView::dropped_at`] (ADR-023 step 8: a flow step snaps to a cell).
     pub movable: bool,
@@ -105,7 +108,7 @@ pub trait HasArchitectureView: 'static {
 impl ArchitectureView {
     pub fn new(figure: Figure, size: (f32, f32)) -> ArchitectureView {
         let view = Viewport::fit(size, &figure.bounds);
-        let mut v = ArchitectureView { figure, view, size, selected: None, as_list: false, export_name: "architecture".into(), notice: None, editing: None, grab: pt(0.0, 0.0), drafts: Drafts::default(), moving: None, movable: false };
+        let mut v = ArchitectureView { figure, view, size, selected: None, as_list: false, export_name: "architecture".into(), notice: None, editing: None, grab: pt(0.0, 0.0), drafts: Drafts::default(), moving: None, types: (Decorators::default(), Vec::new()), movable: false };
         v.fit();
         v
     }
@@ -117,7 +120,17 @@ impl ArchitectureView {
         }
         let mut v = ArchitectureView::new(figure(notation, &landscape)?, size);
         v.editing = Some(Editing { metamodel, landscape, notation, revision, proposals: Proposals::default(), quick: false, expect: None, history: History::default(), hidden: BTreeSet::new() });
+        v.redraw();
         Ok(v)
+    }
+
+    /// An editable canvas's type decorators: when it shows them, whether a decorated element's
+    /// tag still says its type, and the host's icons (a type without one shows letters). A read-only figure is decorated by its host
+    /// ([`decorate`]) before it is shown.
+    pub fn with_types(mut self, d: Decorators, icons: Vec<TypeIcon>) -> ArchitectureView {
+        self.types = (d, icons);
+        self.redraw();
+        self
     }
 
     /// Queues `edit` as a proposal against the last published revision, remembering its undo.
@@ -292,7 +305,12 @@ impl ArchitectureView {
     fn redraw(&mut self) {
         let Some(ed) = &self.editing else { return };
         match figure(ed.notation, &ed.landscape.without(&ed.hidden)) {
-            Ok(f) => self.figure = f,
+            Ok(mut f) => {
+                let l = &ed.landscape;
+                let tag = |id: &str| l.scope(id).map(|s| s.tag.clone()).or_else(|| l.component(id).map(|c| c.tag.clone())).unwrap_or_default();
+                decorate(&mut f, |id| kind_of(l, id).map(|k| (k.to_owned(), tag(id))), &self.types.1, self.types.0);
+                self.figure = f;
+            }
             Err(e) => self.notice = Some(format!("Could not draw: {e}.")),
         }
         self.load_drafts();
@@ -612,6 +630,12 @@ pub fn drawing<S: HasArchitectureView>(av: &ArchitectureView, k: &Skin, label: S
     for b in over() {
         children.extend(block_els::<S>(b, av, k));
     }
+    for d in &av.figure.decorations {
+        let Some(b) = av.figure.block(&d.block) else { continue };
+        let v = av.moving.as_ref().filter(|(id, ..)| b.source.id() == Some(id.as_str())).map(|(_, dx, dy)| Viewport { pan: pt(av.view.pan.x + dx, av.view.pan.y + dy), ..av.view }).unwrap_or(av.view);
+        let r = v.rect(&d.rect);
+        children.push(icon_el(&av.figure.types[d.kind].icon, r.w, k).absolute(r.x, r.y));
+    }
     for wire in &av.figure.wires {
         let Some(l) = &wire.label else { continue };
         let on = av.selected.as_deref() == Some(wire.id.as_str());
@@ -705,6 +729,51 @@ pub fn list<S: HasArchitectureView>(av: &ArchitectureView, k: &Skin) -> El {
         .child(col().role("list").label("Connections").gap(k.s(2.0)).children(wires))
 }
 
+/// A type decorator's icon, `side` points square: its cells, or its letters in a ring.
+fn icon_el(icon: &Icon, side: f32, k: &Skin) -> El {
+    match icon {
+        Icon::Cells { size, cells } => {
+            let s = side / size.max(1.0);
+            let shape = cells.iter().filter(|(_, Rgba(.., a))| *a > 0).fold(Shape::new(), |sh, (c, Rgba(r, g, b, a))| {
+                let colour = rune::color::hex(&format!("#{r:02x}{g:02x}{b:02x}")).unwrap_or(k.c.text_strong).alpha(*a as f32 / 255.0);
+                sh.rect([c.x * s, c.y * s, c.w * s, c.h * s], colour)
+            });
+            canvas(shape).size(side, side).a11y_hidden()
+        }
+        Icon::Vector { size, parts } => {
+            // Stroke widths stay in points under a view box: scale them with the icon. Rune draws
+            // dashed strokes solid.
+            let inner = side - 2.0;
+            let k = inner / size.max(1.0);
+            let colour = |Rgba(r, g, b, a): Rgba| rune::color::hex(&format!("#{r:02x}{g:02x}{b:02x}")).unwrap_or(Color::WHITE).alpha(a as f32 / 255.0);
+            let shape = parts.iter().fold(Shape::new().view_box(*size, *size), |sh, p| {
+                let sh = match p.fill {
+                    Some(c) => sh.fill_svg(&p.d, colour(c)),
+                    None => sh,
+                };
+                match p.stroke {
+                    Some((c, w)) => sh.stroke_svg(&p.d, w * k, LineCap::Round, colour(c)),
+                    None => sh,
+                }
+            });
+            // In a rounded frame of its own colour, transparent inside, as Dafrion draws it.
+            let framed = row().size(side, side).center().radius(3.0).child(canvas(shape).size(inner, inner)).a11y_hidden();
+            match frame(parts) {
+                Some(c) => framed.border(0.75, colour(c)),
+                None => framed,
+            }
+        }
+        Icon::Letters(l) => row()
+            .size(side, side)
+            .center()
+            .radius(side / 2.0)
+            .fill(k.c.page)
+            .border(1.0, k.c.border_strong)
+            .child(text(l.clone()).font(TextStyle::new(side * if l.chars().count() > 1 { 0.42 } else { 0.6 }, 700.0)).color(k.c.text_strong))
+            .a11y_hidden(),
+    }
+}
+
 /// The figure's legend (what its lines and boxes mean, in words) and any over-budget notes.
 pub fn legend(av: &ArchitectureView, k: &Skin) -> El {
     let entries = av.figure.legend.iter().map(|(swatch, words)| {
@@ -718,6 +787,7 @@ pub fn legend(av: &ArchitectureView, k: &Skin) -> El {
                 }
                 canvas(shape).size(42.0, 14.0).a11y_hidden()
             }
+            Swatch::Type(t) => row().size(42.0, 14.0).center().child(icon_el(&av.figure.types[*t].icon, 14.0, k)).a11y_hidden(),
             _ => {
                 let mut b = row().size(36.0, 12.0).radius(2.0);
                 b = match swatch {

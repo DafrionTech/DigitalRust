@@ -20,6 +20,8 @@ pub mod galaxy;
 pub mod impact;
 /// ArchitectureCanvas's read-only core and the structure and architecture diagrams (#63, #81–#88).
 pub mod architecture;
+/// Type decorators: an element's model type as an icon, and in the legend (ADR-024).
+pub mod decorate;
 /// ArchitectureCanvas creation: host metamodel, toolbox, quicklinks and a reference host (#63).
 pub mod canvas;
 /// Models and dependencies drawn as ArchitectureCanvas figures: database schema, dependency
