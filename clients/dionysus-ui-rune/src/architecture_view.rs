@@ -56,6 +56,13 @@ pub struct ArchitectureView {
     /// Read-only figures whose element blocks the host lets people drag: a drop calls
     /// [`HasArchitectureView::dropped_at`] (ADR-023 step 8: a flow step snaps to a cell).
     pub movable: bool,
+    /// The diagram is drawn and exported without its connectors' labels; they stay in the list.
+    pub hide_labels: bool,
+    /// The legend's entries are not shown under the diagram; over-budget notes still are.
+    pub hide_legend: bool,
+    /// Connectors are drawn in a theme colour per type ([`Self::connector_types`]), and the
+    /// legend names each type. Always so while [`Self::hide_labels`], so a type stays readable.
+    pub colour_by_type: bool,
 }
 
 /// The inspector's text fields. `TextEdit` has no `Debug`, so this says only their text.
@@ -108,7 +115,7 @@ pub trait HasArchitectureView: 'static {
 impl ArchitectureView {
     pub fn new(figure: Figure, size: (f32, f32)) -> ArchitectureView {
         let view = Viewport::fit(size, &figure.bounds);
-        let mut v = ArchitectureView { figure, view, size, selected: None, as_list: false, export_name: "architecture".into(), notice: None, editing: None, grab: pt(0.0, 0.0), drafts: Drafts::default(), moving: None, types: (Decorators::default(), Vec::new()), movable: false };
+        let mut v = ArchitectureView { figure, view, size, selected: None, as_list: false, export_name: "architecture".into(), notice: None, editing: None, grab: pt(0.0, 0.0), drafts: Drafts::default(), moving: None, types: (Decorators::default(), Vec::new()), movable: false, hide_labels: false, hide_legend: false, colour_by_type: false };
         v.fit();
         v
     }
@@ -394,8 +401,30 @@ impl ArchitectureView {
         self.figure.blocks.iter().find(|b| b.id == id).map(|b| b.name.clone()).or_else(|| self.figure.wires.iter().find(|w| w.id == id).map(|w| w.name.clone()))
     }
 
+    /// The figure's connector types in drawing order. A connector's type is its label's text
+    /// (EuroCom labels a relationship with its type, an architecture link with what travels).
+    pub fn connector_types(&self) -> Vec<String> {
+        let mut types: Vec<String> = Vec::new();
+        for l in self.figure.wires.iter().filter_map(|w| w.label.as_ref()) {
+            if !types.contains(&l.text) {
+                types.push(l.text.clone());
+            }
+        }
+        types
+    }
+
+    /// Whether connectors are coloured by type now.
+    pub fn colours_connectors(&self) -> bool {
+        self.colour_by_type || self.hide_labels
+    }
+
     pub fn svg(&self) -> String {
-        svg(&self.figure)
+        if !self.hide_labels {
+            return svg(&self.figure);
+        }
+        let mut f = self.figure.clone();
+        f.wires.iter_mut().for_each(|w| w.label = None);
+        svg(&f)
     }
 
     /// Writes [`ArchitectureView::svg`] to `<export_name>.svg` in the working directory.
@@ -568,9 +597,11 @@ fn wires_shape(av: &ArchitectureView, k: &Skin) -> Shape {
     let v = &av.view;
     let z = v.zoom;
     let mut shape = Shape::new();
+    let types = if av.colours_connectors() { av.connector_types() } else { Vec::new() };
     for w in &av.figure.wires {
         let on = av.selected.as_deref() == Some(w.id.as_str());
-        let colour = if on || w.accent { k.c.bg_accent } else { k.c.text_weak };
+        let typed = w.label.as_ref().and_then(|l| types.iter().position(|t| *t == l.text));
+        let colour = if on || w.accent { k.c.bg_accent } else { typed.map_or(k.c.text_weak, |i| type_colour(k, i)) };
         let width = if on { 3.0 } else { 1.5 };
         let pts: Vec<Point> = w.points.iter().map(|p| v.to_screen(*p)).collect();
         for s in pts.windows(2) {
@@ -636,7 +667,7 @@ pub fn drawing<S: HasArchitectureView>(av: &ArchitectureView, k: &Skin, label: S
         let r = v.rect(&d.rect);
         children.push(icon_el(&av.figure.types[d.kind].icon, r.w, k).absolute(r.x, r.y));
     }
-    for wire in &av.figure.wires {
+    for wire in av.figure.wires.iter().filter(|_| !av.hide_labels) {
         let Some(l) = &wire.label else { continue };
         let on = av.selected.as_deref() == Some(wire.id.as_str());
         let r = v.rect(&l.rect);
@@ -776,7 +807,14 @@ fn icon_el(icon: &Icon, side: f32, k: &Skin) -> El {
 
 /// The figure's legend (what its lines and boxes mean, in words) and any over-budget notes.
 pub fn legend(av: &ArchitectureView, k: &Skin) -> El {
-    let entries = av.figure.legend.iter().map(|(swatch, words)| {
+    let shown = if av.hide_legend { &[][..] } else { &av.figure.legend[..] };
+    let types = if av.hide_legend || !av.colours_connectors() { Vec::new() } else { av.connector_types() };
+    let connectors = types.into_iter().enumerate().map(|(i, t)| {
+        let colour = type_colour(k, i);
+        let mark = canvas(Shape::new().line([2.0, 7.0], [36.0, 7.0], 2.0, LineCap::Butt, colour)).size(42.0, 14.0).a11y_hidden();
+        row().gap(k.s(6.0)).center_y().child(mark).child(text(t).font(k.ty.small).color(k.c.text_strong))
+    });
+    let entries = shown.iter().map(|(swatch, words)| {
         let mark = match swatch {
             Swatch::Line | Swatch::Dashed | Swatch::AccentLine | Swatch::CircleLine => {
                 let colour = if *swatch == Swatch::AccentLine { k.c.bg_accent } else { k.c.text_weak };
@@ -803,8 +841,15 @@ pub fn legend(av: &ArchitectureView, k: &Skin) -> El {
         };
         row().gap(k.s(6.0)).center_y().child(mark).child(text(words.clone()).font(k.ty.small).color(k.c.text_strong))
     });
+    let entries: Vec<El> = entries.chain(connectors).collect();
     let notes = av.figure.notes.iter().map(|n| text(format!("Over budget: {n}")).font(k.ty.small).color(k.c.warning.fg).wrap());
     col().key("architecture-legend").w(av.size.0).gap(k.s(2.0)).role("list").label("Legend").children(entries).child(col().gap(k.s(2.0)).children(notes).live_region(LiveRegion::Polite))
+}
+
+/// A connector type's colour: the theme's distinct colours in turn. Accent is left out, as it
+/// marks the selection and the view's emphasis.
+fn type_colour(k: &Skin, i: usize) -> Color {
+    [k.link, k.c.success.fg, k.c.warning.fg, k.c.danger.fg, k.stale][i % 5]
 }
 
 fn tool<S: HasArchitectureView>(label: &str, k: &Skin, f: fn(&mut ArchitectureView)) -> El {
@@ -894,7 +939,7 @@ pub fn toolbox_panel<S: HasArchitectureView>(av: &ArchitectureView, k: &Skin) ->
         .children(tools)
 }
 
-/// Zoom, fit, the list alternative and SVG export, then the notice and the selection.
+/// Zoom, fit, the list alternative, connector labels and colours, the legend and SVG export, then the notice and the selection.
 pub fn toolbar<S: HasArchitectureView>(av: &ArchitectureView, k: &Skin) -> El {
     let tools = row()
         .gap(k.s(8.0))
@@ -903,6 +948,9 @@ pub fn toolbar<S: HasArchitectureView>(av: &ArchitectureView, k: &Skin) -> El {
         .child(tool::<S>("Zoom out", k, |a| a.zoom(1.0 / ZOOM_STEP)))
         .child(tool::<S>("Fit", k, ArchitectureView::fit))
         .child(tool::<S>(if av.as_list { "Show as drawing" } else { "Show as list" }, k, |a| a.as_list ^= true))
+        .child(tool::<S>(if av.hide_labels { "Show connector labels" } else { "Hide connector labels" }, k, |a| a.hide_labels ^= true))
+        .children((!av.hide_labels).then(|| tool::<S>(if av.colour_by_type { "One colour" } else { "Colour by type" }, k, |a| a.colour_by_type ^= true)))
+        .child(tool::<S>(if av.hide_legend { "Show legend" } else { "Hide legend" }, k, |a| a.hide_legend ^= true))
         .child(tool::<S>("Export SVG", k, ArchitectureView::export_svg))
         .children(av.editing.as_ref().map(|_| {
             Button::new("Undo")
@@ -1073,5 +1121,27 @@ mod remove_tests {
         av.delete();
         assert_eq!(av.editing.as_ref().unwrap().proposals.log.len(), 1);
         assert_eq!(av.editing.as_ref().unwrap().landscape, l, "nothing changes until the host answers");
+    }
+    #[test]
+    fn hidden_connector_labels_are_left_out_of_the_export_and_survive_a_revision() {
+        let l = typed_web_shop();
+        let mut av = ArchitectureView::editable(l.clone(), Notation::Architecture, Revision(1), web_shop_metamodel(), (900.0, 600.0)).unwrap();
+        // A label is drawn on a pill, the only rectangle with this corner radius.
+        let pill = r##"rx="8" fill="white" stroke="#bbb""##;
+        assert!(av.svg().contains(pill), "the web shop labels its links");
+        av.hide_labels = true;
+        assert!(!av.svg().contains(pill), "no label in the export");
+        assert!(av.figure.wires.iter().any(|w| w.label.is_some()), "the figure keeps them for the list");
+        av.adopt(Revision(2), l);
+        assert!(av.hide_labels);
+        // Hidden labels colour the connectors by type, so the legend can name them.
+        assert!(av.colours_connectors() && !av.colour_by_type);
+        let types = av.connector_types();
+        let labelled: BTreeSet<&str> = av.figure.wires.iter().filter_map(|w| w.label.as_ref()).map(|l| l.text.as_str()).collect();
+        assert_eq!(types.len(), labelled.len(), "one entry per type: {types:?}");
+        av.hide_labels = false;
+        assert!(!av.colours_connectors());
+        av.colour_by_type = true;
+        assert!(av.colours_connectors());
     }
 }
