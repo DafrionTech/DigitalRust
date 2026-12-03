@@ -1024,15 +1024,17 @@ fn grid(l: &Landscape, by_flow: bool, split: bool, bars: bool, bordered: &dyn Fn
 }
 
 /// The unscoped components as the layout engine places them (ADR-023): its ranks are the
-/// columns, wrapped so no column runs past about the square root of the count, and its
-/// crossing-reduced order is the order down each column. Unlinked components fill the wrap.
+/// columns and its crossing-reduced order is the order down each column. A group with no links
+/// at all wraps into a near-square block instead of one tall column.
 fn engine_columns<'a>(members: &[&'a Component], l: &Landscape, size: &dyn Fn(&str) -> (f32, f32)) -> Vec<Vec<&'a Component>> {
     use digitalrust_view::{GraphLayoutDirection, GraphLayoutEdge, GraphLayoutNode, GraphLayoutOptions, MAX_LAYOUT_NODE_EXTENT, MIN_LAYOUT_NODE_EXTENT};
     let extent = |v: f32| f64::from(v).clamp(MIN_LAYOUT_NODE_EXTENT, MAX_LAYOUT_NODE_EXTENT);
     let nodes: Vec<GraphLayoutNode> = members.iter().map(|c| GraphLayoutNode { id: c.id.clone(), width: extent(size(&c.id).0), height: extent(size(&c.id).1) }).collect();
     let inside = |id: &str| members.iter().any(|c| c.id == id);
     let edges: Vec<GraphLayoutEdge> = l.links.iter().filter(|k| inside(&k.from) && inside(&k.to)).map(|k| GraphLayoutEdge { source: k.from.clone(), target: k.to.clone(), ranks: true, label_width: 0.0 }).collect();
-    let wrap = (members.len() as f64).sqrt().ceil().max(3.0) as usize;
+    // Wrapping a linked rank would make its links skip columns and route over the top, so only
+    // a group without links wraps.
+    let wrap = if edges.is_empty() { (members.len() as f64).sqrt().ceil().max(3.0) as usize } else { 0 };
     let options = GraphLayoutOptions { direction: GraphLayoutDirection::LeftToRight, margin: 0.0, rank_gap: 80.0, node_gap: 24.0, max_rank_size: wrap, ..GraphLayoutOptions::default() };
     let Ok(placed) = digitalrust_view::layout_graph_with(&nodes, &edges, &options) else {
         // Past the engine's limits: one column per component, as before.
