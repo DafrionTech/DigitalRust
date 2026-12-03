@@ -17,6 +17,7 @@ mod id;
 mod layout;
 mod model;
 mod presentation;
+mod store;
 mod validation;
 
 pub use geometry::{Bounds, GeometryError, Point, ViewCanvas};
@@ -53,4 +54,9 @@ pub use layout::{
     GraphLayoutDirection, GraphLayoutEdge, GraphLayoutError, GraphLayoutNode, GraphLayoutOptions,
     LAYOUT_EDGE_CEILING, LAYOUT_NODE_CEILING, MAX_LAYOUT_ID_BYTES, MAX_LAYOUT_NODE_EXTENT,
     MAX_LAYOUT_SPACING, MIN_LAYOUT_NODE_EXTENT, graph_ranks, layout_graph, layout_graph_with,
+};
+pub use store::{
+    DIAGRAM_WIRE_SCHEMA_VERSION, DiagramPinV1, DiagramStateError, DiagramStateRead,
+    DiagramStateUpdateRequest, DiagramStateUpdateResult, DiagramStore, DiagramViewStateV1,
+    MemoryDiagramStore, StoreFailure, read_diagram_state, update_diagram_state, version_of,
 };

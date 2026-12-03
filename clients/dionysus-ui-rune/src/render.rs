@@ -39,6 +39,8 @@ pub struct Ui {
     pub gallery: Option<usize>,
     /// The model diagram's view state: the class editor's camera, selection, pins and list (DUK §8).
     pub diagram: crate::diagram::Diagram,
+    /// Keeping the model diagram's view state saved.
+    pub diagram_saving: crate::diagram_saving::Saving,
     /// The form input whose choice list is open.
     pub open_select: Option<String>,
     /// The date field whose calendar is open.
@@ -80,6 +82,7 @@ impl Ui {
             look: Look::default(),
             gallery: None,
             diagram,
+            diagram_saving: Default::default(),
             open_select: None,
             calendar: None,
             settings,
@@ -158,12 +161,13 @@ impl Ui {
 /// Delivers due answers before input routes, and wakes for the next one.
 pub fn poll(s: &mut Ui, now: f64, tx: &mut Tx) -> bool {
     let delivered = s.app.deliver(now);
+    let (saved, look_again) = crate::diagram_saving::keep_saved(s);
     let lookup = crate::lookup::poll(s);
     let changed = s.sync();
-    if let Some(due) = s.app.next_due() {
+    for due in s.app.next_due().into_iter().chain(look_again) {
         tx.wake_at(due);
     }
-    delivered || changed || lookup
+    delivered || changed || lookup || saved
 }
 
 /// A [`Look`] mapped onto rune-kit's token schema (`Kit`), with what the kit has no slot for.

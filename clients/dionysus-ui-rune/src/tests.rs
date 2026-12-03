@@ -1243,3 +1243,73 @@ fn r3akt_fields_have_a_2pt_edge() {
     assert_eq!(edge(ThemeId::R3akt, Appearance::Light), 2.0);
     assert_eq!(edge(ThemeId::Dafrion, Appearance::Dark), 0.5);
 }
+
+/// ADR-023 step 6: the model diagram's view state is read once, every view edit is saved with
+/// the version it was read at, and a diagram opened again shows it.
+#[test]
+fn the_model_diagram_saves_its_view_state_in_process() {
+    use digitalrust_view::MemoryDiagramStore;
+    let store: std::sync::Arc<dyn digitalrust_view::DiagramStore> = std::sync::Arc::new(MemoryDiagramStore::default());
+    let open = || {
+        let mut ui = Ui::new(State::new(InProcess::seeded()));
+        ui.app.diagram_store = Some(store.clone());
+        ui
+    };
+    let mut ui = open();
+    crate::diagram_saving::keep_saved(&mut ui);
+    crate::diagram_saving::keep_saved(&mut ui);
+    assert_eq!(ui.diagram_saving.version.as_deref(), Some(""), "read: nothing saved yet");
+    let class = ui.diagram.graph.nodes[0].id.clone();
+    ui.diagram.moves.0.insert(class.clone(), dionysus_visualization::pt(12.0, 34.0));
+    ui.diagram.hidden.insert(ui.diagram.graph.nodes[1].id.clone());
+    crate::diagram_saving::keep_saved(&mut ui);
+    crate::diagram_saving::keep_saved(&mut ui);
+    let version = ui.diagram_saving.version.clone().unwrap();
+    assert_eq!(version.len(), 64, "saved");
+
+    // Opened again: the pin and the removed class are back.
+    let mut again = open();
+    crate::diagram_saving::keep_saved(&mut again);
+    crate::diagram_saving::keep_saved(&mut again);
+    assert_eq!(again.diagram.moves.0.get(&class), Some(&dionysus_visualization::pt(12.0, 34.0)));
+    assert_eq!(again.diagram.hidden, ui.diagram.hidden);
+
+    // Saves are spaced: a second change right away waits, and asks to be woken for it.
+    ui.diagram.moves.0.insert(class.clone(), dionysus_visualization::pt(50.0, 50.0));
+    let (_, wake) = crate::diagram_saving::keep_saved(&mut ui);
+    assert!(wake.is_some() && ui.diagram_saving.version.as_deref() == Some(version.as_str()));
+    ui.app.now += 1.0;
+    crate::diagram_saving::keep_saved(&mut ui);
+    crate::diagram_saving::keep_saved(&mut ui);
+    assert_ne!(ui.diagram_saving.version.as_deref(), Some(version.as_str()));
+
+    // `again` saves over a version it no longer has: it shows the saved one instead.
+    again.diagram.moves.0.insert(class.clone(), dionysus_visualization::pt(1.0, 1.0));
+    again.app.now += 1.0;
+    crate::diagram_saving::keep_saved(&mut again);
+    crate::diagram_saving::keep_saved(&mut again);
+    crate::diagram_saving::keep_saved(&mut again);
+    assert_eq!(again.diagram.moves.0.get(&class), Some(&dionysus_visualization::pt(50.0, 50.0)));
+    assert!(again.diagram.notice.as_deref().is_some_and(|n| n.contains("changed elsewhere")));
+}
+
+/// The same over HTTP: the app's own server serves `/diagrams/state` and the worker saves there.
+#[test]
+fn the_model_diagram_saves_over_http() {
+    let mut ui = Ui::new(State::over_http(InProcess::seeded(), transport::EDITOR));
+    let wait = |ui: &mut Ui, done: &dyn Fn(&Ui) -> bool| {
+        for _ in 0..300 {
+            crate::diagram_saving::keep_saved(ui);
+            if done(ui) {
+                return;
+            }
+            std::thread::sleep(std::time::Duration::from_millis(10));
+        }
+        panic!("no diagram answer over HTTP: {:?} {:?}", ui.diagram.notice, ui.diagram_saving);
+    };
+    wait(&mut ui, &|ui| ui.diagram_saving.version.is_some());
+    let class = ui.diagram.graph.nodes[0].id.clone();
+    ui.diagram.collapsed.insert(class.clone());
+    wait(&mut ui, &|ui| ui.diagram_saving.version.as_ref().is_some_and(|v| !v.is_empty()) && !ui.diagram_saving.pending);
+    assert!(ui.diagram_saving.saved.as_ref().is_some_and(|s| s.collapsed().len() == 1), "{:?}", ui.diagram.notice);
+}

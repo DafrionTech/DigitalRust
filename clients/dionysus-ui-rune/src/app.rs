@@ -2,7 +2,9 @@
 //! queue between the runtime and the transport. Renderer-free: nothing here names the renderer.
 
 pub use crate::description::{AppDescription, Editor, Hint, Kind, Offer, RoleAction};
-use crate::http::{Remote, Wake};
+use crate::http::{DiagramAnswer, DiagramJob, Remote, Wake};
+use digitalrust_view::{DiagramStore, MemoryDiagramStore, read_diagram_state, update_diagram_state};
+use digitalrust_client_http::DiagramCallError;
 use crate::transport::{InProcess, MOVIE_CHANGED, related, show};
 use digitalrust_client_core::Clock;
 use digitalrust_client_core::controller::{Action, Controller, EntityController, Gesture};
@@ -124,6 +126,12 @@ pub struct State {
     pub server: Local,
     /// Set in HTTP mode: calls go over HTTP on a worker thread.
     pub remote: Option<Remote>,
+    /// Where saved diagrams are kept when nothing goes over HTTP; in HTTP mode the server's.
+    // shortcut: in memory, as the in-process Filmology server's own data is; give it a file store
+    // when that server's data outlives the process.
+    pub diagram_store: Option<Arc<dyn DiagramStore>>,
+    /// Diagram answers the in-process store gave, not yet taken.
+    diagram_inbox: Vec<DiagramAnswer>,
     pub controllers: Vec<EntityController>,
     pub views: Vec<ViewDescriptor>,
     pub operations: Vec<Operation>,
@@ -170,6 +178,7 @@ impl State {
         server.bus.subscribe(MOVIE_CHANGED, move |e| tx.send(e.clone()).map_err(|_| "client closed".to_owned()));
         let mut s = Self::with(crate::filmology::description(), Local(Some(server)), None, keys);
         s.events = Some(rx);
+        s.diagram_store = Some(Arc::new(MemoryDiagramStore::default()));
         s
     }
 
@@ -177,7 +186,7 @@ impl State {
     pub fn over_http(server: InProcess, caller: &str) -> Self {
         let server = Arc::new(server);
         let desc = crate::filmology::description();
-        let remote = Remote::serve(desc, server.clone(), caller);
+        let remote = Remote::serve(desc, server.clone(), caller, Arc::new(MemoryDiagramStore::default()));
         Self::with(desc, Local(Some(server)), Some(remote), desc.keys())
     }
 
@@ -224,6 +233,8 @@ impl State {
             client,
             server,
             remote,
+            diagram_store: None,
+            diagram_inbox: Vec::new(),
             controllers,
             views: all,
             operations,
@@ -244,6 +255,34 @@ impl State {
         };
         s.refresh();
         s
+    }
+
+    /// Reads or saves a diagram's view state: over HTTP in HTTP mode, else in this process's
+    /// store. The answer comes from [`State::diagram_answers`].
+    pub fn send_diagram(&mut self, job: DiagramJob) {
+        if let Some(remote) = &self.remote {
+            return remote.send_diagram(job);
+        }
+        let refused = |e: digitalrust_view::DiagramStateError| match e {
+            digitalrust_view::DiagramStateError::Conflict { current, .. } => DiagramCallError::Conflict { current_version: current },
+            other => DiagramCallError::Refused(other.to_string()),
+        };
+        let answer = match (&self.diagram_store, job) {
+            (None, DiagramJob::Read(_)) => DiagramAnswer::Read(Err(DiagramCallError::Refused("this client keeps no diagrams".into()))),
+            (None, DiagramJob::Update(_)) => DiagramAnswer::Updated(Err(DiagramCallError::Refused("this client keeps no diagrams".into()))),
+            (Some(store), DiagramJob::Read(iri)) => DiagramAnswer::Read(read_diagram_state(store.as_ref(), &iri).map_err(refused)),
+            (Some(store), DiagramJob::Update(request)) => DiagramAnswer::Updated(update_diagram_state(store.as_ref(), &request).map_err(refused)),
+        };
+        self.diagram_inbox.push(answer);
+    }
+
+    /// The diagram answers that arrived since this was last asked.
+    pub fn diagram_answers(&mut self) -> Vec<DiagramAnswer> {
+        let mut answers = std::mem::take(&mut self.diagram_inbox);
+        if let Some(remote) = &self.remote {
+            answers.extend(remote.diagram_answers());
+        }
+        answers
     }
 
     pub fn set_wake(&self, wake: Wake) {

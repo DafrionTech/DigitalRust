@@ -13,6 +13,8 @@ workspace = true
 [dependencies]
 oxiri = { version = "0.2", features = ["serde"] }
 serde = { version = "1", features = ["derive"] }
+# Saved view state is stored as JSON (ADR-023 step 6).
+serde_json = "1"
 # Occurrence ids, derived as Dafrion derives them (ADR-023).
 sha2 = "0.10"
 thiserror = "2"
