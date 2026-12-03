@@ -1,0 +1,694 @@
+{
+  "id": "urn:dafrion:diagram:33575087921556bb56353fff6b8f4b21",
+  "name": "Customer Inquiry — proposed PIM with PSM traces",
+  "description": null,
+  "viewpoint": null,
+  "nodes": [
+    {
+      "id": "urn:dafrion:diagram:33575087921556bb56353fff6b8f4b21:node:31edd9cb07e7449e06d2fd2b",
+      "element_id": "https://dafriontechnologies.inc/daf/pack/telecom#element_d241bef0_96a9_43bd_b2a7_ba0f10e4981d",
+      "bounds": {
+        "x": 204.0,
+        "y": 588.0,
+        "width": 110.0,
+        "height": 75.0
+      },
+      "z_index": 1,
+      "presentation": {
+        "label_visible": true,
+        "stereotype_visible": true,
+        "collapsed": false,
+        "rectangle_notation": false,
+        "is_composite": false,
+        "style_overrides": {
+          "fill_color": null,
+          "line_color": null,
+          "text_color": null,
+          "line_width": null
+        }
+      },
+      "metadata": {
+        "attributes": {}
+      }
+    },
+    {
+      "id": "urn:dafrion:diagram:33575087921556bb56353fff6b8f4b21:node:df4127a5c5ece8e36cf4139c",
+      "element_id": "urn:dafrion:demo:genapp:application:customer-inquiry",
+      "bounds": {
+        "x": 364.0,
+        "y": 248.0,
+        "width": 130.0,
+        "height": 70.0
+      },
+      "z_index": 1,
+      "presentation": {
+        "label_visible": true,
+        "stereotype_visible": true,
+        "collapsed": false,
+        "rectangle_notation": false,
+        "is_composite": false,
+        "style_overrides": {
+          "fill_color": null,
+          "line_color": null,
+          "text_color": null,
+          "line_width": null
+        }
+      },
+      "metadata": {
+        "attributes": {}
+      }
+    },
+    {
+      "id": "urn:dafrion:diagram:33575087921556bb56353fff6b8f4b21:node:af2ac39d5f13893b1cdd2faf",
+      "element_id": "urn:dafrion:demo:genapp:entity:customer",
+      "bounds": {
+        "x": 204.0,
+        "y": 416.0,
+        "width": 100.0,
+        "height": 70.0
+      },
+      "z_index": 1,
+      "presentation": {
+        "label_visible": true,
+        "stereotype_visible": true,
+        "collapsed": false,
+        "rectangle_notation": false,
+        "is_composite": false,
+        "style_overrides": {
+          "fill_color": null,
+          "line_color": null,
+          "text_color": null,
+          "line_width": null
+        }
+      },
+      "metadata": {
+        "attributes": {}
+      }
+    },
+    {
+      "id": "urn:dafrion:diagram:33575087921556bb56353fff6b8f4b21:node:cf6db8da6693d7f94cfb3695",
+      "element_id": "urn:dafrion:demo:genapp:logical-component:customer-inquiry",
+      "bounds": {
+        "x": 236.0,
+        "y": 248.0,
+        "width": 90.0,
+        "height": 70.0
+      },
+      "z_index": 1,
+      "presentation": {
+        "label_visible": true,
+        "stereotype_visible": true,
+        "collapsed": false,
+        "rectangle_notation": false,
+        "is_composite": false,
+        "style_overrides": {
+          "fill_color": null,
+          "line_color": null,
+          "text_color": null,
+          "line_width": null
+        }
+      },
+      "metadata": {
+        "attributes": {}
+      }
+    },
+    {
+      "id": "urn:dafrion:diagram:33575087921556bb56353fff6b8f4b21:node:d3472dbf4c63e623f96b8ce6",
+      "element_id": "urn:dafrion:demo:genapp:model:customer-record",
+      "bounds": {
+        "x": 64.0,
+        "y": 588.0,
+        "width": 100.0,
+        "height": 100.0
+      },
+      "z_index": 1,
+      "presentation": {
+        "label_visible": true,
+        "stereotype_visible": true,
+        "collapsed": false,
+        "rectangle_notation": false,
+        "is_composite": false,
+        "style_overrides": {
+          "fill_color": null,
+          "line_color": null,
+          "text_color": null,
+          "line_width": null
+        }
+      },
+      "metadata": {
+        "attributes": {}
+      }
+    },
+    {
+      "id": "urn:dafrion:diagram:33575087921556bb56353fff6b8f4b21:node:951f63b4824cb486382d513a",
+      "element_id": "urn:dafrion:demo:genapp:physical-service:customer-inquiry",
+      "bounds": {
+        "x": 64.0,
+        "y": 248.0,
+        "width": 130.0,
+        "height": 45.0
+      },
+      "z_index": 1,
+      "presentation": {
+        "label_visible": true,
+        "stereotype_visible": true,
+        "collapsed": false,
+        "rectangle_notation": false,
+        "is_composite": false,
+        "style_overrides": {
+          "fill_color": null,
+          "line_color": null,
+          "text_color": null,
+          "line_width": null
+        }
+      },
+      "metadata": {
+        "attributes": {}
+      }
+    },
+    {
+      "id": "urn:dafrion:diagram:33575087921556bb56353fff6b8f4b21:node:283357397234a4ed11972e87",
+      "element_id": "urn:dafrion:demo:genapp:program:LGICDB01",
+      "bounds": {
+        "x": 356.0,
+        "y": 588.0,
+        "width": 100.0,
+        "height": 100.0
+      },
+      "z_index": 1,
+      "presentation": {
+        "label_visible": true,
+        "stereotype_visible": true,
+        "collapsed": false,
+        "rectangle_notation": false,
+        "is_composite": false,
+        "style_overrides": {
+          "fill_color": null,
+          "line_color": null,
+          "text_color": null,
+          "line_width": null
+        }
+      },
+      "metadata": {
+        "attributes": {}
+      }
+    },
+    {
+      "id": "urn:dafrion:diagram:33575087921556bb56353fff6b8f4b21:node:92e9758077e44fbb302eb847",
+      "element_id": "urn:dafrion:demo:genapp:program:LGICUS01",
+      "bounds": {
+        "x": 496.0,
+        "y": 588.0,
+        "width": 100.0,
+        "height": 100.0
+      },
+      "z_index": 1,
+      "presentation": {
+        "label_visible": true,
+        "stereotype_visible": true,
+        "collapsed": false,
+        "rectangle_notation": false,
+        "is_composite": false,
+        "style_overrides": {
+          "fill_color": null,
+          "line_color": null,
+          "text_color": null,
+          "line_width": null
+        }
+      },
+      "metadata": {
+        "attributes": {}
+      }
+    },
+    {
+      "id": "urn:dafrion:diagram:33575087921556bb56353fff6b8f4b21:node:21d5e6460c3d3dd2aacfda4b",
+      "element_id": "urn:dafrion:demo:genapp:service:customer-inquiry",
+      "bounds": {
+        "x": 64.0,
+        "y": 76.0,
+        "width": 100.0,
+        "height": 70.0
+      },
+      "z_index": 1,
+      "presentation": {
+        "label_visible": true,
+        "stereotype_visible": true,
+        "collapsed": false,
+        "rectangle_notation": false,
+        "is_composite": false,
+        "style_overrides": {
+          "fill_color": null,
+          "line_color": null,
+          "text_color": null,
+          "line_width": null
+        }
+      },
+      "metadata": {
+        "attributes": {}
+      }
+    },
+    {
+      "id": "urn:dafrion:diagram:33575087921556bb56353fff6b8f4b21:node:799189d4d39713af97c75f17",
+      "element_id": "urn:dafrion:demo:genapp:table:CUSTOMER",
+      "bounds": {
+        "x": 64.0,
+        "y": 416.0,
+        "width": 100.0,
+        "height": 70.0
+      },
+      "z_index": 1,
+      "presentation": {
+        "label_visible": true,
+        "stereotype_visible": true,
+        "collapsed": false,
+        "rectangle_notation": false,
+        "is_composite": false,
+        "style_overrides": {
+          "fill_color": null,
+          "line_color": null,
+          "text_color": null,
+          "line_width": null
+        }
+      },
+      "metadata": {
+        "attributes": {}
+      }
+    }
+  ],
+  "connectors": [
+    {
+      "id": "urn:dafrion:diagram:33575087921556bb56353fff6b8f4b21:connector:22a10d3f0c4f6f186d06ffc7",
+      "relationship_id": "urn:dafrion:demo:genapp:relationship:LGICDB01-implements-lookup",
+      "source_node": "urn:dafrion:diagram:33575087921556bb56353fff6b8f4b21:node:283357397234a4ed11972e87",
+      "target_node": "urn:dafrion:diagram:33575087921556bb56353fff6b8f4b21:node:31edd9cb07e7449e06d2fd2b",
+      "direction": "source-to-destination",
+      "routing": {
+        "kind": "orthogonal",
+        "waypoints": [
+          {
+            "x": 335.0,
+            "y": 638.0
+          },
+          {
+            "x": 335.0,
+            "y": 625.5
+          }
+        ]
+      },
+      "z_index": 0,
+      "presentation": {
+        "label_visible": true,
+        "source_label_visible": true,
+        "target_label_visible": true,
+        "style_overrides": {
+          "line_color": null,
+          "text_color": null,
+          "line_width": null
+        }
+      },
+      "metadata": {
+        "attributes": {}
+      }
+    },
+    {
+      "id": "urn:dafrion:diagram:33575087921556bb56353fff6b8f4b21:connector:543d3b6ec8afe2a566a09ad2",
+      "relationship_id": "urn:dafrion:demo:genapp:relationship:LGICUS01-implements-lookup",
+      "source_node": "urn:dafrion:diagram:33575087921556bb56353fff6b8f4b21:node:92e9758077e44fbb302eb847",
+      "target_node": "urn:dafrion:diagram:33575087921556bb56353fff6b8f4b21:node:31edd9cb07e7449e06d2fd2b",
+      "direction": "source-to-destination",
+      "routing": {
+        "kind": "orthogonal",
+        "waypoints": [
+          {
+            "x": 546.0,
+            "y": 708.0
+          },
+          {
+            "x": 259.0,
+            "y": 708.0
+          }
+        ]
+      },
+      "z_index": 0,
+      "presentation": {
+        "label_visible": true,
+        "source_label_visible": true,
+        "target_label_visible": true,
+        "style_overrides": {
+          "line_color": null,
+          "text_color": null,
+          "line_width": null
+        }
+      },
+      "metadata": {
+        "attributes": {}
+      }
+    },
+    {
+      "id": "urn:dafrion:diagram:33575087921556bb56353fff6b8f4b21:connector:07dec9fb26d41c4876fe8a3b",
+      "relationship_id": "urn:dafrion:demo:genapp:relationship:application-realizes-inquiry",
+      "source_node": "urn:dafrion:diagram:33575087921556bb56353fff6b8f4b21:node:df4127a5c5ece8e36cf4139c",
+      "target_node": "urn:dafrion:diagram:33575087921556bb56353fff6b8f4b21:node:cf6db8da6693d7f94cfb3695",
+      "direction": "source-to-destination",
+      "routing": {
+        "kind": "orthogonal",
+        "waypoints": [
+          {
+            "x": 345.0,
+            "y": 283.0
+          },
+          {
+            "x": 345.0,
+            "y": 283.0
+          }
+        ]
+      },
+      "z_index": 0,
+      "presentation": {
+        "label_visible": true,
+        "source_label_visible": true,
+        "target_label_visible": true,
+        "style_overrides": {
+          "line_color": null,
+          "text_color": null,
+          "line_width": null
+        }
+      },
+      "metadata": {
+        "attributes": {}
+      }
+    },
+    {
+      "id": "urn:dafrion:diagram:33575087921556bb56353fff6b8f4b21:connector:44d85c03d8f2bcc18393c9e5",
+      "relationship_id": "urn:dafrion:demo:genapp:relationship:call:LGICUS01:LGICDB01",
+      "source_node": "urn:dafrion:diagram:33575087921556bb56353fff6b8f4b21:node:92e9758077e44fbb302eb847",
+      "target_node": "urn:dafrion:diagram:33575087921556bb56353fff6b8f4b21:node:283357397234a4ed11972e87",
+      "direction": "source-to-destination",
+      "routing": {
+        "kind": "orthogonal",
+        "waypoints": [
+          {
+            "x": 476.0,
+            "y": 638.0
+          },
+          {
+            "x": 476.0,
+            "y": 638.0
+          }
+        ]
+      },
+      "z_index": 0,
+      "presentation": {
+        "label_visible": true,
+        "source_label_visible": true,
+        "target_label_visible": true,
+        "style_overrides": {
+          "line_color": null,
+          "text_color": null,
+          "line_width": null
+        }
+      },
+      "metadata": {
+        "attributes": {}
+      }
+    },
+    {
+      "id": "urn:dafrion:diagram:33575087921556bb56353fff6b8f4b21:connector:4561b88776c4f6bb67e49168",
+      "relationship_id": "urn:dafrion:demo:genapp:relationship:cics-implements-inquiry",
+      "source_node": "urn:dafrion:diagram:33575087921556bb56353fff6b8f4b21:node:951f63b4824cb486382d513a",
+      "target_node": "urn:dafrion:diagram:33575087921556bb56353fff6b8f4b21:node:21d5e6460c3d3dd2aacfda4b",
+      "direction": "source-to-destination",
+      "routing": {
+        "kind": "orthogonal",
+        "waypoints": [
+          {
+            "x": 129.0,
+            "y": 197.0
+          },
+          {
+            "x": 114.0,
+            "y": 197.0
+          }
+        ]
+      },
+      "z_index": 0,
+      "presentation": {
+        "label_visible": true,
+        "source_label_visible": true,
+        "target_label_visible": true,
+        "style_overrides": {
+          "line_color": null,
+          "text_color": null,
+          "line_width": null
+        }
+      },
+      "metadata": {
+        "attributes": {}
+      }
+    },
+    {
+      "id": "urn:dafrion:diagram:33575087921556bb56353fff6b8f4b21:connector:21b0bf627940e2494de20585",
+      "relationship_id": "urn:dafrion:demo:genapp:relationship:controller-model:LGICDB01",
+      "source_node": "urn:dafrion:diagram:33575087921556bb56353fff6b8f4b21:node:283357397234a4ed11972e87",
+      "target_node": "urn:dafrion:diagram:33575087921556bb56353fff6b8f4b21:node:d3472dbf4c63e623f96b8ce6",
+      "direction": "source-to-destination",
+      "routing": {
+        "kind": "orthogonal",
+        "waypoints": [
+          {
+            "x": 406.0,
+            "y": 708.0
+          },
+          {
+            "x": 114.0,
+            "y": 708.0
+          }
+        ]
+      },
+      "z_index": 0,
+      "presentation": {
+        "label_visible": true,
+        "source_label_visible": true,
+        "target_label_visible": true,
+        "style_overrides": {
+          "line_color": null,
+          "text_color": null,
+          "line_width": null
+        }
+      },
+      "metadata": {
+        "attributes": {}
+      }
+    },
+    {
+      "id": "urn:dafrion:diagram:33575087921556bb56353fff6b8f4b21:connector:5108df19e933093f743c08c5",
+      "relationship_id": "urn:dafrion:demo:genapp:relationship:inquiry-aggregates-lookup",
+      "source_node": "urn:dafrion:diagram:33575087921556bb56353fff6b8f4b21:node:cf6db8da6693d7f94cfb3695",
+      "target_node": "urn:dafrion:diagram:33575087921556bb56353fff6b8f4b21:node:31edd9cb07e7449e06d2fd2b",
+      "direction": "source-to-destination",
+      "routing": {
+        "kind": "orthogonal",
+        "waypoints": [
+          {
+            "x": 281.0,
+            "y": 367.0
+          },
+          {
+            "x": 194.0,
+            "y": 367.0
+          },
+          {
+            "x": 194.0,
+            "y": 537.0
+          },
+          {
+            "x": 259.0,
+            "y": 537.0
+          }
+        ]
+      },
+      "z_index": 0,
+      "presentation": {
+        "label_visible": true,
+        "source_label_visible": true,
+        "target_label_visible": true,
+        "style_overrides": {
+          "line_color": null,
+          "text_color": null,
+          "line_width": null
+        }
+      },
+      "metadata": {
+        "attributes": {}
+      }
+    },
+    {
+      "id": "urn:dafrion:diagram:33575087921556bb56353fff6b8f4b21:connector:dc99b0cfb0fc8555ccb14a95",
+      "relationship_id": "urn:dafrion:demo:genapp:relationship:inquiry-exposes-cics-service",
+      "source_node": "urn:dafrion:diagram:33575087921556bb56353fff6b8f4b21:node:df4127a5c5ece8e36cf4139c",
+      "target_node": "urn:dafrion:diagram:33575087921556bb56353fff6b8f4b21:node:951f63b4824cb486382d513a",
+      "direction": "source-to-destination",
+      "routing": {
+        "kind": "orthogonal",
+        "waypoints": [
+          {
+            "x": 429.0,
+            "y": 367.0
+          },
+          {
+            "x": 129.0,
+            "y": 367.0
+          }
+        ]
+      },
+      "z_index": 0,
+      "presentation": {
+        "label_visible": true,
+        "source_label_visible": true,
+        "target_label_visible": true,
+        "style_overrides": {
+          "line_color": null,
+          "text_color": null,
+          "line_width": null
+        }
+      },
+      "metadata": {
+        "attributes": {}
+      }
+    },
+    {
+      "id": "urn:dafrion:diagram:33575087921556bb56353fff6b8f4b21:connector:d3a6b33938af50c7e23a4ae5",
+      "relationship_id": "urn:dafrion:demo:genapp:relationship:record-realizes-customer",
+      "source_node": "urn:dafrion:diagram:33575087921556bb56353fff6b8f4b21:node:d3472dbf4c63e623f96b8ce6",
+      "target_node": "urn:dafrion:diagram:33575087921556bb56353fff6b8f4b21:node:af2ac39d5f13893b1cdd2faf",
+      "direction": "source-to-destination",
+      "routing": {
+        "kind": "orthogonal",
+        "waypoints": [
+          {
+            "x": 114.0,
+            "y": 537.0
+          },
+          {
+            "x": 254.0,
+            "y": 537.0
+          }
+        ]
+      },
+      "z_index": 0,
+      "presentation": {
+        "label_visible": true,
+        "source_label_visible": true,
+        "target_label_visible": true,
+        "style_overrides": {
+          "line_color": null,
+          "text_color": null,
+          "line_width": null
+        }
+      },
+      "metadata": {
+        "attributes": {}
+      }
+    },
+    {
+      "id": "urn:dafrion:diagram:33575087921556bb56353fff6b8f4b21:connector:674a392820ac2b318a421ea9",
+      "relationship_id": "urn:dafrion:demo:genapp:relationship:record-table:CUSTOMER",
+      "source_node": "urn:dafrion:diagram:33575087921556bb56353fff6b8f4b21:node:d3472dbf4c63e623f96b8ce6",
+      "target_node": "urn:dafrion:diagram:33575087921556bb56353fff6b8f4b21:node:799189d4d39713af97c75f17",
+      "direction": "source-to-destination",
+      "routing": {
+        "kind": "orthogonal",
+        "waypoints": [
+          {
+            "x": 114.0,
+            "y": 537.0
+          }
+        ]
+      },
+      "z_index": 0,
+      "presentation": {
+        "label_visible": true,
+        "source_label_visible": true,
+        "target_label_visible": true,
+        "style_overrides": {
+          "line_color": null,
+          "text_color": null,
+          "line_width": null
+        }
+      },
+      "metadata": {
+        "attributes": {}
+      }
+    }
+  ],
+  "canvas": {
+    "width": 660.0,
+    "height": 756.0,
+    "scale": 1.0
+  },
+  "metadata": {
+    "source": {
+      "kind": "native"
+    },
+    "diagram": {
+      "provenance": {
+        "schema_version": 1,
+        "request_id": "customer-inquiry-pim-v1",
+        "request_digest": "sha256:815d109575d2bdc565fc1629f91af1928ef2fa0fbf0fcf756a17caccefdf8a6e",
+        "twin_id": "eurocom-crm-modernization",
+        "diagram_type": "dependency_graph",
+        "renderer_version": "dafrion-graph/1.0.0",
+        "source_revision": "fed794912409835aacedd14a00f75084b6a4c4ed8580e9f645ef7990c939f610",
+        "type_selection": {
+          "method": "explicit"
+        }
+      },
+      "definition": {
+        "include_external": true,
+        "schema_version": 1,
+        "diagram_type": "dependency_graph",
+        "variant": null,
+        "selection": {
+          "method": "explicit"
+        },
+        "membership": {
+          "mode": "live",
+          "resources": [
+            "urn:dafrion:demo:genapp:logical-component:customer-inquiry",
+            "urn:dafrion:demo:genapp:entity:customer",
+            "urn:dafrion:demo:genapp:service:customer-inquiry",
+            "https://dafriontechnologies.inc/daf/pack/telecom#element_d241bef0_96a9_43bd_b2a7_ba0f10e4981d",
+            "urn:dafrion:demo:genapp:program:LGICUS01",
+            "urn:dafrion:demo:genapp:program:LGICDB01",
+            "urn:dafrion:demo:genapp:model:customer-record",
+            "urn:dafrion:demo:genapp:table:CUSTOMER",
+            "urn:dafrion:demo:genapp:application:customer-inquiry",
+            "urn:dafrion:demo:genapp:physical-service:customer-inquiry"
+          ],
+          "relationships": [],
+          "exclusions": [],
+          "expansion": null
+        },
+        "preset": null,
+        "role_overrides": [],
+        "group_by": null,
+        "order_by": null,
+        "layout": {
+          "direction": "top_to_bottom",
+          "margin": 48.0,
+          "rank_gap": 56.0,
+          "node_gap": 40.0,
+          "max_nodes": 250,
+          "max_edges": 1000,
+          "max_rank_size": 8
+        }
+      },
+      "state": {
+        "schema_version": 1,
+        "pins": {},
+        "collapsed": [],
+        "hidden": []
+      }
+    }
+  }
+}
