@@ -6,7 +6,7 @@ use digitalrust_axum::{Callers, DiagramAccess, ModelAccess};
 use digitalrust_client_http::{DiagramCallError, Http};
 use digitalrust_conformance::customer_inquiry_model::{self as ci, FLOW_VIEW};
 use digitalrust_runtime::iam::Caller;
-use digitalrust_view::{DiagramMembersAddRequest, MemoryDiagramStore, ModelProposalAnswer, ModelProposalRequest, ModelProposalV1};
+use digitalrust_view::{DiagramCreateRequest, DiagramMembersAddRequest, MemoryDiagramStore, ModelProposalAnswer, ModelProposalRequest, ModelProposalV1};
 use std::sync::Arc;
 
 fn add(expected: &str, resources: &[&str]) -> DiagramMembersAddRequest {
@@ -29,14 +29,17 @@ async fn a_diagram_links_to_the_model_and_the_host_answers_changes() {
     let http = Http::new(address.to_string()).token("editor-token");
     let viewer = Http::new(address.to_string()).token("viewer-token");
 
-    let first = http.add_diagram_members(&add("", &[ci::SERVICE, ci::LGICUS01, ci::LGICDB01, ci::RULE_104])).await.unwrap();
+    let created = http.create_diagram(&DiagramCreateRequest { schema_version: "1.0".into(), iri: FLOW_VIEW.into(), diagram_type: "flowchart".into(), resources: vec![ci::SERVICE.into()], bindings: vec![], parameters: Default::default() }).await.unwrap();
+    assert!(matches!(http.create_diagram(&DiagramCreateRequest { schema_version: "1.0".into(), iri: FLOW_VIEW.into(), diagram_type: "flowchart".into(), resources: vec![ci::SERVICE.into()], bindings: vec![], parameters: Default::default() }).await, Err(DiagramCallError::Conflict { .. })), "defined once");
+    assert_eq!(http.read_diagram(FLOW_VIEW).await.unwrap().definition.unwrap().diagram_type().as_str(), "flowchart");
+    let first = http.add_diagram_members(&add(&created.version, &[ci::LGICUS01, ci::LGICDB01, ci::RULE_104])).await.unwrap();
     let model = http.read_diagram_model(FLOW_VIEW).await.unwrap();
     assert_eq!(model.elements.iter().map(|e| e.label.as_str()).collect::<Vec<_>>(), ["Customer Inquiry CICS Service", "LGICUS01", "LGICDB01", "LGICUS01 MAINLINE return guard L104"]);
     assert_eq!(model.relationships.len(), 2, "the call and the owned rule; nothing outside the members");
     assert_eq!(model.members_version, first.version);
 
     // A stale writer, an element the model does not have, and a viewer are all refused.
-    assert!(matches!(http.add_diagram_members(&add("", &[ci::TABLE])).await, Err(DiagramCallError::Conflict { .. })));
+    assert!(matches!(http.add_diagram_members(&add(&created.version, &[ci::TABLE])).await, Err(DiagramCallError::Conflict { .. })));
     assert!(matches!(http.add_diagram_members(&add(&first.version, &["urn:dafrion:demo:genapp:program:NOPE"])).await, Err(DiagramCallError::Refused(_))));
     assert_eq!(viewer.add_diagram_members(&add(&first.version, &[ci::TABLE])).await, Err(DiagramCallError::NotAllowed));
     assert!(viewer.read_diagram_model(FLOW_VIEW).await.is_ok(), "a viewer reads");
@@ -52,5 +55,9 @@ async fn a_diagram_links_to_the_model_and_the_host_answers_changes() {
     let ModelProposalAnswer::Accepted { revision, .. } = http.propose_model_change(&ask("1", call(ci::SERVICE, ci::LGICUS01))).await.unwrap() else { panic!("accepted") };
     assert_eq!(revision, "2");
     assert_eq!(http.read_diagram_model(FLOW_VIEW).await.unwrap().relationships.len(), 3, "the new relationship is read back");
+    // Deleting an element the host allows takes it out of the saved diagram too.
+    let ModelProposalAnswer::Accepted { removed_from, .. } = http.propose_model_change(&ask("2", ModelProposalV1::DeleteElement { element: ci::RULE_104.into() })).await.unwrap() else { panic!("accepted") };
+    assert_eq!(removed_from, vec![FLOW_VIEW.to_owned()]);
+    assert!(!http.read_diagram_members(FLOW_VIEW).await.unwrap().resources.iter().any(|r| r == ci::RULE_104));
     server.abort();
 }

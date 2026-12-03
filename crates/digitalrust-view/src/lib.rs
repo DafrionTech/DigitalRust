@@ -59,8 +59,9 @@ pub use layout::{
 };
 pub use files::{FileDiagramStore, FileModelSource, MAX_STORED_FILE_BYTES, read_bounded, write_file_durably};
 pub use source::{
-    DiagramMembersAddRequest, DiagramMembersError, DiagramMembersRead, DiagramMembersV1,
-    DiagramModelRead, MemoryModel, MemoryModelSource, ModelElementV1, ModelProposalAnswer,
+    DIAGRAM_INDEX, DiagramCreateRequest, DiagramMembersAddRequest, DiagramMembersError,
+    DiagramMembersRead, DiagramMembersV1, DiagramModelRead, DiagramRead, create_diagram,
+    forget_element, read_diagram, MemoryModel, MemoryModelSource, ModelElementV1, ModelProposalAnswer,
     ModelProposalRequest, ModelProposalV1, ModelRelationshipV1, ModelRule, ModelSearchResult,
     ModelSource, add_diagram_members, allow_all, propose_model_change, read_diagram_members,
     read_diagram_model, relationship_id,

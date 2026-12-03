@@ -160,6 +160,20 @@ These criteria demonstrate compatibility, not certification.
    - `Remote` blocks the UI thread for each call (a shortcut, bounded by `Http`'s timeout).
    - The diagram's type and binding are the client's, not saved in a `DiagramDefinition`.
    - Membership is only ever added to; removing a member is "Remove from diagram" (hidden).
+9. **Every catalogue diagram editable (proposed; owner choices of 2026-12-03).** The owner asked for the rest of the catalogue to become editable, after the flowchart and swimlane of step 8.
+   - **Sequencing (owner's choice).** On top of step 8 (PR #162) and the EuroCom diagram validation, which gives every drawn mark the element, relationship or property it shows and binds the catalogue to the EuroCom twin's asserted facts. Phase A, independent of that work: saved definitions, the new proposals, routes and client calls. Phase B, after it lands: each diagram's bindings and gestures.
+   - **What a mark is decides how it is edited.** A mark shows a model element, a relationship, a property value, a derived value or nothing in the model (`SourceReference`). Moving or hiding an element's mark is a view edit. Changing what a property mark shows (a card dragged to another column, a Gantt bar moved, a quadrant dot dragged, a bar's value) is a proposal to set that property. Drawing or removing a link proposes a relationship. Derived marks (totals, float, a funnel's share) and view-only marks (axes, legends) are never edited.
+   - **Bindings are saved in the diagram (owner's choice).** A diagram's type, members and role bindings are saved as its `DiagramDefinition`, Dafrion's existing structure: roles filled by the element itself, by one of its properties, or by related elements through a relationship type. The membership moves into the definition (step 8 kept it in a document of its own). This replaces step 8's client-side `FlowBinding`.
+   - **New proposals (owner's choice):** delete a relationship (re-parent a tree node, rewire a dependency, take a member out of a set), set several properties of one element at once (a task's start and end, a dot's x and y), and delete an element. Deleting an element removes its occurrences from every saved diagram, as this ADR decided: its membership, pins and hidden state. The host's answer lists the diagrams affected.
+   - **Proof data (owner's choice):** the EuroCom twin where it asserts what a diagram needs; otherwise a small fixture model through the same model source, labelled as a fixture wherever it is shown.
+
+   **Phase A done (2026-12-03):**
+   - A saved diagram's `DiagramDefinition` (explicit type, fixed membership, role bindings, parameters) is stored under `{view}:definition`; `create_diagram`, `read_diagram`, and membership reads and additions now work on the definition (step 8's separate membership document is gone). `DiagramDefinition::with_membership` rebuilds a definition with new members through the same validation. Saved diagrams are listed in an index document (`urn:digitalrust:diagrams:index`).
+   - `ModelProposalV1::{SetProperties, DeleteRelationship, DeleteElement}`. `propose_model_change` now takes the store: an accepted deletion of an element removes it from every indexed diagram (membership, pin, hidden and collapsed state) and the answer's `removed_from` lists them. It is not one transaction: each document is compare-and-swapped in turn after the model change.
+   - HTTP `GET /diagrams/definition` and `POST /diagrams`; `Http::{read_diagram, create_diagram}`.
+   - The flowchart and swimlane read their binding from the saved definition (`FlowBinding::{saved, from_definition}`): one role per step kind, `lane` and `in_lane` for a swimlane, numbered lane roles (`lane_1`…) for named lanes, the new link's and step's types as parameters. The Rune session offers Delete from model for a step or an arrow.
+
+   **Phase B, not started:** the other catalogue diagrams' bindings and gestures, after the EuroCom diagram validation lands.
 
 ## Change history
 
@@ -181,3 +195,5 @@ These criteria demonstrate compatibility, not certification.
 - 2026-12-03: Step 8 proposed: editable flowchart and swimlane linked to the server's model. Owner chose a consumer-owned model source, moves that snap to grid cells, and host-approved creation of relationships and elements and property edits for the first slice.
 - 2026-12-03: Step 8's first slice implemented and proven on the Customer Inquiry diagram, in process and over HTTP.
 - 2026-12-03: Step 8: saved diagrams and the proof's model kept in files (`FileDiagramStore`, `FileModelSource`), with Dafrion's durability mechanics; Dafrion's document format not adopted yet.
+- 2026-12-03: Step 9 proposed: every catalogue diagram editable. Owner chose to build on step 8 and the EuroCom validation, to save bindings in the diagram's definition, to add delete relationship, set several properties and delete element, and EuroCom data with labelled fixtures as proof.
+- 2026-12-03: Step 9 phase A implemented: saved definitions with bindings, delete relationship, set properties and delete element (removed from every saved diagram), and the flow diagrams on saved bindings.

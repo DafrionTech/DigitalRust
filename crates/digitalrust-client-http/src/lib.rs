@@ -11,7 +11,7 @@ use digitalrust_client_core::transport::{
 use digitalrust_core::concept::Value;
 use digitalrust_core::id::Id;
 use digitalrust_view::{
-    DiagramMembersAddRequest, DiagramMembersRead, DiagramModelRead, DiagramStateRead,
+    DiagramCreateRequest, DiagramMembersAddRequest, DiagramMembersRead, DiagramModelRead, DiagramRead, DiagramStateRead,
     DiagramStateUpdateRequest, DiagramStateUpdateResult, ModelProposalAnswer, ModelProposalRequest,
     ModelSearchResult,
 };
@@ -212,6 +212,16 @@ impl Http {
             Bytes::from(body),
         )
         .await
+    }
+
+    /// `GET /diagrams/definition?iri=`: diagram `iri`'s saved type, membership and bindings.
+    pub async fn read_diagram(&self, iri: &str) -> Result<DiagramRead, DiagramCallError> {
+        self.diagram_call(Request::get(format!("/diagrams/definition?iri={}", encode_query(iri))), Bytes::new()).await
+    }
+
+    /// `POST /diagrams`: defines a new diagram; a conflict when it already is.
+    pub async fn create_diagram(&self, request: &DiagramCreateRequest) -> Result<DiagramRead, DiagramCallError> {
+        self.json_call(Request::post("/diagrams"), request).await
     }
 
     /// `GET /diagrams/members?iri=`: the elements diagram `iri` draws (ADR-023 step 8).
