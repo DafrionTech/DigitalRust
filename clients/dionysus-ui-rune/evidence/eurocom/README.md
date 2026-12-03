@@ -145,6 +145,11 @@ The saved diagrams were created in a scratch Core state root, and the model was 
 
 **Native limits found:**
 
-- The native architecture canvas has no positions, so it ignores the EA pins and lays views out automatically. Views with no zones end up in one long row with crossing wires: hard to read beyond about 8 components.
+- EA positions are deliberately not used natively. The native architecture canvas lays out unscoped components with the shared engine (`digitalrust_view::layout_graph_with`):
+  - Columns are the engine's ranks, and the order down each column is its crossing-reduced order.
+  - A view with no links wraps into a near-square block.
+  - Before this change, each unscoped component was its own column, so these views drew as one long row.
+  - Links that skip a rank still route over the top, because the engine has no dummy nodes yet (the existing shortcut in `lib.rs`).
+  - Built-in examples, which have at most one unscoped component, are unchanged; the visual regression references pass.
 - 9 views exceed the native 8-component budget and are noted on their pages.
 
