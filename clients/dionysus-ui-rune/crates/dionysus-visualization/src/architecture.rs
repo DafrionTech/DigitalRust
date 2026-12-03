@@ -648,14 +648,16 @@ pub enum Outline {
 }
 
 impl Outline {
+    /// A stadium's end radius: half its height, at most 22 points, so a tall one is a well
+    /// rounded box and keeps its room for text.
+    pub fn pill_end(at: &Rect) -> f32 {
+        (at.h / 2.0).min(at.w / 2.0).min(22.0)
+    }
+
     /// The outline as a closed polygon around `at` (ellipses and pills in short segments),
     /// or `None` for a plain box or bare text.
     pub fn polygon(&self, at: &Rect) -> Option<Vec<Point>> {
         let c = at.center();
-        let arc = |cx: f32, cy: f32, rx: f32, ry: f32, from: f32, n: usize| (0..=n).map(move |i| {
-            let t = (from + 180.0 * i as f32 / n as f32).to_radians();
-            pt(cx + rx * t.cos(), cy + ry * t.sin())
-        });
         match self {
             Outline::Box | Outline::Text => None,
             Outline::Diamond => Some(vec![pt(c.x, at.y), pt(at.x + at.w, c.y), pt(c.x, at.y + at.h), pt(at.x, c.y)]),
@@ -664,10 +666,14 @@ impl Outline {
                 pt(c.x + at.w / 2.0 * t.cos(), c.y + at.h / 2.0 * t.sin())
             }).collect()),
             Outline::Pill => {
-                let rad = (at.h / 2.0).min(at.w / 2.0);
-                let mut v: Vec<Point> = arc(at.x + at.w - rad, c.y, rad, rad, -90.0, 12).collect();
-                v.extend(arc(at.x + rad, c.y, rad, rad, 90.0, 12));
-                Some(v)
+                // Four quarter arcs: a stadium while the radius is half the height.
+                let rad = Outline::pill_end(at);
+                let corner = |cx: f32, cy: f32, from: f32| (0..=6).map(move |i| {
+                    let t = (from + 15.0 * i as f32).to_radians();
+                    pt(cx + rad * t.cos(), cy + rad * t.sin())
+                });
+                let (l, rt, t, b) = (at.x + rad, at.x + at.w - rad, at.y + rad, at.y + at.h - rad);
+                Some(corner(rt, t, -90.0).chain(corner(rt, b, 0.0)).chain(corner(l, b, 90.0)).chain(corner(l, t, 180.0)).collect())
             }
             Outline::Polygon(p) => Some(p.clone()),
         }

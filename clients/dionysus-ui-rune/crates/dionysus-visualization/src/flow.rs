@@ -576,6 +576,15 @@ mod tests {
         let no = f.wires.iter().find(|w| w.id == "solved->assign").unwrap();
         assert!(no.accent && no.name.ends_with("no, back, focal") || no.accent, "{}", no.name);
         assert_eq!(f.wires.iter().find(|w| w.id == "known->article").unwrap().label.as_ref().unwrap().text, "yes");
+        // Labels leaving one state never meet: its stadium grows until they sit side by side.
+        let m = flow(Notation::StateMachine, &order_states()).unwrap();
+        let from: Vec<_> = m.wires.iter().filter(|w| w.id.starts_with("placed->")).filter_map(|w| w.label.clone()).collect();
+        assert_eq!(from.len(), 3);
+        for (i, a) in from.iter().enumerate() {
+            for b in &from[i + 1..] {
+                assert!((a.rect.y - b.rect.y).abs() >= a.rect.h + 4.0 || a.rect.x + a.rect.w + 4.0 <= b.rect.x || b.rect.x + b.rect.w + 4.0 <= a.rect.x, "{} and {} crowd", a.text, b.text);
+            }
+        }
         let s = flow(Notation::Swimlane, &purchase_order()).unwrap();
         for (step, lane) in [("approve", "mgr"), ("order", "buy"), ("ship", "sup"), ("revise", "req")] {
             assert!(inside(&s.block(step).unwrap().rect, &s.block(&format!("lane-{lane}")).unwrap().rect), "{step} in {lane}");

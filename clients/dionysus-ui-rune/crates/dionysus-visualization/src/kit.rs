@@ -70,7 +70,10 @@ pub(crate) fn inner(shape: &Outline, at: Rect) -> Rect {
     match shape {
         Outline::Diamond => r(at.x + at.w / 4.0, at.y + at.h / 4.0, at.w / 2.0, at.h / 2.0),
         Outline::Ellipse => r(at.x + at.w * 0.15, at.y + at.h * 0.15, at.w * 0.7, at.h * 0.7),
-        Outline::Pill => r(at.x + at.h / 2.0, at.y, (at.w - at.h).max(0.0), at.h),
+        Outline::Pill => {
+            let e = Outline::pill_end(&at);
+            r(at.x + e, at.y, (at.w - 2.0 * e).max(0.0), at.h)
+        }
         Outline::Polygon(_) => r(at.x + 14.0, at.y, at.w - 28.0, at.h),
         _ => r(at.x + 10.0, at.y + 6.0, at.w - 20.0, at.h - 12.0),
     }
@@ -84,7 +87,7 @@ pub(crate) fn around(shape: &Outline, (w, h): (f32, f32), min: (f32, f32)) -> (f
         Outline::Pill => {
             // The ends take the height, so the height's minimum comes first.
             let h = (h + 16.0).max(min.1).ceil();
-            (w + h + 4.0, h)
+            (w + 2.0 * (h / 2.0).min(22.0) + 4.0, h)
         }
         Outline::Polygon(_) => (w + 32.0, h + 16.0),
         _ => (w + 24.0, h + 16.0),
@@ -239,9 +242,21 @@ fn relax(rank: &mut [usize], edges: &[(usize, usize)], back: &[bool]) {
 pub(crate) fn route(spec: &Spec) -> Laid {
     let n = spec.sizes.len();
     let flip = |(w, h): (f32, f32)| if spec.across { (h, w) } else { (w, h) };
-    let size: Vec<(f32, f32)> = spec.sizes.iter().map(|&s| flip(s)).collect();
     let label: Vec<Option<(f32, f32)>> = spec.labels.iter().map(|l| l.map(flip)).collect();
     let edges = spec.edges;
+    // A node with several labelled edges out is widened across the flow until their labels sit
+    // side by side; the caller draws it at the size returned in `at`.
+    let size: Vec<(f32, f32)> = spec
+        .sizes
+        .iter()
+        .enumerate()
+        .map(|(i, &s)| {
+            let (w, h) = flip(s);
+            let outs: Vec<f32> = (0..edges.len()).filter(|&e| edges[e].0 == i).filter_map(|e| label[e].map(|l| l.0 + 8.0)).collect();
+            let need = if outs.len() > 1 { outs.iter().copied().fold(0.0, f32::max) * outs.len() as f32 + 12.0 } else { 0.0 };
+            (w.max(need), h)
+        })
+        .collect();
     let (mut rank, back) = rank(n, edges);
     // Slots: fixed lanes (two nodes in one cell push the later one a rank on), or each node
     // under its predecessors' mean slot, never left of its rank neighbour.

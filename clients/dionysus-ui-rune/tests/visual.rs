@@ -61,7 +61,7 @@ fn set() -> Vec<(String, Vec<&'static str>)> {
 const CLIENT: &str = env!("CARGO_BIN_EXE_dionysus-ui-rune");
 
 /// Reusable widgets shown in their own gallery binaries: (file name, binary, scene).
-const GALLERIES: [(&str, &str, &str); 18] = [
+const GALLERIES: [(&str, &str, &str); 46] = [
     // DigitalRust #62: ImpactView, a path picked inbound; cycles both ways; baseline against proposed.
     ("impact-db-inbound", env!("CARGO_BIN_EXE_dionysus-impact-gallery"), "db-inbound"),
     ("impact-api-both", env!("CARGO_BIN_EXE_dionysus-impact-gallery"), "api-both"),
@@ -75,16 +75,44 @@ const GALLERIES: [(&str, &str, &str); 18] = [
     ("models-matrix-light", env!("CARGO_BIN_EXE_dionysus-architecture-gallery"), "matrix-light"),
     ("models-integration", env!("CARGO_BIN_EXE_dionysus-architecture-gallery"), "integration"),
     ("models-sbgn-light", env!("CARGO_BIN_EXE_dionysus-architecture-gallery"), "sbgn-light"),
-    // DigitalRust #74: one reference per catalogue group and shape family (outlines, routes,
-    // grids, bands, marks, faces), in the light theme for the same antialiasing reason.
+    // DigitalRust #74: the rest of the catalogue, one reference per notation, in the light theme
+    // for the same antialiasing reason.
     ("catalogue-flowchart-light", env!("CARGO_BIN_EXE_dionysus-architecture-gallery"), "flowchart-light"),
     ("catalogue-swimlane-light", env!("CARGO_BIN_EXE_dionysus-architecture-gallery"), "swimlane-light"),
+    ("catalogue-process-light", env!("CARGO_BIN_EXE_dionysus-architecture-gallery"), "process-light"),
+    ("catalogue-data-flow-light", env!("CARGO_BIN_EXE_dionysus-architecture-gallery"), "data-flow-light"),
     ("catalogue-sequence-light", env!("CARGO_BIN_EXE_dionysus-architecture-gallery"), "sequence-light"),
-    ("catalogue-kanban-light", env!("CARGO_BIN_EXE_dionysus-architecture-gallery"), "kanban-light"),
+    ("catalogue-state-machine-light", env!("CARGO_BIN_EXE_dionysus-architecture-gallery"), "state-machine-light"),
+    ("catalogue-service-blueprint-light", env!("CARGO_BIN_EXE_dionysus-architecture-gallery"), "service-blueprint-light"),
+    ("catalogue-event-model-light", env!("CARGO_BIN_EXE_dionysus-architecture-gallery"), "event-model-light"),
+    ("catalogue-tree-light", env!("CARGO_BIN_EXE_dionysus-architecture-gallery"), "tree-light"),
+    ("catalogue-org-chart-light", env!("CARGO_BIN_EXE_dionysus-architecture-gallery"), "org-chart-light"),
+    ("catalogue-pyramid-light", env!("CARGO_BIN_EXE_dionysus-architecture-gallery"), "pyramid-light"),
+    ("catalogue-venn-light", env!("CARGO_BIN_EXE_dionysus-architecture-gallery"), "venn-light"),
+    ("catalogue-treemap-light", env!("CARGO_BIN_EXE_dionysus-architecture-gallery"), "treemap-light"),
+    ("catalogue-fishbone-light", env!("CARGO_BIN_EXE_dionysus-architecture-gallery"), "fishbone-light"),
+    ("catalogue-loop-light", env!("CARGO_BIN_EXE_dionysus-architecture-gallery"), "loop-light"),
+    ("catalogue-timeline-light", env!("CARGO_BIN_EXE_dionysus-architecture-gallery"), "timeline-light"),
     ("catalogue-gantt-light", env!("CARGO_BIN_EXE_dionysus-architecture-gallery"), "gantt-light"),
+    ("catalogue-schedule-network-light", env!("CARGO_BIN_EXE_dionysus-architecture-gallery"), "schedule-network-light"),
+    ("catalogue-kanban-light", env!("CARGO_BIN_EXE_dionysus-architecture-gallery"), "kanban-light"),
+    ("catalogue-story-map-light", env!("CARGO_BIN_EXE_dionysus-architecture-gallery"), "story-map-light"),
+    ("catalogue-steps-light", env!("CARGO_BIN_EXE_dionysus-architecture-gallery"), "steps-light"),
+    ("catalogue-git-graph-light", env!("CARGO_BIN_EXE_dionysus-architecture-gallery"), "git-graph-light"),
+    ("catalogue-user-journey-light", env!("CARGO_BIN_EXE_dionysus-architecture-gallery"), "user-journey-light"),
+    ("catalogue-bar-light", env!("CARGO_BIN_EXE_dionysus-architecture-gallery"), "bar-light"),
+    ("catalogue-line-light", env!("CARGO_BIN_EXE_dionysus-architecture-gallery"), "line-light"),
+    ("catalogue-scatter-light", env!("CARGO_BIN_EXE_dionysus-architecture-gallery"), "scatter-light"),
+    ("catalogue-radar-light", env!("CARGO_BIN_EXE_dionysus-architecture-gallery"), "radar-light"),
+    ("catalogue-polar-light", env!("CARGO_BIN_EXE_dionysus-architecture-gallery"), "polar-light"),
+    ("catalogue-waterfall-light", env!("CARGO_BIN_EXE_dionysus-architecture-gallery"), "waterfall-light"),
     ("catalogue-heatmap-light", env!("CARGO_BIN_EXE_dionysus-architecture-gallery"), "heatmap-light"),
     ("catalogue-sankey-light", env!("CARGO_BIN_EXE_dionysus-architecture-gallery"), "sankey-light"),
+    ("catalogue-unit-grid-light", env!("CARGO_BIN_EXE_dionysus-architecture-gallery"), "unit-grid-light"),
+    ("catalogue-quadrant-light", env!("CARGO_BIN_EXE_dionysus-architecture-gallery"), "quadrant-light"),
+    ("catalogue-wardley-light", env!("CARGO_BIN_EXE_dionysus-architecture-gallery"), "wardley-light"),
     ("catalogue-exploded-light", env!("CARGO_BIN_EXE_dionysus-architecture-gallery"), "exploded-light"),
+    ("catalogue-plan-light", env!("CARGO_BIN_EXE_dionysus-architecture-gallery"), "plan-light"),
 ];
 
 fn capture(exe: &str, args: &[&str], out: &Path) {
