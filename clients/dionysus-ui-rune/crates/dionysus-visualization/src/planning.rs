@@ -286,7 +286,7 @@ pub fn schedule_network(n: &Network) -> Result<Figure, String> {
     let sizes: Vec<(f32, f32)> = lines.iter().map(|l| around(&Outline::Box, measure(l), (150.0, 60.0))).collect();
     let shapes = vec![Outline::Box; sizes.len()];
     let labels = vec![None; edges.len()];
-    let laid = route(&Spec { sizes: &sizes, shapes: &shapes, edges: &edges, labels: &labels, lanes: None, lane_count: 0, across: true });
+    let laid = route(&Spec { sizes: &sizes, shapes: &shapes, edges: &edges, labels: &labels, lanes: None, lane_count: 0, pinned: &[], across: true });
     let mut blocks = Vec::new();
     for (i, a) in n.activities.iter().enumerate() {
         let t = times[i];

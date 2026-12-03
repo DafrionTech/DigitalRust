@@ -50,6 +50,9 @@ pub struct ArchitectureView {
     pub drafts: Drafts,
     /// The element being dragged and how far, in screen points: drawn there until dropped.
     pub moving: Option<(String, f32, f32)>,
+    /// Read-only figures whose element blocks the host lets people drag: a drop calls
+    /// [`HasArchitectureView::dropped_at`] (ADR-023 step 8: a flow step snaps to a cell).
+    pub movable: bool,
 }
 
 /// The inspector's text fields. `TextEdit` has no `Debug`, so this says only their text.
@@ -92,12 +95,17 @@ pub trait HasArchitectureView: 'static {
     /// [`ArchitectureView::answer`] and [`ArchitectureView::adopt`]); one that answers later
     /// leaves this empty.
     fn proposed(&mut self) {}
+    /// A block of a [`ArchitectureView::movable`] figure showing element `id` was dropped with
+    /// its press point at world point `at`; `true` when the host moved it.
+    fn dropped_at(&mut self, _id: &str, _at: Point) -> bool {
+        false
+    }
 }
 
 impl ArchitectureView {
     pub fn new(figure: Figure, size: (f32, f32)) -> ArchitectureView {
         let view = Viewport::fit(size, &figure.bounds);
-        let mut v = ArchitectureView { figure, view, size, selected: None, as_list: false, export_name: "architecture".into(), notice: None, editing: None, grab: pt(0.0, 0.0), drafts: Drafts::default(), moving: None };
+        let mut v = ArchitectureView { figure, view, size, selected: None, as_list: false, export_name: "architecture".into(), notice: None, editing: None, grab: pt(0.0, 0.0), drafts: Drafts::default(), moving: None, movable: false };
         v.fit();
         v
     }
@@ -477,7 +485,8 @@ fn block_els<S: HasArchitectureView>(b: &Block, av: &ArchitectureView, k: &Skin)
                 .press_on_return(),
         );
         // An element of the host's landscape moves by dragging it onto another scope.
-        if let Some(element) = b.source.id().filter(|id| av.editing.as_ref().is_some_and(|ed| kind_of(&ed.landscape, id).is_some())) {
+        let movable = av.movable && matches!(b.role, Role::Node);
+        if let Some(element) = b.source.id().filter(|id| movable || av.editing.as_ref().is_some_and(|ed| kind_of(&ed.landscape, id).is_some())) {
             let (id, from) = (element.to_owned(), pt(b.rect.x, b.rect.y));
             e = e.on_drag(move |s: &mut S, g: &mut Drag, _: &mut Tx| {
                 let a = s.arch_mut();
@@ -490,7 +499,11 @@ fn block_els<S: HasArchitectureView>(b: &Block, av: &ArchitectureView, k: &Skin)
                     Phase::Up => {
                         let z = a.view.zoom;
                         // The press point in world coordinates: the block's corner plus where on it.
-                        if a.dropped(&id, pt(from.x + g.start_x / z, from.y + g.start_y / z), g.dx, g.dy) {
+                        let press = pt(from.x + g.start_x / z, from.y + g.start_y / z);
+                        if a.editing.is_none() {
+                            a.moving = None;
+                            s.dropped_at(&id, pt(press.x + g.dx / z, press.y + g.dy / z));
+                        } else if a.dropped(&id, press, g.dx, g.dy) {
                             s.proposed();
                         }
                     }

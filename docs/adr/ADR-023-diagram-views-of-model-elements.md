@@ -143,6 +143,20 @@ These criteria demonstrate compatibility, not certification.
    - **Model edits are host-approved proposals (owner's choice for this slice):** create a relationship (draw an arrow between two steps), create an element (a new step), and edit an element's properties (its label). The host answers each; the diagram changes only after it accepts. Delete from model is not in this slice.
    - **HTTP.** `GET /diagrams/members`, `POST /diagrams/members`, `GET /diagrams/model`, `GET /model/search` and `POST /model/proposals`, with the same caller check as `/diagrams/state`; client calls in `digitalrust-client-http`.
 
+   **Done (first slice, flowchart and swimlane):**
+   - `digitalrust-view`: `ModelSource`, `MemoryModelSource` with a host rule (`ModelRule`), `ModelProposalV1` (create element, create relationship, set property) answered `Accepted` or `Refused` with a reason, against an expected model revision; `add_diagram_members`, `read_diagram_members` and `read_diagram_model`. Membership is saved in the same `DiagramStore` under `{view}:members`, versioned by SHA-256 and compared like the view state.
+   - `digitalrust-axum::diagram_model` and `ModelAccess`; `Http::{read_diagram_members, add_diagram_members, read_diagram_model, search_model, propose_model_change}`. Test `a_diagram_links_to_the_model_and_the_host_answers_changes` runs over real HTTP.
+   - `digitalrust_conformance::customer_inquiry_model`: the GenApp elements and relationships of Dafrion's EuroCom twin (Dafrion 584487a) that the Customer Inquiry PSM view draws. A program's rules are linked by `uml:ownedOperation` assertions, given relationship IRIs derived from the statement.
+   - `dionysus_visualization::flow_edit`: `FlowBinding` (element types to step kinds; lanes from owner elements and their `owns` link) and `FlowEditor` (linked model, pins in cells, hidden steps, view state by occurrence, proposals). The grid router keeps pinned cells.
+   - Rune `flow_editor`: `FlowSession` over `Local` (in process) or `Remote` (HTTP) with Save, Reopen, Remove from diagram, Show removed, Add existing (search), drag to a cell, Connect from/to selected, Propose new step and Propose label; a stale save reopens and says so. `ArchitectureView::movable` and `HasArchitectureView::dropped_at` let a host take drops on a read-only figure.
+   - Proof: `examples/customer_inquiry_flow.rs` serves the Customer Inquiry model and two saved diagrams over HTTP, as a flowchart and a swimlane; its five tests cover linking, save and reopen in a fresh client, host-accepted and host-refused proposals, a stale save, lanes, and a drag through Rune.
+
+   **Not yet:**
+   - The other catalogue diagrams; Delete from model; moving a step to another lane (a model change of who performs it).
+   - `Remote` blocks the UI thread for each call (a shortcut, bounded by `Http`'s timeout).
+   - The diagram's type and binding are the client's, not saved in a `DiagramDefinition`.
+   - Membership is only ever added to; removing a member is "Remove from diagram" (hidden).
+
 ## Change history
 
 - 2026-12-02: Proposed after comparing Dafrion core, Dafrion desktop and Dionysus diagrams. The owner chose DigitalRust as the home of the shared view types.
@@ -161,3 +175,4 @@ These criteria demonstrate compatibility, not certification.
 - 2026-12-03: The Rune client's model diagram saves its view state through the diagram state operations, in process and over HTTP.
 - 2026-12-03: Step 3 merged: Dafrion pins `digitalrust-view` to DigitalRust `main` and no longer has `dafrion-view`.
 - 2026-12-03: Step 8 proposed: editable flowchart and swimlane linked to the server's model. Owner chose a consumer-owned model source, moves that snap to grid cells, and host-approved creation of relationships and elements and property edits for the first slice.
+- 2026-12-03: Step 8's first slice implemented and proven on the Customer Inquiry diagram, in process and over HTTP.
