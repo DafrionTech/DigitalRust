@@ -84,7 +84,7 @@ Status rules: `PASS` means Core and native both verified. `FAILED` here always m
 - `radar`: Core requires at least three numeric value bindings per series (`invalid_request`). The mapping roots offer at most two (`dCapability` Criticality and Risk).
 
 ### Integration defects
-1. **Core (Dafrion), severe:** a `scatter` or `quadrant` preview whose x (or y) values are all equal, such as a single item, never returns. The HTTP layer answers `504 read_timeout` after 15 s, but the worker thread keeps spinning at 100 % CPU until the process is restarted; 8 threads were stuck during this run. Reproduce: one `dCapability` with x = `dCapability__Criticality` and y = `dCapability__Risk`. Root cause: `crates/dafrion-server/src/diagram/chart.rs` `ticks()`. With `min == max` the span becomes `f64::EPSILON`, the step falls below one ULP of `min`, so `value += step` never advances. When `start < min` nothing is pushed, so the 64-tick cap never trips. Not fixed here: it is Dafrion code.
+1. **Core (Dafrion), severe:** a `scatter` or `quadrant` preview whose x (or y) values are all equal, such as a single item, never returns. The HTTP layer answers `504 read_timeout` after 15 s, but the worker thread keeps spinning at 100 % CPU until the process is restarted; 8 threads were stuck during this run. Reproduce: one `dCapability` with x = `dCapability__Criticality` and y = `dCapability__Risk`. Root cause: `crates/dafrion-server/src/diagram/chart.rs` `ticks()`. With `min == max` the span becomes `f64::EPSILON`, the step falls below one ULP of `min`, so `value += step` never advances. When `start < min` nothing is pushed, so the 64-tick cap never trips. **Fixed in Dafrion [`6f10d71`](https://github.com/FreeTAKTeam/Dafrion/commit/6f10d71)** (2026-12-03): an axis with no width gets a single tick at its value, and the tick walk is index-based and bounded. Regression tests `a_single_item_scatter_or_quadrant_renders` and `ticks_cover_the_range_and_finish_when_it_has_no_width`. Replaying the request above on a rebuilt Core returns in about 0.3 s, with no thread left busy. The 26 previews in this report were captured before the fix; none of them hit the hang.
 2. **Native (DigitalRust), fixed on this branch:** `planning::timeline` looped forever when two events on one side fell within a card's width (EuroCom: three initiatives start 2018-01-02). The tier search is now bounded and the crossing is noted. Regression test: `events_on_one_date_are_placed_and_noted`.
 3. **Native, open:** the org chart's tree wires carry synthesized `parent->child` ids, which reverse the recorded `dRoleisAssociatedToOrganization` (role → unit) direction.
 4. **Native, open:** `pyramid`, `venn`, `treemap`, `timeline`, `bar`, `scatter` and `quadrant` snapshots have no element id, so their marks carry no source reference (ADR-023 gap). Gantt lanes and deployment artifacts are text only.
@@ -145,6 +145,27 @@ The saved diagrams were created in a scratch Core state root, and the model was 
 
 **Native limits found:**
 
-- The native architecture canvas has no positions, so it ignores the EA pins and lays views out automatically. Views with no zones end up in one long row with crossing wires: hard to read beyond about 8 components.
+- EA positions are deliberately not used natively. The native architecture canvas lays out unscoped components with the shared engine (`digitalrust_view::layout_graph_with`):
+  - Columns are the engine's ranks, and the order down each column is its crossing-reduced order.
+  - A view with no links wraps into a near-square block.
+  - Before this change, each unscoped component was its own column, so these views drew as one long row.
+  - Links that skip a rank still route over the top, because the engine has no dummy nodes yet (the existing shortcut in `lib.rs`).
+  - Built-in examples, which have at most one unscoped component, are unchanged; the visual regression references pass.
 - 9 views exceed the native 8-component budget and are noted on their pages.
+
+## DAF type decorators (ADR-024)
+
+Every EuroCom page, the 26 notations and the 36 legacy views, is drawn with the ADR-024 type decorators and the **DAF 7 icon set**. The icons are the 24 × 24 vector icons Dafrion imported from DAF 7.0.0 Beta 10 (`assets/icons/vector`, Dafrion `a5c0355`), vendored as path data in `examples/eurocom/icons.rs` by `tools/emit_icons.py`. All 34 EuroCom classes have one. Each icon is drawn as vectors, 16 points square, in a rounded frame of its own domain colour with a transparent inside, as Dafrion draws it.
+
+Each diagram has two switches, Icons and Type names (Auto / Always / Never). Auto applies the rule below, and each switch says what Auto decided for that diagram.
+
+- **Where they appear:** decorators appear only where a page mixes types (`Decorate::Auto`). Each element of a known type carries its 16 × 16 DAF icon in its top-right corner, and each type is named once in the legend with its icon.
+- **Type tags:** the decorated elements' type tags are dropped, because the icon, the legend and the accessible name already say the type.
+- **One-type pages:** a page that draws a single type (for example the capability catalogs, or the kanban of initiatives) is not decorated.
+- **Decorated pages:**
+  - Notations: architecture, deployment, nested, dependency, process, org chart, story map.
+  - Legacy views: every view that mixes types, such as EuroCom Location / Node, Eurocom KPIs, Functional requirements and Multi Channel Impact. Multi Channel Impact shows eight types.
+- **Test:** `eurocom_pages_show_daf_type_icons_only_where_types_mix` checks that every type drawn has a DAF icon and is in the legend, and that no decorated element still names its type.
+- **Screenshots:** `native/` and `legacy/native/` were re-captured with decorators (Dafrion dark theme).
+- **Not decorated:** chart marks (bars, dots, wedges) and the UML/ER class editor pages are not decorated (ADR-024 "Not yet" and its chart rule).
 

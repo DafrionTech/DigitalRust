@@ -6,11 +6,13 @@
 //! and [`native_gap`] says why. Read-only, captured at one model revision; not a live host.
 
 mod data;
+mod icons;
 mod legacy;
 
 use dionysus_visualization::architecture::{Component, Figure, Landscape, Link, Notation, Scope, figure};
 use dionysus_visualization::board::{Board, Card, CardLink, board};
 use dionysus_visualization::charts::{Chart, Dot, Scatter, Series, bar, scatter};
+use dionysus_visualization::decorate::{Decorators, Icon, Rgba, TypeIcon, VectorPart, decorate};
 use dionysus_visualization::class::{Class, ClassModel, Relation};
 use dionysus_visualization::flow::{Arrow, Flow, Step, StepKind, flow};
 use dionysus_visualization::hierarchy::{Level, Part, Ranked, Region, Tree, TreeNode, Treemap, Venn, pyramid, tree, treemap, venn};
@@ -161,11 +163,43 @@ fn class_model(c: &Capture, role: &str) -> ClassModel {
 /// Legacy view `i` ([`LEGACY`]) as an architecture figure: the elements and relationships of the
 /// converted diagram. The native canvas lays it out itself: it has no place for the EA positions
 /// the converted diagram keeps as pins.
+#[cfg(test)]
 pub fn legacy(i: usize) -> Result<Figure, String> {
+    legacy_with(i, Decorators::default())
+}
+
+/// [`legacy`] with the reader's decorator settings.
+pub fn legacy_with(i: usize, d: Decorators) -> Result<Figure, String> {
+    legacy_plain(i).map(|f| typed(f, d))
+}
+
+fn legacy_plain(i: usize) -> Result<Figure, String> {
     let (name, _, c) = &LEGACY[i];
     let mut l = landscape(c, |_| None, Vec::new());
     l.title = format!("EuroCom legacy view “{name}”");
     figure(Notation::Architecture, &l)
+}
+
+/// The DAF types' DAF 7 vector icons, as Dafrion draws them in a decoration.
+pub fn type_icons() -> Vec<TypeIcon> {
+    icons::ICONS
+        .iter()
+        .map(|(kind, name, cells)| {
+            let rgba = |c: u32| (c != 0).then_some(Rgba((c >> 24) as u8, (c >> 16) as u8, (c >> 8) as u8, c as u8));
+            let parts = cells.iter().map(|&(d, fill, stroke, width, dashed)| VectorPart { d: d.into(), fill: rgba(fill), stroke: rgba(stroke).map(|c| (c, width)), dashed }).collect();
+            TypeIcon { kind: (*kind).into(), name: (*name).into(), icon: Icon::Vector { size: 24.0, parts } }
+        })
+        .collect()
+}
+
+/// `f` with its elements' DAF types as decorators, as `d` says. The default is the rule: icons
+/// only where the figure draws more than one type, and the type's name in text only where no
+/// icon shows it.
+fn typed(mut f: Figure, d: Decorators) -> Figure {
+    // The tag a landscape gives an element is its class without DAF's `d` prefix.
+    let class = |iri: &str| CAPTURES.iter().chain(LEGACY.iter().map(|(_, _, c)| c)).flat_map(|c| c.nodes).find(|n| n.iri == iri).map(|n| (n.class.to_owned(), n.class.trim_start_matches('d').to_owned()));
+    decorate(&mut f, class, &type_icons(), d);
+    f
 }
 
 pub fn legacy_provenance(i: usize) -> String {
@@ -180,13 +214,19 @@ pub fn classes(key: &str) -> Option<ClassModel> {
 }
 
 /// The native drawing of EuroCom for `n`: `None` where [`native_gap`] has the reason.
+#[cfg(test)]
 pub fn native(n: Notation) -> Option<Result<Figure, String>> {
+    native_with(n, Decorators::default())
+}
+
+/// [`native`] with the reader's decorator settings.
+pub fn native_with(n: Notation, d: Decorators) -> Option<Result<Figure, String>> {
     let key = n.key();
     if native_gap(key).is_some() {
         return None;
     }
     let c = capture(key)?;
-    Some(draw(n, c))
+    Some(draw(n, c).map(|f| typed(f, d)))
 }
 
 fn draw(n: Notation, c: &Capture) -> Result<Figure, String> {

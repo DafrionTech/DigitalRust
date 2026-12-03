@@ -1,14 +1,37 @@
 # DigitalRust
 
-DigitalRust is a Rust framework intended to conform to [Aphrodites 3.0](https://github.com/FreeTAKTeam/DigitalArchitectureFramework/tree/master/Aphrodites). You write a component once. It can then run as a standalone generated application, embedded in a twin host, or inside an R3AKT server.
+DigitalRust provides Rust infrastructure for both sides of a model-generated application. The native client implements Dionysus and the server implements Aphrodites 3.0. Both specifications are published in the [Digital Architecture Framework (DAF) repository][daf].
 
-**Status:** The standalone SQLite persistence adapter uses SeaORM. Its runnable Filmology example stores the required release date and optional premiere date in distinct relationships. Filmology's nine entity types and five relationships run on the descriptor-driven model (`digitalrust-core::graph`). Each request is one unit of work through the `Store` contract (`digitalrust-runtime::persistence`): in memory, or on SQLite through `GraphStore`, which maps any model's descriptors to tables, role columns and join tables. Requests run through the dispatcher (`digitalrust-runtime::dispatcher`) with typed operations, action keys and production rules (`digitalrust-runtime::rules`). They are served over HTTP with a generated OpenAPI description (`digitalrust-axum`). All 20 Filmology scenario steps pass over HTTP, against the Aphrodites references pinned in `crates/digitalrust-conformance/aphrodites`.
+## Project structure
+
+| Side | Specification | What DigitalRust provides |
+|---|---|---|
+| Client | [Dionysus 1.0][dionysus] | The Dionysus UI Kit renders model-defined views with Rune, manages navigation and client state, and calls the server's public operations. |
+| Server | [Aphrodites 3.0][aphrodites] | The server runtime dispatches typed operations, enforces permissions, applies business rules, and manages persistence and events. |
+
+![DigitalRust architecture. A native Dionysus client with Rune views calls an Aphrodites server component over HTTP with JSON.](docs/architecture/project-structure.png)
+
+### From DAF model to running application
+
+The DAF model defines the application's entities, relationships, operations, and views. Dafrion owns the generator and uses the same model to produce client and server code and descriptors. DigitalRust supplies the runtime infrastructure that the generated applications use. [Dafrion generator][dafrion]
+
+The server can run as a standalone generated application, embed in a twin host, or run inside an R3AKT server. Standalone deployments can use the isolated SeaORM SQLite adapter. Embedded consumers own their runtime and storage adapters. [Server implementation specification](docs/DigitalRust_Implementation_Specification.md)
+
+### A request from the client
+
+A generated view invokes a public operation through the client HTTP transport. Axum hands the request to the dispatcher, which checks permissions and runs the operation and its rules within a unit of work. A successful write commits state and staged outbox entries together, and the client receives the operation's outcome.
+
+![Sequence diagram of a successful write from the Dionysus client through Axum to the Aphrodites dispatcher and Store. The dispatcher applies rules, validates and commits before the outcome returns to the client.](docs/architecture/write-request.png)
+
+## Implementation status
+
+The standalone SQLite persistence adapter uses SeaORM. Its runnable Filmology example stores the required release date and optional premiere date in distinct relationships. Filmology's nine entity types and five relationships run on the descriptor-driven model (`digitalrust-core::graph`). Each request is one unit of work through the `Store` contract (`digitalrust-runtime::persistence`): in memory, or on SQLite through `GraphStore`, which maps any model's descriptors to tables, role columns and join tables. Requests run through the dispatcher (`digitalrust-runtime::dispatcher`) with typed operations, action keys and production rules (`digitalrust-runtime::rules`). They are served over HTTP with a generated OpenAPI description (`digitalrust-axum`). All 20 Filmology scenario steps pass over HTTP, against the Aphrodites references pinned in `crates/digitalrust-conformance/aphrodites`.
 
 Step 2 is built: components installed, listed and removed while others serve (`ComponentManager`), manifests checked, action keys and references across components, events staged with a request and published only after commit, an outbox relayed between machines at least once with repeats recognised, typed settings with secrets redacted, and the access filter. Customer Inquiry and Policy Inquiry run side by side over HTTP (`/components/{id}/operations/{name}`), and the Policy Inquiry scenario passes. Calls and events also travel between processes over HTTP (`digitalrust-host::remote`): events as CloudEvents to `POST /events`, resent by `relay_every` until acknowledged, repeats recognised after a restart, and described at `GET /asyncapi.json`. Reticulum is not wired yet.
 
-The client side of the proposed Dionysus UI Kit has started: renderer-independent crates (`digitalrust-client-core`, `digitalrust-client-runtime`), an HTTP transport (`digitalrust-client-http`), and Rune, accepted as the primary renderer (`clients/dionysus-rune-spike/PHASE0.md`).
+Step 3 is built: a manifest's binding is read, a component whose binding is missing or invalid runs unbound and says so, and a running instance states its component, version, build and manifest digests, deployment and instance (`GET /components/{id}/identity`). Digests are RFC 8785 and SHA-256 (`digitalrust-codecs::digest`), checked against the schemas' known answers. Every entity type also gets a generated `list_<type>` operation that finds by value, by related entity and by a related entity's value.
 
-Step 3 is built: a manifest's binding is read, a component whose binding is missing or invalid runs unbound and says so, and a running instance states its component, version, build and manifest digests, deployment and instance (`GET /components/{id}/identity`). Digests are RFC 8785 and SHA-256 (`digitalrust-codecs::digest`), checked against the schemas' known answers. Every entity type also gets a generated `list_<type>` operation that finds by value, by related entity and by a related entity's value. The Rune client covers Dionysus steps 1 to 4: Show, Work, Navigate and Stay current, and DUK Phase 5, visual certification: four themes with checked contrast, run-time theme switching, reduced motion, a gallery (`dionysus-gallery`) and reference screenshots with a regression check (`clients/dionysus-ui-rune/EVIDENCE.md`).
+The Rune client covers Dionysus steps 1 to 4: Show, Work, Navigate and Stay current, and DUK Phase 5, visual certification: four themes with checked contrast, run-time theme switching, reduced motion, a gallery (`dionysus-gallery`) and reference screenshots with a regression check (`clients/dionysus-ui-rune/EVIDENCE.md`).
 
 Step 4 is built: each execution is counted under its one outcome (`runtime::reporting::Metered`), and closing a period gives measure reports, which travel as events through the outbox. `digitalrust-host::twin::TwinHost` delivers them to the twin host as CloudEvents JSON (`codecs::evidence`), keeps them while the host is unreachable, and reads each receipt back. Lifecycle reports and corrections are made too. The Customer Inquiry T1 scenario runs end to end against a mock twin host; the existing twin host's real routes and credentials are not wired yet.
 
@@ -16,7 +39,7 @@ Step 5 is built: a change package is read (`codecs::package`) and checked five w
 
 Step 6 is built: a rule listed in the manifest's `control.rules` can be changed at run time by a class L2 package, checked like a setting change and moving the same revision. DigitalRust writes rule content as JSON (`{"if": [...], "set": {...}}`, see `runtime::rule_change`); new content must stay within what the rule may read and change. Step 7 is built: a class L3 package replaces a component by a verified build from the host's artifact store (`host::installation`), keeping its data, settings, rule contents and revision, and falling back to the old build when the new one fails to start. The Customer Inquiry T3 scenario runs over HTTP. Replacement runs in process; the specification's supervised-process design is not built yet.
 
-The Rune client also has a read-only model diagram (DUK Phase 6, `dionysus-visualization`), and every aggregation widget offers a selection among all existing candidates and the creation of a new element, from either end. The plan is in [docs/DigitalRust_Implementation_Specification.md](docs/DigitalRust_Implementation_Specification.md).
+The Rune client also includes the `dionysus-visualization` diagram engine (DUK Phase 6), and every aggregation widget offers a selection among all existing candidates and the creation of a new element, from either end. The plan is in [docs/DigitalRust_Implementation_Specification.md](docs/DigitalRust_Implementation_Specification.md).
 
 Concepts coordinated by declarative synchronization rules also work. They are described in [docs/Concepts_and_Synchronization.md](docs/Concepts_and_Synchronization.md).
 
@@ -26,7 +49,11 @@ Concepts coordinated by declarative synchronization rules also work. They are de
 
 See the [Architecture Decision Register](docs/adr/README.md) for adopted, proposed and deferred choices, implementation status, evidence and linked issues. Contributors and coding agents must follow the [maintenance instructions](AGENTS.md) and update affected decisions in the same pull request.
 
-## Layout
+## Repository layout
+
+![Nested diagram grouping DigitalRust crates by role. The Dionysus client contains the client contracts, runtime, HTTP transport, Rune renderer, theme and visualization crates. The Aphrodites server contains the HTTP adapter, runtime, host, SQLite adapter and conformance runner. Core, codecs and diagram view state are shared crates.](docs/architecture/crates-and-components.png)
+
+### Server and shared crates
 
 | Crate | Holds | Depends on |
 |---|---|---|
@@ -39,6 +66,17 @@ See the [Architecture Decision Register](docs/adr/README.md) for adopted, propos
 | `digitalrust-view` | Diagram views of model elements: occurrences that refer to model elements by IRI, geometry, presentation, diagram definition and view state, layered layout; compatible with Dafrion's saved views (ADR-023) | `oxiri`, `serde`, `thiserror` (minimum Rust 1.85) |
 
 Each module's first line names its component and the Aphrodites rules it serves. Phase 4 components (service management, health, translation, other codecs, federation, provisioning) get a module when a consumer needs them. Storage and broker adapters for an existing product are built in that product's own workspace, not here.
+
+### Client crates
+
+| Path | Responsibility |
+|---|---|
+| [`digitalrust-client-core`](crates/digitalrust-client-core) | Renderer-independent client contracts, views, and operations |
+| [`digitalrust-client-runtime`](crates/digitalrust-client-runtime) | Client state and navigation |
+| [`digitalrust-client-http`](crates/digitalrust-client-http) | HTTP transport for public server operations |
+| [`clients/dionysus-ui-rune`](clients/dionysus-ui-rune) | Native Rune renderer, themes, and diagram engine in a separate Cargo workspace |
+
+See the proposed [Dionysus UI Kit implementation specification](docs/Dionysus_UI_Kit_Specification.md) and the [client certification sheet](docs/certification/Dionysus_DUK.md). Rune is the primary renderer. GPUI + GPUI Kit is deferred.
 
 ## Build
 
@@ -75,10 +113,21 @@ The Filmology HTTP host takes typed settings as `name=value` arguments (`digital
 cargo run --locked --manifest-path adapters/seaorm-sqlite/Cargo.toml --example filmology_http -- database='sqlite://filmology.db?mode=rwc' address=127.0.0.1:8080
 ```
 
+### Regenerate the architecture screenshots
+
+The [Rune example](clients/dionysus-ui-rune/examples/readme_architecture.rs) captures all three diagrams in the Dafrion light theme. Run these commands from the repository root.
+
+```bash
+cargo run --locked --manifest-path clients/dionysus-ui-rune/Cargo.toml --example readme_architecture -- --snap docs/architecture/project-structure.png
+cargo run --locked --manifest-path clients/dionysus-ui-rune/Cargo.toml --example readme_architecture -- --scene request --size 800x540 --snap docs/architecture/write-request.png
+cargo run --locked --manifest-path clients/dionysus-ui-rune/Cargo.toml --example readme_architecture -- --scene crates --size 896x688 --snap docs/architecture/crates-and-components.png
+```
+
 ## License
 
 [Eclipse Public License 2.0](LICENSE).
 
-## Client applications: Dionysus UI Kit
-
-The proposed [Dionysus UI Kit specification](docs/Dionysus_UI_Kit_Specification.md) extends DigitalRust to native generated Rust clients. Rune is the primary renderer, in `clients/dionysus-ui-rune`; GPUI + GPUI Kit is the secondary target and not started. What the client meets and what it still lacks is in its [certification sheet](docs/certification/Dionysus_DUK.md).
+[daf]: https://github.com/FreeTAKTeam/DigitalArchitectureFramework
+[dionysus]: https://github.com/FreeTAKTeam/DigitalArchitectureFramework/blob/master/Dionysus/Dionysus_1_Specification.md
+[aphrodites]: https://github.com/FreeTAKTeam/DigitalArchitectureFramework/blob/master/Aphrodites/Aphrodites_3_Specification.md
+[dafrion]: https://github.com/FreeTAKTeam/Dafrion
