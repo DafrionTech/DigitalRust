@@ -2,6 +2,7 @@
 //! fault injection, fixtures and release evidence (spec §1).
 
 pub mod customer_inquiry;
+pub mod customer_inquiry_model;
 pub mod filmology;
 pub mod filmology_app;
 pub mod filmology_rules;

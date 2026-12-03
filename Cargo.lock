@@ -328,6 +328,7 @@ dependencies = [
  "digitalrust-codecs",
  "digitalrust-core",
  "digitalrust-runtime",
+ "digitalrust-view",
  "serde_json",
 ]
 

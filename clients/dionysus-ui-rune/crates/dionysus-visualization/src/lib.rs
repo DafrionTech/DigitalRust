@@ -29,6 +29,8 @@ pub mod models;
 pub(crate) mod kit;
 /// Flow and process: flowchart, swimlane, process, data flow, state machine, sequence (#89–#94).
 pub mod flow;
+/// Editable flowchart and swimlane linked to the server's model (ADR-023 step 8).
+pub mod flow_edit;
 /// GridCanvas boards: kanban, story map, service blueprint, event model (#77, #95, #96, #115, #116).
 pub mod board;
 /// Hierarchy and sets: tree, org chart, pyramid and funnel, Venn, treemap, fishbone, loop (#105–#111).

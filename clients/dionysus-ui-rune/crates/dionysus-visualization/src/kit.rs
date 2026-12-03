@@ -167,6 +167,9 @@ pub(crate) struct Spec<'a> {
     pub lanes: Option<&'a [usize]>,
     /// The number of slots when they are fixed (empty lanes still get their room).
     pub lane_count: usize,
+    /// A pinned (rank, slot) per node, in the router's own terms; empty for none. A pinned node
+    /// keeps its cell (with lanes, only its rank: its lane is its slot) and the rest flow round.
+    pub pinned: &'a [Option<(usize, usize)>],
     /// Left to right instead of top to bottom.
     pub across: bool,
 }
@@ -178,10 +181,12 @@ pub(crate) struct Laid {
     pub routes: Vec<Vec<Point>>,
     /// Each label's centre.
     pub labels: Vec<Option<Point>>,
-    #[allow(dead_code)] // read by the tests
     pub rank: Vec<usize>,
+    pub slot: Vec<usize>,
     /// Each slot's start and end across the flow (x top to bottom, y left to right).
     pub slots: Vec<(f32, f32)>,
+    /// Each rank's start and end along the flow (y top to bottom, x left to right).
+    pub ranks: Vec<(f32, f32)>,
     /// Edges that point back against the flow (cycles and self loops).
     pub back: Vec<bool>,
 }
@@ -225,10 +230,15 @@ pub(crate) fn rank(n: usize, edges: &[(usize, usize)]) -> (Vec<usize>, Vec<bool>
 }
 
 fn relax(rank: &mut [usize], edges: &[(usize, usize)], back: &[bool]) {
+    relax_free(rank, edges, back, &[]);
+}
+
+/// Pushes every free node (not in `fixed`) at least a rank past its forward predecessors.
+fn relax_free(rank: &mut [usize], edges: &[(usize, usize)], back: &[bool], fixed: &[bool]) {
     for _ in 0..rank.len() {
         let mut changed = false;
         for (e, &(a, b)) in edges.iter().enumerate() {
-            if !back[e] && rank[b] < rank[a] + 1 {
+            if !back[e] && !fixed.get(b).copied().unwrap_or(false) && rank[b] < rank[a] + 1 {
                 rank[b] = rank[a] + 1;
                 changed = true;
             }
@@ -258,16 +268,28 @@ pub(crate) fn route(spec: &Spec) -> Laid {
         })
         .collect();
     let (mut rank, back) = rank(n, edges);
+    let pin = |i: usize| spec.pinned.get(i).copied().flatten();
+    let fixed: Vec<bool> = (0..n).map(|i| pin(i).is_some()).collect();
+    if fixed.iter().any(|f| *f) {
+        for (i, r) in rank.iter_mut().enumerate() {
+            if let Some((pr, _)) = pin(i) {
+                *r = pr;
+            }
+        }
+        relax_free(&mut rank, edges, &back, &fixed);
+    }
     // Slots: fixed lanes (two nodes in one cell push the later one a rank on), or each node
     // under its predecessors' mean slot, never left of its rank neighbour.
     let mut slot = vec![0usize; n];
     if let Some(lanes) = spec.lanes {
         slot.copy_from_slice(lanes);
         for _ in 0..n * n + 1 {
-            let clash = (0..n).find(|&b| (0..b).any(|a| rank[a] == rank[b] && slot[a] == slot[b]));
-            let Some(b) = clash else { break };
-            rank[b] += 1;
-            relax(&mut rank, edges, &back);
+            // Of two nodes in one cell, the free one (else the later) moves a rank on.
+            let clash = (0..n).find_map(|b| (0..b).find(|&a| rank[a] == rank[b] && slot[a] == slot[b]).map(|a| (a, b)));
+            let Some((a, b)) = clash else { break };
+            let moved = if fixed[b] && !fixed[a] { a } else { b };
+            rank[moved] += 1;
+            relax_free(&mut rank, edges, &back, &fixed);
         }
     } else {
         let ranks = rank.iter().copied().max().map_or(0, |x| x + 1);
@@ -281,10 +303,20 @@ pub(crate) fn route(spec: &Spec) -> Laid {
                 })
                 .collect();
             here.sort_by(|a, b| a.0.total_cmp(&b.0).then(a.1.cmp(&b.1)));
+            // Pinned nodes hold their slots; the others take the next free one.
+            let held: Vec<usize> = here.iter().filter_map(|&(_, i)| pin(i).map(|p| p.1)).collect();
             let mut next = 0usize;
             for (want, i) in here {
-                slot[i] = (want.round() as usize).max(next);
-                next = slot[i] + 1;
+                if let Some((_, s)) = pin(i) {
+                    slot[i] = s;
+                } else {
+                    let mut s = (want.round() as usize).max(next);
+                    while held.contains(&s) {
+                        s += 1;
+                    }
+                    slot[i] = s;
+                    next = s + 1;
+                }
                 placed[i] = true;
             }
         }
@@ -388,7 +420,9 @@ pub(crate) fn route(spec: &Spec) -> Laid {
         routes,
         labels,
         rank,
+        slot,
         slots: (0..slots).map(|k| (slot_x[k], slot_x[k] + slot_w[k])).collect(),
+        ranks: (0..ranks).map(|g| (rank_y[g], rank_y[g] + rank_h[g])).collect(),
         back,
     };
     if spec.across {
@@ -431,7 +465,7 @@ mod tests {
         for across in [false, true] {
             let shapes = vec![Outline::Box, Outline::Diamond, Outline::Pill];
             let labels = vec![Some((40.0, 16.0)), None, None, Some((30.0, 16.0)), None];
-            let l = route(&Spec { sizes: &[(120.0, 40.0), (120.0, 80.0), (100.0, 40.0)], shapes: &shapes, edges: &edges, labels: &labels, lanes: None, lane_count: 0, across });
+            let l = route(&Spec { sizes: &[(120.0, 40.0), (120.0, 80.0), (100.0, 40.0)], shapes: &shapes, edges: &edges, labels: &labels, lanes: None, lane_count: 0, pinned: &[], across });
             for (e, p) in l.routes.iter().enumerate() {
                 for s in p.windows(2) {
                     for (i, a) in l.at.iter().enumerate() {
@@ -441,11 +475,11 @@ mod tests {
                 }
             }
             // Same input, same picture.
-            let again = route(&Spec { sizes: &[(120.0, 40.0), (120.0, 80.0), (100.0, 40.0)], shapes: &shapes, edges: &edges, labels: &labels, lanes: None, lane_count: 0, across });
+            let again = route(&Spec { sizes: &[(120.0, 40.0), (120.0, 80.0), (100.0, 40.0)], shapes: &shapes, edges: &edges, labels: &labels, lanes: None, lane_count: 0, pinned: &[], across });
             assert_eq!(format!("{:?}", l.routes), format!("{:?}", again.routes));
         }
         // Fixed lanes: two nodes in one cell are pushed apart along the flow.
-        let l = route(&Spec { sizes: &[(80.0, 40.0); 3], shapes: &[Outline::Box, Outline::Box, Outline::Box], edges: &[(0, 2)], labels: &[None], lanes: Some(&[0, 0, 1]), lane_count: 3, across: true });
+        let l = route(&Spec { sizes: &[(80.0, 40.0); 3], shapes: &[Outline::Box, Outline::Box, Outline::Box], edges: &[(0, 2)], labels: &[None], lanes: Some(&[0, 0, 1]), lane_count: 3, pinned: &[], across: true });
         assert_eq!((l.rank.clone(), l.slots.len()), (vec![0, 1, 1], 3));
         assert!(l.at[0].y == l.at[1].y && l.at[1].x > l.at[0].x);
     }
