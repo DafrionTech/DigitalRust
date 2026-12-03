@@ -9,11 +9,11 @@ DigitalRust provides Rust infrastructure for both sides of a model-generated app
 | Client | [Dionysus 1.0][dionysus] | The Dionysus UI Kit renders model-defined views with Rune, manages navigation and client state, and calls the server's public operations. |
 | Server | [Aphrodites 3.0][aphrodites] | The server runtime dispatches typed operations, enforces permissions, applies business rules, and manages persistence and events. |
 
+![DigitalRust architecture. A native Dionysus client with Rune views calls an Aphrodites server component over HTTP with JSON.](docs/architecture/project-structure.png)
+
 ### From DAF model to running application
 
 The DAF model defines the application's entities, relationships, operations, and views. Dafrion owns the generator and uses the same model to produce client and server code and descriptors. DigitalRust supplies the runtime infrastructure that the generated applications use. [Dafrion generator][dafrion]
-
-![DigitalRust architecture. The Dafrion generator takes a DAF model and produces descriptors for the Dionysus client and the Aphrodites server. The client calls the server over HTTP with JSON.](docs/architecture/project-structure.png)
 
 The server can run as a standalone generated application, embed in a twin host, or run inside an R3AKT server. Standalone deployments can use the isolated SeaORM SQLite adapter. Embedded consumers own their runtime and storage adapters. [Server implementation specification](docs/DigitalRust_Implementation_Specification.md)
 
@@ -22,13 +22,6 @@ The server can run as a standalone generated application, embed in a twin host, 
 A generated view invokes a public operation through the client HTTP transport. Axum hands the request to the dispatcher, which checks permissions and runs the operation and its rules within a unit of work. A successful write commits state and staged outbox entries together, and the client receives the operation's outcome.
 
 ![Sequence diagram of a successful write from the Dionysus client through Axum to the Aphrodites dispatcher and Store. The dispatcher applies rules, validates and commits before the outcome returns to the client.](docs/architecture/write-request.png)
-
-Generate both screenshots from the repository root with the [Rune example](clients/dionysus-ui-rune/examples/readme_architecture.rs).
-
-```bash
-cargo run --locked --manifest-path clients/dionysus-ui-rune/Cargo.toml --example readme_architecture -- --snap docs/architecture/project-structure.png
-cargo run --locked --manifest-path clients/dionysus-ui-rune/Cargo.toml --example readme_architecture -- --scene request --size 800x540 --snap docs/architecture/write-request.png
-```
 
 ## Implementation status
 
@@ -57,6 +50,8 @@ Concepts coordinated by declarative synchronization rules also work. They are de
 See the [Architecture Decision Register](docs/adr/README.md) for adopted, proposed and deferred choices, implementation status, evidence and linked issues. Contributors and coding agents must follow the [maintenance instructions](AGENTS.md) and update affected decisions in the same pull request.
 
 ## Repository layout
+
+![Nested diagram grouping DigitalRust crates by role. The Dionysus client contains the client contracts, runtime, HTTP transport, Rune renderer, theme and visualization crates. The Aphrodites server contains the HTTP adapter, runtime, host, SQLite adapter and conformance runner. Core, codecs and diagram view state are shared crates.](docs/architecture/crates-and-components.png)
 
 ### Server and shared crates
 
@@ -116,6 +111,16 @@ The Filmology HTTP host takes typed settings as `name=value` arguments (`digital
 
 ```bash
 cargo run --locked --manifest-path adapters/seaorm-sqlite/Cargo.toml --example filmology_http -- database='sqlite://filmology.db?mode=rwc' address=127.0.0.1:8080
+```
+
+### Regenerate the architecture screenshots
+
+The [Rune example](clients/dionysus-ui-rune/examples/readme_architecture.rs) captures all three diagrams in the Dafrion light theme. Run these commands from the repository root.
+
+```bash
+cargo run --locked --manifest-path clients/dionysus-ui-rune/Cargo.toml --example readme_architecture -- --snap docs/architecture/project-structure.png
+cargo run --locked --manifest-path clients/dionysus-ui-rune/Cargo.toml --example readme_architecture -- --scene request --size 800x540 --snap docs/architecture/write-request.png
+cargo run --locked --manifest-path clients/dionysus-ui-rune/Cargo.toml --example readme_architecture -- --scene crates --size 896x688 --snap docs/architecture/crates-and-components.png
 ```
 
 ## License
