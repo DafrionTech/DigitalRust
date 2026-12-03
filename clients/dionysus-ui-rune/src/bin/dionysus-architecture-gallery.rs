@@ -8,7 +8,9 @@
 //! toolbox and quicklinks (#63), with an in-memory [`CanvasHost`] that answers at once; scenes
 //! `create`, `create-quicklink`, `create-after` and `create-light`; `edit` shows the inspector
 //! after a rename. Models and dependencies (#99–#104) draw on the same canvas: `schema`,
-//! `dependency`, `trace`, `matrix`, `integration` and `sbgn`, each with `-light`.
+//! `dependency`, `trace`, `matrix`, `integration` and `sbgn`, each with `-light`. The rest of the
+//! catalogue (#74) has a scene per notation key too (`flowchart`, …, `plan`), each with `-light`;
+//! `cargo run --example diagram_catalogue` is the place to browse them.
 
 #![forbid(unsafe_code)]
 
@@ -123,7 +125,8 @@ fn view(s: &Gallery, cx: &mut Cx<Gallery>) -> El {
         .build(k)
         .press_on_return()
         .label(format!("Create: the web shop, editable{}", if editing { ", shown" } else { "" }));
-    // This gallery's two groups; the whole catalogue is the `diagram_catalogue` example.
+    // Buttons for this gallery's two groups; every notation has a scene, and the whole catalogue
+    // is browsed in the `diagram_catalogue` example.
     let picks = Notation::ALL.iter().filter(|n| matches!(n.group(), "Structure and architecture" | "Models and dependencies")).map(|&n| {
         let on = n == s.notation && !editing;
         Button::new(capitalised(n.word()))
@@ -186,6 +189,43 @@ const SCENES: &[(&str, Scene)] = scenes! {
     Notation::Matrix, "matrix", "matrix-light";
     Notation::Integration, "integration", "integration-light";
     Notation::Sbgn, "sbgn", "sbgn-light";
+    // #74: the rest of the catalogue, flow to spatial.
+    Notation::Flowchart, "flowchart", "flowchart-light";
+    Notation::Swimlane, "swimlane", "swimlane-light";
+    Notation::Process, "process", "process-light";
+    Notation::DataFlow, "data-flow", "data-flow-light";
+    Notation::Sequence, "sequence", "sequence-light";
+    Notation::StateMachine, "state-machine", "state-machine-light";
+    Notation::ServiceBlueprint, "service-blueprint", "service-blueprint-light";
+    Notation::EventModeling, "event-model", "event-model-light";
+    Notation::Tree, "tree", "tree-light";
+    Notation::OrgChart, "org-chart", "org-chart-light";
+    Notation::Pyramid, "pyramid", "pyramid-light";
+    Notation::Venn, "venn", "venn-light";
+    Notation::Treemap, "treemap", "treemap-light";
+    Notation::Fishbone, "fishbone", "fishbone-light";
+    Notation::Flywheel, "loop", "loop-light";
+    Notation::Timeline, "timeline", "timeline-light";
+    Notation::Gantt, "gantt", "gantt-light";
+    Notation::ScheduleNetwork, "schedule-network", "schedule-network-light";
+    Notation::Kanban, "kanban", "kanban-light";
+    Notation::StoryMap, "story-map", "story-map-light";
+    Notation::Steps, "steps", "steps-light";
+    Notation::GitGraph, "git-graph", "git-graph-light";
+    Notation::UserJourney, "user-journey", "user-journey-light";
+    Notation::Bar, "bar", "bar-light";
+    Notation::Line, "line", "line-light";
+    Notation::Scatter, "scatter", "scatter-light";
+    Notation::Radar, "radar", "radar-light";
+    Notation::Polar, "polar", "polar-light";
+    Notation::Waterfall, "waterfall", "waterfall-light";
+    Notation::Heatmap, "heatmap", "heatmap-light";
+    Notation::Sankey, "sankey", "sankey-light";
+    Notation::UnitGrid, "unit-grid", "unit-grid-light";
+    Notation::Quadrant, "quadrant", "quadrant-light";
+    Notation::Wardley, "wardley", "wardley-light";
+    Notation::Exploded, "exploded", "exploded-light";
+    Notation::Plan, "plan", "plan-light";
     // #63 creation: the toolbox; a quicklink menu open; after three creations, each laid out again.
     @ "create" => |s: &mut Gallery| s.load_editable();
     @ "create-quicklink" => |s: &mut Gallery| {
@@ -239,7 +279,7 @@ mod tests {
 
     #[test]
     fn every_scene_draws_its_notation_within_budget() {
-        assert_eq!(SCENES.len(), 33);
+        assert_eq!(SCENES.len(), 105);
         for (name, f) in SCENES {
             let mut s = init();
             f(&mut s);

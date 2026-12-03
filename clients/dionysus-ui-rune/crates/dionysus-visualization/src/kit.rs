@@ -116,6 +116,23 @@ pub(crate) fn clip_end(q: Point, p: Point, poly: &[Point]) -> Point {
     best.map_or(p, |t| pt(q.x + (far.x - q.x) * t, q.y + (far.y - q.y) * t))
 }
 
+/// Does the segment p–q pass through the inside of `b`? (Liang–Barsky clipping.)
+pub(crate) fn hits(p: Point, q: Point, b: &Rect) -> bool {
+    let (dx, dy) = (q.x - p.x, q.y - p.y);
+    let (mut t0, mut t1) = (0.0f32, 1.0f32);
+    for (pp, qq) in [(-dx, p.x - b.x), (dx, b.x + b.w - p.x), (-dy, p.y - b.y), (dy, b.y + b.h - p.y)] {
+        if pp == 0.0 {
+            if qq <= 0.0 {
+                return false;
+            }
+        } else {
+            let t = qq / pp;
+            if pp < 0.0 { t0 = t0.max(t) } else { t1 = t1.min(t) }
+        }
+    }
+    t0 < t1
+}
+
 /// The parameter along p–q where it crosses a–b, if it does.
 fn hit(p: Point, q: Point, a: Point, b: Point) -> Option<f32> {
     let (rx, ry, sx, sy) = (q.x - p.x, q.y - p.y, b.x - a.x, b.y - a.y);

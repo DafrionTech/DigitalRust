@@ -168,6 +168,9 @@ pub fn wardley(m: &Wardley) -> Result<Figure, String> {
         wires.push(Wire { source: crate::architecture::Source::Relationship(format!("{a}->{b}")), ..line(format!("{a}->{b}"), vec![at(x), at(y)], Head::None, format!("{} needs {}", x.name, y.name)) });
     }
     let mut taken: Vec<Rect> = Vec::new();
+    let segments: Vec<(Point, Point)> = m.needs.iter().filter_map(|(a, b)| Some((at(find(a)?), at(find(b)?)))).chain(m.capabilities.iter().filter_map(|c| c.moving_to.map(|t| (at(c), pt(t as f32 * MAP_W, at(c).y)))))
+        .chain((1..4).map(|k| (pt(k as f32 * MAP_W / 4.0, 0.0), pt(k as f32 * MAP_W / 4.0, MAP_H))))
+        .collect();
     for c in &m.capabilities {
         let p = at(c);
         let stage = STAGES[((c.evolution * 4.0) as usize).min(3)];
@@ -179,7 +182,10 @@ pub fn wardley(m: &Wardley) -> Result<Figure, String> {
             blocks.push(Block { depth: 3, dashed: true, ..block(format!("{}-future", c.id), Role::Mark, Outline::Ellipse, r(q.x - 6.0, q.y - 6.0, 12.0, 12.0), format!("{} once it has moved", c.name)) });
         }
         let tw = text_w(&c.name, 10.0, c.focal) + 4.0;
-        let spot = clear(r(p.x + 9.0, p.y - 20.0, tw, 16.0), &taken);
+        // The first spot beside its dot that no line runs through and no label takes.
+        let free = |a: &Rect| !segments.iter().any(|(s, e)| crate::kit::hits(*s, *e, a)) && !taken.iter().any(|t| a.x < t.x + t.w && t.x < a.x + a.w && a.y < t.y + t.h && t.y < a.y + a.h);
+        let spots = [r(p.x + 9.0, p.y - 20.0, tw, 16.0), r(p.x + 9.0, p.y + 4.0, tw, 16.0), r(p.x - 9.0 - tw, p.y - 20.0, tw, 16.0), r(p.x - 9.0 - tw, p.y + 4.0, tw, 16.0)];
+        let spot = spots.iter().copied().find(free).unwrap_or_else(|| clear(spots[0], &taken));
         taken.push(spot);
         // A mark, so it is painted over the lines that meet its dot.
         blocks.push(text(format!("{}-name", c.id), Role::Mark, spot, &c.name, 10.0, c.focal, Align::Start, Tone::Strong, format!("Label {}", c.name)));
@@ -430,6 +436,12 @@ mod tests {
         assert!(q.block("dot-2").unwrap().name.ends_with("in Quick wins, focal"));
         assert!(q.block("dot-1").unwrap().name.contains("in Big bets"));
         let w = wardley(&tea_shop()).unwrap();
+        // No need or movement line runs through a capability's name.
+        for b in w.blocks.iter().filter(|b| b.id.ends_with("-name")) {
+            for l in w.wires.iter().filter(|l| l.id.contains("->") || l.id.ends_with("-moves") || l.id.starts_with("stage-")) {
+                assert!(!l.points.windows(2).any(|s| crate::kit::hits(s[0], s[1], &b.rect)), "{} runs through {}", l.name, b.name);
+            }
+        }
         assert!(w.block("kettle").unwrap().name.contains("product, moving to commodity"));
         assert!(w.block("customer").unwrap().rect.y < w.block("power").unwrap().rect.y, "visible above invisible");
         let e = exploded(&sensor_box()).unwrap();

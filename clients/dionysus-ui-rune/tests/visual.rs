@@ -61,7 +61,7 @@ fn set() -> Vec<(String, Vec<&'static str>)> {
 const CLIENT: &str = env!("CARGO_BIN_EXE_dionysus-ui-rune");
 
 /// Reusable widgets shown in their own gallery binaries: (file name, binary, scene).
-const GALLERIES: [(&str, &str, &str); 10] = [
+const GALLERIES: [(&str, &str, &str); 18] = [
     // DigitalRust #62: ImpactView, a path picked inbound; cycles both ways; baseline against proposed.
     ("impact-db-inbound", env!("CARGO_BIN_EXE_dionysus-impact-gallery"), "db-inbound"),
     ("impact-api-both", env!("CARGO_BIN_EXE_dionysus-impact-gallery"), "api-both"),
@@ -75,6 +75,16 @@ const GALLERIES: [(&str, &str, &str); 10] = [
     ("models-matrix-light", env!("CARGO_BIN_EXE_dionysus-architecture-gallery"), "matrix-light"),
     ("models-integration", env!("CARGO_BIN_EXE_dionysus-architecture-gallery"), "integration"),
     ("models-sbgn-light", env!("CARGO_BIN_EXE_dionysus-architecture-gallery"), "sbgn-light"),
+    // DigitalRust #74: one reference per catalogue group and shape family (outlines, routes,
+    // grids, bands, marks, faces), in the light theme for the same antialiasing reason.
+    ("catalogue-flowchart-light", env!("CARGO_BIN_EXE_dionysus-architecture-gallery"), "flowchart-light"),
+    ("catalogue-swimlane-light", env!("CARGO_BIN_EXE_dionysus-architecture-gallery"), "swimlane-light"),
+    ("catalogue-sequence-light", env!("CARGO_BIN_EXE_dionysus-architecture-gallery"), "sequence-light"),
+    ("catalogue-kanban-light", env!("CARGO_BIN_EXE_dionysus-architecture-gallery"), "kanban-light"),
+    ("catalogue-gantt-light", env!("CARGO_BIN_EXE_dionysus-architecture-gallery"), "gantt-light"),
+    ("catalogue-heatmap-light", env!("CARGO_BIN_EXE_dionysus-architecture-gallery"), "heatmap-light"),
+    ("catalogue-sankey-light", env!("CARGO_BIN_EXE_dionysus-architecture-gallery"), "sankey-light"),
+    ("catalogue-exploded-light", env!("CARGO_BIN_EXE_dionysus-architecture-gallery"), "exploded-light"),
 ];
 
 fn capture(exe: &str, args: &[&str], out: &Path) {

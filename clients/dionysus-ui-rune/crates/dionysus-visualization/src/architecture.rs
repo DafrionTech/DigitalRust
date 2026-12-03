@@ -2066,21 +2066,7 @@ pub(crate) mod tests {
 
     /// Does the orthogonal segment p–q pass through the inside of `b` (shrunk a little)?
     pub(crate) fn crosses(p: Point, q: Point, b: &Rect) -> bool {
-        let s = r(b.x + 2.0, b.y + 2.0, b.w - 4.0, b.h - 4.0);
-        // Clip the segment to the box (Liang–Barsky): any part left inside is a crossing.
-        let (dx, dy) = (q.x - p.x, q.y - p.y);
-        let (mut t0, mut t1) = (0.0f32, 1.0f32);
-        for (pp, qq) in [(-dx, p.x - s.x), (dx, s.x + s.w - p.x), (-dy, p.y - s.y), (dy, s.y + s.h - p.y)] {
-            if pp == 0.0 {
-                if qq <= 0.0 {
-                    return false;
-                }
-            } else {
-                let t = qq / pp;
-                if pp < 0.0 { t0 = t0.max(t) } else { t1 = t1.min(t) }
-            }
-        }
-        t0 < t1
+        crate::kit::hits(p, q, &r(b.x + 2.0, b.y + 2.0, b.w - 4.0, b.h - 4.0))
     }
 
     // The geometry test of every structure and architecture issue: at 100 % nothing that should

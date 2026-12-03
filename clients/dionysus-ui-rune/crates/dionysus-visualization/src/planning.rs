@@ -63,11 +63,12 @@ pub fn timeline(t: &Timeline) -> Result<Figure, String> {
     let x = |v: f64| ((v - t.from) / (t.to - t.from)) as f32 * AXIS_W;
     let mut blocks = Vec::new();
     let mut wires = vec![line("axis", vec![pt(-20.0, 0.0), pt(AXIS_W + 30.0, 0.0)], Head::Arrow, "Time axis")];
+    let mut tick_labels = Vec::new();
     for (i, (v, label)) in t.ticks.iter().enumerate() {
         let tx = x(*v);
         wires.push(line(format!("tick-{i}"), vec![pt(tx, -5.0), pt(tx, 5.0)], Head::None, format!("Tick {label}")));
         let w = text_w(label, 9.0, false) + 6.0;
-        blocks.push(text_block(format!("tick-{i}"), Role::Band, r(tx - w / 2.0, 8.0, w, 16.0), label, 9.0, false, Align::Middle, Tone::Weak, format!("{label} on the axis")));
+        tick_labels.push(text_block(format!("tick-{i}"), Role::Band, r(tx - w / 2.0, 8.0, w, 16.0), label, 9.0, false, Align::Middle, Tone::Weak, format!("{label} on the axis")));
     }
     // (left, right, tier) of cards placed so far, per side; (x, tier) of their stems.
     let mut cards: [Vec<(f32, f32, usize)>; 2] = [Vec::new(), Vec::new()];
@@ -93,6 +94,9 @@ pub fn timeline(t: &Timeline) -> Result<Figure, String> {
         blocks.push(Block { runs: centred(at, &lines), accent: e.focal, ..block(format!("event-{i}"), Role::Node, Outline::Box, at, format!("{}, {}{}{}", e.when, e.title, if e.note.is_empty() { String::new() } else { format!(", {}", e.note) }, if e.focal { ", focal" } else { "" })) });
         blocks.push(Block { depth: 0, accent: e.focal, ..block(format!("dot-{i}"), Role::Mark, Outline::Ellipse, r(cx - 5.0, -5.0, 10.0, 10.0), format!("{} on the axis", e.when)) });
     }
+    // A tick label a stem below the axis would cross is left out: the card says its date.
+    let below: Vec<f32> = stems[1].iter().map(|s| s.0).collect();
+    blocks.extend(tick_labels.into_iter().filter(|b| !below.iter().any(|&x| x > b.rect.x - 2.0 && x < b.rect.x + b.rect.w + 2.0)));
     let mut legend = vec![(Swatch::Box, "an event on its date; cards alternate above and below".to_owned())];
     if t.events.iter().any(|e| e.focal) {
         legend.push((Swatch::AccentBox, "the event that matters".into()));
@@ -625,8 +629,13 @@ mod tests {
             assert_clean(&f);
             assert!(f.notes.is_empty(), "{}: {:?}", f.notation.word(), f.notes);
         }
-        // Timeline cards never meet, on either side.
+        // Timeline cards never meet, on either side, and no stem crosses a tick label.
         let t = timeline(&product_year()).unwrap();
+        for b in t.blocks.iter().filter(|b| b.id.starts_with("tick-")) {
+            for s in t.wires.iter().filter(|w| w.id.starts_with("stem-")) {
+                assert!(!crate::kit::hits(s.points[0], s.points[1], &b.rect), "{} crosses {}", s.name, b.name);
+            }
+        }
         let cards: Vec<_> = t.blocks.iter().filter(|b| b.id.starts_with("event-")).collect();
         for (i, a) in cards.iter().enumerate() {
             for b in &cards[i + 1..] {
