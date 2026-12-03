@@ -426,6 +426,10 @@ impl ClassEditor {
                 self.hidden.insert(c.id.clone());
             }
         }
+        // Hidden classes change which index is which class: a kept selection would point at
+        // another class, or past the end.
+        self.selection = MultiSelection::default();
+        self.inline = None;
         self.rebuild();
     }
 
@@ -1056,6 +1060,12 @@ mod view_state_tests {
         let mut hid = new();
         hid.load_view_state(&ed.view_state(&view, component).unwrap(), &view, component);
         assert!(hid.hidden.contains(&b) && hid.graph.node_index(&b).is_none());
+        // A selection made before the load would point past the end now that a class is hidden.
+        let mut selected = new();
+        let last = selected.graph.nodes.len() - 1;
+        selected.selection.items = vec![Item::Node(last)];
+        selected.load_view_state(&ed.view_state(&view, component).unwrap(), &view, component);
+        assert!(selected.selection.items.is_empty() && selected.graph.nodes.len() == last);
         // Another view's state is another diagram's: nothing of it applies here.
         let mut other = new();
         other.load_view_state(&state, &ViewId::new("urn:digitalrust:orders:diagram:other").unwrap(), component);

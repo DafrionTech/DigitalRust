@@ -1313,3 +1313,45 @@ fn the_model_diagram_saves_over_http() {
     wait(&mut ui, &|ui| ui.diagram_saving.version.as_ref().is_some_and(|v| !v.is_empty()) && !ui.diagram_saving.pending);
     assert!(ui.diagram_saving.saved.as_ref().is_some_and(|s| s.collapsed().len() == 1), "{:?}", ui.diagram.notice);
 }
+
+/// A server out of reach does not stop saving: the change is sent again once it answers.
+#[test]
+fn the_model_diagram_saves_again_after_the_server_was_out_of_reach() {
+    use crate::http::DiagramAnswer;
+    use digitalrust_client_http::DiagramCallError;
+    let mut ui = Ui::new(State::new(InProcess::seeded()));
+    crate::diagram_saving::keep_saved(&mut ui);
+    crate::diagram_saving::keep_saved(&mut ui);
+    let class = ui.diagram.graph.nodes[0].id.clone();
+    ui.diagram.moves.0.insert(class.clone(), dionysus_visualization::pt(7.0, 8.0));
+    crate::diagram_saving::keep_saved(&mut ui);
+    // The store saved it, but the answer was lost on the way.
+    ui.app.diagram_inbox = vec![DiagramAnswer::Updated(Err(DiagramCallError::Unreachable))];
+    let (_, wake) = crate::diagram_saving::keep_saved(&mut ui);
+    assert!(!ui.diagram_saving.off && wake.is_some(), "saving goes on, and wakes to try again");
+    assert!(ui.diagram.notice.as_deref().is_some_and(|n| n.contains("out of reach")));
+    let stale = ui.diagram_saving.version.clone();
+    ui.app.now += 3.0;
+    for _ in 0..4 {
+        crate::diagram_saving::keep_saved(&mut ui);
+    }
+    // Sent again with the old version: the store says it changed, and the saved state is shown.
+    assert_ne!(ui.diagram_saving.version, stale);
+    assert_eq!(ui.diagram.moves.0.get(&class), Some(&dionysus_visualization::pt(7.0, 8.0)));
+    assert!(ui.diagram_saving.saved.as_ref().is_some_and(|s| s.pins().len() == 1) && !ui.diagram_saving.pending);
+}
+
+/// A server down from the start: the first read is tried again, not given up.
+#[test]
+fn the_model_diagram_reads_again_when_the_server_was_down_at_start() {
+    let mut ui = Ui::new(State::external(crate::filmology::description(), "127.0.0.1:1"));
+    for _ in 0..300 {
+        crate::diagram_saving::keep_saved(&mut ui);
+        if ui.diagram_saving.retry_at.is_some() {
+            break;
+        }
+        std::thread::sleep(std::time::Duration::from_millis(10));
+    }
+    let saving = &ui.diagram_saving;
+    assert!(saving.retry_at.is_some() && !saving.off && !saving.requested && !saving.pending, "{saving:?}");
+}

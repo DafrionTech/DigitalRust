@@ -26,10 +26,14 @@ pub struct Saving {
     pub sent_at: Option<f64>,
     /// Saving stopped: no store, or the store refused.
     pub off: bool,
+    /// The server was out of reach: nothing is sent again before this app time.
+    pub retry_at: Option<f64>,
 }
 
 /// Seconds between two saves while the view keeps changing.
 const SAVE_EVERY: f64 = 0.3;
+/// Seconds before trying again after the server was out of reach.
+const RETRY_AFTER: f64 = 2.0;
 
 /// The model diagram's IRI: `urn:digitalrust:<component>:diagram:model`.
 pub fn view_iri(desc: &AppDescription) -> Option<ViewId> {
@@ -56,6 +60,10 @@ pub fn keep_saved(s: &mut Ui) -> (bool, Option<f64>) {
                 }
                 Err(e) => stop(s, format!("The saved diagram could not be read: {e}.")),
             },
+            DiagramAnswer::Read(Err(DiagramCallError::Unreachable)) => {
+                out_of_reach(s);
+                s.diagram_saving.requested = false;
+            }
             DiagramAnswer::Read(Err(e)) => stop(s, format!("The diagram is not saved: {}.", said(&e))),
             DiagramAnswer::Updated(Ok(done)) => {
                 let saving = &mut s.diagram_saving;
@@ -69,6 +77,8 @@ pub fn keep_saved(s: &mut Ui) -> (bool, Option<f64>) {
                 s.diagram.notice = Some("The diagram was changed elsewhere; showing the saved one.".into());
                 s.app.send_diagram(DiagramJob::Read(view.to_string()));
             }
+            // The change stays unsaved, so it is sent again once the server answers.
+            DiagramAnswer::Updated(Err(DiagramCallError::Unreachable)) => out_of_reach(s),
             DiagramAnswer::Updated(Err(e)) => stop(s, format!("The diagram could not be saved: {}.", said(&e))),
         }
     }
@@ -76,6 +86,11 @@ pub fn keep_saved(s: &mut Ui) -> (bool, Option<f64>) {
     if saving.off || saving.pending {
         return (changed, None);
     }
+    if let Some(at) = saving.retry_at.filter(|&at| s.app.now < at) {
+        return (changed, Some(at));
+    }
+    s.diagram_saving.retry_at = None;
+    let saving = &s.diagram_saving;
     if !saving.requested {
         s.diagram_saving.requested = true;
         s.diagram_saving.pending = true;
@@ -95,6 +110,15 @@ pub fn keep_saved(s: &mut Ui) -> (bool, Option<f64>) {
     s.diagram_saving.sent_at = Some(s.app.now);
     s.app.send_diagram(DiagramJob::Update(request));
     (changed, None)
+}
+
+/// The server did not answer: say so, and try again after [`RETRY_AFTER`].
+fn out_of_reach(s: &mut Ui) {
+    let saving = &mut s.diagram_saving;
+    saving.pending = false;
+    saving.sending = None;
+    saving.retry_at = Some(s.app.now + RETRY_AFTER);
+    s.diagram.notice = Some("The diagram is not saved yet: the server is out of reach. Trying again.".into());
 }
 
 fn stop(s: &mut Ui, notice: String) {

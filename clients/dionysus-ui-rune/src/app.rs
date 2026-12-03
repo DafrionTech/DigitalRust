@@ -131,7 +131,7 @@ pub struct State {
     // when that server's data outlives the process.
     pub diagram_store: Option<Arc<dyn DiagramStore>>,
     /// Diagram answers the in-process store gave, not yet taken.
-    diagram_inbox: Vec<DiagramAnswer>,
+    pub(crate) diagram_inbox: Vec<DiagramAnswer>,
     pub controllers: Vec<EntityController>,
     pub views: Vec<ViewDescriptor>,
     pub operations: Vec<Operation>,
