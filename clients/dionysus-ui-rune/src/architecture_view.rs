@@ -56,6 +56,8 @@ pub struct ArchitectureView {
     /// Read-only figures whose element blocks the host lets people drag: a drop calls
     /// [`HasArchitectureView::dropped_at`] (ADR-023 step 8: a flow step snaps to a cell).
     pub movable: bool,
+    /// The diagram is drawn and exported without its connectors' labels; they stay in the list.
+    pub hide_labels: bool,
 }
 
 /// The inspector's text fields. `TextEdit` has no `Debug`, so this says only their text.
@@ -108,7 +110,7 @@ pub trait HasArchitectureView: 'static {
 impl ArchitectureView {
     pub fn new(figure: Figure, size: (f32, f32)) -> ArchitectureView {
         let view = Viewport::fit(size, &figure.bounds);
-        let mut v = ArchitectureView { figure, view, size, selected: None, as_list: false, export_name: "architecture".into(), notice: None, editing: None, grab: pt(0.0, 0.0), drafts: Drafts::default(), moving: None, types: (Decorators::default(), Vec::new()), movable: false };
+        let mut v = ArchitectureView { figure, view, size, selected: None, as_list: false, export_name: "architecture".into(), notice: None, editing: None, grab: pt(0.0, 0.0), drafts: Drafts::default(), moving: None, types: (Decorators::default(), Vec::new()), movable: false, hide_labels: false };
         v.fit();
         v
     }
@@ -395,7 +397,12 @@ impl ArchitectureView {
     }
 
     pub fn svg(&self) -> String {
-        svg(&self.figure)
+        if !self.hide_labels {
+            return svg(&self.figure);
+        }
+        let mut f = self.figure.clone();
+        f.wires.iter_mut().for_each(|w| w.label = None);
+        svg(&f)
     }
 
     /// Writes [`ArchitectureView::svg`] to `<export_name>.svg` in the working directory.
@@ -636,7 +643,7 @@ pub fn drawing<S: HasArchitectureView>(av: &ArchitectureView, k: &Skin, label: S
         let r = v.rect(&d.rect);
         children.push(icon_el(&av.figure.types[d.kind].icon, r.w, k).absolute(r.x, r.y));
     }
-    for wire in &av.figure.wires {
+    for wire in av.figure.wires.iter().filter(|_| !av.hide_labels) {
         let Some(l) = &wire.label else { continue };
         let on = av.selected.as_deref() == Some(wire.id.as_str());
         let r = v.rect(&l.rect);
@@ -894,7 +901,7 @@ pub fn toolbox_panel<S: HasArchitectureView>(av: &ArchitectureView, k: &Skin) ->
         .children(tools)
 }
 
-/// Zoom, fit, the list alternative and SVG export, then the notice and the selection.
+/// Zoom, fit, the list alternative, connector labels and SVG export, then the notice and the selection.
 pub fn toolbar<S: HasArchitectureView>(av: &ArchitectureView, k: &Skin) -> El {
     let tools = row()
         .gap(k.s(8.0))
@@ -903,6 +910,7 @@ pub fn toolbar<S: HasArchitectureView>(av: &ArchitectureView, k: &Skin) -> El {
         .child(tool::<S>("Zoom out", k, |a| a.zoom(1.0 / ZOOM_STEP)))
         .child(tool::<S>("Fit", k, ArchitectureView::fit))
         .child(tool::<S>(if av.as_list { "Show as drawing" } else { "Show as list" }, k, |a| a.as_list ^= true))
+        .child(tool::<S>(if av.hide_labels { "Show connector labels" } else { "Hide connector labels" }, k, |a| a.hide_labels ^= true))
         .child(tool::<S>("Export SVG", k, ArchitectureView::export_svg))
         .children(av.editing.as_ref().map(|_| {
             Button::new("Undo")
@@ -1073,5 +1081,18 @@ mod remove_tests {
         av.delete();
         assert_eq!(av.editing.as_ref().unwrap().proposals.log.len(), 1);
         assert_eq!(av.editing.as_ref().unwrap().landscape, l, "nothing changes until the host answers");
+    }
+    #[test]
+    fn hidden_connector_labels_are_left_out_of_the_export_and_survive_a_revision() {
+        let l = typed_web_shop();
+        let mut av = ArchitectureView::editable(l.clone(), Notation::Architecture, Revision(1), web_shop_metamodel(), (900.0, 600.0)).unwrap();
+        // A label is drawn on a pill, the only rectangle with this corner radius.
+        let pill = r##"rx="8" fill="white" stroke="#bbb""##;
+        assert!(av.svg().contains(pill), "the web shop labels its links");
+        av.hide_labels = true;
+        assert!(!av.svg().contains(pill), "no label in the export");
+        assert!(av.figure.wires.iter().any(|w| w.label.is_some()), "the figure keeps them for the list");
+        av.adopt(Revision(2), l);
+        assert!(av.hide_labels);
     }
 }

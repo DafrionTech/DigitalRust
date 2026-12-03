@@ -65,6 +65,8 @@ pub struct ClassEditor {
     base: Layout,
     pub layout: Layout,
     pub labels: Vec<EdgeLabel>,
+    /// Relations are drawn and exported without their labels (empty [`Self::labels`]).
+    pub hide_labels: bool,
     pub view: Viewport,
     pub size: (f32, f32),
     pub selection: MultiSelection,
@@ -107,6 +109,7 @@ impl ClassEditor {
             base: Layout::default(),
             layout: Layout::default(),
             labels: Vec::new(),
+            hide_labels: false,
             view: Viewport { zoom: 1.0, pan: pt(0.0, 0.0), size },
             size,
             selection: MultiSelection::default(),
@@ -178,7 +181,16 @@ impl ClassEditor {
         }
         let l = &self.layout;
         self.layout.bounds = l.nodes.iter().skip(1).fold(l.nodes.first().copied().unwrap_or_default(), |b, r| b.union(r));
-        self.labels = labels(&self.graph, &self.layout);
+        self.place_labels();
+    }
+
+    fn place_labels(&mut self) {
+        self.labels = if self.hide_labels { Vec::new() } else { labels(&self.graph, &self.layout) };
+    }
+
+    pub fn toggle_labels(&mut self) {
+        self.hide_labels ^= true;
+        self.place_labels();
     }
 
     /// A new revision from the host: the selection follows its ids, waiting proposals whose
@@ -801,6 +813,7 @@ pub fn toolbar<S: HasClassEditor>(ed: &ClassEditor, k: &Skin, title: &str) -> El
         .child(tool::<S>("Fit", k, true, ClassEditor::fit))
         .child(tool::<S>(collapse, k, any_class, ClassEditor::toggle_collapse))
         .child(tool::<S>("Auto layout", k, true, ClassEditor::auto_layout))
+        .child(tool::<S>(if ed.hide_labels { "Show connector labels" } else { "Hide connector labels" }, k, true, ClassEditor::toggle_labels))
         .child(tool::<S>("Export SVG", k, true, ClassEditor::export_svg));
     if ed.editable() {
         tools = tools.child(tool::<S>("Add class", k, true, ClassEditor::add_class)).child(tool::<S>("Undo", k, !ed.history.undo.is_empty(), ClassEditor::undo));
@@ -1043,6 +1056,18 @@ pub fn events<S: HasClassEditor>(ed: &ClassEditor, k: &Skin) -> El {
 #[cfg(test)]
 mod view_state_tests {
     use super::*;
+
+    #[test]
+    fn hidden_relation_labels_stay_hidden_after_a_relayout() {
+        let mut ed = ClassEditor::new(class::order_management(), Revision(1), None, (800.0, 600.0), None);
+        assert!(!ed.labels.is_empty());
+        ed.toggle_labels();
+        assert!(ed.labels.is_empty());
+        ed.relayout();
+        assert!(ed.labels.is_empty(), "a relayout keeps them hidden");
+        ed.toggle_labels();
+        assert!(!ed.labels.is_empty());
+    }
 
     #[test]
     fn pins_and_collapsed_classes_round_trip_through_a_view_state() {

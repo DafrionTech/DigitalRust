@@ -210,9 +210,9 @@ impl Catalogue {
         if d != Decorators::default() {
             self.decorators.push((self.page, d));
         }
-        let (view, selected, as_list) = (self.arch.view, self.arch.selected.clone(), self.arch.as_list);
+        let (view, selected, as_list, hide_labels) = (self.arch.view, self.arch.selected.clone(), self.arch.as_list, self.arch.hide_labels);
         self.show(self.page);
-        (self.arch.view, self.arch.selected, self.arch.as_list) = (view, selected, as_list);
+        (self.arch.view, self.arch.selected, self.arch.as_list, self.arch.hide_labels) = (view, selected, as_list, hide_labels);
     }
 
     fn page_key(&self) -> &'static str {
