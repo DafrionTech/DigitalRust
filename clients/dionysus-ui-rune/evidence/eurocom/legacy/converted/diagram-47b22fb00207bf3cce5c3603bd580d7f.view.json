@@ -1,0 +1,101 @@
+{
+  "id": "urn:dafrion:diagram:57135f1407ef5e05618196338118d101",
+  "name": "TMC Workforce Management API Flow",
+  "description": null,
+  "viewpoint": null,
+  "nodes": [
+    {
+      "id": "urn:dafrion:diagram:57135f1407ef5e05618196338118d101:node:4029ad99ba86d37377189511",
+      "element_id": "urn:daf:model:2b098f05-3cc7-4637-9a68-0dad07564747#element_3eabacd5_1cf4_4588_bf51_33f722ae5e34",
+      "bounds": {
+        "x": 48.0,
+        "y": 48.0,
+        "width": 90.0,
+        "height": 45.0
+      },
+      "z_index": 1,
+      "presentation": {
+        "label_visible": true,
+        "stereotype_visible": true,
+        "collapsed": false,
+        "rectangle_notation": false,
+        "is_composite": false,
+        "style_overrides": {
+          "fill_color": null,
+          "line_color": null,
+          "text_color": null,
+          "line_width": null
+        }
+      },
+      "metadata": {
+        "attributes": {}
+      }
+    }
+  ],
+  "connectors": [],
+  "canvas": {
+    "width": 186.0,
+    "height": 141.0,
+    "scale": 1.0
+  },
+  "metadata": {
+    "source": {
+      "kind": "native"
+    },
+    "diagram": {
+      "provenance": {
+        "schema_version": 1,
+        "request_id": "legacy-b51b684f_f65c_4d93_8e3b_676330750b99",
+        "request_digest": "sha256:d12e218d18de7089fba1b612959311ac392bca6cf16dea78dbaa34918eb2248e",
+        "twin_id": "eurocom-reference",
+        "diagram_type": "architecture",
+        "renderer_version": "dafrion-graph/1.0.0",
+        "source_revision": "5f120904bb43b6687acbc8649c7b8951a8be21388192822e0f27917345bc1a64",
+        "type_selection": {
+          "method": "explicit"
+        }
+      },
+      "definition": {
+        "schema_version": 1,
+        "diagram_type": "architecture",
+        "variant": null,
+        "selection": {
+          "method": "explicit"
+        },
+        "membership": {
+          "mode": "live",
+          "resources": [
+            "urn:daf:model:2b098f05-3cc7-4637-9a68-0dad07564747#element_3eabacd5_1cf4_4588_bf51_33f722ae5e34"
+          ],
+          "relationships": [],
+          "exclusions": [],
+          "expansion": null
+        },
+        "preset": null,
+        "role_overrides": [],
+        "group_by": null,
+        "order_by": null,
+        "layout": {
+          "direction": "top_to_bottom",
+          "margin": 48.0,
+          "rank_gap": 56.0,
+          "node_gap": 40.0,
+          "max_nodes": 250,
+          "max_edges": 1000,
+          "max_rank_size": 8
+        }
+      },
+      "state": {
+        "schema_version": 1,
+        "pins": {
+          "urn:dafrion:diagram:57135f1407ef5e05618196338118d101:node:4029ad99ba86d37377189511": {
+            "x": 20.0,
+            "y": 20.0
+          }
+        },
+        "collapsed": [],
+        "hidden": []
+      }
+    }
+  }
+}

@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="590" height="286" viewBox="0 0 590 286">
+<g font-family="Arial, Helvetica, sans-serif" font-size="12">
+<path d="M487 133 M542 154 A27.5 21 0 0 1 487 154 L514.5 203 L542 154" fill="#00000000" stroke="#9BBB59" stroke-width="1" />
+<text x="514.5" y="218" fill="#D8E4EE" text-anchor="middle" dominant-baseline="alphabetic" data-wrapped="false">UK</text>
+<path d="M298 131 M353 152 A27.5 21 0 0 1 298 152 L325.5 201 L353 152" fill="#00000000" stroke="#9BBB59" stroke-width="1" />
+<text x="325.5" y="216" fill="#D8E4EE" text-anchor="middle" dominant-baseline="alphabetic" data-wrapped="false">France</text>
+<path d="M139 134 M194 155 A27.5 21 0 0 1 139 155 L166.5 204 L194 155" fill="#00000000" stroke="#9BBB59" stroke-width="1" />
+<text x="166.5" y="219" fill="#D8E4EE" text-anchor="middle" dominant-baseline="alphabetic" data-wrapped="false">italy</text>
+<path d="M20 20 M85 44.818 A32.5 24.818 0 0 1 20 44.818 L52.5 102.727 L85 44.818" fill="#00000000" stroke="#9BBB59" stroke-width="1" />
+<text x="52.5" y="117.727" fill="#D8E4EE" text-anchor="middle" dominant-baseline="alphabetic" data-wrapped="false">Germany</text>
+</g>
+</svg>

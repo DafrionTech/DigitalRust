@@ -1,0 +1,228 @@
+{
+ "schema_version": "1.0",
+ "diagram_type": "venn",
+ "renderer_version": "dafrion-sets/1.0.0",
+ "view_iri": "urn:dafrion:diagram:preview:f33618eeef07e103648f65ce9544df2c",
+ "width": 724.0,
+ "height": 604.0,
+ "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"724\" height=\"604\" viewBox=\"0 0 724 604\">\n<g font-family=\"Arial, Helvetica, sans-serif\" font-size=\"12\">\n<ellipse cx=\"352\" cy=\"207\" rx=\"150\" ry=\"150\" fill=\"#4E9CD832\" stroke=\"#4E9CD8\" stroke-width=\"1\"/>\n<text x=\"352\" y=\"37\" fill=\"#4E9CD8\" text-anchor=\"middle\" dominant-baseline=\"middle\" data-wrapped=\"false\">Customer Management</text>\n<ellipse cx=\"425.612\" cy=\"334.5\" rx=\"150\" ry=\"150\" fill=\"#E8B04A32\" stroke=\"#E8B04A\" stroke-width=\"1\"/>\n<text x=\"572.836\" y=\"419.5\" fill=\"#E8B04A\" text-anchor=\"middle\" dominant-baseline=\"middle\" data-wrapped=\"false\">Go to Market</text>\n<ellipse cx=\"278.388\" cy=\"334.5\" rx=\"150\" ry=\"150\" fill=\"#5CB88A32\" stroke=\"#5CB88A\" stroke-width=\"1\"/>\n<text x=\"131.164\" y=\"419.5\" fill=\"#5CB88A\" text-anchor=\"middle\" dominant-baseline=\"middle\" data-wrapped=\"false\">Technical Infrastructure\u2026</text>\n<text x=\"352\" y=\"146\" fill=\"#D8E4EE\" text-anchor=\"middle\" dominant-baseline=\"middle\" data-wrapped=\"false\">SLA</text>\n<text x=\"477.574\" y=\"363.5\" fill=\"#D8E4EE\" text-anchor=\"middle\" dominant-baseline=\"middle\" data-wrapped=\"false\">Implemented\u2026</text>\n<text x=\"226.426\" y=\"363.5\" fill=\"#D8E4EE\" text-anchor=\"middle\" dominant-baseline=\"middle\" data-wrapped=\"false\">Transmitter</text>\n</g>\n</svg>\n",
+ "hits": [
+  {
+   "occurrence_id": "urn:dafrion:diagram:preview:f33618eeef07e103648f65ce9544df2c:connector:a19b6afc6a4aa4469f2ea82e",
+   "source": {
+    "kind": "relationship",
+    "iri": "urn:daf:model:2b098f05-3cc7-4637-9a68-0dad07564747#relationship_27be61141e1a5cb69f52176c3ddb1345",
+    "source": "urn:daf:model:2b098f05-3cc7-4637-9a68-0dad07564747#element_07aa77a1_ec35_4a2e_9058_b5bf4e7b1328",
+    "target": "urn:daf:model:2b098f05-3cc7-4637-9a68-0dad07564747#element_4fbf844c_01f3_423f_9d8c_24246e008d6e"
+   },
+   "role": "membership",
+   "label": "",
+   "bounds": {
+    "x": 477.5736835487436,
+    "y": 363.5,
+    "width": 95.26279441628822,
+    "height": 56.0
+   },
+   "path": [
+    [
+     477.5736835487436,
+     363.5
+    ],
+    [
+     572.8364779650318,
+     419.5
+    ]
+   ]
+  },
+  {
+   "occurrence_id": "urn:dafrion:diagram:preview:f33618eeef07e103648f65ce9544df2c:connector:a80bcbd022facc3028fd5591",
+   "source": {
+    "kind": "relationship",
+    "iri": "urn:daf:model:2b098f05-3cc7-4637-9a68-0dad07564747#relationship_23f4929d6ab75e84a82f8912a2f1add3",
+    "source": "urn:daf:model:2b098f05-3cc7-4637-9a68-0dad07564747#element_52fca3f0_baf0_4c48_a174_f4431b653a2e",
+    "target": "urn:daf:model:2b098f05-3cc7-4637-9a68-0dad07564747#element_31f77884_99b5_4acd_8b60_46392d3b9de7"
+   },
+   "role": "membership",
+   "label": "",
+   "bounds": {
+    "x": 131.16352203496817,
+    "y": 363.5,
+    "width": 95.26279441628824,
+    "height": 56.0
+   },
+   "path": [
+    [
+     226.4263164512564,
+     363.5
+    ],
+    [
+     131.16352203496817,
+     419.5
+    ]
+   ]
+  },
+  {
+   "occurrence_id": "urn:dafrion:diagram:preview:f33618eeef07e103648f65ce9544df2c:connector:b3ce83a7c07e8293c64b1718",
+   "source": {
+    "kind": "relationship",
+    "iri": "urn:daf:model:2b098f05-3cc7-4637-9a68-0dad07564747#relationship_19c6324e30f859ce89a8d32e3c5cfb34",
+    "source": "urn:daf:model:2b098f05-3cc7-4637-9a68-0dad07564747#element_ce07f942_774b_48df_9a18_6a205d6ae95d",
+    "target": "urn:daf:model:2b098f05-3cc7-4637-9a68-0dad07564747#element_3d715e6e_8389_4c43_b145_816269159dfe"
+   },
+   "role": "membership",
+   "label": "",
+   "bounds": {
+    "x": 352.0,
+    "y": 37.0,
+    "width": 1.0,
+    "height": 109.0
+   },
+   "path": [
+    [
+     352.0,
+     146.0
+    ],
+    [
+     352.0,
+     37.0
+    ]
+   ]
+  },
+  {
+   "occurrence_id": "urn:dafrion:diagram:preview:f33618eeef07e103648f65ce9544df2c:node:6af2aaae0e2c70df9635ded3",
+   "source": {
+    "kind": "resource",
+    "iri": "urn:daf:model:2b098f05-3cc7-4637-9a68-0dad07564747#element_4fbf844c_01f3_423f_9d8c_24246e008d6e"
+   },
+   "role": "set",
+   "label": "Go to Market",
+   "bounds": {
+    "x": 492.8364779650318,
+    "y": 410.5,
+    "width": 160.0,
+    "height": 18.0
+   },
+   "path": []
+  },
+  {
+   "occurrence_id": "urn:dafrion:diagram:preview:f33618eeef07e103648f65ce9544df2c:node:731a65218fc0617c158058ac",
+   "source": {
+    "kind": "resource",
+    "iri": "urn:daf:model:2b098f05-3cc7-4637-9a68-0dad07564747#element_3d715e6e_8389_4c43_b145_816269159dfe"
+   },
+   "role": "set",
+   "label": "Customer Management",
+   "bounds": {
+    "x": 272.0,
+    "y": 28.0,
+    "width": 160.0,
+    "height": 18.0
+   },
+   "path": []
+  },
+  {
+   "occurrence_id": "urn:dafrion:diagram:preview:f33618eeef07e103648f65ce9544df2c:node:7acc6475e267d09c34af60e3",
+   "source": {
+    "kind": "resource",
+    "iri": "urn:daf:model:2b098f05-3cc7-4637-9a68-0dad07564747#element_31f77884_99b5_4acd_8b60_46392d3b9de7"
+   },
+   "role": "set",
+   "label": "Technical Infrastructure Services",
+   "bounds": {
+    "x": 51.16352203496817,
+    "y": 410.5,
+    "width": 160.0,
+    "height": 18.0
+   },
+   "path": []
+  },
+  {
+   "occurrence_id": "urn:dafrion:diagram:preview:f33618eeef07e103648f65ce9544df2c:node:7dc18d2c6511887e6aea0f05",
+   "source": {
+    "kind": "resource",
+    "iri": "urn:daf:model:2b098f05-3cc7-4637-9a68-0dad07564747#element_52fca3f0_baf0_4c48_a174_f4431b653a2e"
+   },
+   "role": "member",
+   "label": "Transmitter",
+   "bounds": {
+    "x": 166.4263164512564,
+    "y": 355.5,
+    "width": 120.0,
+    "height": 16.0
+   },
+   "path": []
+  },
+  {
+   "occurrence_id": "urn:dafrion:diagram:preview:f33618eeef07e103648f65ce9544df2c:node:86fa69222553448dc88a3acc",
+   "source": {
+    "kind": "resource",
+    "iri": "urn:daf:model:2b098f05-3cc7-4637-9a68-0dad07564747#element_ce07f942_774b_48df_9a18_6a205d6ae95d"
+   },
+   "role": "member",
+   "label": "SLA",
+   "bounds": {
+    "x": 292.0,
+    "y": 138.0,
+    "width": 120.0,
+    "height": 16.0
+   },
+   "path": []
+  },
+  {
+   "occurrence_id": "urn:dafrion:diagram:preview:f33618eeef07e103648f65ce9544df2c:node:b27e713bd8ca29431f7dfd06",
+   "source": {
+    "kind": "resource",
+    "iri": "urn:daf:model:2b098f05-3cc7-4637-9a68-0dad07564747#element_07aa77a1_ec35_4a2e_9058_b5bf4e7b1328"
+   },
+   "role": "member",
+   "label": "Implemented Principle",
+   "bounds": {
+    "x": 417.5736835487436,
+    "y": 355.5,
+    "width": 120.0,
+    "height": 16.0
+   },
+   "path": []
+  }
+ ],
+ "selection": [
+  {
+   "iri": "urn:daf:model:2b098f05-3cc7-4637-9a68-0dad07564747#element_07aa77a1_ec35_4a2e_9058_b5bf4e7b1328",
+   "kind": "resource",
+   "outcome": "included"
+  },
+  {
+   "iri": "urn:daf:model:2b098f05-3cc7-4637-9a68-0dad07564747#element_31f77884_99b5_4acd_8b60_46392d3b9de7",
+   "kind": "resource",
+   "outcome": "included"
+  },
+  {
+   "iri": "urn:daf:model:2b098f05-3cc7-4637-9a68-0dad07564747#element_3d715e6e_8389_4c43_b145_816269159dfe",
+   "kind": "resource",
+   "outcome": "included"
+  },
+  {
+   "iri": "urn:daf:model:2b098f05-3cc7-4637-9a68-0dad07564747#element_4fbf844c_01f3_423f_9d8c_24246e008d6e",
+   "kind": "resource",
+   "outcome": "included"
+  },
+  {
+   "iri": "urn:daf:model:2b098f05-3cc7-4637-9a68-0dad07564747#element_52fca3f0_baf0_4c48_a174_f4431b653a2e",
+   "kind": "resource",
+   "outcome": "included"
+  },
+  {
+   "iri": "urn:daf:model:2b098f05-3cc7-4637-9a68-0dad07564747#element_ce07f942_774b_48df_9a18_6a205d6ae95d",
+   "kind": "resource",
+   "outcome": "included"
+  }
+ ],
+ "readiness": {
+  "status": "ready"
+ },
+ "diagnostics": [
+  "regions are schematic: their sizes do not represent member counts"
+ ],
+ "source_revision": "5f120904bb43b6687acbc8649c7b8951a8be21388192822e0f27917345bc1a64",
+ "canonical_digest": "69c5a99ed91bb5224dfe43f6603dd4770ccff22948ba778b103b743d3998c7e8"
+}

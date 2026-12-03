@@ -1,0 +1,36 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1736" height="192" viewBox="0 0 1736 192">
+<g font-family="Arial, Helvetica, sans-serif" font-size="12">
+<rect x="264" y="24" width="200" height="36" rx="3" ry="3" fill="#00000000" stroke="#6FB3E8" stroke-width="1"/>
+<text x="274" y="38" fill="#D8E4EE" text-anchor="start" dominant-baseline="middle" data-wrapped="false">Activity</text>
+<rect x="744" y="24" width="200" height="36" rx="3" ry="3" fill="#00000000" stroke="#6FB3E8" stroke-width="1"/>
+<text x="754" y="38" fill="#D8E4EE" text-anchor="start" dominant-baseline="middle" data-wrapped="false">Activity</text>
+<rect x="504" y="24" width="200" height="36" rx="3" ry="3" fill="#00000000" stroke="#6FB3E8" stroke-width="1"/>
+<text x="514" y="38" fill="#D8E4EE" text-anchor="start" dominant-baseline="middle" data-wrapped="false">Gr345</text>
+<rect x="1224" y="24" width="200" height="36" rx="3" ry="3" fill="#00000000" stroke="#6FB3E8" stroke-width="1"/>
+<text x="1234" y="38" fill="#D8E4EE" text-anchor="start" dominant-baseline="middle" data-wrapped="false">TasksTable</text>
+<rect x="24" y="132" width="200" height="36" rx="3" ry="3" fill="#00000000" stroke="#6FB3E8" stroke-width="1"/>
+<text x="34" y="146" fill="#D8E4EE" text-anchor="start" dominant-baseline="middle" data-wrapped="false">Transmitter</text>
+<rect x="24" y="24" width="200" height="36" rx="3" ry="3" fill="#00000000" stroke="#6FB3E8" stroke-width="1"/>
+<text x="34" y="38" fill="#D8E4EE" text-anchor="start" dominant-baseline="middle" data-wrapped="false">Trnsittr</text>
+<rect x="984" y="24" width="200" height="36" rx="3" ry="3" fill="#00000000" stroke="#6FB3E8" stroke-width="1"/>
+<text x="994" y="38" fill="#D8E4EE" text-anchor="start" dominant-baseline="middle" data-wrapped="false">covers</text>
+<rect x="1464" y="24" width="200" height="36" rx="3" ry="3" fill="#00000000" stroke="#6FB3E8" stroke-width="1"/>
+<text x="1474" y="38" fill="#D8E4EE" text-anchor="start" dominant-baseline="middle" data-wrapped="false">covers</text>
+<line x1="1084" y1="60" x2="1084" y2="96" stroke="#6FB3E8" stroke-width="1.3" />
+<line x1="1084" y1="96" x2="124" y2="96" stroke="#6FB3E8" stroke-width="1.3" />
+<line x1="124" y1="96" x2="124" y2="132" stroke="#6FB3E8" stroke-width="1.3" />
+<polygon points="124,132 119.5,123 128.5,123" fill="#6FB3E8" stroke="#6FB3E8" stroke-width="1"/>
+<line x1="1564" y1="60" x2="1564" y2="96" stroke="#6FB3E8" stroke-width="1.3" />
+<line x1="1564" y1="96" x2="124" y2="96" stroke="#6FB3E8" stroke-width="1.3" />
+<line x1="124" y1="96" x2="124" y2="132" stroke="#6FB3E8" stroke-width="1.3" />
+<polygon points="124,132 119.5,123 128.5,123" fill="#6FB3E8" stroke="#6FB3E8" stroke-width="1"/>
+<line x1="124" y1="60" x2="124" y2="96" stroke="#6FB3E8" stroke-width="1.3" />
+<line x1="124" y1="96" x2="124" y2="96" stroke="#6FB3E8" stroke-width="1.3" />
+<line x1="124" y1="96" x2="124" y2="132" stroke="#6FB3E8" stroke-width="1.3" />
+<polygon points="124,132 119.5,123 128.5,123" fill="#6FB3E8" stroke="#6FB3E8" stroke-width="1"/>
+<line x1="124" y1="60" x2="124" y2="96" stroke="#6FB3E8" stroke-width="1.3" />
+<line x1="124" y1="96" x2="124" y2="96" stroke="#6FB3E8" stroke-width="1.3" />
+<line x1="124" y1="96" x2="124" y2="132" stroke="#6FB3E8" stroke-width="1.3" />
+<polygon points="124,132 119.5,123 128.5,123" fill="#6FB3E8" stroke="#6FB3E8" stroke-width="1"/>
+</g>
+</svg>

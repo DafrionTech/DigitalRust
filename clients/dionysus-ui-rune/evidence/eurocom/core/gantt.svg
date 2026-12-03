@@ -1,0 +1,64 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1427.259" height="488" viewBox="0 0 1427.259 488">
+<g font-family="Arial, Helvetica, sans-serif" font-size="12">
+<line x1="309.189" y1="68" x2="309.189" y2="464" stroke="#3A4A5A5A" stroke-width="1" stroke-dasharray="7 5" />
+<line x1="579.741" y1="68" x2="579.741" y2="464" stroke="#3A4A5A5A" stroke-width="1" stroke-dasharray="7 5" />
+<line x1="850.294" y1="68" x2="850.294" y2="464" stroke="#3A4A5A5A" stroke-width="1" stroke-dasharray="7 5" />
+<line x1="1120.846" y1="68" x2="1120.846" y2="464" stroke="#3A4A5A5A" stroke-width="1" stroke-dasharray="7 5" />
+<line x1="1392.14" y1="68" x2="1392.14" y2="464" stroke="#3A4A5A5A" stroke-width="1" stroke-dasharray="7 5" />
+<line x1="304" y1="62" x2="1403.259" y2="62" stroke="#3A4A5A" stroke-width="1" />
+<line x1="309.189" y1="56" x2="309.189" y2="62" stroke="#3A4A5A" stroke-width="1" />
+<text x="313.189" y="36" fill="#8FA3B5" text-anchor="start" dominant-baseline="middle" data-wrapped="false">Jan 2017</text>
+<line x1="579.741" y1="56" x2="579.741" y2="62" stroke="#3A4A5A" stroke-width="1" />
+<text x="583.741" y="36" fill="#8FA3B5" text-anchor="start" dominant-baseline="middle" data-wrapped="false">Jan 2018</text>
+<line x1="850.294" y1="56" x2="850.294" y2="62" stroke="#3A4A5A" stroke-width="1" />
+<text x="854.294" y="36" fill="#8FA3B5" text-anchor="start" dominant-baseline="middle" data-wrapped="false">Jan 2019</text>
+<line x1="1120.846" y1="56" x2="1120.846" y2="62" stroke="#3A4A5A" stroke-width="1" />
+<text x="1124.846" y="36" fill="#8FA3B5" text-anchor="start" dominant-baseline="middle" data-wrapped="false">Jan 2020</text>
+<line x1="1392.14" y1="56" x2="1392.14" y2="62" stroke="#3A4A5A" stroke-width="1" />
+<text x="1396.14" y="36" fill="#8FA3B5" text-anchor="start" dominant-baseline="middle" data-wrapped="false">Jan 2021</text>
+<rect x="24" y="68" width="1379.259" height="24" rx="3" ry="3" fill="#13283B" stroke="#13283B" stroke-width="1"/>
+<text x="34" y="80" fill="#D8E4EE" text-anchor="start" dominant-baseline="middle" data-wrapped="false">Call Center Management</text>
+<text x="44" y="109" fill="#D8E4EE" text-anchor="start" dominant-baseline="middle" data-wrapped="false">Integrate Field with Call Center</text>
+<rect x="583.447" y="100" width="271.294" height="18" rx="3" ry="3" fill="#4AB9B546" stroke="#4AB9B5" stroke-width="1"/>
+<rect x="583.447" y="100" width="6" height="18" rx="3" ry="3" fill="#B8DCF5" stroke="#B8DCF5" stroke-width="1"/>
+<rect x="848.741" y="100" width="6" height="18" rx="3" ry="3" fill="#B8DCF5" stroke="#B8DCF5" stroke-width="1"/>
+<rect x="24" y="124" width="1379.259" height="24" rx="3" ry="3" fill="#13283B" stroke="#13283B" stroke-width="1"/>
+<text x="34" y="136" fill="#D8E4EE" text-anchor="start" dominant-baseline="middle" data-wrapped="false">Customer Management</text>
+<text x="44" y="165" fill="#D8E4EE" text-anchor="start" dominant-baseline="middle" data-wrapped="false">Customer Improvement</text>
+<rect x="309.189" y="156" width="549.259" height="18" rx="3" ry="3" fill="#4AB9B546" stroke="#4AB9B5" stroke-width="1"/>
+<rect x="309.189" y="156" width="6" height="18" rx="3" ry="3" fill="#B8DCF5" stroke="#B8DCF5" stroke-width="1"/>
+<rect x="852.447" y="156" width="6" height="18" rx="3" ry="3" fill="#B8DCF5" stroke="#B8DCF5" stroke-width="1"/>
+<text x="44" y="195" fill="#D8E4EE" text-anchor="start" dominant-baseline="middle" data-wrapped="false">Multi-Channel Customer Journey</text>
+<rect x="580.482" y="186" width="275" height="18" rx="3" ry="3" fill="#4AB9B546" stroke="#4AB9B5" stroke-width="1"/>
+<rect x="580.482" y="186" width="6" height="18" rx="3" ry="3" fill="#B8DCF5" stroke="#B8DCF5" stroke-width="1"/>
+<rect x="849.482" y="186" width="6" height="18" rx="3" ry="3" fill="#B8DCF5" stroke="#B8DCF5" stroke-width="1"/>
+<rect x="24" y="210" width="1379.259" height="24" rx="3" ry="3" fill="#13283B" stroke="#13283B" stroke-width="1"/>
+<text x="34" y="222" fill="#D8E4EE" text-anchor="start" dominant-baseline="middle" data-wrapped="false">Finance</text>
+<text x="44" y="251" fill="#D8E4EE" text-anchor="start" dominant-baseline="middle" data-wrapped="false">Virtual Routing</text>
+<rect x="854.741" y="242" width="542.588" height="18" rx="3" ry="3" fill="#4AB9B546" stroke="#4AB9B5" stroke-width="1"/>
+<rect x="854.741" y="242" width="6" height="18" rx="3" ry="3" fill="#B8DCF5" stroke="#B8DCF5" stroke-width="1"/>
+<rect x="1391.329" y="242" width="6" height="18" rx="3" ry="3" fill="#B8DCF5" stroke="#B8DCF5" stroke-width="1"/>
+<rect x="24" y="266" width="1379.259" height="24" rx="3" ry="3" fill="#13283B" stroke="#13283B" stroke-width="1"/>
+<text x="34" y="278" fill="#D8E4EE" text-anchor="start" dominant-baseline="middle" data-wrapped="false">Go to Market</text>
+<text x="44" y="307" fill="#D8E4EE" text-anchor="start" dominant-baseline="middle" data-wrapped="false">Next gen Web Portal</text>
+<rect x="1120.846" y="298" width="272.035" height="18" rx="3" ry="3" fill="#4AB9B546" stroke="#4AB9B5" stroke-width="1"/>
+<rect x="1120.846" y="298" width="6" height="18" rx="3" ry="3" fill="#B8DCF5" stroke="#B8DCF5" stroke-width="1"/>
+<rect x="1386.881" y="298" width="6" height="18" rx="3" ry="3" fill="#B8DCF5" stroke="#B8DCF5" stroke-width="1"/>
+<rect x="24" y="322" width="1379.259" height="24" rx="3" ry="3" fill="#13283B" stroke="#13283B" stroke-width="1"/>
+<text x="34" y="334" fill="#D8E4EE" text-anchor="start" dominant-baseline="middle" data-wrapped="false">Marketing</text>
+<text x="44" y="363" fill="#D8E4EE" text-anchor="start" dominant-baseline="middle" data-wrapped="false">5G Program</text>
+<rect x="580.482" y="354" width="811.658" height="18" rx="3" ry="3" fill="#4AB9B546" stroke="#4AB9B5" stroke-width="1"/>
+<rect x="580.482" y="354" width="6" height="18" rx="3" ry="3" fill="#B8DCF5" stroke="#B8DCF5" stroke-width="1"/>
+<rect x="1386.14" y="354" width="6" height="18" rx="3" ry="3" fill="#B8DCF5" stroke="#B8DCF5" stroke-width="1"/>
+<text x="44" y="393" fill="#D8E4EE" text-anchor="start" dominant-baseline="middle" data-wrapped="false">Big Data &amp; Search Solutions</text>
+<rect x="580.482" y="384" width="541.846" height="18" rx="3" ry="3" fill="#4AB9B546" stroke="#4AB9B5" stroke-width="1"/>
+<rect x="580.482" y="384" width="6" height="18" rx="3" ry="3" fill="#B8DCF5" stroke="#B8DCF5" stroke-width="1"/>
+<rect x="1116.329" y="384" width="6" height="18" rx="3" ry="3" fill="#B8DCF5" stroke="#B8DCF5" stroke-width="1"/>
+<rect x="24" y="408" width="1379.259" height="24" rx="3" ry="3" fill="#13283B" stroke="#13283B" stroke-width="1"/>
+<text x="34" y="420" fill="#D8E4EE" text-anchor="start" dominant-baseline="middle" data-wrapped="false">Workforce Strategy</text>
+<text x="44" y="449" fill="#D8E4EE" text-anchor="start" dominant-baseline="middle" data-wrapped="false">Account Setup and Verification</text>
+<rect x="1125.294" y="440" width="273.518" height="18" rx="3" ry="3" fill="#4AB9B546" stroke="#4AB9B5" stroke-width="1"/>
+<rect x="1125.294" y="440" width="6" height="18" rx="3" ry="3" fill="#B8DCF5" stroke="#B8DCF5" stroke-width="1"/>
+<rect x="1392.811" y="440" width="6" height="18" rx="3" ry="3" fill="#B8DCF5" stroke="#B8DCF5" stroke-width="1"/>
+</g>
+</svg>

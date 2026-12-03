@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="264" height="506" viewBox="0 0 264 506">
+<g font-family="Arial, Helvetica, sans-serif" font-size="12">
+<rect x="24" y="24" width="204" height="30" rx="3" ry="3" fill="#00000000" stroke="#3A4A5A" stroke-width="1"/>
+<text x="38" y="39" fill="#D8E4EE" text-anchor="start" dominant-baseline="middle" data-wrapped="false">Implemented (8)</text>
+<rect x="36" y="66" width="180" height="40" rx="3" ry="3" fill="#00000000" stroke="#6FB3E8" stroke-width="1"/>
+<text x="44" y="86" fill="#D8E4EE" text-anchor="start" dominant-baseline="middle" data-wrapped="true">5G Program</text>
+<rect x="36" y="118" width="180" height="40" rx="3" ry="3" fill="#00000000" stroke="#6FB3E8" stroke-width="1"/>
+<text x="44" y="131" fill="#D8E4EE" text-anchor="start" dominant-baseline="middle" data-wrapped="true"><tspan x="44" dy="0">Account Setup and</tspan><tspan x="44" dy="14">Verification</tspan></text>
+<rect x="36" y="170" width="180" height="40" rx="3" ry="3" fill="#00000000" stroke="#6FB3E8" stroke-width="1"/>
+<text x="44" y="190" fill="#D8E4EE" text-anchor="start" dominant-baseline="middle" data-wrapped="true">Big Data &amp; Search Solutions</text>
+<rect x="36" y="222" width="180" height="40" rx="3" ry="3" fill="#00000000" stroke="#6FB3E8" stroke-width="1"/>
+<text x="44" y="242" fill="#D8E4EE" text-anchor="start" dominant-baseline="middle" data-wrapped="true">Customer Improvement</text>
+<rect x="36" y="274" width="180" height="40" rx="3" ry="3" fill="#00000000" stroke="#6FB3E8" stroke-width="1"/>
+<text x="44" y="287" fill="#D8E4EE" text-anchor="start" dominant-baseline="middle" data-wrapped="true"><tspan x="44" dy="0">Integrate Field with Call</tspan><tspan x="44" dy="14">Center</tspan></text>
+<rect x="36" y="326" width="180" height="40" rx="3" ry="3" fill="#00000000" stroke="#6FB3E8" stroke-width="1"/>
+<text x="44" y="339" fill="#D8E4EE" text-anchor="start" dominant-baseline="middle" data-wrapped="true"><tspan x="44" dy="0">Multi-Channel Customer</tspan><tspan x="44" dy="14">Journey</tspan></text>
+<rect x="36" y="378" width="180" height="40" rx="3" ry="3" fill="#00000000" stroke="#6FB3E8" stroke-width="1"/>
+<text x="44" y="398" fill="#D8E4EE" text-anchor="start" dominant-baseline="middle" data-wrapped="true">Next gen Web Portal</text>
+<rect x="36" y="430" width="180" height="40" rx="3" ry="3" fill="#00000000" stroke="#6FB3E8" stroke-width="1"/>
+<text x="44" y="450" fill="#D8E4EE" text-anchor="start" dominant-baseline="middle" data-wrapped="true">Virtual Routing</text>
+</g>
+</svg>

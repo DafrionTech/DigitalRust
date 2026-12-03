@@ -1,0 +1,101 @@
+{
+  "id": "urn:dafrion:diagram:e2941792bfaa2d1d127a5fc7d0fc4aff",
+  "name": "Product Lyfecycle Diagram",
+  "description": null,
+  "viewpoint": null,
+  "nodes": [
+    {
+      "id": "urn:dafrion:diagram:e2941792bfaa2d1d127a5fc7d0fc4aff:node:8e3bd4cf613280e9a1814345",
+      "element_id": "urn:daf:model:2b098f05-3cc7-4637-9a68-0dad07564747#element_c91fd0f7_afcb_4905_8a01_8c1351a24266",
+      "bounds": {
+        "x": 48.0,
+        "y": 48.0,
+        "width": 150.0,
+        "height": 60.0
+      },
+      "z_index": 1,
+      "presentation": {
+        "label_visible": true,
+        "stereotype_visible": true,
+        "collapsed": false,
+        "rectangle_notation": false,
+        "is_composite": false,
+        "style_overrides": {
+          "fill_color": null,
+          "line_color": null,
+          "text_color": null,
+          "line_width": null
+        }
+      },
+      "metadata": {
+        "attributes": {}
+      }
+    }
+  ],
+  "connectors": [],
+  "canvas": {
+    "width": 246.0,
+    "height": 156.0,
+    "scale": 1.0
+  },
+  "metadata": {
+    "source": {
+      "kind": "native"
+    },
+    "diagram": {
+      "provenance": {
+        "schema_version": 1,
+        "request_id": "legacy-7a6320df_0300_4587_baf4_6938e9662e76",
+        "request_digest": "sha256:51017c749cb83bd1fa90d564f03ed9ac5f9af3836375e7b302ff86208c6f1661",
+        "twin_id": "eurocom-reference",
+        "diagram_type": "architecture",
+        "renderer_version": "dafrion-graph/1.0.0",
+        "source_revision": "5f120904bb43b6687acbc8649c7b8951a8be21388192822e0f27917345bc1a64",
+        "type_selection": {
+          "method": "explicit"
+        }
+      },
+      "definition": {
+        "schema_version": 1,
+        "diagram_type": "architecture",
+        "variant": null,
+        "selection": {
+          "method": "explicit"
+        },
+        "membership": {
+          "mode": "live",
+          "resources": [
+            "urn:daf:model:2b098f05-3cc7-4637-9a68-0dad07564747#element_c91fd0f7_afcb_4905_8a01_8c1351a24266"
+          ],
+          "relationships": [],
+          "exclusions": [],
+          "expansion": null
+        },
+        "preset": null,
+        "role_overrides": [],
+        "group_by": null,
+        "order_by": null,
+        "layout": {
+          "direction": "top_to_bottom",
+          "margin": 48.0,
+          "rank_gap": 56.0,
+          "node_gap": 40.0,
+          "max_nodes": 250,
+          "max_edges": 1000,
+          "max_rank_size": 8
+        }
+      },
+      "state": {
+        "schema_version": 1,
+        "pins": {
+          "urn:dafrion:diagram:e2941792bfaa2d1d127a5fc7d0fc4aff:node:8e3bd4cf613280e9a1814345": {
+            "x": 20.0,
+            "y": 20.0
+          }
+        },
+        "collapsed": [],
+        "hidden": []
+      }
+    }
+  }
+}

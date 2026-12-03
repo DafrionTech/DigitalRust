@@ -1,0 +1,133 @@
+{
+  "id": "urn:dafrion:diagram:b8253721faca96efb14daa27be53d723",
+  "name": "Product Catalog",
+  "description": null,
+  "viewpoint": null,
+  "nodes": [
+    {
+      "id": "urn:dafrion:diagram:b8253721faca96efb14daa27be53d723:node:8e3bd4cf613280e9a1814345",
+      "element_id": "urn:daf:model:2b098f05-3cc7-4637-9a68-0dad07564747#element_c91fd0f7_afcb_4905_8a01_8c1351a24266",
+      "bounds": {
+        "x": 48.0,
+        "y": 48.0,
+        "width": 150.0,
+        "height": 60.0
+      },
+      "z_index": 1,
+      "presentation": {
+        "label_visible": true,
+        "stereotype_visible": true,
+        "collapsed": false,
+        "rectangle_notation": false,
+        "is_composite": false,
+        "style_overrides": {
+          "fill_color": null,
+          "line_color": null,
+          "text_color": null,
+          "line_width": null
+        }
+      },
+      "metadata": {
+        "attributes": {}
+      }
+    },
+    {
+      "id": "urn:dafrion:diagram:b8253721faca96efb14daa27be53d723:node:af78268df1518815b6213b44",
+      "element_id": "urn:daf:model:2b098f05-3cc7-4637-9a68-0dad07564747#element_e784e533_abfc_4ac6_8857_ea378dfda898",
+      "bounds": {
+        "x": 238.0,
+        "y": 48.0,
+        "width": 120.0,
+        "height": 60.0
+      },
+      "z_index": 1,
+      "presentation": {
+        "label_visible": true,
+        "stereotype_visible": true,
+        "collapsed": false,
+        "rectangle_notation": false,
+        "is_composite": false,
+        "style_overrides": {
+          "fill_color": null,
+          "line_color": null,
+          "text_color": null,
+          "line_width": null
+        }
+      },
+      "metadata": {
+        "attributes": {}
+      }
+    }
+  ],
+  "connectors": [],
+  "canvas": {
+    "width": 406.0,
+    "height": 156.0,
+    "scale": 1.0
+  },
+  "metadata": {
+    "source": {
+      "kind": "native"
+    },
+    "diagram": {
+      "provenance": {
+        "schema_version": 1,
+        "request_id": "legacy-e2f35a7b_b8c8_4323_8452_4b58a7f4343e",
+        "request_digest": "sha256:8ad559797bb7a62c6f4d64192ca13559243aaff6959f2eac68a491e8e2c9146e",
+        "twin_id": "eurocom-reference",
+        "diagram_type": "architecture",
+        "renderer_version": "dafrion-graph/1.0.0",
+        "source_revision": "5f120904bb43b6687acbc8649c7b8951a8be21388192822e0f27917345bc1a64",
+        "type_selection": {
+          "method": "explicit"
+        }
+      },
+      "definition": {
+        "schema_version": 1,
+        "diagram_type": "architecture",
+        "variant": null,
+        "selection": {
+          "method": "explicit"
+        },
+        "membership": {
+          "mode": "live",
+          "resources": [
+            "urn:daf:model:2b098f05-3cc7-4637-9a68-0dad07564747#element_e784e533_abfc_4ac6_8857_ea378dfda898",
+            "urn:daf:model:2b098f05-3cc7-4637-9a68-0dad07564747#element_c91fd0f7_afcb_4905_8a01_8c1351a24266"
+          ],
+          "relationships": [],
+          "exclusions": [],
+          "expansion": null
+        },
+        "preset": null,
+        "role_overrides": [],
+        "group_by": null,
+        "order_by": null,
+        "layout": {
+          "direction": "top_to_bottom",
+          "margin": 48.0,
+          "rank_gap": 56.0,
+          "node_gap": 40.0,
+          "max_nodes": 250,
+          "max_edges": 1000,
+          "max_rank_size": 8
+        }
+      },
+      "state": {
+        "schema_version": 1,
+        "pins": {
+          "urn:dafrion:diagram:b8253721faca96efb14daa27be53d723:node:8e3bd4cf613280e9a1814345": {
+            "x": 20.0,
+            "y": 20.0
+          },
+          "urn:dafrion:diagram:b8253721faca96efb14daa27be53d723:node:af78268df1518815b6213b44": {
+            "x": 281.0,
+            "y": 22.0
+          }
+        },
+        "collapsed": [],
+        "hidden": []
+      }
+    }
+  }
+}

@@ -1,0 +1,80 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="724" height="318" viewBox="0 0 724 318">
+<g font-family="Arial, Helvetica, sans-serif" font-size="12">
+<text x="277" y="36" fill="#8FA3B5" text-anchor="middle" dominant-baseline="middle" data-wrapped="false">Criticality</text>
+<text x="387" y="36" fill="#8FA3B5" text-anchor="middle" dominant-baseline="middle" data-wrapped="false">Increments</text>
+<text x="497" y="36" fill="#8FA3B5" text-anchor="middle" dominant-baseline="middle" data-wrapped="false">Increments To Be</text>
+<text x="607" y="36" fill="#8FA3B5" text-anchor="middle" dominant-baseline="middle" data-wrapped="false">Risk</text>
+<text x="26" y="67" fill="#D8E4EE" text-anchor="start" dominant-baseline="middle" data-wrapped="false">Employees Security Management</text>
+<rect x="224" y="54" width="106" height="26" rx="3" ry="3" fill="#E8B04A" stroke="#E8B04A" stroke-width="1"/>
+<text x="277" y="67" fill="#D8E4EE" text-anchor="middle" dominant-baseline="middle" data-wrapped="false">5</text>
+<rect x="334" y="54" width="106" height="26" rx="3" ry="3" fill="#6B6F78" stroke="#6B6F78" stroke-width="1"/>
+<text x="387" y="67" fill="#D8E4EE" text-anchor="middle" dominant-baseline="middle" data-wrapped="false">?</text>
+<rect x="444" y="54" width="106" height="26" rx="3" ry="3" fill="#6B6F78" stroke="#6B6F78" stroke-width="1"/>
+<text x="497" y="67" fill="#D8E4EE" text-anchor="middle" dominant-baseline="middle" data-wrapped="false">?</text>
+<rect x="554" y="54" width="106" height="26" rx="3" ry="3" fill="#1A334D" stroke="#1A334D" stroke-width="1"/>
+<text x="607" y="67" fill="#D8E4EE" text-anchor="middle" dominant-baseline="middle" data-wrapped="false">1</text>
+<text x="26" y="97" fill="#D8E4EE" text-anchor="start" dominant-baseline="middle" data-wrapped="false">Enterprise</text>
+<rect x="224" y="84" width="106" height="26" rx="3" ry="3" fill="#4E524C" stroke="#4E524C" stroke-width="1"/>
+<text x="277" y="97" fill="#D8E4EE" text-anchor="middle" dominant-baseline="middle" data-wrapped="false">2</text>
+<rect x="334" y="84" width="106" height="26" rx="3" ry="3" fill="#6B6F78" stroke="#6B6F78" stroke-width="1"/>
+<text x="387" y="97" fill="#D8E4EE" text-anchor="middle" dominant-baseline="middle" data-wrapped="false">?</text>
+<rect x="444" y="84" width="106" height="26" rx="3" ry="3" fill="#6B6F78" stroke="#6B6F78" stroke-width="1"/>
+<text x="497" y="97" fill="#D8E4EE" text-anchor="middle" dominant-baseline="middle" data-wrapped="false">?</text>
+<rect x="554" y="84" width="106" height="26" rx="3" ry="3" fill="#4E524C" stroke="#4E524C" stroke-width="1"/>
+<text x="607" y="97" fill="#D8E4EE" text-anchor="middle" dominant-baseline="middle" data-wrapped="false">2</text>
+<text x="26" y="127" fill="#D8E4EE" text-anchor="start" dominant-baseline="middle" data-wrapped="false">Go to Market</text>
+<rect x="224" y="114" width="106" height="26" rx="3" ry="3" fill="#81724C" stroke="#81724C" stroke-width="1"/>
+<text x="277" y="127" fill="#D8E4EE" text-anchor="middle" dominant-baseline="middle" data-wrapped="false">3</text>
+<rect x="334" y="114" width="106" height="26" rx="3" ry="3" fill="#6B6F78" stroke="#6B6F78" stroke-width="1"/>
+<text x="387" y="127" fill="#D8E4EE" text-anchor="middle" dominant-baseline="middle" data-wrapped="false">?</text>
+<rect x="444" y="114" width="106" height="26" rx="3" ry="3" fill="#6B6F78" stroke="#6B6F78" stroke-width="1"/>
+<text x="497" y="127" fill="#D8E4EE" text-anchor="middle" dominant-baseline="middle" data-wrapped="false">?</text>
+<rect x="554" y="114" width="106" height="26" rx="3" ry="3" fill="#E8B04A" stroke="#E8B04A" stroke-width="1"/>
+<text x="607" y="127" fill="#D8E4EE" text-anchor="middle" dominant-baseline="middle" data-wrapped="false">5</text>
+<text x="26" y="157" fill="#D8E4EE" text-anchor="start" dominant-baseline="middle" data-wrapped="false">HR</text>
+<rect x="224" y="144" width="106" height="26" rx="3" ry="3" fill="#E8B04A" stroke="#E8B04A" stroke-width="1"/>
+<text x="277" y="157" fill="#D8E4EE" text-anchor="middle" dominant-baseline="middle" data-wrapped="false">5</text>
+<rect x="334" y="144" width="106" height="26" rx="3" ry="3" fill="#6B6F78" stroke="#6B6F78" stroke-width="1"/>
+<text x="387" y="157" fill="#D8E4EE" text-anchor="middle" dominant-baseline="middle" data-wrapped="false">?</text>
+<rect x="444" y="144" width="106" height="26" rx="3" ry="3" fill="#6B6F78" stroke="#6B6F78" stroke-width="1"/>
+<text x="497" y="157" fill="#D8E4EE" text-anchor="middle" dominant-baseline="middle" data-wrapped="false">?</text>
+<rect x="554" y="144" width="106" height="26" rx="3" ry="3" fill="#4E524C" stroke="#4E524C" stroke-width="1"/>
+<text x="607" y="157" fill="#D8E4EE" text-anchor="middle" dominant-baseline="middle" data-wrapped="false">2</text>
+<text x="26" y="187" fill="#D8E4EE" text-anchor="start" dominant-baseline="middle" data-wrapped="false">IT Service Provisioning</text>
+<rect x="224" y="174" width="106" height="26" rx="3" ry="3" fill="#E8B04A" stroke="#E8B04A" stroke-width="1"/>
+<text x="277" y="187" fill="#D8E4EE" text-anchor="middle" dominant-baseline="middle" data-wrapped="false">5</text>
+<rect x="334" y="174" width="106" height="26" rx="3" ry="3" fill="#6B6F78" stroke="#6B6F78" stroke-width="1"/>
+<text x="387" y="187" fill="#D8E4EE" text-anchor="middle" dominant-baseline="middle" data-wrapped="false">?</text>
+<rect x="444" y="174" width="106" height="26" rx="3" ry="3" fill="#6B6F78" stroke="#6B6F78" stroke-width="1"/>
+<text x="497" y="187" fill="#D8E4EE" text-anchor="middle" dominant-baseline="middle" data-wrapped="false">?</text>
+<rect x="554" y="174" width="106" height="26" rx="3" ry="3" fill="#E8B04A" stroke="#E8B04A" stroke-width="1"/>
+<text x="607" y="187" fill="#D8E4EE" text-anchor="middle" dominant-baseline="middle" data-wrapped="false">5</text>
+<text x="26" y="217" fill="#D8E4EE" text-anchor="start" dominant-baseline="middle" data-wrapped="false">Repair</text>
+<rect x="224" y="204" width="106" height="26" rx="3" ry="3" fill="#E8B04A" stroke="#E8B04A" stroke-width="1"/>
+<text x="277" y="217" fill="#D8E4EE" text-anchor="middle" dominant-baseline="middle" data-wrapped="false">5</text>
+<rect x="334" y="204" width="106" height="26" rx="3" ry="3" fill="#6B6F78" stroke="#6B6F78" stroke-width="1"/>
+<text x="387" y="217" fill="#D8E4EE" text-anchor="middle" dominant-baseline="middle" data-wrapped="false">?</text>
+<rect x="444" y="204" width="106" height="26" rx="3" ry="3" fill="#6B6F78" stroke="#6B6F78" stroke-width="1"/>
+<text x="497" y="217" fill="#D8E4EE" text-anchor="middle" dominant-baseline="middle" data-wrapped="false">?</text>
+<rect x="554" y="204" width="106" height="26" rx="3" ry="3" fill="#B5914B" stroke="#B5914B" stroke-width="1"/>
+<text x="607" y="217" fill="#D8E4EE" text-anchor="middle" dominant-baseline="middle" data-wrapped="false">4</text>
+<text x="26" y="247" fill="#D8E4EE" text-anchor="start" dominant-baseline="middle" data-wrapped="false">Sales Planning</text>
+<rect x="224" y="234" width="106" height="26" rx="3" ry="3" fill="#B5914B" stroke="#B5914B" stroke-width="1"/>
+<text x="277" y="247" fill="#D8E4EE" text-anchor="middle" dominant-baseline="middle" data-wrapped="false">4</text>
+<rect x="334" y="234" width="106" height="26" rx="3" ry="3" fill="#6B6F78" stroke="#6B6F78" stroke-width="1"/>
+<text x="387" y="247" fill="#D8E4EE" text-anchor="middle" dominant-baseline="middle" data-wrapped="false">?</text>
+<rect x="444" y="234" width="106" height="26" rx="3" ry="3" fill="#6B6F78" stroke="#6B6F78" stroke-width="1"/>
+<text x="497" y="247" fill="#D8E4EE" text-anchor="middle" dominant-baseline="middle" data-wrapped="false">?</text>
+<rect x="554" y="234" width="106" height="26" rx="3" ry="3" fill="#B5914B" stroke="#B5914B" stroke-width="1"/>
+<text x="607" y="247" fill="#D8E4EE" text-anchor="middle" dominant-baseline="middle" data-wrapped="false">4</text>
+<text x="26" y="277" fill="#D8E4EE" text-anchor="start" dominant-baseline="middle" data-wrapped="false">Technical Infrastructure Services</text>
+<rect x="224" y="264" width="106" height="26" rx="3" ry="3" fill="#1A334D" stroke="#1A334D" stroke-width="1"/>
+<text x="277" y="277" fill="#D8E4EE" text-anchor="middle" dominant-baseline="middle" data-wrapped="false">1</text>
+<rect x="334" y="264" width="106" height="26" rx="3" ry="3" fill="#6B6F78" stroke="#6B6F78" stroke-width="1"/>
+<text x="387" y="277" fill="#D8E4EE" text-anchor="middle" dominant-baseline="middle" data-wrapped="false">?</text>
+<rect x="444" y="264" width="106" height="26" rx="3" ry="3" fill="#6B6F78" stroke="#6B6F78" stroke-width="1"/>
+<text x="497" y="277" fill="#D8E4EE" text-anchor="middle" dominant-baseline="middle" data-wrapped="false">?</text>
+<rect x="554" y="264" width="106" height="26" rx="3" ry="3" fill="#81724C" stroke="#81724C" stroke-width="1"/>
+<text x="607" y="277" fill="#D8E4EE" text-anchor="middle" dominant-baseline="middle" data-wrapped="false">3</text>
+</g>
+</svg>

@@ -1,0 +1,28 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="888" height="488" viewBox="0 0 888 488">
+<g font-family="Arial, Helvetica, sans-serif" font-size="12">
+<rect x="24" y="24" width="262.5" height="440" rx="3" ry="3" fill="#4E9CD8" stroke="#13283B" stroke-width="1"/>
+<text x="30" y="36" fill="#D8E4EE" text-anchor="start" dominant-baseline="middle" data-wrapped="false">#FTEs of Technician (480)</text>
+<rect x="286.5" y="24" width="228.047" height="242.686" rx="3" ry="3" fill="#E8B04A" stroke="#13283B" stroke-width="1"/>
+<text x="292.5" y="36" fill="#D8E4EE" text-anchor="start" dominant-baseline="middle" data-wrapped="false">#FTEs of Doorkeeper (230)</text>
+<rect x="286.5" y="266.686" width="228.047" height="197.314" rx="3" ry="3" fill="#5CB88A" stroke="#13283B" stroke-width="1"/>
+<text x="292.5" y="278.686" fill="#D8E4EE" text-anchor="start" dominant-baseline="middle" data-wrapped="false">Count of ERP system (187)</text>
+<rect x="514.547" y="24" width="186.289" height="187.293" rx="3" ry="3" fill="#D9667A" stroke="#13283B" stroke-width="1"/>
+<text x="520.547" y="36" fill="#D8E4EE" text-anchor="start" dominant-baseline="middle" data-wrapped="false">Count of Call center Worker…</text>
+<rect x="700.836" y="24" width="163.164" height="187.293" rx="3" ry="3" fill="#9C84D8" stroke="#13283B" stroke-width="1"/>
+<text x="706.836" y="36" fill="#D8E4EE" text-anchor="start" dominant-baseline="middle" data-wrapped="false">Count of Admin (127)</text>
+<rect x="514.547" y="211.293" width="200.912" height="147.313" rx="3" ry="3" fill="#4AC0C0" stroke="#13283B" stroke-width="1"/>
+<text x="520.547" y="223.293" fill="#D8E4EE" text-anchor="start" dominant-baseline="middle" data-wrapped="false">Count of Allocator (123)</text>
+<rect x="514.547" y="358.605" width="200.912" height="105.395" rx="3" ry="3" fill="#C07A4A" stroke="#13283B" stroke-width="1"/>
+<text x="520.547" y="370.605" fill="#D8E4EE" text-anchor="start" dominant-baseline="middle" data-wrapped="false">Count of Technician (88)</text>
+<rect x="715.459" y="211.293" width="148.541" height="85.856" rx="3" ry="3" fill="#A8B84A" stroke="#13283B" stroke-width="1"/>
+<text x="721.459" y="223.293" fill="#D8E4EE" text-anchor="start" dominant-baseline="middle" data-wrapped="false">Count of Customer (53)</text>
+<rect x="715.459" y="297.148" width="148.541" height="80.996" rx="3" ry="3" fill="#4E9CD8" stroke="#13283B" stroke-width="1"/>
+<text x="721.459" y="309.148" fill="#D8E4EE" text-anchor="start" dominant-baseline="middle" data-wrapped="false">Count of EuroCom…</text>
+<rect x="715.459" y="378.144" width="70.067" height="85.856" rx="3" ry="3" fill="#E8B04A" stroke="#13283B" stroke-width="1"/>
+<text x="721.459" y="390.144" fill="#D8E4EE" text-anchor="start" dominant-baseline="middle" data-wrapped="false">#FTEs of…</text>
+<rect x="785.525" y="378.144" width="78.475" height="61.326" rx="3" ry="3" fill="#5CB88A" stroke="#13283B" stroke-width="1"/>
+<text x="791.525" y="390.144" fill="#D8E4EE" text-anchor="start" dominant-baseline="middle" data-wrapped="false">Count of…</text>
+<rect x="785.525" y="439.47" width="78.475" height="24.53" rx="3" ry="3" fill="#D9667A" stroke="#13283B" stroke-width="1"/>
+<text x="791.525" y="451.47" fill="#D8E4EE" text-anchor="start" dominant-baseline="middle" data-wrapped="false">#FTEs of…</text>
+</g>
+</svg>

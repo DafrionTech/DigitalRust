@@ -1,0 +1,461 @@
+{
+ "schema_version": "1.0",
+ "diagram_type": "quadrant",
+ "renderer_version": "dafrion-chart/1.0.0",
+ "view_iri": "urn:dafrion:diagram:preview:92907659c283877fa1407e8f16a09878",
+ "width": 924.0,
+ "height": 464.0,
+ "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"924\" height=\"464\" viewBox=\"0 0 924 464\">\n<g font-family=\"Arial, Helvetica, sans-serif\" font-size=\"12\">\n<line x1=\"424\" y1=\"54\" x2=\"424\" y2=\"414\" stroke=\"#E8B04A\" stroke-width=\"1.2\" stroke-dasharray=\"7 5\" />\n<line x1=\"104\" y1=\"234\" x2=\"744\" y2=\"234\" stroke=\"#E8B04A\" stroke-width=\"1.2\" stroke-dasharray=\"7 5\" />\n<line x1=\"104\" y1=\"414\" x2=\"744\" y2=\"414\" stroke=\"#3A4A5A\" stroke-width=\"1\" />\n<line x1=\"104\" y1=\"414\" x2=\"104\" y2=\"418\" stroke=\"#3A4A5A\" stroke-width=\"1\" />\n<text x=\"104\" y=\"428\" fill=\"#8FA3B5\" text-anchor=\"middle\" dominant-baseline=\"middle\" data-wrapped=\"false\">1</text>\n<line x1=\"264\" y1=\"414\" x2=\"264\" y2=\"418\" stroke=\"#3A4A5A\" stroke-width=\"1\" />\n<text x=\"264\" y=\"428\" fill=\"#8FA3B5\" text-anchor=\"middle\" dominant-baseline=\"middle\" data-wrapped=\"false\">2</text>\n<line x1=\"424\" y1=\"414\" x2=\"424\" y2=\"418\" stroke=\"#3A4A5A\" stroke-width=\"1\" />\n<text x=\"424\" y=\"428\" fill=\"#8FA3B5\" text-anchor=\"middle\" dominant-baseline=\"middle\" data-wrapped=\"false\">3</text>\n<line x1=\"584\" y1=\"414\" x2=\"584\" y2=\"418\" stroke=\"#3A4A5A\" stroke-width=\"1\" />\n<text x=\"584\" y=\"428\" fill=\"#8FA3B5\" text-anchor=\"middle\" dominant-baseline=\"middle\" data-wrapped=\"false\">4</text>\n<line x1=\"744\" y1=\"414\" x2=\"744\" y2=\"418\" stroke=\"#3A4A5A\" stroke-width=\"1\" />\n<text x=\"744\" y=\"428\" fill=\"#8FA3B5\" text-anchor=\"middle\" dominant-baseline=\"middle\" data-wrapped=\"false\">5</text>\n<line x1=\"104\" y1=\"54\" x2=\"104\" y2=\"414\" stroke=\"#3A4A5A\" stroke-width=\"1\" />\n<line x1=\"100\" y1=\"414\" x2=\"104\" y2=\"414\" stroke=\"#3A4A5A\" stroke-width=\"1\" />\n<line x1=\"104\" y1=\"414\" x2=\"744\" y2=\"414\" stroke=\"#3A4A5A3C\" stroke-width=\"1\" stroke-dasharray=\"7 5\" />\n<text x=\"96\" y=\"414\" fill=\"#8FA3B5\" text-anchor=\"end\" dominant-baseline=\"middle\" data-wrapped=\"false\">1</text>\n<line x1=\"100\" y1=\"324\" x2=\"104\" y2=\"324\" stroke=\"#3A4A5A\" stroke-width=\"1\" />\n<line x1=\"104\" y1=\"324\" x2=\"744\" y2=\"324\" stroke=\"#3A4A5A3C\" stroke-width=\"1\" stroke-dasharray=\"7 5\" />\n<text x=\"96\" y=\"324\" fill=\"#8FA3B5\" text-anchor=\"end\" dominant-baseline=\"middle\" data-wrapped=\"false\">2</text>\n<line x1=\"100\" y1=\"234\" x2=\"104\" y2=\"234\" stroke=\"#3A4A5A\" stroke-width=\"1\" />\n<line x1=\"104\" y1=\"234\" x2=\"744\" y2=\"234\" stroke=\"#3A4A5A3C\" stroke-width=\"1\" stroke-dasharray=\"7 5\" />\n<text x=\"96\" y=\"234\" fill=\"#8FA3B5\" text-anchor=\"end\" dominant-baseline=\"middle\" data-wrapped=\"false\">3</text>\n<line x1=\"100\" y1=\"144\" x2=\"104\" y2=\"144\" stroke=\"#3A4A5A\" stroke-width=\"1\" />\n<line x1=\"104\" y1=\"144\" x2=\"744\" y2=\"144\" stroke=\"#3A4A5A3C\" stroke-width=\"1\" stroke-dasharray=\"7 5\" />\n<text x=\"96\" y=\"144\" fill=\"#8FA3B5\" text-anchor=\"end\" dominant-baseline=\"middle\" data-wrapped=\"false\">4</text>\n<line x1=\"100\" y1=\"54\" x2=\"104\" y2=\"54\" stroke=\"#3A4A5A\" stroke-width=\"1\" />\n<line x1=\"104\" y1=\"54\" x2=\"744\" y2=\"54\" stroke=\"#3A4A5A3C\" stroke-width=\"1\" stroke-dasharray=\"7 5\" />\n<text x=\"96\" y=\"54\" fill=\"#8FA3B5\" text-anchor=\"end\" dominant-baseline=\"middle\" data-wrapped=\"false\">5</text>\n<ellipse cx=\"744\" cy=\"414\" rx=\"5\" ry=\"5\" fill=\"#2F7FC1\" stroke=\"#6FB3E8\" stroke-width=\"1\"/>\n<text x=\"753\" y=\"414\" fill=\"#D8E4EE\" text-anchor=\"start\" dominant-baseline=\"middle\" data-wrapped=\"false\">Employees Security\u2026</text>\n<ellipse cx=\"264\" cy=\"324\" rx=\"5\" ry=\"5\" fill=\"#2F7FC1\" stroke=\"#6FB3E8\" stroke-width=\"1\"/>\n<text x=\"273\" y=\"324\" fill=\"#D8E4EE\" text-anchor=\"start\" dominant-baseline=\"middle\" data-wrapped=\"false\">Enterprise</text>\n<ellipse cx=\"424\" cy=\"54\" rx=\"5\" ry=\"5\" fill=\"#2F7FC1\" stroke=\"#6FB3E8\" stroke-width=\"1\"/>\n<text x=\"433\" y=\"54\" fill=\"#D8E4EE\" text-anchor=\"start\" dominant-baseline=\"middle\" data-wrapped=\"false\">Go to Market</text>\n<ellipse cx=\"744\" cy=\"324\" rx=\"5\" ry=\"5\" fill=\"#2F7FC1\" stroke=\"#6FB3E8\" stroke-width=\"1\"/>\n<text x=\"753\" y=\"324\" fill=\"#D8E4EE\" text-anchor=\"start\" dominant-baseline=\"middle\" data-wrapped=\"false\">HR</text>\n<ellipse cx=\"744\" cy=\"54\" rx=\"5\" ry=\"5\" fill=\"#2F7FC1\" stroke=\"#6FB3E8\" stroke-width=\"1\"/>\n<text x=\"753\" y=\"54\" fill=\"#D8E4EE\" text-anchor=\"start\" dominant-baseline=\"middle\" data-wrapped=\"false\">IT Service Provisioning</text>\n<ellipse cx=\"744\" cy=\"144\" rx=\"5\" ry=\"5\" fill=\"#2F7FC1\" stroke=\"#6FB3E8\" stroke-width=\"1\"/>\n<text x=\"753\" y=\"144\" fill=\"#D8E4EE\" text-anchor=\"start\" dominant-baseline=\"middle\" data-wrapped=\"false\">Repair</text>\n<ellipse cx=\"584\" cy=\"144\" rx=\"5\" ry=\"5\" fill=\"#2F7FC1\" stroke=\"#6FB3E8\" stroke-width=\"1\"/>\n<text x=\"593\" y=\"144\" fill=\"#D8E4EE\" text-anchor=\"start\" dominant-baseline=\"middle\" data-wrapped=\"false\">Sales Planning</text>\n<ellipse cx=\"104\" cy=\"234\" rx=\"5\" ry=\"5\" fill=\"#2F7FC1\" stroke=\"#6FB3E8\" stroke-width=\"1\"/>\n<text x=\"113\" y=\"234\" fill=\"#D8E4EE\" text-anchor=\"start\" dominant-baseline=\"middle\" data-wrapped=\"false\">Technical Infrastructure\u2026</text>\n</g>\n</svg>\n",
+ "hits": [
+  {
+   "occurrence_id": "urn:dafrion:diagram:preview:92907659c283877fa1407e8f16a09878:node:5048e7005e594a018ed92e6d",
+   "source": {
+    "kind": "resource",
+    "iri": "urn:daf:model:2b098f05-3cc7-4637-9a68-0dad07564747#element_08c0558c_4fa5_4642_83ac_32dc435b5e19"
+   },
+   "role": "item",
+   "label": "Employees Security Management",
+   "bounds": {
+    "x": 739.0,
+    "y": 409.0,
+    "width": 10.0,
+    "height": 10.0
+   },
+   "path": []
+  },
+  {
+   "occurrence_id": "urn:dafrion:diagram:preview:92907659c283877fa1407e8f16a09878:node:7cb378a21c5b15a6ee443791",
+   "source": {
+    "kind": "resource",
+    "iri": "urn:daf:model:2b098f05-3cc7-4637-9a68-0dad07564747#element_35e03901_81ca_4116_9677_4afd8657a088"
+   },
+   "role": "item",
+   "label": "Repair",
+   "bounds": {
+    "x": 739.0,
+    "y": 139.0,
+    "width": 10.0,
+    "height": 10.0
+   },
+   "path": []
+  },
+  {
+   "occurrence_id": "urn:dafrion:diagram:preview:92907659c283877fa1407e8f16a09878:node:921091441d1360926737320a",
+   "source": {
+    "kind": "resource",
+    "iri": "urn:daf:model:2b098f05-3cc7-4637-9a68-0dad07564747#element_2bb472b2_f557_47e5_8788_1d0f7fc6e38b"
+   },
+   "role": "item",
+   "label": "Sales Planning",
+   "bounds": {
+    "x": 579.0,
+    "y": 139.0,
+    "width": 10.0,
+    "height": 10.0
+   },
+   "path": []
+  },
+  {
+   "occurrence_id": "urn:dafrion:diagram:preview:92907659c283877fa1407e8f16a09878:node:acbff21068b3912c4323f267",
+   "source": {
+    "kind": "resource",
+    "iri": "urn:daf:model:2b098f05-3cc7-4637-9a68-0dad07564747#element_00f4899a_9ed5_4ca6_afa0_39af9d69e991"
+   },
+   "role": "item",
+   "label": "Enterprise",
+   "bounds": {
+    "x": 259.0,
+    "y": 319.0,
+    "width": 10.0,
+    "height": 10.0
+   },
+   "path": []
+  },
+  {
+   "occurrence_id": "urn:dafrion:diagram:preview:92907659c283877fa1407e8f16a09878:node:ae66fdccc1aa657b2dd287ba",
+   "source": {
+    "kind": "resource",
+    "iri": "urn:daf:model:2b098f05-3cc7-4637-9a68-0dad07564747#element_10d9a483_9d62_4062_9543_18701109350d"
+   },
+   "role": "item",
+   "label": "IT Service Provisioning",
+   "bounds": {
+    "x": 739.0,
+    "y": 49.0,
+    "width": 10.0,
+    "height": 10.0
+   },
+   "path": []
+  },
+  {
+   "occurrence_id": "urn:dafrion:diagram:preview:92907659c283877fa1407e8f16a09878:node:b0e993c92be382577ccf7611",
+   "source": {
+    "kind": "resource",
+    "iri": "urn:daf:model:2b098f05-3cc7-4637-9a68-0dad07564747#element_4fbf844c_01f3_423f_9d8c_24246e008d6e"
+   },
+   "role": "item",
+   "label": "Go to Market",
+   "bounds": {
+    "x": 419.0,
+    "y": 49.0,
+    "width": 10.0,
+    "height": 10.0
+   },
+   "path": []
+  },
+  {
+   "occurrence_id": "urn:dafrion:diagram:preview:92907659c283877fa1407e8f16a09878:node:f781f89ffd942a4516cc4bf1",
+   "source": {
+    "kind": "resource",
+    "iri": "urn:daf:model:2b098f05-3cc7-4637-9a68-0dad07564747#element_3764ae56_cc41_4eb3_9ab4_29e5ac42f498"
+   },
+   "role": "item",
+   "label": "HR",
+   "bounds": {
+    "x": 739.0,
+    "y": 319.0,
+    "width": 10.0,
+    "height": 10.0
+   },
+   "path": []
+  },
+  {
+   "occurrence_id": "urn:dafrion:diagram:preview:92907659c283877fa1407e8f16a09878:node:f838236f58eb7e5792a2b727",
+   "source": {
+    "kind": "resource",
+    "iri": "urn:daf:model:2b098f05-3cc7-4637-9a68-0dad07564747#element_31f77884_99b5_4acd_8b60_46392d3b9de7"
+   },
+   "role": "item",
+   "label": "Technical Infrastructure Services",
+   "bounds": {
+    "x": 99.0,
+    "y": 229.0,
+    "width": 10.0,
+    "height": 10.0
+   },
+   "path": []
+  },
+  {
+   "occurrence_id": "urn:dafrion:diagram:preview:92907659c283877fa1407e8f16a09878:property:1492e48c2afe67f4195e7c30",
+   "source": {
+    "kind": "property",
+    "owner": "urn:daf:model:2b098f05-3cc7-4637-9a68-0dad07564747#element_31f77884_99b5_4acd_8b60_46392d3b9de7",
+    "property": "https://freetakteam.github.io/DAF/property#dCapability__Risk"
+   },
+   "role": "y",
+   "label": "Technical Infrastructure Services y: 3",
+   "bounds": {
+    "x": 99.0,
+    "y": 229.0,
+    "width": 10.0,
+    "height": 10.0
+   },
+   "path": []
+  },
+  {
+   "occurrence_id": "urn:dafrion:diagram:preview:92907659c283877fa1407e8f16a09878:property:23f19d8eb428d0328d59c6ca",
+   "source": {
+    "kind": "property",
+    "owner": "urn:daf:model:2b098f05-3cc7-4637-9a68-0dad07564747#element_31f77884_99b5_4acd_8b60_46392d3b9de7",
+    "property": "https://freetakteam.github.io/DAF/property#dCapability__Criticality"
+   },
+   "role": "x",
+   "label": "Technical Infrastructure Services x: 1",
+   "bounds": {
+    "x": 99.0,
+    "y": 229.0,
+    "width": 10.0,
+    "height": 10.0
+   },
+   "path": []
+  },
+  {
+   "occurrence_id": "urn:dafrion:diagram:preview:92907659c283877fa1407e8f16a09878:property:2e69d0c6d59b82734d6bc6fc",
+   "source": {
+    "kind": "property",
+    "owner": "urn:daf:model:2b098f05-3cc7-4637-9a68-0dad07564747#element_35e03901_81ca_4116_9677_4afd8657a088",
+    "property": "https://freetakteam.github.io/DAF/property#dCapability__Risk"
+   },
+   "role": "y",
+   "label": "Repair y: 4",
+   "bounds": {
+    "x": 739.0,
+    "y": 139.0,
+    "width": 10.0,
+    "height": 10.0
+   },
+   "path": []
+  },
+  {
+   "occurrence_id": "urn:dafrion:diagram:preview:92907659c283877fa1407e8f16a09878:property:329b271e20a0ec2778b9d075",
+   "source": {
+    "kind": "property",
+    "owner": "urn:daf:model:2b098f05-3cc7-4637-9a68-0dad07564747#element_00f4899a_9ed5_4ca6_afa0_39af9d69e991",
+    "property": "https://freetakteam.github.io/DAF/property#dCapability__Risk"
+   },
+   "role": "y",
+   "label": "Enterprise y: 2",
+   "bounds": {
+    "x": 259.0,
+    "y": 319.0,
+    "width": 10.0,
+    "height": 10.0
+   },
+   "path": []
+  },
+  {
+   "occurrence_id": "urn:dafrion:diagram:preview:92907659c283877fa1407e8f16a09878:property:4216e8ec56ce3a4ac48fe727",
+   "source": {
+    "kind": "property",
+    "owner": "urn:daf:model:2b098f05-3cc7-4637-9a68-0dad07564747#element_10d9a483_9d62_4062_9543_18701109350d",
+    "property": "https://freetakteam.github.io/DAF/property#dCapability__Criticality"
+   },
+   "role": "x",
+   "label": "IT Service Provisioning x: 5",
+   "bounds": {
+    "x": 739.0,
+    "y": 49.0,
+    "width": 10.0,
+    "height": 10.0
+   },
+   "path": []
+  },
+  {
+   "occurrence_id": "urn:dafrion:diagram:preview:92907659c283877fa1407e8f16a09878:property:5a3d4a7ae98d4e808e9b9473",
+   "source": {
+    "kind": "property",
+    "owner": "urn:daf:model:2b098f05-3cc7-4637-9a68-0dad07564747#element_10d9a483_9d62_4062_9543_18701109350d",
+    "property": "https://freetakteam.github.io/DAF/property#dCapability__Risk"
+   },
+   "role": "y",
+   "label": "IT Service Provisioning y: 5",
+   "bounds": {
+    "x": 739.0,
+    "y": 49.0,
+    "width": 10.0,
+    "height": 10.0
+   },
+   "path": []
+  },
+  {
+   "occurrence_id": "urn:dafrion:diagram:preview:92907659c283877fa1407e8f16a09878:property:6b5df519cb1271443c96f27a",
+   "source": {
+    "kind": "property",
+    "owner": "urn:daf:model:2b098f05-3cc7-4637-9a68-0dad07564747#element_4fbf844c_01f3_423f_9d8c_24246e008d6e",
+    "property": "https://freetakteam.github.io/DAF/property#dCapability__Risk"
+   },
+   "role": "y",
+   "label": "Go to Market y: 5",
+   "bounds": {
+    "x": 419.0,
+    "y": 49.0,
+    "width": 10.0,
+    "height": 10.0
+   },
+   "path": []
+  },
+  {
+   "occurrence_id": "urn:dafrion:diagram:preview:92907659c283877fa1407e8f16a09878:property:819201001b27147ef1607198",
+   "source": {
+    "kind": "property",
+    "owner": "urn:daf:model:2b098f05-3cc7-4637-9a68-0dad07564747#element_3764ae56_cc41_4eb3_9ab4_29e5ac42f498",
+    "property": "https://freetakteam.github.io/DAF/property#dCapability__Risk"
+   },
+   "role": "y",
+   "label": "HR y: 2",
+   "bounds": {
+    "x": 739.0,
+    "y": 319.0,
+    "width": 10.0,
+    "height": 10.0
+   },
+   "path": []
+  },
+  {
+   "occurrence_id": "urn:dafrion:diagram:preview:92907659c283877fa1407e8f16a09878:property:844408927f532d74cd2b48cc",
+   "source": {
+    "kind": "property",
+    "owner": "urn:daf:model:2b098f05-3cc7-4637-9a68-0dad07564747#element_2bb472b2_f557_47e5_8788_1d0f7fc6e38b",
+    "property": "https://freetakteam.github.io/DAF/property#dCapability__Criticality"
+   },
+   "role": "x",
+   "label": "Sales Planning x: 4",
+   "bounds": {
+    "x": 579.0,
+    "y": 139.0,
+    "width": 10.0,
+    "height": 10.0
+   },
+   "path": []
+  },
+  {
+   "occurrence_id": "urn:dafrion:diagram:preview:92907659c283877fa1407e8f16a09878:property:9d385ae4a334e5bcbb97a5d5",
+   "source": {
+    "kind": "property",
+    "owner": "urn:daf:model:2b098f05-3cc7-4637-9a68-0dad07564747#element_3764ae56_cc41_4eb3_9ab4_29e5ac42f498",
+    "property": "https://freetakteam.github.io/DAF/property#dCapability__Criticality"
+   },
+   "role": "x",
+   "label": "HR x: 5",
+   "bounds": {
+    "x": 739.0,
+    "y": 319.0,
+    "width": 10.0,
+    "height": 10.0
+   },
+   "path": []
+  },
+  {
+   "occurrence_id": "urn:dafrion:diagram:preview:92907659c283877fa1407e8f16a09878:property:a0d159200e2c51ecbe8110b0",
+   "source": {
+    "kind": "property",
+    "owner": "urn:daf:model:2b098f05-3cc7-4637-9a68-0dad07564747#element_35e03901_81ca_4116_9677_4afd8657a088",
+    "property": "https://freetakteam.github.io/DAF/property#dCapability__Criticality"
+   },
+   "role": "x",
+   "label": "Repair x: 5",
+   "bounds": {
+    "x": 739.0,
+    "y": 139.0,
+    "width": 10.0,
+    "height": 10.0
+   },
+   "path": []
+  },
+  {
+   "occurrence_id": "urn:dafrion:diagram:preview:92907659c283877fa1407e8f16a09878:property:d119ac1110bc62e4d56a4017",
+   "source": {
+    "kind": "property",
+    "owner": "urn:daf:model:2b098f05-3cc7-4637-9a68-0dad07564747#element_08c0558c_4fa5_4642_83ac_32dc435b5e19",
+    "property": "https://freetakteam.github.io/DAF/property#dCapability__Criticality"
+   },
+   "role": "x",
+   "label": "Employees Security Management x: 5",
+   "bounds": {
+    "x": 739.0,
+    "y": 409.0,
+    "width": 10.0,
+    "height": 10.0
+   },
+   "path": []
+  },
+  {
+   "occurrence_id": "urn:dafrion:diagram:preview:92907659c283877fa1407e8f16a09878:property:e7dc16c0c2c69d1720a60697",
+   "source": {
+    "kind": "property",
+    "owner": "urn:daf:model:2b098f05-3cc7-4637-9a68-0dad07564747#element_08c0558c_4fa5_4642_83ac_32dc435b5e19",
+    "property": "https://freetakteam.github.io/DAF/property#dCapability__Risk"
+   },
+   "role": "y",
+   "label": "Employees Security Management y: 1",
+   "bounds": {
+    "x": 739.0,
+    "y": 409.0,
+    "width": 10.0,
+    "height": 10.0
+   },
+   "path": []
+  },
+  {
+   "occurrence_id": "urn:dafrion:diagram:preview:92907659c283877fa1407e8f16a09878:property:ea709672e36517c4d675498c",
+   "source": {
+    "kind": "property",
+    "owner": "urn:daf:model:2b098f05-3cc7-4637-9a68-0dad07564747#element_00f4899a_9ed5_4ca6_afa0_39af9d69e991",
+    "property": "https://freetakteam.github.io/DAF/property#dCapability__Criticality"
+   },
+   "role": "x",
+   "label": "Enterprise x: 2",
+   "bounds": {
+    "x": 259.0,
+    "y": 319.0,
+    "width": 10.0,
+    "height": 10.0
+   },
+   "path": []
+  },
+  {
+   "occurrence_id": "urn:dafrion:diagram:preview:92907659c283877fa1407e8f16a09878:property:f66ffd887665825ac4a1ac2d",
+   "source": {
+    "kind": "property",
+    "owner": "urn:daf:model:2b098f05-3cc7-4637-9a68-0dad07564747#element_4fbf844c_01f3_423f_9d8c_24246e008d6e",
+    "property": "https://freetakteam.github.io/DAF/property#dCapability__Criticality"
+   },
+   "role": "x",
+   "label": "Go to Market x: 3",
+   "bounds": {
+    "x": 419.0,
+    "y": 49.0,
+    "width": 10.0,
+    "height": 10.0
+   },
+   "path": []
+  },
+  {
+   "occurrence_id": "urn:dafrion:diagram:preview:92907659c283877fa1407e8f16a09878:property:fa3afa8b6e0c7d60a907a8db",
+   "source": {
+    "kind": "property",
+    "owner": "urn:daf:model:2b098f05-3cc7-4637-9a68-0dad07564747#element_2bb472b2_f557_47e5_8788_1d0f7fc6e38b",
+    "property": "https://freetakteam.github.io/DAF/property#dCapability__Risk"
+   },
+   "role": "y",
+   "label": "Sales Planning y: 4",
+   "bounds": {
+    "x": 579.0,
+    "y": 139.0,
+    "width": 10.0,
+    "height": 10.0
+   },
+   "path": []
+  }
+ ],
+ "selection": [
+  {
+   "iri": "urn:daf:model:2b098f05-3cc7-4637-9a68-0dad07564747#element_00f4899a_9ed5_4ca6_afa0_39af9d69e991",
+   "kind": "resource",
+   "outcome": "included"
+  },
+  {
+   "iri": "urn:daf:model:2b098f05-3cc7-4637-9a68-0dad07564747#element_08c0558c_4fa5_4642_83ac_32dc435b5e19",
+   "kind": "resource",
+   "outcome": "included"
+  },
+  {
+   "iri": "urn:daf:model:2b098f05-3cc7-4637-9a68-0dad07564747#element_10d9a483_9d62_4062_9543_18701109350d",
+   "kind": "resource",
+   "outcome": "included"
+  },
+  {
+   "iri": "urn:daf:model:2b098f05-3cc7-4637-9a68-0dad07564747#element_2bb472b2_f557_47e5_8788_1d0f7fc6e38b",
+   "kind": "resource",
+   "outcome": "included"
+  },
+  {
+   "iri": "urn:daf:model:2b098f05-3cc7-4637-9a68-0dad07564747#element_31f77884_99b5_4acd_8b60_46392d3b9de7",
+   "kind": "resource",
+   "outcome": "included"
+  },
+  {
+   "iri": "urn:daf:model:2b098f05-3cc7-4637-9a68-0dad07564747#element_35e03901_81ca_4116_9677_4afd8657a088",
+   "kind": "resource",
+   "outcome": "included"
+  },
+  {
+   "iri": "urn:daf:model:2b098f05-3cc7-4637-9a68-0dad07564747#element_3764ae56_cc41_4eb3_9ab4_29e5ac42f498",
+   "kind": "resource",
+   "outcome": "included"
+  },
+  {
+   "iri": "urn:daf:model:2b098f05-3cc7-4637-9a68-0dad07564747#element_4fbf844c_01f3_423f_9d8c_24246e008d6e",
+   "kind": "resource",
+   "outcome": "included"
+  }
+ ],
+ "readiness": {
+  "status": "ready"
+ },
+ "diagnostics": [
+  "quadrant thresholds were not declared; the dividing lines are drawn at the data midpoint as view-only guides"
+ ],
+ "source_revision": "5f120904bb43b6687acbc8649c7b8951a8be21388192822e0f27917345bc1a64",
+ "canonical_digest": "ad30be0e957a31a3cea9b5957f41ef0eaf1f61e6cf769d923e82a2151be252e0"
+}

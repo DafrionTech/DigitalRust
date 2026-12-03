@@ -939,6 +939,12 @@ fn grid(l: &Landscape, by_flow: bool, split: bool, bars: bool, bordered: &dyn Fn
                     g.1.push(c);
                 }
             }
+            // Split (architecture, delta): the unscoped components are one group the layout engine
+            // arranges; otherwise each stands alone.
+            None if !bars && split => match groups.iter_mut().find(|g| g.0.is_none()) {
+                Some(g) => g.1.push(c),
+                None => groups.push((None, vec![c])),
+            },
             None if !bars => groups.push((None, vec![c])),
             None => {}
         }
@@ -968,9 +974,12 @@ fn grid(l: &Landscape, by_flow: bool, split: bool, bars: bool, bordered: &dyn Fn
     // Each group's columns, members in declared order.
     let columns: Vec<Vec<Vec<&Component>>> = groups
         .iter()
-        .map(|(_, members)| {
+        .map(|(scope, members)| {
             if !split {
                 return if members.is_empty() { Vec::new() } else { vec![members.clone()] };
+            }
+            if scope.is_none() && members.len() > 1 {
+                return engine_columns(members, l, &size);
             }
             let levels: BTreeSet<usize> = members.iter().map(|c| rank[c.id.as_str()]).collect();
             levels.iter().map(|lv| members.iter().filter(|c| rank[c.id.as_str()] == *lv).copied().collect()).collect()
@@ -1012,6 +1021,36 @@ fn grid(l: &Landscape, by_flow: bool, split: bool, bars: bool, bordered: &dyn Fn
         x += gap;
     }
     g
+}
+
+/// The unscoped components as the layout engine places them (ADR-023): its ranks are the
+/// columns, wrapped so no column runs past about the square root of the count, and its
+/// crossing-reduced order is the order down each column. Unlinked components fill the wrap.
+fn engine_columns<'a>(members: &[&'a Component], l: &Landscape, size: &dyn Fn(&str) -> (f32, f32)) -> Vec<Vec<&'a Component>> {
+    use digitalrust_view::{GraphLayoutDirection, GraphLayoutEdge, GraphLayoutNode, GraphLayoutOptions, MAX_LAYOUT_NODE_EXTENT, MIN_LAYOUT_NODE_EXTENT};
+    let extent = |v: f32| f64::from(v).clamp(MIN_LAYOUT_NODE_EXTENT, MAX_LAYOUT_NODE_EXTENT);
+    let nodes: Vec<GraphLayoutNode> = members.iter().map(|c| GraphLayoutNode { id: c.id.clone(), width: extent(size(&c.id).0), height: extent(size(&c.id).1) }).collect();
+    let inside = |id: &str| members.iter().any(|c| c.id == id);
+    let edges: Vec<GraphLayoutEdge> = l.links.iter().filter(|k| inside(&k.from) && inside(&k.to)).map(|k| GraphLayoutEdge { source: k.from.clone(), target: k.to.clone(), ranks: true, label_width: 0.0 }).collect();
+    let wrap = (members.len() as f64).sqrt().ceil().max(3.0) as usize;
+    let options = GraphLayoutOptions { direction: GraphLayoutDirection::LeftToRight, margin: 0.0, rank_gap: 80.0, node_gap: 24.0, max_rank_size: wrap, ..GraphLayoutOptions::default() };
+    let Ok(placed) = digitalrust_view::layout_graph_with(&nodes, &edges, &options) else {
+        // Past the engine's limits: one column per component, as before.
+        return members.iter().map(|c| vec![*c]).collect();
+    };
+    let mut cols: BTreeMap<u64, Vec<(f64, &'a Component)>> = BTreeMap::new();
+    for c in members {
+        if let Some(b) = placed.get(&c.id) {
+            cols.entry(b.x().to_bits()).or_default().push((b.y(), *c));
+        }
+    }
+    // f64 bits of non-negative x sort as the values do.
+    cols.into_values()
+        .map(|mut col| {
+            col.sort_by(|a, b| a.0.total_cmp(&b.0));
+            col.into_iter().map(|(_, c)| c).collect()
+        })
+        .collect()
 }
 
 /// Every link's wire. A link to the next column runs as a Z through the gap between them; one
@@ -1347,8 +1386,9 @@ fn columns(n: Notation, l: &Landscape) -> Figure {
 
 fn nested(l: &Landscape) -> Figure {
     let mut blocks = Vec::new();
-    // Lays out `id`'s content at (x, y), siblings along a row at even depths, a column at odd.
-    fn place(l: &Landscape, s: &Scope, x: f32, y: f32, depth: usize, out: &mut Vec<Block>) -> Rect {
+    // Lays out `s`'s content at (x, y), at least `min_w` wide; siblings along a row at even depths, a column at odd.
+    // Every element of one level takes the width of the widest (owner rule).
+    fn place(l: &Landscape, s: &Scope, x: f32, y: f32, depth: usize, min_w: f32, out: &mut Vec<Block>) -> Rect {
         let at = out.len();
         out.push(Block { shape: Outline::Box, id: String::new(), source: Source::ViewOnly, role: Role::Scope, rect: Rect::default(), runs: Vec::new(), depth, dashed: false, accent: false, name: String::new() });
         let top = SCOPE_TOP;
@@ -1366,12 +1406,15 @@ fn nested(l: &Landscape) -> Figure {
                 w = w.max(size.0);
             }
         };
-        for child in l.scopes.iter().filter(|c| c.parent.as_deref() == Some(&s.id)) {
-            let got = place(l, child, cx, cy, depth + 1, out);
+        let scopes: Vec<&Scope> = l.scopes.iter().filter(|c| c.parent.as_deref() == Some(&s.id)).collect();
+        let parts: Vec<&Component> = l.components.iter().filter(|c| c.scope.as_deref() == Some(&s.id)).collect();
+        let widest = level_width(l, &scopes, &parts, depth + 1);
+        for child in scopes {
+            let got = place(l, child, cx, cy, depth + 1, widest, out);
             step((got.w, got.h), &mut cx, &mut cy);
         }
-        for c in l.components.iter().filter(|c| c.scope.as_deref() == Some(&s.id)) {
-            let size = node_size(c, "");
+        for c in parts {
+            let size = (widest, node_size(c, "").1);
             out.extend(node_blocks(c, r(cx, cy, size.0, size.1), "", false));
             step(size, &mut cx, &mut cy);
         }
@@ -1380,13 +1423,22 @@ fn nested(l: &Landscape) -> Figure {
         } else {
             h = (h - 16.0).max(0.0);
         }
-        let rect = r(x, y, (w + 2.0 * SCOPE_PAD).max(scope_min_w(s)).max(160.0), (h + top + SCOPE_PAD).max(SCOPE_TOP + 16.0));
+        let rect = r(x, y, (w + 2.0 * SCOPE_PAD).max(scope_min_w(s)).max(160.0).max(min_w), (h + top + SCOPE_PAD).max(SCOPE_TOP + 16.0));
         out[at] = scope_block(s, rect, depth, s.external);
         rect
     }
+    // The widest of one level's scopes (measured by a dry run) and components.
+    // shortcut: each level is measured once per ancestor, so cost doubles with depth; memoise if views nest past ~10 levels.
+    fn level_width(l: &Landscape, scopes: &[&Scope], parts: &[&Component], depth: usize) -> f32 {
+        let s = scopes.iter().map(|c| place(l, c, 0.0, 0.0, depth, 0.0, &mut Vec::new()).w);
+        let c = parts.iter().map(|c| node_size(c, "").0);
+        s.chain(c).fold(0.0, f32::max)
+    }
+    let roots: Vec<&Scope> = l.scopes.iter().filter(|s| s.parent.is_none()).collect();
+    let widest = level_width(l, &roots, &[], 0);
     let mut x = 0.0;
-    for s in l.scopes.iter().filter(|s| s.parent.is_none()) {
-        let got = place(l, s, x, 0.0, 0, &mut blocks);
+    for s in roots {
+        let got = place(l, s, x, 0.0, 0, widest, &mut blocks);
         x += got.w + 32.0;
     }
     let mut y_free = 0.0;
@@ -2228,6 +2280,18 @@ pub(crate) mod tests {
         let f = figure(Notation::Medallion, &survey_tiers()).unwrap();
         let xs: Vec<f32> = survey_tiers().scopes.iter().map(|s| f.block(&s.id).unwrap().rect.x).collect();
         assert!(xs.windows(2).all(|w| w[0] < w[1]));
+    }
+
+    #[test]
+    fn a_nested_level_takes_the_width_of_its_widest_element() {
+        let l = blast_radius();
+        let f = figure(Notation::Nested, &l).unwrap();
+        let width = |id: &str| f.block(id).unwrap().rect.w;
+        let parents: Vec<Option<&str>> = l.scopes.iter().map(|s| s.parent.as_deref()).chain(l.components.iter().map(|c| c.scope.as_deref())).collect();
+        for p in parents {
+            let level: Vec<f32> = l.scopes.iter().filter(|s| s.parent.as_deref() == p).map(|s| width(&s.id)).chain(l.components.iter().filter(|c| p.is_some() && c.scope.as_deref() == p).map(|c| width(&c.id))).collect();
+            assert!(level.windows(2).all(|w| (w[0] - w[1]).abs() < 0.5), "level {p:?}: {level:?}");
+        }
     }
 
     #[test]

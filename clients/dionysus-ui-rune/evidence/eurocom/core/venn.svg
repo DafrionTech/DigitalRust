@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="724" height="604" viewBox="0 0 724 604">
+<g font-family="Arial, Helvetica, sans-serif" font-size="12">
+<ellipse cx="352" cy="207" rx="150" ry="150" fill="#4E9CD832" stroke="#4E9CD8" stroke-width="1"/>
+<text x="352" y="37" fill="#4E9CD8" text-anchor="middle" dominant-baseline="middle" data-wrapped="false">Customer Management</text>
+<ellipse cx="425.612" cy="334.5" rx="150" ry="150" fill="#E8B04A32" stroke="#E8B04A" stroke-width="1"/>
+<text x="572.836" y="419.5" fill="#E8B04A" text-anchor="middle" dominant-baseline="middle" data-wrapped="false">Go to Market</text>
+<ellipse cx="278.388" cy="334.5" rx="150" ry="150" fill="#5CB88A32" stroke="#5CB88A" stroke-width="1"/>
+<text x="131.164" y="419.5" fill="#5CB88A" text-anchor="middle" dominant-baseline="middle" data-wrapped="false">Technical Infrastructure…</text>
+<text x="352" y="146" fill="#D8E4EE" text-anchor="middle" dominant-baseline="middle" data-wrapped="false">SLA</text>
+<text x="477.574" y="363.5" fill="#D8E4EE" text-anchor="middle" dominant-baseline="middle" data-wrapped="false">Implemented…</text>
+<text x="226.426" y="363.5" fill="#D8E4EE" text-anchor="middle" dominant-baseline="middle" data-wrapped="false">Transmitter</text>
+</g>
+</svg>
