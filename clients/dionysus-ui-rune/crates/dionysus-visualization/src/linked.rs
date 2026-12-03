@@ -1,0 +1,675 @@
+//! ADR-023 step 9: every catalogue diagram built from the model on the server. A saved diagram's
+//! [`Roles`] (its `DiagramDefinition`'s role bindings) say which element types fill each of its
+//! notation's roles, which property supplies each value and which relationship type each link
+//! is; [`build`] reads the linked elements and relationships through them into that notation's
+//! snapshot, lays it out, and tags every mark with the model element or relationship it shows.
+//! Derived marks (totals, float, shares) and view-only marks (axes, legends) stay untagged: they
+//! are never edited.
+//!
+//! The roles of each notation, by name (resource roles are filled by elements, property roles
+//! by one of their properties, relationship roles by relationships of a type):
+//!
+//! | Notations | Resource | Property | Relationship |
+//! |---|---|---|---|
+//! | architecture, IT current state, high level, deployment, nested, layer stack, medallion, data platform integration, SBGN | `component`, `scope` | `group` | `contains` (scope to member), `link`, `artifact` (host to what runs on it) |
+//! | database schema | `table` | | `key` |
+//! | dependency graph | `node` | | `depends` |
+//! | requirement traceability | `requirement` | | `derives`, `satisfies`, `verifies` |
+//! | security matrix | `row`, `column` | | `access` (its label is the permission) |
+//! | sequence | `participant` | | `message` |
+//! | kanban, story map, service blueprint, event model | `card` | `column`, `row` | `link` |
+//! | tree, org chart | `node` | | `parent` |
+//! | pyramid or funnel | `level` | `rank`, `value` (a funnel) | |
+//! | Venn | `set`, `member` | | `in_set` |
+//! | treemap | `part` | `value`, `group` | |
+//! | fishbone | `effect`, `category`, `cause` | | `causes` |
+//! | loop | `stage`, `hub` | | `next` |
+//! | timeline | `event` | `date` | |
+//! | Gantt | `task` | `start`, `end`, `phase` | `after`, `lane` |
+//! | schedule network | `activity` | `duration` | `after` |
+//! | steps | `step` | `order`, `state` | |
+//! | git graph | `commit` | `branch`, `order`, `tag` | `parent` |
+//! | user journey | `moment` | `stage`, `feeling`, `note`, `order` | |
+//! | bar, line, radar, polar, waterfall | `category` | `value` (one binding per series), `order` | |
+//! | scatter plot | `item` | `x`, `y`, `group` | |
+//! | heatmap | `row` | `value` (one binding per column) | |
+//! | Sankey | `node` | `value` (on the flow relationship) | `flow` |
+//! | unit grid | `part` | `count` | |
+//! | quadrant | `item` | `x`, `y` | |
+//! | Wardley map | `capability` | `visibility`, `evolution`, `moving_to` | `needs` |
+//! | exploded axonometric | `part` | `order`, `width`, `depth`, `height` | |
+//! | axonometric plan | `room` | `x`, `y`, `width`, `depth` | |
+//!
+//! Parameters: `unit`, `persona`, `columns` and `rows` (a board's order, comma-separated), axis
+//! names. The flow notations keep their own editor ([`crate::flow_edit`]); the class diagrams
+//! theirs; the architecture delta compares two revisions and is not built from one.
+
+use std::collections::{BTreeMap, BTreeSet};
+
+use digitalrust_view::{BindingDirection, BindingSpec, DiagramDefinition, ModelElementV1, ModelRelationshipV1};
+
+use crate::architecture::{Component, Figure, Landscape, Link, Notation, Scope, Source, figure};
+use crate::{board, charts, class, flow, hierarchy, models, planning, strategy};
+use crate::{Edge, EdgeKind, Graph, Node, Property, node_size};
+
+/// One property role: the element types it applies to and the property that supplies it.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct PropertyRole {
+    pub classes: Vec<String>,
+    pub predicate: String,
+}
+
+/// A saved diagram's role bindings, read for building.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct Roles {
+    /// Resource role → the element types that fill it.
+    pub resources: BTreeMap<String, Vec<String>>,
+    /// Property role → its bindings, in the order saved (a chart's series, a heatmap's columns).
+    pub properties: BTreeMap<String, Vec<PropertyRole>>,
+    /// Relationship role → (relationship type, direction from the bound element).
+    pub relationships: BTreeMap<String, Vec<(String, BindingDirection)>>,
+    pub parameters: BTreeMap<String, String>,
+}
+
+impl Roles {
+    pub fn from_definition(d: &DiagramDefinition) -> Roles {
+        Roles::from_bindings(d.bindings(), d.parameters())
+    }
+
+    pub fn from_bindings(bindings: &[digitalrust_view::CustomBinding], parameters: &BTreeMap<String, String>) -> Roles {
+        let mut r = Roles { parameters: parameters.clone(), ..Roles::default() };
+        for b in bindings {
+            let role = b.role.as_str().to_owned();
+            match &b.binding {
+                BindingSpec::Resource {} => r.resources.entry(role).or_default().extend(b.class_iris.iter().cloned()),
+                BindingSpec::Property { predicate } => r.properties.entry(role).or_default().push(PropertyRole { classes: b.class_iris.clone(), predicate: predicate.clone() }),
+                BindingSpec::Relationship { relationship_type, direction } => r.relationships.entry(role).or_default().push((relationship_type.clone(), *direction)),
+            }
+        }
+        r
+    }
+
+    /// Whether `e` fills resource role `role`.
+    pub fn is(&self, role: &str, e: &ModelElementV1) -> bool {
+        self.resources.get(role).is_some_and(|c| c.contains(&e.kind))
+    }
+
+    /// `e`'s value for property role `role`, through the first binding that applies to it.
+    pub fn value<'a>(&self, role: &str, e: &'a ModelElementV1) -> Option<&'a str> {
+        self.properties.get(role)?.iter().filter(|p| p.classes.contains(&e.kind)).find_map(|p| e.properties.get(&p.predicate).map(String::as_str))
+    }
+
+    /// Every property role and predicate that applies to `e`: what an inspector may edit.
+    pub fn editable(&self, e: &ModelElementV1) -> Vec<(String, String)> {
+        self.properties.iter().flat_map(|(role, ps)| ps.iter().filter(|p| p.classes.contains(&e.kind)).map(move |p| (role.clone(), p.predicate.clone()))).collect()
+    }
+
+    /// The relationship types of relationship role `role`.
+    pub fn types(&self, role: &str) -> Vec<&str> {
+        self.relationships.get(role).map(|v| v.iter().map(|(t, _)| t.as_str()).collect()).unwrap_or_default()
+    }
+
+    fn param(&self, key: &str) -> Option<&str> {
+        self.parameters.get(key).map(String::as_str)
+    }
+}
+
+/// The linked model a diagram draws: its visible members and the relationships among them.
+pub struct Model<'a> {
+    pub elements: Vec<&'a ModelElementV1>,
+    pub links: &'a [ModelRelationshipV1],
+}
+
+impl<'a> Model<'a> {
+    fn by_role(&self, roles: &Roles, role: &str) -> Vec<&'a ModelElementV1> {
+        self.elements.iter().copied().filter(|e| roles.is(role, e)).collect()
+    }
+
+    fn element(&self, iri: &str) -> Option<&'a ModelElementV1> {
+        self.elements.iter().copied().find(|e| e.iri == iri)
+    }
+
+    fn label(&self, iri: &str) -> String {
+        self.element(iri).map_or_else(|| iri.to_owned(), |e| e.label.clone())
+    }
+
+    /// Relationships of role `role` between two drawn elements.
+    fn links(&self, roles: &Roles, role: &str) -> Vec<&'a ModelRelationshipV1> {
+        let types = roles.types(role);
+        self.links.iter().filter(|l| types.contains(&l.kind.as_str()) && self.element(&l.source).is_some() && self.element(&l.target).is_some()).collect()
+    }
+
+    /// The element across a relationship of role `role` from `e`, in the saved direction
+    /// (outgoing: `e` is the source).
+    fn across(&self, roles: &Roles, role: &str, e: &str) -> Vec<&'a str> {
+        let dirs = roles.relationships.get(role).cloned().unwrap_or_default();
+        self.links
+            .iter()
+            .filter_map(|l| {
+                let (_, dir) = dirs.iter().find(|(t, _)| *t == l.kind)?;
+                let other = match dir {
+                    BindingDirection::Outgoing if l.source == e => &l.target,
+                    BindingDirection::Incoming if l.target == e => &l.source,
+                    _ => return None,
+                };
+                self.element(other).map(|x| x.iri.as_str())
+            })
+            .collect()
+    }
+}
+
+fn number(roles: &Roles, role: &str, e: &ModelElementV1) -> Result<f64, String> {
+    let v = roles.value(role, e).ok_or_else(|| format!("{} has no {role}", e.label))?;
+    v.trim().parse().map_err(|_| format!("{}'s {role} `{v}` is not a number", e.label))
+}
+
+fn ordered<'a>(roles: &Roles, mut v: Vec<&'a ModelElementV1>) -> Vec<&'a ModelElementV1> {
+    v.sort_by(|a, b| {
+        let key = |e: &ModelElementV1| roles.value("order", e).and_then(|o| o.trim().parse::<f64>().ok());
+        match (key(a), key(b)) {
+            (Some(x), Some(y)) => x.total_cmp(&y),
+            (Some(_), None) => std::cmp::Ordering::Less,
+            (None, Some(_)) => std::cmp::Ordering::Greater,
+            _ => std::cmp::Ordering::Equal,
+        }
+    });
+    v
+}
+
+/// A date `YYYY-MM-DD…` in years.
+fn years(v: &str) -> Result<f64, String> {
+    let p: Vec<f64> = v.get(..10).unwrap_or(v).split('-').map(|x| x.parse::<f64>()).collect::<Result<_, _>>().map_err(|_| format!("`{v}` is not a date"))?;
+    if p.len() != 3 {
+        return Err(format!("`{v}` is not a date"));
+    }
+    // shortcut: months as twelfths and days as 1/365, as the EuroCom source does; use a calendar
+    // when periods shorter than a month matter.
+    Ok(p[0] + (p[1] - 1.0) / 12.0 + (p[2] - 1.0) / 365.0)
+}
+
+/// Tags blocks by id with the element they show, and wires with their relationship.
+fn tag(mut f: Figure, blocks: &[(String, String)], wires: &[(String, String)]) -> Figure {
+    for (id, iri) in blocks {
+        for b in f.blocks.iter_mut().filter(|b| b.id == *id || b.id.starts_with(&format!("{id}/"))) {
+            b.source = Source::Element(iri.clone());
+        }
+    }
+    for (id, iri) in wires {
+        if let Some(w) = f.wires.iter_mut().find(|w| w.id == *id) {
+            w.source = Source::Relationship(iri.clone());
+        }
+    }
+    f
+}
+
+/// A scope's facts: every `fact` property that applies, named by its predicate.
+fn facts(roles: &Roles, e: &ModelElementV1) -> Vec<(String, String)> {
+    roles.properties.get("fact").map(|ps| ps.iter().filter(|p| p.classes.contains(&e.kind)).filter_map(|p| Some((short(&p.predicate), e.properties.get(&p.predicate)?.clone()))).collect()).unwrap_or_default()
+}
+
+fn short(iri: &str) -> String {
+    iri.rsplit(['#', '/', ':']).next().unwrap_or(iri).to_owned()
+}
+
+/// `n` built from `m` through `roles`, titled `title`.
+pub fn build(n: Notation, title: &str, roles: &Roles, m: &Model) -> Result<Figure, String> {
+    let t = title.to_owned();
+    let id = |e: &ModelElementV1| (e.iri.clone(), e.iri.clone());
+    match n {
+        Notation::Architecture | Notation::CurrentState | Notation::HighLevel | Notation::Deployment | Notation::Nested | Notation::Layers | Notation::Medallion | Notation::Integration | Notation::Sbgn => {
+            let mut scopes: Vec<Scope> = m
+                .by_role(roles, "scope")
+                .iter()
+                .map(|s| {
+                    let mut k = Scope::default();
+                    (k.id, k.name, k.kind) = (s.iri.clone(), s.label.clone(), roles.value("kind", s).map_or_else(|| short(&s.kind), String::from));
+                    (k.tag, k.note) = (roles.value("tag", s).unwrap_or_default().to_owned(), roles.value("note", s).unwrap_or_default().to_owned());
+                    k.facts = facts(roles, s);
+                    k
+                })
+                .collect();
+            // A scope's parent: the scope that contains it.
+            for i in 0..scopes.len() {
+                let me = scopes[i].id.clone();
+                scopes[i].parent = m.links(roles, "contains").iter().find(|l| l.target == me && scopes.iter().any(|s| s.id == l.source)).map(|l| l.source.clone());
+            }
+            let mut groups = BTreeSet::new();
+            let components: Vec<Component> = m
+                .by_role(roles, "component")
+                .iter()
+                .map(|c| {
+                    let mut k = Component::default();
+                    (k.id, k.name, k.kind) = (c.iri.clone(), c.label.clone(), roles.value("kind", c).map_or_else(|| short(&c.kind), String::from));
+                    k.tag = roles.value("tag", c).map_or_else(|| short(&c.kind).trim_start_matches('d').to_owned(), String::from);
+                    k.note = roles.value("note", c).unwrap_or_default().to_owned();
+                    k.scope = m.links(roles, "contains").iter().find(|l| l.target == c.iri && scopes.iter().any(|s| s.id == l.source)).map(|l| l.source.clone());
+                    if let (None, Some(g)) = (&k.scope, roles.value("group", c)) {
+                        groups.insert(g.to_owned());
+                        k.scope = Some(format!("group:{g}"));
+                    }
+                    k.artifacts = m.across(roles, "artifact", &c.iri).iter().map(|a| (m.label(a), String::new())).collect();
+                    k
+                })
+                .collect();
+            for g in groups {
+                let mut k = Scope::default();
+                (k.id, k.name) = (format!("group:{g}"), g);
+                scopes.push(k);
+            }
+            // A link joins components, or tiers (a medallion's promotions).
+            let drawn = |i: &str| components.iter().any(|c| c.id == i) || scopes.iter().any(|s| s.id == i);
+            let links = m
+                .links(roles, "link")
+                .iter()
+                .filter(|l| drawn(&l.source) && drawn(&l.target))
+                .map(|l| {
+                    let mut k = Link::default();
+                    (k.id, k.kind, k.from, k.to, k.label) = (l.iri.clone(), short(&l.kind), l.source.clone(), l.target.clone(), l.label.clone());
+                    k
+                })
+                .collect();
+            figure(n, &Landscape { title: t, axis: roles.param("axis").unwrap_or_default().to_owned(), scopes, components, links })
+        }
+        Notation::Delta => Err("an architecture delta compares two revisions of the model; it is drawn, not edited".into()),
+        Notation::Schema => {
+            let tables = m.by_role(roles, "table");
+            let classes = tables.iter().map(|x| class::Class { id: x.iri.clone(), name: x.label.clone(), ..class::Class::default() }).collect();
+            let relations = m.links(roles, "key").iter().map(|l| class::Relation { id: l.iri.clone(), kind: EdgeKind::Association, from: l.source.clone(), to: l.target.clone(), name: l.label.clone(), ends: Default::default(), constraint: String::new(), keys: Default::default() }).collect();
+            models::schema(&t, &class::ClassModel { classes, relations })
+        }
+        Notation::Dependency => {
+            let nodes = m.by_role(roles, "node");
+            let at = |i: &str| nodes.iter().position(|x| x.iri == i);
+            let g = Graph {
+                nodes: nodes.iter().map(|x| Node { id: x.iri.clone(), name: x.label.clone(), note: short(&x.kind), size: node_size(&x.label), properties: vec![Property { name: "IRI", value: x.iri.clone() }], class: None }).collect(),
+                edges: m.links(roles, "depends").iter().filter_map(|l| Some(Edge { id: l.iri.clone(), from: at(&l.source)?, to: at(&l.target)?, kind: EdgeKind::Link, name: l.label.clone(), ends: None, properties: Vec::new() })).collect(),
+            };
+            Ok(models::dependency(&t, &g))
+        }
+        Notation::Trace => {
+            let cite = |role: &str, r: &str| m.links(roles, role).iter().find_map(|l| if l.source == r { Some(l.target.clone()) } else if l.target == r { Some(l.source.clone()) } else { None }).map(|o| models::Cited { id: m.label(&o), text: m.element(&o).and_then(|e| e.properties.get("text")).cloned().unwrap_or_default() });
+            let reqs = m.by_role(roles, "requirement");
+            let rows = reqs.iter().map(|r| models::TraceRow { id: r.label.clone(), statement: r.properties.get("statement").cloned().unwrap_or_default(), source: cite("derives", &r.iri).unwrap_or_default(), design: cite("satisfies", &r.iri), test: cite("verifies", &r.iri), focal: false }).collect();
+            let f = models::trace(&models::Trace { title: t, rows })?;
+            let mut tags = Vec::new();
+            for r in &reqs {
+                tags.push((format!("{}:requirement", r.label), r.iri.clone()));
+                for (role, cell) in [("derives", "source"), ("satisfies", "design"), ("verifies", "verification")] {
+                    if let Some(o) = m.links(roles, role).iter().find_map(|l| if l.source == r.iri { Some(l.target.clone()) } else if l.target == r.iri { Some(l.source.clone()) } else { None }) {
+                        tags.push((format!("{}:{cell}", r.label), o));
+                    }
+                }
+            }
+            Ok(tag(f, &tags, &[]))
+        }
+        Notation::Matrix => {
+            let (rows, cols) = (m.by_role(roles, "row"), m.by_role(roles, "column"));
+            let mut cells = Vec::new();
+            let mut tags: Vec<(String, String)> = rows.iter().enumerate().map(|(i, r)| (format!("component-{i}"), r.iri.clone())).chain(cols.iter().enumerate().map(|(j, c)| (format!("role-{j}"), c.iri.clone()))).collect();
+            for l in m.links(roles, "access") {
+                let (Some(i), Some(j)) = (rows.iter().position(|r| r.iri == l.source || r.iri == l.target), cols.iter().position(|c| c.iri == l.source || c.iri == l.target)) else { continue };
+                let w = l.label.to_lowercase();
+                let level = if w.contains("admin") || w.contains("full") { models::Level::Full } else if w.contains("write") || w.contains("r/w") { models::Level::ReadWrite } else { models::Level::Read };
+                cells.push(models::Cell { row: i, col: j, value: l.label.clone(), level, sub: String::new(), focal: false });
+                tags.push((format!("cell-{i}-{j}"), l.source.clone()));
+            }
+            let f = models::matrix(&models::Matrix { title: t, roles: cols.iter().map(|c| (c.label.clone(), String::new())).collect(), components: rows.iter().map(|r| (r.label.clone(), String::new())).collect(), cells, none_label: "No access".into() })?;
+            Ok(tag(f, &tags, &[]))
+        }
+        Notation::Sequence => {
+            let participants = m.by_role(roles, "participant").iter().map(|p| flow::Participant { id: p.iri.clone(), name: p.label.clone(), kind: short(&p.kind).trim_start_matches('d').to_lowercase() }).collect();
+            let messages = m.links(roles, "message").iter().map(|l| flow::Message { id: l.iri.clone(), from: l.source.clone(), to: l.target.clone(), label: if l.label.is_empty() { short(&l.kind) } else { l.label.clone() }, reply: false, focal: false }).collect();
+            flow::sequence(&flow::Sequence { title: t, participants, messages })
+        }
+        Notation::Kanban | Notation::StoryMap | Notation::ServiceBlueprint | Notation::EventModeling => {
+            let cards = m.by_role(roles, "card");
+            let axis = |role: &str| -> Vec<String> {
+                if let Some(order) = roles.param(&format!("{role}s")) {
+                    return order.split(',').map(|s| s.trim().to_owned()).filter(|s| !s.is_empty()).collect();
+                }
+                cards.iter().filter_map(|c| roles.value(role, c)).map(String::from).collect::<BTreeSet<_>>().into_iter().collect()
+            };
+            let (columns, mut rows) = (axis("column"), axis("row"));
+            if rows.is_empty() {
+                rows.push(String::new());
+            }
+            let columns = if columns.is_empty() { vec![String::new()] } else { columns };
+            let at = |v: &[String], x: Option<&str>| v.iter().position(|k| Some(k.as_str()) == x).unwrap_or(0);
+            let cards_v = cards.iter().map(|c| board::Card { id: c.iri.clone(), row: at(&rows, roles.value("row", c)), col: at(&columns, roles.value("column", c)), text: c.label.clone(), ..board::Card::default() }).collect();
+            let links = m.links(roles, "link").iter().map(|l| board::CardLink { from: l.source.clone(), to: l.target.clone(), label: l.label.clone() }).collect();
+            board::board(n, &board::Board { title: t, columns, rows, cards: cards_v, links, ..board::Board::default() })
+        }
+        Notation::Tree | Notation::OrgChart => {
+            let nodes = m.by_role(roles, "node");
+            let tn = nodes.iter().map(|x| hierarchy::TreeNode { id: x.iri.clone(), parent: m.across(roles, "parent", &x.iri).first().map(|p| (*p).to_owned()), label: x.label.clone(), note: roles.value("note", x).unwrap_or_default().to_owned(), ..hierarchy::TreeNode::default() }).collect();
+            let f = hierarchy::tree(n, &hierarchy::Tree { title: t, nodes: tn })?;
+            // A connector is the relationship it stands for, found by its two ends.
+            let wires: Vec<(String, String)> = f.wires.iter().filter_map(|w| {
+                let (p, c) = w.id.split_once("->")?;
+                m.links(roles, "parent").iter().find(|l| (l.source == p && l.target == c) || (l.source == c && l.target == p)).map(|l| (w.id.clone(), l.iri.clone()))
+            }).collect();
+            Ok(tag(f, &[], &wires))
+        }
+        Notation::Pyramid => {
+            let funnel = roles.properties.contains_key("value");
+            let mut levels = m.by_role(roles, "level").into_iter().map(|x| Ok((if funnel { -number(roles, "value", x)? } else { number(roles, "rank", x)? }, x))).collect::<Result<Vec<_>, String>>()?;
+            levels.sort_by(|a, b| a.0.total_cmp(&b.0));
+            let f = hierarchy::pyramid(&hierarchy::Ranked { title: t, levels: levels.iter().map(|(v, x)| hierarchy::Level { label: x.label.clone(), value: funnel.then_some(-*v), note: if funnel { String::new() } else { format!("rank {v}") }, focal: false }).collect(), funnel })?;
+            let tags: Vec<(String, String)> = levels.iter().enumerate().flat_map(|(i, (_, x))| [(format!("level-{i}"), x.iri.clone()), (format!("bar-{i}"), x.iri.clone())]).collect();
+            Ok(tag(f, &tags, &[]))
+        }
+        Notation::Venn => {
+            let sets = m.by_role(roles, "set");
+            let members = m.by_role(roles, "member");
+            let in_set = m.links(roles, "in_set");
+            let regions = members.iter().map(|x| hierarchy::Region { sets: sets.iter().enumerate().filter(|(_, s)| in_set.iter().any(|l| (l.source == x.iri && l.target == s.iri) || (l.source == s.iri && l.target == x.iri))).map(|(i, _)| i).collect(), label: x.label.clone(), focal: false }).collect();
+            let f = hierarchy::venn(&hierarchy::Venn { title: t, sets: sets.iter().map(|s| s.label.clone()).collect(), regions })?;
+            let tags: Vec<(String, String)> = members.iter().enumerate().map(|(j, x)| (format!("region-{j}"), x.iri.clone())).chain(sets.iter().enumerate().map(|(i, s)| (format!("name-{i}"), s.iri.clone()))).collect();
+            Ok(tag(f, &tags, &[]))
+        }
+        Notation::Treemap => {
+            let parts = m.by_role(roles, "part");
+            let built = parts.iter().map(|x| Ok(hierarchy::Part { group: roles.value("group", x).unwrap_or("All").to_owned(), label: x.label.clone(), value: number(roles, "value", x)?, focal: false })).collect::<Result<Vec<_>, String>>()?;
+            let mut groups: Vec<String> = Vec::new();
+            for p in &built {
+                if !groups.contains(&p.group) {
+                    groups.push(p.group.clone());
+                }
+            }
+            let tags: Vec<(String, String)> = built.iter().zip(&parts).map(|(p, x)| (format!("part-{}-{}", groups.iter().position(|g| *g == p.group).unwrap_or(0), p.label), x.iri.clone())).collect();
+            let f = hierarchy::treemap(&hierarchy::Treemap { title: t, unit: roles.param("unit").unwrap_or_default().to_owned(), parts: built })?;
+            Ok(tag(f, &tags, &[]))
+        }
+        Notation::Fishbone => {
+            let effect = m.by_role(roles, "effect").first().map_or_else(|| "Effect".to_owned(), |e| e.label.clone());
+            let cats = m.by_role(roles, "category");
+            let causes = m.by_role(roles, "cause");
+            let of = |c: &ModelElementV1| -> Vec<&ModelElementV1> { causes.iter().copied().filter(|x| m.links(roles, "causes").iter().any(|l| (l.source == x.iri && l.target == c.iri) || (l.source == c.iri && l.target == x.iri))).collect() };
+            let bones = cats.iter().map(|c| hierarchy::Bone { name: c.label.clone(), causes: of(c).iter().map(|x| x.label.clone()).collect() }).collect();
+            let f = hierarchy::fishbone(&hierarchy::Fishbone { title: t, effect, bones, focal: None })?;
+            let mut tags: Vec<(String, String)> = m.by_role(roles, "effect").iter().map(|e| ("effect".to_owned(), e.iri.clone())).collect();
+            for (i, c) in cats.iter().enumerate() {
+                tags.push((format!("category-{i}"), c.iri.clone()));
+                tags.extend(of(c).iter().enumerate().map(|(j, x)| (format!("cause-{i}-{j}"), x.iri.clone())));
+            }
+            Ok(tag(f, &tags, &[]))
+        }
+        Notation::Flywheel => {
+            let stages = m.by_role(roles, "stage");
+            let first = stages.first().ok_or("a loop needs stages")?;
+            let mut order = vec![*first];
+            while let Some(next) = m.across(roles, "next", &order[order.len() - 1].iri).first().and_then(|i| m.element(i)) {
+                if next.iri == first.iri {
+                    break;
+                }
+                if order.iter().any(|o| o.iri == next.iri) || order.len() > stages.len() {
+                    return Err("the stages' links do not form one cycle".into());
+                }
+                order.push(next);
+            }
+            if order.len() != stages.len() || !m.across(roles, "next", &order[order.len() - 1].iri).contains(&first.iri.as_str()) {
+                return Err("the stages' links do not close one cycle through every stage; a loop would invent the missing link".into());
+            }
+            let hub = m.by_role(roles, "hub").first().map(|h| h.label.clone()).unwrap_or_default();
+            let f = hierarchy::flywheel(&hierarchy::Cycle { title: t, hub, stages: order.iter().map(|s| (s.label.clone(), String::new())).collect(), focal: None })?;
+            let mut tags: Vec<(String, String)> = order.iter().enumerate().map(|(i, s)| (format!("stage-{i}"), s.iri.clone())).collect();
+            tags.extend(m.by_role(roles, "hub").iter().map(|h| ("hub".to_owned(), h.iri.clone())));
+            Ok(tag(f, &tags, &[]))
+        }
+        Notation::Timeline => {
+            let mut events = m.by_role(roles, "event").into_iter().map(|x| Ok((years(roles.value("date", x).unwrap_or_default())?, x))).collect::<Result<Vec<_>, String>>()?;
+            events.sort_by(|a, b| a.0.total_cmp(&b.0));
+            let from = events.first().map_or(0.0, |e| e.0.floor());
+            let to = events.last().map_or(1.0, |e| e.0.floor() + 1.0);
+            let ticks = (from as i32..=to as i32).map(|y| (f64::from(y) - from, y.to_string())).collect();
+            let ev = events.iter().map(|(at, x)| planning::Event { at: at - from, when: roles.value("date", x).unwrap_or_default().to_owned(), title: x.label.clone(), note: String::new(), focal: false }).collect();
+            let f = planning::timeline(&planning::Timeline { title: t, from: 0.0, to: (to - from).max(1.0), ticks, events: ev })?;
+            let tags: Vec<(String, String)> = events.iter().enumerate().flat_map(|(i, (_, x))| [(format!("event-{i}"), x.iri.clone()), (format!("dot-{i}"), x.iri.clone())]).collect();
+            Ok(tag(f, &tags, &[]))
+        }
+        Notation::Gantt => {
+            let items = m.by_role(roles, "task").into_iter().map(|x| Ok((years(roles.value("start", x).unwrap_or_default())?, years(roles.value("end", x).unwrap_or_default())?, x))).collect::<Result<Vec<_>, String>>()?;
+            let from = items.iter().map(|i| i.0).fold(f64::MAX, f64::min).floor();
+            let to = items.iter().map(|i| i.1).fold(f64::MIN, f64::max).ceil().max(from + 1.0);
+            let phase = |x: &ModelElementV1| roles.value("phase", x).map(String::from).or_else(|| m.across(roles, "lane", &x.iri).first().map(|l| m.label(l))).unwrap_or_default();
+            let mut tasks: Vec<planning::Task> = items.iter().map(|(s, e, x)| planning::Task { id: x.iri.clone(), phase: phase(x), name: x.label.clone(), start: s - from, end: e - from, milestone: (e - s).abs() < 1e-9, focal: false }).collect();
+            tasks.sort_by(|a, b| a.phase.cmp(&b.phase).then(a.start.total_cmp(&b.start)));
+            let deps = m.links(roles, "after").iter().map(|l| (l.source.clone(), l.target.clone())).collect();
+            planning::gantt(&planning::Gantt { title: t, periods: (from as i32..to as i32).map(|y| y.to_string()).collect(), tasks, deps })
+        }
+        Notation::ScheduleNetwork => {
+            let acts = m.by_role(roles, "activity");
+            let activities = acts.iter().map(|x| Ok(planning::Activity { id: x.iri.clone(), name: x.label.clone(), days: number(roles, "duration", x)?, after: m.links(roles, "after").iter().filter(|l| l.target == x.iri).map(|l| l.source.clone()).collect() })).collect::<Result<_, String>>()?;
+            planning::schedule_network(&planning::Network { title: t, activities })
+        }
+        Notation::Steps => {
+            let steps = ordered(roles, m.by_role(roles, "step"));
+            let current = steps.iter().position(|s| roles.value("state", s).is_some_and(|v| v.eq_ignore_ascii_case("current")));
+            let f = planning::steps(&planning::Steps { title: t, steps: steps.iter().map(|s| (s.label.clone(), String::new())).collect(), current })?;
+            let tags: Vec<(String, String)> = steps.iter().enumerate().flat_map(|(i, s)| [(format!("step-{i}"), s.iri.clone()), (format!("label-{i}"), s.iri.clone())]).collect();
+            Ok(tag(f, &tags, &[]))
+        }
+        Notation::GitGraph => {
+            let commits = ordered(roles, m.by_role(roles, "commit"));
+            let mut branches: Vec<String> = Vec::new();
+            for c in &commits {
+                let b = roles.value("branch", c).unwrap_or("main").to_owned();
+                if !branches.contains(&b) {
+                    branches.push(b);
+                }
+            }
+            let cs = commits.iter().map(|c| planning::Commit { id: c.iri.clone(), branch: roles.value("branch", c).unwrap_or("main").to_owned(), message: c.label.clone(), parents: m.across(roles, "parent", &c.iri).iter().map(|p| (*p).to_owned()).collect(), tag: roles.value("tag", c).unwrap_or_default().to_owned(), focal: false }).collect();
+            planning::git_graph(&planning::GitGraph { title: t, branches, commits: cs })
+        }
+        Notation::UserJourney => {
+            let moments = ordered(roles, m.by_role(roles, "moment"));
+            let ms = moments.iter().map(|x| Ok(planning::Moment { stage: roles.value("stage", x).unwrap_or_default().to_owned(), action: x.label.clone(), feeling: number(roles, "feeling", x)?.round().clamp(-2.0, 2.0) as i8, note: roles.value("note", x).unwrap_or_default().to_owned(), focal: false })).collect::<Result<_, String>>()?;
+            let f = planning::user_journey(&planning::Journey { title: t, persona: roles.param("persona").unwrap_or("Person").to_owned(), moments: ms })?;
+            let tags: Vec<(String, String)> = moments.iter().enumerate().flat_map(|(i, x)| [(format!("moment-{i}"), x.iri.clone()), (format!("dot-{i}"), x.iri.clone()), (format!("note-{i}"), x.iri.clone())]).collect();
+            Ok(tag(f, &tags, &[]))
+        }
+        Notation::Bar | Notation::Line | Notation::Radar | Notation::Polar | Notation::Waterfall => {
+            let cats = ordered(roles, m.by_role(roles, "category"));
+            let series_roles = roles.properties.get("value").cloned().unwrap_or_default();
+            let mut series = Vec::new();
+            for p in &series_roles {
+                let values = cats.iter().map(|c| c.properties.get(&p.predicate).ok_or_else(|| format!("{} has no {}", c.label, short(&p.predicate))).and_then(|v| v.trim().parse::<f64>().map_err(|_| format!("{}'s {} `{v}` is not a number", c.label, short(&p.predicate))))).collect::<Result<Vec<_>, String>>()?;
+                series.push(charts::Series { name: short(&p.predicate), values, focal: false });
+            }
+            let c = charts::Chart { title: t, unit: roles.param("unit").unwrap_or_default().to_owned(), categories: cats.iter().map(|c| c.label.clone()).collect(), series, focal: None };
+            let f = match n {
+                Notation::Bar => charts::bar(&c),
+                Notation::Line => charts::line_chart(&c),
+                Notation::Radar => charts::radar(&c),
+                Notation::Polar => charts::polar(&c),
+                _ => charts::waterfall(&c),
+            }?;
+            let mut tags: Vec<(String, String)> = Vec::new();
+            for (i, x) in cats.iter().enumerate() {
+                for j in 0..c.series.len() {
+                    tags.extend([(format!("bar-{j}-{i}"), x.iri.clone()), (format!("point-{j}-{i}"), x.iri.clone())]);
+                }
+                tags.extend([(format!("wedge-{i}"), x.iri.clone()), (format!("step-{i}"), x.iri.clone()), (format!("category-{i}"), x.iri.clone())]);
+            }
+            Ok(tag(f, &tags, &[]))
+        }
+        Notation::Scatter => {
+            let items = m.by_role(roles, "item");
+            let (xs, ys) = (roles.properties.get("x").and_then(|v| v.first()).map(|p| short(&p.predicate)).unwrap_or_else(|| "x".into()), roles.properties.get("y").and_then(|v| v.first()).map(|p| short(&p.predicate)).unwrap_or_else(|| "y".into()));
+            let dots = items.iter().map(|x| Ok(charts::Dot { label: x.label.clone(), x: number(roles, "x", x)?, y: number(roles, "y", x)?, group: roles.value("group", x).unwrap_or_default().to_owned() })).collect::<Result<_, String>>()?;
+            let f = charts::scatter(&charts::Scatter { title: t, x_name: xs, y_name: ys, dots, focal: None })?;
+            let tags: Vec<(String, String)> = items.iter().enumerate().map(|(k, x)| (format!("dot-{k}"), x.iri.clone())).collect();
+            Ok(tag(f, &tags, &[]))
+        }
+        Notation::Heatmap => {
+            let rows = m.by_role(roles, "row");
+            let cols = roles.properties.get("value").cloned().unwrap_or_default();
+            let values = rows.iter().map(|r| cols.iter().map(|p| r.properties.get(&p.predicate).and_then(|v| v.trim().parse::<f64>().ok()).ok_or_else(|| format!("{} has no number for {}", r.label, short(&p.predicate)))).collect::<Result<Vec<_>, String>>()).collect::<Result<Vec<_>, String>>()?;
+            let f = charts::heatmap(&charts::Heat { title: t, unit: roles.param("unit").unwrap_or_default().to_owned(), rows: rows.iter().map(|r| r.label.clone()).collect(), columns: cols.iter().map(|p| short(&p.predicate)).collect(), values, focal: None })?;
+            let tags: Vec<(String, String)> = rows.iter().enumerate().flat_map(|(i, r)| std::iter::once((format!("row-{i}"), r.iri.clone())).chain((0..cols.len()).map(move |j| (format!("cell-{i}-{j}"), r.iri.clone())))).collect();
+            Ok(tag(f, &tags, &[]))
+        }
+        Notation::Sankey => {
+            let pred = roles.properties.get("value").and_then(|v| v.first()).map(|p| p.predicate.clone()).unwrap_or_else(|| "value".into());
+            let flows_l = m.links(roles, "flow");
+            let flows = flows_l.iter().map(|l| Ok(charts::Flow { from: m.label(&l.source), to: m.label(&l.target), value: l.properties.get(&pred).and_then(|v| v.trim().parse().ok()).ok_or_else(|| format!("flow {} has no {}", l.iri, short(&pred)))? })).collect::<Result<_, String>>()?;
+            let f = charts::sankey(&charts::Sankey { title: t, unit: roles.param("unit").unwrap_or_default().to_owned(), flows, focal: None })?;
+            // Nodes are named in order of first appearance in the flows.
+            let mut names: Vec<&str> = Vec::new();
+            for l in &flows_l {
+                for e in [&l.source, &l.target] {
+                    if !names.contains(&e.as_str()) {
+                        names.push(e);
+                    }
+                }
+            }
+            let mut tags: Vec<(String, String)> = names.iter().enumerate().flat_map(|(i, e)| [(format!("node-{i}"), (*e).to_owned()), (format!("label-{i}"), (*e).to_owned())]).collect();
+            // A flow band shows its relationship: tagged by its source end, selected as the relationship.
+            tags.extend(flows_l.iter().enumerate().map(|(e, l)| (format!("flow-{e}"), l.source.clone())));
+            Ok(tag(f, &tags, &[]))
+        }
+        Notation::UnitGrid => {
+            let parts = m.by_role(roles, "part");
+            let counts = parts.iter().map(|x| Ok(number(roles, "count", x)?.round().max(0.0) as usize)).collect::<Result<Vec<_>, String>>()?;
+            let f = charts::unit_grid(&charts::Units { title: t, each: roles.param("each").unwrap_or("one").to_owned(), parts: parts.iter().zip(&counts).map(|(x, c)| (x.label.clone(), *c)).collect(), focal: None })?;
+            let mut tags: Vec<(String, String)> = parts.iter().enumerate().map(|(c, x)| (format!("part-{c}"), x.iri.clone())).collect();
+            let mut k = 0;
+            for (x, c) in parts.iter().zip(&counts) {
+                for _ in 0..*c {
+                    tags.push((format!("unit-{k}"), x.iri.clone()));
+                    k += 1;
+                }
+            }
+            Ok(tag(f, &tags, &[]))
+        }
+        Notation::Quadrant => {
+            let items = m.by_role(roles, "item");
+            let pts = items.iter().map(|x| Ok((number(roles, "x", x)?, number(roles, "y", x)?))).collect::<Result<Vec<_>, String>>()?;
+            let span = |f: fn(&(f64, f64)) -> f64| pts.iter().map(f).fold((f64::MAX, f64::MIN), |(a, b), v| (a.min(v), b.max(v)));
+            let ((x0, x1), (y0, y1)) = (span(|p| p.0), span(|p| p.1));
+            let at = |v: f64, lo: f64, hi: f64| if hi > lo { (v - lo) / (hi - lo) } else { 0.5 };
+            let name = |r: &str| roles.properties.get(r).and_then(|v| v.first()).map(|p| short(&p.predicate)).unwrap_or_else(|| r.into());
+            let q = |k: &str| roles.param(k).unwrap_or_default().to_owned();
+            let f = strategy::quadrant(&strategy::Quadrant {
+                title: t,
+                x_axis: (name("x"), x0.to_string(), x1.to_string()),
+                y_axis: (name("y"), y0.to_string(), y1.to_string()),
+                quadrants: [q("top_left"), q("top_right"), q("bottom_left"), q("bottom_right")],
+                items: items.iter().zip(&pts).map(|(x, (a, b))| strategy::Item { label: x.label.clone(), x: at(*a, x0, x1), y: at(*b, y0, y1), focal: false }).collect(),
+            })?;
+            let tags: Vec<(String, String)> = items.iter().enumerate().flat_map(|(k, x)| [(format!("dot-{k}"), x.iri.clone()), (format!("label-{k}"), x.iri.clone())]).collect();
+            Ok(tag(f, &tags, &[]))
+        }
+        Notation::Wardley => {
+            let caps = m.by_role(roles, "capability");
+            let capabilities = caps.iter().map(|x| Ok(strategy::Capability { id: x.iri.clone(), name: x.label.clone(), visibility: number(roles, "visibility", x)?, evolution: number(roles, "evolution", x)?, moving_to: roles.value("moving_to", x).and_then(|v| v.trim().parse().ok()), focal: false })).collect::<Result<_, String>>()?;
+            let needs = m.links(roles, "needs").iter().map(|l| (l.source.clone(), l.target.clone())).collect();
+            let f = strategy::wardley(&strategy::Wardley { title: t, capabilities, needs })?;
+            let tags: Vec<(String, String)> = caps.iter().map(|x| (format!("{}-name", x.iri), x.iri.clone())).collect();
+            let wires: Vec<(String, String)> = m.links(roles, "needs").iter().map(|l| (format!("{}->{}", l.source, l.target), l.iri.clone())).collect();
+            Ok(tag(f, &tags, &wires))
+        }
+        Notation::Exploded => {
+            let parts = ordered(roles, m.by_role(roles, "part"));
+            let ps = parts.iter().map(|x| Ok(strategy::Part { name: x.label.clone(), note: String::new(), size: (number(roles, "width", x)? as f32, number(roles, "depth", x)? as f32, number(roles, "height", x)? as f32), focal: false })).collect::<Result<_, String>>()?;
+            let f = strategy::exploded(&strategy::Exploded { title: t, parts: ps, gap: 1.0 })?;
+            let tags: Vec<(String, String)> = parts.iter().enumerate().flat_map(|(i, x)| [(format!("part-{i}"), x.iri.clone()), (format!("label-{i}"), x.iri.clone())]).collect();
+            Ok(tag(f, &tags, &[]))
+        }
+        Notation::Plan => {
+            let rooms = m.by_role(roles, "room");
+            let rs = rooms.iter().map(|x| Ok(strategy::Room { name: x.label.clone(), at: (number(roles, "x", x)? as f32, number(roles, "y", x)? as f32), size: (number(roles, "width", x)? as f32, number(roles, "depth", x)? as f32), focal: false })).collect::<Result<Vec<_>, String>>()?;
+            let plate = rs.iter().fold((0.0f32, 0.0f32), |(w, d), r| (w.max(r.at.0 + r.size.0), d.max(r.at.1 + r.size.1)));
+            let f = strategy::plan(&strategy::Plan { title: t, plate, rooms: rs })?;
+            let tags: Vec<(String, String)> = rooms.iter().enumerate().flat_map(|(i, x)| [(format!("room-{i}"), x.iri.clone()), (format!("label-{i}"), x.iri.clone())]).collect();
+            Ok(tag(f, &tags, &[]))
+        }
+        Notation::Flowchart | Notation::Swimlane | Notation::Process | Notation::DataFlow | Notation::StateMachine => Err(format!("a {} is edited by the flow editor", n.word())),
+    }
+    .map(|f| {
+        // Marks a builder gave an element's IRI as their id (board cards, tree nodes, tasks, …)
+        // already name it; ids are tagged here once more for the ones that did not.
+        let tags: Vec<(String, String)> = m.elements.iter().map(|e| id(e)).collect();
+        let mut f = tag(f, &tags, &[]);
+        // Wires drawn from a model relationship keep its IRI.
+        for w in f.wires.iter_mut() {
+            if m.links.iter().any(|l| l.iri == w.id) {
+                w.source = Source::Relationship(w.id.clone());
+            }
+        }
+        // Only model facts are named: a mark the diagram made up (a group from a value, an axis,
+        // a total) is view-only, and so never edited as an element.
+        for b in f.blocks.iter_mut() {
+            if b.source.id().is_some_and(|x| m.element(x).is_none()) {
+                b.source = Source::ViewOnly;
+            }
+        }
+        for w in f.wires.iter_mut() {
+            if w.source.id().is_some_and(|x| !m.links.iter().any(|l| l.iri == x)) {
+                w.source = Source::ViewOnly;
+            }
+        }
+        f
+    })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::architecture::Role;
+    use crate::architecture::tests::assert_clean;
+    use crate::linked_fixtures::fixture;
+
+    /// Every editable notation builds from its fixture model: drawn cleanly, every element that
+    /// fills a role drawn and named on a mark, every tag a model element or relationship.
+    #[test]
+    fn every_notation_builds_from_the_model_and_names_its_elements() {
+        let mut built = 0;
+        for n in Notation::ALL {
+            let Some(fx) = fixture(n) else { continue };
+            let roles = Roles::from_bindings(&fx.bindings, &fx.parameters);
+            let model = Model { elements: fx.model.elements.iter().collect(), links: &fx.model.relationships };
+            let f = build(n, &fx.title, &roles, &model).unwrap_or_else(|e| panic!("{}: {e}", n.word()));
+            assert_clean(&f);
+            let iris: BTreeSet<&str> = fx.model.elements.iter().map(|e| e.iri.as_str()).collect();
+            let rels: BTreeSet<&str> = fx.model.relationships.iter().map(|r| r.iri.as_str()).collect();
+            for b in &f.blocks {
+                if let Source::Element(e) = &b.source {
+                    assert!(iris.contains(e.as_str()), "{}: block {} names {e}, not in the model", n.word(), b.id);
+                }
+            }
+            for w in &f.wires {
+                if let Source::Relationship(r) = &w.source {
+                    assert!(rels.contains(r.as_str()), "{}: wire {} names {r}", n.word(), w.id);
+                }
+            }
+            let tagged: BTreeSet<&str> = f.blocks.iter().filter(|b| matches!(b.role, Role::Node | Role::Mark | Role::Scope | Role::Band)).filter_map(|b| b.source.id()).collect();
+            // The integration diagram's sources and consumers are columns, not frames.
+            let unframed = |e: &ModelElementV1| n == Notation::Integration && roles.is("scope", e) && !e.kind.ends_with("platform");
+            for e in fx.model.elements.iter().filter(|e| roles.resources.values().any(|c| c.contains(&e.kind)) && !unframed(e)) {
+                assert!(tagged.contains(e.iri.as_str()), "{}: {} has no mark", n.word(), e.label);
+            }
+            built += 1;
+        }
+        assert_eq!(built, 44, "every notation but the five flows (their own editor) and the delta");
+    }
+
+    /// What an inspector offers is the bound properties of the selected element.
+    #[test]
+    fn the_editable_values_are_the_bound_properties() {
+        let fx = fixture(Notation::Gantt).unwrap();
+        let roles = Roles::from_bindings(&fx.bindings, &fx.parameters);
+        let task = &fx.model.elements[0];
+        let mut got = roles.editable(task);
+        got.sort();
+        assert_eq!(got, vec![("end".to_owned(), "finishDate".to_owned()), ("phase".into(), "phase".into()), ("start".into(), "startDate".into())]);
+        assert_eq!(roles.value("start", task), Some("2025-01-01"));
+    }
+
+    #[test]
+    fn dates_and_order_read_from_properties() {
+        assert!((years("2025-07-01").unwrap() - 2025.5).abs() < 1e-9);
+        assert!(years("soon").is_err());
+        assert_eq!(short("https://x/y#dCapability"), "dCapability");
+    }
+}

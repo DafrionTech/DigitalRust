@@ -44,7 +44,7 @@ fn element(iri: &str, kind: &str, label: &str, props: &[(&str, &str)]) -> ModelE
 }
 
 fn link(iri: &str, kind: &str, source: &str, target: &str, label: &str) -> ModelRelationshipV1 {
-    ModelRelationshipV1 { iri: iri.into(), kind: kind.into(), source: source.into(), target: target.into(), label: label.into() }
+    ModelRelationshipV1 { iri: iri.into(), kind: kind.into(), source: source.into(), target: target.into(), label: label.into(), properties: BTreeMap::new() }
 }
 
 /// The model as the twin has it.

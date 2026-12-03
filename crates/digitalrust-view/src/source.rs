@@ -47,6 +47,9 @@ pub struct ModelRelationshipV1 {
     /// What it says, if anything.
     #[serde(default, skip_serializing_if = "String::is_empty")]
     pub label: String,
+    /// Values it carries (a flow's quantity), by property name or IRI, as text.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub properties: BTreeMap<String, String>,
 }
 
 /// A change to the model a diagram asks the host for. Nothing changes until the host accepts.
@@ -298,7 +301,7 @@ impl ModelSource for MemoryModelSource {
             }
             ModelProposalV1::CreateRelationship { relationship_kind, source, target, label } => {
                 let iri = next(relationship_kind, &|id| model.relationships.iter().any(|r| r.iri == id));
-                model.relationships.push(ModelRelationshipV1 { iri: iri.clone(), kind: relationship_kind.clone(), source: source.clone(), target: target.clone(), label: label.clone() });
+                model.relationships.push(ModelRelationshipV1 { iri: iri.clone(), kind: relationship_kind.clone(), source: source.clone(), target: target.clone(), label: label.clone(), properties: BTreeMap::new() });
                 Some(iri)
             }
             ModelProposalV1::SetProperty { element, property, value } => {
@@ -695,7 +698,7 @@ mod tests {
     fn source() -> MemoryModelSource {
         let model = MemoryModel {
             elements: vec![el("urn:x:program:A", "A"), el("urn:x:program:B", "B"), el("urn:x:program:C", "C")],
-            relationships: vec![ModelRelationshipV1 { iri: "urn:x:rel:call:A:B".into(), kind: CALL.into(), source: "urn:x:program:A".into(), target: "urn:x:program:B".into(), label: String::new() }],
+            relationships: vec![ModelRelationshipV1 { iri: "urn:x:rel:call:A:B".into(), kind: CALL.into(), source: "urn:x:program:A".into(), target: "urn:x:program:B".into(), label: String::new(), properties: BTreeMap::new() }],
         };
         // The host's rule: a program may not call itself.
         fn rule(_: &MemoryModel, p: &ModelProposalV1) -> Result<(), String> {

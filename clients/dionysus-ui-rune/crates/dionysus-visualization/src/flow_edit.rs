@@ -347,7 +347,7 @@ mod tests {
     }
 
     fn link(iri: &str, kind: &str, s: &str, t: &str) -> ModelRelationshipV1 {
-        ModelRelationshipV1 { iri: iri.into(), kind: kind.into(), source: s.into(), target: t.into(), label: String::new() }
+        ModelRelationshipV1 { iri: iri.into(), kind: kind.into(), source: s.into(), target: t.into(), label: String::new(), properties: BTreeMap::new() }
     }
 
     fn read() -> DiagramModelRead {
