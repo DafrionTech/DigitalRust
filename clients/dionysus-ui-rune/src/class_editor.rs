@@ -305,7 +305,8 @@ impl ClassEditor {
     }
 
     pub fn fit(&mut self) {
-        self.view = Viewport::fit(self.size, &self.layout.bounds);
+        let rows = if self.hide_legend { 0 } else { class::legend(self.style).len() };
+        self.view = graph_view::fit_above_legend(self.size, &self.layout.bounds, rows);
     }
 
     // ---- Presentation commands: never sent to the host ----
@@ -839,6 +840,7 @@ pub fn canvas<S: HasClassEditor>(ed: &ClassEditor, k: &Skin, label: String) -> E
         open,
     };
     let mut drawing = graph_view::drawing(&gv, k, label, hooks).on_key(|s: &mut S, ev: &KeyEvent, tx: &mut Tx| s.editor_mut().key(ev, tx)).on_wheel(wheel::<S>).on_drag(drag::<S>);
+    drawing = drawing.children(graph_view::legend_panel("legend", legend_label(ed), legend_rows(ed, k), ed.size.1, k));
     if let Some(Item::Node(i)) = ed.selection.primary()
         && ed.inline.is_none()
         && let Some(r) = ed.layout.nodes.get(i)
@@ -912,7 +914,7 @@ pub fn list<S: HasClassEditor>(ed: &ClassEditor, k: &Skin) -> El {
 /// The style's notation ([`class::legend`]: UML's six relation kinds, or ER's line,
 /// cardinality, keys and focal entity), each with a drawn sample where it has one, then any
 /// [`over_budget`] notes: the whole notation, used or not, under every class diagram.
-pub fn legend(ed: &ClassEditor, k: &Skin) -> El {
+fn legend_rows(ed: &ClassEditor, k: &Skin) -> Vec<El> {
     let notation = if ed.hide_legend { Vec::new() } else { class::legend(ed.style) };
     let samples = notation.into_iter().map(|(kind, meaning)| {
         // Every head on the right: a dependency's arrow is at `to`, the others at `from`.
@@ -926,20 +928,27 @@ pub fn legend(ed: &ClassEditor, k: &Skin) -> El {
         };
         row().gap(k.s(6.0)).center_y().child(sample_el).child(text(meaning).font(k.ty.small).color(k.c.text_strong))
     });
+    samples.collect()
+}
+
+fn legend_label(ed: &ClassEditor) -> &'static str {
+    if ed.style == ClassStyle::Er { "Legend: data model" } else { "Legend: class relations" }
+}
+
+/// Over-budget notes, under the drawing.
+fn notes(ed: &ClassEditor, k: &Skin) -> El {
     let notes = over_budget(&ed.graph).into_iter().map(|n| text(format!("Over budget: {n}")).font(k.ty.small).color(k.c.warning.fg).wrap());
-    col()
-        .key("legend")
-        .w(ed.size.0)
-        .gap(k.s(2.0))
-        .role("list")
-        .label(if ed.style == ClassStyle::Er { "Legend: data model" } else { "Legend: class relations" })
-        .children(samples)
-        .child(col().gap(k.s(2.0)).children(notes).live_region(LiveRegion::Polite))
+    col().w(ed.size.0).gap(k.s(2.0)).children(notes).live_region(LiveRegion::Polite)
+}
+
+/// The legend and the notes under the list alternative; the drawing holds its own legend.
+pub fn legend(ed: &ClassEditor, k: &Skin) -> El {
+    col().key("legend").w(ed.size.0).gap(k.s(2.0)).role("list").label(legend_label(ed)).children(legend_rows(ed, k)).child(notes(ed, k))
 }
 
 /// The drawing, or its list alternative, and the legend under it.
 pub fn main<S: HasClassEditor>(ed: &ClassEditor, k: &Skin, label: String) -> El {
-    col().gap(k.s(8.0)).child(if ed.as_list { list::<S>(ed, k) } else { canvas::<S>(ed, k, label) }).child(legend(ed, k))
+    if ed.as_list { col().gap(k.s(8.0)).child(list::<S>(ed, k)).child(legend(ed, k)) } else { col().gap(k.s(8.0)).child(canvas::<S>(ed, k, label)).child(notes(ed, k)) }
 }
 
 fn relation_field<S: HasClassEditor, const I: usize>(s: &mut S) -> &mut TextEdit {

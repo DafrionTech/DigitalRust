@@ -361,7 +361,8 @@ impl ArchitectureView {
     /// with its Before panel at the left edge.
     pub fn fit(&mut self) {
         let b = self.figure.bounds;
-        self.view = Viewport::fit(self.size, &b);
+        let rows = if self.hide_legend { 0 } else { self.figure.legend.len() + if self.colours_connectors() { self.connector_types().len() } else { 0 } };
+        self.view = crate::graph_view::fit_above_legend(self.size, &b, rows);
         if self.figure.notation == Notation::Delta && self.view.zoom < DELTA_ZOOM {
             self.view.zoom = DELTA_ZOOM;
             self.view.pan = pt(24.0 - b.x * DELTA_ZOOM, self.size.1 / 2.0 - b.center().y * DELTA_ZOOM);
@@ -690,7 +691,7 @@ pub fn drawing<S: HasArchitectureView>(av: &ArchitectureView, k: &Skin, label: S
         children.push(ring(k, pill));
     }
     children.extend(quicklink::<S>(av, k));
-    let zoom = row().absolute(8.0, h - 26.0).px(6.0).py(2.0).radius(4.0).fill(k.c.layer_01).border(1.0, k.c.border_base).child(text(format!("Zoom {:.0} %", v.zoom * 100.0)).font(k.ty.small).color(k.c.text_weak)).live_region(LiveRegion::Polite);
+    let zoom = row().absolute(8.0, 8.0).px(6.0).py(2.0).radius(4.0).fill(k.c.layer_01).border(1.0, k.c.border_base).child(text(format!("Zoom {:.0} %", v.zoom * 100.0)).font(k.ty.small).color(k.c.text_weak)).live_region(LiveRegion::Polite);
     let el = col()
         .key("architecture")
         .size(w, h)
@@ -703,6 +704,7 @@ pub fn drawing<S: HasArchitectureView>(av: &ArchitectureView, k: &Skin, label: S
         .focusable(true)
         .children(children)
         .child(zoom)
+        .children(crate::graph_view::legend_panel("architecture-legend", "Legend", legend_rows(av, k), h, k))
         .on_key(|s: &mut S, ev: &KeyEvent, _: &mut Tx| {
             let handled = s.arch_mut().key(ev);
             // Delete may have queued a proposal: a host that answers at once does so now.
@@ -805,8 +807,8 @@ fn icon_el(icon: &Icon, side: f32, k: &Skin) -> El {
     }
 }
 
-/// The figure's legend (what its lines and boxes mean, in words) and any over-budget notes.
-pub fn legend(av: &ArchitectureView, k: &Skin) -> El {
+/// The figure's legend rows: what its lines and boxes mean, in words.
+fn legend_rows(av: &ArchitectureView, k: &Skin) -> Vec<El> {
     let shown = if av.hide_legend { &[][..] } else { &av.figure.legend[..] };
     let types = if av.hide_legend || !av.colours_connectors() { Vec::new() } else { av.connector_types() };
     let connectors = types.into_iter().enumerate().map(|(i, t)| {
@@ -841,9 +843,18 @@ pub fn legend(av: &ArchitectureView, k: &Skin) -> El {
         };
         row().gap(k.s(6.0)).center_y().child(mark).child(text(words.clone()).font(k.ty.small).color(k.c.text_strong))
     });
-    let entries: Vec<El> = entries.chain(connectors).collect();
+    entries.chain(connectors).collect()
+}
+
+/// Over-budget notes, under the drawing.
+fn notes(av: &ArchitectureView, k: &Skin) -> El {
     let notes = av.figure.notes.iter().map(|n| text(format!("Over budget: {n}")).font(k.ty.small).color(k.c.warning.fg).wrap());
-    col().key("architecture-legend").w(av.size.0).gap(k.s(2.0)).role("list").label("Legend").children(entries).child(col().gap(k.s(2.0)).children(notes).live_region(LiveRegion::Polite))
+    col().w(av.size.0).gap(k.s(2.0)).children(notes).live_region(LiveRegion::Polite)
+}
+
+/// The legend and the notes under the list alternative; the drawing holds its own legend.
+pub fn legend(av: &ArchitectureView, k: &Skin) -> El {
+    col().key("architecture-legend").w(av.size.0).gap(k.s(2.0)).role("list").label("Legend").children(legend_rows(av, k)).child(notes(av, k))
 }
 
 /// A connector type's colour: the theme's distinct colours in turn. Accent is left out, as it
@@ -1084,7 +1095,7 @@ fn inside<'a>(l: &'a Landscape, mut p: Option<&'a str>, id: &str) -> bool {
 /// The drawing (or its list alternative) and the legend under it; the toolbox and the
 /// inspector beside them when the canvas edits.
 pub fn main<S: HasArchitectureView>(av: &ArchitectureView, k: &Skin, label: String) -> El {
-    let body = col().gap(k.s(8.0)).child(if av.as_list { list::<S>(av, k) } else { drawing::<S>(av, k, label) }).child(legend(av, k));
+    let body = if av.as_list { col().gap(k.s(8.0)).child(list::<S>(av, k)).child(legend(av, k)) } else { col().gap(k.s(8.0)).child(drawing::<S>(av, k, label)).child(notes(av, k)) };
     if av.editing.is_none() {
         return body;
     }

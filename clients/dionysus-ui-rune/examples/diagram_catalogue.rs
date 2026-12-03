@@ -233,9 +233,10 @@ impl Catalogue {
         self.show(all[(at + step).rem_euclid(all.len() as isize) as usize]);
     }
 
-    /// The diagram takes the main column's width and the window's height under the header.
+    /// The diagram takes the main column's width and the window's height under the header; its
+    /// legend is inside it.
     fn resize(&mut self, rect: [f32; 4]) {
-        let size = ((rect[2] - 48.0).max(MIN.0), (rect[3] - 300.0).max(MIN.1));
+        let size = ((rect[2] - 48.0).max(MIN.0), (rect[3] - 260.0).max(MIN.1));
         if size != self.size {
             self.size = size;
             self.arch.size = size;
