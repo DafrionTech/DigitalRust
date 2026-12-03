@@ -22,9 +22,10 @@ use axum::response::{IntoResponse, Response};
 use axum::routing::{get, post};
 use digitalrust_runtime::iam::Caller;
 use digitalrust_view::{
-    DIAGRAM_WIRE_SCHEMA_VERSION, DiagramCreateRequest, DiagramMembersAddRequest, DiagramMembersError, DiagramStateError,
-    DiagramStateUpdateRequest, DiagramStore, ModelProposalRequest, ModelSearchResult, ModelSource,
-    ViewId, add_diagram_members, create_diagram, propose_model_change, read_diagram, read_diagram_members, read_diagram_model,
+    DIAGRAM_WIRE_SCHEMA_VERSION, DiagramCreateRequest, DiagramMembersAddRequest,
+    DiagramMembersError, DiagramStateError, DiagramStateUpdateRequest, DiagramStore,
+    ModelProposalRequest, ModelSearchResult, ModelSource, ViewId, add_diagram_members,
+    create_diagram, propose_model_change, read_diagram, read_diagram_members, read_diagram_model,
     read_diagram_state, update_diagram_state,
 };
 
@@ -107,14 +108,26 @@ pub fn named_model_callers() -> ModelAccess {
 ///   defines a new diagram; 409 when it is already defined.
 ///
 /// Views are checked by `access` as for `/diagrams/state`; search and proposals by `model`.
-pub fn diagram_model<H>(store: Arc<dyn DiagramStore>, source: Arc<dyn ModelSource>, access: DiagramAccess, model: ModelAccess) -> Router<H>
+pub fn diagram_model<H>(
+    store: Arc<dyn DiagramStore>,
+    source: Arc<dyn ModelSource>,
+    access: DiagramAccess,
+    model: ModelAccess,
+) -> Router<H>
 where
     H: Clone + Send + Sync + 'static,
 {
     let iri_of = |query: Option<String>| query.as_deref().and_then(|q| parameter(q, "iri"));
     let (st, acc) = (Arc::clone(&store), Arc::clone(&access));
-    let members = move |RawQuery(query): RawQuery, callers: Option<Extension<Callers>>, headers: HeaderMap| async move {
-        let Some(iri) = iri_of(query) else { return failure(StatusCode::BAD_REQUEST, "the query must give the view's iri") };
+    let members = move |RawQuery(query): RawQuery,
+                        callers: Option<Extension<Callers>>,
+                        headers: HeaderMap| async move {
+        let Some(iri) = iri_of(query) else {
+            return failure(
+                StatusCode::BAD_REQUEST,
+                "the query must give the view's iri",
+            );
+        };
         if let Some(refused) = refuse(&acc, callers, &headers, &iri, false) {
             return refused;
         }
@@ -132,22 +145,40 @@ where
         members_answer(add_diagram_members(st.as_ref(), src.as_ref(), &request).map(|r| json!(r)))
     };
     let (st, src, acc) = (Arc::clone(&store), Arc::clone(&source), Arc::clone(&access));
-    let read_model = move |RawQuery(query): RawQuery, callers: Option<Extension<Callers>>, headers: HeaderMap| async move {
-        let Some(iri) = iri_of(query) else { return failure(StatusCode::BAD_REQUEST, "the query must give the view's iri") };
+    let read_model = move |RawQuery(query): RawQuery,
+                           callers: Option<Extension<Callers>>,
+                           headers: HeaderMap| async move {
+        let Some(iri) = iri_of(query) else {
+            return failure(
+                StatusCode::BAD_REQUEST,
+                "the query must give the view's iri",
+            );
+        };
         if let Some(refused) = refuse(&acc, callers, &headers, &iri, false) {
             return refused;
         }
         members_answer(read_diagram_model(st.as_ref(), src.as_ref(), &iri).map(|r| json!(r)))
     };
     let (src, m) = (Arc::clone(&source), Arc::clone(&model));
-    let search = move |RawQuery(query): RawQuery, callers: Option<Extension<Callers>>, headers: HeaderMap| async move {
+    let search = move |RawQuery(query): RawQuery,
+                       callers: Option<Extension<Callers>>,
+                       headers: HeaderMap| async move {
         if let Some(refused) = refuse_model(&m, callers, &headers, false) {
             return refused;
         }
         let q = query.unwrap_or_default();
         let text = parameter(&q, "text").unwrap_or_default();
-        let limit = parameter(&q, "limit").and_then(|l| l.parse().ok()).unwrap_or(20usize).min(200);
-        let found = src.revision().and_then(|revision| Ok(ModelSearchResult { schema_version: DIAGRAM_WIRE_SCHEMA_VERSION.into(), revision, elements: src.search(&text, limit)? }));
+        let limit = parameter(&q, "limit")
+            .and_then(|l| l.parse().ok())
+            .unwrap_or(20usize)
+            .min(200);
+        let found = src.revision().and_then(|revision| {
+            Ok(ModelSearchResult {
+                schema_version: DIAGRAM_WIRE_SCHEMA_VERSION.into(),
+                revision,
+                elements: src.search(&text, limit)?,
+            })
+        });
         match found {
             Ok(r) => ok(json!(r)),
             Err(error) => failure(StatusCode::INTERNAL_SERVER_ERROR, &error.to_string()),
@@ -162,11 +193,20 @@ where
         if let Some(refused) = refuse_model(&model, callers, &headers, true) {
             return refused;
         }
-        members_answer(propose_model_change(pst.as_ref(), psrc.as_ref(), &request).map(|a| json!(a)))
+        members_answer(
+            propose_model_change(pst.as_ref(), psrc.as_ref(), &request).map(|a| json!(a)),
+        )
     };
     let (st, acc) = (Arc::clone(&store), Arc::clone(&access));
-    let definition = move |RawQuery(query): RawQuery, callers: Option<Extension<Callers>>, headers: HeaderMap| async move {
-        let Some(iri) = iri_of(query) else { return failure(StatusCode::BAD_REQUEST, "the query must give the view's iri") };
+    let definition = move |RawQuery(query): RawQuery,
+                           callers: Option<Extension<Callers>>,
+                           headers: HeaderMap| async move {
+        let Some(iri) = iri_of(query) else {
+            return failure(
+                StatusCode::BAD_REQUEST,
+                "the query must give the view's iri",
+            );
+        };
         if let Some(refused) = refuse(&acc, callers, &headers, &iri, false) {
             return refused;
         }
@@ -192,13 +232,25 @@ where
         .route("/diagrams", post(create))
 }
 
-fn refuse_model(access: &ModelAccess, callers: Option<Extension<Callers>>, headers: &HeaderMap, write: bool) -> Option<Response> {
-    let allowed = callers.unwrap_or_default().caller(headers).is_some_and(|caller| access(&caller, write));
+fn refuse_model(
+    access: &ModelAccess,
+    callers: Option<Extension<Callers>>,
+    headers: &HeaderMap,
+    write: bool,
+) -> Option<Response> {
+    let allowed = callers
+        .unwrap_or_default()
+        .caller(headers)
+        .is_some_and(|caller| access(&caller, write));
     (!allowed).then(|| failure(StatusCode::FORBIDDEN, "not allowed"))
 }
 
 fn ok(body: serde_json::Value) -> Response {
-    ([(header::CONTENT_TYPE, "application/json")], body.to_string()).into_response()
+    (
+        [(header::CONTENT_TYPE, "application/json")],
+        body.to_string(),
+    )
+        .into_response()
 }
 
 fn members_answer(result: Result<serde_json::Value, DiagramMembersError>) -> Response {
@@ -207,10 +259,13 @@ fn members_answer(result: Result<serde_json::Value, DiagramMembersError>) -> Res
         Err(DiagramMembersError::Conflict { current, .. }) => (
             StatusCode::CONFLICT,
             [(header::CONTENT_TYPE, "application/json")],
-            json!({"error": "the diagram changed since it was read", "current_version": current}).to_string(),
+            json!({"error": "the diagram changed since it was read", "current_version": current})
+                .to_string(),
         )
             .into_response(),
-        Err(error @ DiagramMembersError::Invalid(_)) => failure(StatusCode::BAD_REQUEST, &error.to_string()),
+        Err(error @ DiagramMembersError::Invalid(_)) => {
+            failure(StatusCode::BAD_REQUEST, &error.to_string())
+        }
         Err(error) => failure(StatusCode::INTERNAL_SERVER_ERROR, &error.to_string()),
     }
 }
