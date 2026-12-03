@@ -4,7 +4,7 @@
 - **Last reviewed revision:** DigitalRust 51c4bee; Dafrion 1441add
 - **Owner/approver:** maintainer. Owner decisions on 2026-12-02: DigitalRust is the home of the shared view types; `oxiri` approved; release order agreed; deleting a model element removes its occurrences from every diagram; layout merge approved. On 2026-12-02 the owner also approved the `urn:digitalrust` reference scheme with occurrence ids, and keeping `external` and `dashed` in the snapshot as model facts. The operations await review
 - **Decision status:** Proposed
-- **Implementation status:** Partial: `digitalrust-view` exists (step 2) and holds the one shared layout, which Dionysus uses (layout merge); Dafrion is in review (step 3); Dionysus drawn items carry source references, emphasis and pins are the view's (step 4); "Remove from diagram" and "Delete from model" are separate in the class editor and architecture view (step 5, started); storage and operations are not started
+- **Implementation status:** Partial: `digitalrust-view` exists (step 2) and holds the one shared layout, which Dionysus uses (layout merge); Dafrion is in review (step 3); Dionysus drawn items carry source references, emphasis and pins are the view's (step 4); "Remove from diagram" and "Delete from model" are separate in the class editor and architecture view (step 5, started); view-state store, operations, HTTP and client calls exist (step 6, started)
 - **Related:** ADR-001, ADR-011, ADR-014, ADR-019
 
 ## Problem and constraints
@@ -112,6 +112,21 @@ These criteria demonstrate compatibility, not certification.
    - The Delete key still proposes a model delete.
    - Delete from model does not yet clear the element from other diagrams' saved view states; that needs storage (step 6).
 6. Add client and HTTP operations with a consumer-owned store.
+
+   **Started on the owner's go-ahead (2026-12-02); the operation shapes are still Proposed:**
+   - **Store.** `digitalrust_view::DiagramStore` is the consumer-owned interface: it reads bytes and swaps them only if they are still what the caller read. `MemoryDiagramStore` is the in-memory version.
+   - **Operations.** `read_diagram_state` and `update_diagram_state` validate the whole request before anything is written. A version is the hex SHA-256 of the stored bytes, and `""` means never saved. A concurrent change is a conflict, never a lost update. The version uses the same SHA-256 hex as `digitalrust-codecs::digest`, but is computed in `digitalrust-view` so the portable crate does not depend on codecs.
+   - **Wire.** The types use Dafrion's field names and schema version `1.0`: `DiagramStateUpdateRequest`, `DiagramViewStateV1`, `DiagramPinV1`, `DiagramStateUpdateResult`. A request JSON in Dafrion's shape parses as is. `DiagramStateRead` is DigitalRust's own; Dafrion returns the version with its rendered scene instead.
+   - **HTTP.** `digitalrust_axum::diagrams(store)` serves `GET /diagrams/state?iri=` and `PUT /diagrams/state`: 200, 409 with `current_version`, 400 or 500.
+   - **Client.** `digitalrust_client_http::Http::read_diagram_state` and `update_diagram_state`. Test `diagram_state_round_trips_over_http_with_compare_and_swap` saves, reads back, and refuses a stale writer over real HTTP.
+   - **Dependencies.** `serde_json` becomes a normal dependency of `digitalrust-view`, which now saves JSON. `digitalrust-axum` and `digitalrust-client-http` now depend on `digitalrust-view`.
+
+   **Not yet:**
+   - `diagramScene` and `addDiagramMembers`. Dionysus renders natively and has no membership definition yet.
+   - The Rune client does not save through these calls yet.
+   - The routes check no caller.
+   - The store is called on the request's task.
+   - Delete from model does not yet clear the element from saved states.
 7. Cross-check saved views in both directions.
 
 ## Change history
@@ -127,3 +142,4 @@ These criteria demonstrate compatibility, not certification.
 - 2026-12-02: `urn:digitalrust` ids and Dafrion-compatible occurrence ids added to `digitalrust-view`; the class editor reads and writes its pins and collapsed classes as a `DiagramViewState`.
 - 2026-12-02: The model diagram reads and writes its pins as a `DiagramViewState` too, through `Moves`.
 - 2026-12-02: Step 5 started: "Remove from diagram" and "Delete from model" are separate commands in the class editor and the architecture view.
+- 2026-12-02: Step 6 started on the owner's go-ahead: view-state store, operations, HTTP routes and client calls, in Dafrion's wire shape.

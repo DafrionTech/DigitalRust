@@ -16,6 +16,8 @@
 //!   ``{"ending":"refused","reason":"invalid_input","check":"restriction","field":"year","message":"`year` breaks Digits(4)"}``.
 //! - `GET /openapi.json`: the service description, generated from the operation descriptors (1.21).
 //!
+//! [`diagrams`] saves diagram view state at `GET`/`PUT /diagrams/state` (ADR-023).
+//!
 //! [`events`] takes events from another machine at `POST /events`, and [`event_description`]
 //! serves their AsyncAPI description at `GET /asyncapi.json` (2.9, 2.10).
 //!
@@ -39,6 +41,9 @@
 //!   `Authorization: Bearer <token>`, checked against the [`Callers`] the host adds as a layer,
 //!   `.layer(Extension(callers))`. No credential calls as anonymous. An unknown token, another
 //!   scheme, or a bare name in `x-digitalrust-caller` is refused as not allowed (403).
+
+mod diagrams;
+pub use diagrams::diagrams;
 
 use axum::body::Bytes;
 use axum::error_handling::HandleErrorLayer;

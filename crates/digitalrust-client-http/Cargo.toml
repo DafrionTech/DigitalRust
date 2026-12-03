@@ -13,6 +13,9 @@ workspace = true
 [dependencies]
 digitalrust-core.workspace = true
 digitalrust-client-core = { path = "../digitalrust-client-core" }
+# Saved diagram view state (ADR-023 step 6).
+digitalrust-view = { path = "../digitalrust-view" }
+serde = "1"
 hyper = { version = "1", features = ["client", "http1"] }
 hyper-util = { version = "0.1", features = ["tokio"] }
 http-body-util = "0.1"

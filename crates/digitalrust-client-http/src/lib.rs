@@ -10,6 +10,7 @@ use digitalrust_client_core::transport::{
 };
 use digitalrust_core::concept::Value;
 use digitalrust_core::id::Id;
+use digitalrust_view::{DiagramStateRead, DiagramStateUpdateRequest, DiagramStateUpdateResult};
 use http_body_util::{BodyExt, Full};
 use hyper::body::Bytes;
 use hyper::client::conn::http1;
@@ -172,6 +173,102 @@ impl Transport for Http {
 }
 
 // shortcut: one connection per call; pool them (hyper-util's client, retries off) when call rates matter.
+/// Why a diagram state call did not give an answer.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum DiagramCallError {
+    /// No answer, or none in time.
+    Unreachable,
+    /// The saved state changed since it was read; read it again (409).
+    Conflict { current_version: String },
+    /// The server refused the request or failed, with its message.
+    Refused(String),
+}
+
+impl Http {
+    /// `GET /diagrams/state?iri=`: diagram `iri`'s saved view state and its version (ADR-023).
+    pub async fn read_diagram_state(
+        &self,
+        iri: &str,
+    ) -> Result<DiagramStateRead, DiagramCallError> {
+        let path = format!("/diagrams/state?iri={}", encode_query(iri));
+        self.diagram_call(Request::get(path), Bytes::new()).await
+    }
+
+    /// `PUT /diagrams/state`: replaces the view state if it is still `request.expected_version`.
+    pub async fn update_diagram_state(
+        &self,
+        request: &DiagramStateUpdateRequest,
+    ) -> Result<DiagramStateUpdateResult, DiagramCallError> {
+        let body =
+            serde_json::to_vec(request).map_err(|e| DiagramCallError::Refused(e.to_string()))?;
+        self.diagram_call(
+            Request::put("/diagrams/state").header(header::CONTENT_TYPE, "application/json"),
+            Bytes::from(body),
+        )
+        .await
+    }
+
+    async fn diagram_call<T: serde::de::DeserializeOwned>(
+        &self,
+        request: hyper::http::request::Builder,
+        body: Bytes,
+    ) -> Result<T, DiagramCallError> {
+        let mut request = request.header(header::HOST, &self.authority);
+        if let Some(token) = &self.token {
+            request = request.header(header::AUTHORIZATION, format!("Bearer {token}"));
+        }
+        let request = request
+            .body(Full::new(body))
+            .map_err(|e| DiagramCallError::Refused(e.to_string()))?;
+        let (status, body) =
+            tokio::time::timeout(self.timeout, exchange_status(&self.authority, request))
+                .await
+                .map_err(|_| DiagramCallError::Unreachable)?
+                .ok_or(DiagramCallError::Unreachable)?;
+        let json: Json = serde_json::from_slice(&body).unwrap_or_default();
+        match status {
+            200 => serde_json::from_slice(&body)
+                .map_err(|e| DiagramCallError::Refused(format!("unexpected answer: {e}"))),
+            409 => Err(DiagramCallError::Conflict {
+                current_version: json["current_version"]
+                    .as_str()
+                    .unwrap_or_default()
+                    .to_owned(),
+            }),
+            _ => Err(DiagramCallError::Refused(
+                json["error"]
+                    .as_str()
+                    .map_or_else(|| format!("status {status}"), str::to_owned),
+            )),
+        }
+    }
+}
+
+/// `s` percent-encoded for a query value: everything but RFC 3986's unreserved characters.
+fn encode_query(s: &str) -> String {
+    s.bytes()
+        .map(|b| {
+            if b.is_ascii_alphanumeric() || b"-._~".contains(&b) {
+                char::from(b).to_string()
+            } else {
+                format!("%{b:02X}")
+            }
+        })
+        .collect()
+}
+
+async fn exchange_status(authority: &str, request: Request<Full<Bytes>>) -> Option<(u16, Bytes)> {
+    let stream = TcpStream::connect(authority).await.ok()?;
+    let (mut sender, connection) = http1::handshake(TokioIo::new(stream)).await.ok()?;
+    tokio::spawn(connection);
+    let response = sender.send_request(request).await.ok()?;
+    let status = response.status().as_u16();
+    Some((
+        status,
+        response.into_body().collect().await.ok()?.to_bytes(),
+    ))
+}
+
 async fn exchange(authority: &str, request: Request<Full<Bytes>>) -> Option<Bytes> {
     exchange_with_retry(authority, request)
         .await
