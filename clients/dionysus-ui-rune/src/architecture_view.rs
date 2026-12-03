@@ -16,6 +16,7 @@
 //! is a [`CanvasEdit`] proposal by id. Without a metamodel the canvas is read-only, and the
 //! status line still names the selection's id.
 
+use std::collections::BTreeSet;
 use crate::graph_view::ring;
 use crate::render::Skin;
 use dionysus_visualization::architecture::{Align, Block, Figure, Head, Landscape, Notation, Role, Run, Source, Swatch, Tone, arrow, figure, svg};
@@ -75,6 +76,8 @@ pub struct Editing {
     pub expect: Option<String>,
     /// The inverse of each accepted edit, for Undo.
     pub history: History,
+    /// Components removed from this diagram, by id; the model keeps them (ADR-023).
+    pub hidden: BTreeSet<String>,
 }
 
 /// The least zoom a delta opens at: its three panels scroll sideways rather than shrink to
@@ -105,7 +108,7 @@ impl ArchitectureView {
             return Err("an architecture delta compares two snapshots; it is not edited".into());
         }
         let mut v = ArchitectureView::new(figure(notation, &landscape)?, size);
-        v.editing = Some(Editing { metamodel, landscape, notation, revision, proposals: Proposals::default(), quick: false, expect: None, history: History::default() });
+        v.editing = Some(Editing { metamodel, landscape, notation, revision, proposals: Proposals::default(), quick: false, expect: None, history: History::default(), hidden: BTreeSet::new() });
         Ok(v)
     }
 
@@ -183,7 +186,7 @@ impl ArchitectureView {
     /// whole of it brought into view, and an element just created selected.
     pub fn adopt(&mut self, revision: Revision, landscape: Landscape) {
         let Some(ed) = &mut self.editing else { return };
-        match figure(ed.notation, &landscape) {
+        match figure(ed.notation, &landscape.without(&ed.hidden)) {
             Ok(f) => self.figure = f,
             Err(e) => {
                 self.notice = Some(format!("Could not draw revision {}: {e}.", revision.0));
@@ -249,7 +252,46 @@ impl ArchitectureView {
         self.propose(CanvasEdit::Move { id: id.to_owned(), parent });
     }
 
-    /// Proposes deleting the selected element or link.
+    /// Removes the selected component from this diagram only: the model, and every other
+    /// diagram, keep it (ADR-023). Its links go with it. Undone by
+    /// [`ArchitectureView::show_hidden`].
+    pub fn remove_from_diagram(&mut self) {
+        let Some(id) = self.removable_selection().map(str::to_owned) else { return };
+        let Some(ed) = &mut self.editing else { return };
+        let name = ed.landscape.component(&id).map_or_else(|| id.clone(), |c| c.name.clone());
+        ed.hidden.insert(id);
+        self.selected = None;
+        self.redraw();
+        self.notice = Some(format!("Removed {name} from this diagram; the model still has it."));
+    }
+
+    /// Draws every component removed from this diagram again.
+    pub fn show_hidden(&mut self) {
+        let Some(ed) = &mut self.editing else { return };
+        let n = std::mem::take(&mut ed.hidden).len();
+        self.redraw();
+        self.notice = Some(format!("Showing {n} removed {} again.", if n == 1 { "component" } else { "components" }));
+    }
+
+    /// The selection, when it is a component of the host's landscape: what can be removed from
+    /// this diagram.
+    pub fn removable_selection(&self) -> Option<&str> {
+        let (ed, id) = (self.editing.as_ref()?, self.selected.as_deref()?);
+        ed.landscape.component(id).map(|_| id)
+    }
+
+    /// Lays the host's last revision out again, without the hidden components.
+    fn redraw(&mut self) {
+        let Some(ed) = &self.editing else { return };
+        match figure(ed.notation, &ed.landscape.without(&ed.hidden)) {
+            Ok(f) => self.figure = f,
+            Err(e) => self.notice = Some(format!("Could not draw: {e}.")),
+        }
+        self.load_drafts();
+    }
+
+    /// Proposes deleting the selected element or link from the model: the host decides, and
+    /// every diagram loses it.
     pub fn delete(&mut self) {
         if let Some(id) = self.editable_selection().map(str::to_owned) {
             self.propose(CanvasEdit::Delete { id });
@@ -750,7 +792,10 @@ pub fn toolbar<S: HasArchitectureView>(av: &ArchitectureView, k: &Skin) -> El {
                 .press_on_return()
                 .key("undo")
                 .label(if av.can_undo() { "Undo the last change (Ctrl+Z)" } else { "Undo: nothing to undo" })
-        }));
+        }))
+        // View edits: the model keeps what is removed here (ADR-023).
+        .children(av.removable_selection().map(|_| tool::<S>("Remove from diagram", k, ArchitectureView::remove_from_diagram).key("remove-from-diagram")))
+        .children(av.editing.as_ref().filter(|ed| !ed.hidden.is_empty()).map(|ed| tool::<S>(&format!("Show {} removed", ed.hidden.len()), k, ArchitectureView::show_hidden).key("show-removed")));
     let status = match (&av.notice, av.selected_name()) {
         (Some(n), _) => n.clone(),
         (None, Some(s)) => format!("Selected: {s} (ID {})", av.selected.as_deref().unwrap_or_default()),
@@ -806,7 +851,7 @@ pub fn inspector<S: HasArchitectureView>(av: &ArchitectureView, k: &Skin) -> El 
         .build(k)
         .press_on_return()
         .key("apply");
-    let delete = Button::new("Delete")
+    let delete = Button::new("Delete from model")
         .variant(ButtonVariant::Danger)
         .on_press(|s: &mut S| {
             s.arch_mut().delete();
@@ -874,4 +919,35 @@ pub fn main<S: HasArchitectureView>(av: &ArchitectureView, k: &Skin, label: Stri
     // The inspector first: once something is selected it is what a person works in.
     let side = col().gap(k.s(20.0)).child(inspector::<S>(av, k)).child(toolbox_panel::<S>(av, k));
     row().gap(k.s(16.0)).align_y(rune::Align::Start).child(side).child(body)
+}
+
+#[cfg(test)]
+mod remove_tests {
+    use super::*;
+    use dionysus_visualization::canvas::{typed_web_shop, web_shop_metamodel};
+
+    // ADR-023 step 5: removing from a diagram is a view edit; deleting is a model proposal.
+    #[test]
+    fn remove_from_diagram_leaves_the_model_and_delete_proposes() {
+        let l = typed_web_shop();
+        let c = l.components.iter().find(|c| l.links.iter().any(|k| k.from == c.id || k.to == c.id)).unwrap().id.clone();
+        let mut av = ArchitectureView::editable(l.clone(), Notation::Architecture, Revision(1), web_shop_metamodel(), (900.0, 600.0)).unwrap();
+        av.selected = Some(c.clone());
+        av.remove_from_diagram();
+        let ed = av.editing.as_ref().unwrap();
+        assert_eq!(ed.landscape, l, "the model is unchanged");
+        assert!(ed.proposals.log.is_empty(), "nothing was sent to the host");
+        assert!(av.figure.blocks.iter().all(|b| b.source.id() != Some(c.as_str())), "no occurrence of it is drawn");
+        assert!(av.figure.wires.iter().all(|w| l.links.iter().find(|k| Some(k.id.as_str()) == w.source.id()).is_none_or(|k| k.from != c && k.to != c)), "nor its links");
+        // A new revision keeps it removed; showing brings it back.
+        av.adopt(Revision(2), l.clone());
+        assert!(av.figure.block(&c).is_none());
+        av.show_hidden();
+        assert!(av.figure.block(&c).is_some());
+        // Delete from model is a proposal the host answers.
+        av.selected = Some(c);
+        av.delete();
+        assert_eq!(av.editing.as_ref().unwrap().proposals.log.len(), 1);
+        assert_eq!(av.editing.as_ref().unwrap().landscape, l, "nothing changes until the host answers");
+    }
 }

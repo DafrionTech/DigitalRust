@@ -4,7 +4,7 @@
 - **Last reviewed revision:** DigitalRust 51c4bee; Dafrion 1441add
 - **Owner/approver:** maintainer. Owner decisions on 2026-12-02: DigitalRust is the home of the shared view types; `oxiri` approved; release order agreed; deleting a model element removes its occurrences from every diagram; layout merge approved. On 2026-12-02 the owner also approved the `urn:digitalrust` reference scheme with occurrence ids, and keeping `external` and `dashed` in the snapshot as model facts. The operations await review
 - **Decision status:** Proposed
-- **Implementation status:** Partial: `digitalrust-view` exists (step 2) and holds the one shared layout, which Dionysus uses (layout merge); Dafrion is in review (step 3); Dionysus drawn items carry source references and emphasis is the view's (step 4, started); view state, edits and operations are not started
+- **Implementation status:** Partial: `digitalrust-view` exists (step 2) and holds the one shared layout, which Dionysus uses (layout merge); Dafrion is in review (step 3); Dionysus drawn items carry source references, emphasis and pins are the view's (step 4); "Remove from diagram" and "Delete from model" are separate in the class editor and architecture view (step 5, started); storage and operations are not started
 - **Related:** ADR-001, ADR-011, ADR-014, ADR-019
 
 ## Problem and constraints
@@ -99,6 +99,18 @@ These criteria demonstrate compatibility, not certification.
    - **Model diagram view state.** `Moves::pins` and `Moves::load_pins` convert pins to and from a view state's, by occurrence (`edit::occurrence`). The model diagram (`GraphEditor::view_state`, `load_view_state`) and the class editor share them. The caller names what the nodes are (`EntityType` for a model diagram, `Class` for the class editor). The architecture view keeps no pins: dragging there moves an element into another scope, which is a model edit, and the figure is laid out again.
    - **Not yet:** in memory, `Moves` keys pins by element id, which is the occurrence key while each graph draws an element once. They become occurrence ids only in the view state. Nothing stores a view state yet; that comes with step 6.
 5. Split view edits from model edits in the Rune client.
+
+   **Started:**
+   - **Class editor.** "Remove from diagram" (`ClassEditor::remove_from_diagram`) hides the selected classes, and their relations, in this diagram only. It is offered read-only too. "Show them" brings them back. The removed classes are saved as the view state's `hidden` occurrences and in the editor's text. The model's delete is now labelled "Delete from model" and stays a proposal the host answers.
+   - **Architecture view.** "Remove from diagram" in the toolbar (`ArchitectureView::remove_from_diagram`) hides a component and its links. "Show N removed" brings them back. The inspector's button is now "Delete from model".
+   - Both survive a new revision from the host. Tests `remove_from_diagram_leaves_the_model_and_delete_proposes` (class editor and architecture view) check that removing changes neither the model nor the proposals sent, and that delete is a proposal.
+   - The class editor's reference screenshot (`class-er.png`) was updated for the new button.
+
+   **Not yet:**
+   - Relations, links and scopes cannot be removed on their own. A view state's `hidden` holds node occurrences only, so a relation leaves only with one of its ends.
+   - The model diagram (`GraphEditor`) has no "Remove from diagram" yet.
+   - The Delete key still proposes a model delete.
+   - Delete from model does not yet clear the element from other diagrams' saved view states; that needs storage (step 6).
 6. Add client and HTTP operations with a consumer-owned store.
 7. Cross-check saved views in both directions.
 
@@ -114,3 +126,4 @@ These criteria demonstrate compatibility, not certification.
 - 2026-12-02: Owner approved the `urn:digitalrust` reference scheme and occurrence ids, and keeping `external` and `dashed` as model facts.
 - 2026-12-02: `urn:digitalrust` ids and Dafrion-compatible occurrence ids added to `digitalrust-view`; the class editor reads and writes its pins and collapsed classes as a `DiagramViewState`.
 - 2026-12-02: The model diagram reads and writes its pins as a `DiagramViewState` too, through `Moves`.
+- 2026-12-02: Step 5 started: "Remove from diagram" and "Delete from model" are separate commands in the class editor and the architecture view.

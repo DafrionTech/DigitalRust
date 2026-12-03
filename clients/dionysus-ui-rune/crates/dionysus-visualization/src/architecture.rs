@@ -164,6 +164,16 @@ impl Landscape {
         self.components.iter().find(|c| c.id == id)
     }
 
+    /// This snapshot without the components whose ids are in `hidden` and the links touching
+    /// them: what one diagram draws after they were removed from it, not from the model
+    /// (ADR-023). Scopes always stay.
+    pub fn without(&self, hidden: &BTreeSet<String>) -> Landscape {
+        let mut l = self.clone();
+        l.components.retain(|c| !hidden.contains(&c.id));
+        l.links.retain(|k| !hidden.contains(&k.from) && !hidden.contains(&k.to));
+        l
+    }
+
     pub(crate) fn name(&self, id: &str) -> String {
         self.component(id).map(|c| c.name.clone()).or_else(|| self.scope(id).map(|s| s.name.clone())).unwrap_or_else(|| id.to_owned())
     }

@@ -73,6 +73,8 @@ pub struct ClassEditor {
     /// Sizes set by resizing, by id; never below the box's own size.
     pub sizes: BTreeMap<String, (f32, f32)>,
     pub collapsed: BTreeSet<String>,
+    /// Classes removed from this diagram, by id; the model keeps them (ADR-023).
+    pub hidden: BTreeSet<String>,
     pub proposals: Proposals,
     pub history: History,
     /// What the host offers; `None` makes the editor read-only.
@@ -111,6 +113,7 @@ impl ClassEditor {
             moves: Moves::default(),
             sizes: BTreeMap::new(),
             collapsed: BTreeSet::new(),
+            hidden: BTreeSet::new(),
             proposals: Proposals::default(),
             history: History::default(),
             palette,
@@ -149,6 +152,9 @@ impl ClassEditor {
         if let Some(f) = self.decorate {
             f(&mut self.graph);
         }
+        // Hidden classes leave both graphs, so the drawn one and `shown` keep the same indices.
+        self.graph = self.graph.without(&self.hidden);
+        self.shown.graph = self.model.graph(&BTreeSet::new()).without(&self.hidden);
         self.base = layout(&self.graph);
         self.relayout();
     }
@@ -178,7 +184,7 @@ impl ClassEditor {
     /// A new revision from the host: the selection follows its ids, waiting proposals whose
     /// items changed go stale, pins and sizes stay, and the camera stays where it was.
     pub fn adopt(&mut self, revision: Revision, model: ClassModel) {
-        let next = Snapshot { revision, graph: model.graph(&BTreeSet::new()) };
+        let next = Snapshot { revision, graph: model.graph(&BTreeSet::new()).without(&self.hidden) };
         self.selection.items = refresh(&self.shown.graph, &next, &self.selection.items, &mut self.proposals);
         self.shown = next;
         self.model = model;
@@ -361,6 +367,9 @@ impl ClassEditor {
         for id in &self.collapsed {
             let _ = writeln!(out, "collapsed\t{id}");
         }
+        for id in &self.hidden {
+            let _ = writeln!(out, "hidden\t{id}");
+        }
         out
     }
 
@@ -384,6 +393,9 @@ impl ClassEditor {
                 (Some("collapsed"), Some(id)) => {
                     self.collapsed.insert((*id).to_owned());
                 }
+                (Some("hidden"), Some(id)) => {
+                    self.hidden.insert((*id).to_owned());
+                }
                 _ => {}
             }
         }
@@ -391,23 +403,27 @@ impl ClassEditor {
     }
 
     /// Pins and collapsed classes as a diagram view state in Dafrion's format (ADR-023), keyed
-    /// by each class's occurrence in `view`; a class's IRI is
+    /// by each class's occurrence in `view` (pins, collapsed and removed classes); a class's IRI is
     /// `urn:digitalrust:<component>:Class:<id>`. Sizes have no place there and stay in
     /// [`ClassEditor::presentation_text`]. Fails only on more entries than a view state holds.
     pub fn view_state(&self, view: &ViewId, component: &str) -> Result<DiagramViewState, String> {
         let pins = self.moves.pins(view, component, CLASS);
         let collapsed = self.collapsed.iter().filter_map(|id| class_occurrence(view, component, id)).collect();
-        DiagramViewState::new(DiagramViewStateFields { schema_version: DIAGRAM_DEFINITION_SCHEMA_VERSION, pins, collapsed, hidden: BTreeSet::new() }).map_err(|e| e.to_string())
+        let hidden = self.hidden.iter().filter_map(|id| class_occurrence(view, component, id)).collect();
+        DiagramViewState::new(DiagramViewStateFields { schema_version: DIAGRAM_DEFINITION_SCHEMA_VERSION, pins, collapsed, hidden }).map_err(|e| e.to_string())
     }
 
-    /// Reads [`ClassEditor::view_state`]: the pins and collapsed state of this model's classes.
-    /// Occurrences of anything else are skipped; hidden occurrences are not drawn by this editor
-    /// yet, so they are skipped too.
+    /// Reads [`ClassEditor::view_state`]: the pins, collapsed and hidden state of this model's
+    /// classes. Occurrences of anything else are skipped.
     pub fn load_view_state(&mut self, state: &DiagramViewState, view: &ViewId, component: &str) {
         self.moves.load_pins(state.pins(), self.model.classes.iter().map(|c| c.id.as_str()), view, component, CLASS);
         for c in &self.model.classes {
-            if class_occurrence(view, component, &c.id).is_some_and(|at| state.collapsed().contains(&at)) {
+            let at = class_occurrence(view, component, &c.id);
+            if at.as_ref().is_some_and(|at| state.collapsed().contains(at)) {
                 self.collapsed.insert(c.id.clone());
+            }
+            if at.as_ref().is_some_and(|at| state.hidden().contains(at)) {
+                self.hidden.insert(c.id.clone());
             }
         }
         self.rebuild();
@@ -434,6 +450,30 @@ impl ClassEditor {
         self.propose(ClassEdit::Relate { relation });
     }
 
+    /// Removes the selected classes from this diagram only: the model, and every other diagram,
+    /// keep them (ADR-023). Their relations go with them. Undone by [`ClassEditor::show_hidden`].
+    pub fn remove_from_diagram(&mut self) {
+        let ids: Vec<String> = self.selection.items.iter().filter_map(|&i| if let Item::Node(i) = i { self.graph.nodes.get(i).map(|n| n.id.clone()) } else { None }).collect();
+        if ids.is_empty() {
+            return;
+        }
+        let names: Vec<String> = ids.iter().filter_map(|id| self.graph.node_index(id).map(|i| self.graph.nodes[i].name.clone())).collect();
+        self.hidden.extend(ids);
+        self.selection = MultiSelection::default();
+        self.inline = None;
+        self.rebuild();
+        self.notice = Some(format!("Removed {} from this diagram; the model still has {}.", names.join(", "), if names.len() == 1 { "it" } else { "them" }));
+    }
+
+    /// Draws every class removed from this diagram again.
+    pub fn show_hidden(&mut self) {
+        let n = std::mem::take(&mut self.hidden).len();
+        self.rebuild();
+        self.notice = Some(format!("Showing {n} removed {} again.", if n == 1 { "class" } else { "classes" }));
+    }
+
+    /// Proposes deleting the primary class or relation from the model: the host decides, and
+    /// every diagram loses it.
     pub fn delete(&mut self) {
         if let Some(item) = self.selection.primary().and_then(|i| ItemId::of(i, &self.graph)) {
             self.propose(ClassEdit::Delete { item });
@@ -915,6 +955,13 @@ pub fn edit_panel<S: HasClassEditor>(ed: &ClassEditor, k: &Skin) -> El {
     {
         body = body.child(row().gap(k.s(8.0)).center_y().child(text("Pinned here: auto layout leaves it.").color(k.c.text_weak)).child(act("Unpin".into(), ClassEditor::unpin)));
     }
+    // A view edit, so offered read-only too.
+    if ed.selection.items.iter().any(|i| matches!(i, Item::Node(_))) {
+        body = body.child(row().child(act("Remove from diagram".into(), ClassEditor::remove_from_diagram)));
+    }
+    if !ed.hidden.is_empty() {
+        body = body.child(row().gap(k.s(8.0)).center_y().child(text(format!("{} removed from this diagram.", ed.hidden.len())).color(k.c.text_weak)).child(act("Show them".into(), ClassEditor::show_hidden)));
+    }
     if let Some(p) = &ed.palette {
         if let Some(c) = ed.primary_class() {
             body = body
@@ -931,7 +978,7 @@ pub fn edit_panel<S: HasClassEditor>(ed: &ClassEditor, k: &Skin) -> El {
                         .child(act("Add attribute".into(), |e| e.add_member(0)))
                         .child(act("Add operation".into(), |e| e.add_member(1)))
                         .child(act(if c.is_abstract { "Make concrete" } else { "Make abstract" }.into(), ClassEditor::toggle_abstract))
-                        .child(act("Delete class".into(), ClassEditor::delete)),
+                        .child(act("Delete from model".into(), ClassEditor::delete)),
                 );
         }
         if ed.pair().is_some() {
@@ -959,7 +1006,7 @@ pub fn edit_panel<S: HasClassEditor>(ed: &ClassEditor, k: &Skin) -> El {
                     body = body.child(row().gap(k.s(8.0)).flex_wrap().child(act(nav(false, &r.ends.0), |e| e.toggle_navigable(false))).child(act(nav(true, &r.ends.1), |e| e.toggle_navigable(true))));
                 }
             }
-            body = body.child(act("Delete relation".into(), ClassEditor::delete));
+            body = body.child(act("Delete from model".into(), ClassEditor::delete));
         }
         let types = p.types.join(", ");
         body = body.child(text(format!("Types this host offers: {types}, and any class.")).font(k.ty.small).color(k.c.text_weak).wrap());
@@ -1005,9 +1052,48 @@ mod view_state_tests {
         let mut again = new();
         again.load_view_state(&state, &view, component);
         assert_eq!((again.moves.0.get(&a), again.collapsed.contains(&b)), (Some(&pt(10.0, 20.5)), true));
+        ed.hidden.insert(b.clone());
+        let mut hid = new();
+        hid.load_view_state(&ed.view_state(&view, component).unwrap(), &view, component);
+        assert!(hid.hidden.contains(&b) && hid.graph.node_index(&b).is_none());
         // Another view's state is another diagram's: nothing of it applies here.
         let mut other = new();
         other.load_view_state(&state, &ViewId::new("urn:digitalrust:orders:diagram:other").unwrap(), component);
         assert!(other.moves.0.is_empty() && other.collapsed.is_empty());
+    }
+}
+
+#[cfg(test)]
+mod remove_tests {
+    use super::*;
+
+    // ADR-023 step 5: removing from a diagram is a view edit; deleting is a model proposal.
+    #[test]
+    fn remove_from_diagram_leaves_the_model_and_delete_proposes() {
+        let model = class::order_management();
+        let mut ed = ClassEditor::new(model.clone(), Revision(1), None, (800.0, 600.0), None);
+        let i = (0..ed.graph.nodes.len()).find(|&i| ed.graph.edges.iter().any(|e| e.from == i || e.to == i)).unwrap();
+        let id = ed.graph.nodes[i].id.clone();
+        let (nodes, edges) = (ed.graph.nodes.len(), ed.graph.edges.len());
+        let touching = ed.graph.edges.iter().filter(|e| e.from == i || e.to == i).count();
+        ed.selection.items = vec![Item::Node(i)];
+        ed.remove_from_diagram();
+        assert_eq!(ed.model, model, "the model is unchanged");
+        assert!(ed.proposals.log.is_empty(), "nothing was sent to the host");
+        assert_eq!((ed.graph.nodes.len(), ed.graph.edges.len()), (nodes - 1, edges - touching));
+        assert!(ed.graph.node_index(&id).is_none() && ed.shown.graph.node_index(&id).is_none());
+        assert_eq!(ed.shown.graph.nodes.len(), ed.graph.nodes.len(), "drawn and shown keep the same indices");
+        assert!(ed.notice.as_deref().is_some_and(|n| n.contains("the model still has it")));
+        // A new revision keeps it removed; showing brings it back.
+        ed.adopt(Revision(2), model.clone());
+        assert!(ed.graph.node_index(&id).is_none());
+        ed.show_hidden();
+        assert_eq!((ed.graph.nodes.len(), ed.graph.edges.len()), (nodes, edges));
+        // Delete from model is a proposal the host answers.
+        let mut editable = ClassEditor::new(model.clone(), Revision(1), Some(Palette::default()), (800.0, 600.0), None);
+        editable.selection.items = vec![Item::Node(i)];
+        editable.delete();
+        assert_eq!(editable.proposals.log.len(), 1);
+        assert_eq!(editable.model, model, "nothing changes until the host answers");
     }
 }

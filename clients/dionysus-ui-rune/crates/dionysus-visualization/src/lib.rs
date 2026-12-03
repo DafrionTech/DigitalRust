@@ -360,6 +360,22 @@ impl Graph {
     }
 
     /// The inspector's rows for `item`.
+    /// This graph without the nodes whose ids are in `hidden` and the edges touching them: the
+    /// elements removed from one diagram, not from the model (ADR-023). The rest keep their
+    /// order.
+    pub fn without(&self, hidden: &std::collections::BTreeSet<String>) -> Graph {
+        let mut at = vec![None; self.nodes.len()];
+        let mut nodes = Vec::new();
+        for (i, n) in self.nodes.iter().enumerate() {
+            if !hidden.contains(&n.id) {
+                at[i] = Some(nodes.len());
+                nodes.push(n.clone());
+            }
+        }
+        let edges = self.edges.iter().filter_map(|e| Some(Edge { from: at[e.from]?, to: at[e.to]?, ..e.clone() })).collect();
+        Graph { nodes, edges }
+    }
+
     pub fn node_index(&self, id: &str) -> Option<usize> {
         self.nodes.iter().position(|n| n.id == id)
     }
