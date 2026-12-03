@@ -247,6 +247,7 @@ dependencies = [
  "digitalrust-codecs",
  "digitalrust-core",
  "digitalrust-runtime",
+ "digitalrust-view",
  "serde_json",
  "tower",
 ]
@@ -308,6 +309,17 @@ dependencies = [
  "sea-orm",
  "tempfile",
  "tokio",
+]
+
+[[package]]
+name = "digitalrust-view"
+version = "0.1.0"
+dependencies = [
+ "oxiri",
+ "serde",
+ "serde_json",
+ "sha2",
+ "thiserror",
 ]
 
 [[package]]
@@ -875,6 +887,15 @@ dependencies = [
  "proc-macro2-diagnostics",
  "quote",
  "syn 2.0.119",
+]
+
+[[package]]
+name = "oxiri"
+version = "0.2.11"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "54b4ed3a7192fa19f5f48f99871f2755047fabefd7f222f12a1df1773796a102"
+dependencies = [
+ "serde",
 ]
 
 [[package]]
