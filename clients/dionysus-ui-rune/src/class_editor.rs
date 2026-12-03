@@ -413,9 +413,11 @@ impl ClassEditor {
         DiagramViewState::new(DiagramViewStateFields { schema_version: DIAGRAM_DEFINITION_SCHEMA_VERSION, pins, collapsed, hidden }).map_err(|e| e.to_string())
     }
 
-    /// Reads [`ClassEditor::view_state`]: the pins, collapsed and hidden state of this model's
-    /// classes. Occurrences of anything else are skipped.
+    /// Replaces the pins, collapsed and hidden classes with [`ClassEditor::view_state`]'s, for
+    /// this model's classes. Occurrences of anything else are skipped; sizes stay.
     pub fn load_view_state(&mut self, state: &DiagramViewState, view: &ViewId, component: &str) {
+        let hidden_before = std::mem::take(&mut self.hidden);
+        (self.moves.0, self.collapsed) = Default::default();
         self.moves.load_pins(state.pins(), self.model.classes.iter().map(|c| c.id.as_str()), view, component, CLASS);
         for c in &self.model.classes {
             let at = class_occurrence(view, component, &c.id);
@@ -426,10 +428,12 @@ impl ClassEditor {
                 self.hidden.insert(c.id.clone());
             }
         }
-        // Hidden classes change which index is which class: a kept selection would point at
-        // another class, or past the end.
-        self.selection = MultiSelection::default();
-        self.inline = None;
+        // Other hidden classes change which index is which class: a kept selection would point
+        // at another class, or past the end.
+        if self.hidden != hidden_before {
+            self.selection = MultiSelection::default();
+            self.inline = None;
+        }
         self.rebuild();
     }
 
@@ -1066,6 +1070,12 @@ mod view_state_tests {
         selected.selection.items = vec![Item::Node(last)];
         selected.load_view_state(&ed.view_state(&view, component).unwrap(), &view, component);
         assert!(selected.selection.items.is_empty() && selected.graph.nodes.len() == last);
+        // Loading the same hidden classes keeps the selection; showing one again clears it.
+        selected.selection.items = vec![Item::Node(0)];
+        selected.load_view_state(&ed.view_state(&view, component).unwrap(), &view, component);
+        assert_eq!(selected.selection.items, vec![Item::Node(0)]);
+        selected.load_view_state(&new().view_state(&view, component).unwrap(), &view, component);
+        assert!(selected.selection.items.is_empty() && selected.hidden.is_empty(), "replaced, not merged");
         // Another view's state is another diagram's: nothing of it applies here.
         let mut other = new();
         other.load_view_state(&state, &ViewId::new("urn:digitalrust:orders:diagram:other").unwrap(), component);
