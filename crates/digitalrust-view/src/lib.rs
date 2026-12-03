@@ -11,8 +11,8 @@
 //! services may validate semantic references through [`SemanticReferenceResolver`].
 
 mod definition;
-mod files;
 mod diagram;
+mod files;
 mod geometry;
 mod id;
 mod layout;
@@ -52,12 +52,14 @@ pub use diagram::{
     Confidence, DIAGRAM_METADATA_SCHEMA_VERSION, DiagramMetadata, DiagramMetadataFields,
     DiagramTypeSelection, DiagramValueError, MAX_DIAGRAM_TOKEN_BYTES, MAX_SNAKE_ID_BYTES,
 };
+pub use files::{
+    FileDiagramStore, FileModelSource, MAX_STORED_FILE_BYTES, read_bounded, write_file_durably,
+};
 pub use layout::{
     GraphLayoutDirection, GraphLayoutEdge, GraphLayoutError, GraphLayoutNode, GraphLayoutOptions,
     LAYOUT_EDGE_CEILING, LAYOUT_NODE_CEILING, MAX_LAYOUT_ID_BYTES, MAX_LAYOUT_NODE_EXTENT,
     MAX_LAYOUT_SPACING, MIN_LAYOUT_NODE_EXTENT, graph_ranks, layout_graph, layout_graph_with,
 };
-pub use files::{FileDiagramStore, FileModelSource, MAX_STORED_FILE_BYTES, read_bounded, write_file_durably};
 pub use source::{
     DiagramMembersAddRequest, DiagramMembersError, DiagramMembersRead, DiagramMembersV1,
     DiagramModelRead, MemoryModel, MemoryModelSource, ModelElementV1, ModelProposalAnswer,

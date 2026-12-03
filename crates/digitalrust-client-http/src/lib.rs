@@ -215,35 +215,77 @@ impl Http {
     }
 
     /// `GET /diagrams/members?iri=`: the elements diagram `iri` draws (ADR-023 step 8).
-    pub async fn read_diagram_members(&self, iri: &str) -> Result<DiagramMembersRead, DiagramCallError> {
-        self.diagram_call(Request::get(format!("/diagrams/members?iri={}", encode_query(iri))), Bytes::new()).await
+    pub async fn read_diagram_members(
+        &self,
+        iri: &str,
+    ) -> Result<DiagramMembersRead, DiagramCallError> {
+        self.diagram_call(
+            Request::get(format!("/diagrams/members?iri={}", encode_query(iri))),
+            Bytes::new(),
+        )
+        .await
     }
 
     /// `POST /diagrams/members`: adds elements if the membership is still
     /// `request.expected_version`.
-    pub async fn add_diagram_members(&self, request: &DiagramMembersAddRequest) -> Result<DiagramMembersRead, DiagramCallError> {
-        self.json_call(Request::post("/diagrams/members"), request).await
+    pub async fn add_diagram_members(
+        &self,
+        request: &DiagramMembersAddRequest,
+    ) -> Result<DiagramMembersRead, DiagramCallError> {
+        self.json_call(Request::post("/diagrams/members"), request)
+            .await
     }
 
     /// `GET /diagrams/model?iri=`: diagram `iri`'s members as the model has them now, with the
     /// relationships among them.
-    pub async fn read_diagram_model(&self, iri: &str) -> Result<DiagramModelRead, DiagramCallError> {
-        self.diagram_call(Request::get(format!("/diagrams/model?iri={}", encode_query(iri))), Bytes::new()).await
+    pub async fn read_diagram_model(
+        &self,
+        iri: &str,
+    ) -> Result<DiagramModelRead, DiagramCallError> {
+        self.diagram_call(
+            Request::get(format!("/diagrams/model?iri={}", encode_query(iri))),
+            Bytes::new(),
+        )
+        .await
     }
 
     /// `GET /model/search?text=&limit=`: model elements to add to a diagram.
-    pub async fn search_model(&self, text: &str, limit: usize) -> Result<ModelSearchResult, DiagramCallError> {
-        self.diagram_call(Request::get(format!("/model/search?text={}&limit={limit}", encode_query(text))), Bytes::new()).await
+    pub async fn search_model(
+        &self,
+        text: &str,
+        limit: usize,
+    ) -> Result<ModelSearchResult, DiagramCallError> {
+        self.diagram_call(
+            Request::get(format!(
+                "/model/search?text={}&limit={limit}",
+                encode_query(text)
+            )),
+            Bytes::new(),
+        )
+        .await
     }
 
     /// `POST /model/proposals`: the host's answer to a model change.
-    pub async fn propose_model_change(&self, request: &ModelProposalRequest) -> Result<ModelProposalAnswer, DiagramCallError> {
-        self.json_call(Request::post("/model/proposals"), request).await
+    pub async fn propose_model_change(
+        &self,
+        request: &ModelProposalRequest,
+    ) -> Result<ModelProposalAnswer, DiagramCallError> {
+        self.json_call(Request::post("/model/proposals"), request)
+            .await
     }
 
-    async fn json_call<T: serde::de::DeserializeOwned>(&self, request: hyper::http::request::Builder, body: &impl serde::Serialize) -> Result<T, DiagramCallError> {
-        let body = serde_json::to_vec(body).map_err(|e| DiagramCallError::Refused(e.to_string()))?;
-        self.diagram_call(request.header(header::CONTENT_TYPE, "application/json"), Bytes::from(body)).await
+    async fn json_call<T: serde::de::DeserializeOwned>(
+        &self,
+        request: hyper::http::request::Builder,
+        body: &impl serde::Serialize,
+    ) -> Result<T, DiagramCallError> {
+        let body =
+            serde_json::to_vec(body).map_err(|e| DiagramCallError::Refused(e.to_string()))?;
+        self.diagram_call(
+            request.header(header::CONTENT_TYPE, "application/json"),
+            Bytes::from(body),
+        )
+        .await
     }
 
     async fn diagram_call<T: serde::de::DeserializeOwned>(
