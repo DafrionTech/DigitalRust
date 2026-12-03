@@ -1,0 +1,339 @@
+{
+ "schema_version": "1.0",
+ "diagram_type": "kanban",
+ "renderer_version": "dafrion-board/1.0.0",
+ "view_iri": "urn:dafrion:diagram:preview:629484872096c03954ce9d2e24d96f33",
+ "width": 264.0,
+ "height": 506.0,
+ "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"264\" height=\"506\" viewBox=\"0 0 264 506\">\n<g font-family=\"Arial, Helvetica, sans-serif\" font-size=\"12\">\n<rect x=\"24\" y=\"24\" width=\"204\" height=\"30\" rx=\"3\" ry=\"3\" fill=\"#00000000\" stroke=\"#3A4A5A\" stroke-width=\"1\"/>\n<text x=\"38\" y=\"39\" fill=\"#D8E4EE\" text-anchor=\"start\" dominant-baseline=\"middle\" data-wrapped=\"false\">Implemented (8)</text>\n<rect x=\"36\" y=\"66\" width=\"180\" height=\"40\" rx=\"3\" ry=\"3\" fill=\"#00000000\" stroke=\"#6FB3E8\" stroke-width=\"1\"/>\n<text x=\"44\" y=\"86\" fill=\"#D8E4EE\" text-anchor=\"start\" dominant-baseline=\"middle\" data-wrapped=\"true\">5G Program</text>\n<rect x=\"36\" y=\"118\" width=\"180\" height=\"40\" rx=\"3\" ry=\"3\" fill=\"#00000000\" stroke=\"#6FB3E8\" stroke-width=\"1\"/>\n<text x=\"44\" y=\"131\" fill=\"#D8E4EE\" text-anchor=\"start\" dominant-baseline=\"middle\" data-wrapped=\"true\"><tspan x=\"44\" dy=\"0\">Account Setup and</tspan><tspan x=\"44\" dy=\"14\">Verification</tspan></text>\n<rect x=\"36\" y=\"170\" width=\"180\" height=\"40\" rx=\"3\" ry=\"3\" fill=\"#00000000\" stroke=\"#6FB3E8\" stroke-width=\"1\"/>\n<text x=\"44\" y=\"190\" fill=\"#D8E4EE\" text-anchor=\"start\" dominant-baseline=\"middle\" data-wrapped=\"true\">Big Data &amp; Search Solutions</text>\n<rect x=\"36\" y=\"222\" width=\"180\" height=\"40\" rx=\"3\" ry=\"3\" fill=\"#00000000\" stroke=\"#6FB3E8\" stroke-width=\"1\"/>\n<text x=\"44\" y=\"242\" fill=\"#D8E4EE\" text-anchor=\"start\" dominant-baseline=\"middle\" data-wrapped=\"true\">Customer Improvement</text>\n<rect x=\"36\" y=\"274\" width=\"180\" height=\"40\" rx=\"3\" ry=\"3\" fill=\"#00000000\" stroke=\"#6FB3E8\" stroke-width=\"1\"/>\n<text x=\"44\" y=\"287\" fill=\"#D8E4EE\" text-anchor=\"start\" dominant-baseline=\"middle\" data-wrapped=\"true\"><tspan x=\"44\" dy=\"0\">Integrate Field with Call</tspan><tspan x=\"44\" dy=\"14\">Center</tspan></text>\n<rect x=\"36\" y=\"326\" width=\"180\" height=\"40\" rx=\"3\" ry=\"3\" fill=\"#00000000\" stroke=\"#6FB3E8\" stroke-width=\"1\"/>\n<text x=\"44\" y=\"339\" fill=\"#D8E4EE\" text-anchor=\"start\" dominant-baseline=\"middle\" data-wrapped=\"true\"><tspan x=\"44\" dy=\"0\">Multi-Channel Customer</tspan><tspan x=\"44\" dy=\"14\">Journey</tspan></text>\n<rect x=\"36\" y=\"378\" width=\"180\" height=\"40\" rx=\"3\" ry=\"3\" fill=\"#00000000\" stroke=\"#6FB3E8\" stroke-width=\"1\"/>\n<text x=\"44\" y=\"398\" fill=\"#D8E4EE\" text-anchor=\"start\" dominant-baseline=\"middle\" data-wrapped=\"true\">Next gen Web Portal</text>\n<rect x=\"36\" y=\"430\" width=\"180\" height=\"40\" rx=\"3\" ry=\"3\" fill=\"#00000000\" stroke=\"#6FB3E8\" stroke-width=\"1\"/>\n<text x=\"44\" y=\"450\" fill=\"#D8E4EE\" text-anchor=\"start\" dominant-baseline=\"middle\" data-wrapped=\"true\">Virtual Routing</text>\n</g>\n</svg>\n",
+ "hits": [
+  {
+   "occurrence_id": "urn:dafrion:diagram:preview:629484872096c03954ce9d2e24d96f33:node:2fd5e05d52977dba48d53c6c",
+   "source": {
+    "kind": "resource",
+    "iri": "urn:daf:model:2b098f05-3cc7-4637-9a68-0dad07564747#element_bc75ab85_80aa_48a1_a87a_1336e2a59ffe"
+   },
+   "role": "item",
+   "label": "Virtual Routing",
+   "bounds": {
+    "x": 36.0,
+    "y": 430.0,
+    "width": 180.0,
+    "height": 40.0
+   },
+   "path": []
+  },
+  {
+   "occurrence_id": "urn:dafrion:diagram:preview:629484872096c03954ce9d2e24d96f33:node:38975103c3dc1df1ce524e48",
+   "source": {
+    "kind": "resource",
+    "iri": "urn:daf:model:2b098f05-3cc7-4637-9a68-0dad07564747#element_5cd4a413_93b5_4e80_ab07_9e23789e4879"
+   },
+   "role": "item",
+   "label": "Account Setup and Verification",
+   "bounds": {
+    "x": 36.0,
+    "y": 118.0,
+    "width": 180.0,
+    "height": 40.0
+   },
+   "path": []
+  },
+  {
+   "occurrence_id": "urn:dafrion:diagram:preview:629484872096c03954ce9d2e24d96f33:node:3fedec62fda2f890dadf1947",
+   "source": {
+    "kind": "resource",
+    "iri": "urn:daf:model:2b098f05-3cc7-4637-9a68-0dad07564747#element_2f6fc31f_5a56_47bf_9a1e_70d669eadeb0"
+   },
+   "role": "item",
+   "label": "Multi-Channel Customer Journey",
+   "bounds": {
+    "x": 36.0,
+    "y": 326.0,
+    "width": 180.0,
+    "height": 40.0
+   },
+   "path": []
+  },
+  {
+   "occurrence_id": "urn:dafrion:diagram:preview:629484872096c03954ce9d2e24d96f33:node:519f9f1de66313d26b910cf0",
+   "source": {
+    "kind": "resource",
+    "iri": "urn:daf:model:2b098f05-3cc7-4637-9a68-0dad07564747#element_2a82b7e0_0366_4d1d_b2de_a9207480e60a"
+   },
+   "role": "item",
+   "label": "Next gen Web Portal",
+   "bounds": {
+    "x": 36.0,
+    "y": 378.0,
+    "width": 180.0,
+    "height": 40.0
+   },
+   "path": []
+  },
+  {
+   "occurrence_id": "urn:dafrion:diagram:preview:629484872096c03954ce9d2e24d96f33:node:76f83bcde1baef081e0dcbdc",
+   "source": {
+    "kind": "resource",
+    "iri": "urn:daf:model:2b098f05-3cc7-4637-9a68-0dad07564747#element_0005251c_21b3_461b_b27d_785d772aa1d6"
+   },
+   "role": "item",
+   "label": "Customer Improvement",
+   "bounds": {
+    "x": 36.0,
+    "y": 222.0,
+    "width": 180.0,
+    "height": 40.0
+   },
+   "path": []
+  },
+  {
+   "occurrence_id": "urn:dafrion:diagram:preview:629484872096c03954ce9d2e24d96f33:node:b34b5c26e82cb1b7c562d9ee",
+   "source": {
+    "kind": "resource",
+    "iri": "urn:daf:model:2b098f05-3cc7-4637-9a68-0dad07564747#element_28c6a54f_9818_43fc_9aab_b707071fa070"
+   },
+   "role": "item",
+   "label": "5G Program",
+   "bounds": {
+    "x": 36.0,
+    "y": 66.0,
+    "width": 180.0,
+    "height": 40.0
+   },
+   "path": []
+  },
+  {
+   "occurrence_id": "urn:dafrion:diagram:preview:629484872096c03954ce9d2e24d96f33:node:e0b925d6e54c2a1313b4befd",
+   "source": {
+    "kind": "resource",
+    "iri": "urn:daf:model:2b098f05-3cc7-4637-9a68-0dad07564747#element_6349628c_ac90_4998_96f4_3d58a6e231d5"
+   },
+   "role": "item",
+   "label": "Integrate Field with Call Center",
+   "bounds": {
+    "x": 36.0,
+    "y": 274.0,
+    "width": 180.0,
+    "height": 40.0
+   },
+   "path": []
+  },
+  {
+   "occurrence_id": "urn:dafrion:diagram:preview:629484872096c03954ce9d2e24d96f33:node:e9afcabae2738c6eb2241827",
+   "source": {
+    "kind": "resource",
+    "iri": "urn:daf:model:2b098f05-3cc7-4637-9a68-0dad07564747#element_38e8c2f5_71b5_4386_8442_e98dceac1888"
+   },
+   "role": "item",
+   "label": "Big Data & Search Solutions",
+   "bounds": {
+    "x": 36.0,
+    "y": 170.0,
+    "width": 180.0,
+    "height": 40.0
+   },
+   "path": []
+  },
+  {
+   "occurrence_id": "urn:dafrion:diagram:preview:629484872096c03954ce9d2e24d96f33:property:0e396cb05a20916ef08f1d20",
+   "source": {
+    "kind": "property",
+    "owner": "urn:daf:model:2b098f05-3cc7-4637-9a68-0dad07564747#element_28c6a54f_9818_43fc_9aab_b707071fa070",
+    "property": "https://freetakteam.github.io/DAF/property#status"
+   },
+   "role": "state",
+   "label": "state: Implemented",
+   "bounds": {
+    "x": 36.0,
+    "y": 66.0,
+    "width": 180.0,
+    "height": 40.0
+   },
+   "path": []
+  },
+  {
+   "occurrence_id": "urn:dafrion:diagram:preview:629484872096c03954ce9d2e24d96f33:property:2267af438603f2c718cd232c",
+   "source": {
+    "kind": "property",
+    "owner": "urn:daf:model:2b098f05-3cc7-4637-9a68-0dad07564747#element_0005251c_21b3_461b_b27d_785d772aa1d6",
+    "property": "https://freetakteam.github.io/DAF/property#status"
+   },
+   "role": "state",
+   "label": "state: Implemented",
+   "bounds": {
+    "x": 36.0,
+    "y": 222.0,
+    "width": 180.0,
+    "height": 40.0
+   },
+   "path": []
+  },
+  {
+   "occurrence_id": "urn:dafrion:diagram:preview:629484872096c03954ce9d2e24d96f33:property:3397d100270746e44d7a7a7f",
+   "source": {
+    "kind": "property",
+    "owner": "urn:daf:model:2b098f05-3cc7-4637-9a68-0dad07564747#element_38e8c2f5_71b5_4386_8442_e98dceac1888",
+    "property": "https://freetakteam.github.io/DAF/property#status"
+   },
+   "role": "state",
+   "label": "state: Implemented",
+   "bounds": {
+    "x": 36.0,
+    "y": 170.0,
+    "width": 180.0,
+    "height": 40.0
+   },
+   "path": []
+  },
+  {
+   "occurrence_id": "urn:dafrion:diagram:preview:629484872096c03954ce9d2e24d96f33:property:6a9043622521997d21355228",
+   "source": {
+    "kind": "property",
+    "owner": "urn:daf:model:2b098f05-3cc7-4637-9a68-0dad07564747#element_2f6fc31f_5a56_47bf_9a1e_70d669eadeb0",
+    "property": "https://freetakteam.github.io/DAF/property#status"
+   },
+   "role": "state",
+   "label": "state: Implemented",
+   "bounds": {
+    "x": 36.0,
+    "y": 326.0,
+    "width": 180.0,
+    "height": 40.0
+   },
+   "path": []
+  },
+  {
+   "occurrence_id": "urn:dafrion:diagram:preview:629484872096c03954ce9d2e24d96f33:property:92abf4a3300f49d0e49a740a",
+   "source": {
+    "kind": "property",
+    "owner": "urn:daf:model:2b098f05-3cc7-4637-9a68-0dad07564747#element_2a82b7e0_0366_4d1d_b2de_a9207480e60a",
+    "property": "https://freetakteam.github.io/DAF/property#status"
+   },
+   "role": "state",
+   "label": "state: Implemented",
+   "bounds": {
+    "x": 36.0,
+    "y": 378.0,
+    "width": 180.0,
+    "height": 40.0
+   },
+   "path": []
+  },
+  {
+   "occurrence_id": "urn:dafrion:diagram:preview:629484872096c03954ce9d2e24d96f33:property:92eeec00a7a502cc51fcf242",
+   "source": {
+    "kind": "property",
+    "owner": "urn:daf:model:2b098f05-3cc7-4637-9a68-0dad07564747#element_5cd4a413_93b5_4e80_ab07_9e23789e4879",
+    "property": "https://freetakteam.github.io/DAF/property#status"
+   },
+   "role": "state",
+   "label": "state: Implemented",
+   "bounds": {
+    "x": 36.0,
+    "y": 118.0,
+    "width": 180.0,
+    "height": 40.0
+   },
+   "path": []
+  },
+  {
+   "occurrence_id": "urn:dafrion:diagram:preview:629484872096c03954ce9d2e24d96f33:property:9a02cd780982f319ec756b15",
+   "source": {
+    "kind": "property",
+    "owner": "urn:daf:model:2b098f05-3cc7-4637-9a68-0dad07564747#element_bc75ab85_80aa_48a1_a87a_1336e2a59ffe",
+    "property": "https://freetakteam.github.io/DAF/property#status"
+   },
+   "role": "state",
+   "label": "state: Implemented",
+   "bounds": {
+    "x": 36.0,
+    "y": 430.0,
+    "width": 180.0,
+    "height": 40.0
+   },
+   "path": []
+  },
+  {
+   "occurrence_id": "urn:dafrion:diagram:preview:629484872096c03954ce9d2e24d96f33:property:e9be734643e46b0703c00ce6",
+   "source": {
+    "kind": "property",
+    "owner": "urn:daf:model:2b098f05-3cc7-4637-9a68-0dad07564747#element_6349628c_ac90_4998_96f4_3d58a6e231d5",
+    "property": "https://freetakteam.github.io/DAF/property#status"
+   },
+   "role": "state",
+   "label": "state: Implemented",
+   "bounds": {
+    "x": 36.0,
+    "y": 274.0,
+    "width": 180.0,
+    "height": 40.0
+   },
+   "path": []
+  }
+ ],
+ "selection": [
+  {
+   "iri": "urn:daf:model:2b098f05-3cc7-4637-9a68-0dad07564747#element_0005251c_21b3_461b_b27d_785d772aa1d6",
+   "kind": "resource",
+   "outcome": "included"
+  },
+  {
+   "iri": "urn:daf:model:2b098f05-3cc7-4637-9a68-0dad07564747#element_28c6a54f_9818_43fc_9aab_b707071fa070",
+   "kind": "resource",
+   "outcome": "included"
+  },
+  {
+   "iri": "urn:daf:model:2b098f05-3cc7-4637-9a68-0dad07564747#element_2a82b7e0_0366_4d1d_b2de_a9207480e60a",
+   "kind": "resource",
+   "outcome": "included"
+  },
+  {
+   "iri": "urn:daf:model:2b098f05-3cc7-4637-9a68-0dad07564747#element_2f6fc31f_5a56_47bf_9a1e_70d669eadeb0",
+   "kind": "resource",
+   "outcome": "included"
+  },
+  {
+   "iri": "urn:daf:model:2b098f05-3cc7-4637-9a68-0dad07564747#element_38e8c2f5_71b5_4386_8442_e98dceac1888",
+   "kind": "resource",
+   "outcome": "included"
+  },
+  {
+   "iri": "urn:daf:model:2b098f05-3cc7-4637-9a68-0dad07564747#element_5cd4a413_93b5_4e80_ab07_9e23789e4879",
+   "kind": "resource",
+   "outcome": "included"
+  },
+  {
+   "iri": "urn:daf:model:2b098f05-3cc7-4637-9a68-0dad07564747#element_6349628c_ac90_4998_96f4_3d58a6e231d5",
+   "kind": "resource",
+   "outcome": "included"
+  },
+  {
+   "iri": "urn:daf:model:2b098f05-3cc7-4637-9a68-0dad07564747#element_bc75ab85_80aa_48a1_a87a_1336e2a59ffe",
+   "kind": "resource",
+   "outcome": "included"
+  }
+ ],
+ "readiness": {
+  "status": "ready"
+ },
+ "diagnostics": [],
+ "source_revision": "5f120904bb43b6687acbc8649c7b8951a8be21388192822e0f27917345bc1a64",
+ "canonical_digest": "87675bda26a7d21c48d1d77d68866c6c07b18e83f730bfa190e19cb7f0c99c27",
+ "drop_targets": [
+  {
+   "target_id": "state|Implemented",
+   "accepts_role": "item",
+   "property": "https://freetakteam.github.io/DAF/property#status",
+   "lexical": "Implemented",
+   "datatype": "http://www.w3.org/2001/XMLSchema#string",
+   "label": "Move to Implemented",
+   "bounds": {
+    "x": 24.0,
+    "y": 24.0,
+    "width": 204.0,
+    "height": 458.0
+   }
+  }
+ ]
+}

@@ -1,0 +1,586 @@
+{
+ "schema_version": "1.0",
+ "diagram_type": "gantt",
+ "renderer_version": "dafrion-temporal/1.0.0",
+ "view_iri": "urn:dafrion:diagram:preview:64c34a7e589312f5e86a5f522a6884cf",
+ "width": 1427.2587601078167,
+ "height": 488.0,
+ "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"1427.259\" height=\"488\" viewBox=\"0 0 1427.259 488\">\n<g font-family=\"Arial, Helvetica, sans-serif\" font-size=\"12\">\n<line x1=\"309.189\" y1=\"68\" x2=\"309.189\" y2=\"464\" stroke=\"#3A4A5A5A\" stroke-width=\"1\" stroke-dasharray=\"7 5\" />\n<line x1=\"579.741\" y1=\"68\" x2=\"579.741\" y2=\"464\" stroke=\"#3A4A5A5A\" stroke-width=\"1\" stroke-dasharray=\"7 5\" />\n<line x1=\"850.294\" y1=\"68\" x2=\"850.294\" y2=\"464\" stroke=\"#3A4A5A5A\" stroke-width=\"1\" stroke-dasharray=\"7 5\" />\n<line x1=\"1120.846\" y1=\"68\" x2=\"1120.846\" y2=\"464\" stroke=\"#3A4A5A5A\" stroke-width=\"1\" stroke-dasharray=\"7 5\" />\n<line x1=\"1392.14\" y1=\"68\" x2=\"1392.14\" y2=\"464\" stroke=\"#3A4A5A5A\" stroke-width=\"1\" stroke-dasharray=\"7 5\" />\n<line x1=\"304\" y1=\"62\" x2=\"1403.259\" y2=\"62\" stroke=\"#3A4A5A\" stroke-width=\"1\" />\n<line x1=\"309.189\" y1=\"56\" x2=\"309.189\" y2=\"62\" stroke=\"#3A4A5A\" stroke-width=\"1\" />\n<text x=\"313.189\" y=\"36\" fill=\"#8FA3B5\" text-anchor=\"start\" dominant-baseline=\"middle\" data-wrapped=\"false\">Jan 2017</text>\n<line x1=\"579.741\" y1=\"56\" x2=\"579.741\" y2=\"62\" stroke=\"#3A4A5A\" stroke-width=\"1\" />\n<text x=\"583.741\" y=\"36\" fill=\"#8FA3B5\" text-anchor=\"start\" dominant-baseline=\"middle\" data-wrapped=\"false\">Jan 2018</text>\n<line x1=\"850.294\" y1=\"56\" x2=\"850.294\" y2=\"62\" stroke=\"#3A4A5A\" stroke-width=\"1\" />\n<text x=\"854.294\" y=\"36\" fill=\"#8FA3B5\" text-anchor=\"start\" dominant-baseline=\"middle\" data-wrapped=\"false\">Jan 2019</text>\n<line x1=\"1120.846\" y1=\"56\" x2=\"1120.846\" y2=\"62\" stroke=\"#3A4A5A\" stroke-width=\"1\" />\n<text x=\"1124.846\" y=\"36\" fill=\"#8FA3B5\" text-anchor=\"start\" dominant-baseline=\"middle\" data-wrapped=\"false\">Jan 2020</text>\n<line x1=\"1392.14\" y1=\"56\" x2=\"1392.14\" y2=\"62\" stroke=\"#3A4A5A\" stroke-width=\"1\" />\n<text x=\"1396.14\" y=\"36\" fill=\"#8FA3B5\" text-anchor=\"start\" dominant-baseline=\"middle\" data-wrapped=\"false\">Jan 2021</text>\n<rect x=\"24\" y=\"68\" width=\"1379.259\" height=\"24\" rx=\"3\" ry=\"3\" fill=\"#13283B\" stroke=\"#13283B\" stroke-width=\"1\"/>\n<text x=\"34\" y=\"80\" fill=\"#D8E4EE\" text-anchor=\"start\" dominant-baseline=\"middle\" data-wrapped=\"false\">Call Center Management</text>\n<text x=\"44\" y=\"109\" fill=\"#D8E4EE\" text-anchor=\"start\" dominant-baseline=\"middle\" data-wrapped=\"false\">Integrate Field with Call Center</text>\n<rect x=\"583.447\" y=\"100\" width=\"271.294\" height=\"18\" rx=\"3\" ry=\"3\" fill=\"#4AB9B546\" stroke=\"#4AB9B5\" stroke-width=\"1\"/>\n<rect x=\"583.447\" y=\"100\" width=\"6\" height=\"18\" rx=\"3\" ry=\"3\" fill=\"#B8DCF5\" stroke=\"#B8DCF5\" stroke-width=\"1\"/>\n<rect x=\"848.741\" y=\"100\" width=\"6\" height=\"18\" rx=\"3\" ry=\"3\" fill=\"#B8DCF5\" stroke=\"#B8DCF5\" stroke-width=\"1\"/>\n<rect x=\"24\" y=\"124\" width=\"1379.259\" height=\"24\" rx=\"3\" ry=\"3\" fill=\"#13283B\" stroke=\"#13283B\" stroke-width=\"1\"/>\n<text x=\"34\" y=\"136\" fill=\"#D8E4EE\" text-anchor=\"start\" dominant-baseline=\"middle\" data-wrapped=\"false\">Customer Management</text>\n<text x=\"44\" y=\"165\" fill=\"#D8E4EE\" text-anchor=\"start\" dominant-baseline=\"middle\" data-wrapped=\"false\">Customer Improvement</text>\n<rect x=\"309.189\" y=\"156\" width=\"549.259\" height=\"18\" rx=\"3\" ry=\"3\" fill=\"#4AB9B546\" stroke=\"#4AB9B5\" stroke-width=\"1\"/>\n<rect x=\"309.189\" y=\"156\" width=\"6\" height=\"18\" rx=\"3\" ry=\"3\" fill=\"#B8DCF5\" stroke=\"#B8DCF5\" stroke-width=\"1\"/>\n<rect x=\"852.447\" y=\"156\" width=\"6\" height=\"18\" rx=\"3\" ry=\"3\" fill=\"#B8DCF5\" stroke=\"#B8DCF5\" stroke-width=\"1\"/>\n<text x=\"44\" y=\"195\" fill=\"#D8E4EE\" text-anchor=\"start\" dominant-baseline=\"middle\" data-wrapped=\"false\">Multi-Channel Customer Journey</text>\n<rect x=\"580.482\" y=\"186\" width=\"275\" height=\"18\" rx=\"3\" ry=\"3\" fill=\"#4AB9B546\" stroke=\"#4AB9B5\" stroke-width=\"1\"/>\n<rect x=\"580.482\" y=\"186\" width=\"6\" height=\"18\" rx=\"3\" ry=\"3\" fill=\"#B8DCF5\" stroke=\"#B8DCF5\" stroke-width=\"1\"/>\n<rect x=\"849.482\" y=\"186\" width=\"6\" height=\"18\" rx=\"3\" ry=\"3\" fill=\"#B8DCF5\" stroke=\"#B8DCF5\" stroke-width=\"1\"/>\n<rect x=\"24\" y=\"210\" width=\"1379.259\" height=\"24\" rx=\"3\" ry=\"3\" fill=\"#13283B\" stroke=\"#13283B\" stroke-width=\"1\"/>\n<text x=\"34\" y=\"222\" fill=\"#D8E4EE\" text-anchor=\"start\" dominant-baseline=\"middle\" data-wrapped=\"false\">Finance</text>\n<text x=\"44\" y=\"251\" fill=\"#D8E4EE\" text-anchor=\"start\" dominant-baseline=\"middle\" data-wrapped=\"false\">Virtual Routing</text>\n<rect x=\"854.741\" y=\"242\" width=\"542.588\" height=\"18\" rx=\"3\" ry=\"3\" fill=\"#4AB9B546\" stroke=\"#4AB9B5\" stroke-width=\"1\"/>\n<rect x=\"854.741\" y=\"242\" width=\"6\" height=\"18\" rx=\"3\" ry=\"3\" fill=\"#B8DCF5\" stroke=\"#B8DCF5\" stroke-width=\"1\"/>\n<rect x=\"1391.329\" y=\"242\" width=\"6\" height=\"18\" rx=\"3\" ry=\"3\" fill=\"#B8DCF5\" stroke=\"#B8DCF5\" stroke-width=\"1\"/>\n<rect x=\"24\" y=\"266\" width=\"1379.259\" height=\"24\" rx=\"3\" ry=\"3\" fill=\"#13283B\" stroke=\"#13283B\" stroke-width=\"1\"/>\n<text x=\"34\" y=\"278\" fill=\"#D8E4EE\" text-anchor=\"start\" dominant-baseline=\"middle\" data-wrapped=\"false\">Go to Market</text>\n<text x=\"44\" y=\"307\" fill=\"#D8E4EE\" text-anchor=\"start\" dominant-baseline=\"middle\" data-wrapped=\"false\">Next gen Web Portal</text>\n<rect x=\"1120.846\" y=\"298\" width=\"272.035\" height=\"18\" rx=\"3\" ry=\"3\" fill=\"#4AB9B546\" stroke=\"#4AB9B5\" stroke-width=\"1\"/>\n<rect x=\"1120.846\" y=\"298\" width=\"6\" height=\"18\" rx=\"3\" ry=\"3\" fill=\"#B8DCF5\" stroke=\"#B8DCF5\" stroke-width=\"1\"/>\n<rect x=\"1386.881\" y=\"298\" width=\"6\" height=\"18\" rx=\"3\" ry=\"3\" fill=\"#B8DCF5\" stroke=\"#B8DCF5\" stroke-width=\"1\"/>\n<rect x=\"24\" y=\"322\" width=\"1379.259\" height=\"24\" rx=\"3\" ry=\"3\" fill=\"#13283B\" stroke=\"#13283B\" stroke-width=\"1\"/>\n<text x=\"34\" y=\"334\" fill=\"#D8E4EE\" text-anchor=\"start\" dominant-baseline=\"middle\" data-wrapped=\"false\">Marketing</text>\n<text x=\"44\" y=\"363\" fill=\"#D8E4EE\" text-anchor=\"start\" dominant-baseline=\"middle\" data-wrapped=\"false\">5G Program</text>\n<rect x=\"580.482\" y=\"354\" width=\"811.658\" height=\"18\" rx=\"3\" ry=\"3\" fill=\"#4AB9B546\" stroke=\"#4AB9B5\" stroke-width=\"1\"/>\n<rect x=\"580.482\" y=\"354\" width=\"6\" height=\"18\" rx=\"3\" ry=\"3\" fill=\"#B8DCF5\" stroke=\"#B8DCF5\" stroke-width=\"1\"/>\n<rect x=\"1386.14\" y=\"354\" width=\"6\" height=\"18\" rx=\"3\" ry=\"3\" fill=\"#B8DCF5\" stroke=\"#B8DCF5\" stroke-width=\"1\"/>\n<text x=\"44\" y=\"393\" fill=\"#D8E4EE\" text-anchor=\"start\" dominant-baseline=\"middle\" data-wrapped=\"false\">Big Data &amp; Search Solutions</text>\n<rect x=\"580.482\" y=\"384\" width=\"541.846\" height=\"18\" rx=\"3\" ry=\"3\" fill=\"#4AB9B546\" stroke=\"#4AB9B5\" stroke-width=\"1\"/>\n<rect x=\"580.482\" y=\"384\" width=\"6\" height=\"18\" rx=\"3\" ry=\"3\" fill=\"#B8DCF5\" stroke=\"#B8DCF5\" stroke-width=\"1\"/>\n<rect x=\"1116.329\" y=\"384\" width=\"6\" height=\"18\" rx=\"3\" ry=\"3\" fill=\"#B8DCF5\" stroke=\"#B8DCF5\" stroke-width=\"1\"/>\n<rect x=\"24\" y=\"408\" width=\"1379.259\" height=\"24\" rx=\"3\" ry=\"3\" fill=\"#13283B\" stroke=\"#13283B\" stroke-width=\"1\"/>\n<text x=\"34\" y=\"420\" fill=\"#D8E4EE\" text-anchor=\"start\" dominant-baseline=\"middle\" data-wrapped=\"false\">Workforce Strategy</text>\n<text x=\"44\" y=\"449\" fill=\"#D8E4EE\" text-anchor=\"start\" dominant-baseline=\"middle\" data-wrapped=\"false\">Account Setup and Verification</text>\n<rect x=\"1125.294\" y=\"440\" width=\"273.518\" height=\"18\" rx=\"3\" ry=\"3\" fill=\"#4AB9B546\" stroke=\"#4AB9B5\" stroke-width=\"1\"/>\n<rect x=\"1125.294\" y=\"440\" width=\"6\" height=\"18\" rx=\"3\" ry=\"3\" fill=\"#B8DCF5\" stroke=\"#B8DCF5\" stroke-width=\"1\"/>\n<rect x=\"1392.811\" y=\"440\" width=\"6\" height=\"18\" rx=\"3\" ry=\"3\" fill=\"#B8DCF5\" stroke=\"#B8DCF5\" stroke-width=\"1\"/>\n</g>\n</svg>\n",
+ "hits": [
+  {
+   "occurrence_id": "urn:dafrion:diagram:preview:64c34a7e589312f5e86a5f522a6884cf:node:156d8f844e81289196b7b72d",
+   "source": {
+    "kind": "resource",
+    "iri": "urn:daf:model:2b098f05-3cc7-4637-9a68-0dad07564747#element_a00ea41c_9bb0_4710_afa8_1529dd3c30c5"
+   },
+   "role": "lane",
+   "label": "Workforce Strategy",
+   "bounds": {
+    "x": 24.0,
+    "y": 408.0,
+    "width": 280.0,
+    "height": 24.0
+   },
+   "path": []
+  },
+  {
+   "occurrence_id": "urn:dafrion:diagram:preview:64c34a7e589312f5e86a5f522a6884cf:node:20da6d59a880fd987c6af2a8",
+   "source": {
+    "kind": "resource",
+    "iri": "urn:daf:model:2b098f05-3cc7-4637-9a68-0dad07564747#element_2f6fc31f_5a56_47bf_9a1e_70d669eadeb0"
+   },
+   "role": "item",
+   "label": "Multi-Channel Customer Journey",
+   "bounds": {
+    "x": 580.4824797843667,
+    "y": 186.0,
+    "width": 275.0,
+    "height": 18.0
+   },
+   "path": []
+  },
+  {
+   "occurrence_id": "urn:dafrion:diagram:preview:64c34a7e589312f5e86a5f522a6884cf:node:474323ed41ff779e5ad7460a",
+   "source": {
+    "kind": "resource",
+    "iri": "urn:daf:model:2b098f05-3cc7-4637-9a68-0dad07564747#element_38e8c2f5_71b5_4386_8442_e98dceac1888"
+   },
+   "role": "item",
+   "label": "Big Data & Search Solutions",
+   "bounds": {
+    "x": 580.4824797843667,
+    "y": 384.0,
+    "width": 541.8463611859838,
+    "height": 18.0
+   },
+   "path": []
+  },
+  {
+   "occurrence_id": "urn:dafrion:diagram:preview:64c34a7e589312f5e86a5f522a6884cf:node:5057f45aa0b0ed4920f943b0",
+   "source": {
+    "kind": "resource",
+    "iri": "urn:daf:model:2b098f05-3cc7-4637-9a68-0dad07564747#element_bc75ab85_80aa_48a1_a87a_1336e2a59ffe"
+   },
+   "role": "item",
+   "label": "Virtual Routing",
+   "bounds": {
+    "x": 854.7412398921833,
+    "y": 242.0,
+    "width": 542.5876010781672,
+    "height": 18.0
+   },
+   "path": []
+  },
+  {
+   "occurrence_id": "urn:dafrion:diagram:preview:64c34a7e589312f5e86a5f522a6884cf:node:61777b313e7b28c3603622e5",
+   "source": {
+    "kind": "resource",
+    "iri": "urn:daf:model:2b098f05-3cc7-4637-9a68-0dad07564747#element_f62753c2_c1fe_439c_a086_8add44469a36"
+   },
+   "role": "lane",
+   "label": "Call Center Management",
+   "bounds": {
+    "x": 24.0,
+    "y": 68.0,
+    "width": 280.0,
+    "height": 24.0
+   },
+   "path": []
+  },
+  {
+   "occurrence_id": "urn:dafrion:diagram:preview:64c34a7e589312f5e86a5f522a6884cf:node:92f8ee8658792b8372fe0111",
+   "source": {
+    "kind": "resource",
+    "iri": "urn:daf:model:2b098f05-3cc7-4637-9a68-0dad07564747#element_28c6a54f_9818_43fc_9aab_b707071fa070"
+   },
+   "role": "item",
+   "label": "5G Program",
+   "bounds": {
+    "x": 580.4824797843667,
+    "y": 354.0,
+    "width": 811.6576819407007,
+    "height": 18.0
+   },
+   "path": []
+  },
+  {
+   "occurrence_id": "urn:dafrion:diagram:preview:64c34a7e589312f5e86a5f522a6884cf:node:a1ce4f747a5458c00108ac4f",
+   "source": {
+    "kind": "resource",
+    "iri": "urn:daf:model:2b098f05-3cc7-4637-9a68-0dad07564747#element_6349628c_ac90_4998_96f4_3d58a6e231d5"
+   },
+   "role": "item",
+   "label": "Integrate Field with Call Center",
+   "bounds": {
+    "x": 583.4474393530998,
+    "y": 100.0,
+    "width": 271.2938005390836,
+    "height": 18.0
+   },
+   "path": []
+  },
+  {
+   "occurrence_id": "urn:dafrion:diagram:preview:64c34a7e589312f5e86a5f522a6884cf:node:bc8f41ce373f19d17c70fc2c",
+   "source": {
+    "kind": "resource",
+    "iri": "urn:daf:model:2b098f05-3cc7-4637-9a68-0dad07564747#element_5cd4a413_93b5_4e80_ab07_9e23789e4879"
+   },
+   "role": "item",
+   "label": "Account Setup and Verification",
+   "bounds": {
+    "x": 1125.2938005390836,
+    "y": 440.0,
+    "width": 273.51752021563357,
+    "height": 18.0
+   },
+   "path": []
+  },
+  {
+   "occurrence_id": "urn:dafrion:diagram:preview:64c34a7e589312f5e86a5f522a6884cf:node:c1907b55fd4451f945e30d88",
+   "source": {
+    "kind": "resource",
+    "iri": "urn:daf:model:2b098f05-3cc7-4637-9a68-0dad07564747#element_2a82b7e0_0366_4d1d_b2de_a9207480e60a"
+   },
+   "role": "item",
+   "label": "Next gen Web Portal",
+   "bounds": {
+    "x": 1120.8463611859838,
+    "y": 298.0,
+    "width": 272.0350404312669,
+    "height": 18.0
+   },
+   "path": []
+  },
+  {
+   "occurrence_id": "urn:dafrion:diagram:preview:64c34a7e589312f5e86a5f522a6884cf:node:dfa5862a5af423088b7fe9d0",
+   "source": {
+    "kind": "resource",
+    "iri": "urn:daf:model:2b098f05-3cc7-4637-9a68-0dad07564747#element_3d715e6e_8389_4c43_b145_816269159dfe"
+   },
+   "role": "lane",
+   "label": "Customer Management",
+   "bounds": {
+    "x": 24.0,
+    "y": 124.0,
+    "width": 280.0,
+    "height": 24.0
+   },
+   "path": []
+  },
+  {
+   "occurrence_id": "urn:dafrion:diagram:preview:64c34a7e589312f5e86a5f522a6884cf:node:e14e9e5ebc6a800528708cd6",
+   "source": {
+    "kind": "resource",
+    "iri": "urn:daf:model:2b098f05-3cc7-4637-9a68-0dad07564747#element_4fbef036_eff5_449d_8a33_c1402ffd3bc8"
+   },
+   "role": "lane",
+   "label": "Marketing",
+   "bounds": {
+    "x": 24.0,
+    "y": 322.0,
+    "width": 280.0,
+    "height": 24.0
+   },
+   "path": []
+  },
+  {
+   "occurrence_id": "urn:dafrion:diagram:preview:64c34a7e589312f5e86a5f522a6884cf:node:e41a7d0271c86e6b818d3bcf",
+   "source": {
+    "kind": "resource",
+    "iri": "urn:daf:model:2b098f05-3cc7-4637-9a68-0dad07564747#element_d82506bc_37f0_4753_99c4_e9978190bfe0"
+   },
+   "role": "lane",
+   "label": "Finance",
+   "bounds": {
+    "x": 24.0,
+    "y": 210.0,
+    "width": 280.0,
+    "height": 24.0
+   },
+   "path": []
+  },
+  {
+   "occurrence_id": "urn:dafrion:diagram:preview:64c34a7e589312f5e86a5f522a6884cf:node:fc45d3a5bf7e163f19eaa7f7",
+   "source": {
+    "kind": "resource",
+    "iri": "urn:daf:model:2b098f05-3cc7-4637-9a68-0dad07564747#element_4fbf844c_01f3_423f_9d8c_24246e008d6e"
+   },
+   "role": "lane",
+   "label": "Go to Market",
+   "bounds": {
+    "x": 24.0,
+    "y": 266.0,
+    "width": 280.0,
+    "height": 24.0
+   },
+   "path": []
+  },
+  {
+   "occurrence_id": "urn:dafrion:diagram:preview:64c34a7e589312f5e86a5f522a6884cf:node:fdb3807d2589cf4dbf0a3568",
+   "source": {
+    "kind": "resource",
+    "iri": "urn:daf:model:2b098f05-3cc7-4637-9a68-0dad07564747#element_0005251c_21b3_461b_b27d_785d772aa1d6"
+   },
+   "role": "item",
+   "label": "Customer Improvement",
+   "bounds": {
+    "x": 309.188679245283,
+    "y": 156.0,
+    "width": 549.2587601078167,
+    "height": 18.0
+   },
+   "path": []
+  },
+  {
+   "occurrence_id": "urn:dafrion:diagram:preview:64c34a7e589312f5e86a5f522a6884cf:property:0f81351bc1a8ba0064273b16",
+   "source": {
+    "kind": "property",
+    "owner": "urn:daf:model:2b098f05-3cc7-4637-9a68-0dad07564747#element_5cd4a413_93b5_4e80_ab07_9e23789e4879",
+    "property": "https://freetakteam.github.io/DAF/property#dInitiative__finishDate"
+   },
+   "role": "end",
+   "label": "Account Setup and Verification end",
+   "bounds": {
+    "x": 1392.8113207547171,
+    "y": 440.0,
+    "width": 6.0,
+    "height": 18.0
+   },
+   "path": []
+  },
+  {
+   "occurrence_id": "urn:dafrion:diagram:preview:64c34a7e589312f5e86a5f522a6884cf:property:0fd46696ffedd43c438837d7",
+   "source": {
+    "kind": "property",
+    "owner": "urn:daf:model:2b098f05-3cc7-4637-9a68-0dad07564747#element_0005251c_21b3_461b_b27d_785d772aa1d6",
+    "property": "https://freetakteam.github.io/DAF/property#dInitiative__startDate"
+   },
+   "role": "start",
+   "label": "Customer Improvement start",
+   "bounds": {
+    "x": 309.188679245283,
+    "y": 156.0,
+    "width": 6.0,
+    "height": 18.0
+   },
+   "path": []
+  },
+  {
+   "occurrence_id": "urn:dafrion:diagram:preview:64c34a7e589312f5e86a5f522a6884cf:property:2068c52f1a0f7e7f48b5b9f6",
+   "source": {
+    "kind": "property",
+    "owner": "urn:daf:model:2b098f05-3cc7-4637-9a68-0dad07564747#element_2a82b7e0_0366_4d1d_b2de_a9207480e60a",
+    "property": "https://freetakteam.github.io/DAF/property#dInitiative__startDate"
+   },
+   "role": "start",
+   "label": "Next gen Web Portal start",
+   "bounds": {
+    "x": 1120.8463611859838,
+    "y": 298.0,
+    "width": 6.0,
+    "height": 18.0
+   },
+   "path": []
+  },
+  {
+   "occurrence_id": "urn:dafrion:diagram:preview:64c34a7e589312f5e86a5f522a6884cf:property:251807da549b1cbf61343b8b",
+   "source": {
+    "kind": "property",
+    "owner": "urn:daf:model:2b098f05-3cc7-4637-9a68-0dad07564747#element_2f6fc31f_5a56_47bf_9a1e_70d669eadeb0",
+    "property": "https://freetakteam.github.io/DAF/property#dInitiative__finishDate"
+   },
+   "role": "end",
+   "label": "Multi-Channel Customer Journey end",
+   "bounds": {
+    "x": 849.4824797843667,
+    "y": 186.0,
+    "width": 6.0,
+    "height": 18.0
+   },
+   "path": []
+  },
+  {
+   "occurrence_id": "urn:dafrion:diagram:preview:64c34a7e589312f5e86a5f522a6884cf:property:2f382213790b84a54254d9d6",
+   "source": {
+    "kind": "property",
+    "owner": "urn:daf:model:2b098f05-3cc7-4637-9a68-0dad07564747#element_28c6a54f_9818_43fc_9aab_b707071fa070",
+    "property": "https://freetakteam.github.io/DAF/property#dInitiative__finishDate"
+   },
+   "role": "end",
+   "label": "5G Program end",
+   "bounds": {
+    "x": 1386.1401617250674,
+    "y": 354.0,
+    "width": 6.0,
+    "height": 18.0
+   },
+   "path": []
+  },
+  {
+   "occurrence_id": "urn:dafrion:diagram:preview:64c34a7e589312f5e86a5f522a6884cf:property:31a5e1fde37b2cea3adadf4b",
+   "source": {
+    "kind": "property",
+    "owner": "urn:daf:model:2b098f05-3cc7-4637-9a68-0dad07564747#element_6349628c_ac90_4998_96f4_3d58a6e231d5",
+    "property": "https://freetakteam.github.io/DAF/property#dInitiative__startDate"
+   },
+   "role": "start",
+   "label": "Integrate Field with Call Center start",
+   "bounds": {
+    "x": 583.4474393530998,
+    "y": 100.0,
+    "width": 6.0,
+    "height": 18.0
+   },
+   "path": []
+  },
+  {
+   "occurrence_id": "urn:dafrion:diagram:preview:64c34a7e589312f5e86a5f522a6884cf:property:3dbe4baaa5c0bd4f2775aa93",
+   "source": {
+    "kind": "property",
+    "owner": "urn:daf:model:2b098f05-3cc7-4637-9a68-0dad07564747#element_bc75ab85_80aa_48a1_a87a_1336e2a59ffe",
+    "property": "https://freetakteam.github.io/DAF/property#dInitiative__startDate"
+   },
+   "role": "start",
+   "label": "Virtual Routing start",
+   "bounds": {
+    "x": 854.7412398921833,
+    "y": 242.0,
+    "width": 6.0,
+    "height": 18.0
+   },
+   "path": []
+  },
+  {
+   "occurrence_id": "urn:dafrion:diagram:preview:64c34a7e589312f5e86a5f522a6884cf:property:585cc76699e5eb8d146b92b0",
+   "source": {
+    "kind": "property",
+    "owner": "urn:daf:model:2b098f05-3cc7-4637-9a68-0dad07564747#element_28c6a54f_9818_43fc_9aab_b707071fa070",
+    "property": "https://freetakteam.github.io/DAF/property#dInitiative__startDate"
+   },
+   "role": "start",
+   "label": "5G Program start",
+   "bounds": {
+    "x": 580.4824797843667,
+    "y": 354.0,
+    "width": 6.0,
+    "height": 18.0
+   },
+   "path": []
+  },
+  {
+   "occurrence_id": "urn:dafrion:diagram:preview:64c34a7e589312f5e86a5f522a6884cf:property:7278c1200c57c6eceb34dea7",
+   "source": {
+    "kind": "property",
+    "owner": "urn:daf:model:2b098f05-3cc7-4637-9a68-0dad07564747#element_38e8c2f5_71b5_4386_8442_e98dceac1888",
+    "property": "https://freetakteam.github.io/DAF/property#dInitiative__finishDate"
+   },
+   "role": "end",
+   "label": "Big Data & Search Solutions end",
+   "bounds": {
+    "x": 1116.3288409703505,
+    "y": 384.0,
+    "width": 6.0,
+    "height": 18.0
+   },
+   "path": []
+  },
+  {
+   "occurrence_id": "urn:dafrion:diagram:preview:64c34a7e589312f5e86a5f522a6884cf:property:780b234a8f9c688a151b6340",
+   "source": {
+    "kind": "property",
+    "owner": "urn:daf:model:2b098f05-3cc7-4637-9a68-0dad07564747#element_6349628c_ac90_4998_96f4_3d58a6e231d5",
+    "property": "https://freetakteam.github.io/DAF/property#dInitiative__finishDate"
+   },
+   "role": "end",
+   "label": "Integrate Field with Call Center end",
+   "bounds": {
+    "x": 848.7412398921833,
+    "y": 100.0,
+    "width": 6.0,
+    "height": 18.0
+   },
+   "path": []
+  },
+  {
+   "occurrence_id": "urn:dafrion:diagram:preview:64c34a7e589312f5e86a5f522a6884cf:property:a03e54f0e0612c4726f89482",
+   "source": {
+    "kind": "property",
+    "owner": "urn:daf:model:2b098f05-3cc7-4637-9a68-0dad07564747#element_bc75ab85_80aa_48a1_a87a_1336e2a59ffe",
+    "property": "https://freetakteam.github.io/DAF/property#dInitiative__finishDate"
+   },
+   "role": "end",
+   "label": "Virtual Routing end",
+   "bounds": {
+    "x": 1391.3288409703505,
+    "y": 242.0,
+    "width": 6.0,
+    "height": 18.0
+   },
+   "path": []
+  },
+  {
+   "occurrence_id": "urn:dafrion:diagram:preview:64c34a7e589312f5e86a5f522a6884cf:property:b9d2326829f6a324721c49a2",
+   "source": {
+    "kind": "property",
+    "owner": "urn:daf:model:2b098f05-3cc7-4637-9a68-0dad07564747#element_0005251c_21b3_461b_b27d_785d772aa1d6",
+    "property": "https://freetakteam.github.io/DAF/property#dInitiative__finishDate"
+   },
+   "role": "end",
+   "label": "Customer Improvement end",
+   "bounds": {
+    "x": 852.4474393530998,
+    "y": 156.0,
+    "width": 6.0,
+    "height": 18.0
+   },
+   "path": []
+  },
+  {
+   "occurrence_id": "urn:dafrion:diagram:preview:64c34a7e589312f5e86a5f522a6884cf:property:c5283cfb6e5e0d9336ef9865",
+   "source": {
+    "kind": "property",
+    "owner": "urn:daf:model:2b098f05-3cc7-4637-9a68-0dad07564747#element_5cd4a413_93b5_4e80_ab07_9e23789e4879",
+    "property": "https://freetakteam.github.io/DAF/property#dInitiative__startDate"
+   },
+   "role": "start",
+   "label": "Account Setup and Verification start",
+   "bounds": {
+    "x": 1125.2938005390836,
+    "y": 440.0,
+    "width": 6.0,
+    "height": 18.0
+   },
+   "path": []
+  },
+  {
+   "occurrence_id": "urn:dafrion:diagram:preview:64c34a7e589312f5e86a5f522a6884cf:property:c98c17014193e2d51b7d0354",
+   "source": {
+    "kind": "property",
+    "owner": "urn:daf:model:2b098f05-3cc7-4637-9a68-0dad07564747#element_38e8c2f5_71b5_4386_8442_e98dceac1888",
+    "property": "https://freetakteam.github.io/DAF/property#dInitiative__startDate"
+   },
+   "role": "start",
+   "label": "Big Data & Search Solutions start",
+   "bounds": {
+    "x": 580.4824797843667,
+    "y": 384.0,
+    "width": 6.0,
+    "height": 18.0
+   },
+   "path": []
+  },
+  {
+   "occurrence_id": "urn:dafrion:diagram:preview:64c34a7e589312f5e86a5f522a6884cf:property:ee6d4bcf5bef355d8da94946",
+   "source": {
+    "kind": "property",
+    "owner": "urn:daf:model:2b098f05-3cc7-4637-9a68-0dad07564747#element_2a82b7e0_0366_4d1d_b2de_a9207480e60a",
+    "property": "https://freetakteam.github.io/DAF/property#dInitiative__finishDate"
+   },
+   "role": "end",
+   "label": "Next gen Web Portal end",
+   "bounds": {
+    "x": 1386.8814016172507,
+    "y": 298.0,
+    "width": 6.0,
+    "height": 18.0
+   },
+   "path": []
+  },
+  {
+   "occurrence_id": "urn:dafrion:diagram:preview:64c34a7e589312f5e86a5f522a6884cf:property:fbc357e65fd9caf03e2067a8",
+   "source": {
+    "kind": "property",
+    "owner": "urn:daf:model:2b098f05-3cc7-4637-9a68-0dad07564747#element_2f6fc31f_5a56_47bf_9a1e_70d669eadeb0",
+    "property": "https://freetakteam.github.io/DAF/property#dInitiative__startDate"
+   },
+   "role": "start",
+   "label": "Multi-Channel Customer Journey start",
+   "bounds": {
+    "x": 580.4824797843667,
+    "y": 186.0,
+    "width": 6.0,
+    "height": 18.0
+   },
+   "path": []
+  }
+ ],
+ "selection": [
+  {
+   "iri": "urn:daf:model:2b098f05-3cc7-4637-9a68-0dad07564747#element_0005251c_21b3_461b_b27d_785d772aa1d6",
+   "kind": "resource",
+   "outcome": "included"
+  },
+  {
+   "iri": "urn:daf:model:2b098f05-3cc7-4637-9a68-0dad07564747#element_28c6a54f_9818_43fc_9aab_b707071fa070",
+   "kind": "resource",
+   "outcome": "included"
+  },
+  {
+   "iri": "urn:daf:model:2b098f05-3cc7-4637-9a68-0dad07564747#element_2a82b7e0_0366_4d1d_b2de_a9207480e60a",
+   "kind": "resource",
+   "outcome": "included"
+  },
+  {
+   "iri": "urn:daf:model:2b098f05-3cc7-4637-9a68-0dad07564747#element_2f6fc31f_5a56_47bf_9a1e_70d669eadeb0",
+   "kind": "resource",
+   "outcome": "included"
+  },
+  {
+   "iri": "urn:daf:model:2b098f05-3cc7-4637-9a68-0dad07564747#element_38e8c2f5_71b5_4386_8442_e98dceac1888",
+   "kind": "resource",
+   "outcome": "included"
+  },
+  {
+   "iri": "urn:daf:model:2b098f05-3cc7-4637-9a68-0dad07564747#element_5cd4a413_93b5_4e80_ab07_9e23789e4879",
+   "kind": "resource",
+   "outcome": "included"
+  },
+  {
+   "iri": "urn:daf:model:2b098f05-3cc7-4637-9a68-0dad07564747#element_6349628c_ac90_4998_96f4_3d58a6e231d5",
+   "kind": "resource",
+   "outcome": "included"
+  },
+  {
+   "iri": "urn:daf:model:2b098f05-3cc7-4637-9a68-0dad07564747#element_bc75ab85_80aa_48a1_a87a_1336e2a59ffe",
+   "kind": "resource",
+   "outcome": "included"
+  }
+ ],
+ "readiness": {
+  "status": "ready_with_warnings",
+  "warnings": [
+   "7 participant(s) lack a value for `group`",
+   "8 participant(s) lack a value for `actual_start`",
+   "8 participant(s) lack a value for `actual_end`",
+   "8 participant(s) lack a value for `date_provenance`"
+  ]
+ },
+ "diagnostics": [
+  "lane `Customer Management` is shown because `Customer Improvement` is linked to it; it was not selected",
+  "lane `Marketing` is shown because `5G Program` is linked to it; it was not selected",
+  "lane `Go to Market` is shown because `Next gen Web Portal` is linked to it; it was not selected",
+  "lane `Workforce Strategy` is shown because `Account Setup and Verification` is linked to it; it was not selected",
+  "lane `Call Center Management` is shown because `Integrate Field with Call Center` is linked to it; it was not selected",
+  "lane `Finance` is shown because `Virtual Routing` is linked to it; it was not selected",
+  "8 lane membership(s) come from first-class relationships and are shown by position",
+  "actuals unavailable: no item has usable bound planned and actual date ranges; missing dates stay unavailable, and health never establishes completion"
+ ],
+ "source_revision": "5f120904bb43b6687acbc8649c7b8951a8be21388192822e0f27917345bc1a64",
+ "canonical_digest": "4ee7cafe6ee865cb43511374bd4bd8680aa238270b85825cf8a3d1be8406841d",
+ "date_axes": [
+  {
+   "roles": [
+    "start",
+    "end",
+    "milestone_date"
+   ],
+   "origin": "2016-12-25",
+   "x0": 304.0,
+   "units_per_day": 0.7412398921832885
+  }
+ ],
+ "actuals": {
+  "state": "unavailable",
+  "reason": "no item has usable bound planned and actual date ranges; missing dates stay unavailable, and health never establishes completion"
+ }
+}

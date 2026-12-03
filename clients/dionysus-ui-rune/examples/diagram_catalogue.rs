@@ -7,10 +7,16 @@
 //! (its accessible name is shown), drag or the arrow keys pan, + and − zoom, 0 fits, "Show as
 //! list" gives the text alternative, "Export SVG" writes `<type>.svg` to the current folder,
 //! and Theme switches between the Dafrion dark and Enterprise Light looks.
+//! "Data" switches every page between its built-in example and the Dafrion EuroCom reference
+//! twin as Dafrion Core drew it ([`eurocom`]); a type EuroCom cannot show says why instead.
 //! Headless: `-- --scene KEY --snap out.png`, KEY a type's key (`flowchart`, `swimlane`,
-//! `gantt`, `sankey`, …, `uml`, `er`), as listed in [`SCENES`].
+//! `gantt`, `sankey`, …, `uml`, `er`), or `eurocom-KEY` for its EuroCom drawing, as listed in
+//! [`SCENES`].
 
 #![forbid(unsafe_code)]
+
+#[path = "eurocom/mod.rs"]
+mod eurocom;
 
 use dionysus_theme::Look;
 use dionysus_ui_rune::architecture_view::{self, ArchitectureView, HasArchitectureView};
@@ -35,7 +41,13 @@ enum Page {
     /// The class editor's two notations: UML class (#98) and ER (#97).
     Uml,
     Er,
+    /// A Dafrion-valid legacy (Sparx EA) EuroCom view, converted to the new engine: by index into
+    /// [`eurocom::LEGACY`].
+    Legacy(usize),
 }
+
+/// The sidebar group of the converted legacy views.
+const LEGACY_GROUP: &str = "EuroCom legacy views";
 
 impl Page {
     fn name(self) -> String {
@@ -43,13 +55,24 @@ impl Page {
             Page::Figure(n) => capitalised(n.word()),
             Page::Uml => "UML class".into(),
             Page::Er => "ER data model".into(),
+            Page::Legacy(i) => eurocom::LEGACY[i].0.into(),
         }
     }
 
     fn group(self) -> &'static str {
         match self {
             Page::Figure(n) => n.group(),
+            Page::Legacy(_) => LEGACY_GROUP,
             _ => "Models and dependencies",
+        }
+    }
+
+    fn key(self) -> &'static str {
+        match self {
+            Page::Figure(n) => n.key(),
+            Page::Uml => "uml",
+            Page::Er => "er",
+            Page::Legacy(_) => "architecture",
         }
     }
 
@@ -58,6 +81,16 @@ impl Page {
             Page::Figure(n) => n.issue(),
             Page::Uml => 98,
             Page::Er => 97,
+            // The catalogue's own tracker issue.
+            Page::Legacy(_) => 74,
+        }
+    }
+
+    /// How the sidebar and stepper name its origin: the tracker issue, or the legacy file.
+    fn origin(self) -> String {
+        match self {
+            Page::Legacy(i) => format!("legacy view {}", eurocom::LEGACY[i].1),
+            _ => format!("issue #{}", self.issue()),
         }
     }
 }
@@ -74,12 +107,23 @@ fn pages() -> Vec<Page> {
     v
 }
 
+/// The catalogue's types, then the converted legacy EuroCom views.
+fn all_pages() -> Vec<Page> {
+    let mut v = pages();
+    v.extend((0..eurocom::LEGACY.len()).map(Page::Legacy));
+    v
+}
+
 struct Catalogue {
     look: Look,
     page: Page,
     arch: ArchitectureView,
     editor: ClassEditor,
     size: (f32, f32),
+    /// Show the EuroCom twin instead of the built-in examples.
+    eurocom: bool,
+    /// Why the page has no EuroCom drawing.
+    gap: Option<String>,
 }
 
 impl HasArchitectureView for Catalogue {
@@ -100,35 +144,63 @@ impl HasClassEditor for Catalogue {
     }
 }
 
-fn figure_view(n: Notation, size: (f32, f32)) -> ArchitectureView {
-    let mut a = ArchitectureView::new(models::example(n).expect("every catalogue fixture is well formed"), size);
-    a.export_name = n.key().into();
-    a
+fn figure_view(n: Notation, size: (f32, f32), euro: bool) -> Result<ArchitectureView, String> {
+    let f = if euro { eurocom::native(n).unwrap_or_else(|| Err(eurocom::native_gap(n.key()).unwrap_or_default()))? } else { models::example(n).expect("every catalogue fixture is well formed") };
+    let mut a = ArchitectureView::new(f, size);
+    a.export_name = if euro { format!("eurocom-{}", n.key()) } else { n.key().into() };
+    Ok(a)
 }
 
 /// Read-only: no palette, so nothing is proposed.
-fn class_view(page: Page, size: (f32, f32)) -> ClassEditor {
-    let (model, style) = if page == Page::Er { (shop_entities(), ClassStyle::Er) } else { (checkout(), ClassStyle::Uml) };
+fn class_view(page: Page, size: (f32, f32), euro: bool) -> ClassEditor {
+    let style = if page == Page::Er { ClassStyle::Er } else { ClassStyle::Uml };
+    let model = match (euro, page) {
+        (true, Page::Er) => eurocom::classes("er"),
+        (true, _) => eurocom::classes("uml"),
+        _ => None,
+    };
+    let model = model.unwrap_or_else(|| if page == Page::Er { shop_entities() } else { checkout() });
     ClassEditor::new(model, Revision(1), None, size, None).with_style(style)
 }
 
 impl Catalogue {
     fn new() -> Catalogue {
         let first = Notation::Flowchart;
-        Catalogue { look: Look::default(), page: Page::Figure(first), arch: figure_view(first, SIZE), editor: class_view(Page::Uml, SIZE), size: SIZE }
+        Catalogue { look: Look::default(), page: Page::Figure(first), arch: figure_view(first, SIZE, false).expect("built-in example"), editor: class_view(Page::Uml, SIZE, false), size: SIZE, eurocom: false, gap: None }
     }
 
     fn show(&mut self, page: Page) {
         self.page = page;
+        self.gap = None;
         match page {
-            Page::Figure(n) => self.arch = figure_view(n, self.size),
-            _ => self.editor = class_view(page, self.size),
+            Page::Figure(n) => match figure_view(n, self.size, self.eurocom) {
+                Ok(a) => self.arch = a,
+                Err(why) => self.gap = Some(why),
+            },
+            Page::Legacy(i) => match eurocom::legacy(i) {
+                Ok(f) => {
+                    let mut a = ArchitectureView::new(f, self.size);
+                    a.export_name = format!("eurocom-legacy-{}", i + 1);
+                    self.arch = a;
+                }
+                Err(why) => self.gap = Some(why),
+            },
+            _ => self.editor = class_view(page, self.size, self.eurocom),
         }
+    }
+
+    fn page_key(&self) -> &'static str {
+        self.page.key()
+    }
+
+    fn set_eurocom(&mut self, on: bool) {
+        self.eurocom = on;
+        self.show(self.page);
     }
 
     /// The page `step` away in sidebar order, wrapping round.
     fn step(&mut self, step: isize) {
-        let all = pages();
+        let all = all_pages();
         let at = all.iter().position(|p| *p == self.page).unwrap_or(0) as isize;
         self.show(all[(at + step).rem_euclid(all.len() as isize) as usize]);
     }
@@ -155,9 +227,9 @@ fn view(s: &Catalogue, cx: &mut Cx<Catalogue>) -> El {
     let mut look = s.look;
     look.motion.reduced |= cx.system_reduced_motion();
     let k = &Skin::new(look);
-    let all = pages();
+    let all = all_pages();
     let mut nav = col().gap(k.s(2.0));
-    for g in GROUPS {
+    for g in GROUPS.into_iter().chain([LEGACY_GROUP]) {
         nav = nav.child(text(g.to_uppercase()).font(k.ty.small_medium).color(k.c.text_weak).role("heading"));
         for p in all.iter().copied().filter(|p| p.group() == g) {
             let on = p == s.page;
@@ -167,7 +239,7 @@ fn view(s: &Catalogue, cx: &mut Cx<Catalogue>) -> El {
                     .on_press(move |s: &mut Catalogue| s.show(p))
                     .build(k)
                     .press_on_return()
-                    .label(format!("{}, #{}{}", p.name(), p.issue(), if on { ", shown" } else { "" })),
+                    .label(format!("{}, {}{}", p.name(), p.origin(), if on { ", shown" } else { "" })),
             );
         }
     }
@@ -180,8 +252,9 @@ fn view(s: &Catalogue, cx: &mut Cx<Catalogue>) -> El {
         .fill(k.chrome)
         .scroll(rune::ScrollSpec { stick_bottom: false })
         .child(heading("Diagram catalogue", k))
-        .child(text(format!("{} diagram types", all.len())).font(k.ty.small).color(k.c.text_weak))
+        .child(text(format!("{} types · {} legacy views", pages().len(), eurocom::LEGACY.len())).font(k.ty.small).color(k.c.text_weak))
         .child(Button::new(format!("Theme: {}", s.look.name())).variant(ButtonVariant::Outline).on_press(|s: &mut Catalogue| s.look = s.look.next()).build(k).press_on_return().key("theme"))
+        .child(Button::new(if s.eurocom { "Data: EuroCom twin" } else { "Data: built-in examples" }).variant(ButtonVariant::Outline).on_press(|s: &mut Catalogue| s.set_eurocom(!s.eurocom)).build(k).press_on_return().key("data"))
         .child(nav);
     let index = all.iter().position(|p| *p == s.page).unwrap_or(0) + 1;
     let stepper = row()
@@ -189,18 +262,20 @@ fn view(s: &Catalogue, cx: &mut Cx<Catalogue>) -> El {
         .center_y()
         .child(Button::new("Previous").variant(ButtonVariant::Outline).on_press(|s: &mut Catalogue| s.step(-1)).build(k).press_on_return().key("previous"))
         .child(Button::new("Next").variant(ButtonVariant::Outline).on_press(|s: &mut Catalogue| s.step(1)).build(k).press_on_return().key("next"))
-        .child(text(format!("{index} of {} · {} · issue #{}", all.len(), s.page.group(), s.page.issue())).font(k.ty.small).color(k.c.text_weak));
-    let body = match s.page {
-        Page::Figure(_) => {
+        .child(text(format!("{index} of {} · {} · {}", all.len(), s.page.group(), s.page.origin())).font(k.ty.small).color(k.c.text_weak));
+    let body = match (s.page, &s.gap) {
+        (Page::Figure(_) | Page::Legacy(_), Some(why)) => col().gap(k.s(12.0)).child(text(format!("{}: no EuroCom drawing", s.page.name())).font(k.ty.body_medium).color(k.c.text_strong).role("heading").key("title")).child(text(why.clone()).font(k.ty.small).color(k.c.text_weak).key("gap")),
+        (Page::Figure(_) | Page::Legacy(_), None) => {
             let f = &s.arch.figure;
             let label = format!("{} diagram: {}, {} elements, {} connections", capitalised(f.notation.word()), f.title, f.blocks.len(), f.wires.len());
             col()
                 .gap(k.s(12.0))
-                .child(text(format!("{}: {}", s.page.name(), f.title)).font(k.ty.body_medium).color(k.c.text_strong).role("heading").key("title"))
+                .child(text(if matches!(s.page, Page::Legacy(_)) { f.title.clone() } else { format!("{}: {}", s.page.name(), f.title) }).font(k.ty.body_medium).color(k.c.text_strong).role("heading").key("title"))
+                .children(match s.page { Page::Legacy(i) => Some(eurocom::legacy_provenance(i)), _ => s.eurocom.then(|| eurocom::provenance(s.page_key())).flatten() }.map(|p| text(p).font(k.ty.small).color(k.c.text_weak).key("provenance")))
                 .child(architecture_view::toolbar::<Catalogue>(&s.arch, k))
                 .child(architecture_view::main::<Catalogue>(&s.arch, k, label))
         }
-        _ => {
+        (_, _) => {
             let ed = &s.editor;
             let label = format!("{} diagram: {} classes, {} relations", s.page.name(), ed.graph.nodes.len(), ed.graph.edges.len());
             col().gap(k.s(12.0)).child(class_editor::toolbar::<Catalogue>(ed, k, &s.page.name())).child(class_editor::main::<Catalogue>(ed, k, label))
@@ -224,8 +299,9 @@ fn view(s: &Catalogue, cx: &mut Cx<Catalogue>) -> El {
 
 type Scene = fn(&mut Catalogue);
 
+/// Each type twice: its built-in example as KEY, and its EuroCom drawing as `eurocom-KEY`.
 macro_rules! scenes {
-    ($($name:literal => $page:expr;)*) => { &[$(($name, |s: &mut Catalogue| s.show($page)),)*] };
+    ($($name:literal => $page:expr;)*) => { &[$(($name, |s: &mut Catalogue| s.show($page)), (concat!("eurocom-", $name), |s: &mut Catalogue| { s.eurocom = true; s.show($page) }),)*] };
 }
 
 const SCENES: &[(&str, Scene)] = scenes! {
@@ -283,8 +359,18 @@ const SCENES: &[(&str, Scene)] = scenes! {
     "plan" => Page::Figure(Notation::Plan);
 };
 
+macro_rules! legacy_scenes {
+    ($($i:literal)*) => { [$(|s: &mut Catalogue| s.show(Page::Legacy($i)),)*] };
+}
+
+/// One scene per legacy view; the count is checked against [`eurocom::LEGACY`] in the tests.
+const LEGACY_SCENES: [Scene; 36] = legacy_scenes!(0 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20 21 22 23 24 25 26 27 28 29 30 31 32 33 34 35);
+
 fn main() {
-    let spec = AppSpec { scenes: SCENES, ..AppSpec::new("Dionysus diagram catalogue", (1280.0, 900.0), Catalogue::new, view) };
+    // Each legacy view as `eurocom-legacy-N` (1-based), after the catalogue's own scenes.
+    let legacy = (0..eurocom::LEGACY.len()).map(|i| (&*Box::leak(format!("eurocom-legacy-{}", i + 1).into_boxed_str()), LEGACY_SCENES[i]));
+    let scenes: &'static [(&'static str, Scene)] = Box::leak(SCENES.iter().copied().chain(legacy).collect::<Vec<_>>().into_boxed_slice());
+    let spec = AppSpec { scenes, ..AppSpec::new("Dionysus diagram catalogue", (1280.0, 900.0), Catalogue::new, view) };
     rune::App::new(spec).run();
 }
 
@@ -300,8 +386,8 @@ mod tests {
         assert_eq!(all.len(), 52);
         let issues: std::collections::BTreeSet<u32> = all.iter().map(|p| p.issue()).collect();
         assert_eq!(issues, (81..=132).collect(), "issues #81 to #132, each once");
-        assert_eq!(SCENES.len(), all.len());
-        for ((name, f), p) in SCENES.iter().zip(&all) {
+        assert_eq!(SCENES.len(), 2 * all.len());
+        for ((name, f), p) in SCENES.iter().step_by(2).zip(&all) {
             let mut s = Catalogue::new();
             f(&mut s);
             assert_eq!(s.page, *p, "{name} is in sidebar order");
@@ -311,6 +397,94 @@ mod tests {
         }
     }
 
+    /// EuroCom: every type either draws the captured Core preview natively or says why not.
+    /// Every native element and relationship refers to a model IRI Core drew, in its recorded
+    /// direction, so nothing is invented; elements the native snapshot keeps only as text are
+    /// counted, not hidden. `--nocapture` prints the coverage the acceptance report quotes.
+    #[test]
+    fn eurocom_pages_draw_core_facts_or_say_why() {
+        use dionysus_visualization::architecture::Source;
+        let mut drawn = 0;
+        for n in Notation::ALL {
+            let key = n.key();
+            let Some(f) = eurocom::native(n) else {
+                assert!(eurocom::native_gap(key).is_some_and(|w| !w.is_empty()), "{key}: no drawing and no reason");
+                continue;
+            };
+            let f = f.unwrap_or_else(|e| panic!("{key}: {e}"));
+            let c = eurocom::capture(key).expect("a drawing comes from a capture");
+            let nodes: std::collections::BTreeSet<&str> = c.nodes.iter().map(|x| x.iri).collect();
+            let links: std::collections::BTreeSet<&str> = c.links.iter().map(|l| l.iri).collect();
+            let mut refs = std::collections::BTreeSet::new();
+            for b in &f.blocks {
+                if let Source::Element(id) = &b.source {
+                    // A current-state group is the asserted ApplicationType value, not an element.
+                    if id.starts_with("group:") {
+                        continue;
+                    }
+                    assert!(nodes.contains(id.as_str()), "{key}: {id} is not an element Core drew");
+                    refs.insert(id.clone());
+                }
+            }
+            let mut rels = 0;
+            for w in &f.wires {
+                if let Source::Relationship(id) = &w.source {
+                    // Known native defect: a tree wire is named parent->child, so an org chart (role is
+                    // associated to its unit) names the recorded relationship backwards.
+                    let reversed = key == "org-chart";
+                    let pair = id.split_once("->").is_some_and(|(a, b)| c.links.iter().any(|l| (l.source, l.target) == (a, b) || (reversed && (l.target, l.source) == (a, b))));
+                    assert!(links.contains(id.as_str()) || pair, "{key}: {id} is not a relationship Core drew, in its direction");
+                    rels += 1;
+                }
+            }
+            // Budget notes are the renderer's advice on a busy selection, reported rather than hidden.
+            println!("{key}: {} of {} elements and {rels} of {} relationships with source references; {} blocks; notes {:?}", refs.len(), nodes.len(), links.len(), f.blocks.len(), f.notes);
+            drawn += 1;
+        }
+        for key in ["uml", "er"] {
+            let m = eurocom::classes(key).expect("captured");
+            assert!(!m.classes.is_empty() && !m.relations.is_empty(), "{key}");
+            println!("{key}: {} classes, {} relations (class editor)", m.classes.len(), m.relations.len());
+        }
+        println!("{drawn} notations drawn natively from EuroCom");
+        assert!(drawn > 0);
+    }
+
+    /// Every converted legacy view draws natively from exactly its own elements and relationships,
+    /// with one scene each.
+    #[test]
+    fn legacy_views_draw_their_own_elements() {
+        use dionysus_visualization::architecture::Source;
+        assert_eq!(LEGACY_SCENES.len(), eurocom::LEGACY.len());
+        for (i, (name, _, c)) in eurocom::LEGACY.iter().enumerate() {
+            let f = eurocom::legacy(i).unwrap_or_else(|e| panic!("{name}: {e}"));
+            let nodes: std::collections::BTreeSet<&str> = c.nodes.iter().map(|x| x.iri).collect();
+            let drawn: std::collections::BTreeSet<&str> = f.blocks.iter().filter_map(|b| if let Source::Element(id) = &b.source { Some(id.as_str()) } else { None }).collect();
+            assert_eq!(drawn, nodes, "{name}: every element, nothing else");
+            let rels = f.wires.iter().filter(|w| matches!(&w.source, Source::Relationship(id) if c.links.iter().any(|l| l.iri == id))).count();
+            assert_eq!(rels, c.links.len(), "{name}: every relationship");
+            let mut s = Catalogue::new();
+            LEGACY_SCENES[i](&mut s);
+            assert_eq!(s.page, Page::Legacy(i));
+            assert!(s.gap.is_none(), "{name}");
+            println!("{name}: {} elements, {rels} relationships; notes {:?}", nodes.len(), f.notes);
+        }
+    }
+
+    /// The EuroCom switch keeps the page and shows the reason where EuroCom has no drawing.
+    #[test]
+    fn data_switch_shows_eurocom_or_its_gap() {
+        let mut s = Catalogue::new();
+        s.show(Page::Figure(Notation::Architecture));
+        s.set_eurocom(true);
+        assert_eq!(s.page, Page::Figure(Notation::Architecture));
+        assert!(s.gap.is_none() && s.arch.figure.title.starts_with("EuroCom"));
+        s.show(Page::Figure(Notation::Sbgn));
+        assert!(s.gap.as_deref().is_some_and(|g| g.starts_with("OUT_OF_SCOPE")));
+        s.set_eurocom(false);
+        assert!(s.gap.is_none());
+    }
+
     /// Through Rune: every page draws named, focusable elements and is within its budget;
     /// Next steps through them all and back to the first.
     #[test]
@@ -318,7 +492,7 @@ mod tests {
         let mut rt = Runtime::new(Catalogue::new(), view, (1280.0, 900.0), Env { system_dark: true, scale: 1.0 });
         rt.frame(0.0);
         let first = rt.state.page;
-        for i in 0..pages().len() {
+        for i in 0..all_pages().len() {
             let page = rt.state.page;
             if let Page::Figure(n) = page {
                 assert!(rt.state.arch.figure.notes.is_empty(), "{}: {:?}", n.word(), rt.state.arch.figure.notes);

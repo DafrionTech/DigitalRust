@@ -74,17 +74,24 @@ pub fn timeline(t: &Timeline) -> Result<Figure, String> {
     let mut cards: [Vec<(f32, f32, usize)>; 2] = [Vec::new(), Vec::new()];
     let mut stems: [Vec<(f32, usize)>; 2] = [Vec::new(), Vec::new()];
     const TIER: f32 = 74.0;
+    let mut crossed = 0;
     for (i, e) in t.events.iter().enumerate() {
         let side = i % 2;
         let lines = { let mut v = vec![ln(upper(&e.when), 8.5, true, Tone::Weak)]; v.extend(titled(&e.title, 20, &e.note)); v };
         let (w, h) = around(&Outline::Box, measure(&lines), (110.0, 40.0));
         let cx = x(e.at);
         let (l, rt) = (cx - w / 2.0, cx + w / 2.0);
-        let tier = (0..).find(|&k| {
+        // Bounded: events closer than a card on one side may leave no tier whose stem misses
+        // every card nearer the axis; such an event goes one tier out and is noted.
+        let placed = cards[side].len();
+        let tier = (0..=placed).find(|&k| {
             !cards[side].iter().any(|&(a, b, tk)| tk == k && a < rt + 10.0 && l - 10.0 < b)
                 && !cards[side].iter().any(|&(a, b, tk)| tk < k && a - 4.0 < cx && cx < b + 4.0)
                 && !stems[side].iter().any(|&(sx, tk)| tk > k && l - 4.0 < sx && sx < rt + 4.0)
-        }).unwrap_or(0);
+        }).unwrap_or_else(|| {
+            crossed += 1;
+            cards[side].iter().map(|c| c.2 + 1).max().unwrap_or(0)
+        });
         cards[side].push((l, rt, tier));
         stems[side].push((cx, tier));
         let near = 34.0 + tier as f32 * TIER;
@@ -103,6 +110,9 @@ pub fn timeline(t: &Timeline) -> Result<Figure, String> {
     }
     let mut f = finish(Notation::Timeline, &t.title, blocks, wires, legend);
     budget(&mut f.notes, "events", t.events.len(), 12, "split it into eras");
+    if crossed > 0 {
+        f.notes.push(format!("{crossed} event(s) too close to another to place without a stem crossing a card; widen the axis or split it into eras"));
+    }
     Ok(f)
 }
 
@@ -642,6 +652,22 @@ mod tests {
                 assert!(!meets(&a.rect, &b.rect));
             }
         }
+    }
+
+    /// Events on one date (EuroCom has three initiatives starting 2018-01-02) used to search for
+    /// a free tier forever; they now finish, cards apart, with the crossing noted.
+    #[test]
+    fn events_on_one_date_are_placed_and_noted() {
+        let e = |title: &str| Event { at: 1.0, when: "2 Jan 2018".into(), title: title.into(), note: String::new(), focal: false };
+        let t = timeline(&Timeline { title: "Same day".into(), from: 0.0, to: 4.0, ticks: Vec::new(), events: ["A", "B", "C", "D", "E"].map(e).to_vec() }).unwrap();
+        let cards: Vec<_> = t.blocks.iter().filter(|b| b.id.starts_with("event-")).collect();
+        assert_eq!(cards.len(), 5);
+        for (i, a) in cards.iter().enumerate() {
+            for b in &cards[i + 1..] {
+                assert!(!meets(&a.rect, &b.rect), "{} meets {}", a.name, b.name);
+            }
+        }
+        assert!(t.notes.iter().any(|n| n.contains("too close")), "{:?}", t.notes);
     }
 
     #[test]

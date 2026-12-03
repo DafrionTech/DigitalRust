@@ -1,0 +1,498 @@
+[
+ {
+  "file": "7 key Hystory Feb__56e20796_552d_44b5_8d58_fcc70cf1f128.view.json",
+  "error": "view node urn:dafrion:view-node:eurocom:56e20796_552d_44b5_8d58_fcc70cf1f128:d8f05141 references missing semantic element urn:dafrion:sparx-object:d9b67202_2e4f_4fe6_9031_d3ea81d63389"
+ },
+ {
+  "file": "7 key Hystory Jan__050b0485_8c96_4779_bf49_2932dec95f69.view.json",
+  "error": "view node urn:dafrion:view-node:eurocom:050b0485_8c96_4779_bf49_2932dec95f69:defea725 references missing semantic element urn:dafrion:sparx-object:2d42f710_0dea_4ffd_a8a9_99844f0c8305"
+ },
+ {
+  "file": "7 key Project Status__049906d1_4a50_4f58_bf12_8f0496cf69dc.view.json",
+  "error": "view node urn:dafrion:view-node:eurocom:049906d1_4a50_4f58_bf12_8f0496cf69dc:d2a95b6e references missing semantic element urn:dafrion:sparx-object:2d42f710_0dea_4ffd_a8a9_99844f0c8305"
+ },
+ {
+  "file": "7 key assessment__d027fd3e_2002_4f34_96a1_be5a454c27a4.view.json",
+  "error": "view node urn:dafrion:view-node:eurocom:d027fd3e_2002_4f34_96a1_be5a454c27a4:02d23305 references missing semantic element urn:dafrion:sparx-object:c640ae0a_a46c_4495_8746_75604aaf73fa"
+ },
+ {
+  "file": "About EuroCom__f04c2329_03e3_4042_8641_4bf41a148f9e.view.json",
+  "error": "view node urn:dafrion:view-node:eurocom:f04c2329_03e3_4042_8641_4bf41a148f9e:f4666111 references missing semantic element urn:dafrion:sparx-object:061709ce_2192_4958_b45b_1ef963d5ec2f"
+ },
+ {
+  "file": "Activities and Employee__9a7e6d56_1603_44b8_ab61_d5e20384fcec.view.json",
+  "error": "view node urn:dafrion:view-node:eurocom:9a7e6d56_1603_44b8_ab61_d5e20384fcec:e70eae73 references missing semantic element urn:daf:model:2b098f05-3cc7-4637-9a68-0dad07564747#external_element_507108bd_89a4_432a_8eed_559e90104e0e"
+ },
+ {
+  "file": "Android App__1efa2cff_f746_4cfa_b457_27775feba91e.view.json",
+  "error": "view node urn:dafrion:view-node:eurocom:1efa2cff_f746_4cfa_b457_27775feba91e:7c9aa696 references missing semantic element urn:dafrion:sparx-object:34eec789_8cf3_401b_af32_e0458f4ee680"
+ },
+ {
+  "file": "Application Architecture Diagrams__8aac4459_e674_47a1_99bb_df33706fabb3.view.json",
+  "error": "view node urn:dafrion:view-node:eurocom:8aac4459_e674_47a1_99bb_df33706fabb3:b48333ef references missing semantic element urn:dafrion:sparx-object:7c6e5c9a_c623_4f50_83eb_05da0f8fa48f"
+ },
+ {
+  "file": "Application Biz Satisfaction and investment Disposition__682c05e5_0e27_4c22_917e_54858a62bf8a.view.json",
+  "error": "view node urn:dafrion:view-node:eurocom:682c05e5_0e27_4c22_917e_54858a62bf8a:11403f0a references missing semantic element urn:dafrion:sparx-object:673f34f4_8e95_4c27_b1b0_32d18b260a0e"
+ },
+ {
+  "file": "Application Communication Diagram__00c33e40_a67e_4a0b_8dc3_7b21801bf27a.view.json",
+  "error": "view node urn:dafrion:view-node:eurocom:00c33e40_a67e_4a0b_8dc3_7b21801bf27a:9a22e69f references missing semantic element urn:dafrion:sparx-object:645bab34_9c7c_4b62_bd0d_980c42ec3d90"
+ },
+ {
+  "file": "Application Migration Diagram__41455ee0_65f4_4eea_b845_d6635d213953.view.json",
+  "error": "view node urn:dafrion:view-node:eurocom:41455ee0_65f4_4eea_b845_d6635d213953:b3c31b66 references missing semantic element urn:dafrion:sparx-object:22f2b305_4b22_4623_a972_204a5ecfdc04"
+ },
+ {
+  "file": "Application Road Map__099dd1a2_80ba_4abd_91cb_0499751de530.view.json",
+  "error": "view node urn:dafrion:view-node:eurocom:099dd1a2_80ba_4abd_91cb_0499751de530:99f4cdee references missing semantic element urn:dafrion:sparx-object:14ad0a56_e08f_4309_886a_8e43fea8bb50"
+ },
+ {
+  "file": "Application Road map__2373f216_2d8b_4d5b_95d2_e1ea65fc29ac.view.json",
+  "error": "view node urn:dafrion:view-node:eurocom:2373f216_2d8b_4d5b_95d2_e1ea65fc29ac:d5e3c7ba references missing semantic element urn:dafrion:sparx-object:a0e89f41_9dd9_4aea_9d00_006682b1dea2"
+ },
+ {
+  "file": "Application Use Cases Diagram__6016d684_a355_41d3_b838_587a08efd508.view.json",
+  "error": "view node urn:dafrion:view-node:eurocom:6016d684_a355_41d3_b838_587a08efd508:d46716b5 references missing semantic element urn:dafrion:sparx-object:76f0a643_9a6d_4c0a_9ee2_b3d8042a26ee"
+ },
+ {
+  "file": "Application Use Cases enterprise Diagram__402132e8_f4c8_46e6_b7c2_e5198796295c.view.json",
+  "error": "view node urn:dafrion:view-node:eurocom:402132e8_f4c8_46e6_b7c2_e5198796295c:684a4b8d references missing semantic element urn:dafrion:sparx-object:d71b18d2_4ef6_4e90_a7a2_2ba77c9bb0e4"
+ },
+ {
+  "file": "Application Use-Case Diagram__d4bdc58e_1576_4abf_ba05_aee04ad8e28d.view.json",
+  "error": "view node urn:dafrion:view-node:eurocom:d4bdc58e_1576_4abf_ba05_aee04ad8e28d:ccbddd9e references missing semantic element urn:dafrion:sparx-object:fa87fb2a_50fd_4b99_b8e4_d70d89b09c09"
+ },
+ {
+  "file": "Application and User Location Diagram__a34c9c5c_addd_49f3_bed4_40b5478885f1.view.json",
+  "error": "view node urn:dafrion:view-node:eurocom:a34c9c5c_addd_49f3_bed4_40b5478885f1:d8638fe2 references missing semantic element urn:dafrion:sparx-object:95b9f7f4_cd57_4429_8bac_0bc9ce633a27"
+ },
+ {
+  "file": "Architectural decision__70e43217_1146_419b_b07d_266ab75f6a1b.view.json",
+  "error": "view node urn:dafrion:view-node:eurocom:70e43217_1146_419b_b07d_266ab75f6a1b:31da4eec references missing semantic element urn:dafrion:sparx-object:47b39702_9b3a_4812_975c_7eb0984f00ef"
+ },
+ {
+  "file": "Architecture Examples Eurocom Case Docs__3957f4f1_f642_49b9_a604_8aeca3d4c21e.view.json",
+  "error": "view node urn:dafrion:view-node:eurocom:3957f4f1_f642_49b9_a604_8aeca3d4c21e:1819b45d references missing semantic element urn:dafrion:sparx-object:ae700379_1179_4ac0_9fae_238bfe48c1c7"
+ },
+ {
+  "file": "Architecture examples_ the EuroCom Diagrams__f77065f7_f405_451f_ad47_1fd6207ff823.view.json",
+  "error": "view node urn:dafrion:view-node:eurocom:f77065f7_f405_451f_ad47_1fd6207ff823:6962346a references missing semantic element urn:dafrion:sparx-object:b8316aa2_98bd_465f_aa64_a64cdc5fe236"
+ },
+ {
+  "file": "As-is to-be components__fad1f402_e32e_4994_992d_23fb99b3456e.view.json",
+  "error": "view node urn:dafrion:view-node:eurocom:fad1f402_e32e_4994_992d_23fb99b3456e:4e2119f8 references missing semantic element urn:dafrion:sparx-object:14ad0a56_e08f_4309_886a_8e43fea8bb50"
+ },
+ {
+  "file": "Benefits Diagram__cd6f7c8a_8321_472b_82ee_4034de37cdf1.view.json",
+  "error": "view node urn:dafrion:view-node:eurocom:cd6f7c8a_8321_472b_82ee_4034de37cdf1:318420e9 references missing semantic element urn:dafrion:sparx-object:571936b6_0f8a_45fd_9299_658763ec678f"
+ },
+ {
+  "file": "Busines Process Summary__e0d50014_901c_497f_9e98_cb4522ba4181.view.json",
+  "error": "view node urn:dafrion:view-node:eurocom:e0d50014_901c_497f_9e98_cb4522ba4181:a4b8b52b references missing semantic element urn:dafrion:sparx-object:4dee3f73_9690_4ac7_ab4c_927cf749ee11"
+ },
+ {
+  "file": "Business Footprint Diagram__73870ad1_ce4c_4469_a4a7_8d368fca07c0.view.json",
+  "error": "view node urn:dafrion:view-node:eurocom:73870ad1_ce4c_4469_a4a7_8d368fca07c0:573680f2 references missing semantic element urn:dafrion:sparx-object:f5600569_bae9_458b_87af_d9b67ea6621c"
+ },
+ {
+  "file": "Business Motivation Model (BMM)__7f3f6be3_27e6_456c_8e1a_15d5b236adb8.view.json",
+  "error": "view node urn:dafrion:view-node:eurocom:7f3f6be3_27e6_456c_8e1a_15d5b236adb8:a17b4d57 references missing semantic element urn:dafrion:sparx-object:3cdc7896_289c_4f73_b23a_f97558c722e0"
+ },
+ {
+  "file": "Business Process Process Type _ Criticality__2e492d6a_6132_49a9_8eba_0ee7250d0f4e.view.json",
+  "error": "view node urn:dafrion:view-node:eurocom:2e492d6a_6132_49a9_8eba_0ee7250d0f4e:c96d3acf references missing semantic element urn:dafrion:sparx-object:8e3b93f0_01c5_48f3_94b7_6a0d6aba56f0"
+ },
+ {
+  "file": "Business Use-Case Diagram__1285fecb_2ad1_422f_a39b_1c4a52b6e1f0.view.json",
+  "error": "view node urn:dafrion:view-node:eurocom:1285fecb_2ad1_422f_a39b_1c4a52b6e1f0:8316d165 references missing semantic element urn:dafrion:sparx-object:0bdb80af_f691_4b21_8cc4_e938422a260f"
+ },
+ {
+  "file": "Business service_information diagram__0812cd16_0fe3_4890_9cd4_1dd9f6831d31.view.json",
+  "error": "view node urn:dafrion:view-node:eurocom:0812cd16_0fe3_4890_9cd4_1dd9f6831d31:23373c22 references missing semantic element urn:dafrion:sparx-object:b6d0e385_81f9_461f_9530_5290e1f5aec5"
+ },
+ {
+  "file": "Businesss Anchor Diagram (old)__cb0ce8f8_8fcd_4fc0_9e42_42f21cf0f28b.view.json",
+  "error": "view node urn:dafrion:view-node:eurocom:cb0ce8f8_8fcd_4fc0_9e42_42f21cf0f28b:6a3bfb7e references missing semantic element urn:dafrion:sparx-object:d54fd0df_34b1_4350_bef4_7e97d09e18b6"
+ },
+ {
+  "file": "COMPONENT BUSINESS MODEL__7699c760_3770_4633_83b3_993b16fc9eb0.view.json",
+  "error": "view node urn:dafrion:view-node:eurocom:7699c760_3770_4633_83b3_993b16fc9eb0:7ef90395 references missing semantic element urn:dafrion:sparx-object:db720267_b7a6_4095_aac5_4cb714844e33"
+ },
+ {
+  "file": "Capability Business Value assessment Dia__4fce3ef9_044a_49f5_93a8_9ad17a368a43.view.json",
+  "error": "view node urn:dafrion:view-node:eurocom:4fce3ef9_044a_49f5_93a8_9ad17a368a43:132e45e7 references missing semantic element urn:dafrion:sparx-object:426801da_e57d_4df0_9c91_f22e1b3ac830"
+ },
+ {
+  "file": "Capability functional elements__0285d8ff_e670_4eb6_939f_42e3b1aaebeb.view.json",
+  "error": "view node urn:dafrion:view-node:eurocom:0285d8ff_e670_4eb6_939f_42e3b1aaebeb:1107fe01 references missing semantic element urn:dafrion:sparx-object:33b281bb_0058_4f76_8af6_fb2fad4c93e5"
+ },
+ {
+  "file": "Capability_initiative_KPI Diagram__1f7e9784_b22b_4f1c_bd0a_960612b2991c.view.json",
+  "error": "view node urn:dafrion:view-node:eurocom:1f7e9784_b22b_4f1c_bd0a_960612b2991c:a060c501 references missing semantic element urn:dafrion:sparx-object:4eeddb1f_60ca_4b97_81d7_b7fee271e836"
+ },
+ {
+  "file": "Checkpointed System__3f9018fc_f83e_4b08_b4c7_7a70d86463bc.view.json",
+  "error": "view node urn:dafrion:view-node:eurocom:3f9018fc_f83e_4b08_b4c7_7a70d86463bc:252e6dc8 references missing semantic element urn:dafrion:sparx-object:eb4f2a77_0de0_4f91_9f90_f94171f717d6"
+ },
+ {
+  "file": "Common Systems Architectures__0e298d5f_06ca_4e1b_9ed3_e4736e933384.view.json",
+  "error": "view node urn:dafrion:view-node:eurocom:0e298d5f_06ca_4e1b_9ed3_e4736e933384:1a4df70f references missing semantic element urn:dafrion:sparx-object:af7d33bd_c206_43f5_ad96_14102544ca7c"
+ },
+ {
+  "file": "Communications Engineering Diagram__8b30f7eb_5d53_4264_9118_6f217ae7e453.view.json",
+  "error": "view node urn:dafrion:view-node:eurocom:8b30f7eb_5d53_4264_9118_6f217ae7e453:9a8da537 references missing semantic element urn:dafrion:sparx-object:835f29bf_f97a_4463_af4a_529f6d3ffddb"
+ },
+ {
+  "file": "Comparator-Checked Fault-Tolerant System__90eb7bd7_99d9_4ffd_a930_16c23ad4c8fd.view.json",
+  "error": "view node urn:dafrion:view-node:eurocom:90eb7bd7_99d9_4ffd_a930_16c23ad4c8fd:75eeb78f references missing semantic element urn:dafrion:sparx-object:94438b56_7ce0_47ae_80a1_fb3979b56a98"
+ },
+ {
+  "file": "Complete XSD approach__0a9dd4ba_adbe_4c40_b7ec_d2d6a1814149.view.json",
+  "error": "view node urn:dafrion:view-node:eurocom:0a9dd4ba_adbe_4c40_b7ec_d2d6a1814149:834aa8e7 references missing semantic element urn:dafrion:sparx-object:7bfbf0df_5705_467e_8515_2dfccea74065"
+ },
+ {
+  "file": "Component embedded Eurocom__67c86d4f_3f85_4f73_88fd_c649e7e2cb05.view.json",
+  "error": "view node urn:dafrion:view-node:eurocom:67c86d4f_3f85_4f73_88fd_c649e7e2cb05:e04fce3e references missing semantic element urn:dafrion:sparx-object:64525ded_3ca4_44fe_98c9_efb6c20b293a"
+ },
+ {
+  "file": "Components _ Physical  Service Map__b0989ba6_e6db_4a25_8089_8357493bf222.view.json",
+  "error": "view node urn:dafrion:view-node:eurocom:b0989ba6_e6db_4a25_8089_8357493bf222:328df116 references missing semantic element urn:dafrion:sparx-object:68581afb_85a8_475c_8292_bec2a2cfc24b"
+ },
+ {
+  "file": "Conceptual Data Diagram__1d572356_7c06_46b2_870c_4b946fbb5842.view.json",
+  "error": "view node urn:dafrion:view-node:eurocom:1d572356_7c06_46b2_870c_4b946fbb5842:a2993a0f references missing semantic element urn:dafrion:sparx-object:fb25cd32_549d_444f_bcf0_072c9fac4ef5"
+ },
+ {
+  "file": "Data Dependency diagram__f8a31a8b_9410_4166_8286_d7cceedc5e1a.view.json",
+  "error": "view node urn:dafrion:view-node:eurocom:f8a31a8b_9410_4166_8286_d7cceedc5e1a:8e8cefc4 references missing semantic element urn:dafrion:sparx-object:b78ebe60_ee8a_40dc_9e15_1bfd317b817c"
+ },
+ {
+  "file": "Data Dissemination Diagram__02c515e3_e8b6_400c_9a6a_3677abbb9217.view.json",
+  "error": "view node urn:dafrion:view-node:eurocom:02c515e3_e8b6_400c_9a6a_3677abbb9217:5ee3a5bd references missing semantic element urn:dafrion:sparx-object:9beb0e47_e006_424f_bbc5_eb4aaa16b4df"
+ },
+ {
+  "file": "Data Lifecycle Diagram__bcd94738_e0ed_48bf_b830_7f075c1f72f3.view.json",
+  "error": "view node urn:dafrion:view-node:eurocom:bcd94738_e0ed_48bf_b830_7f075c1f72f3:71dbfb33 references missing semantic element urn:dafrion:sparx-object:4b01b71c_9af0_40f0_bd03_a434f6d34a65"
+ },
+ {
+  "file": "Data Mapping Strategies__52982db5_118f_4463_8d85_3007c1a3c815.view.json",
+  "error": "view node urn:dafrion:view-node:eurocom:52982db5_118f_4463_8d85_3007c1a3c815:63f161e5 references missing semantic element urn:dafrion:sparx-object:c8f9dbda_417f_4f79_92f9_0cac3285056e"
+ },
+ {
+  "file": "Data Migration Diagram__aaa33c7a_6944_4fff_a020_df508f22d4fc.view.json",
+  "error": "view node urn:dafrion:view-node:eurocom:aaa33c7a_6944_4fff_a020_df508f22d4fc:a3e8abb1 references missing semantic element urn:dafrion:sparx-object:687165ce_5b96_4769_8f1c_7efb98ef78ea"
+ },
+ {
+  "file": "Data Security Diagram__f622ad87_372e_4975_a4b4_ce6a91fc1f38.view.json",
+  "error": "view node urn:dafrion:view-node:eurocom:f622ad87_372e_4975_a4b4_ce6a91fc1f38:90c0ba4a references missing semantic element urn:dafrion:sparx-object:6bd66d3c_9526_4cd2_a58c_6ee263cb62cb"
+ },
+ {
+  "file": "Decision example__baf35820_0efb_4547_9228_c86f09ac62b7.view.json",
+  "error": "view node urn:dafrion:view-node:eurocom:baf35820_0efb_4547_9228_c86f09ac62b7:fc293695 references missing semantic element urn:dafrion:sparx-object:07a3f1ca_73cb_47d2_8fa6_190890626087"
+ },
+ {
+  "file": "Disaster Recovery__e90048a9_01bb_4547_8a69_91ff1e62e5be.view.json",
+  "error": "view node urn:dafrion:view-node:eurocom:e90048a9_01bb_4547_8a69_91ff1e62e5be:7a2236a7 references missing semantic element urn:dafrion:sparx-object:125e944f_1d90_4cff_ae1e_dc918761d254"
+ },
+ {
+  "file": "Domain Model diagram__547d5b42_6058_4548_8dc3_61d5e5ba0f2f.view.json",
+  "error": "view node urn:dafrion:view-node:eurocom:547d5b42_6058_4548_8dc3_61d5e5ba0f2f:a3850f95 references missing semantic element urn:dafrion:sparx-object:ffd348c1_82f7_478c_88a9_b44e4415829a"
+ },
+ {
+  "file": "EUROCOM Organization diagram__493450d1_5873_4a57_bfea_dcd7a9c54e51.view.json",
+  "error": "view node urn:dafrion:view-node:eurocom:493450d1_5873_4a57_bfea_dcd7a9c54e51:748247cc references missing semantic element urn:dafrion:sparx-object:46671130_8580_4760_8e19_cb28bb4ab6df"
+ },
+ {
+  "file": "Enterprise Manageability Diagram__a119d0c0_3b1c_4108_8330_1f6e9568cc1d.view.json",
+  "error": "view node urn:dafrion:view-node:eurocom:a119d0c0_3b1c_4108_8330_1f6e9568cc1d:1ecd9801 references missing semantic element urn:dafrion:sparx-object:4ab95aa6_b264_4b9a_8ee1_ef0526db615b"
+ },
+ {
+  "file": "Entity _ Table Diagram__a485b194_de96_4a81_8bab_1ccd85269574.view.json",
+  "error": "view node urn:dafrion:view-node:eurocom:a485b194_de96_4a81_8bab_1ccd85269574:a7dcf4e4 references missing semantic element urn:dafrion:sparx-object:2778872a_a8c8_4fc8_8246_ca7e959dea49"
+ },
+ {
+  "file": "Environments and Locations Diagram__a67bcbe4_eb08_4b73_a2ae_fc17d1e16d45.view.json",
+  "error": "view node urn:dafrion:view-node:eurocom:a67bcbe4_eb08_4b73_a2ae_fc17d1e16d45:23255ab3 references missing semantic element urn:dafrion:sparx-object:5248765b_0555_45e5_9655_a2e81f4ca937"
+ },
+ {
+  "file": "Error Detection_Correction__0d768283_5eb0_4e4d_ac8d_3b1e78f5cef6.view.json",
+  "error": "view node urn:dafrion:view-node:eurocom:0d768283_5eb0_4e4d_ac8d_3b1e78f5cef6:67da49c5 references missing semantic element urn:dafrion:sparx-object:ac5908bd_2bfb_43da_8439_07e751744246"
+ },
+ {
+  "file": "EuRoCOM- Value Map__2ea0c273_5548_48f5_bd09_50d45bde2a2f.view.json",
+  "error": "view node urn:dafrion:view-node:eurocom:2ea0c273_5548_48f5_bd09_50d45bde2a2f:3eaeddc9 references missing semantic element urn:dafrion:sparx-object:b5d34ddd_8ebd_4d4c_9fa6_d51f58bfe1ca"
+ },
+ {
+  "file": "EuroCom Capabilities dia__57ff793b_20cd_44a1_90ca_3c3286c86dc3.view.json",
+  "error": "view node urn:dafrion:view-node:eurocom:57ff793b_20cd_44a1_90ca_3c3286c86dc3:0869e3ef references missing semantic element urn:dafrion:sparx-object:fe04a4ea_2808_411c_8469_bd805da50103"
+ },
+ {
+  "file": "EuroCom Capabilities level 1-2-3__f7bf074f_1496_4ba4_b2b1_35cdaab73a2a.view.json",
+  "error": "view node urn:dafrion:view-node:eurocom:f7bf074f_1496_4ba4_b2b1_35cdaab73a2a:f1f35d3a references missing semantic element urn:dafrion:sparx-object:a63be98c_49a9_4f98_869d_24886f32eff8"
+ },
+ {
+  "file": "EuroCom Data Models Reference Architecture__a76d1c65_f9a5_4f57_bbd6_7337c554e125.view.json",
+  "error": "view node urn:dafrion:view-node:eurocom:a76d1c65_f9a5_4f57_bbd6_7337c554e125:26f233f3 references missing semantic element urn:dafrion:sparx-object:0827a5c6_0dce_4f4d_9f21_cdfeeaa48bdb"
+ },
+ {
+  "file": "EuroCom PortfolioCanvas__b6937786_8aa2_4150_9cf2_b38905a90fcc.view.json",
+  "error": "view node urn:dafrion:view-node:eurocom:b6937786_8aa2_4150_9cf2_b38905a90fcc:90e6c8dc references missing semantic element urn:dafrion:sparx-object:9e05720a_6b58_42b0_8394_d06a3ce27d02"
+ },
+ {
+  "file": "Eurocom Actors hierarchy__899effd9_b8f9_4ebd_8269_b07eba6603c2.view.json",
+  "error": "view node urn:dafrion:view-node:eurocom:899effd9_b8f9_4ebd_8269_b07eba6603c2:c71f0b2e references missing semantic element urn:dafrion:sparx-object:cbb244e3_2bc4_4c1f_b963_e3b6fa0f6a11"
+ },
+ {
+  "file": "Eurocom Biz Anchor Model__85e8eee7_5739_42a5_a69d_e4695b1fee06.view.json",
+  "error": "view node urn:dafrion:view-node:eurocom:85e8eee7_5739_42a5_a69d_e4695b1fee06:8988df22 references missing semantic element urn:dafrion:sparx-object:1cac5932_2281_400e_8e18_7ef30901d547"
+ },
+ {
+  "file": "Eurocom Deployment Diagram__1560de60_2306_4fe0_8de0_6ca733eb844b.view.json",
+  "error": "view node urn:dafrion:view-node:eurocom:1560de60_2306_4fe0_8de0_6ca733eb844b:5b4c080c references missing semantic element urn:dafrion:sparx-object:835f29bf_f97a_4463_af4a_529f6d3ffddb"
+ },
+ {
+  "file": "Eurocom Enterprise Context__81430ff8_5917_42b1_86c2_4bd61369acf4.view.json",
+  "error": "view node urn:dafrion:view-node:eurocom:81430ff8_5917_42b1_86c2_4bd61369acf4:addbe02f references missing semantic element urn:dafrion:sparx-object:77f95906_f0fc_46cf_9139_9ed00a3d0e83"
+ },
+ {
+  "file": "Eurocom Processes__f519bbf5_e19f_4b02_8f66_7d67b4e77c66.view.json",
+  "error": "view node urn:dafrion:view-node:eurocom:f519bbf5_e19f_4b02_8f66_7d67b4e77c66:edd9c823 references missing semantic element urn:dafrion:sparx-object:ea2d5f32_7018_49a7_b291_9ffed4803de8"
+ },
+ {
+  "file": "Eurocom Stakeholders analysis__3a1cf1c8_9471_47ec_b32d_e5760b461768.view.json",
+  "error": "view node urn:dafrion:view-node:eurocom:3a1cf1c8_9471_47ec_b32d_e5760b461768:f93cc3b6 references missing semantic element urn:dafrion:sparx-object:c3c23525_7a6a_49c9_8530_d772d1086e8f"
+ },
+ {
+  "file": "Eurocom components simplified__c802abe0_d606_4bd8_8cd3_c2f6df348cb2.view.json",
+  "error": "view node urn:dafrion:view-node:eurocom:c802abe0_d606_4bd8_8cd3_c2f6df348cb2:e38d0927 references missing semantic element urn:dafrion:sparx-object:61704b51_7833_4b89_94f0_6267c426bb20"
+ },
+ {
+  "file": "Eurocom components with logical components__42e41e10_57d9_47ac_9d29_f306d6abe5f8.view.json",
+  "error": "view node urn:dafrion:view-node:eurocom:42e41e10_57d9_47ac_9d29_f306d6abe5f8:393ae649 references missing semantic element urn:dafrion:sparx-object:ad1e1988_dfbf_4285_8c7c_e3a5293f6dbb"
+ },
+ {
+  "file": "Eurocom model classes__6504dba9_298e_46be_8176_9af111d352c0.view.json",
+  "error": "view node urn:dafrion:view-node:eurocom:6504dba9_298e_46be_8176_9af111d352c0:eb253400 references missing semantic element urn:dafrion:sparx-object:265247e0_fe64_42a5_8b0f_9337ac2f1f55"
+ },
+ {
+  "file": "Eurocom model__9ee9ab78_29f1_4d44_a349_71b09fc69635.view.json",
+  "error": "view node urn:dafrion:view-node:eurocom:9ee9ab78_29f1_4d44_a349_71b09fc69635:c279bec9 references missing semantic element urn:daf:model:2b098f05-3cc7-4637-9a68-0dad07564747#external_element_458f23ed_3b3c_4712_89c8_0c8fc09e3a69"
+ },
+ {
+  "file": "Event Diagram__ae1b2113_087f_47f0_8f4b_c2b37387b28d.view.json",
+  "error": "view node urn:dafrion:view-node:eurocom:ae1b2113_087f_47f0_8f4b_c2b37387b28d:fa7923c2 references missing semantic element urn:dafrion:sparx-object:f467a755_571d_496a_9924_081f3b14c1a5"
+ },
+ {
+  "file": "Goal _ Capability Diagram__85201e9b_8e8a_4da8_9fdd_e8d0cd0ba36c.view.json",
+  "error": "view node urn:dafrion:view-node:eurocom:85201e9b_8e8a_4da8_9fdd_e8d0cd0ba36c:eb625682 references missing semantic element urn:dafrion:sparx-object:080ab0dd_289c_4f6a_8345_6a7fe51aa31c"
+ },
+ {
+  "file": "Goal_Objective_Service diagram__1b8ee4a5_d473_4fb7_a9cd_fb3dfb1df46e.view.json",
+  "error": "view node urn:dafrion:view-node:eurocom:1b8ee4a5_d473_4fb7_a9cd_fb3dfb1df46e:8ff5b7a8 references missing semantic element urn:dafrion:sparx-object:29d22a17_765b_43b5_aaf8_245a89d16356"
+ },
+ {
+  "file": "Initiatives Road Map with Phases__162fbb8f_4f4e_4709_b47f_12acd37258d5.view.json",
+  "error": "view node urn:dafrion:view-node:eurocom:162fbb8f_4f4e_4709_b47f_12acd37258d5:e45e6ad6 references missing semantic element urn:dafrion:sparx-object:85de615e_5431_488a_bb5e_c7dab3050a7e"
+ },
+ {
+  "file": "Java Model__18f27ed2_e596_45c0_880c_2e8dc7c63744.view.json",
+  "error": "view node urn:dafrion:view-node:eurocom:18f27ed2_e596_45c0_880c_2e8dc7c63744:a45bf798 references missing semantic element urn:daf:model:2b098f05-3cc7-4637-9a68-0dad07564747#external_element_7dd64171_3f86_4a9a_8b04_5ad846cad2de"
+ },
+ {
+  "file": "Layered View Application__2110a6f7_9a51_4d20_b339_061d3f52d907.view.json",
+  "error": "view node urn:dafrion:view-node:eurocom:2110a6f7_9a51_4d20_b339_061d3f52d907:d3ca4f0b references missing semantic element urn:dafrion:sparx-object:f961c936_1c4e_488f_9258_a6f3de7cb779"
+ },
+ {
+  "file": "Layered View Business__acc879a4_65d9_4eec_b3c8_d7c32f5ec8d8.view.json",
+  "error": "view node urn:dafrion:view-node:eurocom:acc879a4_65d9_4eec_b3c8_d7c32f5ec8d8:779aa48e references missing semantic element urn:daf:model:2b098f05-3cc7-4637-9a68-0dad07564747#external_element_5c9b6393_b103_475a_a2c9_d9a6f5b2dc5a"
+ },
+ {
+  "file": "Layers__8edaaf45_9c7a_4971_94dc_17f46bf1ee0b.view.json",
+  "error": "view node urn:dafrion:view-node:eurocom:8edaaf45_9c7a_4971_94dc_17f46bf1ee0b:d77ae256 references missing semantic element urn:dafrion:sparx-object:4e051851_12c0_4497_b5e5_f0e668a603ce"
+ },
+ {
+  "file": "Location Catalog__c4bf0fe7_e1f5_47fc_b2c9_35304f047064.view.json",
+  "error": "view node urn:dafrion:view-node:eurocom:c4bf0fe7_e1f5_47fc_b2c9_35304f047064:79974301 references missing semantic element urn:dafrion:sparx-object:b4b3b5dd_4c1b_452e_88ab_6f469d451dc4"
+ },
+ {
+  "file": "Logical Data Diagram__edcb8730_a8e2_415a_9e88_970861092b41.view.json",
+  "error": "view node urn:dafrion:view-node:eurocom:edcb8730_a8e2_415a_9e88_970861092b41:bb6b740e references missing semantic element urn:dafrion:sparx-object:4b70d6ad_b0fa_4fb3_bb10_8829cfb7db5f"
+ },
+ {
+  "file": "Mapping Industry Model to Organization__9c80f87c_dcf0_4eb1_9aee_79228669e49e.view.json",
+  "error": "view node urn:dafrion:view-node:eurocom:9c80f87c_dcf0_4eb1_9aee_79228669e49e:b7850ad2 references missing semantic element urn:dafrion:sparx-object:d15f12e0_af64_465a_aa96_ce2cfb8a6538"
+ },
+ {
+  "file": "Metamodel Entities EuroCom Examples and relationship__229ca979_1471_4195_873c_7ad84da7b8a3.view.json",
+  "error": "view node urn:dafrion:view-node:eurocom:229ca979_1471_4195_873c_7ad84da7b8a3:e3415445 references missing semantic element urn:daf:model:2b098f05-3cc7-4637-9a68-0dad07564747#external_element_5c9b6393_b103_475a_a2c9_d9a6f5b2dc5a"
+ },
+ {
+  "file": "Metamodel__de170981_77c1_4f60_891d_1098d234f056.view.json",
+  "error": "view node urn:dafrion:view-node:eurocom:de170981_77c1_4f60_891d_1098d234f056:ef099d82 references missing semantic element urn:dafrion:sparx-object:e3d498e3_4aec_4261_bfd5_a7f144e584d0"
+ },
+ {
+  "file": "Multi Channel Solution Concept__fdd558b4_3f5c_4b71_b935_31143e0963ed.view.json",
+  "error": "view node urn:dafrion:view-node:eurocom:fdd558b4_3f5c_4b71_b935_31143e0963ed:c74c344d references missing semantic element urn:dafrion:sparx-object:e3b48efe_b356_4bda_870b_9d062ee16717"
+ },
+ {
+  "file": "Networked Computing_Hardware Diagram__229a4249_7b7b_40a5_90a5_61ea5fed7e22.view.json",
+  "error": "view node urn:dafrion:view-node:eurocom:229a4249_7b7b_40a5_90a5_61ea5fed7e22:b85a7e48 references missing semantic element urn:dafrion:sparx-object:9a44f075_51eb_4079_a00d_c9116ba9e60e"
+ },
+ {
+  "file": "Non functional__600085a3_b0d7_4db4_9f2d_a3fc629d6562.view.json",
+  "error": "view node urn:dafrion:view-node:eurocom:600085a3_b0d7_4db4_9f2d_a3fc629d6562:3484d718 references missing semantic element urn:dafrion:sparx-object:ddb0b7ae_09ce_4185_9495_edadc3c4b7f4"
+ },
+ {
+  "file": "Organization Decomposition Diagram__b3851bcf_f848_4ccf_ad80_45973b9f4a02.view.json",
+  "error": "view node urn:dafrion:view-node:eurocom:b3851bcf_f848_4ccf_ad80_45973b9f4a02:faddd9f9 references missing semantic element urn:dafrion:sparx-object:5d317c36_6989_4532_9136_caea9ffa89e0"
+ },
+ {
+  "file": "Organization Structure__c81148fa_662d_4316_8178_b5f13fc0a2bc.view.json",
+  "error": "view node urn:dafrion:view-node:eurocom:c81148fa_662d_4316_8178_b5f13fc0a2bc:8ae8c3a5 references missing semantic element urn:dafrion:sparx-object:0dea0b49_affd_44f0_81c0_fc60f50d447b"
+ },
+ {
+  "file": "Physical XSD design -Insert Customer__6b653a9c_ed7d_4a1d_80f9_22d37fd68ff2.view.json",
+  "error": "view node urn:dafrion:view-node:eurocom:6b653a9c_ed7d_4a1d_80f9_22d37fd68ff2:f66e42fe references missing semantic element urn:dafrion:sparx-object:3619875b_1b77_407e_8baa_44591a828f14"
+ },
+ {
+  "file": "Platform Decomposition Diagram__f946cbb4_95b5_47e7_999b_3941755fbf90.view.json",
+  "error": "view node urn:dafrion:view-node:eurocom:f946cbb4_95b5_47e7_999b_3941755fbf90:6a78517c references missing semantic element urn:dafrion:sparx-object:28e359bd_6171_4687_bdc3_916bf633c05d"
+ },
+ {
+  "file": "Policy__98ce4a84_9a2d_49b3_af53_1d43bc4c109a.view.json",
+  "error": "view node urn:dafrion:view-node:eurocom:98ce4a84_9a2d_49b3_af53_1d43bc4c109a:b3bd38dc references missing semantic element urn:dafrion:sparx-object:2acd9178_21ab_4e64_9ac1_0117a79d8059"
+ },
+ {
+  "file": "Process Decomposition diagram__5fe5d368_dc9b_46a4_92b8_d553ab9b2a8a.view.json",
+  "error": "view node urn:dafrion:view-node:eurocom:5fe5d368_dc9b_46a4_92b8_d553ab9b2a8a:396b846e references missing semantic element urn:dafrion:sparx-object:5972d37d_d3e9_4984_ab0c_f78ccded2340"
+ },
+ {
+  "file": "Process Element diagram__79f72369_cdfb_42ed_9c03_2417efe18f69.view.json",
+  "error": "view node urn:dafrion:view-node:eurocom:79f72369_cdfb_42ed_9c03_2417efe18f69:866bc9b7 references missing semantic element urn:dafrion:sparx-object:44618d66_c00a_4e24_afbd_144dcc10fc16"
+ },
+ {
+  "file": "Process Flow Diagram as-is__f135ccf6_162e_49ce_a066_f2dbeae7a5dd.view.json",
+  "error": "view node urn:dafrion:view-node:eurocom:f135ccf6_162e_49ce_a066_f2dbeae7a5dd:4f8ecde8 references missing semantic element urn:dafrion:sparx-object:9abe2220_6aeb_4f16_8eea_c92904ed2867"
+ },
+ {
+  "file": "Process _ service map__9203d043_2697_4fe6_a59b_e7ff6cd68936.view.json",
+  "error": "view node urn:dafrion:view-node:eurocom:9203d043_2697_4fe6_a59b_e7ff6cd68936:991185c2 references missing semantic element urn:dafrion:sparx-object:dd211f97_4a3f_4547_a3a2_c21a02cb399b"
+ },
+ {
+  "file": "Process_Application Realization Diagram__7928dc39_988e_48fa_949b_15d32523425e.view.json",
+  "error": "view node urn:dafrion:view-node:eurocom:7928dc39_988e_48fa_949b_15d32523425e:66b5652b references missing semantic element urn:dafrion:sparx-object:8ccdabc9_3041_432c_aa46_dd7eb59ff472"
+ },
+ {
+  "file": "Processing Diagram__e5c83e03_1202_4a26_b1fd_124e73795f03.view.json",
+  "error": "view node urn:dafrion:view-node:eurocom:e5c83e03_1202_4a26_b1fd_124e73795f03:40a14085 references missing semantic element urn:dafrion:sparx-object:835f29bf_f97a_4463_af4a_529f6d3ffddb"
+ },
+ {
+  "file": "Production Infrastructure - As-Is__7863d8d0_f4aa_43c1_b3c9_cc64e3db3f82.view.json",
+  "error": "view node urn:dafrion:view-node:eurocom:7863d8d0_f4aa_43c1_b3c9_cc64e3db3f82:b00859b1 references missing semantic element urn:dafrion:sparx-object:8ec58329_0f29_413a_b3c6_e064eb5e5408"
+ },
+ {
+  "file": "Project context diagrams__0922cbae_13a1_464a_8460_0bade471f4d3.view.json",
+  "error": "view node urn:dafrion:view-node:eurocom:0922cbae_13a1_464a_8460_0bade471f4d3:d555e3d5 references missing semantic element urn:dafrion:sparx-object:d53c6983_901d_4a93_93fc_a715376713cf"
+ },
+ {
+  "file": "Protected System__7fe9807b_afe2_40be_bb55_fbaff2f8d80c.view.json",
+  "error": "view node urn:dafrion:view-node:eurocom:7fe9807b_afe2_40be_bb55_fbaff2f8d80c:46977915 references missing semantic element urn:dafrion:sparx-object:d09f7bf1_8dc7_4cba_9e4e_76f100eb71a7"
+ },
+ {
+  "file": "Replicated System__f294c1eb_aa9d_49de_ad41_d8e7d9afc8b5.view.json",
+  "error": "view node urn:dafrion:view-node:eurocom:f294c1eb_aa9d_49de_ad41_d8e7d9afc8b5:2e6680d9 references missing semantic element urn:dafrion:sparx-object:5dcfc3f9_370c_4a1d_a0f1_b1bd5fc3cce2"
+ },
+ {
+  "file": "Safe Portfolio Canvas Pattern__809afd4d_9ad3_4b41_b151_4583e9796526.view.json",
+  "error": "view node urn:dafrion:view-node:eurocom:809afd4d_9ad3_4b41_b151_4583e9796526:f9169bab references missing semantic element urn:dafrion:sparx-object:dac3da9a_bd81_4096_a81c_dded0087a804"
+ },
+ {
+  "file": "Service Map Diagram  2__6c0763ce_f681_47dd_bf92_a87d47d4f762.view.json",
+  "error": "view node urn:dafrion:view-node:eurocom:6c0763ce_f681_47dd_bf92_a87d47d4f762:e6d89a53 references missing semantic element urn:dafrion:sparx-object:204fc6ed_bc00_4432_9434_89d5dc0bdc8c"
+ },
+ {
+  "file": "Service Map diagram__58c25236_244c_4aee_a409_390c649e746d.view.json",
+  "error": "view node urn:dafrion:view-node:eurocom:58c25236_244c_4aee_a409_390c649e746d:f0e3fe14 references missing semantic element urn:dafrion:sparx-object:6bcb6987_04f9_496e_9ec0_c1661327b5d4"
+ },
+ {
+  "file": "Services Catalog__befc4ba7_1f2f_4463_8e5a_b0776587abf0.view.json",
+  "error": "view node urn:dafrion:view-node:eurocom:befc4ba7_1f2f_4463_8e5a_b0776587abf0:8eca3c81 references missing semantic element urn:dafrion:sparx-object:909ec3e3_7963_4cd7_826b_e811774ac1fc"
+ },
+ {
+  "file": "Software Distribution Diagram__2943dcff_c02c_492b_be70_ea07bb95c98c.view.json",
+  "error": "view node urn:dafrion:view-node:eurocom:2943dcff_c02c_492b_be70_ea07bb95c98c:72b0571b references missing semantic element urn:dafrion:sparx-object:bf19e4ad_72cf_4bf2_b7c4_ec85fca79d89"
+ },
+ {
+  "file": "Software Engineering Diagram__eaca6811_8dcc_4aff_83e6_4c67eda1a145.view.json",
+  "error": "view node urn:dafrion:view-node:eurocom:eaca6811_8dcc_4aff_83e6_4c67eda1a145:bc2e0281 references missing semantic element urn:dafrion:sparx-object:0b5bb692_8b7c_4310_b654_4220f05daf82"
+ },
+ {
+  "file": "Solution Building Block & Architectural Building Block__627b6871_60df_4a4d_8277_f9cff2392240.view.json",
+  "error": "view node urn:dafrion:view-node:eurocom:627b6871_60df_4a4d_8277_f9cff2392240:1c5dceff references missing semantic element urn:dafrion:sparx-object:5a014460_924a_46ee_ba89_1609dc889632"
+ },
+ {
+  "file": "Solution Concept Pattern__c3f1ddc1_2c49_4245_9314_3485f0508902.view.json",
+  "error": "view node urn:dafrion:view-node:eurocom:c3f1ddc1_2c49_4245_9314_3485f0508902:0388dbf8 references missing semantic element urn:dafrion:sparx-object:2b4aa504_585e_4496_a72c_6ac8d1b8e117"
+ },
+ {
+  "file": "Solution concept diagram (old)__b980d505_ecaa_4a46_a04f_ba7b1dd96886.view.json",
+  "error": "view node urn:dafrion:view-node:eurocom:b980d505_ecaa_4a46_a04f_ba7b1dd96886:e4b24405 references missing semantic element urn:dafrion:sparx-object:38d3ff6d_7973_47b2_9faa_7562811d1d1d"
+ },
+ {
+  "file": "Stakeholder Power_ Understanding Matrix__d973082a_be8b_4da9_80cd_9d0e7d2b9141.view.json",
+  "error": "view node urn:dafrion:view-node:eurocom:d973082a_be8b_4da9_80cd_9d0e7d2b9141:895c698d references missing semantic element urn:dafrion:sparx-object:90685e02_854b_440b_afca_66a63e3984fe"
+ },
+ {
+  "file": "Subject Descriptor__273aa596_0e90_4dde_929a_efb70aba0436.view.json",
+  "error": "view node urn:dafrion:view-node:eurocom:273aa596_0e90_4dde_929a_efb70aba0436:637d4f22 references missing semantic element urn:dafrion:sparx-object:b0ede227_bf4c_4f63_b901_528f4a35613d"
+ },
+ {
+  "file": "TMC Workforce Management API__0df2f1ef_5cb1_4399_ab37_19bc964b3d35.view.json",
+  "error": "view node urn:dafrion:view-node:eurocom:0df2f1ef_5cb1_4399_ab37_19bc964b3d35:bdc84cdf references missing semantic element urn:daf:model:2b098f05-3cc7-4637-9a68-0dad07564747#external_element_661c209a_807e_4d2e_9b13_728743f11f4a"
+ },
+ {
+  "file": "Tables__24f2c841_2927_4e2b_a8ad_93ecbe2db7ac.view.json",
+  "error": "view node urn:dafrion:view-node:eurocom:24f2c841_2927_4e2b_a8ad_93ecbe2db7ac:d83ac899 references missing semantic element urn:dafrion:sparx-object:cd0b7b90_54b9_429a_b337_841136e047f0"
+ },
+ {
+  "file": "User Story Diagram__d3f6907b_2be0_4aa3_b657_9caacf0a9796.view.json",
+  "error": "view node urn:dafrion:view-node:eurocom:d3f6907b_2be0_4aa3_b657_9caacf0a9796:1accd2f1 references missing semantic element urn:dafrion:sparx-object:e288d410_5d05_4e80_9af5_373ce633c457"
+ },
+ {
+  "file": "User Story- Biz Process Diagram__f86f45c5_a891_42f5_8132_e2615441af3a.view.json",
+  "error": "view node urn:dafrion:view-node:eurocom:f86f45c5_a891_42f5_8132_e2615441af3a:ac66ee80 references missing semantic element urn:dafrion:sparx-object:97424f50_6855_4e6f_bbce_d547404bad7c"
+ },
+ {
+  "file": "Value Chain Diagram__91abca7c_3603_4eb4_90bc_1ecd561b6047.view.json",
+  "error": "view node urn:dafrion:view-node:eurocom:91abca7c_3603_4eb4_90bc_1ecd561b6047:0d894db1 references missing semantic element urn:dafrion:sparx-object:426801da_e57d_4df0_9c91_f22e1b3ac830"
+ },
+ {
+  "file": "Wireframe dia__4fbdd4b7_4d69_4f3d_8b12_86a60be6aa9e.view.json",
+  "error": "view node urn:dafrion:view-node:eurocom:4fbdd4b7_4d69_4f3d_8b12_86a60be6aa9e:16540a44 references missing semantic element urn:dafrion:sparx-object:b5536dc8_4f03_4145_be72_b8f98804900c"
+ },
+ {
+  "file": "cf577ba213ac1e33ab28ee3bfc109ea66245f76470ff63d20d8a172e15b3f034.02425f01b0da5284806542911d587334619b404f74a73de70f9a23b100da038c.view.json",
+  "error": "view node urn:dafrion:bpmn:model:eurocom-transmitter-service-restoration-reference:occurrence:Shape_Start references missing semantic element urn:dafrion:bpmn:model:eurocom-transmitter-service-restoration-reference:element:Start_ServiceRestoration"
+ },
+ {
+  "file": "functional decomposition diagram__29f76170_f2cc_4a69_9314_71b721950e0f.view.json",
+  "error": "view node urn:dafrion:view-node:eurocom:29f76170_f2cc_4a69_9314_71b721950e0f:4be6e72e references missing semantic element urn:dafrion:sparx-object:a8a67850_1caf_4fa2_af48_b40d84281cb1"
+ },
+ {
+  "file": "physical Services allocation diagram__6d2aec31_d60e_451a_b3eb_88b0eda957b1.view.json",
+  "error": "view node urn:dafrion:view-node:eurocom:6d2aec31_d60e_451a_b3eb_88b0eda957b1:11c2d424 references missing semantic element urn:dafrion:sparx-object:b5fdd389_90fd_42f0_9e64_696805ad5bed"
+ },
+ {
+  "file": "physical service design - set schedule__b08209da_3c9e_4229_ab58_d938b7ccdd3a.view.json",
+  "error": "view node urn:dafrion:view-node:eurocom:b08209da_3c9e_4229_ab58_d938b7ccdd3a:83e988dc references missing semantic element urn:dafrion:sparx-object:e91ee804_9e77_48e0_9300_a54d1377c430"
+ },
+ {
+  "file": "state machine diagram__32073c1d_78a4_4b9d_9aea_f75ced83a7a8.view.json",
+  "error": "view node urn:dafrion:view-node:eurocom:32073c1d_78a4_4b9d_9aea_f75ced83a7a8:a9256114 references missing semantic element urn:dafrion:sparx-object:d7e639e4_ada5_4b7b_8413_cc545d9cdcdb"
+ },
+ {
+  "file": "to be components__1704472d_8746_400f_bc75_f17ace95f299.view.json",
+  "error": "view node urn:dafrion:view-node:eurocom:1704472d_8746_400f_bc75_f17ace95f299:398aa83a references missing semantic element urn:dafrion:sparx-object:3367ff1a_75d2_40a2_aafc_fbf1c799b9bd"
+ }
+]

@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="449" height="130" viewBox="0 0 449 130">
+<g font-family="Arial, Helvetica, sans-serif" font-size="12">
+<rect x="15" y="15" width="160" height="70" rx="6" ry="6" fill="#00000000" stroke="#E8B04A" stroke-width="2"/>
+<rect x="276" y="17" width="130" height="70" rx="6" ry="6" fill="#00000000" stroke="#E8B04A" stroke-width="2"/>
+<path d="M20 20 M20 38 L125 38 L125 80 L20 80 L20 38 L65 20 L170 20 L125 38" fill="#00000000" stroke="#F79646" stroke-width="1" />
+<path d="M125 38 L125 80 L170 62 L170 20" fill="#00000000" stroke="#F79646" stroke-width="1" />
+<line x1="72.5" y1="38" x2="117.5" y2="20" stroke="#F79646" stroke-width="1" />
+<line x1="41" y1="29.6" x2="146" y2="29.6" stroke="#F79646" stroke-width="1" />
+<text x="95" y="50" fill="#D8E4EE" text-anchor="middle" dominant-baseline="middle" data-wrapped="false">Maintenance Contract</text>
+<path d="M281 22 M281 40 L365 40 L365 82 L281 82 L281 40 L317 22 L401 22 L365 40" fill="#00000000" stroke="#F79646" stroke-width="1" />
+<path d="M365 40 L365 82 L401 64 L401 22" fill="#00000000" stroke="#F79646" stroke-width="1" />
+<line x1="323" y1="40" x2="359" y2="22" stroke="#F79646" stroke-width="1" />
+<line x1="297.8" y1="31.6" x2="381.8" y2="31.6" stroke="#F79646" stroke-width="1" />
+<text x="341" y="52" fill="#D8E4EE" text-anchor="middle" dominant-baseline="middle" data-wrapped="false">Support Contract</text>
+</g>
+</svg>

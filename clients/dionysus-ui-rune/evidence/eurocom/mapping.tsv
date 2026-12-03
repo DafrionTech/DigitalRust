@@ -1,0 +1,53 @@
+key	core_id	class	roots	data_requirement
+architecture	architecture	A	dApplicationComponent,dLogicalAppComponent,dPhysicalService	Typed application connections
+current-state	it_current_state	AB	dApplicationComponent	Accepted current elements
+high-level	high_level	A	dCapability,dLogicalAppComponent,dBusinessService	Recorded support relationships
+deployment	deployment	A	dDeploymentNode,dCluster,dContainer	Recorded hosting and containment
+nested	nested	AC	dOrganizationUnit,dCapability	Recorded containment; layout only otherwise
+layers	layer_stack	BC	dApplicationComponent,dLogicalAppComponent	Actual layer classification
+delta	architecture_delta	B	dInitiative,dApplicationComponent	Explicit baseline and target or change assertions
+medallion	medallion	AC	dTable,dDataEntity	Actual data tiers; no invented bronze silver gold
+flowchart	flowchart	AD	dBusinessProcess,dEvent	Recorded flows only; no invented gateways
+swimlane	swimlane	AC	dRole,dBusinessProcess	Recorded role allocation
+process	process	A	dBusinessProcess,dEvent	Recorded process flows
+data-flow	data_flow	AD	dDataEntity,dBusinessService	Recorded data use; no invented direction
+sequence	sequence	AD	dController,dAPIOperation	Asserted interaction order only
+state-machine	state_machine	D	dModelClass,dEvent	Explicit state and transition assertions required
+service-blueprint	-	ACD	dBusinessService,dActor,dRole	Explicit service stages and participants
+event-model	-	AD	dEvent,dBusinessProcess	Recorded event and process links
+integration	dp_integration	AD	dApplicationComponent,dAPI	Candidate alias; verify notation equivalence
+sbgn	-	C	-	Out of scope
+schema	database_schema	A	dTable,dJSON_Schema	Candidate alias for relational schema only; verify notation equivalence
+dependency	dependency_graph	AB	dCapability,dApplicationComponent	Typed relationships
+trace	-	AB	dGoal,dRequirement,dFeature	Recorded trace links
+matrix	-	B	dCapability,dApplicationComponent	Actual cross-type relations; no security matrix substitution
+uml	uml_class	A	dModelClass	UML attributes and associations
+er	er	A	dTable,dDataEntity,dModelClass	Recorded entity associations
+tree	tree	B	dGoal,dCapability	Recorded hierarchy
+org-chart	org_chart	A	dOrganizationUnit,dRole	Recorded organization assignments
+pyramid	pyramid_funnel	BC	dCapability,dGoal	Actual ranking or hierarchy
+venn	venn	BC	dCapability,dResource	Explicit set membership
+treemap	treemap	B	dCapability,dOrganizationUnit	Comparable nonnegative sizes and grouping
+fishbone	fishbone	AD	dIssue,dRisk	Asserted causal relationships only
+loop	loop	AB	dMeasurementIndicator	Recorded KPI influences
+timeline	timeline	B	dInitiative,dObjective,dEvent	Asserted dates
+gantt	gantt	ABD	dInitiative,dGrowthPackage	Asserted planned dates; actuals separate
+schedule-network	-	AD	dInitiative,dActivity	Explicit scheduling dependencies
+kanban	kanban	AB	dUserStory,dIssue,dInitiative	Asserted statuses
+story-map	story_map	AC	dUserStory,dBusinessUseCase	Recorded story relationships; no invented ordering
+steps	-	AC	dActivity,dAction	Explicit order
+git-graph	-	BC	-	External Git evidence only; not a EuroCom DAF model
+user-journey	user_journey	AD	dActor,dBusinessUseCase	Explicit journey ordering
+bar	bar	B	dMeasurementIndicator,dFinancialPeriod	Comparable numeric values and units
+line	line	B	dMeasurementIndicator,dFinancialPeriod	Actual ordered observations
+scatter	scatter	B	dCapability,dMeasurementIndicator	Paired numeric properties
+radar	radar	B	dCapability,dMeasurementIndicator	Comparable dimensions and scales
+polar	polar	BC	dMeasurementIndicator	Actual angular or cyclical values
+waterfall	waterfall	B	dFinancialPeriod,dCostPeriod,dRevenuePeriod	Signed components and valid totals
+heatmap	heatmap	B	dCapability,dRisk	Asserted maturity or risk values
+sankey	sankey	BD	dResource,dBusinessProcess	Quantified directed flows
+unit-grid	-	B	dQuantityValue,dActor	Actual count or proportion
+quadrant	quadrant	B	dCapability,dStakeholder	Two actual numeric dimensions
+wardley	wardley	AD	dCapability,dBusinessService	Explicit evolution stage and dependencies
+exploded	exploded_axonometric	AC	dContainer,dDeploymentNode	Actual component containment; illustrative geometry labelled
+plan	axonometric_plan	AC	dLocation,dDeploymentNode	Actual placement; no invented floor plan
