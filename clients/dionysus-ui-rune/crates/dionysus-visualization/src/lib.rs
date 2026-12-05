@@ -52,6 +52,8 @@ pub mod charts;
 pub mod strategy;
 /// The crate map: a workspace's crates from the generated crate-map JSON (#177).
 pub mod crate_map;
+/// MatrixView: two sets of elements compared cell by cell (#78).
+pub mod matrix;
 
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub struct Point {

@@ -945,6 +945,30 @@ crates on three layers). `bash evidence.sh` captures it headless.
 | #178: a cross-cutting capability visible in each of its components | **Shown** | The fixture's agent runs: Agent runs, Agent run approval, Agent run records and Agent run API in four crates (`deep.png`; test `deep_view_lists_functions_in_their_components`) |
 | The generated DigitalRust map | **Not checked** | The generator (#176, #178) is built separately; the example takes its path once `docs/crate-map.json` exists |
 
+## MatrixView (DigitalRust #78)
+
+`cargo run --example matrix` shows the one widget in three configurations from the Dionysus
+gallery design: a security matrix (roles by data zone, named levels), a heatmap (service load by
+day, numbers on 0 to 10) and a dependency structure matrix (eight components against themselves,
+providers first, with one cycle of three). `bash evidence.sh` captures it headless.
+
+| Check | Result | Evidence |
+|---|---|---|
+| The host gives rows, columns or one set, relationship, scale and cells with evidence; bad cells refused | **Shown** | Test `levels_say_their_words_and_bad_cells_are_refused` |
+| Named levels and numbers say their value in words in every cell, never colour alone; a legend lists what is used | **Shown** | `evidence/matrix/security.png`, `heatmap.png` and `-light`; every cell's accessible name holds row, column and value |
+| Text on the strongest shades readable in both themes | **Shown** | `heatmap.png`, `heatmap-light.png`: the cell text takes the strong text or the page colour, whichever contrasts more with its fill (`Tone::OnFill`) |
+| One set: diagonal, marks against the order, each cycle outlined; row totals | **Shown** | `dependencies.png`, `dependencies-light.png`; test `a_dependency_matrix_marks_the_diagonal_the_order_and_its_cycle` |
+| Selection: row and column headers in the accent, the cell read in a side panel with its evidence | **Shown** | All screenshots; test `the_panel_reads_a_dependency_against_the_order` |
+| Keyboard: with a cell selected the arrows move cell by cell, Home to the row's first; without one they pan | **Shown** | Test `arrows_move_cell_by_cell_only_with_a_cell_selected` (state level, not a real window) |
+| Transpose without asking the host; the selection survives | **Shown** | `transposed.png`, `transposed-light.png`; test `transpose_swaps_positions_and_keeps_cell_ids_and_selection` |
+| No overlapping or clipped labels at 100 % zoom | **Shown** | Test `every_example_lays_out_without_overlap_and_names_every_cell` (estimated text widths, both orientations) |
+| Deterministic layout | **Shown** | Test `the_same_snapshot_gives_the_same_figure` |
+| SVG export | **Shown** | `evidence/matrix/dependencies.svg` (`matrix --svg`, the same `ArchitectureView::svg` the Export SVG button writes) |
+| Sticky row and column headers | **Not done** | Headers pan with the matrix |
+| Host grouping of rows and columns | **Not done** | The host's order is kept; no group bands |
+| Real-window performance on a large matrix, screenshot regression reference | **Not done** | Budget note above 900 cells only |
+| Security matrix (#103) and heatmap (#126) catalogue figures drawn by MatrixView | **Not done** | They keep their own figures |
+
 ## Known limits in this client (marked `shortcut:` in the code)
 
 - GalaxyView: every star is an element each frame (`galaxy_view.rs`); a cluster's slots are never reused, so heavy churn grows its rim (`galaxy.rs`).

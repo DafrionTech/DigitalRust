@@ -534,6 +534,8 @@ pub enum Tone {
     Weak,
     /// A pain point or a change: also said in words.
     Warn,
+    /// On a data mark's fill: the renderer picks whichever text colour reads on that fill.
+    OnFill,
 }
 
 /// One line of text in a box `rect`, in world points at size `size`.
@@ -1805,7 +1807,7 @@ pub fn svg(f: &Figure) -> String {
             Align::End => (t.rect.x + t.rect.w, "end"),
         };
         let fill = match t.tone {
-            Tone::Strong => "#111",
+            Tone::Strong | Tone::OnFill => "#111",
             Tone::Weak => "#555",
             Tone::Warn => "#a33",
         };
