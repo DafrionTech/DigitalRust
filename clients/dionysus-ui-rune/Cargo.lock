@@ -939,6 +939,8 @@ dependencies = [
  "digitalrust-conformance",
  "digitalrust-core",
  "digitalrust-view",
+ "serde",
+ "serde_json",
 ]
 
 [[package]]

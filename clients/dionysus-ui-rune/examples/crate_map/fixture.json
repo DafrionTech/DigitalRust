@@ -1,0 +1,93 @@
+{
+  "schema": "digitalrust.crate-map/1",
+  "workspace": "Fixture",
+  "commit": "",
+  "layers": [
+    {
+      "id": "apps",
+      "name": "Applications",
+      "groups": [
+        { "id": "clients", "name": "Clients", "crates": ["studio-app"] },
+        { "id": "servers", "name": "Servers", "crates": ["agent-server"] }
+      ]
+    },
+    {
+      "id": "services",
+      "name": "Services",
+      "groups": [
+        { "id": "runtime", "name": "Runtime", "crates": ["agent-runtime"] },
+        { "id": "governance", "name": "Governance", "crates": ["governance"] }
+      ]
+    },
+    {
+      "id": "core",
+      "name": "Portable core",
+      "groups": [
+        { "id": "contracts", "name": "Contracts", "crates": ["core-model"] },
+        { "id": "storage", "name": "Storage", "crates": ["store-file"] }
+      ]
+    }
+  ],
+  "crates": [
+    {
+      "name": "agent-runtime",
+      "logical": "Agent runtime",
+      "purpose": "Runs agents and records what each run did.",
+      "layer": "services",
+      "group": "runtime",
+      "dependencies": ["core-model"],
+      "binaries": [],
+      "functions": []
+    },
+    {
+      "name": "agent-server",
+      "logical": "Agent server",
+      "purpose": "Serves the agent API over HTTP.",
+      "layer": "apps",
+      "group": "servers",
+      "dependencies": ["agent-runtime", "governance", "store-file"],
+      "binaries": ["agent-server"],
+      "functions": []
+    },
+    {
+      "name": "core-model",
+      "logical": "Core model",
+      "purpose": "Identifiers, events and the shared contracts.",
+      "layer": "core",
+      "group": "contracts",
+      "dependencies": [],
+      "binaries": [],
+      "functions": []
+    },
+    {
+      "name": "governance",
+      "logical": "Governance",
+      "purpose": "Decides who may start an agent run and approves it.",
+      "layer": "services",
+      "group": "governance",
+      "dependencies": ["core-model"],
+      "binaries": [],
+      "functions": []
+    },
+    {
+      "name": "store-file",
+      "logical": "File store",
+      "purpose": "Keeps records in files on disk.",
+      "layer": "core",
+      "group": "storage",
+      "dependencies": ["core-model"],
+      "binaries": [],
+      "functions": []
+    },
+    {
+      "name": "studio-app",
+      "logical": "Studio",
+      "purpose": "The desktop application people work in.",
+      "layer": "apps",
+      "group": "clients",
+      "dependencies": ["agent-runtime", "core-model"],
+      "binaries": ["studio"],
+      "functions": []
+    }
+  ]
+}

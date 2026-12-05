@@ -713,6 +713,16 @@ pub enum Swatch {
     Mark(usize),
     /// The icon of [`Figure::types`] at this index: a type decorator ([`crate::decorate`]).
     Type(usize),
+    /// A box in a [`Reach`] tone.
+    Reach(Reach),
+}
+
+/// The view's two-tone emphasis around a selection (#177): what the selection uses and what
+/// uses it. Each renderer gives the two its own theme colour; block names say it in words.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Reach {
+    Uses,
+    UsedBy,
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -731,6 +741,8 @@ pub struct Figure {
     pub types: Vec<crate::decorate::TypeIcon>,
     /// Type decorators, painted over their blocks ([`crate::decorate::decorate`]).
     pub decorations: Vec<crate::decorate::Decoration>,
+    /// Blocks, by id, in a [`Reach`] tone; empty when the view emphasises nothing that way.
+    pub reach: BTreeMap<String, Reach>,
 }
 
 impl Figure {
@@ -1292,7 +1304,7 @@ pub(crate) fn finish(n: Notation, title: &str, blocks: Vec<Block>, wires: Vec<Wi
             add(l.rect);
         }
     }
-    Figure { notation: n, title: title.to_owned(), blocks, wires, legend, notes: Vec::new(), bounds: bounds.unwrap_or_default(), types: Vec::new(), decorations: Vec::new() }
+    Figure { notation: n, title: title.to_owned(), blocks, wires, legend, notes: Vec::new(), bounds: bounds.unwrap_or_default(), types: Vec::new(), decorations: Vec::new(), reach: BTreeMap::new() }
 }
 
 /// The legend entries a figure uses, from its notation's vocabulary.
@@ -1803,6 +1815,7 @@ pub fn svg(f: &Figure) -> String {
     let block = |out: &mut String, k: &Block| {
         let (fill, stroke) = match (k.accent, k.dashed, k.role) {
             (true, _, _) => ("#fbe9e3", "#c4502f"),
+            _ if f.reach.contains_key(&k.id) => reach_svg(f.reach[&k.id]),
             (_, true, _) => ("none", "#777"),
             (_, _, Role::Scope) => (if k.depth.is_multiple_of(2) { "#fafafa" } else { "#f3f3f3" }, "#aaa"),
             (_, _, Role::Chip) => ("#f1f1f1", "#999"),
@@ -1878,6 +1891,10 @@ pub fn svg(f: &Figure) -> String {
                     Swatch::StrongBox => ("#dcdcdc", "#333", ""),
                     Swatch::WeakBox => ("#f3f3f3", "#333", ""),
                     Swatch::Mark(d) => (["#bdbdbd", "#7a7a7a", "#e6e6e6", "#ffffff"][(*d).min(3)], "#333", ""),
+                    Swatch::Reach(t) => {
+                        let (fill, stroke) = reach_svg(*t);
+                        (fill, stroke, "")
+                    }
                     _ => ("white", "#333", ""),
                 };
                 writeln!(out, r#"<rect x="{:.1}" y="{:.1}" width="36" height="10" rx="2" fill="{fill}" stroke="{stroke}"{dash}/>"#, x, y - 5.0)
@@ -1890,6 +1907,15 @@ pub fn svg(f: &Figure) -> String {
     }
     out.push_str("</svg>\n");
     out
+}
+
+/// A [`Reach`] tone's fill and stroke in the export: amber for what the selection uses, green for
+/// what uses it.
+fn reach_svg(t: Reach) -> (&'static str, &'static str) {
+    match t {
+        Reach::Uses => ("#fdf1dc", "#b45309"),
+        Reach::UsedBy => ("#e3f4e5", "#2e7d32"),
+    }
 }
 
 /// A type decorator's icon in `at`: its cells or vector parts scaled into it, or its letters in a ring.

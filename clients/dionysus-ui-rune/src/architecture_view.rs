@@ -19,7 +19,7 @@
 use std::collections::BTreeSet;
 use crate::graph_view::ring;
 use crate::render::Skin;
-use dionysus_visualization::architecture::{Align, Block, Figure, Head, Landscape, Notation, Outline, Role, Run, Source, Swatch, Tone, arrow, figure, svg};
+use dionysus_visualization::architecture::{Align, Block, Figure, Head, Landscape, Notation, Outline, Reach, Role, Run, Source, Swatch, Tone, arrow, figure, svg};
 use dionysus_visualization::canvas::{CanvasEdit, Field, History, Metamodel, fresh, kind_of, name_for, place_of, quicklinks, toolbox, value};
 use dionysus_visualization::decorate::{Decorators, Icon, Rgba, TypeIcon, decorate, frame};
 use dionysus_visualization::edit::{HostAnswer, Proposal, ProposalId, Proposals, Revision, Snapshot};
@@ -110,6 +110,15 @@ pub trait HasArchitectureView: 'static {
     fn dropped_at(&mut self, _block: &str, _element: &str, _from: Point, _at: Point) -> bool {
         false
     }
+    /// A person changed the selection on the canvas or its list: a host whose figure depends on
+    /// it (the crate map's emphasis) draws it again here.
+    fn selection_changed(&mut self) {}
+}
+
+/// Selects `id` and tells the host.
+fn pick<S: HasArchitectureView>(s: &mut S, id: Option<String>) {
+    s.arch_mut().select(id);
+    s.selection_changed();
 }
 
 impl ArchitectureView {
@@ -468,9 +477,28 @@ fn tone(k: &Skin, t: Tone) -> Color {
     }
 }
 
-/// A block's fill (none when dashed: it is outside, or gone) and border colour.
-fn paint(k: &Skin, b: &Block) -> (Option<Color>, Color) {
-    let border = if b.accent { k.c.bg_accent } else if b.role == Role::Scope { k.c.border_base } else { k.c.border_strong };
+/// A [`Reach`] tone's colour: the warning (amber) colour for what the selection uses, the
+/// success (green) colour for what uses it. Accent stays the selection's; the link colour is
+/// too close to it in several themes.
+pub fn reach_colour(k: &Skin, t: Reach) -> Color {
+    match t {
+        Reach::Uses => k.c.warning.fg,
+        Reach::UsedBy => k.c.success.fg,
+    }
+}
+
+/// A block's fill (none when dashed: it is outside, or gone) and border colour, in its
+/// [`Reach`] tone if it has one.
+fn paint(k: &Skin, b: &Block, reach: Option<Reach>) -> (Option<Color>, Color) {
+    let border = if b.accent {
+        k.c.bg_accent
+    } else if let Some(t) = reach {
+        reach_colour(k, t)
+    } else if b.role == Role::Scope {
+        k.c.border_base
+    } else {
+        k.c.border_strong
+    };
     if b.dashed {
         return (None, border);
     }
@@ -507,7 +535,7 @@ fn block_els<S: HasArchitectureView>(b: &Block, av: &ArchitectureView, k: &Skin)
     let v = &shifted.unwrap_or(av.view);
     let r = v.rect(&b.rect);
     let on = av.selected.as_deref() == Some(b.id.as_str());
-    let (fill, border) = paint(k, b);
+    let (fill, border) = paint(k, b, av.figure.reach.get(&b.id).copied());
     let mut e = row().key(format!("arch-{}", b.id)).absolute(r.x, r.y).size(r.w, r.h).radius(if b.role == Role::Mark { 2.0 } else { 6.0 } * v.zoom);
     // A shaped block's outline is drawn by `outlines`; its box is only the button.
     let boxed = b.shape == Outline::Box;
@@ -516,7 +544,7 @@ fn block_els<S: HasArchitectureView>(b: &Block, av: &ArchitectureView, k: &Skin)
     }
     // Selected: a three-point accent border and the word, not the colour alone.
     if boxed || on {
-        e = e.border(if on { 3.0 } else if b.accent { 2.0 } else { 1.0 }, if on { k.c.bg_accent } else { border });
+        e = e.border(if on { 3.0 } else if b.accent || av.figure.reach.contains_key(&b.id) { 2.0 } else { 1.0 }, if on { k.c.bg_accent } else { border });
     }
     if b.dashed && boxed {
         e = e.border_dash(4.0 * v.zoom.max(0.5), 4.0 * v.zoom.max(0.5));
@@ -529,7 +557,7 @@ fn block_els<S: HasArchitectureView>(b: &Block, av: &ArchitectureView, k: &Skin)
                 .label(format!("{}{}", b.name, if on { ", selected" } else { "" }))
                 .focusable(true)
                 .focus_selected(on)
-                .on_press(move |s: &mut S| s.arch_mut().select(Some(id.clone())))
+                .on_press(move |s: &mut S| pick(s, Some(id.clone())))
                 .press_on_return(),
         );
         // An element of the host's landscape moves by dragging it onto another scope.
@@ -573,13 +601,13 @@ fn outlines<'a>(blocks: impl Iterator<Item = &'a Block>, av: &ArchitectureView, 
         let Some(poly) = b.shape.polygon(&b.rect) else { continue };
         let v = av.moving.as_ref().filter(|(id, ..)| b.source.id() == Some(id.as_str())).map(|(_, dx, dy)| Viewport { pan: pt(av.view.pan.x + dx, av.view.pan.y + dy), ..av.view }).unwrap_or(av.view);
         let pts: Vec<Point> = poly.iter().map(|p| v.to_screen(*p)).collect();
-        let (fill, border) = paint(k, b);
+        let (fill, border) = paint(k, b, av.figure.reach.get(&b.id).copied());
         let Some((first, rest)) = pts.split_first() else { continue };
         let path = rest.iter().fold(Path::new().move_to([first.x, first.y]), |p, q| p.line_to([q.x, q.y])).close();
         if let Some(c) = fill {
             shape = shape.fill_path(&path, c);
         }
-        let width = if b.accent { 2.0 } else { 1.0 };
+        let width = if b.accent || av.figure.reach.contains_key(&b.id) { 2.0 } else { 1.0 };
         if b.dashed {
             let z = v.zoom.max(0.5);
             for s in pts.iter().chain(std::iter::once(first)).collect::<Vec<_>>().windows(2) {
@@ -687,7 +715,7 @@ pub fn drawing<S: HasArchitectureView>(av: &ArchitectureView, k: &Skin, label: S
             .label(format!("{}{}", wire.name, if on { ", selected" } else { "" }))
             .focusable(true)
             .focus_selected(on)
-            .on_press(move |s: &mut S| s.arch_mut().select(Some(id.clone())))
+            .on_press(move |s: &mut S| pick(s, Some(id.clone())))
             .press_on_return();
         children.push(ring(k, pill));
     }
@@ -707,10 +735,14 @@ pub fn drawing<S: HasArchitectureView>(av: &ArchitectureView, k: &Skin, label: S
         .child(zoom)
         .children(crate::graph_view::legend_panel("architecture-legend", "Legend", legend_rows(av, k), h, k))
         .on_key(|s: &mut S, ev: &KeyEvent, _: &mut Tx| {
+            let before = s.arch().selected.clone();
             let handled = s.arch_mut().key(ev);
             // Delete may have queued a proposal: a host that answers at once does so now.
             if handled && s.arch().editing.as_ref().is_some_and(|ed| ed.proposals.waiting().next().is_some()) {
                 s.proposed();
+            }
+            if s.arch().selected != before {
+                s.selection_changed();
             }
             handled
         })
@@ -722,7 +754,7 @@ pub fn drawing<S: HasArchitectureView>(av: &ArchitectureView, k: &Skin, label: S
                     a.view.pan = pt(a.grab.x + g.dx, a.grab.y + g.dy);
                     a.view.clamp(&a.figure.bounds);
                 }
-                Phase::Up if !g.cancelled() && g.dx.abs() < 4.0 && g.dy.abs() < 4.0 => a.select(None),
+                Phase::Up if !g.cancelled() && g.dx.abs() < 4.0 && g.dy.abs() < 4.0 && a.selected.is_some() => pick(s, None),
                 Phase::Up => {}
             }
         })
@@ -746,7 +778,7 @@ pub fn list<S: HasArchitectureView>(av: &ArchitectureView, k: &Skin) -> El {
         let id = id.to_owned();
         Button::new(if on { format!("{words} (selected)") } else { words.to_owned() })
             .variant(if on { ButtonVariant::Neutral } else { ButtonVariant::Ghost })
-            .on_press(move |s: &mut S| s.arch_mut().select(Some(id.clone())))
+            .on_press(move |s: &mut S| pick(s, Some(id.clone())))
             .build(k)
             .press_on_return()
     };
@@ -837,6 +869,7 @@ fn legend_rows(av: &ArchitectureView, k: &Skin) -> Vec<El> {
                     Swatch::StrongBox => b.fill(k.c.layer_03).border(1.0, k.c.border_strong),
                     Swatch::WeakBox => b.fill(k.c.layer_01).border(1.0, k.c.border_strong),
                     Swatch::Mark(d) => b.fill([k.c.border_strong, k.c.text_weak, k.c.layer_03, k.c.page][(*d).min(3)]).border(1.0, k.c.border_strong),
+                    Swatch::Reach(t) => b.fill(k.c.layer_02).border(2.0, reach_colour(k, *t)),
                     _ => b.fill(k.c.layer_02).border(1.0, k.c.border_strong),
                 };
                 row().size(42.0, 14.0).center().child(b).a11y_hidden()
