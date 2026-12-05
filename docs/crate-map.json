@@ -1,0 +1,232 @@
+{
+  "commit": "9d8dc4be46afcc3c30935a37bbabc9692888ead7",
+  "crates": [
+    {
+      "binaries": [],
+      "dependencies": [
+        "digitalrust-codecs",
+        "digitalrust-core",
+        "digitalrust-runtime",
+        "digitalrust-view"
+      ],
+      "functions": [],
+      "group": "server-hosting",
+      "layer": "hosting",
+      "logical": "HTTP adapter",
+      "name": "digitalrust-axum",
+      "purpose": "Serves operations, the service description and diagrams over HTTP with Axum and Tower."
+    },
+    {
+      "binaries": [],
+      "dependencies": [
+        "digitalrust-core"
+      ],
+      "functions": [],
+      "group": "contracts",
+      "layer": "core",
+      "logical": "Client contracts",
+      "name": "digitalrust-client-core",
+      "purpose": "Dionysus view descriptors, typed actions, and the controller and transport contracts."
+    },
+    {
+      "binaries": [],
+      "dependencies": [
+        "digitalrust-client-core",
+        "digitalrust-core",
+        "digitalrust-view"
+      ],
+      "functions": [],
+      "group": "client-transport",
+      "layer": "hosting",
+      "logical": "Client HTTP transport",
+      "name": "digitalrust-client-http",
+      "purpose": "Calls a DigitalRust server over HTTP and maps each answer onto an outcome."
+    },
+    {
+      "binaries": [],
+      "dependencies": [
+        "digitalrust-client-core",
+        "digitalrust-core"
+      ],
+      "functions": [],
+      "group": "client-runtime",
+      "layer": "runtime",
+      "logical": "Client runtime",
+      "name": "digitalrust-client-runtime",
+      "purpose": "Dispatches client action keys, navigates and tracks client state and requests, without I/O."
+    },
+    {
+      "binaries": [],
+      "dependencies": [
+        "digitalrust-core"
+      ],
+      "functions": [],
+      "group": "formats",
+      "layer": "core",
+      "logical": "Codecs",
+      "name": "digitalrust-codecs",
+      "purpose": "Codec registry, JSON, digests, manifests, packages and the CloudEvents and AsyncAPI forms of events."
+    },
+    {
+      "binaries": [],
+      "dependencies": [
+        "digitalrust-core",
+        "digitalrust-runtime",
+        "digitalrust-view"
+      ],
+      "functions": [],
+      "group": "conformance",
+      "layer": "tools",
+      "logical": "Conformance runner",
+      "name": "digitalrust-conformance",
+      "purpose": "Runs Aphrodites 3.0 scenarios, fault injection and fixtures through the public interface."
+    },
+    {
+      "binaries": [],
+      "dependencies": [],
+      "functions": [],
+      "group": "contracts",
+      "layer": "core",
+      "logical": "Core contracts",
+      "name": "digitalrust-core",
+      "purpose": "Identifiers, descriptors, operations, action keys, rules and validation as plain Rust values."
+    },
+    {
+      "binaries": [],
+      "dependencies": [
+        "digitalrust-codecs",
+        "digitalrust-core",
+        "digitalrust-runtime"
+      ],
+      "functions": [],
+      "group": "server-hosting",
+      "layer": "hosting",
+      "logical": "Server host",
+      "name": "digitalrust-host",
+      "purpose": "Assembles the server and supplies host services: files, flags, installation, telemetry and the twin."
+    },
+    {
+      "binaries": [],
+      "dependencies": [
+        "digitalrust-core"
+      ],
+      "functions": [],
+      "group": "server-runtime",
+      "layer": "runtime",
+      "logical": "Server runtime",
+      "name": "digitalrust-runtime",
+      "purpose": "Everything a request passes through: dispatcher, units of work, access, rules, events and components."
+    },
+    {
+      "binaries": [],
+      "dependencies": [],
+      "functions": [],
+      "group": "formats",
+      "layer": "core",
+      "logical": "Diagram views",
+      "name": "digitalrust-view",
+      "purpose": "Diagram views of model elements: occurrences, geometry, presentation, definitions, view state and layout."
+    },
+    {
+      "binaries": [
+        "xtask"
+      ],
+      "dependencies": [
+        "digitalrust-codecs"
+      ],
+      "functions": [],
+      "group": "build",
+      "layer": "tools",
+      "logical": "Build steps",
+      "name": "xtask",
+      "purpose": "Binds build digests and writes the crate map."
+    }
+  ],
+  "layers": [
+    {
+      "groups": [
+        {
+          "crates": [
+            "xtask"
+          ],
+          "id": "build",
+          "name": "Build steps"
+        },
+        {
+          "crates": [
+            "digitalrust-conformance"
+          ],
+          "id": "conformance",
+          "name": "Conformance"
+        }
+      ],
+      "id": "tools",
+      "name": "Tools and verification"
+    },
+    {
+      "groups": [
+        {
+          "crates": [
+            "digitalrust-host",
+            "digitalrust-axum"
+          ],
+          "id": "server-hosting",
+          "name": "Server"
+        },
+        {
+          "crates": [
+            "digitalrust-client-http"
+          ],
+          "id": "client-transport",
+          "name": "Client"
+        }
+      ],
+      "id": "hosting",
+      "name": "Hosting and transport"
+    },
+    {
+      "groups": [
+        {
+          "crates": [
+            "digitalrust-runtime"
+          ],
+          "id": "server-runtime",
+          "name": "Server"
+        },
+        {
+          "crates": [
+            "digitalrust-client-runtime"
+          ],
+          "id": "client-runtime",
+          "name": "Client"
+        }
+      ],
+      "id": "runtime",
+      "name": "Runtime"
+    },
+    {
+      "groups": [
+        {
+          "crates": [
+            "digitalrust-core",
+            "digitalrust-client-core"
+          ],
+          "id": "contracts",
+          "name": "Contracts"
+        },
+        {
+          "crates": [
+            "digitalrust-codecs",
+            "digitalrust-view"
+          ],
+          "id": "formats",
+          "name": "Formats and views"
+        }
+      ],
+      "id": "core",
+      "name": "Portable core"
+    }
+  ],
+  "schema": "digitalrust.crate-map/1",
+  "workspace": "DigitalRust"
+}
