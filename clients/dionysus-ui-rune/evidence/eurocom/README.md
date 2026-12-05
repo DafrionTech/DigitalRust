@@ -155,7 +155,7 @@ The saved diagrams were created in a scratch Core state root, and the model was 
 
 ## DAF type decorators (ADR-024)
 
-Every EuroCom page, the 26 notations and the 36 legacy views, is drawn with the ADR-024 type decorators and the **DAF 7 icon set**. The icons are the 24 × 24 vector icons Dafrion imported from DAF 7.0.0 Beta 10 (`assets/icons/vector`, Dafrion `a5c0355`), vendored as path data in `examples/eurocom/icons.rs` by `tools/emit_icons.py`. All 34 EuroCom classes have one. Each icon is drawn as vectors, 16 points square, in a rounded frame of its own domain colour with a transparent inside, as Dafrion draws it.
+Every EuroCom page, the 26 notations and the 36 legacy views, is drawn with the ADR-024 type decorators and the **DAF 7 icon set**. The icons are the 24 × 24 vector icons Dafrion imported from DAF 7.0.0 Beta 10 (`assets/icons/vector`, Dafrion `a5c0355`), vendored as path data in `dionysus-visualization`'s `daf_icons.rs` (all 78 DAF 7 icons, given out by `decorate::daf_types`) by `tools/emit_icons.py`. All 34 EuroCom classes have one. Each icon is drawn as vectors, 16 points square, in a rounded frame of its own domain colour with a transparent inside, as Dafrion draws it.
 
 Each diagram has two switches, Icons and Type names (Auto / Always / Never). Auto applies the rule below, and each switch says what Auto decided for that diagram.
 

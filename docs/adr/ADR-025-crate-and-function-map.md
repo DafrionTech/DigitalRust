@@ -83,7 +83,15 @@ Option 3.
   Studio can embed it. No second rendering engine. It adds `serde` (derive) and `serde_json` as direct
   dependencies of `dionysus-visualization` (already locked through `digitalrust-view`; no new crate):
   needs owner approval. Status recorded under ADR-014 (2026-12-05).
-  A layer is at least three crate columns wide. A selection draws one line to each neighbour in its
+  The map fills its canvas rather than running down it (`crate_map::{fill, Layout}`): of a few
+  crate-column widths and, in deep view, function-column counts (functions sit side by side inside
+  their crate's card), it draws the one that fits the canvas at the largest zoom, and chooses again
+  when the canvas is resized or deep view changes (`CrateMapView::resize`). A layer is at least
+  three crate columns wide (`Layout::NARROW`). Crates are DAF application components and functions
+  DAF application functions (`crate_map::{CRATE_TYPE, FUNCTION_TYPE}`): each card says its stereotype
+  («Application Component») and shows its DAF 7 icon as an ADR-024 decorator, both on by default
+  and each switchable (`CrateMapView::set_decorators`, `stereotypes_switch`, `decorators_switch`).
+  A selection draws one line to each neighbour in its
   tone and fades the cards outside it (`Wire`s keyed in `Figure::reach`; the Rune and SVG painters
   colour such wires, and the Rune painter fades unreached nodes whenever a figure has a reach).
   A host can place the parts itself: `crate_map_view::{canvas, details, deep_switch}` (Dafrion
@@ -121,3 +129,6 @@ Option 3.
 ## Change history
 
 - 2026-12-05: Proposed with the generator (#176, generator half of #178).
+- 2026-12-05: The view fills its canvas (layout chosen per canvas size, functions in columns) and
+  draws crates and functions with their DAF stereotypes and ADR-024 decorators, each switchable;
+  Dafrion Studio offers both switches in the map's settings. No new dependency or wire change.
