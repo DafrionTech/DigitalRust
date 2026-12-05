@@ -181,7 +181,7 @@ pub fn crate_map(workspace: &Path, placement: &Path, out: &Path) -> Result<bool,
                 })
             })
             .collect();
-        crates.push(json!({
+        let mut entry = json!({
             "name": name,
             "logical": text(place, "logical")?,
             "purpose": text(place, "purpose")?,
@@ -190,7 +190,15 @@ pub fn crate_map(workspace: &Path, placement: &Path, out: &Path) -> Result<bool,
             "dependencies": dependencies,
             "binaries": binaries,
             "functions": functions,
-        }));
+        });
+        // The twin's application component the crate is, when the placement names it (#178).
+        if let Some(iri) = place.get("component") {
+            let iri = iri.as_str().filter(|i| !i.is_empty());
+            entry["component"] = iri
+                .ok_or(format!("{name}: `component` is not an IRI"))?
+                .into();
+        }
+        crates.push(entry);
     }
     crates.sort_by(|a, b| a["name"].as_str().cmp(&b["name"].as_str()));
 

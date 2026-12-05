@@ -32,6 +32,15 @@ pub struct CrateMapView {
 /// A host state that holds a crate map view.
 pub trait HasCrateMapView: HasArchitectureView {
     fn crate_map_mut(&mut self) -> &mut CrateMapView;
+
+    /// Opens the twin's application component `iri` (a [`Crate::component`]); the panel offers
+    /// it only to a host that overrides this, and shows the IRI otherwise.
+    fn open_component(&mut self, _iri: &str) {}
+
+    /// Whether [`HasCrateMapView::open_component`] does anything here.
+    fn opens_components() -> bool {
+        false
+    }
 }
 
 impl CrateMapView {
@@ -91,21 +100,7 @@ impl CrateMapView {
 /// the side panel.
 pub fn view<S: HasCrateMapView>(m: &CrateMapView, k: &Skin) -> El {
     let f = &m.arch.figure;
-    let label = format!(
-        "Crate map of {}: {}, {} elements{}",
-        m.map.workspace,
-        m.totals_line(),
-        f.blocks.len(),
-        if m.deep { ", function deep view" } else { "" }
-    );
-    let deep = Switch::new(m.deep)
-        .label("Function deep view")
-        .on_toggle(|s: &mut S| {
-            let m = s.crate_map_mut();
-            let on = !m.deep;
-            m.set_deep(on);
-        })
-        .build(k);
+    let deep = deep_switch::<S>(m, k);
     let header = row()
         .gap(k.s(16.0))
         .center_y()
@@ -126,20 +121,59 @@ pub fn view<S: HasCrateMapView>(m: &CrateMapView, k: &Skin) -> El {
             row()
                 .gap(k.s(16.0))
                 .align_y(rune::Align::Start)
-                .child(architecture_view::main::<S>(&m.arch, k, label))
+                .child(canvas::<S>(m, k))
                 .child(panel::<S>(m, k)),
         )
 }
 
-/// The side panel: the selected crate's or function's purpose and both lists, or how to select.
-fn panel<S: HasArchitectureView>(m: &CrateMapView, k: &Skin) -> El {
-    let say = |t: String| {
-        text(t)
-            .font(k.ty.body)
-            .color(k.c.text_strong)
-            .wrap()
-            .w(PANEL_W - 32.0)
-    };
+/// The *Function deep view* switch, for a host that places it itself.
+pub fn deep_switch<S: HasCrateMapView>(m: &CrateMapView, k: &Skin) -> El {
+    Switch::new(m.deep)
+        .label("Function deep view")
+        .on_toggle(|s: &mut S| {
+            let m = s.crate_map_mut();
+            let on = !m.deep;
+            m.set_deep(on);
+        })
+        .build(k)
+}
+
+/// The map's canvas alone (with its legend), for a host with its own tools: zoom, fit and
+/// export are [`ArchitectureView`]'s own actions.
+pub fn canvas<S: HasCrateMapView>(m: &CrateMapView, k: &Skin) -> El {
+    let label = format!(
+        "Crate map of {}: {}, {} elements{}",
+        m.map.workspace,
+        m.totals_line(),
+        m.arch.figure.blocks.len(),
+        if m.deep { ", function deep view" } else { "" }
+    );
+    architecture_view::main::<S>(&m.arch, k, label)
+}
+
+/// The side panel: [`details`] in a framed, scrolling column as tall as the canvas.
+fn panel<S: HasCrateMapView>(m: &CrateMapView, k: &Skin) -> El {
+    col()
+        .key("crate-map-panel")
+        .w(PANEL_W)
+        .padding(k.s(16.0))
+        .fill(k.c.layer_01)
+        .border(1.0, k.c.border_base)
+        .radius(k.radius.md)
+        .role("group")
+        .label("Selection")
+        // As tall as the canvas; a long list scrolls inside it.
+        .h(m.arch.size.1)
+        .scroll(ScrollSpec {
+            stick_bottom: false,
+        })
+        .child(details::<S>(m, k, PANEL_W - 32.0))
+}
+
+/// The selected crate's or function's purpose, its twin component, its source paths and both
+/// lists, or how to select; text wraps at `w`. A host may show it in its own inspector.
+pub fn details<S: HasCrateMapView>(m: &CrateMapView, k: &Skin, w: f32) -> El {
+    let say = |t: String| text(t).font(k.ty.body).color(k.c.text_strong).wrap().w(w);
     let title = |t: &str, under: String| {
         [
             text(t.to_owned())
@@ -166,8 +200,9 @@ fn panel<S: HasArchitectureView>(m: &CrateMapView, k: &Skin) -> El {
             if !c.binaries.is_empty() {
                 v.push(say(format!("Binaries: {}", c.binaries.join(", "))));
             }
-            v.push(list::<S>("Uses", Reach::Uses, entries(uses), k));
-            v.push(list::<S>("Used by", Reach::UsedBy, entries(used_by), k));
+            v.push(component::<S>(c, k, w));
+            v.push(list::<S>("Uses", Reach::Uses, entries(uses), k, w));
+            v.push(list::<S>("Used by", Reach::UsedBy, entries(used_by), k, w));
             v
         }
         (None, Some((c, f))) => {
@@ -183,6 +218,7 @@ fn panel<S: HasArchitectureView>(m: &CrateMapView, k: &Skin) -> El {
                 format!("Function of {} ({})", c.logical, c.name),
             ));
             v.push(say(f.purpose.clone()));
+            v.push(component::<S>(c, k, w));
             v.push(
                 text("Source paths")
                     .font(k.ty.body_medium)
@@ -201,8 +237,8 @@ fn panel<S: HasArchitectureView>(m: &CrateMapView, k: &Skin) -> El {
                     .gap(k.s(4.0))
                     .children(paths),
             );
-            v.push(list::<S>("Uses", Reach::Uses, entries(uses), k));
-            v.push(list::<S>("Used by", Reach::UsedBy, entries(used_by), k));
+            v.push(list::<S>("Uses", Reach::Uses, entries(uses), k, w));
+            v.push(list::<S>("Used by", Reach::UsedBy, entries(used_by), k, w));
             v
         }
         (None, None) => vec![say(if m.deep {
@@ -211,22 +247,29 @@ fn panel<S: HasArchitectureView>(m: &CrateMapView, k: &Skin) -> El {
             "Select a crate to see its purpose, what it uses and what uses it.".into()
         })],
     };
-    col()
-        .key("crate-map-panel")
-        .w(PANEL_W)
-        .padding(k.s(16.0))
-        .gap(k.s(8.0))
-        .fill(k.c.layer_01)
-        .border(1.0, k.c.border_base)
-        .radius(k.radius.md)
-        .role("group")
-        .label("Selection")
-        // As tall as the canvas; a long list scrolls inside it.
-        .h(m.arch.size.1)
-        .scroll(ScrollSpec {
-            stick_bottom: false,
-        })
-        .children(body)
+    col().key("crate-map-details").gap(k.s(8.0)).children(body)
+}
+
+/// The twin's application component a crate is: a button opening it where the host can, else
+/// its IRI; or that the twin has none.
+fn component<S: HasCrateMapView>(c: &Crate, k: &Skin, w: f32) -> El {
+    let Some(iri) = c.component.clone() else {
+        return text("Not an application component of the twin")
+            .font(k.ty.small)
+            .color(k.c.text_weak);
+    };
+    if !S::opens_components() {
+        return text(format!("Twin component: {iri}"))
+            .font(k.ty.small)
+            .color(k.c.text_weak)
+            .wrap()
+            .w(w);
+    }
+    row().child(
+        Button::new("Open twin component")
+            .on_press(move |s: &mut S| s.open_component(&iri))
+            .build(k),
+    )
 }
 
 /// A titled list in a [`Reach`] tone: each entry `(id, words)` a button that selects it.
@@ -235,6 +278,7 @@ fn list<S: HasArchitectureView>(
     tone: Reach,
     entries: Vec<(String, String)>,
     k: &Skin,
+    w: f32,
 ) -> El {
     let mark = row()
         .size(12.0, 12.0)
@@ -260,11 +304,7 @@ fn list<S: HasArchitectureView>(
                         .variant(ButtonVariant::Ghost)
                         // Wrapped, so a long crate or function name stays inside the panel.
                         .label_with(move |style, colour| {
-                            text(words)
-                                .font(style)
-                                .color(colour)
-                                .wrap()
-                                .w(PANEL_W - 64.0)
+                            text(words).font(style).color(colour).wrap().w(w - 32.0)
                         })
                         .on_press(move |s: &mut S| {
                             s.arch_mut().select(Some(id.clone()));

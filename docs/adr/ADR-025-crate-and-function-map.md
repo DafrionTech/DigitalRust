@@ -83,6 +83,16 @@ Option 3.
   Studio can embed it. No second rendering engine. It adds `serde` (derive) and `serde_json` as direct
   dependencies of `dionysus-visualization` (already locked through `digitalrust-view`; no new crate):
   needs owner approval. Status recorded under ADR-014 (2026-12-05).
+  A layer is at least three crate columns wide. A selection draws one line to each neighbour in its
+  tone and fades the cards outside it (`Wire`s keyed in `Figure::reach`; the Rune and SVG painters
+  colour such wires, and the Rune painter fades unreached nodes whenever a figure has a reach).
+  A host can place the parts itself: `crate_map_view::{canvas, details, deep_switch}` (Dafrion
+  Studio puts the tools in its tab row, deep view in its settings and the details in its inspector).
+- **Twin components:** a placement crate may name its twin's application component by IRI
+  (`"component"`, copied to the map); `CrateMap::link_components` links the others by name to
+  the twin's `dApplicationComponent`s, as Dafrion's Rust importer names one per Cargo package
+  (`urn:dafrion:rust:component:{repository}:{package}`). A name two components share links
+  neither. The map JSON gains the optional `component` key; everything else is unchanged.
 
 ## Consequences
 

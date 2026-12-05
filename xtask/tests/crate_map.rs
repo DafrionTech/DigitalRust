@@ -68,6 +68,12 @@ fn the_map_keeps_normal_workspace_dependencies_and_binaries() {
         json!(["fx-core", "fx-store"])
     );
     assert_eq!(krate(&map, "fx-server")["binaries"], json!(["fx-server"]));
+    // A placement may name the twin's application component; without one there is no key.
+    assert_eq!(
+        krate(&map, "fx-core")["component"],
+        "urn:dafrion:rust:component:fixture:fx-core"
+    );
+    assert!(krate(&map, "fx-store").get("component").is_none());
     assert_eq!(krate(&map, "fx-core")["binaries"], json!([]));
     let store = krate(&map, "fx-store");
     assert_eq!(

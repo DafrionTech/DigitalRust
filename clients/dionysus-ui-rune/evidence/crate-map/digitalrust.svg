@@ -1,6 +1,6 @@
-<svg xmlns="http://www.w3.org/2000/svg" version="1.1" viewBox="-16.0 -16.0 565.5 1138.0" width="566" height="1138" font-family="sans-serif"><title>nested: DigitalRust crate map</title>
-<rect x="-16.0" y="-16.0" width="565.5" height="1138.0" fill="white"/>
-<g><title>Layer 1 of 4, Tools and verification</title><rect x="0.0" y="0.0" width="533.5" height="226.0" rx="6" fill="white" stroke="#333" stroke-width="1.2"/>
+<svg xmlns="http://www.w3.org/2000/svg" version="1.1" viewBox="-16.0 -16.0 971.0 954.0" width="971" height="954" font-family="sans-serif"><title>nested: DigitalRust crate map</title>
+<rect x="-16.0" y="-16.0" width="971.0" height="954.0" fill="white"/>
+<g><title>Layer 1 of 4, Tools and verification</title><rect x="0.0" y="0.0" width="939.0" height="226.0" rx="6" fill="white" stroke="#333" stroke-width="1.2"/>
 <text x="12.0" y="19.1" font-size="9" text-anchor="start" font-weight="bold" fill="#555">TOOLS AND VERIFICATION</text>
 </g>
 <g><title>Build steps</title><rect x="24.0" y="36.0" width="234.8" height="166.0" rx="6" fill="#f3f3f3" stroke="#aaa" stroke-width="1.2"/>
@@ -9,33 +9,41 @@
 <g><title>Conformance</title><rect x="274.8" y="36.0" width="234.8" height="136.0" rx="6" fill="#f3f3f3" stroke="#aaa" stroke-width="1.2"/>
 <text x="286.8" y="55.2" font-size="9" text-anchor="start" font-weight="bold" fill="#555">CONFORMANCE</text>
 </g>
-<g><title>Layer 2 of 4, Hosting and transport</title><rect x="0.0" y="242.0" width="533.5" height="288.0" rx="6" fill="white" stroke="#333" stroke-width="1.2"/>
+<g><title>Layer 2 of 4, Hosting and transport</title><rect x="0.0" y="242.0" width="939.0" height="196.0" rx="6" fill="white" stroke="#333" stroke-width="1.2"/>
 <text x="12.0" y="261.1" font-size="9" text-anchor="start" font-weight="bold" fill="#555">HOSTING AND TRANSPORT</text>
 </g>
-<g><title>Server</title><rect x="24.0" y="278.0" width="234.8" height="228.0" rx="6" fill="#f3f3f3" stroke="#aaa" stroke-width="1.2"/>
+<g><title>Server</title><rect x="24.0" y="278.0" width="437.5" height="136.0" rx="6" fill="#f3f3f3" stroke="#aaa" stroke-width="1.2"/>
 <text x="36.0" y="297.1" font-size="9" text-anchor="start" font-weight="bold" fill="#555">SERVER</text>
 </g>
-<g><title>Client</title><rect x="274.8" y="278.0" width="234.8" height="136.0" rx="6" fill="#f3f3f3" stroke="#aaa" stroke-width="1.2"/>
-<text x="286.8" y="297.1" font-size="9" text-anchor="start" font-weight="bold" fill="#555">CLIENT</text>
+<g><title>Client</title><rect x="477.5" y="278.0" width="234.8" height="136.0" rx="6" fill="#f3f3f3" stroke="#aaa" stroke-width="1.2"/>
+<text x="489.5" y="297.1" font-size="9" text-anchor="start" font-weight="bold" fill="#555">CLIENT</text>
 </g>
-<g><title>Layer 3 of 4, Runtime</title><rect x="0.0" y="546.0" width="533.5" height="196.0" rx="6" fill="white" stroke="#333" stroke-width="1.2"/>
-<text x="12.0" y="565.2" font-size="9" text-anchor="start" font-weight="bold" fill="#555">RUNTIME</text>
+<g><title>Layer 3 of 4, Runtime</title><rect x="0.0" y="454.0" width="939.0" height="196.0" rx="6" fill="white" stroke="#333" stroke-width="1.2"/>
+<text x="12.0" y="473.1" font-size="9" text-anchor="start" font-weight="bold" fill="#555">RUNTIME</text>
 </g>
-<g><title>Server</title><rect x="24.0" y="582.0" width="234.8" height="136.0" rx="6" fill="#f3f3f3" stroke="#aaa" stroke-width="1.2"/>
-<text x="36.0" y="601.2" font-size="9" text-anchor="start" font-weight="bold" fill="#555">SERVER</text>
+<g><title>Server</title><rect x="24.0" y="490.0" width="234.8" height="136.0" rx="6" fill="#f3f3f3" stroke="#aaa" stroke-width="1.2"/>
+<text x="36.0" y="509.1" font-size="9" text-anchor="start" font-weight="bold" fill="#555">SERVER</text>
 </g>
-<g><title>Client</title><rect x="274.8" y="582.0" width="234.8" height="136.0" rx="6" fill="#f3f3f3" stroke="#aaa" stroke-width="1.2"/>
-<text x="286.8" y="601.2" font-size="9" text-anchor="start" font-weight="bold" fill="#555">CLIENT</text>
+<g><title>Client</title><rect x="274.8" y="490.0" width="234.8" height="136.0" rx="6" fill="#f3f3f3" stroke="#aaa" stroke-width="1.2"/>
+<text x="286.8" y="509.1" font-size="9" text-anchor="start" font-weight="bold" fill="#555">CLIENT</text>
 </g>
-<g><title>Layer 4 of 4, Portable core</title><rect x="0.0" y="758.0" width="533.5" height="288.0" rx="6" fill="white" stroke="#333" stroke-width="1.2"/>
-<text x="12.0" y="777.2" font-size="9" text-anchor="start" font-weight="bold" fill="#555">PORTABLE CORE</text>
+<g><title>Layer 4 of 4, Portable core</title><rect x="0.0" y="666.0" width="939.0" height="196.0" rx="6" fill="white" stroke="#333" stroke-width="1.2"/>
+<text x="12.0" y="685.2" font-size="9" text-anchor="start" font-weight="bold" fill="#555">PORTABLE CORE</text>
 </g>
-<g><title>Contracts</title><rect x="24.0" y="794.0" width="234.8" height="228.0" rx="6" fill="#f3f3f3" stroke="#aaa" stroke-width="1.2"/>
-<text x="36.0" y="813.2" font-size="9" text-anchor="start" font-weight="bold" fill="#555">CONTRACTS</text>
+<g><title>Contracts</title><rect x="24.0" y="702.0" width="437.5" height="136.0" rx="6" fill="#f3f3f3" stroke="#aaa" stroke-width="1.2"/>
+<text x="36.0" y="721.2" font-size="9" text-anchor="start" font-weight="bold" fill="#555">CONTRACTS</text>
 </g>
-<g><title>Formats and views</title><rect x="274.8" y="794.0" width="234.8" height="228.0" rx="6" fill="#f3f3f3" stroke="#aaa" stroke-width="1.2"/>
-<text x="286.8" y="813.2" font-size="9" text-anchor="start" font-weight="bold" fill="#555">FORMATS AND VIEWS</text>
+<g><title>Formats and views</title><rect x="477.5" y="702.0" width="437.5" height="136.0" rx="6" fill="#f3f3f3" stroke="#aaa" stroke-width="1.2"/>
+<text x="489.5" y="721.2" font-size="9" text-anchor="start" font-weight="bold" fill="#555">FORMATS AND VIEWS</text>
 </g>
+<polyline points="234.8,564.0 242.8,564.0 242.8,776.0 234.8,776.0" fill="none" stroke="#b45309" stroke-width="1.2"><title>digitalrust-runtime uses digitalrust-core</title></polyline>
+<polygon points="234.8,776.0 244.6,780.2 244.6,771.8" fill="#b45309"/>
+<polyline points="344.1,390.0 344.1,458.0 141.4,458.0 141.4,526.0" fill="none" stroke="#2e7d32" stroke-width="1.2"><title>digitalrust-axum uses digitalrust-runtime</title></polyline>
+<polygon points="141.4,526.0 145.6,516.2 137.2,516.2" fill="#2e7d32"/>
+<polyline points="392.1,148.0 392.1,337.0 141.4,337.0 141.4,526.0" fill="none" stroke="#2e7d32" stroke-width="1.2"><title>digitalrust-conformance uses digitalrust-runtime</title></polyline>
+<polygon points="141.4,526.0 145.6,516.2 137.2,516.2" fill="#2e7d32"/>
+<polyline points="234.8,352.0 242.8,352.0 242.8,564.0 234.8,564.0" fill="none" stroke="#2e7d32" stroke-width="1.2"><title>digitalrust-host uses digitalrust-runtime</title></polyline>
+<polygon points="234.8,564.0 244.6,568.2 244.6,559.8" fill="#2e7d32"/>
 <g><title>Build steps, used by 0 crates, xtask, runs xtask binary</title><rect x="48.0" y="72.0" width="186.8" height="106.0" rx="6" fill="white" stroke="#333" stroke-width="1.2"/>
 <text x="60.0" y="95.2" font-size="9" text-anchor="start" font-weight="bold" fill="#555">USED BY 0 CRATES</text>
 <text x="141.4" y="114.4" font-size="12.5" text-anchor="middle" font-weight="bold" fill="#111">Build steps</text>
@@ -55,48 +63,48 @@
 <text x="141.4" y="356.4" font-size="12.5" text-anchor="middle" font-weight="bold" fill="#111">Server host</text>
 <text x="141.4" y="373.5" font-size="10" text-anchor="middle" fill="#555">digitalrust-host</text>
 </g>
-<g><title>HTTP adapter, used by 0 crates, digitalrust-axum, uses the selection</title><rect x="48.0" y="406.0" width="186.8" height="76.0" rx="6" fill="#e3f4e5" stroke="#2e7d32" stroke-width="1.2"/>
-<text x="60.0" y="429.1" font-size="9" text-anchor="start" font-weight="bold" fill="#555">USED BY 0 CRATES</text>
-<text x="141.4" y="448.4" font-size="12.5" text-anchor="middle" font-weight="bold" fill="#111">HTTP adapter</text>
-<text x="141.4" y="465.5" font-size="10" text-anchor="middle" fill="#555">digitalrust-axum</text>
+<g><title>HTTP adapter, used by 0 crates, digitalrust-axum, uses the selection</title><rect x="250.8" y="314.0" width="186.8" height="76.0" rx="6" fill="#e3f4e5" stroke="#2e7d32" stroke-width="1.2"/>
+<text x="262.8" y="337.1" font-size="9" text-anchor="start" font-weight="bold" fill="#555">USED BY 0 CRATES</text>
+<text x="344.1" y="356.4" font-size="12.5" text-anchor="middle" font-weight="bold" fill="#111">HTTP adapter</text>
+<text x="344.1" y="373.5" font-size="10" text-anchor="middle" fill="#555">digitalrust-axum</text>
 </g>
-<g><title>Client HTTP transport, used by 0 crates, digitalrust-client-http</title><rect x="298.8" y="314.0" width="186.8" height="76.0" rx="6" fill="white" stroke="#333" stroke-width="1.2"/>
-<text x="310.8" y="337.1" font-size="9" text-anchor="start" font-weight="bold" fill="#555">USED BY 0 CRATES</text>
-<text x="392.1" y="356.4" font-size="12.5" text-anchor="middle" font-weight="bold" fill="#111">Client HTTP transport</text>
-<text x="392.1" y="373.5" font-size="10" text-anchor="middle" fill="#555">digitalrust-client-http</text>
+<g><title>Client HTTP transport, used by 0 crates, digitalrust-client-http</title><rect x="501.5" y="314.0" width="186.8" height="76.0" rx="6" fill="white" stroke="#333" stroke-width="1.2"/>
+<text x="513.5" y="337.1" font-size="9" text-anchor="start" font-weight="bold" fill="#555">USED BY 0 CRATES</text>
+<text x="594.9" y="356.4" font-size="12.5" text-anchor="middle" font-weight="bold" fill="#111">Client HTTP transport</text>
+<text x="594.9" y="373.5" font-size="10" text-anchor="middle" fill="#555">digitalrust-client-http</text>
 </g>
-<g><title>Server runtime, used by 3 crates, digitalrust-runtime</title><rect x="48.0" y="618.0" width="186.8" height="76.0" rx="6" fill="white" stroke="#333" stroke-width="1.2"/>
-<text x="60.0" y="641.2" font-size="9" text-anchor="start" font-weight="bold" fill="#555">USED BY 3 CRATES</text>
-<text x="141.4" y="660.4" font-size="12.5" text-anchor="middle" font-weight="bold" fill="#111">Server runtime</text>
-<text x="141.4" y="677.5" font-size="10" text-anchor="middle" fill="#555">digitalrust-runtime</text>
+<g><title>Server runtime, used by 3 crates, digitalrust-runtime</title><rect x="48.0" y="526.0" width="186.8" height="76.0" rx="6" fill="white" stroke="#333" stroke-width="1.2"/>
+<text x="60.0" y="549.2" font-size="9" text-anchor="start" font-weight="bold" fill="#555">USED BY 3 CRATES</text>
+<text x="141.4" y="568.4" font-size="12.5" text-anchor="middle" font-weight="bold" fill="#111">Server runtime</text>
+<text x="141.4" y="585.5" font-size="10" text-anchor="middle" fill="#555">digitalrust-runtime</text>
 </g>
-<g><title>Client runtime, used by 0 crates, digitalrust-client-runtime</title><rect x="298.8" y="618.0" width="186.8" height="76.0" rx="6" fill="white" stroke="#333" stroke-width="1.2"/>
-<text x="310.8" y="641.2" font-size="9" text-anchor="start" font-weight="bold" fill="#555">USED BY 0 CRATES</text>
-<text x="392.1" y="660.4" font-size="12.5" text-anchor="middle" font-weight="bold" fill="#111">Client runtime</text>
-<text x="392.1" y="677.5" font-size="10" text-anchor="middle" fill="#555">digitalrust-client-runtime</text>
+<g><title>Client runtime, used by 0 crates, digitalrust-client-runtime</title><rect x="298.8" y="526.0" width="186.8" height="76.0" rx="6" fill="white" stroke="#333" stroke-width="1.2"/>
+<text x="310.8" y="549.2" font-size="9" text-anchor="start" font-weight="bold" fill="#555">USED BY 0 CRATES</text>
+<text x="392.1" y="568.4" font-size="12.5" text-anchor="middle" font-weight="bold" fill="#111">Client runtime</text>
+<text x="392.1" y="585.5" font-size="10" text-anchor="middle" fill="#555">digitalrust-client-runtime</text>
 </g>
-<g><title>Core contracts, used by 8 crates, digitalrust-core, used by the selection</title><rect x="48.0" y="830.0" width="186.8" height="76.0" rx="6" fill="#fdf1dc" stroke="#b45309" stroke-width="1.2"/>
-<text x="60.0" y="853.2" font-size="9" text-anchor="start" font-weight="bold" fill="#555">USED BY 8 CRATES</text>
-<text x="141.4" y="872.4" font-size="12.5" text-anchor="middle" font-weight="bold" fill="#111">Core contracts</text>
-<text x="141.4" y="889.5" font-size="10" text-anchor="middle" fill="#555">digitalrust-core</text>
+<g><title>Core contracts, used by 8 crates, digitalrust-core, used by the selection</title><rect x="48.0" y="738.0" width="186.8" height="76.0" rx="6" fill="#fdf1dc" stroke="#b45309" stroke-width="1.2"/>
+<text x="60.0" y="761.2" font-size="9" text-anchor="start" font-weight="bold" fill="#555">USED BY 8 CRATES</text>
+<text x="141.4" y="780.4" font-size="12.5" text-anchor="middle" font-weight="bold" fill="#111">Core contracts</text>
+<text x="141.4" y="797.5" font-size="10" text-anchor="middle" fill="#555">digitalrust-core</text>
 </g>
-<g><title>Client contracts, used by 2 crates, digitalrust-client-core</title><rect x="48.0" y="922.0" width="186.8" height="76.0" rx="6" fill="white" stroke="#333" stroke-width="1.2"/>
-<text x="60.0" y="945.2" font-size="9" text-anchor="start" font-weight="bold" fill="#555">USED BY 2 CRATES</text>
-<text x="141.4" y="964.4" font-size="12.5" text-anchor="middle" font-weight="bold" fill="#111">Client contracts</text>
-<text x="141.4" y="981.5" font-size="10" text-anchor="middle" fill="#555">digitalrust-client-core</text>
+<g><title>Client contracts, used by 2 crates, digitalrust-client-core</title><rect x="250.8" y="738.0" width="186.8" height="76.0" rx="6" fill="white" stroke="#333" stroke-width="1.2"/>
+<text x="262.8" y="761.2" font-size="9" text-anchor="start" font-weight="bold" fill="#555">USED BY 2 CRATES</text>
+<text x="344.1" y="780.4" font-size="12.5" text-anchor="middle" font-weight="bold" fill="#111">Client contracts</text>
+<text x="344.1" y="797.5" font-size="10" text-anchor="middle" fill="#555">digitalrust-client-core</text>
 </g>
-<g><title>Codecs, used by 3 crates, digitalrust-codecs</title><rect x="298.8" y="830.0" width="186.8" height="76.0" rx="6" fill="white" stroke="#333" stroke-width="1.2"/>
-<text x="310.8" y="853.2" font-size="9" text-anchor="start" font-weight="bold" fill="#555">USED BY 3 CRATES</text>
-<text x="392.1" y="872.4" font-size="12.5" text-anchor="middle" font-weight="bold" fill="#111">Codecs</text>
-<text x="392.1" y="889.5" font-size="10" text-anchor="middle" fill="#555">digitalrust-codecs</text>
+<g><title>Codecs, used by 3 crates, digitalrust-codecs</title><rect x="501.5" y="738.0" width="186.8" height="76.0" rx="6" fill="white" stroke="#333" stroke-width="1.2"/>
+<text x="513.5" y="761.2" font-size="9" text-anchor="start" font-weight="bold" fill="#555">USED BY 3 CRATES</text>
+<text x="594.9" y="780.4" font-size="12.5" text-anchor="middle" font-weight="bold" fill="#111">Codecs</text>
+<text x="594.9" y="797.5" font-size="10" text-anchor="middle" fill="#555">digitalrust-codecs</text>
 </g>
-<g><title>Diagram views, used by 3 crates, digitalrust-view</title><rect x="298.8" y="922.0" width="186.8" height="76.0" rx="6" fill="white" stroke="#333" stroke-width="1.2"/>
-<text x="310.8" y="945.2" font-size="9" text-anchor="start" font-weight="bold" fill="#555">USED BY 3 CRATES</text>
-<text x="392.1" y="964.4" font-size="12.5" text-anchor="middle" font-weight="bold" fill="#111">Diagram views</text>
-<text x="392.1" y="981.5" font-size="10" text-anchor="middle" fill="#555">digitalrust-view</text>
+<g><title>Diagram views, used by 3 crates, digitalrust-view</title><rect x="704.2" y="738.0" width="186.8" height="76.0" rx="6" fill="white" stroke="#333" stroke-width="1.2"/>
+<text x="716.2" y="761.2" font-size="9" text-anchor="start" font-weight="bold" fill="#555">USED BY 3 CRATES</text>
+<text x="797.6" y="780.4" font-size="12.5" text-anchor="middle" font-weight="bold" fill="#111">Diagram views</text>
+<text x="797.6" y="797.5" font-size="10" text-anchor="middle" fill="#555">digitalrust-view</text>
 </g>
-<rect x="0.0" y="1077.0" width="36" height="10" rx="2" fill="#fdf1dc" stroke="#b45309"/>
-<text x="46.0" y="1085.5" font-size="10" fill="#333">used by the selection</text>
-<rect x="0.0" y="1093.0" width="36" height="10" rx="2" fill="#e3f4e5" stroke="#2e7d32"/>
-<text x="46.0" y="1101.5" font-size="10" fill="#333">uses the selection</text>
+<rect x="0.0" y="893.0" width="36" height="10" rx="2" fill="#fdf1dc" stroke="#b45309"/>
+<text x="46.0" y="901.5" font-size="10" fill="#333">used by the selection</text>
+<rect x="0.0" y="909.0" width="36" height="10" rx="2" fill="#e3f4e5" stroke="#2e7d32"/>
+<text x="46.0" y="917.5" font-size="10" fill="#333">uses the selection</text>
 </svg>

@@ -18,6 +18,7 @@
       "groups": [
         { "id": "model", "name": "Model", "crates": [
           { "crate": "fx-core", "logical": "Core model", "purpose": "Identifiers and agent runs.",
+            "component": "urn:dafrion:rust:component:fixture:fx-core",
             "functions": [
               { "id": "runs", "name": "Agent runs", "purpose": "What an agent run is.", "paths": ["runs"] },
               { "id": "ids", "name": "Run identifiers", "purpose": "Identifies runs.", "paths": ["ids::RunId"] }

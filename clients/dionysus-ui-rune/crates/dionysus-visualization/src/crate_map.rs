@@ -10,9 +10,10 @@ use std::collections::BTreeMap;
 use serde::Deserialize;
 
 use crate::architecture::{
-    Block, Component, Figure, Notation, PAD, Reach, Role, SCOPE_PAD, SCOPE_TOP, Scope, Swatch,
-    finish, node_blocks, node_size, r, scope_block,
+    Block, Component, Figure, Head, Notation, PAD, Reach, Role, SCOPE_PAD, SCOPE_TOP, Scope,
+    Source, Swatch, Wire, finish, node_blocks, node_size, r, scope_block,
 };
+use crate::{Point, Rect, pt};
 
 pub const SCHEMA: &str = "digitalrust.crate-map/1";
 
@@ -53,6 +54,10 @@ pub struct Crate {
     pub dependencies: Vec<String>,
     pub binaries: Vec<String>,
     pub functions: Vec<Function>,
+    /// The twin's application component (`dApplicationComponent`) this crate is, by IRI: named
+    /// by the placement, or found by [`CrateMap::link_components`].
+    #[serde(default)]
+    pub component: Option<String>,
 }
 
 #[derive(Clone, Debug, PartialEq, Deserialize)]
@@ -122,6 +127,24 @@ impl CrateMap {
             return Err(format!("a group places an unknown crate {n}"));
         }
         Ok(map)
+    }
+
+    /// Links each crate the placement left without a component to the twin's application
+    /// component named as the crate (`twin`: IRI and name pairs, as the Rust importer names them,
+    /// one per Cargo package). A name two components share links neither. Returns the crates
+    /// left without one.
+    pub fn link_components(&mut self, twin: &[(String, String)]) -> Vec<String> {
+        for c in self.crates.iter_mut().filter(|c| c.component.is_none()) {
+            let mut named = twin.iter().filter(|(_, name)| *name == c.name);
+            if let (Some((iri, _)), None) = (named.next(), named.next()) {
+                c.component = Some(iri.clone());
+            }
+        }
+        self.crates
+            .iter()
+            .filter(|c| c.component.is_none())
+            .map(|c| c.name.clone())
+            .collect()
     }
 
     pub fn krate(&self, name: &str) -> Option<&Crate> {
@@ -231,7 +254,7 @@ pub fn figure(map: &CrateMap, deep: bool, selected: Option<&str>) -> Figure {
         Some(c) if deep => &c.functions[..],
         _ => &[],
     };
-    // Every card as wide as the widest, so the panels line up down the bands.
+    // Every card as wide as the widest, so the columns line up down the bands.
     let w = cards
         .values()
         .map(|c| node_size(c, "").0)
@@ -242,14 +265,9 @@ pub fn figure(map: &CrateMap, deep: bool, selected: Option<&str>) -> Figure {
                 .map(|f| node_size(&function_card(f), "").0 + 2.0 * PAD),
         )
         .fold(0.0, f32::max);
-    let panel_w = w + 2.0 * SCOPE_PAD;
-    let band_w = map
-        .layers
-        .iter()
-        .map(|l| l.groups.len() as f32 * (panel_w + GAP) - GAP)
-        .fold(0.0, f32::max)
-        + 2.0 * SCOPE_PAD;
     let mut blocks: Vec<Block> = Vec::new();
+    let mut bands = Vec::new();
+    let mut band_w: f32 = 0.0;
     let mut y = 0.0;
     for (i, l) in map.layers.iter().enumerate() {
         let band = blocks.len();
@@ -260,42 +278,48 @@ pub fn figure(map: &CrateMap, deep: bool, selected: Option<&str>) -> Figure {
             false,
         ));
         let mut deepest: f32 = 0.0;
-        for (j, g) in l.groups.iter().enumerate() {
+        let mut x = SCOPE_PAD;
+        // A layer with fewer groups than MIN_COLUMNS lays each group's crates out in columns.
+        let per = MIN_COLUMNS.div_ceil(l.groups.len().max(1));
+        for g in &l.groups {
+            let cols = per.clamp(1, g.crates.len().max(1));
+            let panel_w = cols as f32 * (w + GAP) - GAP + 2.0 * SCOPE_PAD;
+            let top = y + SCOPE_TOP;
             let panel = blocks.len();
-            let (x, top) = (SCOPE_PAD + j as f32 * (panel_w + GAP), y + SCOPE_TOP);
             blocks.push(scope_block(
                 &Scope::default(),
                 r(0.0, 0.0, 0.0, 0.0),
                 0,
                 false,
             ));
-            let mut cy = top + SCOPE_TOP;
-            for c in g.crates.iter().filter_map(|n| cards.get(n.as_str())) {
+            let (mut row_top, mut row_h) = (top + SCOPE_TOP, 0.0_f32);
+            let placed = g.crates.iter().filter_map(|n| cards.get(n.as_str()));
+            for (k, c) in placed.enumerate() {
+                if k > 0 && k % cols == 0 {
+                    row_top += row_h + GAP;
+                    row_h = 0.0;
+                }
+                let cx = x + SCOPE_PAD + (k % cols) as f32 * (w + GAP);
                 let (head, list) = (node_size(c, "").1, functions(&c.id));
                 let fh = list
                     .iter()
                     .map(|f| node_size(&function_card(f), "").1 + FN_GAP);
                 let h = head + fh.sum::<f32>();
-                blocks.extend(node_blocks(c, r(x + SCOPE_PAD, cy, w, h), "", false));
+                blocks.extend(node_blocks(c, r(cx, row_top, w, h), "", false));
                 // Functions under the card's own lines, inside it, as nodes of their own.
-                let mut fy = cy + head - PAD / 2.0;
+                let mut fy = row_top + head - PAD / 2.0;
                 for f in list {
                     let fc = function_card(f);
                     let fh = node_size(&fc, "").1;
-                    let mut b = node_blocks(
-                        &fc,
-                        r(x + SCOPE_PAD + PAD, fy, w - 2.0 * PAD, fh),
-                        "",
-                        false,
-                    );
+                    let mut b = node_blocks(&fc, r(cx + PAD, fy, w - 2.0 * PAD, fh), "", false);
                     b[0].depth = 1;
                     b[0].name = format!("Function {}, in {} ({})", f.name, c.name, c.id);
                     blocks.extend(b);
                     fy += fh + FN_GAP;
                 }
-                cy += h + GAP;
+                row_h = row_h.max(h);
             }
-            let h = (cy - GAP - top + SCOPE_PAD).max(SCOPE_TOP + GAP);
+            let h = (row_top + row_h - top + SCOPE_PAD).max(SCOPE_TOP + GAP);
             let scope = Scope {
                 id: format!("group/{}/{}", l.id, g.id),
                 name: g.name.clone(),
@@ -303,8 +327,15 @@ pub fn figure(map: &CrateMap, deep: bool, selected: Option<&str>) -> Figure {
             };
             blocks[panel] = scope_block(&scope, r(x, top, panel_w, h), 3, false);
             deepest = deepest.max(h);
+            x += panel_w + GAP;
         }
+        band_w = band_w.max(x - GAP + SCOPE_PAD);
         let h = SCOPE_TOP + deepest + SCOPE_PAD;
+        bands.push((band, i, l, y, h));
+        y += h + GAP;
+    }
+    // Every band as wide as the widest layer.
+    for (band, i, l, y, h) in bands {
         let scope = Scope {
             id: format!("layer/{}", l.id),
             name: l.name.clone(),
@@ -316,8 +347,41 @@ pub fn figure(map: &CrateMap, deep: bool, selected: Option<&str>) -> Figure {
             name: format!("Layer {} of {}, {}", i + 1, map.layers.len(), l.name),
             ..scope_block(&scope, r(0.0, y, band_w, h), 0, false)
         };
-        y += h + GAP;
     }
+    let mut reach: Vec<(String, Reach)> = Vec::new();
+    if let Some(name) = selected.filter(|s| map.krate(s).is_some()) {
+        let (uses, used_by) = map.crate_neighbours(name);
+        reach.extend(uses.iter().map(|c| (c.name.clone(), Reach::Uses)));
+        reach.extend(used_by.iter().map(|c| (c.name.clone(), Reach::UsedBy)));
+    } else if let Some(id) = selected.filter(|s| deep && map.function(s).is_some()) {
+        let (uses, used_by) = map.function_neighbours(id);
+        reach.extend(uses.iter().map(|(_, g)| (g.id.clone(), Reach::Uses)));
+        reach.extend(used_by.iter().map(|(_, g)| (g.id.clone(), Reach::UsedBy)));
+    }
+    // One line from the selection to each neighbour, in the user's direction: the arrow points
+    // at what is used.
+    let rect = |id: &str| blocks.iter().find(|b| b.id == id).map(|b| b.rect);
+    let wires: Vec<(Wire, Reach)> = selected
+        .into_iter()
+        .flat_map(|sel| reach.iter().map(move |(id, t)| (sel, id.as_str(), *t)))
+        .filter_map(|(sel, id, t)| {
+            let (from, to) = match t {
+                Reach::Uses => (sel, id),
+                Reach::UsedBy => (id, sel),
+            };
+            let wire = Wire {
+                id: format!("link/{from}/{to}"),
+                source: Source::ViewOnly,
+                points: route(rect(from)?, rect(to)?),
+                dashed: false,
+                accent: false,
+                label: None,
+                name: format!("{from} uses {to}"),
+                head: Head::Arrow,
+            };
+            Some((wire, t))
+        })
+        .collect();
     let mut f = finish(
         Notation::Nested,
         &format!("{} crate map", map.workspace),
@@ -325,21 +389,56 @@ pub fn figure(map: &CrateMap, deep: bool, selected: Option<&str>) -> Figure {
         Vec::new(),
         Vec::new(),
     );
-    if let Some(name) = selected.filter(|s| map.krate(s).is_some()) {
-        let (uses, used_by) = map.crate_neighbours(name);
-        f.reach
-            .extend(uses.iter().map(|c| (c.name.clone(), Reach::Uses)));
-        f.reach
-            .extend(used_by.iter().map(|c| (c.name.clone(), Reach::UsedBy)));
-    } else if let Some(id) = selected.filter(|s| deep && map.function(s).is_some()) {
-        let (uses, used_by) = map.function_neighbours(id);
-        f.reach
-            .extend(uses.iter().map(|(_, g)| (g.id.clone(), Reach::Uses)));
-        f.reach
-            .extend(used_by.iter().map(|(_, g)| (g.id.clone(), Reach::UsedBy)));
+    f.reach.extend(reach);
+    for (wire, t) in wires {
+        f.reach.insert(wire.id.clone(), t);
+        f.wires.push(wire);
     }
     emphasise(&mut f);
     f
+}
+
+/// A layer is at least this many crate columns wide, so the map is wider than it is tall.
+const MIN_COLUMNS: usize = 3;
+
+/// An orthogonal line from `a` to `b`. Side by side, or one under the other in the same
+/// column, it leaves `a`'s side; otherwise its bottom or top.
+fn route(a: Rect, b: Rect) -> Vec<Point> {
+    let (acx, acy, bcx, bcy) = (
+        a.x + a.w / 2.0,
+        a.y + a.h / 2.0,
+        b.x + b.w / 2.0,
+        b.y + b.h / 2.0,
+    );
+    let elbow = |s: Point, e: Point, across: bool| {
+        if across {
+            let m = (s.x + e.x) / 2.0;
+            vec![s, pt(m, s.y), pt(m, e.y), e]
+        } else {
+            let m = (s.y + e.y) / 2.0;
+            vec![s, pt(s.x, m), pt(e.x, m), e]
+        }
+    };
+    let same_column = a.x < b.x + b.w && b.x < a.x + a.w;
+    if same_column {
+        // Around the right of both, in the gap beside the column.
+        let m = (a.x + a.w).max(b.x + b.w) + GAP / 2.0;
+        return vec![
+            pt(a.x + a.w, acy),
+            pt(m, acy),
+            pt(m, bcy),
+            pt(b.x + b.w, bcy),
+        ];
+    }
+    if b.y >= a.y + a.h {
+        elbow(pt(acx, a.y + a.h), pt(bcx, b.y), false)
+    } else if b.y + b.h <= a.y {
+        elbow(pt(acx, a.y), pt(bcx, b.y + b.h), false)
+    } else if b.x >= a.x + a.w {
+        elbow(pt(a.x + a.w, acy), pt(b.x, bcy), true)
+    } else {
+        elbow(pt(a.x, acy), pt(b.x + b.w, bcy), true)
+    }
 }
 
 /// Says each [`Reach`] tone in its blocks' names and the legend, as colour is never alone.
@@ -376,6 +475,38 @@ mod tests {
     }
 
     #[test]
+    fn crates_link_to_the_twin_components_named_as_them() {
+        let mut map = fixture();
+        let first = map.crates[0].name.clone();
+        let second = map.crates[1].name.clone();
+        map.crates[1].component = Some("urn:placed".into());
+        let twin = vec![
+            ("urn:a".to_owned(), first.clone()),
+            ("urn:b".to_owned(), second.clone()),
+            ("urn:c".to_owned(), "not-a-crate".to_owned()),
+        ];
+        let left = map.link_components(&twin);
+        assert_eq!(
+            map.krate(&first).unwrap().component.as_deref(),
+            Some("urn:a")
+        );
+        // The placement's component wins over a match by name.
+        assert_eq!(
+            map.krate(&second).unwrap().component.as_deref(),
+            Some("urn:placed")
+        );
+        assert_eq!(left.len(), map.crates.len() - 2);
+        // Two components with one crate's name: neither is linked.
+        let mut map = fixture();
+        let twice = vec![
+            ("urn:x".to_owned(), first.clone()),
+            ("urn:y".to_owned(), first.clone()),
+        ];
+        map.link_components(&twice);
+        assert_eq!(map.krate(&first).unwrap().component, None);
+    }
+
+    #[test]
     fn selecting_a_crate_gives_its_dependencies_and_dependents() {
         let map = fixture();
         assert_eq!(
@@ -397,7 +528,24 @@ mod tests {
         );
         // The figure says the same in its two tones, and in words.
         let f = figure(&map, false, Some("agent-runtime"));
-        let tones: Vec<(&str, Reach)> = f.reach.iter().map(|(k, v)| (k.as_str(), *v)).collect();
+        // One line to each neighbour, in the user's direction, in its neighbour's tone.
+        let wires: Vec<&str> = f.wires.iter().map(|w| w.id.as_str()).collect();
+        assert_eq!(
+            wires,
+            [
+                "link/agent-runtime/core-model",
+                "link/agent-server/agent-runtime",
+                "link/studio-app/agent-runtime"
+            ]
+        );
+        assert_eq!(f.reach["link/agent-runtime/core-model"], Reach::Uses);
+        assert!(f.wires.iter().all(|w| w.points.len() == 4));
+        let tones: Vec<(&str, Reach)> = f
+            .reach
+            .iter()
+            .filter(|(k, _)| !k.starts_with("link/"))
+            .map(|(k, v)| (k.as_str(), *v))
+            .collect();
         assert_eq!(
             tones,
             [
@@ -564,7 +712,12 @@ mod tests {
         );
         // The figure emphasises the functions themselves, not their cards.
         let f = figure(&map, true, Some("agent-runtime::runs"));
-        let tones: Vec<(&str, Reach)> = f.reach.iter().map(|(k, v)| (k.as_str(), *v)).collect();
+        let tones: Vec<(&str, Reach)> = f
+            .reach
+            .iter()
+            .filter(|(k, _)| !k.starts_with("link/"))
+            .map(|(k, v)| (k.as_str(), *v))
+            .collect();
         assert_eq!(
             tones,
             [
