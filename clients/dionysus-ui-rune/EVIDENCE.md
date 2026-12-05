@@ -927,6 +927,20 @@ setting of the person running them changes no capture. Not checked: a screen rea
 the `evidence/keyboard*.json` scripts, already out of step with the ADR-020 shell, were not
 updated.
 
+## Crate map (DigitalRust #177)
+
+`cargo run --example crate_map -- [MAP.json]` draws a crate-map JSON (`digitalrust.crate-map/1`)
+offline; without a path it loads the hand-written fixture `examples/crate_map/fixture.json` (six
+crates on three layers). `bash evidence.sh` captures it headless.
+
+| Check | Result | Evidence |
+|---|---|---|
+| Layers as bands, groups as panels, a card per crate with logical name, crate name, binaries and how many crates use it | **Shown** | `evidence/crate-map/crate.png`; test `layers_are_bands_groups_panels_and_crates_cards` |
+| Header totals: crates, internal dependencies, binaries | **Shown** | "6 crates · 8 internal dependencies · 2 binaries" on both screenshots; tests `selecting_a_crate_gives_its_dependencies_and_dependents`, `selecting_a_crate_emphasises_both_ways_and_clearing_it_removes_the_emphasis` |
+| Selecting a crate shows what it uses and what uses it in two colours, with a side panel of its purpose and both lists | **Shown** | `crate.png` (Dafrion dark), `crate-light.png` (Enterprise Light): Agent runtime selected (accent), Core model in the warning (amber) tone, Agent server and Studio in the success (green) tone; the legend and each card's accessible name say it in words. Test `selecting_a_crate_gives_its_dependencies_and_dependents` on the fixture |
+| SVG export | **Shown** | `evidence/crate-map/crate-map.svg` (`crate_map --svg`, the same `ArchitectureView::svg` the Export SVG button writes) |
+| The generated DigitalRust map | **Not checked** | The generator (#176) is built separately; the example takes its path once `docs/crate-map.json` exists |
+
 ## Known limits in this client (marked `shortcut:` in the code)
 
 - GalaxyView: every star is an element each frame (`galaxy_view.rs`); a cluster's slots are never reused, so heavy churn grows its rim (`galaxy.rs`).

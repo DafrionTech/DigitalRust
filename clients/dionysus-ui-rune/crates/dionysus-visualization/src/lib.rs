@@ -50,6 +50,8 @@ pub mod planning;
 pub mod charts;
 /// Strategy and spatial: quadrant, Wardley map, exploded axonometric, axonometric plan (#129–#132).
 pub mod strategy;
+/// The crate map: a workspace's crates from the generated crate-map JSON (#177).
+pub mod crate_map;
 
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub struct Point {

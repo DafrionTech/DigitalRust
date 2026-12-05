@@ -16,6 +16,8 @@ extern crate self as dionysus_ui_rune;
 pub mod app;
 pub mod architecture_view;
 pub mod class_editor;
+/// The interactive crate map (#177).
+pub mod crate_map_view;
 pub mod bench;
 pub mod civil;
 pub mod description;
