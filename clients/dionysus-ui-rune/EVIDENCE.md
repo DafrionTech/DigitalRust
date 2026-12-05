@@ -927,7 +927,7 @@ setting of the person running them changes no capture. Not checked: a screen rea
 the `evidence/keyboard*.json` scripts, already out of step with the ADR-020 shell, were not
 updated.
 
-## Crate map (DigitalRust #177)
+## Crate map and function deep view (DigitalRust #177, #178)
 
 `cargo run --example crate_map -- [MAP.json]` draws a crate-map JSON (`digitalrust.crate-map/1`)
 offline; without a path it loads the hand-written fixture `examples/crate_map/fixture.json` (six
@@ -939,7 +939,11 @@ crates on three layers). `bash evidence.sh` captures it headless.
 | Header totals: crates, internal dependencies, binaries | **Shown** | "6 crates · 8 internal dependencies · 2 binaries" on both screenshots; tests `selecting_a_crate_gives_its_dependencies_and_dependents`, `selecting_a_crate_emphasises_both_ways_and_clearing_it_removes_the_emphasis` |
 | Selecting a crate shows what it uses and what uses it in two colours, with a side panel of its purpose and both lists | **Shown** | `crate.png` (Dafrion dark), `crate-light.png` (Enterprise Light): Agent runtime selected (accent), Core model in the warning (amber) tone, Agent server and Studio in the success (green) tone; the legend and each card's accessible name say it in words. Test `selecting_a_crate_gives_its_dependencies_and_dependents` on the fixture |
 | SVG export | **Shown** | `evidence/crate-map/crate-map.svg` (`crate_map --svg`, the same `ArchitectureView::svg` the Export SVG button writes) |
-| The generated DigitalRust map | **Not checked** | The generator (#176) is built separately; the example takes its path once `docs/crate-map.json` exists |
+| #178: with function deep view off, the view is #177's component map | **Shown** | Test `deep_view_off_is_the_component_map`: the figure equals the one drawn without functions for every selection, and its SVG equals `crate-map.svg` byte for byte |
+| #178: with deep view on, components list their functions; a selected function shows its dependencies and dependents across components, each with its component, and its source paths | **Shown** | `deep.png`, `deep-light.png`: Agent runs selected, Identifiers and Events (Core model) in the amber tone, Agent run API (Agent server) and Views (Studio) in the green tone; the panel lists the source path and file and both lists naming each component. Tests `deep_view_lists_functions_in_their_components`, `selecting_a_function_gives_its_neighbours_across_components` |
+| #178: turning deep view off keeps the selected component (the owner of a selected function) | **Shown** | Test `deep_view_off_keeps_the_owning_component_selected` |
+| #178: a cross-cutting capability visible in each of its components | **Shown** | The fixture's agent runs: Agent runs, Agent run approval, Agent run records and Agent run API in four crates (`deep.png`; test `deep_view_lists_functions_in_their_components`) |
+| The generated DigitalRust map | **Not checked** | The generator (#176, #178) is built separately; the example takes its path once `docs/crate-map.json` exists |
 
 ## Known limits in this client (marked `shortcut:` in the code)
 

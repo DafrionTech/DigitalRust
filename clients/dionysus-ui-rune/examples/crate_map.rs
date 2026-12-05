@@ -1,12 +1,13 @@
-//! The interactive crate map (#177) from a crate-map JSON file, offline:
+//! The interactive crate map (#177, #178) from a crate-map JSON file, offline:
 //! `cargo run --example crate_map -- [MAP.json] [--svg OUT.svg]`. Without a path it loads the
 //! fixture `examples/crate_map/fixture.json`. `--svg` writes the map, its busiest crate selected,
 //! as SVG and exits. Scenes for `--snap`: `crate` selects the busiest crate (the one that both
-//! uses and is used by the most); `light` and `crate-light` are the same in Enterprise Light.
+//! uses and is used by the most); `deep` turns function deep view on and selects the busiest
+//! function the same way; `light`, `crate-light` and `deep-light` are the same in Enterprise Light.
 
 use dionysus_theme::{Appearance, Look, ThemeId};
 use dionysus_ui_rune::architecture_view::{ArchitectureView, HasArchitectureView};
-use dionysus_ui_rune::crate_map_view::{self, CrateMapView};
+use dionysus_ui_rune::crate_map_view::{self, CrateMapView, HasCrateMapView};
 use dionysus_ui_rune::render::Skin;
 use dionysus_visualization::crate_map::CrateMap;
 use rune::{AppSpec, Cx, El, col};
@@ -32,6 +33,12 @@ impl HasArchitectureView for Page {
 
     fn selection_changed(&mut self) {
         self.map.refresh();
+    }
+}
+
+impl HasCrateMapView for Page {
+    fn crate_map_mut(&mut self) -> &mut CrateMapView {
+        &mut self.map
     }
 }
 
@@ -70,6 +77,26 @@ fn busiest(p: &mut Page) {
     p.map.select(name);
 }
 
+/// Turns function deep view on and selects the function that both uses and is used by the most.
+fn deep(p: &mut Page) {
+    p.map.set_deep(true);
+    let m = &p.map.map;
+    let key = |id: &str| {
+        let (uses, used_by) = m.function_neighbours(id);
+        (
+            !uses.is_empty() && !used_by.is_empty(),
+            uses.len() + used_by.len(),
+        )
+    };
+    let id = m
+        .crates
+        .iter()
+        .flat_map(|c| &c.functions)
+        .max_by_key(|f| key(&f.id))
+        .map(|f| f.id.clone());
+    p.map.select(id);
+}
+
 fn light(p: &mut Page) {
     p.look = Look::new(ThemeId::EnterpriseLight, Appearance::Light);
 }
@@ -102,6 +129,11 @@ fn main() {
             ("light", light),
             ("crate-light", |p| {
                 busiest(p);
+                light(p);
+            }),
+            ("deep", deep),
+            ("deep-light", |p| {
+                deep(p);
                 light(p);
             }),
         ],

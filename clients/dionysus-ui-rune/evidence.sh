@@ -83,10 +83,10 @@ for scene in flowchart swimlane process data-flow sequence state-machine service
     env -u DISPLAY -u WAYLAND_DISPLAY target/debug/dionysus-architecture-gallery --scene $scene$look --settle --snap $e/catalogue/$scene$look.png > /dev/null
   done
 done
-# Crate map (DigitalRust #177): the fixture map with its busiest crate selected, dark and light, and its SVG export.
+# Crate map (DigitalRust #177, #178): the fixture map with its busiest crate selected, then in function deep view with its busiest function selected, dark and light, and its SVG export.
 cargo build --example crate_map
 mkdir -p $e/crate-map
-for scene in crate crate-light; do
+for scene in crate crate-light deep deep-light; do
   env -u DISPLAY -u WAYLAND_DISPLAY target/debug/examples/crate_map --scene $scene --settle --snap $e/crate-map/$scene.png > /dev/null
 done
 target/debug/examples/crate_map --svg $e/crate-map/crate-map.svg
