@@ -1,11 +1,15 @@
-//! `cargo xtask crate-map`: the crate map of a Cargo workspace (#176). Reads `cargo metadata` and a
-//! checked-in placement file (layer → group → crate, logical name, purpose) and writes one JSON
-//! document, `digitalrust.crate-map/1`. A development tool: nothing at run time reads it.
+//! `cargo xtask crate-map`: the crate map of a Cargo workspace (#176) and the functions each crate
+//! provides (#178). Reads `cargo metadata`, a checked-in placement file (layer → group → crate,
+//! logical name, purpose, functions) and each library's source, and writes one JSON document,
+//! `digitalrust.crate-map/1`. A development tool: nothing at run time reads it.
 
 use serde_json::{Value, json};
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::Path;
 use std::process::Command;
+
+mod source;
+use source::{Library, Segs};
 
 /// Writes the map to `out`; `Ok(false)` when it already says the same, apart from `commit`.
 /// On any error nothing is written, and the error names every crate at fault, one per line.
@@ -53,6 +57,75 @@ pub fn crate_map(workspace: &Path, placement: &Path, out: &Path) -> Result<bool,
         return Err(errors.into_iter().collect::<Vec<_>>().join("\n"));
     }
 
+    // Each library's source read as data, and the paths backing each placed function (#178).
+    let libs: BTreeMap<String, &str> = packages
+        .iter()
+        .filter_map(|p| Some((library(p)?.0, p["name"].as_str()?)))
+        .collect();
+    let lib_names = libs.keys().cloned().collect();
+    let mut sources = BTreeMap::new();
+    for package in packages {
+        if let Some((lib, src)) = library(package) {
+            let source = Library::load(&lib, Path::new(src), root, &lib_names)?;
+            sources.insert(text(package, "name")?, source);
+        }
+    }
+    let mut functions = BTreeMap::new();
+    let mut backing: BTreeMap<&str, Vec<(Segs, String)>> = BTreeMap::new();
+    for (&name, (_, _, place)) in &placed {
+        let source = sources.get(name);
+        let mut placed_functions = Vec::new();
+        let mut ids = BTreeSet::new();
+        for function in place["functions"].as_array().into_iter().flatten() {
+            let id = text(function, "id")?;
+            if !ids.insert(id) {
+                errors.insert(format!("{name}: function id `{id}` used more than once"));
+            }
+            let id = format!("{name}::{id}");
+            let mut paths = Vec::new();
+            for path in list(function, "paths")? {
+                let path = path.as_str().unwrap_or_default();
+                let segs: Segs = path.split("::").map(String::from).collect();
+                let found = source
+                    .filter(|_| !path.is_empty())
+                    .and_then(|s| Some((s, s.file_of(&segs)?)));
+                let Some((source, file)) = found else {
+                    errors.insert(format!(
+                        "{name}: function `{id}` names `{path}`, not a module or public item of its library"
+                    ));
+                    continue;
+                };
+                paths.push(json!({"path": format!("{}::{path}", source.name), "file": file}));
+                backing
+                    .entry(&source.name)
+                    .or_default()
+                    .push((segs, id.clone()));
+            }
+            let (fname, purpose) = (text(function, "name")?, text(function, "purpose")?);
+            placed_functions.push((id, fname, purpose, paths));
+        }
+        functions.insert(name, placed_functions);
+    }
+    for (name, source) in &sources {
+        let claims = backing
+            .get(source.name.as_str())
+            .map_or(&[][..], Vec::as_slice);
+        for (segs, module) in &source.modules {
+            let claimed = claims
+                .iter()
+                .any(|(p, _)| p.starts_with(segs) || segs.starts_with(p));
+            if module.public && !segs.is_empty() && !claimed {
+                errors.insert(format!(
+                    "{name}: public module `{}` is not claimed by any function",
+                    segs.join("::")
+                ));
+            }
+        }
+    }
+    if !errors.is_empty() {
+        return Err(errors.into_iter().collect::<Vec<_>>().join("\n"));
+    }
+
     let mut crates = Vec::new();
     for package in packages {
         let name = text(package, "name")?;
@@ -72,6 +145,42 @@ pub fn crate_map(workspace: &Path, placement: &Path, out: &Path) -> Result<bool,
             })
             .filter_map(|t| t["name"].as_str())
             .collect();
+        // A function uses another when code backing it refers to code backing the other, within
+        // the crate or along one of its dependencies.
+        let mut uses: BTreeMap<&str, BTreeSet<&str>> = BTreeMap::new();
+        if let Some(source) = sources.get(name) {
+            for (module, contents) in &source.modules {
+                for (owner, (lib, target)) in &contents.refs {
+                    let location: Segs = module.iter().chain(owner).cloned().collect();
+                    let Some(user) = most_specific(&backing, &source.name, &location) else {
+                        continue;
+                    };
+                    let used_crate = libs[lib];
+                    if used_crate != name && !dependencies.contains(used_crate) {
+                        continue;
+                    }
+                    let used = most_specific(&backing, lib, target).or_else(|| {
+                        let (via, target) = sources[used_crate].reexport(target)?;
+                        most_specific(&backing, lib, &target).filter(|_| via == *lib)
+                    });
+                    if let Some(used) = used.filter(|u| *u != user) {
+                        uses.entry(user).or_default().insert(used);
+                    }
+                }
+            }
+        }
+        let functions: Vec<Value> = functions[name]
+            .iter()
+            .map(|(id, fname, purpose, paths)| {
+                json!({
+                    "id": id,
+                    "name": fname,
+                    "purpose": purpose,
+                    "paths": paths,
+                    "uses": uses.get(id.as_str()).cloned().unwrap_or_default(),
+                })
+            })
+            .collect();
         crates.push(json!({
             "name": name,
             "logical": text(place, "logical")?,
@@ -80,7 +189,7 @@ pub fn crate_map(workspace: &Path, placement: &Path, out: &Path) -> Result<bool,
             "group": text(group, "id")?,
             "dependencies": dependencies,
             "binaries": binaries,
-            "functions": [],
+            "functions": functions,
         }));
     }
     crates.sort_by(|a, b| a["name"].as_str().cmp(&b["name"].as_str()));
@@ -93,6 +202,33 @@ pub fn crate_map(workspace: &Path, placement: &Path, out: &Path) -> Result<bool,
         "crates": crates,
     });
     write_if_changed(out, map)
+}
+
+/// The library target's name and root file, if the package has one.
+fn library(package: &Value) -> Option<(String, &str)> {
+    let lib = package["targets"].as_array()?.iter().find(|t| {
+        t["kind"].as_array().is_some_and(|k| {
+            k.iter()
+                .filter_map(Value::as_str)
+                .any(|k| k.ends_with("lib") || k == "proc-macro")
+        })
+    })?;
+    Some((lib["name"].as_str()?.to_owned(), lib["src_path"].as_str()?))
+}
+
+/// The function backed by the longest of `lib`'s paths that `segs` starts with: an item before
+/// its module, a module before its ancestors.
+fn most_specific<'a>(
+    backing: &'a BTreeMap<&str, Vec<(Segs, String)>>,
+    lib: &str,
+    segs: &[String],
+) -> Option<&'a str> {
+    backing
+        .get(lib)?
+        .iter()
+        .filter(|(p, _)| segs.starts_with(p))
+        .max_by_key(|(p, _)| p.len())
+        .map(|(_, id)| id.as_str())
 }
 
 fn metadata(workspace: &Path) -> Result<Value, String> {
