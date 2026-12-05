@@ -1,0 +1,11 @@
+[package]
+name = "fx-store"
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+
+[dependencies]
+fx-core = { path = "../fx-core" }
+
+[dev-dependencies]
+fx-server = { path = "../fx-server" }

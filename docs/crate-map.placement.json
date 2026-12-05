@@ -1,0 +1,52 @@
+{
+  "workspace": "DigitalRust",
+  "layers": [
+    {
+      "id": "tools", "name": "Tools and verification",
+      "groups": [
+        { "id": "build", "name": "Build steps", "crates": [
+          { "crate": "xtask", "logical": "Build steps", "purpose": "Binds build digests and writes the crate map." }
+        ] },
+        { "id": "conformance", "name": "Conformance", "crates": [
+          { "crate": "digitalrust-conformance", "logical": "Conformance runner", "purpose": "Runs Aphrodites 3.0 scenarios, fault injection and fixtures through the public interface." }
+        ] }
+      ]
+    },
+    {
+      "id": "hosting", "name": "Hosting and transport",
+      "groups": [
+        { "id": "server-hosting", "name": "Server", "crates": [
+          { "crate": "digitalrust-host", "logical": "Server host", "purpose": "Assembles the server and supplies host services: files, flags, installation, telemetry and the twin." },
+          { "crate": "digitalrust-axum", "logical": "HTTP adapter", "purpose": "Serves operations, the service description and diagrams over HTTP with Axum and Tower." }
+        ] },
+        { "id": "client-transport", "name": "Client", "crates": [
+          { "crate": "digitalrust-client-http", "logical": "Client HTTP transport", "purpose": "Calls a DigitalRust server over HTTP and maps each answer onto an outcome." }
+        ] }
+      ]
+    },
+    {
+      "id": "runtime", "name": "Runtime",
+      "groups": [
+        { "id": "server-runtime", "name": "Server", "crates": [
+          { "crate": "digitalrust-runtime", "logical": "Server runtime", "purpose": "Everything a request passes through: dispatcher, units of work, access, rules, events and components." }
+        ] },
+        { "id": "client-runtime", "name": "Client", "crates": [
+          { "crate": "digitalrust-client-runtime", "logical": "Client runtime", "purpose": "Dispatches client action keys, navigates and tracks client state and requests, without I/O." }
+        ] }
+      ]
+    },
+    {
+      "id": "core", "name": "Portable core",
+      "groups": [
+        { "id": "contracts", "name": "Contracts", "crates": [
+          { "crate": "digitalrust-core", "logical": "Core contracts", "purpose": "Identifiers, descriptors, operations, action keys, rules and validation as plain Rust values." },
+          { "crate": "digitalrust-client-core", "logical": "Client contracts", "purpose": "Dionysus view descriptors, typed actions, and the controller and transport contracts." }
+        ] },
+        { "id": "formats", "name": "Formats and views", "crates": [
+          { "crate": "digitalrust-codecs", "logical": "Codecs", "purpose": "Codec registry, JSON, digests, manifests, packages and the CloudEvents and AsyncAPI forms of events." },
+          { "crate": "digitalrust-view", "logical": "Diagram views", "purpose": "Diagram views of model elements: occurrences, geometry, presentation, definitions, view state and layout." }
+        ] }
+      ]
+    }
+  ]
+}

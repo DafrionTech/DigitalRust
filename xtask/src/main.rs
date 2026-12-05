@@ -3,27 +3,69 @@
 //! and writes the digest into the manifest's `binding.build_digest`. The manifest must stay
 //! outside the built file, or writing it would change the digest.
 
+//!
+//! `cargo xtask crate-map [--workspace <dir>] [--placement <file>] [--out <file>]`: the crate map of
+//! any Cargo workspace (see [`crate_map`]). Defaults: this repository, and `docs/crate-map.placement.json`
+//! and `docs/crate-map.json` in the workspace.
+
+mod crate_map;
+
 use digitalrust_codecs::digest::file_digest;
 use serde_json::Value;
+use std::path::PathBuf;
 use std::process::ExitCode;
+
+const USAGE: &str = "usage: cargo xtask bind <manifest.json> <built-file>
+       cargo xtask crate-map [--workspace <dir>] [--placement <file>] [--out <file>]";
 
 fn main() -> ExitCode {
     let args: Vec<String> = std::env::args().skip(1).collect();
-    let [task, manifest, built] = args.as_slice() else {
-        eprintln!("usage: cargo xtask bind <manifest.json> <built-file>");
-        return ExitCode::from(2);
-    };
-    if task != "bind" {
-        eprintln!("unknown task `{task}`; the only task is `bind`");
-        return ExitCode::from(2);
+    match args.as_slice() {
+        [task, manifest, built] if task == "bind" => match bind(manifest, built) {
+            Ok(digest) => {
+                println!("{manifest}: binding.build_digest = {digest}");
+                ExitCode::SUCCESS
+            }
+            Err(message) => {
+                eprintln!("{manifest}: {message}");
+                ExitCode::FAILURE
+            }
+        },
+        [task, options @ ..] if task == "crate-map" => crate_map(options),
+        _ => {
+            eprintln!("{USAGE}");
+            ExitCode::from(2)
+        }
     }
-    match bind(manifest, built) {
-        Ok(digest) => {
-            println!("{manifest}: binding.build_digest = {digest}");
+}
+
+fn crate_map(options: &[String]) -> ExitCode {
+    let mut workspace = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+        .join("..")
+        .canonicalize()
+        .unwrap();
+    let (mut placement, mut out) = (None, None);
+    for pair in options.chunks(2) {
+        match pair {
+            [flag, value] if flag == "--workspace" => workspace = value.into(),
+            [flag, value] if flag == "--placement" => placement = Some(PathBuf::from(value)),
+            [flag, value] if flag == "--out" => out = Some(PathBuf::from(value)),
+            _ => {
+                eprintln!("{USAGE}");
+                return ExitCode::from(2);
+            }
+        }
+    }
+    let placement = placement.unwrap_or_else(|| workspace.join("docs/crate-map.placement.json"));
+    let out = out.unwrap_or_else(|| workspace.join("docs/crate-map.json"));
+    match crate_map::crate_map(&workspace, &placement, &out) {
+        Ok(written) => {
+            let what = if written { "written" } else { "unchanged" };
+            println!("{}: {what}", out.display());
             ExitCode::SUCCESS
         }
-        Err(message) => {
-            eprintln!("{manifest}: {message}");
+        Err(errors) => {
+            eprintln!("{}: not written\n{errors}", out.display());
             ExitCode::FAILURE
         }
     }
