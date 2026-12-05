@@ -1840,7 +1840,7 @@ pub fn svg(f: &Figure) -> String {
     }
     for w in &f.wires {
         let pts = w.points.iter().map(|p| format!("{:.1},{:.1}", p.x, p.y)).collect::<Vec<_>>().join(" ");
-        let colour = if w.accent { "#c4502f" } else { "#333" };
+        let colour = if w.accent { "#c4502f" } else { f.reach.get(&w.id).map_or("#333", |t| reach_svg(*t).1) };
         let dash = if w.dashed { r#" stroke-dasharray="4,3""# } else { "" };
         let _ = writeln!(out, r#"<polyline points="{pts}" fill="none" stroke="{colour}" stroke-width="1.2"{dash}><title>{}</title></polyline>"#, xml(&w.name));
         let poly = |out: &mut String, a: Point, b: Point| {

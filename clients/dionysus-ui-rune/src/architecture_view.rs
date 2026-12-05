@@ -590,7 +590,22 @@ fn block_els<S: HasArchitectureView>(b: &Block, av: &ArchitectureView, k: &Skin)
     } else {
         e = e.a11y_hidden();
     }
-    std::iter::once(e).chain(b.runs.iter().map(|t| run_el(t, v, k))).collect()
+    let o = if faded(av, b) { 0.3 } else { 1.0 };
+    std::iter::once(e).chain(b.runs.iter().map(|t| run_el(t, v, k))).map(|e| e.opacity(o)).collect()
+}
+
+/// With a selection that reaches others (the crate map's), a node outside it fades: one that is
+/// neither selected nor reached, nor holds one that is.
+fn faded(av: &ArchitectureView, b: &Block) -> bool {
+    let f = &av.figure;
+    if f.reach.is_empty() || b.role != Role::Node {
+        return false;
+    }
+    let lit = |id: &str| av.selected.as_deref() == Some(id) || f.reach.contains_key(id);
+    let holds = |o: &Block| {
+        o.rect.x >= b.rect.x && o.rect.y >= b.rect.y && o.rect.x + o.rect.w <= b.rect.x + b.rect.w && o.rect.y + o.rect.h <= b.rect.y + b.rect.h
+    };
+    !f.blocks.iter().any(|o| o.role == Role::Node && lit(&o.id) && holds(o))
 }
 
 /// The outlines of the shaped blocks among `blocks` (diamonds, pills, ellipses, polygons): fill,
@@ -631,7 +646,13 @@ fn wires_shape(av: &ArchitectureView, k: &Skin) -> Shape {
     for w in &av.figure.wires {
         let on = av.selected.as_deref() == Some(w.id.as_str());
         let typed = w.label.as_ref().and_then(|l| types.iter().position(|t| *t == l.text));
-        let colour = if on || w.accent { k.c.bg_accent } else { typed.map_or(k.c.text_weak, |i| type_colour(k, i)) };
+        let colour = if on || w.accent {
+            k.c.bg_accent
+        } else if let Some(t) = av.figure.reach.get(&w.id) {
+            reach_colour(k, *t)
+        } else {
+            typed.map_or(k.c.text_weak, |i| type_colour(k, i))
+        };
         let width = if on { 3.0 } else { 1.5 };
         let pts: Vec<Point> = w.points.iter().map(|p| v.to_screen(*p)).collect();
         for s in pts.windows(2) {

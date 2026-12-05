@@ -7,24 +7,60 @@
       "id": "apps",
       "name": "Applications",
       "groups": [
-        { "id": "clients", "name": "Clients", "crates": ["studio-app"] },
-        { "id": "servers", "name": "Servers", "crates": ["agent-server"] }
+        {
+          "id": "clients",
+          "name": "Clients",
+          "crates": [
+            "studio-app"
+          ]
+        },
+        {
+          "id": "servers",
+          "name": "Servers",
+          "crates": [
+            "agent-server"
+          ]
+        }
       ]
     },
     {
       "id": "services",
       "name": "Services",
       "groups": [
-        { "id": "runtime", "name": "Runtime", "crates": ["agent-runtime"] },
-        { "id": "governance", "name": "Governance", "crates": ["governance"] }
+        {
+          "id": "runtime",
+          "name": "Runtime",
+          "crates": [
+            "agent-runtime"
+          ]
+        },
+        {
+          "id": "governance",
+          "name": "Governance",
+          "crates": [
+            "governance"
+          ]
+        }
       ]
     },
     {
       "id": "core",
       "name": "Portable core",
       "groups": [
-        { "id": "contracts", "name": "Contracts", "crates": ["core-model"] },
-        { "id": "storage", "name": "Storage", "crates": ["store-file"] }
+        {
+          "id": "contracts",
+          "name": "Contracts",
+          "crates": [
+            "core-model"
+          ]
+        },
+        {
+          "id": "storage",
+          "name": "Storage",
+          "crates": [
+            "store-file"
+          ]
+        }
       ]
     }
   ],
@@ -35,9 +71,41 @@
       "purpose": "Runs agents and records what each run did.",
       "layer": "services",
       "group": "runtime",
-      "dependencies": ["core-model"],
+      "dependencies": [
+        "core-model"
+      ],
       "binaries": [],
-      "functions": []
+      "functions": [
+        {
+          "id": "agent-runtime::runs",
+          "name": "Agent runs",
+          "purpose": "Starts an agent run and follows it to its end.",
+          "paths": [
+            {
+              "path": "agent_runtime::run",
+              "file": "crates/agent-runtime/src/run.rs"
+            }
+          ],
+          "uses": [
+            "core-model::events",
+            "core-model::ids"
+          ]
+        },
+        {
+          "id": "agent-runtime::tools",
+          "name": "Agent tools",
+          "purpose": "The tools an agent may call during a run.",
+          "paths": [
+            {
+              "path": "agent_runtime::tool",
+              "file": "crates/agent-runtime/src/tool.rs"
+            }
+          ],
+          "uses": [
+            "core-model::ids"
+          ]
+        }
+      ]
     },
     {
       "name": "agent-server",
@@ -45,9 +113,32 @@
       "purpose": "Serves the agent API over HTTP.",
       "layer": "apps",
       "group": "servers",
-      "dependencies": ["agent-runtime", "governance", "store-file"],
-      "binaries": ["agent-server"],
-      "functions": []
+      "dependencies": [
+        "agent-runtime",
+        "governance",
+        "store-file"
+      ],
+      "binaries": [
+        "agent-server"
+      ],
+      "functions": [
+        {
+          "id": "agent-server::run-api",
+          "name": "Agent run API",
+          "purpose": "Starts, lists and stops agent runs over HTTP.",
+          "paths": [
+            {
+              "path": "agent_server::api::runs",
+              "file": "crates/agent-server/src/api/runs.rs"
+            }
+          ],
+          "uses": [
+            "agent-runtime::runs",
+            "governance::run-approval",
+            "store-file::run-records"
+          ]
+        }
+      ]
     },
     {
       "name": "core-model",
@@ -57,7 +148,34 @@
       "group": "contracts",
       "dependencies": [],
       "binaries": [],
-      "functions": []
+      "functions": [
+        {
+          "id": "core-model::ids",
+          "name": "Identifiers",
+          "purpose": "Typed identifiers shared by every crate.",
+          "paths": [
+            {
+              "path": "core_model::id",
+              "file": "crates/core-model/src/id.rs"
+            }
+          ],
+          "uses": []
+        },
+        {
+          "id": "core-model::events",
+          "name": "Events",
+          "purpose": "The events a change publishes.",
+          "paths": [
+            {
+              "path": "core_model::event::Event",
+              "file": "crates/core-model/src/event.rs"
+            }
+          ],
+          "uses": [
+            "core-model::ids"
+          ]
+        }
+      ]
     },
     {
       "name": "governance",
@@ -65,9 +183,38 @@
       "purpose": "Decides who may start an agent run and approves it.",
       "layer": "services",
       "group": "governance",
-      "dependencies": ["core-model"],
+      "dependencies": [
+        "core-model"
+      ],
       "binaries": [],
-      "functions": []
+      "functions": [
+        {
+          "id": "governance::run-approval",
+          "name": "Agent run approval",
+          "purpose": "Decides whether a person may start an agent run.",
+          "paths": [
+            {
+              "path": "governance::approval::RunApproval",
+              "file": "crates/governance/src/approval.rs"
+            }
+          ],
+          "uses": [
+            "core-model::ids"
+          ]
+        },
+        {
+          "id": "governance::policies",
+          "name": "Policies",
+          "purpose": "The rules approvals are decided by.",
+          "paths": [
+            {
+              "path": "governance::policy",
+              "file": "crates/governance/src/policy.rs"
+            }
+          ],
+          "uses": []
+        }
+      ]
     },
     {
       "name": "store-file",
@@ -75,9 +222,42 @@
       "purpose": "Keeps records in files on disk.",
       "layer": "core",
       "group": "storage",
-      "dependencies": ["core-model"],
+      "dependencies": [
+        "core-model"
+      ],
       "binaries": [],
-      "functions": []
+      "functions": [
+        {
+          "id": "store-file::run-records",
+          "name": "Agent run records",
+          "purpose": "Keeps each agent run's record on disk.",
+          "paths": [
+            {
+              "path": "store_file::runs",
+              "file": "crates/store-file/src/runs.rs"
+            },
+            {
+              "path": "store_file::runs::RunRecord",
+              "file": "crates/store-file/src/runs.rs"
+            }
+          ],
+          "uses": [
+            "core-model::events"
+          ]
+        },
+        {
+          "id": "store-file::files",
+          "name": "File storage",
+          "purpose": "Durable files with atomic writes.",
+          "paths": [
+            {
+              "path": "store_file::file",
+              "file": "crates/store-file/src/file.rs"
+            }
+          ],
+          "uses": []
+        }
+      ]
     },
     {
       "name": "studio-app",
@@ -85,9 +265,30 @@
       "purpose": "The desktop application people work in.",
       "layer": "apps",
       "group": "clients",
-      "dependencies": ["agent-runtime", "core-model"],
-      "binaries": ["studio"],
-      "functions": []
+      "dependencies": [
+        "agent-runtime",
+        "core-model"
+      ],
+      "binaries": [
+        "studio"
+      ],
+      "functions": [
+        {
+          "id": "studio-app::views",
+          "name": "Views",
+          "purpose": "The windows people work in.",
+          "paths": [
+            {
+              "path": "studio_app::view",
+              "file": "crates/studio-app/src/view.rs"
+            }
+          ],
+          "uses": [
+            "agent-runtime::runs",
+            "core-model::ids"
+          ]
+        }
+      ]
     }
   ]
 }

@@ -8,7 +8,13 @@
           { "crate": "xtask", "logical": "Build steps", "purpose": "Binds build digests and writes the crate map." }
         ] },
         { "id": "conformance", "name": "Conformance", "crates": [
-          { "crate": "digitalrust-conformance", "logical": "Conformance runner", "purpose": "Runs Aphrodites 3.0 scenarios, fault injection and fixtures through the public interface." }
+          { "crate": "digitalrust-conformance", "logical": "Conformance runner", "purpose": "Runs Aphrodites 3.0 scenarios, fault injection and fixtures through the public interface.",
+            "functions": [
+              { "id": "filmology", "name": "Filmology reference application", "purpose": "Filmology's model, controllers, operations and rules, written by hand.", "paths": ["filmology", "filmology_app", "filmology_rules"] },
+              { "id": "scenario", "name": "Conformance scenario", "purpose": "The Filmology scenario, one request per step, against any store.", "paths": ["scenario"] },
+              { "id": "customer-inquiry", "name": "Customer Inquiry reference", "purpose": "Customer Inquiry's lookup on seeded customers and its architecture model.", "paths": ["customer_inquiry", "customer_inquiry_model"] },
+              { "id": "policy-inquiry", "name": "Policy Inquiry reference", "purpose": "Policy Inquiry's lookup on seeded policies and their holders.", "paths": ["policy_inquiry"] }
+            ] }
         ] }
       ]
     },
@@ -16,11 +22,29 @@
       "id": "hosting", "name": "Hosting and transport",
       "groups": [
         { "id": "server-hosting", "name": "Server", "crates": [
-          { "crate": "digitalrust-host", "logical": "Server host", "purpose": "Assembles the server and supplies host services: files, flags, installation, telemetry and the twin." },
-          { "crate": "digitalrust-axum", "logical": "HTTP adapter", "purpose": "Serves operations, the service description and diagrams over HTTP with Axum and Tower." }
+          { "crate": "digitalrust-host", "logical": "Server host", "purpose": "Assembles the server and supplies host services: files, flags, installation, telemetry and the twin.",
+            "functions": [
+              { "id": "assembly", "name": "Server assembly", "purpose": "Builds and serves the server from checked settings, the dispatcher and the chosen networks.", "paths": ["assembly", "serving"] },
+              { "id": "files", "name": "Atomic files", "purpose": "Atomic reads and saves of host files.", "paths": ["files"] },
+              { "id": "feature-flags", "name": "Feature flags", "purpose": "OpenFeature evaluation over the effective governed settings.", "paths": ["flags"] },
+              { "id": "build-replacement", "name": "Build installation and trust", "purpose": "Finds, verifies and starts a replacement build against trusted keys and proofs.", "paths": ["installation", "security"] },
+              { "id": "remote-calls", "name": "Calls between machines", "purpose": "Carries calls and events to other machines over HTTP.", "paths": ["remote"] },
+              { "id": "twin-delivery", "name": "Telemetry and twin reports", "purpose": "Sends technical telemetry to OTLP and reports to the twin host.", "paths": ["telemetry", "twin"] }
+            ] },
+          { "crate": "digitalrust-axum", "logical": "HTTP adapter", "purpose": "Serves operations, the service description and diagrams over HTTP with Axum and Tower.",
+            "functions": [
+              { "id": "operations", "name": "Operations over HTTP", "purpose": "Routes public operations to the dispatcher, names callers and describes the service.", "paths": ["router", "Callers", "CALLER_HEADER", "description", "telemetry"] },
+              { "id": "components", "name": "Component management over HTTP", "purpose": "Component registration and change packages over HTTP.", "paths": ["components", "components_with", "change_handler", "ChangeHandler"] },
+              { "id": "events", "name": "Events over HTTP", "purpose": "Receives events and serves their AsyncAPI description.", "paths": ["events", "event_description", "Receiver"] },
+              { "id": "diagrams", "name": "Diagrams over HTTP", "purpose": "Saved diagram state, definitions and linked models over HTTP.", "paths": ["diagrams"] }
+            ] }
         ] },
         { "id": "client-transport", "name": "Client", "crates": [
-          { "crate": "digitalrust-client-http", "logical": "Client HTTP transport", "purpose": "Calls a DigitalRust server over HTTP and maps each answer onto an outcome." }
+          { "crate": "digitalrust-client-http", "logical": "Client HTTP transport", "purpose": "Calls a DigitalRust server over HTTP and maps each answer onto an outcome.",
+            "functions": [
+              { "id": "operation-calls", "name": "Operation calls over HTTP", "purpose": "Sends operations, lookups and diagram calls and maps each answer onto an outcome.", "paths": ["Http", "LookupOutcome"] },
+              { "id": "diagram-call-errors", "name": "Diagram call errors", "purpose": "The typed ways a diagram call fails.", "paths": ["DiagramCallError"] }
+            ] }
         ] }
       ]
     },
@@ -28,10 +52,26 @@
       "id": "runtime", "name": "Runtime",
       "groups": [
         { "id": "server-runtime", "name": "Server", "crates": [
-          { "crate": "digitalrust-runtime", "logical": "Server runtime", "purpose": "Everything a request passes through: dispatcher, units of work, access, rules, events and components." }
+          { "crate": "digitalrust-runtime", "logical": "Server runtime", "purpose": "Everything a request passes through: dispatcher, units of work, access, rules, events and components.",
+            "functions": [
+              { "id": "dispatch", "name": "Request dispatch", "purpose": "Runs every request in order: admission, access, unit of work, rules and ending.", "paths": ["dispatcher"] },
+              { "id": "access", "name": "Access control", "purpose": "The access filter over callers and operation permissions.", "paths": ["iam"] },
+              { "id": "storage", "name": "Storage and queries", "purpose": "Storage operations in one unit of work per request, and typed queries.", "paths": ["persistence", "queries"] },
+              { "id": "rules", "name": "Rule evaluation", "purpose": "Evaluates production rules and changes their content while the component runs.", "paths": ["rules", "rule_change"] },
+              { "id": "events", "name": "Event publishing", "purpose": "Publishes and subscribes events by type, after commit and across machines.", "paths": ["events"] },
+              { "id": "components", "name": "Component management", "purpose": "Registers running components and carries calls between them.", "paths": ["components", "network"] },
+              { "id": "settings", "name": "Settings", "purpose": "Typed settings, refused at start, with secrets redacted.", "paths": ["configuration"] },
+              { "id": "governed-change", "name": "Governed change", "purpose": "Applies L1 change packages to live settings and replaces components on L3 packages.", "paths": ["change", "replacement"] },
+              { "id": "reporting", "name": "Twin reporting", "purpose": "Outcome counts and measures reported to the twin host.", "paths": ["reporting"] },
+              { "id": "synchronization", "name": "Concept synchronization", "purpose": "Runs declarative synchronization rules over action completions.", "paths": ["synchronization"] }
+            ] }
         ] },
         { "id": "client-runtime", "name": "Client", "crates": [
-          { "crate": "digitalrust-client-runtime", "logical": "Client runtime", "purpose": "Dispatches client action keys, navigates and tracks client state and requests, without I/O." }
+          { "crate": "digitalrust-client-runtime", "logical": "Client runtime", "purpose": "Dispatches client action keys, navigates and tracks client state and requests, without I/O.",
+            "functions": [
+              { "id": "navigation", "name": "Action dispatch and navigation", "purpose": "Dispatches action keys to targets and navigates with Back.", "paths": ["Client", "Target", "ClientTarget", "Keys", "Location"] },
+              { "id": "requests", "name": "Request lifecycle", "purpose": "Tracks pending requests, their endings, reachability and permissions.", "paths": ["RequestId", "Dispatched", "Pending", "Ending", "Status", "Snapshot", "Reachability", "Permission"] }
+            ] }
         ] }
       ]
     },
@@ -39,12 +79,39 @@
       "id": "core", "name": "Portable core",
       "groups": [
         { "id": "contracts", "name": "Contracts", "crates": [
-          { "crate": "digitalrust-core", "logical": "Core contracts", "purpose": "Identifiers, descriptors, operations, action keys, rules and validation as plain Rust values." },
-          { "crate": "digitalrust-client-core", "logical": "Client contracts", "purpose": "Dionysus view descriptors, typed actions, and the controller and transport contracts." }
+          { "crate": "digitalrust-core", "logical": "Core contracts", "purpose": "Identifiers, descriptors, operations, action keys, rules and validation as plain Rust values.",
+            "functions": [
+              { "id": "foundations", "name": "Identifiers and clock", "purpose": "Opaque stable identifiers and an injectable UTC clock.", "paths": ["id", "clock"] },
+              { "id": "model", "name": "Model descriptors", "purpose": "Entity and relationship descriptors and a component's manifest.", "paths": ["entity", "manifest"] },
+              { "id": "graph", "name": "Entities in memory", "purpose": "Entities and their links kept as the model says.", "paths": ["graph"] },
+              { "id": "operations", "name": "Operations and action keys", "purpose": "Operation input, output and endings, and action keys between controllers and components.", "paths": ["operation", "action_key"] },
+              { "id": "events", "name": "Event contracts", "purpose": "What a receiver learns about an event and the types a component declares.", "paths": ["event"] },
+              { "id": "rules", "name": "Rules and validation", "purpose": "Rule declarations and in-memory checks of values, relationships and input.", "paths": ["rule", "validation"] },
+              { "id": "concepts", "name": "Values and concepts", "purpose": "Typed values and fields, independent concepts with typed actions, and the declarative rules that synchronize them.", "paths": ["concept", "sync_rule"] }
+            ] },
+          { "crate": "digitalrust-client-core", "logical": "Client contracts", "purpose": "Dionysus view descriptors, typed actions, and the controller and transport contracts.",
+            "functions": [
+              { "id": "views", "name": "View descriptors", "purpose": "Conventional view descriptors derived from the server's model.", "paths": ["view"] },
+              { "id": "controller", "name": "Gestures and actions", "purpose": "Gestures, typed actions and the client controller contract.", "paths": ["controller"] },
+              { "id": "transport", "name": "Operation calls", "purpose": "Calling one public operation and the typed ways it ends.", "paths": ["transport"] }
+            ] }
         ] },
         { "id": "formats", "name": "Formats and views", "crates": [
-          { "crate": "digitalrust-codecs", "logical": "Codecs", "purpose": "Codec registry, JSON, digests, manifests, packages and the CloudEvents and AsyncAPI forms of events." },
-          { "crate": "digitalrust-view", "logical": "Diagram views", "purpose": "Diagram views of model elements: occurrences, geometry, presentation, definitions, view state and layout." }
+          { "crate": "digitalrust-codecs", "logical": "Codecs", "purpose": "Codec registry, JSON, digests, manifests, packages and the CloudEvents and AsyncAPI forms of events.",
+            "functions": [
+              { "id": "serialization", "name": "Serialization", "purpose": "Picks a codec by media type; the JSON codec.", "paths": ["registry", "json"] },
+              { "id": "digests", "name": "Canonical digests", "purpose": "Canonical JSON and SHA-256 digests of documents and files.", "paths": ["digest"] },
+              { "id": "event-forms", "name": "Event and evidence forms", "purpose": "Events and evidence as CloudEvents JSON, and their AsyncAPI description.", "paths": ["events", "evidence"] },
+              { "id": "documents", "name": "Manifest and change-package reading", "purpose": "Reads manifests and change packages written as JSON.", "paths": ["manifest", "package"] }
+            ] },
+          { "crate": "digitalrust-view", "logical": "Diagram views", "purpose": "Diagram views of model elements: occurrences, geometry, presentation, definitions, view state and layout.",
+            "functions": [
+              { "id": "views", "name": "Views of model elements", "purpose": "Occurrences that refer to model elements, their geometry, presentation, provenance and checks.", "paths": ["model", "id", "geometry", "presentation", "diagram", "validation"] },
+              { "id": "definitions", "name": "Diagram definitions", "purpose": "Diagram requests, saved definitions and view-owned state.", "paths": ["definition"] },
+              { "id": "layout", "name": "Layered layout", "purpose": "Bounded deterministic layered placement.", "paths": ["layout"] },
+              { "id": "view-state-store", "name": "Saved view state", "purpose": "View state behind a consumer-owned store, in memory or in files.", "paths": ["store", "files"] },
+              { "id": "model-sources", "name": "Linked model sources", "purpose": "What a diagram links to: a consumer-owned model source and its proposals.", "paths": ["source"] }
+            ] }
         ] }
       ]
     }

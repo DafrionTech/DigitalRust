@@ -1,5 +1,5 @@
 {
-  "commit": "9d8dc4be46afcc3c30935a37bbabc9692888ead7",
+  "commit": "2e27a7951e795c4ebdd787b536d0606fe05bcfa8",
   "crates": [
     {
       "binaries": [],
@@ -9,7 +9,118 @@
         "digitalrust-runtime",
         "digitalrust-view"
       ],
-      "functions": [],
+      "functions": [
+        {
+          "id": "digitalrust-axum::operations",
+          "name": "Operations over HTTP",
+          "paths": [
+            {
+              "file": "crates/digitalrust-axum/src/lib.rs",
+              "path": "digitalrust_axum::router"
+            },
+            {
+              "file": "crates/digitalrust-axum/src/lib.rs",
+              "path": "digitalrust_axum::Callers"
+            },
+            {
+              "file": "crates/digitalrust-axum/src/lib.rs",
+              "path": "digitalrust_axum::CALLER_HEADER"
+            },
+            {
+              "file": "crates/digitalrust-axum/src/lib.rs",
+              "path": "digitalrust_axum::description"
+            },
+            {
+              "file": "crates/digitalrust-axum/src/telemetry.rs",
+              "path": "digitalrust_axum::telemetry"
+            }
+          ],
+          "purpose": "Routes public operations to the dispatcher, names callers and describes the service.",
+          "uses": [
+            "digitalrust-axum::events",
+            "digitalrust-codecs::digests",
+            "digitalrust-codecs::event-forms",
+            "digitalrust-codecs::serialization",
+            "digitalrust-core::operations",
+            "digitalrust-runtime::access",
+            "digitalrust-runtime::dispatch",
+            "digitalrust-runtime::storage"
+          ]
+        },
+        {
+          "id": "digitalrust-axum::components",
+          "name": "Component management over HTTP",
+          "paths": [
+            {
+              "file": "crates/digitalrust-axum/src/lib.rs",
+              "path": "digitalrust_axum::components"
+            },
+            {
+              "file": "crates/digitalrust-axum/src/lib.rs",
+              "path": "digitalrust_axum::components_with"
+            },
+            {
+              "file": "crates/digitalrust-axum/src/lib.rs",
+              "path": "digitalrust_axum::change_handler"
+            },
+            {
+              "file": "crates/digitalrust-axum/src/lib.rs",
+              "path": "digitalrust_axum::ChangeHandler"
+            }
+          ],
+          "purpose": "Component registration and change packages over HTTP.",
+          "uses": [
+            "digitalrust-axum::operations",
+            "digitalrust-codecs::documents",
+            "digitalrust-codecs::serialization",
+            "digitalrust-core::events",
+            "digitalrust-runtime::components",
+            "digitalrust-runtime::governed-change"
+          ]
+        },
+        {
+          "id": "digitalrust-axum::events",
+          "name": "Events over HTTP",
+          "paths": [
+            {
+              "file": "crates/digitalrust-axum/src/lib.rs",
+              "path": "digitalrust_axum::events"
+            },
+            {
+              "file": "crates/digitalrust-axum/src/lib.rs",
+              "path": "digitalrust_axum::event_description"
+            },
+            {
+              "file": "crates/digitalrust-axum/src/lib.rs",
+              "path": "digitalrust_axum::Receiver"
+            }
+          ],
+          "purpose": "Receives events and serves their AsyncAPI description.",
+          "uses": [
+            "digitalrust-axum::operations",
+            "digitalrust-codecs::event-forms",
+            "digitalrust-core::events"
+          ]
+        },
+        {
+          "id": "digitalrust-axum::diagrams",
+          "name": "Diagrams over HTTP",
+          "paths": [
+            {
+              "file": "crates/digitalrust-axum/src/diagrams.rs",
+              "path": "digitalrust_axum::diagrams"
+            }
+          ],
+          "purpose": "Saved diagram state, definitions and linked models over HTTP.",
+          "uses": [
+            "digitalrust-axum::operations",
+            "digitalrust-runtime::access",
+            "digitalrust-view::model-sources",
+            "digitalrust-view::view-state-store",
+            "digitalrust-view::views"
+          ]
+        }
+      ],
       "group": "server-hosting",
       "layer": "hosting",
       "logical": "HTTP adapter",
@@ -21,7 +132,55 @@
       "dependencies": [
         "digitalrust-core"
       ],
-      "functions": [],
+      "functions": [
+        {
+          "id": "digitalrust-client-core::views",
+          "name": "View descriptors",
+          "paths": [
+            {
+              "file": "crates/digitalrust-client-core/src/view.rs",
+              "path": "digitalrust_client_core::view"
+            }
+          ],
+          "purpose": "Conventional view descriptors derived from the server's model.",
+          "uses": [
+            "digitalrust-core::model"
+          ]
+        },
+        {
+          "id": "digitalrust-client-core::controller",
+          "name": "Gestures and actions",
+          "paths": [
+            {
+              "file": "crates/digitalrust-client-core/src/controller.rs",
+              "path": "digitalrust_client_core::controller"
+            }
+          ],
+          "purpose": "Gestures, typed actions and the client controller contract.",
+          "uses": [
+            "digitalrust-core::concepts",
+            "digitalrust-core::foundations",
+            "digitalrust-core::model",
+            "digitalrust-core::rules"
+          ]
+        },
+        {
+          "id": "digitalrust-client-core::transport",
+          "name": "Operation calls",
+          "paths": [
+            {
+              "file": "crates/digitalrust-client-core/src/transport.rs",
+              "path": "digitalrust_client_core::transport"
+            }
+          ],
+          "purpose": "Calling one public operation and the typed ways it ends.",
+          "uses": [
+            "digitalrust-core::concepts",
+            "digitalrust-core::foundations",
+            "digitalrust-core::rules"
+          ]
+        }
+      ],
       "group": "contracts",
       "layer": "core",
       "logical": "Client contracts",
@@ -35,7 +194,41 @@
         "digitalrust-core",
         "digitalrust-view"
       ],
-      "functions": [],
+      "functions": [
+        {
+          "id": "digitalrust-client-http::operation-calls",
+          "name": "Operation calls over HTTP",
+          "paths": [
+            {
+              "file": "crates/digitalrust-client-http/src/lib.rs",
+              "path": "digitalrust_client_http::Http"
+            },
+            {
+              "file": "crates/digitalrust-client-http/src/lib.rs",
+              "path": "digitalrust_client_http::LookupOutcome"
+            }
+          ],
+          "purpose": "Sends operations, lookups and diagram calls and maps each answer onto an outcome.",
+          "uses": [
+            "digitalrust-client-core::transport",
+            "digitalrust-client-http::diagram-call-errors",
+            "digitalrust-view::model-sources",
+            "digitalrust-view::view-state-store"
+          ]
+        },
+        {
+          "id": "digitalrust-client-http::diagram-call-errors",
+          "name": "Diagram call errors",
+          "paths": [
+            {
+              "file": "crates/digitalrust-client-http/src/lib.rs",
+              "path": "digitalrust_client_http::DiagramCallError"
+            }
+          ],
+          "purpose": "The typed ways a diagram call fails.",
+          "uses": []
+        }
+      ],
       "group": "client-transport",
       "layer": "hosting",
       "logical": "Client HTTP transport",
@@ -48,7 +241,86 @@
         "digitalrust-client-core",
         "digitalrust-core"
       ],
-      "functions": [],
+      "functions": [
+        {
+          "id": "digitalrust-client-runtime::navigation",
+          "name": "Action dispatch and navigation",
+          "paths": [
+            {
+              "file": "crates/digitalrust-client-runtime/src/lib.rs",
+              "path": "digitalrust_client_runtime::Client"
+            },
+            {
+              "file": "crates/digitalrust-client-runtime/src/lib.rs",
+              "path": "digitalrust_client_runtime::Target"
+            },
+            {
+              "file": "crates/digitalrust-client-runtime/src/lib.rs",
+              "path": "digitalrust_client_runtime::ClientTarget"
+            },
+            {
+              "file": "crates/digitalrust-client-runtime/src/lib.rs",
+              "path": "digitalrust_client_runtime::Keys"
+            },
+            {
+              "file": "crates/digitalrust-client-runtime/src/lib.rs",
+              "path": "digitalrust_client_runtime::Location"
+            }
+          ],
+          "purpose": "Dispatches action keys to targets and navigates with Back.",
+          "uses": [
+            "digitalrust-client-core::controller",
+            "digitalrust-client-core::transport",
+            "digitalrust-client-core::views",
+            "digitalrust-client-runtime::requests",
+            "digitalrust-core::concepts",
+            "digitalrust-core::foundations"
+          ]
+        },
+        {
+          "id": "digitalrust-client-runtime::requests",
+          "name": "Request lifecycle",
+          "paths": [
+            {
+              "file": "crates/digitalrust-client-runtime/src/lib.rs",
+              "path": "digitalrust_client_runtime::RequestId"
+            },
+            {
+              "file": "crates/digitalrust-client-runtime/src/lib.rs",
+              "path": "digitalrust_client_runtime::Dispatched"
+            },
+            {
+              "file": "crates/digitalrust-client-runtime/src/lib.rs",
+              "path": "digitalrust_client_runtime::Pending"
+            },
+            {
+              "file": "crates/digitalrust-client-runtime/src/lib.rs",
+              "path": "digitalrust_client_runtime::Ending"
+            },
+            {
+              "file": "crates/digitalrust-client-runtime/src/lib.rs",
+              "path": "digitalrust_client_runtime::Status"
+            },
+            {
+              "file": "crates/digitalrust-client-runtime/src/lib.rs",
+              "path": "digitalrust_client_runtime::Snapshot"
+            },
+            {
+              "file": "crates/digitalrust-client-runtime/src/lib.rs",
+              "path": "digitalrust_client_runtime::Reachability"
+            },
+            {
+              "file": "crates/digitalrust-client-runtime/src/lib.rs",
+              "path": "digitalrust_client_runtime::Permission"
+            }
+          ],
+          "purpose": "Tracks pending requests, their endings, reachability and permissions.",
+          "uses": [
+            "digitalrust-client-core::transport",
+            "digitalrust-client-runtime::navigation"
+          ]
+        }
+      ],
       "group": "client-runtime",
       "layer": "runtime",
       "logical": "Client runtime",
@@ -60,7 +332,83 @@
       "dependencies": [
         "digitalrust-core"
       ],
-      "functions": [],
+      "functions": [
+        {
+          "id": "digitalrust-codecs::serialization",
+          "name": "Serialization",
+          "paths": [
+            {
+              "file": "crates/digitalrust-codecs/src/registry.rs",
+              "path": "digitalrust_codecs::registry"
+            },
+            {
+              "file": "crates/digitalrust-codecs/src/json.rs",
+              "path": "digitalrust_codecs::json"
+            }
+          ],
+          "purpose": "Picks a codec by media type; the JSON codec.",
+          "uses": [
+            "digitalrust-core::concepts",
+            "digitalrust-core::foundations",
+            "digitalrust-core::operations"
+          ]
+        },
+        {
+          "id": "digitalrust-codecs::digests",
+          "name": "Canonical digests",
+          "paths": [
+            {
+              "file": "crates/digitalrust-codecs/src/digest.rs",
+              "path": "digitalrust_codecs::digest"
+            }
+          ],
+          "purpose": "Canonical JSON and SHA-256 digests of documents and files.",
+          "uses": []
+        },
+        {
+          "id": "digitalrust-codecs::event-forms",
+          "name": "Event and evidence forms",
+          "paths": [
+            {
+              "file": "crates/digitalrust-codecs/src/events.rs",
+              "path": "digitalrust_codecs::events"
+            },
+            {
+              "file": "crates/digitalrust-codecs/src/evidence.rs",
+              "path": "digitalrust_codecs::evidence"
+            }
+          ],
+          "purpose": "Events and evidence as CloudEvents JSON, and their AsyncAPI description.",
+          "uses": [
+            "digitalrust-core::concepts",
+            "digitalrust-core::events",
+            "digitalrust-core::foundations",
+            "digitalrust-core::model"
+          ]
+        },
+        {
+          "id": "digitalrust-codecs::documents",
+          "name": "Manifest and change-package reading",
+          "paths": [
+            {
+              "file": "crates/digitalrust-codecs/src/manifest.rs",
+              "path": "digitalrust_codecs::manifest"
+            },
+            {
+              "file": "crates/digitalrust-codecs/src/package.rs",
+              "path": "digitalrust_codecs::package"
+            }
+          ],
+          "purpose": "Reads manifests and change packages written as JSON.",
+          "uses": [
+            "digitalrust-codecs::digests",
+            "digitalrust-codecs::event-forms",
+            "digitalrust-core::concepts",
+            "digitalrust-core::model",
+            "digitalrust-core::rules"
+          ]
+        }
+      ],
       "group": "formats",
       "layer": "core",
       "logical": "Codecs",
@@ -74,7 +422,105 @@
         "digitalrust-runtime",
         "digitalrust-view"
       ],
-      "functions": [],
+      "functions": [
+        {
+          "id": "digitalrust-conformance::filmology",
+          "name": "Filmology reference application",
+          "paths": [
+            {
+              "file": "crates/digitalrust-conformance/src/filmology.rs",
+              "path": "digitalrust_conformance::filmology"
+            },
+            {
+              "file": "crates/digitalrust-conformance/src/filmology_app.rs",
+              "path": "digitalrust_conformance::filmology_app"
+            },
+            {
+              "file": "crates/digitalrust-conformance/src/filmology_rules.rs",
+              "path": "digitalrust_conformance::filmology_rules"
+            }
+          ],
+          "purpose": "Filmology's model, controllers, operations and rules, written by hand.",
+          "uses": [
+            "digitalrust-core::concepts",
+            "digitalrust-core::foundations",
+            "digitalrust-core::model",
+            "digitalrust-core::operations",
+            "digitalrust-core::rules",
+            "digitalrust-runtime::dispatch",
+            "digitalrust-runtime::rules",
+            "digitalrust-runtime::settings",
+            "digitalrust-runtime::storage"
+          ]
+        },
+        {
+          "id": "digitalrust-conformance::scenario",
+          "name": "Conformance scenario",
+          "paths": [
+            {
+              "file": "crates/digitalrust-conformance/src/scenario.rs",
+              "path": "digitalrust_conformance::scenario"
+            }
+          ],
+          "purpose": "The Filmology scenario, one request per step, against any store.",
+          "uses": [
+            "digitalrust-core::concepts",
+            "digitalrust-core::foundations",
+            "digitalrust-core::graph",
+            "digitalrust-core::rules",
+            "digitalrust-runtime::storage"
+          ]
+        },
+        {
+          "id": "digitalrust-conformance::customer-inquiry",
+          "name": "Customer Inquiry reference",
+          "paths": [
+            {
+              "file": "crates/digitalrust-conformance/src/customer_inquiry.rs",
+              "path": "digitalrust_conformance::customer_inquiry"
+            },
+            {
+              "file": "crates/digitalrust-conformance/src/customer_inquiry_model.rs",
+              "path": "digitalrust_conformance::customer_inquiry_model"
+            }
+          ],
+          "purpose": "Customer Inquiry's lookup on seeded customers and its architecture model.",
+          "uses": [
+            "digitalrust-core::concepts",
+            "digitalrust-core::foundations",
+            "digitalrust-core::graph",
+            "digitalrust-core::model",
+            "digitalrust-core::operations",
+            "digitalrust-runtime::components",
+            "digitalrust-runtime::dispatch",
+            "digitalrust-runtime::settings",
+            "digitalrust-runtime::storage",
+            "digitalrust-view::model-sources"
+          ]
+        },
+        {
+          "id": "digitalrust-conformance::policy-inquiry",
+          "name": "Policy Inquiry reference",
+          "paths": [
+            {
+              "file": "crates/digitalrust-conformance/src/policy_inquiry.rs",
+              "path": "digitalrust_conformance::policy_inquiry"
+            }
+          ],
+          "purpose": "Policy Inquiry's lookup on seeded policies and their holders.",
+          "uses": [
+            "digitalrust-conformance::customer-inquiry",
+            "digitalrust-core::concepts",
+            "digitalrust-core::foundations",
+            "digitalrust-core::graph",
+            "digitalrust-core::model",
+            "digitalrust-core::operations",
+            "digitalrust-runtime::components",
+            "digitalrust-runtime::dispatch",
+            "digitalrust-runtime::storage"
+          ]
+        }
+      ],
       "group": "conformance",
       "layer": "tools",
       "logical": "Conformance runner",
@@ -84,7 +530,134 @@
     {
       "binaries": [],
       "dependencies": [],
-      "functions": [],
+      "functions": [
+        {
+          "id": "digitalrust-core::foundations",
+          "name": "Identifiers and clock",
+          "paths": [
+            {
+              "file": "crates/digitalrust-core/src/id.rs",
+              "path": "digitalrust_core::id"
+            },
+            {
+              "file": "crates/digitalrust-core/src/clock.rs",
+              "path": "digitalrust_core::clock"
+            }
+          ],
+          "purpose": "Opaque stable identifiers and an injectable UTC clock.",
+          "uses": []
+        },
+        {
+          "id": "digitalrust-core::model",
+          "name": "Model descriptors",
+          "paths": [
+            {
+              "file": "crates/digitalrust-core/src/entity.rs",
+              "path": "digitalrust_core::entity"
+            },
+            {
+              "file": "crates/digitalrust-core/src/manifest.rs",
+              "path": "digitalrust_core::manifest"
+            }
+          ],
+          "purpose": "Entity and relationship descriptors and a component's manifest.",
+          "uses": [
+            "digitalrust-core::concepts",
+            "digitalrust-core::foundations",
+            "digitalrust-core::rules"
+          ]
+        },
+        {
+          "id": "digitalrust-core::graph",
+          "name": "Entities in memory",
+          "paths": [
+            {
+              "file": "crates/digitalrust-core/src/graph.rs",
+              "path": "digitalrust_core::graph"
+            }
+          ],
+          "purpose": "Entities and their links kept as the model says.",
+          "uses": [
+            "digitalrust-core::concepts",
+            "digitalrust-core::foundations",
+            "digitalrust-core::model",
+            "digitalrust-core::rules"
+          ]
+        },
+        {
+          "id": "digitalrust-core::operations",
+          "name": "Operations and action keys",
+          "paths": [
+            {
+              "file": "crates/digitalrust-core/src/operation.rs",
+              "path": "digitalrust_core::operation"
+            },
+            {
+              "file": "crates/digitalrust-core/src/action_key.rs",
+              "path": "digitalrust_core::action_key"
+            }
+          ],
+          "purpose": "Operation input, output and endings, and action keys between controllers and components.",
+          "uses": [
+            "digitalrust-core::concepts",
+            "digitalrust-core::foundations",
+            "digitalrust-core::graph",
+            "digitalrust-core::rules"
+          ]
+        },
+        {
+          "id": "digitalrust-core::events",
+          "name": "Event contracts",
+          "paths": [
+            {
+              "file": "crates/digitalrust-core/src/event.rs",
+              "path": "digitalrust_core::event"
+            }
+          ],
+          "purpose": "What a receiver learns about an event and the types a component declares.",
+          "uses": [
+            "digitalrust-core::concepts",
+            "digitalrust-core::foundations",
+            "digitalrust-core::model"
+          ]
+        },
+        {
+          "id": "digitalrust-core::rules",
+          "name": "Rules and validation",
+          "paths": [
+            {
+              "file": "crates/digitalrust-core/src/rule.rs",
+              "path": "digitalrust_core::rule"
+            },
+            {
+              "file": "crates/digitalrust-core/src/validation.rs",
+              "path": "digitalrust_core::validation"
+            }
+          ],
+          "purpose": "Rule declarations and in-memory checks of values, relationships and input.",
+          "uses": [
+            "digitalrust-core::concepts",
+            "digitalrust-core::foundations",
+            "digitalrust-core::model"
+          ]
+        },
+        {
+          "id": "digitalrust-core::concepts",
+          "name": "Values and concepts",
+          "paths": [
+            {
+              "file": "crates/digitalrust-core/src/concept.rs",
+              "path": "digitalrust_core::concept"
+            },
+            {
+              "file": "crates/digitalrust-core/src/sync_rule.rs",
+              "path": "digitalrust_core::sync_rule"
+            }
+          ],
+          "purpose": "Typed values and fields, independent concepts with typed actions, and the declarative rules that synchronize them.",
+          "uses": []
+        }
+      ],
       "group": "contracts",
       "layer": "core",
       "logical": "Core contracts",
@@ -98,7 +671,120 @@
         "digitalrust-core",
         "digitalrust-runtime"
       ],
-      "functions": [],
+      "functions": [
+        {
+          "id": "digitalrust-host::assembly",
+          "name": "Server assembly",
+          "paths": [
+            {
+              "file": "crates/digitalrust-host/src/assembly.rs",
+              "path": "digitalrust_host::assembly"
+            },
+            {
+              "file": "crates/digitalrust-host/src/serving.rs",
+              "path": "digitalrust_host::serving"
+            }
+          ],
+          "purpose": "Builds and serves the server from checked settings, the dispatcher and the chosen networks.",
+          "uses": [
+            "digitalrust-codecs::digests",
+            "digitalrust-codecs::documents",
+            "digitalrust-runtime::components",
+            "digitalrust-runtime::settings"
+          ]
+        },
+        {
+          "id": "digitalrust-host::files",
+          "name": "Atomic files",
+          "paths": [
+            {
+              "file": "crates/digitalrust-host/src/files.rs",
+              "path": "digitalrust_host::files"
+            }
+          ],
+          "purpose": "Atomic reads and saves of host files.",
+          "uses": [
+            "digitalrust-codecs::event-forms",
+            "digitalrust-core::concepts",
+            "digitalrust-runtime::governed-change"
+          ]
+        },
+        {
+          "id": "digitalrust-host::feature-flags",
+          "name": "Feature flags",
+          "paths": [
+            {
+              "file": "crates/digitalrust-host/src/flags.rs",
+              "path": "digitalrust_host::flags"
+            }
+          ],
+          "purpose": "OpenFeature evaluation over the effective governed settings.",
+          "uses": [
+            "digitalrust-runtime::settings"
+          ]
+        },
+        {
+          "id": "digitalrust-host::build-replacement",
+          "name": "Build installation and trust",
+          "paths": [
+            {
+              "file": "crates/digitalrust-host/src/installation.rs",
+              "path": "digitalrust_host::installation"
+            },
+            {
+              "file": "crates/digitalrust-host/src/security.rs",
+              "path": "digitalrust_host::security"
+            }
+          ],
+          "purpose": "Finds, verifies and starts a replacement build against trusted keys and proofs.",
+          "uses": [
+            "digitalrust-codecs::digests",
+            "digitalrust-codecs::documents",
+            "digitalrust-core::model",
+            "digitalrust-runtime::components",
+            "digitalrust-runtime::governed-change"
+          ]
+        },
+        {
+          "id": "digitalrust-host::remote-calls",
+          "name": "Calls between machines",
+          "paths": [
+            {
+              "file": "crates/digitalrust-host/src/remote.rs",
+              "path": "digitalrust_host::remote"
+            }
+          ],
+          "purpose": "Carries calls and events to other machines over HTTP.",
+          "uses": [
+            "digitalrust-codecs::event-forms",
+            "digitalrust-codecs::serialization",
+            "digitalrust-host::files",
+            "digitalrust-host::twin-delivery",
+            "digitalrust-runtime::components",
+            "digitalrust-runtime::events",
+            "digitalrust-runtime::storage"
+          ]
+        },
+        {
+          "id": "digitalrust-host::twin-delivery",
+          "name": "Telemetry and twin reports",
+          "paths": [
+            {
+              "file": "crates/digitalrust-host/src/telemetry.rs",
+              "path": "digitalrust_host::telemetry"
+            },
+            {
+              "file": "crates/digitalrust-host/src/twin.rs",
+              "path": "digitalrust_host::twin"
+            }
+          ],
+          "purpose": "Sends technical telemetry to OTLP and reports to the twin host.",
+          "uses": [
+            "digitalrust-core::foundations",
+            "digitalrust-runtime::events"
+          ]
+        }
+      ],
       "group": "server-hosting",
       "layer": "hosting",
       "logical": "Server host",
@@ -110,7 +796,207 @@
       "dependencies": [
         "digitalrust-core"
       ],
-      "functions": [],
+      "functions": [
+        {
+          "id": "digitalrust-runtime::dispatch",
+          "name": "Request dispatch",
+          "paths": [
+            {
+              "file": "crates/digitalrust-runtime/src/dispatcher.rs",
+              "path": "digitalrust_runtime::dispatcher"
+            }
+          ],
+          "purpose": "Runs every request in order: admission, access, unit of work, rules and ending.",
+          "uses": [
+            "digitalrust-core::concepts",
+            "digitalrust-core::foundations",
+            "digitalrust-core::graph",
+            "digitalrust-core::model",
+            "digitalrust-core::operations",
+            "digitalrust-core::rules",
+            "digitalrust-runtime::components",
+            "digitalrust-runtime::events",
+            "digitalrust-runtime::storage"
+          ]
+        },
+        {
+          "id": "digitalrust-runtime::access",
+          "name": "Access control",
+          "paths": [
+            {
+              "file": "crates/digitalrust-runtime/src/iam.rs",
+              "path": "digitalrust_runtime::iam"
+            }
+          ],
+          "purpose": "The access filter over callers and operation permissions.",
+          "uses": [
+            "digitalrust-core::operations"
+          ]
+        },
+        {
+          "id": "digitalrust-runtime::storage",
+          "name": "Storage and queries",
+          "paths": [
+            {
+              "file": "crates/digitalrust-runtime/src/persistence.rs",
+              "path": "digitalrust_runtime::persistence"
+            },
+            {
+              "file": "crates/digitalrust-runtime/src/queries.rs",
+              "path": "digitalrust_runtime::queries"
+            }
+          ],
+          "purpose": "Storage operations in one unit of work per request, and typed queries.",
+          "uses": [
+            "digitalrust-core::graph",
+            "digitalrust-core::model",
+            "digitalrust-core::rules",
+            "digitalrust-runtime::events"
+          ]
+        },
+        {
+          "id": "digitalrust-runtime::rules",
+          "name": "Rule evaluation",
+          "paths": [
+            {
+              "file": "crates/digitalrust-runtime/src/rules.rs",
+              "path": "digitalrust_runtime::rules"
+            },
+            {
+              "file": "crates/digitalrust-runtime/src/rule_change.rs",
+              "path": "digitalrust_runtime::rule_change"
+            }
+          ],
+          "purpose": "Evaluates production rules and changes their content while the component runs.",
+          "uses": [
+            "digitalrust-core::concepts",
+            "digitalrust-core::foundations",
+            "digitalrust-core::graph",
+            "digitalrust-core::model",
+            "digitalrust-core::rules",
+            "digitalrust-runtime::settings"
+          ]
+        },
+        {
+          "id": "digitalrust-runtime::events",
+          "name": "Event publishing",
+          "paths": [
+            {
+              "file": "crates/digitalrust-runtime/src/events.rs",
+              "path": "digitalrust_runtime::events"
+            }
+          ],
+          "purpose": "Publishes and subscribes events by type, after commit and across machines.",
+          "uses": [
+            "digitalrust-core::events",
+            "digitalrust-core::foundations",
+            "digitalrust-core::graph",
+            "digitalrust-runtime::storage"
+          ]
+        },
+        {
+          "id": "digitalrust-runtime::components",
+          "name": "Component management",
+          "paths": [
+            {
+              "file": "crates/digitalrust-runtime/src/components.rs",
+              "path": "digitalrust_runtime::components"
+            },
+            {
+              "file": "crates/digitalrust-runtime/src/network.rs",
+              "path": "digitalrust_runtime::network"
+            }
+          ],
+          "purpose": "Registers running components and carries calls between them.",
+          "uses": [
+            "digitalrust-core::concepts",
+            "digitalrust-core::foundations",
+            "digitalrust-core::graph",
+            "digitalrust-core::model",
+            "digitalrust-core::operations",
+            "digitalrust-runtime::access",
+            "digitalrust-runtime::dispatch",
+            "digitalrust-runtime::settings",
+            "digitalrust-runtime::storage"
+          ]
+        },
+        {
+          "id": "digitalrust-runtime::settings",
+          "name": "Settings",
+          "paths": [
+            {
+              "file": "crates/digitalrust-runtime/src/configuration.rs",
+              "path": "digitalrust_runtime::configuration"
+            }
+          ],
+          "purpose": "Typed settings, refused at start, with secrets redacted.",
+          "uses": [
+            "digitalrust-core::concepts",
+            "digitalrust-core::model",
+            "digitalrust-core::rules",
+            "digitalrust-runtime::rules"
+          ]
+        },
+        {
+          "id": "digitalrust-runtime::governed-change",
+          "name": "Governed change",
+          "paths": [
+            {
+              "file": "crates/digitalrust-runtime/src/change.rs",
+              "path": "digitalrust_runtime::change"
+            },
+            {
+              "file": "crates/digitalrust-runtime/src/replacement.rs",
+              "path": "digitalrust_runtime::replacement"
+            }
+          ],
+          "purpose": "Applies L1 change packages to live settings and replaces components on L3 packages.",
+          "uses": [
+            "digitalrust-core::concepts",
+            "digitalrust-core::events",
+            "digitalrust-core::model",
+            "digitalrust-core::rules",
+            "digitalrust-runtime::components",
+            "digitalrust-runtime::reporting",
+            "digitalrust-runtime::rules",
+            "digitalrust-runtime::settings"
+          ]
+        },
+        {
+          "id": "digitalrust-runtime::reporting",
+          "name": "Twin reporting",
+          "paths": [
+            {
+              "file": "crates/digitalrust-runtime/src/reporting.rs",
+              "path": "digitalrust_runtime::reporting"
+            }
+          ],
+          "purpose": "Outcome counts and measures reported to the twin host.",
+          "uses": [
+            "digitalrust-core::concepts",
+            "digitalrust-core::events",
+            "digitalrust-core::foundations",
+            "digitalrust-core::model",
+            "digitalrust-core::operations",
+            "digitalrust-runtime::components",
+            "digitalrust-runtime::settings"
+          ]
+        },
+        {
+          "id": "digitalrust-runtime::synchronization",
+          "name": "Concept synchronization",
+          "paths": [
+            {
+              "file": "crates/digitalrust-runtime/src/synchronization.rs",
+              "path": "digitalrust_runtime::synchronization"
+            }
+          ],
+          "purpose": "Runs declarative synchronization rules over action completions.",
+          "uses": [
+            "digitalrust-core::concepts"
+          ]
+        }
+      ],
       "group": "server-runtime",
       "layer": "runtime",
       "logical": "Server runtime",
@@ -120,7 +1006,108 @@
     {
       "binaries": [],
       "dependencies": [],
-      "functions": [],
+      "functions": [
+        {
+          "id": "digitalrust-view::views",
+          "name": "Views of model elements",
+          "paths": [
+            {
+              "file": "crates/digitalrust-view/src/model.rs",
+              "path": "digitalrust_view::model"
+            },
+            {
+              "file": "crates/digitalrust-view/src/id.rs",
+              "path": "digitalrust_view::id"
+            },
+            {
+              "file": "crates/digitalrust-view/src/geometry.rs",
+              "path": "digitalrust_view::geometry"
+            },
+            {
+              "file": "crates/digitalrust-view/src/presentation.rs",
+              "path": "digitalrust_view::presentation"
+            },
+            {
+              "file": "crates/digitalrust-view/src/diagram.rs",
+              "path": "digitalrust_view::diagram"
+            },
+            {
+              "file": "crates/digitalrust-view/src/validation.rs",
+              "path": "digitalrust_view::validation"
+            }
+          ],
+          "purpose": "Occurrences that refer to model elements, their geometry, presentation, provenance and checks.",
+          "uses": [
+            "digitalrust-view::definitions"
+          ]
+        },
+        {
+          "id": "digitalrust-view::definitions",
+          "name": "Diagram definitions",
+          "paths": [
+            {
+              "file": "crates/digitalrust-view/src/definition.rs",
+              "path": "digitalrust_view::definition"
+            }
+          ],
+          "purpose": "Diagram requests, saved definitions and view-owned state.",
+          "uses": [
+            "digitalrust-view::layout",
+            "digitalrust-view::views"
+          ]
+        },
+        {
+          "id": "digitalrust-view::layout",
+          "name": "Layered layout",
+          "paths": [
+            {
+              "file": "crates/digitalrust-view/src/layout.rs",
+              "path": "digitalrust_view::layout"
+            }
+          ],
+          "purpose": "Bounded deterministic layered placement.",
+          "uses": [
+            "digitalrust-view::views"
+          ]
+        },
+        {
+          "id": "digitalrust-view::view-state-store",
+          "name": "Saved view state",
+          "paths": [
+            {
+              "file": "crates/digitalrust-view/src/store.rs",
+              "path": "digitalrust_view::store"
+            },
+            {
+              "file": "crates/digitalrust-view/src/files.rs",
+              "path": "digitalrust_view::files"
+            }
+          ],
+          "purpose": "View state behind a consumer-owned store, in memory or in files.",
+          "uses": [
+            "digitalrust-view::definitions",
+            "digitalrust-view::model-sources",
+            "digitalrust-view::views"
+          ]
+        },
+        {
+          "id": "digitalrust-view::model-sources",
+          "name": "Linked model sources",
+          "paths": [
+            {
+              "file": "crates/digitalrust-view/src/source.rs",
+              "path": "digitalrust_view::source"
+            }
+          ],
+          "purpose": "What a diagram links to: a consumer-owned model source and its proposals.",
+          "uses": [
+            "digitalrust-view::definitions",
+            "digitalrust-view::layout",
+            "digitalrust-view::view-state-store",
+            "digitalrust-view::views"
+          ]
+        }
+      ],
       "group": "formats",
       "layer": "core",
       "logical": "Diagram views",
