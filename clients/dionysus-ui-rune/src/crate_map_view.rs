@@ -159,14 +159,25 @@ pub(crate) fn list<S: HasArchitectureView>(
         entries
             .into_iter()
             .map(|(id, words)| {
-                Button::new(words)
-                    .variant(ButtonVariant::Ghost)
-                    .on_press(move |s: &mut S| {
-                        s.arch_mut().select(Some(id.clone()));
-                        s.selection_changed();
-                    })
-                    .build(k)
-                    .press_on_return()
+                // In a row, so the button keeps its own width and starts at the left edge.
+                row().child(
+                    Button::new(words.clone())
+                        .variant(ButtonVariant::Ghost)
+                        // Wrapped, so a long crate or function name stays inside the panel.
+                        .label_with(move |style, colour| {
+                            text(words)
+                                .font(style)
+                                .color(colour)
+                                .wrap()
+                                .w(PANEL_W - 64.0)
+                        })
+                        .on_press(move |s: &mut S| {
+                            s.arch_mut().select(Some(id.clone()));
+                            s.selection_changed();
+                        })
+                        .build(k)
+                        .press_on_return(),
+                )
             })
             .collect()
     };
