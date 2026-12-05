@@ -1,4 +1,4 @@
-"""Write the DAF 7 icons of the EuroCom classes as Rust data for the type decorators.
+"""Write every DAF 7 icon as Rust data for the type decorators (`dionysus_visualization::daf`).
 
 Each icon is Dafrion's DAF 7 vector icon (assets/icons/vector, imported from DAF 7.0.0 Beta 10;
 EPL-2.0, as DigitalRust): a 24 by 24 drawing whose rects, circles, ellipses and paths become SVG
@@ -8,7 +8,7 @@ left out so the icon is transparent inside on any theme, as Dafrion frames it. S
 draw part of the icon (a dot, a bar) are kept. The name is the stereotype's DAF metatype, else the
 icon's title.
 
-Usage: emit_icons.py <Dafrion notation dir, e.g. models/metamodels/daf/7.0.0-beta.7/notation> <examples/eurocom dir>
+Usage: emit_icons.py <Dafrion notation dir, e.g. models/metamodels/daf/7.0.0-beta.7/notation> <crates/dionysus-visualization/src/daf_icons.rs>
 """
 import json, os, re, sys
 import xml.etree.ElementTree as ET
@@ -80,10 +80,10 @@ def parts(svg_path):
     return (root.findtext(SVG + 'title') or '').strip(), out
 
 
-def main(notation, examples):
-    classes = sorted({c for f in ('data.rs', 'legacy.rs') for c in re.findall(r'class: "(\w+)"', open(os.path.join(examples, f)).read())})
+def main(notation, target):
     defs = {d['stereotype']: d for d in json.load(open(os.path.join(notation, 'definitions.json')))['definitions']}
     vectors = os.path.join(notation, 'assets', 'icons', 'vector')
+    classes = sorted(f[:-4] for f in os.listdir(vectors) if f.endswith('.svg'))
     out = ["// @generated from Dafrion's DAF 7 vector icons (models/metamodels/daf/7.0.0-beta.7/notation/assets/icons/vector,",
            '// imported from DAF 7.0.0 Beta 10; EPL-2.0); do not edit.',
            '// Regenerate with clients/dionysus-ui-rune/evidence/eurocom/tools/emit_icons.py.', '',
@@ -103,7 +103,7 @@ def main(notation, examples):
         body = ', '.join('("%s", 0x%08x, 0x%08x, %s, %s)' % (d, fi, st, repr(float(w)), 'true' if da else 'false') for d, fi, st, w, da in ps)
         out.append('    ("%s", "%s", &[%s]),' % (c, name, body))
     out.append('];')
-    open(os.path.join(examples, 'icons.rs'), 'w').write('\n'.join(out) + '\n')
+    open(target, 'w').write('\n'.join(out) + '\n')
     print(len(classes) - len(missing), 'icons; without a DAF 7 icon:', ', '.join(missing) or 'none')
 
 

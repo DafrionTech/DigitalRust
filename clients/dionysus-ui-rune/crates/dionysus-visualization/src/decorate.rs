@@ -85,6 +85,19 @@ pub struct Decoration {
     pub rect: Rect,
 }
 
+/// Every DAF 7 stereotype's vector icon, as Dafrion draws it in a decoration, keyed by DAF class
+/// (`dApplicationComponent`) and named by its metatype ("Application Component").
+pub fn daf_types() -> Vec<TypeIcon> {
+    crate::daf_icons::ICONS
+        .iter()
+        .map(|(kind, name, cells)| {
+            let rgba = |c: u32| (c != 0).then_some(Rgba((c >> 24) as u8, (c >> 16) as u8, (c >> 8) as u8, c as u8));
+            let parts = cells.iter().map(|&(d, fill, stroke, width, dashed)| VectorPart { d: d.into(), fill: rgba(fill), stroke: rgba(stroke).map(|c| (c, width)), dashed }).collect();
+            TypeIcon { kind: (*kind).into(), name: (*name).into(), icon: Icon::Vector { size: 24.0, parts } }
+        })
+        .collect()
+}
+
 /// A decorator's side, in world points.
 pub const ICON: f32 = 16.0;
 

@@ -14,18 +14,26 @@
 use crate::architecture_view::{self, ArchitectureView, HasArchitectureView, reach_colour};
 use crate::render::{Skin, heading};
 use dionysus_visualization::architecture::Reach;
-use dionysus_visualization::crate_map::{Crate, CrateMap, Function, figure};
+use dionysus_visualization::crate_map::{
+    Crate, CrateMap, DECORATORS, Function, Layout, figure_with, fill,
+};
+use dionysus_visualization::decorate::{Decorate, Decorators, TypeText};
 use rune::{El, ScrollSpec, col, row, text};
 use rune_kit::{Button, ButtonVariant, Switch};
 
 const PANEL_W: f32 = 320.0;
 
-/// The crate map's state: the map, whether function deep view is on, and the canvas drawing it,
-/// whose selection is the view's.
+/// The crate map's state: the map, whether function deep view is on, whether crates and
+/// functions show their DAF stereotype (ADR-024), and the canvas drawing it, whose selection is
+/// the view's. The map is laid out to fill the canvas ([`CrateMapView::resize`]).
 #[derive(Clone, Debug, PartialEq)]
 pub struct CrateMapView {
     pub map: CrateMap,
     pub deep: bool,
+    pub decorators: Decorators,
+    /// The layout that fills the canvas best ([`fill`]), chosen again when the canvas's size or
+    /// deep view changes.
+    pub layout: Layout,
     pub arch: ArchitectureView,
 }
 
@@ -44,20 +52,76 @@ pub trait HasCrateMapView: HasArchitectureView {
 }
 
 impl CrateMapView {
-    /// `map` drawn on a canvas `size` points large, deep view off, nothing selected.
+    /// `map` drawn on a canvas `size` points large, deep view off, nothing selected, every
+    /// element with its DAF stereotype's icon and its stereotype in text.
     pub fn new(map: CrateMap, size: (f32, f32)) -> CrateMapView {
-        let mut arch = ArchitectureView::new(figure(&map, false, None), size);
+        let layout = fill(&map, false, size);
+        let mut arch =
+            ArchitectureView::new(figure_with(&map, false, None, layout, DECORATORS), size);
         arch.export_name = "crate-map".into();
         CrateMapView {
             map,
             deep: false,
+            decorators: DECORATORS,
+            layout,
             arch,
         }
     }
 
-    /// Draws the map again for the canvas's selection.
+    /// Draws the map again for the canvas's selection, in the chosen layout.
     pub fn refresh(&mut self) {
-        self.arch.figure = figure(&self.map, self.deep, self.arch.selected.as_deref());
+        self.arch.figure = figure_with(
+            &self.map,
+            self.deep,
+            self.arch.selected.as_deref(),
+            self.layout,
+            self.decorators,
+        );
+    }
+
+    /// The canvas is now `size` points large: the map is laid out again to fill it and fitted.
+    /// Nothing happens when the size has not changed.
+    pub fn resize(&mut self, size: (f32, f32)) {
+        if size == self.arch.size {
+            return;
+        }
+        self.arch.size = size;
+        self.relayout();
+    }
+
+    /// Chooses the layout that fills the canvas, draws the map in it and fits it.
+    fn relayout(&mut self) {
+        self.layout = fill(&self.map, self.deep, self.arch.size);
+        self.refresh();
+        self.arch.fit();
+    }
+
+    /// Whether elements show their DAF stereotype's icon (`icons`) and say their stereotype in
+    /// text (`words`), each on its own.
+    pub fn set_decorators(&mut self, icons: bool, words: bool) {
+        self.decorators = Decorators {
+            show: if icons {
+                Decorate::Always
+            } else {
+                Decorate::Never
+            },
+            type_text: if words {
+                TypeText::Show
+            } else {
+                TypeText::Hide
+            },
+        };
+        self.refresh();
+    }
+
+    /// Whether elements show their DAF stereotype's icon.
+    pub fn icons(&self) -> bool {
+        self.decorators.show != Decorate::Never
+    }
+
+    /// Whether elements say their DAF stereotype in text.
+    pub fn stereotypes(&self) -> bool {
+        self.decorators.type_text != TypeText::Hide
     }
 
     /// Selects a crate or a function (`None`: nothing) and draws the map again.
@@ -82,8 +146,7 @@ impl CrateMapView {
         if owner.is_some() {
             self.arch.select(owner);
         }
-        self.refresh();
-        self.arch.fit();
+        self.relayout();
     }
 
     /// The header line: crates, internal dependencies, binaries.
@@ -100,7 +163,6 @@ impl CrateMapView {
 /// the side panel.
 pub fn view<S: HasCrateMapView>(m: &CrateMapView, k: &Skin) -> El {
     let f = &m.arch.figure;
-    let deep = deep_switch::<S>(m, k);
     let header = row()
         .gap(k.s(16.0))
         .center_y()
@@ -111,7 +173,9 @@ pub fn view<S: HasCrateMapView>(m: &CrateMapView, k: &Skin) -> El {
                 .color(k.c.text_weak)
                 .key("crate-map-totals"),
         )
-        .child(deep);
+        .child(deep_switch::<S>(m, k))
+        .child(stereotypes_switch::<S>(m, k))
+        .child(decorators_switch::<S>(m, k));
     col()
         .key("crate-map")
         .gap(k.s(12.0))
@@ -134,6 +198,30 @@ pub fn deep_switch<S: HasCrateMapView>(m: &CrateMapView, k: &Skin) -> El {
             let m = s.crate_map_mut();
             let on = !m.deep;
             m.set_deep(on);
+        })
+        .build(k)
+}
+
+/// The *Stereotypes* switch: elements say their DAF stereotype in text («Application Component»).
+pub fn stereotypes_switch<S: HasCrateMapView>(m: &CrateMapView, k: &Skin) -> El {
+    Switch::new(m.stereotypes())
+        .label("Stereotypes")
+        .on_toggle(|s: &mut S| {
+            let m = s.crate_map_mut();
+            let (icons, words) = (m.icons(), !m.stereotypes());
+            m.set_decorators(icons, words);
+        })
+        .build(k)
+}
+
+/// The *Decorators* switch: elements show their DAF stereotype's icon in their top right corner.
+pub fn decorators_switch<S: HasCrateMapView>(m: &CrateMapView, k: &Skin) -> El {
+    Switch::new(m.icons())
+        .label("Decorators")
+        .on_toggle(|s: &mut S| {
+            let m = s.crate_map_mut();
+            let (icons, words) = (!m.icons(), m.stereotypes());
+            m.set_decorators(icons, words);
         })
         .build(k)
 }
@@ -357,6 +445,44 @@ mod tests {
         assert!(m.arch.figure.reach.is_empty());
     }
 
+    #[test]
+    fn a_wider_canvas_lays_the_map_out_again_and_switches_keep_their_settings() {
+        let mut m = fixture();
+        m.set_deep(true);
+        m.resize((200.0, 640.0));
+        assert_eq!(
+            m.arch.figure,
+            figure_with(
+                &m.map,
+                true,
+                None,
+                fill(&m.map, true, (200.0, 640.0)),
+                DECORATORS
+            )
+        );
+        m.resize((3000.0, 640.0));
+        assert_eq!(
+            m.arch.figure,
+            figure_with(
+                &m.map,
+                true,
+                None,
+                fill(&m.map, true, (3000.0, 640.0)),
+                DECORATORS
+            ),
+            "laid out to the new width"
+        );
+        m.set_decorators(false, true);
+        assert!(m.arch.figure.decorations.is_empty() && m.stereotypes() && !m.icons());
+        m.select(Some("governance".into()));
+        assert!(
+            m.arch.figure.decorations.is_empty(),
+            "a selection keeps the settings"
+        );
+        m.set_decorators(true, false);
+        assert!(!m.arch.figure.decorations.is_empty() && !m.stereotypes());
+    }
+
     // #178: turning deep view off returns to the component map and keeps the owning component.
     #[test]
     fn deep_view_off_keeps_the_owning_component_selected() {
@@ -373,7 +499,7 @@ mod tests {
         assert_eq!(m.arch.selected.as_deref(), Some("governance"));
         assert_eq!(
             m.arch.figure,
-            figure(&m.map, false, Some("governance")),
+            figure_with(&m.map, false, Some("governance"), m.layout, DECORATORS),
             "#177's map with the crate selected"
         );
         m.select(None);

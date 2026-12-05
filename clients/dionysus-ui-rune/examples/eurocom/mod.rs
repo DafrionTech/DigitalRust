@@ -6,13 +6,12 @@
 //! and [`native_gap`] says why. Read-only, captured at one model revision; not a live host.
 
 mod data;
-mod icons;
 mod legacy;
 
 use dionysus_visualization::architecture::{Component, Figure, Landscape, Link, Notation, Scope, figure};
 use dionysus_visualization::board::{Board, Card, CardLink, board};
 use dionysus_visualization::charts::{Chart, Dot, Scatter, Series, bar, scatter};
-use dionysus_visualization::decorate::{Decorators, Icon, Rgba, TypeIcon, VectorPart, decorate};
+use dionysus_visualization::decorate::{Decorators, TypeIcon, decorate};
 use dionysus_visualization::class::{Class, ClassModel, Relation};
 use dionysus_visualization::flow::{Arrow, Flow, Step, StepKind, flow};
 use dionysus_visualization::hierarchy::{Level, Part, Ranked, Region, Tree, TreeNode, Treemap, Venn, pyramid, tree, treemap, venn};
@@ -182,14 +181,7 @@ fn legacy_plain(i: usize) -> Result<Figure, String> {
 
 /// The DAF types' DAF 7 vector icons, as Dafrion draws them in a decoration.
 pub fn type_icons() -> Vec<TypeIcon> {
-    icons::ICONS
-        .iter()
-        .map(|(kind, name, cells)| {
-            let rgba = |c: u32| (c != 0).then_some(Rgba((c >> 24) as u8, (c >> 16) as u8, (c >> 8) as u8, c as u8));
-            let parts = cells.iter().map(|&(d, fill, stroke, width, dashed)| VectorPart { d: d.into(), fill: rgba(fill), stroke: rgba(stroke).map(|c| (c, width)), dashed }).collect();
-            TypeIcon { kind: (*kind).into(), name: (*name).into(), icon: Icon::Vector { size: 24.0, parts } }
-        })
-        .collect()
+    dionysus_visualization::decorate::daf_types()
 }
 
 /// `f` with its elements' DAF types as decorators, as `d` says. The default is the rule: icons
