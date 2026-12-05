@@ -124,3 +124,71 @@ fn a_second_run_leaves_the_map_untouched() {
         modified
     );
 }
+
+fn function<'a>(map: &'a Value, id: &str) -> &'a Value {
+    let name = id.split("::").next().unwrap();
+    let functions = krate(map, name)["functions"].as_array().unwrap();
+    functions.iter().find(|f| f["id"] == id).unwrap()
+}
+
+#[test]
+fn functions_carry_their_source_paths_and_what_they_use() {
+    let (output, out) = crate_map("functions", &placement());
+    assert!(
+        output.status.success(),
+        "{}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+    let map = read(&out);
+    let ids = function(&map, "fx-core::ids");
+    assert_eq!(ids["name"], "Run identifiers");
+    assert_eq!(
+        ids["paths"],
+        json!([{"path": "fx_core::ids::RunId", "file": "crates/fx-core/src/ids.rs"}])
+    );
+    assert_eq!(
+        function(&map, "fx-store::files")["paths"],
+        json!([{"path": "fx_store::files", "file": "crates/fx-store/src/files/mod.rs"}])
+    );
+    assert_eq!(krate(&map, "fx-tools")["functions"], json!([]));
+    // Agent runs cross three crates; each piece uses the one below it, and within its crate.
+    assert_eq!(
+        function(&map, "fx-core::runs")["uses"],
+        json!(["fx-core::ids"])
+    );
+    assert_eq!(
+        function(&map, "fx-store::run-records")["uses"],
+        json!(["fx-core::runs", "fx-store::files"])
+    );
+    assert_eq!(
+        function(&map, "fx-server::run-api")["uses"],
+        json!([
+            "fx-core::runs",
+            "fx-server::health",
+            "fx-store::run-records"
+        ])
+    );
+    // `api::status` backs health and calls health: a function does not use itself.
+    assert_eq!(function(&map, "fx-server::health")["uses"], json!([]));
+}
+
+#[test]
+fn a_stale_path_or_unclaimed_module_writes_nothing_and_names_each() {
+    let mut broken = placement();
+    let store = &mut broken["layers"][1]["groups"][0]["crates"][1]["functions"];
+    store.as_array_mut().unwrap().pop(); // files
+    broken["layers"][1]["groups"][0]["crates"][0]["functions"][0]["paths"] = json!(["runs::Gone"]);
+    broken["layers"][1]["groups"][0]["crates"][0]["functions"][1]["id"] = json!("runs");
+
+    let (output, out) = crate_map("stale", &broken);
+    assert!(!output.status.success());
+    let stderr = String::from_utf8_lossy(&output.stderr);
+    for line in [
+        "fx-core: function `fx-core::runs` names `runs::Gone`, not a module or public item of its library",
+        "fx-store: public module `files` is not claimed by any function",
+        "fx-core: function id `runs` used more than once",
+    ] {
+        assert!(stderr.contains(line), "{stderr}");
+    }
+    assert!(!out.exists());
+}

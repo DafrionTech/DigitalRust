@@ -5,7 +5,11 @@
       "id": "apps", "name": "Applications",
       "groups": [
         { "id": "server", "name": "Server", "crates": [
-          { "crate": "fx-server", "logical": "Agent server", "purpose": "Serves the agent run API." }
+          { "crate": "fx-server", "logical": "Agent server", "purpose": "Serves the agent run API.",
+            "functions": [
+              { "id": "run-api", "name": "Agent run API", "purpose": "Starts agent runs.", "paths": ["api::start_run"] },
+              { "id": "health", "name": "Health", "purpose": "Says whether the server is up.", "paths": ["health", "api::status"] }
+            ] }
         ] }
       ]
     },
@@ -13,8 +17,16 @@
       "id": "core", "name": "Core",
       "groups": [
         { "id": "model", "name": "Model", "crates": [
-          { "crate": "fx-core", "logical": "Core model", "purpose": "Identifiers and agent runs." },
-          { "crate": "fx-store", "logical": "Run store", "purpose": "Keeps agent run records." }
+          { "crate": "fx-core", "logical": "Core model", "purpose": "Identifiers and agent runs.",
+            "functions": [
+              { "id": "runs", "name": "Agent runs", "purpose": "What an agent run is.", "paths": ["runs"] },
+              { "id": "ids", "name": "Run identifiers", "purpose": "Identifies runs.", "paths": ["ids::RunId"] }
+            ] },
+          { "crate": "fx-store", "logical": "Run store", "purpose": "Keeps agent run records.",
+            "functions": [
+              { "id": "run-records", "name": "Agent run records", "purpose": "Saves agent runs.", "paths": ["records"] },
+              { "id": "files", "name": "Files", "purpose": "Writes files.", "paths": ["files"] }
+            ] }
         ] },
         { "id": "build", "name": "Build", "crates": [
           { "crate": "fx-tools", "logical": "Build tools", "purpose": "Generates code at build time." }
