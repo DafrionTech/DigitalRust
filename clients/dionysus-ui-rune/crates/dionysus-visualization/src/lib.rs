@@ -22,6 +22,8 @@ pub mod impact;
 pub mod architecture;
 /// Type decorators: an element's model type as an icon, and in the legend (ADR-024).
 pub mod decorate;
+/// DAF 7's stereotype icons (generated; EPL-2.0), given out by [`decorate::daf_types`].
+mod daf_icons;
 /// ArchitectureCanvas creation: host metamodel, toolbox, quicklinks and a reference host (#63).
 pub mod canvas;
 /// Models and dependencies drawn as ArchitectureCanvas figures: database schema, dependency

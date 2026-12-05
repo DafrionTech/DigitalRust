@@ -1,78 +1,135 @@
-<svg xmlns="http://www.w3.org/2000/svg" version="1.1" viewBox="-16.0 -16.0 504.3 742.0" width="504" height="742" font-family="sans-serif"><title>nested: Fixture crate map</title>
-<rect x="-16.0" y="-16.0" width="504.3" height="742.0" fill="white"/>
-<g><title>Layer 1 of 3, Applications</title><rect x="0.0" y="0.0" width="472.3" height="226.0" rx="6" fill="white" stroke="#333" stroke-width="1.2"/>
+<svg xmlns="http://www.w3.org/2000/svg" version="1.1" viewBox="-16.0 -16.0 598.4 758.0" width="598" height="758" font-family="sans-serif"><title>nested: Fixture crate map</title>
+<rect x="-16.0" y="-16.0" width="598.4" height="758.0" fill="white"/>
+<g><title>Layer 1 of 3, Applications</title><rect x="0.0" y="0.0" width="566.4" height="226.0" rx="6" fill="white" stroke="#333" stroke-width="1.2"/>
 <text x="12.0" y="19.1" font-size="9" text-anchor="start" font-weight="bold" fill="#555">APPLICATIONS</text>
 </g>
-<g><title>Clients</title><rect x="24.0" y="36.0" width="204.2" height="166.0" rx="6" fill="#f3f3f3" stroke="#aaa" stroke-width="1.2"/>
+<g><title>Clients</title><rect x="24.0" y="36.0" width="251.2" height="166.0" rx="6" fill="#f3f3f3" stroke="#aaa" stroke-width="1.2"/>
 <text x="36.0" y="55.2" font-size="9" text-anchor="start" font-weight="bold" fill="#555">CLIENTS</text>
 </g>
-<g><title>Servers</title><rect x="244.2" y="36.0" width="204.2" height="166.0" rx="6" fill="#f3f3f3" stroke="#aaa" stroke-width="1.2"/>
-<text x="256.2" y="55.2" font-size="9" text-anchor="start" font-weight="bold" fill="#555">SERVERS</text>
+<g><title>Servers</title><rect x="291.2" y="36.0" width="251.2" height="166.0" rx="6" fill="#f3f3f3" stroke="#aaa" stroke-width="1.2"/>
+<text x="303.2" y="55.2" font-size="9" text-anchor="start" font-weight="bold" fill="#555">SERVERS</text>
 </g>
-<g><title>Layer 2 of 3, Services</title><rect x="0.0" y="242.0" width="472.3" height="196.0" rx="6" fill="white" stroke="#333" stroke-width="1.2"/>
+<g><title>Layer 2 of 3, Services</title><rect x="0.0" y="242.0" width="566.4" height="196.0" rx="6" fill="white" stroke="#333" stroke-width="1.2"/>
 <text x="12.0" y="261.1" font-size="9" text-anchor="start" font-weight="bold" fill="#555">SERVICES</text>
 </g>
-<g><title>Runtime</title><rect x="24.0" y="278.0" width="204.2" height="136.0" rx="6" fill="#f3f3f3" stroke="#aaa" stroke-width="1.2"/>
+<g><title>Runtime</title><rect x="24.0" y="278.0" width="251.2" height="136.0" rx="6" fill="#f3f3f3" stroke="#aaa" stroke-width="1.2"/>
 <text x="36.0" y="297.1" font-size="9" text-anchor="start" font-weight="bold" fill="#555">RUNTIME</text>
 </g>
-<g><title>Governance</title><rect x="244.2" y="278.0" width="204.2" height="136.0" rx="6" fill="#f3f3f3" stroke="#aaa" stroke-width="1.2"/>
-<text x="256.2" y="297.1" font-size="9" text-anchor="start" font-weight="bold" fill="#555">GOVERNANCE</text>
+<g><title>Governance</title><rect x="291.2" y="278.0" width="251.2" height="136.0" rx="6" fill="#f3f3f3" stroke="#aaa" stroke-width="1.2"/>
+<text x="303.2" y="297.1" font-size="9" text-anchor="start" font-weight="bold" fill="#555">GOVERNANCE</text>
 </g>
-<g><title>Layer 3 of 3, Portable core</title><rect x="0.0" y="454.0" width="472.3" height="196.0" rx="6" fill="white" stroke="#333" stroke-width="1.2"/>
+<g><title>Layer 3 of 3, Portable core</title><rect x="0.0" y="454.0" width="566.4" height="196.0" rx="6" fill="white" stroke="#333" stroke-width="1.2"/>
 <text x="12.0" y="473.1" font-size="9" text-anchor="start" font-weight="bold" fill="#555">PORTABLE CORE</text>
 </g>
-<g><title>Contracts</title><rect x="24.0" y="490.0" width="204.2" height="136.0" rx="6" fill="#f3f3f3" stroke="#aaa" stroke-width="1.2"/>
+<g><title>Contracts</title><rect x="24.0" y="490.0" width="251.2" height="136.0" rx="6" fill="#f3f3f3" stroke="#aaa" stroke-width="1.2"/>
 <text x="36.0" y="509.1" font-size="9" text-anchor="start" font-weight="bold" fill="#555">CONTRACTS</text>
 </g>
-<g><title>Storage</title><rect x="244.2" y="490.0" width="204.2" height="136.0" rx="6" fill="#f3f3f3" stroke="#aaa" stroke-width="1.2"/>
-<text x="256.2" y="509.1" font-size="9" text-anchor="start" font-weight="bold" fill="#555">STORAGE</text>
+<g><title>Storage</title><rect x="291.2" y="490.0" width="251.2" height="136.0" rx="6" fill="#f3f3f3" stroke="#aaa" stroke-width="1.2"/>
+<text x="303.2" y="509.1" font-size="9" text-anchor="start" font-weight="bold" fill="#555">STORAGE</text>
 </g>
-<polyline points="204.2,352.0 212.2,352.0 212.2,564.0 204.2,564.0" fill="none" stroke="#b45309" stroke-width="1.2"><title>agent-runtime uses core-model</title></polyline>
-<polygon points="204.2,564.0 214.0,568.2 214.0,559.8" fill="#b45309"/>
-<polyline points="346.2,178.0 346.2,246.0 126.1,246.0 126.1,314.0" fill="none" stroke="#2e7d32" stroke-width="1.2"><title>agent-server uses agent-runtime</title></polyline>
-<polygon points="126.1,314.0 130.3,304.2 121.9,304.2" fill="#2e7d32"/>
-<polyline points="204.2,125.0 212.2,125.0 212.2,352.0 204.2,352.0" fill="none" stroke="#2e7d32" stroke-width="1.2"><title>studio-app uses agent-runtime</title></polyline>
-<polygon points="204.2,352.0 214.0,356.2 214.0,347.8" fill="#2e7d32"/>
-<g><title>Studio, used by 0 crates, studio-app, runs studio binary, uses the selection</title><rect x="48.0" y="72.0" width="156.2" height="106.0" rx="6" fill="#e3f4e5" stroke="#2e7d32" stroke-width="1.2"/>
-<text x="60.0" y="95.2" font-size="9" text-anchor="start" font-weight="bold" fill="#555">USED BY 0 CRATES</text>
-<text x="126.1" y="114.4" font-size="12.5" text-anchor="middle" font-weight="bold" fill="#111">Studio</text>
-<text x="126.1" y="131.5" font-size="10" text-anchor="middle" fill="#555">studio-app</text>
+<polyline points="251.2,352.0 259.2,352.0 259.2,564.0 251.2,564.0" fill="none" stroke="#b45309" stroke-width="1.2"><title>agent-runtime uses core-model</title></polyline>
+<polygon points="251.2,564.0 261.0,568.2 261.0,559.8" fill="#b45309"/>
+<polyline points="416.8,178.0 416.8,246.0 149.6,246.0 149.6,314.0" fill="none" stroke="#2e7d32" stroke-width="1.2"><title>agent-server uses agent-runtime</title></polyline>
+<polygon points="149.6,314.0 153.8,304.2 145.4,304.2" fill="#2e7d32"/>
+<polyline points="251.2,125.0 259.2,125.0 259.2,352.0 251.2,352.0" fill="none" stroke="#2e7d32" stroke-width="1.2"><title>studio-app uses agent-runtime</title></polyline>
+<polygon points="251.2,352.0 261.0,356.2 261.0,347.8" fill="#2e7d32"/>
+<g><title>Studio, «Application Component», studio-app · used by 0 crates, runs studio binary, Application Component, uses the selection</title><rect x="48.0" y="72.0" width="203.2" height="106.0" rx="6" fill="#e3f4e5" stroke="#2e7d32" stroke-width="1.2"/>
+<text x="60.0" y="95.2" font-size="9" text-anchor="start" font-weight="bold" fill="#555">«APPLICATION COMPONENT»</text>
+<text x="149.6" y="114.4" font-size="12.5" text-anchor="middle" font-weight="bold" fill="#111">Studio</text>
+<text x="149.6" y="131.5" font-size="10" text-anchor="middle" fill="#555">studio-app · used by 0 crates</text>
 </g>
-<g><title>studio binary on Studio</title><rect x="60.0" y="139.0" width="132.2" height="24.0" rx="6" fill="#f1f1f1" stroke="#999" stroke-width="1.2"/>
+<g><title>studio binary on Studio</title><rect x="60.0" y="139.0" width="179.2" height="24.0" rx="6" fill="#f1f1f1" stroke="#999" stroke-width="1.2"/>
 <text x="68.0" y="154.9" font-size="11" text-anchor="start" fill="#111">studio</text>
-<text x="184.2" y="154.1" font-size="9" text-anchor="end" fill="#555">binary</text>
+<text x="231.2" y="154.1" font-size="9" text-anchor="end" fill="#555">binary</text>
 </g>
-<g><title>Agent server, used by 0 crates, agent-server, runs agent-server binary, uses the selection</title><rect x="268.2" y="72.0" width="156.2" height="106.0" rx="6" fill="#e3f4e5" stroke="#2e7d32" stroke-width="1.2"/>
-<text x="280.2" y="95.2" font-size="9" text-anchor="start" font-weight="bold" fill="#555">USED BY 0 CRATES</text>
-<text x="346.2" y="114.4" font-size="12.5" text-anchor="middle" font-weight="bold" fill="#111">Agent server</text>
-<text x="346.2" y="131.5" font-size="10" text-anchor="middle" fill="#555">agent-server</text>
+<g><title>Agent server, «Application Component», agent-server · used by 0 crates, runs agent-server binary, Application Component, uses the selection</title><rect x="315.2" y="72.0" width="203.2" height="106.0" rx="6" fill="#e3f4e5" stroke="#2e7d32" stroke-width="1.2"/>
+<text x="327.2" y="95.2" font-size="9" text-anchor="start" font-weight="bold" fill="#555">«APPLICATION COMPONENT»</text>
+<text x="416.8" y="114.4" font-size="12.5" text-anchor="middle" font-weight="bold" fill="#111">Agent server</text>
+<text x="416.8" y="131.5" font-size="10" text-anchor="middle" fill="#555">agent-server · used by 0 crates</text>
 </g>
-<g><title>agent-server binary on Agent server</title><rect x="280.2" y="139.0" width="132.2" height="24.0" rx="6" fill="#f1f1f1" stroke="#999" stroke-width="1.2"/>
-<text x="288.2" y="154.9" font-size="11" text-anchor="start" fill="#111">agent-server</text>
-<text x="404.3" y="154.1" font-size="9" text-anchor="end" fill="#555">binary</text>
+<g><title>agent-server binary on Agent server</title><rect x="327.2" y="139.0" width="179.2" height="24.0" rx="6" fill="#f1f1f1" stroke="#999" stroke-width="1.2"/>
+<text x="335.2" y="154.9" font-size="11" text-anchor="start" fill="#111">agent-server</text>
+<text x="498.4" y="154.1" font-size="9" text-anchor="end" fill="#555">binary</text>
 </g>
-<g><title>Agent runtime, used by 2 crates, agent-runtime</title><rect x="48.0" y="314.0" width="156.2" height="76.0" rx="6" fill="white" stroke="#333" stroke-width="1.2"/>
-<text x="60.0" y="337.1" font-size="9" text-anchor="start" font-weight="bold" fill="#555">USED BY 2 CRATES</text>
-<text x="126.1" y="356.4" font-size="12.5" text-anchor="middle" font-weight="bold" fill="#111">Agent runtime</text>
-<text x="126.1" y="373.5" font-size="10" text-anchor="middle" fill="#555">agent-runtime</text>
+<g><title>Agent runtime, «Application Component», agent-runtime · used by 2 crates, Application Component</title><rect x="48.0" y="314.0" width="203.2" height="76.0" rx="6" fill="white" stroke="#333" stroke-width="1.2"/>
+<text x="60.0" y="337.1" font-size="9" text-anchor="start" font-weight="bold" fill="#555">«APPLICATION COMPONENT»</text>
+<text x="149.6" y="356.4" font-size="12.5" text-anchor="middle" font-weight="bold" fill="#111">Agent runtime</text>
+<text x="149.6" y="373.5" font-size="10" text-anchor="middle" fill="#555">agent-runtime · used by 2 crates</text>
 </g>
-<g><title>Governance, used by 1 crate, governance</title><rect x="268.2" y="314.0" width="156.2" height="76.0" rx="6" fill="white" stroke="#333" stroke-width="1.2"/>
-<text x="280.2" y="337.1" font-size="9" text-anchor="start" font-weight="bold" fill="#555">USED BY 1 CRATE</text>
-<text x="346.2" y="356.4" font-size="12.5" text-anchor="middle" font-weight="bold" fill="#111">Governance</text>
-<text x="346.2" y="373.5" font-size="10" text-anchor="middle" fill="#555">governance</text>
+<g><title>Governance, «Application Component», governance · used by 1 crate, Application Component</title><rect x="315.2" y="314.0" width="203.2" height="76.0" rx="6" fill="white" stroke="#333" stroke-width="1.2"/>
+<text x="327.2" y="337.1" font-size="9" text-anchor="start" font-weight="bold" fill="#555">«APPLICATION COMPONENT»</text>
+<text x="416.8" y="356.4" font-size="12.5" text-anchor="middle" font-weight="bold" fill="#111">Governance</text>
+<text x="416.8" y="373.5" font-size="10" text-anchor="middle" fill="#555">governance · used by 1 crate</text>
 </g>
-<g><title>Core model, used by 4 crates, core-model, used by the selection</title><rect x="48.0" y="526.0" width="156.2" height="76.0" rx="6" fill="#fdf1dc" stroke="#b45309" stroke-width="1.2"/>
-<text x="60.0" y="549.2" font-size="9" text-anchor="start" font-weight="bold" fill="#555">USED BY 4 CRATES</text>
-<text x="126.1" y="568.4" font-size="12.5" text-anchor="middle" font-weight="bold" fill="#111">Core model</text>
-<text x="126.1" y="585.5" font-size="10" text-anchor="middle" fill="#555">core-model</text>
+<g><title>Core model, «Application Component», core-model · used by 4 crates, Application Component, used by the selection</title><rect x="48.0" y="526.0" width="203.2" height="76.0" rx="6" fill="#fdf1dc" stroke="#b45309" stroke-width="1.2"/>
+<text x="60.0" y="549.2" font-size="9" text-anchor="start" font-weight="bold" fill="#555">«APPLICATION COMPONENT»</text>
+<text x="149.6" y="568.4" font-size="12.5" text-anchor="middle" font-weight="bold" fill="#111">Core model</text>
+<text x="149.6" y="585.5" font-size="10" text-anchor="middle" fill="#555">core-model · used by 4 crates</text>
 </g>
-<g><title>File store, used by 1 crate, store-file</title><rect x="268.2" y="526.0" width="156.2" height="76.0" rx="6" fill="white" stroke="#333" stroke-width="1.2"/>
-<text x="280.2" y="549.2" font-size="9" text-anchor="start" font-weight="bold" fill="#555">USED BY 1 CRATE</text>
-<text x="346.2" y="568.4" font-size="12.5" text-anchor="middle" font-weight="bold" fill="#111">File store</text>
-<text x="346.2" y="585.5" font-size="10" text-anchor="middle" fill="#555">store-file</text>
+<g><title>File store, «Application Component», store-file · used by 1 crate, Application Component</title><rect x="315.2" y="526.0" width="203.2" height="76.0" rx="6" fill="white" stroke="#333" stroke-width="1.2"/>
+<text x="327.2" y="549.2" font-size="9" text-anchor="start" font-weight="bold" fill="#555">«APPLICATION COMPONENT»</text>
+<text x="416.8" y="568.4" font-size="12.5" text-anchor="middle" font-weight="bold" fill="#111">File store</text>
+<text x="416.8" y="585.5" font-size="10" text-anchor="middle" fill="#555">store-file · used by 1 crate</text>
 </g>
-<rect x="0.0" y="681.0" width="36" height="10" rx="2" fill="#fdf1dc" stroke="#b45309"/>
-<text x="46.0" y="689.5" font-size="10" fill="#333">used by the selection</text>
-<rect x="0.0" y="697.0" width="36" height="10" rx="2" fill="#e3f4e5" stroke="#2e7d32"/>
-<text x="46.0" y="705.5" font-size="10" fill="#333">uses the selection</text>
+<g><title>Application Component</title>
+<rect x="231.57" y="76.38" width="15.25" height="15.25" rx="3" fill="none" stroke="#5140d8" stroke-width="0.75"/>
+<g transform="translate(232.20 77.00) scale(0.5833)" stroke-linecap="round" stroke-linejoin="round">
+<path d="M8 7V4.5A1.5 1.5 0 0 1 9.5 3h9A1.5 1.5 0 0 1 20 4.5v15a1.5 1.5 0 0 1-1.5 1.5h-9A1.5 1.5 0 0 1 8 19.5V17 M8 10v4" fill="none" stroke="#5140d8" stroke-width="1.75"/>
+<path d="M6 7H10A1 1 0 0 1 11 8V9A1 1 0 0 1 10 10H6A1 1 0 0 1 5 9V8A1 1 0 0 1 6 7Z" fill="none" stroke="#5140d8" stroke-width="1.75"/>
+<path d="M6 14H10A1 1 0 0 1 11 15V16A1 1 0 0 1 10 17H6A1 1 0 0 1 5 16V15A1 1 0 0 1 6 14Z" fill="none" stroke="#5140d8" stroke-width="1.75"/>
+</g>
+</g>
+<g><title>Application Component</title>
+<rect x="498.78" y="76.38" width="15.25" height="15.25" rx="3" fill="none" stroke="#5140d8" stroke-width="0.75"/>
+<g transform="translate(499.40 77.00) scale(0.5833)" stroke-linecap="round" stroke-linejoin="round">
+<path d="M8 7V4.5A1.5 1.5 0 0 1 9.5 3h9A1.5 1.5 0 0 1 20 4.5v15a1.5 1.5 0 0 1-1.5 1.5h-9A1.5 1.5 0 0 1 8 19.5V17 M8 10v4" fill="none" stroke="#5140d8" stroke-width="1.75"/>
+<path d="M6 7H10A1 1 0 0 1 11 8V9A1 1 0 0 1 10 10H6A1 1 0 0 1 5 9V8A1 1 0 0 1 6 7Z" fill="none" stroke="#5140d8" stroke-width="1.75"/>
+<path d="M6 14H10A1 1 0 0 1 11 15V16A1 1 0 0 1 10 17H6A1 1 0 0 1 5 16V15A1 1 0 0 1 6 14Z" fill="none" stroke="#5140d8" stroke-width="1.75"/>
+</g>
+</g>
+<g><title>Application Component</title>
+<rect x="231.57" y="318.38" width="15.25" height="15.25" rx="3" fill="none" stroke="#5140d8" stroke-width="0.75"/>
+<g transform="translate(232.20 319.00) scale(0.5833)" stroke-linecap="round" stroke-linejoin="round">
+<path d="M8 7V4.5A1.5 1.5 0 0 1 9.5 3h9A1.5 1.5 0 0 1 20 4.5v15a1.5 1.5 0 0 1-1.5 1.5h-9A1.5 1.5 0 0 1 8 19.5V17 M8 10v4" fill="none" stroke="#5140d8" stroke-width="1.75"/>
+<path d="M6 7H10A1 1 0 0 1 11 8V9A1 1 0 0 1 10 10H6A1 1 0 0 1 5 9V8A1 1 0 0 1 6 7Z" fill="none" stroke="#5140d8" stroke-width="1.75"/>
+<path d="M6 14H10A1 1 0 0 1 11 15V16A1 1 0 0 1 10 17H6A1 1 0 0 1 5 16V15A1 1 0 0 1 6 14Z" fill="none" stroke="#5140d8" stroke-width="1.75"/>
+</g>
+</g>
+<g><title>Application Component</title>
+<rect x="498.78" y="318.38" width="15.25" height="15.25" rx="3" fill="none" stroke="#5140d8" stroke-width="0.75"/>
+<g transform="translate(499.40 319.00) scale(0.5833)" stroke-linecap="round" stroke-linejoin="round">
+<path d="M8 7V4.5A1.5 1.5 0 0 1 9.5 3h9A1.5 1.5 0 0 1 20 4.5v15a1.5 1.5 0 0 1-1.5 1.5h-9A1.5 1.5 0 0 1 8 19.5V17 M8 10v4" fill="none" stroke="#5140d8" stroke-width="1.75"/>
+<path d="M6 7H10A1 1 0 0 1 11 8V9A1 1 0 0 1 10 10H6A1 1 0 0 1 5 9V8A1 1 0 0 1 6 7Z" fill="none" stroke="#5140d8" stroke-width="1.75"/>
+<path d="M6 14H10A1 1 0 0 1 11 15V16A1 1 0 0 1 10 17H6A1 1 0 0 1 5 16V15A1 1 0 0 1 6 14Z" fill="none" stroke="#5140d8" stroke-width="1.75"/>
+</g>
+</g>
+<g><title>Application Component</title>
+<rect x="231.57" y="530.38" width="15.25" height="15.25" rx="3" fill="none" stroke="#5140d8" stroke-width="0.75"/>
+<g transform="translate(232.20 531.00) scale(0.5833)" stroke-linecap="round" stroke-linejoin="round">
+<path d="M8 7V4.5A1.5 1.5 0 0 1 9.5 3h9A1.5 1.5 0 0 1 20 4.5v15a1.5 1.5 0 0 1-1.5 1.5h-9A1.5 1.5 0 0 1 8 19.5V17 M8 10v4" fill="none" stroke="#5140d8" stroke-width="1.75"/>
+<path d="M6 7H10A1 1 0 0 1 11 8V9A1 1 0 0 1 10 10H6A1 1 0 0 1 5 9V8A1 1 0 0 1 6 7Z" fill="none" stroke="#5140d8" stroke-width="1.75"/>
+<path d="M6 14H10A1 1 0 0 1 11 15V16A1 1 0 0 1 10 17H6A1 1 0 0 1 5 16V15A1 1 0 0 1 6 14Z" fill="none" stroke="#5140d8" stroke-width="1.75"/>
+</g>
+</g>
+<g><title>Application Component</title>
+<rect x="498.78" y="530.38" width="15.25" height="15.25" rx="3" fill="none" stroke="#5140d8" stroke-width="0.75"/>
+<g transform="translate(499.40 531.00) scale(0.5833)" stroke-linecap="round" stroke-linejoin="round">
+<path d="M8 7V4.5A1.5 1.5 0 0 1 9.5 3h9A1.5 1.5 0 0 1 20 4.5v15a1.5 1.5 0 0 1-1.5 1.5h-9A1.5 1.5 0 0 1 8 19.5V17 M8 10v4" fill="none" stroke="#5140d8" stroke-width="1.75"/>
+<path d="M6 7H10A1 1 0 0 1 11 8V9A1 1 0 0 1 10 10H6A1 1 0 0 1 5 9V8A1 1 0 0 1 6 7Z" fill="none" stroke="#5140d8" stroke-width="1.75"/>
+<path d="M6 14H10A1 1 0 0 1 11 15V16A1 1 0 0 1 10 17H6A1 1 0 0 1 5 16V15A1 1 0 0 1 6 14Z" fill="none" stroke="#5140d8" stroke-width="1.75"/>
+</g>
+</g>
+<g><title>Application Component</title>
+<rect x="11.38" y="679.38" width="13.25" height="13.25" rx="3" fill="none" stroke="#5140d8" stroke-width="0.75"/>
+<g transform="translate(12.00 680.00) scale(0.5000)" stroke-linecap="round" stroke-linejoin="round">
+<path d="M8 7V4.5A1.5 1.5 0 0 1 9.5 3h9A1.5 1.5 0 0 1 20 4.5v15a1.5 1.5 0 0 1-1.5 1.5h-9A1.5 1.5 0 0 1 8 19.5V17 M8 10v4" fill="none" stroke="#5140d8" stroke-width="1.75"/>
+<path d="M6 7H10A1 1 0 0 1 11 8V9A1 1 0 0 1 10 10H6A1 1 0 0 1 5 9V8A1 1 0 0 1 6 7Z" fill="none" stroke="#5140d8" stroke-width="1.75"/>
+<path d="M6 14H10A1 1 0 0 1 11 15V16A1 1 0 0 1 10 17H6A1 1 0 0 1 5 16V15A1 1 0 0 1 6 14Z" fill="none" stroke="#5140d8" stroke-width="1.75"/>
+</g>
+</g>
+<text x="46.0" y="689.5" font-size="10" fill="#333">Application Component</text>
+<rect x="0.0" y="697.0" width="36" height="10" rx="2" fill="#fdf1dc" stroke="#b45309"/>
+<text x="46.0" y="705.5" font-size="10" fill="#333">used by the selection</text>
+<rect x="0.0" y="713.0" width="36" height="10" rx="2" fill="#e3f4e5" stroke="#2e7d32"/>
+<text x="46.0" y="721.5" font-size="10" fill="#333">uses the selection</text>
 </svg>

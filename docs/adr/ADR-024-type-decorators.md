@@ -92,9 +92,21 @@ returning to Auto forgets it, and redrawing keeps the reader's zoom, pan, select
 Test: `each_eurocom_diagram_manages_its_icons_and_type_names`; `TypeText::Hide` in
 `a_decorated_element_leaves_its_type_text_out_unless_told_to_show_it`.
 
+## DAF icon set in the library
+
+The DAF 7 icons live in `dionysus-visualization` (`daf_icons.rs`, generated from Dafrion's
+`assets/icons/vector` by `clients/dionysus-ui-rune/evidence/eurocom/tools/emit_icons.py`, EPL-2.0)
+and are given out by `decorate::daf_types()`: all 78 DAF 7 stereotypes with a vector icon, keyed by
+DAF class and named by metatype, not only the classes EuroCom uses. A host that draws DAF elements
+(the EuroCom catalogue, the crate map, Dafrion Studio through it) takes its icons from there instead
+of vendoring its own copy. Test: `crates_and_functions_carry_their_daf_stereotype_and_both_can_be_hidden`
+(every crate and function decorated with a vector icon, not letters).
+
 ## Change history
 
 - 2026-12-03: Proposed with its first implementation.
 - 2026-12-03: DAF 7 vector icons (`Icon::Vector`, `VectorPart`, `frame`) replace the DAF 6 pixel
   icons in the EuroCom catalogue; `ICON` 14 → 16 points.
 - 2026-12-03: Reader's switches for icons and type names per diagram in the catalogue; `TypeText::Hide`.
+- 2026-12-05: The DAF 7 icon set moves from the EuroCom example into the library, all 78 icons
+  (`decorate::daf_types`); the crate map draws its crates and functions with them (ADR-025).

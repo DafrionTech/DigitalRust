@@ -13,6 +13,7 @@ use crate::architecture::{
     Block, Component, Figure, Head, Notation, PAD, Reach, Role, SCOPE_PAD, SCOPE_TOP, Scope,
     Source, Swatch, Wire, finish, node_blocks, node_size, r, scope_block,
 };
+use crate::decorate::{Decorate, Decorators, TypeText, daf_types, decorate};
 use crate::{Point, Rect, pt};
 
 pub const SCHEMA: &str = "digitalrust.crate-map/1";
@@ -210,15 +211,34 @@ impl CrateMap {
     }
 }
 
-/// A crate's card: its logical name, its crate name, its binaries as chips and how many crates
-/// use it.
+/// The DAF class a crate is: the twin's application component (ADR-024 decorators).
+pub const CRATE_TYPE: &str = "dApplicationComponent";
+/// The DAF class a crate's function is.
+pub const FUNCTION_TYPE: &str = "dApplicationFunction";
+
+/// A DAF class's stereotype as an element states it in text: «Application Component».
+fn stereotype(kind: &str) -> String {
+    let name = daf_types()
+        .into_iter()
+        .find(|t| t.kind == kind)
+        .map_or_else(|| kind.to_owned(), |t| t.name);
+    format!("«{name}»")
+}
+
+/// A crate's card: its DAF stereotype, its logical name, its crate name and how many crates use
+/// it, and its binaries as chips.
 fn card(map: &CrateMap, c: &Crate) -> Component {
     let users = map.dependents(&c.name).len();
     Component {
         id: c.name.clone(),
         name: c.logical.clone(),
-        tag: format!("used by {users} crate{}", if users == 1 { "" } else { "s" }),
-        note: c.name.clone(),
+        kind: CRATE_TYPE.into(),
+        tag: stereotype(CRATE_TYPE),
+        note: format!(
+            "{} · used by {users} crate{}",
+            c.name,
+            if users == 1 { "" } else { "s" }
+        ),
         artifacts: c
             .binaries
             .iter()
@@ -233,6 +253,8 @@ fn function_card(f: &Function) -> Component {
     Component {
         id: f.id.clone(),
         name: f.name.clone(),
+        kind: FUNCTION_TYPE.into(),
+        tag: stereotype(FUNCTION_TYPE),
         ..Component::default()
     }
 }
@@ -240,11 +262,81 @@ fn function_card(f: &Function) -> Component {
 const GAP: f32 = 16.0;
 const FN_GAP: f32 = 8.0;
 
+/// The crate map's decorators by default: every crate and function shows its DAF stereotype's
+/// icon and says its stereotype in text.
+pub const DECORATORS: Decorators = Decorators {
+    show: Decorate::Always,
+    type_text: TypeText::Show,
+};
+
+/// How the map is laid out: the width a layer may fill with crate columns (0: the narrowest,
+/// [`MIN_COLUMNS`]) and how many columns of functions a crate's card holds in deep view.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Layout {
+    pub width: f32,
+    pub function_columns: usize,
+}
+
+impl Layout {
+    /// The narrowest: [`MIN_COLUMNS`] crate columns a layer, one column of functions.
+    pub const NARROW: Layout = Layout {
+        width: 0.0,
+        function_columns: 1,
+    };
+}
+
+/// The layout that fills a canvas `size` points large best: of the candidate crate-column widths
+/// and function-column counts, the one whose map fits the canvas at the largest zoom, so it
+/// takes the canvas's width rather than running down it. Ties keep the narrower.
+pub fn fill(map: &CrateMap, deep: bool, size: (f32, f32)) -> Layout {
+    let most = if deep {
+        map.crates
+            .iter()
+            .map(|c| c.functions.len())
+            .max()
+            .unwrap_or(1)
+    } else {
+        1
+    };
+    let candidates = (1..=most.max(1)).flat_map(|function_columns| {
+        [1.0, 1.5, 2.0, 3.0, 4.0].map(|k| Layout {
+            width: size.0 * k,
+            function_columns,
+        })
+    });
+    let zoom = |l: &Layout| {
+        let b = figure_with(map, deep, None, *l, DECORATORS).bounds;
+        (size.0 / b.w.max(1.0)).min(size.1 / b.h.max(1.0))
+    };
+    candidates
+        .map(|l| (zoom(&l), l))
+        .fold((0.0, Layout::NARROW), |best, c| {
+            if c.0 > best.0 + 1e-3 { c } else { best }
+        })
+        .1
+}
+
+/// [`figure_with`] at the narrowest layout ([`MIN_COLUMNS`] crate columns a layer) with the
+/// default [`DECORATORS`].
+pub fn figure(map: &CrateMap, deep: bool, selected: Option<&str>) -> Figure {
+    figure_with(map, deep, selected, Layout::NARROW, DECORATORS)
+}
+
 /// The map drawn with `selected` (a block id) and its neighbours emphasised: what it uses in
 /// [`Reach::Uses`], what uses it in [`Reach::UsedBy`]. With `deep` (function deep view, #178)
 /// each crate's card lists its functions, and a selected function's neighbours are functions
-/// in any card; without it the functions are not drawn at all.
-pub fn figure(map: &CrateMap, deep: bool, selected: Option<&str>) -> Figure {
+/// in any card; without it the functions are not drawn at all. Each layer spreads its groups'
+/// crates over as many columns as fit in `width` points (at least [`MIN_COLUMNS`]), so the map
+/// fills the canvas across rather than growing down. `d` says whether crates and functions show
+/// their DAF stereotype's icon and their stereotype in text.
+pub fn figure_with(
+    map: &CrateMap,
+    deep: bool,
+    selected: Option<&str>,
+    layout: Layout,
+    d: Decorators,
+) -> Figure {
+    let width = layout.width;
     let cards: BTreeMap<&str, Component> = map
         .crates
         .iter()
@@ -254,17 +346,20 @@ pub fn figure(map: &CrateMap, deep: bool, selected: Option<&str>) -> Figure {
         Some(c) if deep => &c.functions[..],
         _ => &[],
     };
-    // Every card as wide as the widest, so the columns line up down the bands.
+    // Every card as wide as the widest, so the columns line up down the bands; functions sit in
+    // `fcols` columns inside it.
+    let fcols = layout.function_columns.max(1);
+    let fw0 = map
+        .crates
+        .iter()
+        .flat_map(|c| functions(&c.name))
+        .map(|f| node_size(&function_card(f), "").0)
+        .fold(0.0, f32::max);
     let w = cards
         .values()
         .map(|c| node_size(c, "").0)
-        .chain(
-            map.crates
-                .iter()
-                .flat_map(|c| functions(&c.name))
-                .map(|f| node_size(&function_card(f), "").0 + 2.0 * PAD),
-        )
-        .fold(0.0, f32::max);
+        .fold(fcols as f32 * (fw0 + FN_GAP) - FN_GAP + 2.0 * PAD, f32::max);
+    let fw = (w - 2.0 * PAD - (fcols - 1) as f32 * FN_GAP) / fcols as f32;
     let mut blocks: Vec<Block> = Vec::new();
     let mut bands = Vec::new();
     let mut band_w: f32 = 0.0;
@@ -279,10 +374,8 @@ pub fn figure(map: &CrateMap, deep: bool, selected: Option<&str>) -> Figure {
         ));
         let mut deepest: f32 = 0.0;
         let mut x = SCOPE_PAD;
-        // A layer with fewer groups than MIN_COLUMNS lays each group's crates out in columns.
-        let per = MIN_COLUMNS.div_ceil(l.groups.len().max(1));
-        for g in &l.groups {
-            let cols = per.clamp(1, g.crates.len().max(1));
+        let columns = layer_columns(l, width, w);
+        for (g, &cols) in l.groups.iter().zip(&columns) {
             let panel_w = cols as f32 * (w + GAP) - GAP + 2.0 * SCOPE_PAD;
             let top = y + SCOPE_TOP;
             let panel = blocks.len();
@@ -301,21 +394,29 @@ pub fn figure(map: &CrateMap, deep: bool, selected: Option<&str>) -> Figure {
                 }
                 let cx = x + SCOPE_PAD + (k % cols) as f32 * (w + GAP);
                 let (head, list) = (node_size(c, "").1, functions(&c.id));
-                let fh = list
-                    .iter()
-                    .map(|f| node_size(&function_card(f), "").1 + FN_GAP);
-                let h = head + fh.sum::<f32>();
+                // Each row of functions as tall as its tallest.
+                let rows: Vec<f32> = list
+                    .chunks(fcols)
+                    .map(|row| {
+                        row.iter()
+                            .map(|f| node_size(&function_card(f), "").1)
+                            .fold(0.0, f32::max)
+                    })
+                    .collect();
+                let h = head + rows.iter().map(|h| h + FN_GAP).sum::<f32>();
                 blocks.extend(node_blocks(c, r(cx, row_top, w, h), "", false));
                 // Functions under the card's own lines, inside it, as nodes of their own.
                 let mut fy = row_top + head - PAD / 2.0;
-                for f in list {
-                    let fc = function_card(f);
-                    let fh = node_size(&fc, "").1;
-                    let mut b = node_blocks(&fc, r(cx + PAD, fy, w - 2.0 * PAD, fh), "", false);
-                    b[0].depth = 1;
-                    b[0].name = format!("Function {}, in {} ({})", f.name, c.name, c.id);
-                    blocks.extend(b);
-                    fy += fh + FN_GAP;
+                for (row, rh) in list.chunks(fcols).zip(&rows) {
+                    for (j, f) in row.iter().enumerate() {
+                        let fc = function_card(f);
+                        let fx = cx + PAD + j as f32 * (fw + FN_GAP);
+                        let mut b = node_blocks(&fc, r(fx, fy, fw, *rh), "", false);
+                        b[0].depth = 1;
+                        b[0].name = format!("Function {}, in {} ({})", f.name, c.name, c.id);
+                        blocks.extend(b);
+                    }
+                    fy += rh + FN_GAP;
                 }
                 row_h = row_h.max(h);
             }
@@ -394,12 +495,43 @@ pub fn figure(map: &CrateMap, deep: bool, selected: Option<&str>) -> Figure {
         f.reach.insert(wire.id.clone(), t);
         f.wires.push(wire);
     }
+    let kind_of = |id: &str| match map.krate(id) {
+        Some(_) => Some((CRATE_TYPE.to_owned(), stereotype(CRATE_TYPE))),
+        None => map
+            .function(id)
+            .map(|_| (FUNCTION_TYPE.to_owned(), stereotype(FUNCTION_TYPE))),
+    };
+    decorate(&mut f, kind_of, &daf_types(), d);
     emphasise(&mut f);
     f
 }
 
 /// A layer is at least this many crate columns wide, so the map is wider than it is tall.
-const MIN_COLUMNS: usize = 3;
+pub const MIN_COLUMNS: usize = 3;
+
+/// How many crate columns each of `l`'s groups gets: as many as fit side by side in `width`
+/// (cards `w` wide; at least [`MIN_COLUMNS`] in all), each group at least one and at most its
+/// crate count, each further column going to the group with the most rows.
+fn layer_columns(l: &Layer, width: f32, w: f32) -> Vec<usize> {
+    let n = l.groups.len();
+    // Each panel pads both sides and panels are a gap apart; one column more costs a card and a gap.
+    let fixed = 2.0 * SCOPE_PAD + n as f32 * (2.0 * SCOPE_PAD + GAP) - GAP - GAP * n as f32;
+    let fit = ((width - fixed) / (w + GAP)).floor().max(0.0) as usize;
+    let budget = fit.max(MIN_COLUMNS).max(n);
+    let size = |g: &Group| g.crates.len().max(1);
+    let mut cols = vec![1; n];
+    for _ in n..budget {
+        let rows = |i: usize| size(&l.groups[i]).div_ceil(cols[i]);
+        match (0..n)
+            .filter(|&i| cols[i] < size(&l.groups[i]))
+            .max_by_key(|&i| (rows(i), std::cmp::Reverse(i)))
+        {
+            Some(i) => cols[i] += 1,
+            None => break,
+        }
+    }
+    cols
+}
 
 /// An orthogonal line from `a` to `b`. Side by side, or one under the other in the same
 /// column, it leaves `a`'s side; otherwise its bottom or top.
@@ -468,6 +600,169 @@ mod tests {
     fn fixture() -> CrateMap {
         CrateMap::from_json(include_str!("../../../examples/crate_map/fixture.json"))
             .expect("the fixture is a crate map")
+    }
+
+    /// `a` lies within `b`, give or take float rounding.
+    fn inside(a: Rect, b: Rect) -> bool {
+        let e = 0.01;
+        a.x >= b.x - e && a.y >= b.y - e && a.x + a.w <= b.x + b.w + e && a.y + a.h <= b.y + b.h + e
+    }
+
+    // The map fills the width it is given instead of growing down.
+    #[test]
+    fn a_wider_canvas_spreads_each_layer_across() {
+        // Every crate in one group of one layer: three columns at the narrowest, one row when wide.
+        let mut map = fixture();
+        let all: Vec<String> = map.crates.iter().map(|c| c.name.clone()).collect();
+        map.layers.truncate(1);
+        map.layers[0].groups.truncate(1);
+        map.layers[0].groups[0].crates = all;
+        let (layer, group) = (map.layers[0].id.clone(), map.layers[0].groups[0].id.clone());
+        for c in &mut map.crates {
+            (c.layer, c.group) = (layer.clone(), group.clone());
+        }
+        let narrow = figure(&map, false, None);
+        let wide = figure_with(
+            &map,
+            false,
+            None,
+            Layout {
+                width: 4000.0,
+                function_columns: 1,
+            },
+            DECORATORS,
+        );
+        let (n, w) = (narrow.bounds, wide.bounds);
+        assert!(w.w > n.w && w.h < n.h, "wider and shorter: {n:?} → {w:?}");
+        // A group never gets more columns than crates, so the width is bounded by the map.
+        let l = &map.layers[0];
+        let cols = layer_columns(l, 1e6, 100.0);
+        assert!(
+            cols.iter()
+                .zip(&l.groups)
+                .all(|(c, g)| *c == g.crates.len().max(1))
+        );
+        // Too narrow for even one column each: one each.
+        assert_eq!(layer_columns(l, 0.0, 100.0).len(), l.groups.len());
+        for c in &map.crates {
+            let panel = wide
+                .block(&format!("group/{}/{}", c.layer, c.group))
+                .unwrap();
+            assert!(
+                inside(wide.block(&c.name).unwrap().rect, panel.rect),
+                "{}",
+                c.name
+            );
+        }
+    }
+
+    // Deep view on a wide canvas: functions sit side by side in their cards, and the chosen
+    // layout fits at a zoom no smaller than the narrowest one's.
+    #[test]
+    fn deep_view_fills_a_wide_canvas_with_functions_side_by_side() {
+        let map = fixture();
+        let size = (1600.0, 900.0);
+        let l = fill(&map, true, size);
+        let zoom = |l: Layout| {
+            let b = figure_with(&map, true, None, l, DECORATORS).bounds;
+            (size.0 / b.w).min(size.1 / b.h)
+        };
+        assert!(zoom(l) >= zoom(Layout::NARROW), "{l:?}");
+        let f = figure_with(
+            &map,
+            true,
+            None,
+            Layout {
+                width: size.0,
+                function_columns: 2,
+            },
+            DECORATORS,
+        );
+        for c in &map.crates {
+            let card = f.block(&c.name).unwrap().rect;
+            let fs: Vec<Rect> = c
+                .functions
+                .iter()
+                .map(|g| f.block(&g.id).unwrap().rect)
+                .collect();
+            assert!(fs.iter().all(|r| inside(*r, card)), "{}", c.name);
+            if let [a, b, ..] = fs[..] {
+                assert!(
+                    a.y == b.y && a.x + a.w <= b.x,
+                    "{}: first two side by side",
+                    c.name
+                );
+            }
+            // No two functions overlap.
+            for (i, a) in fs.iter().enumerate() {
+                assert!(fs[i + 1..].iter().all(|b| a.x + a.w <= b.x
+                    || b.x + b.w <= a.x
+                    || a.y + a.h <= b.y
+                    || b.y + b.h <= a.y));
+            }
+        }
+    }
+
+    // ADR-024: every crate and function shows its DAF stereotype's icon and says it in text, and
+    // each can be turned off.
+    #[test]
+    fn crates_and_functions_carry_their_daf_stereotype_and_both_can_be_hidden() {
+        let map = fixture();
+        let f = figure(&map, true, None);
+        let decorated = |f: &Figure, id: &str| f.decorations.iter().any(|d| d.block == id);
+        let said = |f: &Figure, id: &str, words: &str| {
+            f.block(id).unwrap().runs.iter().any(|r| r.text == words)
+        };
+        let kinds: Vec<&str> = f.types.iter().map(|t| t.kind.as_str()).collect();
+        assert_eq!(kinds, [CRATE_TYPE, FUNCTION_TYPE]);
+        assert!(
+            f.types
+                .iter()
+                .all(|t| matches!(t.icon, crate::decorate::Icon::Vector { .. })),
+            "DAF 7 icons, not letters"
+        );
+        for c in &map.crates {
+            assert!(
+                decorated(&f, &c.name) && said(&f, &c.name, "«APPLICATION COMPONENT»"),
+                "{}",
+                c.name
+            );
+            for g in &c.functions {
+                assert!(
+                    decorated(&f, &g.id) && said(&f, &g.id, "«APPLICATION FUNCTION»"),
+                    "{}",
+                    g.id
+                );
+            }
+        }
+        let bare = figure_with(
+            &map,
+            true,
+            None,
+            Layout::NARROW,
+            Decorators {
+                show: Decorate::Never,
+                type_text: TypeText::Hide,
+            },
+        );
+        assert!(bare.decorations.is_empty() && bare.types.is_empty());
+        assert!(
+            map.crates
+                .iter()
+                .all(|c| !said(&bare, &c.name, "«APPLICATION COMPONENT»"))
+        );
+        let icons_only = figure_with(
+            &map,
+            true,
+            None,
+            Layout::NARROW,
+            Decorators {
+                show: Decorate::Always,
+                type_text: TypeText::Auto,
+            },
+        );
+        assert!(map.crates.iter().all(|c| decorated(&icons_only, &c.name)
+            && !said(&icons_only, &c.name, "«APPLICATION COMPONENT»")));
     }
 
     fn names(v: &[&Crate]) -> Vec<String> {
@@ -560,7 +855,7 @@ mod tests {
                 .name
                 .ends_with("used by the selection")
         );
-        assert_eq!(f.legend.len(), 2);
+        assert_eq!(f.legend.len(), 3, "the crates' DAF type and both tones");
         assert!(figure(&map, false, None).reach.is_empty());
     }
 
@@ -579,19 +874,32 @@ mod tests {
         for c in &map.crates {
             let card = f.block(&c.name).unwrap();
             let panel = f.block(&format!("group/{}/{}", c.layer, c.group)).unwrap();
-            assert_eq!(
-                panel.rect.union(&card.rect),
-                panel.rect,
+            assert!(
+                inside(card.rect, panel.rect),
                 "{} sits in its group",
                 c.name
             );
             assert!(
                 card.runs.iter().any(|r| r.text == c.logical)
-                    && card.runs.iter().any(|r| r.text == c.name)
+                    && card
+                        .runs
+                        .iter()
+                        .any(|r| r.text.starts_with(&format!("{} · used by", c.name)))
             );
         }
         let server = f.block("agent-server").unwrap();
-        assert!(server.runs.iter().any(|r| r.text == "USED BY 0 CRATES"));
+        assert!(
+            server
+                .runs
+                .iter()
+                .any(|r| r.text == "«APPLICATION COMPONENT»")
+        );
+        assert!(
+            server
+                .runs
+                .iter()
+                .any(|r| r.text == "agent-server · used by 0 crates")
+        );
         assert!(
             f.block("agent-server/0")
                 .unwrap()
@@ -661,7 +969,7 @@ mod tests {
             let card = f.block(&c.name).unwrap().rect;
             for g in &c.functions {
                 let b = f.block(&g.id).unwrap();
-                assert_eq!(card.union(&b.rect), card, "{} in {}", g.id, c.name);
+                assert!(inside(b.rect, card), "{} in {}", g.id, c.name);
                 assert_eq!(b.role, Role::Node);
             }
         }
