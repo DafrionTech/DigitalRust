@@ -76,8 +76,13 @@ Option 3.
   version, with `default-features = false` and the features `full`, `parsing` and `visit`. It was
   already in `Cargo.lock` (through other crates), so the lockfile gains no crate. This needs owner
   approval.
-- **View:** the map is drawn by `dionysus-visualization`, with Rune as the renderer; that half is
-  recorded separately.
+- **View:** `dionysus_visualization::crate_map` reads the map (`CrateMap::from_json`), derives
+  dependents and the neighbours of a crate or function, and turns map, deep view and selection into a
+  nested ArchitectureCanvas `Figure`; the Rune `dionysus_ui_rune::crate_map_view` (`CrateMapView`,
+  `HasCrateMapView`, `view`) draws it with the function deep view switch and side panel, so Dafrion
+  Studio can embed it. No second rendering engine. It adds `serde` (derive) and `serde_json` as direct
+  dependencies of `dionysus-visualization` (already locked through `digitalrust-view`; no new crate):
+  needs owner approval. Status recorded under ADR-014 (2026-12-05).
 
 ## Consequences
 

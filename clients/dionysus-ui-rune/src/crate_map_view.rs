@@ -15,7 +15,7 @@ use crate::architecture_view::{self, ArchitectureView, HasArchitectureView, reac
 use crate::render::{Skin, heading};
 use dionysus_visualization::architecture::Reach;
 use dionysus_visualization::crate_map::{Crate, CrateMap, Function, figure};
-use rune::{El, col, row, text};
+use rune::{El, ScrollSpec, col, row, text};
 use rune_kit::{Button, ButtonVariant, Switch};
 
 const PANEL_W: f32 = 320.0;
@@ -158,7 +158,7 @@ fn panel<S: HasArchitectureView>(m: &CrateMapView, k: &Skin) -> El {
             let (uses, used_by) = m.map.crate_neighbours(&c.name);
             let entries = |v: Vec<&Crate>| {
                 v.into_iter()
-                    .map(|d| (d.name.clone(), format!("{} ({})", d.logical, d.name)))
+                    .map(|d| (d.name.clone(), d.logical.clone()))
                     .collect()
             };
             let mut v = Vec::from(title(&c.logical, c.name.clone()));
@@ -175,12 +175,7 @@ fn panel<S: HasArchitectureView>(m: &CrateMapView, k: &Skin) -> El {
             // Each entry names its component.
             let entries = |v: Vec<(&Crate, &Function)>| {
                 v.into_iter()
-                    .map(|(d, g)| {
-                        (
-                            g.id.clone(),
-                            format!("{}, in {} ({})", g.name, d.logical, d.name),
-                        )
-                    })
+                    .map(|(d, g)| (g.id.clone(), format!("{} · {}", g.name, d.logical)))
                     .collect()
             };
             let mut v = Vec::from(title(
@@ -226,6 +221,11 @@ fn panel<S: HasArchitectureView>(m: &CrateMapView, k: &Skin) -> El {
         .radius(k.radius.md)
         .role("group")
         .label("Selection")
+        // As tall as the canvas; a long list scrolls inside it.
+        .h(m.arch.size.1)
+        .scroll(ScrollSpec {
+            stick_bottom: false,
+        })
         .children(body)
 }
 
@@ -280,7 +280,7 @@ fn list<S: HasArchitectureView>(
         col()
             .role("list")
             .label(title)
-            .gap(k.s(2.0))
+            .gap(k.s(8.0))
             .children(items),
     )
 }
