@@ -1,6 +1,6 @@
 [package]
 name = "xtask"
-description = "DigitalRust build steps: `cargo xtask bind` writes the build digest into a binding (Aphrodites 3.2)"
+description = "DigitalRust build steps: `cargo xtask bind` writes the build digest into a binding (Aphrodites 3.2); `cargo xtask crate-map` writes the crate map of a workspace"
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true

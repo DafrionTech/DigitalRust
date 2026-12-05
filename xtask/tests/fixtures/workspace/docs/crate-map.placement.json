@@ -1,0 +1,25 @@
+{
+  "workspace": "Fixture",
+  "layers": [
+    {
+      "id": "apps", "name": "Applications",
+      "groups": [
+        { "id": "server", "name": "Server", "crates": [
+          { "crate": "fx-server", "logical": "Agent server", "purpose": "Serves the agent run API." }
+        ] }
+      ]
+    },
+    {
+      "id": "core", "name": "Core",
+      "groups": [
+        { "id": "model", "name": "Model", "crates": [
+          { "crate": "fx-core", "logical": "Core model", "purpose": "Identifiers and agent runs." },
+          { "crate": "fx-store", "logical": "Run store", "purpose": "Keeps agent run records." }
+        ] },
+        { "id": "build", "name": "Build", "crates": [
+          { "crate": "fx-tools", "logical": "Build tools", "purpose": "Generates code at build time." }
+        ] }
+      ]
+    }
+  ]
+}
