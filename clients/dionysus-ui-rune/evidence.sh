@@ -95,6 +95,15 @@ for scene in crate crate-light deep deep-light; do
   env -u DISPLAY -u WAYLAND_DISPLAY target/debug/examples/crate_map ../../docs/crate-map.json --scene $scene --settle --snap $e/crate-map/digitalrust-$scene.png > /dev/null
 done
 target/debug/examples/crate_map ../../docs/crate-map.json --svg $e/crate-map/digitalrust.svg
+# MatrixView (#78): security, heatmap, dependency and transposed heatmap examples, a cell selected, dark and light, and the dependency matrix's SVG export.
+cargo build --example matrix
+mkdir -p $e/matrix
+for scene in security heatmap dependencies transposed; do
+  for s in $scene $scene-light; do
+    env -u DISPLAY -u WAYLAND_DISPLAY target/debug/examples/matrix --scene $s --settle --snap $e/matrix/$s.png > /dev/null
+  done
+done
+target/debug/examples/matrix --svg $e/matrix/dependencies.svg
 # Visual certification (Phase 5): the reference screenshots in evidence/visual/ (tests/visual.rs).
 DUK_BLESS=1 cargo test --test visual
 cargo test 2>&1 | grep -E '^test |test result' > $e/tests.txt

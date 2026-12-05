@@ -113,6 +113,11 @@ pub trait HasArchitectureView: 'static {
     /// A person changed the selection on the canvas or its list: a host whose figure depends on
     /// it (the crate map's emphasis) draws it again here.
     fn selection_changed(&mut self) {}
+    /// A key on the canvas, before the canvas's own (arrows pan): `true` when the host used it.
+    /// MatrixView moves its selection cell by cell here.
+    fn canvas_key(&mut self, _ev: &KeyEvent) -> bool {
+        false
+    }
 }
 
 /// Selects `id` and tells the host.
@@ -474,7 +479,22 @@ fn tone(k: &Skin, t: Tone) -> Color {
         Tone::Strong => k.c.text_strong,
         Tone::Weak => k.c.text_weak,
         Tone::Warn => k.c.warning.fg,
+        Tone::OnFill => k.c.text_strong,
     }
+}
+
+/// WCAG relative luminance; Rune's colours are already linear sRGB.
+fn luminance(c: Color) -> f32 {
+    0.2126 * c.r + 0.7152 * c.g + 0.0722 * c.b
+}
+
+/// The strong text colour or the page colour, whichever contrasts more with `fill`.
+fn on_fill(k: &Skin, fill: Color) -> Color {
+    let ratio = |a: Color| {
+        let (x, y) = (luminance(a), luminance(fill));
+        (x.max(y) + 0.05) / (x.min(y) + 0.05)
+    };
+    if ratio(k.c.page) > ratio(k.c.text_strong) { k.c.page } else { k.c.text_strong }
 }
 
 /// A [`Reach`] tone's colour: the warning (amber) colour for what the selection uses, the
@@ -515,7 +535,7 @@ fn paint(k: &Skin, b: &Block, reach: Option<Reach>) -> (Option<Color>, Color) {
     (fill, border)
 }
 
-fn run_el(t: &Run, v: &Viewport, k: &Skin) -> El {
+fn run_el(t: &Run, v: &Viewport, k: &Skin, fill: Option<Color>) -> El {
     let r = v.rect(&t.rect);
     let align = match t.align {
         Align::Start => rune::Align::Start,
@@ -523,7 +543,10 @@ fn run_el(t: &Run, v: &Viewport, k: &Skin) -> El {
         Align::End => rune::Align::End,
     };
     // A box the run's height, centring one line of text across its width.
-    let words = text(t.text.clone()).font(TextStyle::new(t.size * v.zoom, if t.bold { 650.0 } else { 400.0 })).color(tone(k, t.tone)).align(align).w(r.w);
+    let words = text(t.text.clone()).font(TextStyle::new(t.size * v.zoom, if t.bold { 650.0 } else { 400.0 })).color(match (t.tone, fill) {
+        (Tone::OnFill, Some(f)) => on_fill(k, f),
+        _ => tone(k, t.tone),
+    }).align(align).w(r.w);
     row().absolute(r.x, r.y).size(r.w, r.h).center_y().child(words).a11y_hidden()
 }
 
@@ -591,7 +614,7 @@ fn block_els<S: HasArchitectureView>(b: &Block, av: &ArchitectureView, k: &Skin)
         e = e.a11y_hidden();
     }
     let o = if faded(av, b) { 0.3 } else { 1.0 };
-    std::iter::once(e).chain(b.runs.iter().map(|t| run_el(t, v, k))).map(|e| e.opacity(o)).collect()
+    std::iter::once(e).chain(b.runs.iter().map(|t| run_el(t, v, k, fill))).map(|e| e.opacity(o)).collect()
 }
 
 /// With a selection that reaches others (the crate map's), a node outside it fades: one that is
@@ -757,7 +780,7 @@ pub fn drawing<S: HasArchitectureView>(av: &ArchitectureView, k: &Skin, label: S
         .children(crate::graph_view::legend_panel("architecture-legend", "Legend", legend_rows(av, k), h, k))
         .on_key(|s: &mut S, ev: &KeyEvent, _: &mut Tx| {
             let before = s.arch().selected.clone();
-            let handled = s.arch_mut().key(ev);
+            let handled = s.canvas_key(ev) || s.arch_mut().key(ev);
             // Delete may have queued a proposal: a host that answers at once does so now.
             if handled && s.arch().editing.as_ref().is_some_and(|ed| ed.proposals.waiting().next().is_some()) {
                 s.proposed();

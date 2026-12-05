@@ -1,0 +1,259 @@
+<svg xmlns="http://www.w3.org/2000/svg" version="1.1" viewBox="-16.0 -16.0 452.0 394.0" width="452" height="394" font-family="sans-serif"><title>security matrix: Dependencies · order platform</title>
+<rect x="-16.0" y="-16.0" width="452.0" height="394.0" fill="white"/>
+<g><title>Column Identifiers</title>
+<text x="109.6" y="17.1" font-size="9" text-anchor="middle" font-weight="bold" fill="#555">1</text>
+</g>
+<g><title>Column Core model</title>
+<text x="137.6" y="17.1" font-size="9" text-anchor="middle" font-weight="bold" fill="#555">2</text>
+</g>
+<g><title>Column Storage</title>
+<text x="165.6" y="17.1" font-size="9" text-anchor="middle" font-weight="bold" fill="#555">3</text>
+</g>
+<g><title>Column Orders</title>
+<text x="193.6" y="17.1" font-size="9" text-anchor="middle" font-weight="bold" fill="#555">4</text>
+</g>
+<g><title>Column Billing</title><rect x="208.6" y="0.0" width="26.0" height="28.0" rx="6" fill="#fbe9e3" stroke="#c4502f" stroke-width="1.2"/>
+<text x="221.6" y="17.1" font-size="9" text-anchor="middle" font-weight="bold" fill="#111">5</text>
+</g>
+<g><title>Column Invoicing</title>
+<text x="249.6" y="17.1" font-size="9" text-anchor="middle" font-weight="bold" fill="#555">6</text>
+</g>
+<g><title>Column Web shop</title>
+<text x="277.6" y="17.1" font-size="9" text-anchor="middle" font-weight="bold" fill="#555">7</text>
+</g>
+<g><title>Column Back office</title>
+<text x="305.6" y="17.1" font-size="9" text-anchor="middle" font-weight="bold" fill="#555">8</text>
+</g>
+<g><title>Row total: Uses</title>
+<text x="362.6" y="17.1" font-size="9" text-anchor="end" font-weight="bold" fill="#555">Uses</text>
+</g>
+<g><title>Row total: Used by</title>
+<text x="413.7" y="17.1" font-size="9" text-anchor="end" font-weight="bold" fill="#555">Used by</text>
+</g>
+<g><title>Row Identifiers</title>
+<text x="86.6" y="48.5" font-size="10" text-anchor="end" font-weight="bold" fill="#111">1 Identifiers</text>
+</g>
+<g><title>Identifiers, Core model: No</title><rect x="124.6" y="32.0" width="26.0" height="26.0" rx="6" fill="white" stroke="#333" stroke-width="1.2"/>
+</g>
+<g><title>Identifiers, Storage: No</title><rect x="152.6" y="32.0" width="26.0" height="26.0" rx="6" fill="white" stroke="#333" stroke-width="1.2"/>
+</g>
+<g><title>Identifiers, Orders: No</title><rect x="180.6" y="32.0" width="26.0" height="26.0" rx="6" fill="white" stroke="#333" stroke-width="1.2"/>
+</g>
+<g><title>Identifiers, Billing: No</title><rect x="208.6" y="32.0" width="26.0" height="26.0" rx="6" fill="white" stroke="#333" stroke-width="1.2"/>
+</g>
+<g><title>Identifiers, Invoicing: No</title><rect x="236.6" y="32.0" width="26.0" height="26.0" rx="6" fill="white" stroke="#333" stroke-width="1.2"/>
+</g>
+<g><title>Identifiers, Web shop: No</title><rect x="264.6" y="32.0" width="26.0" height="26.0" rx="6" fill="white" stroke="#333" stroke-width="1.2"/>
+</g>
+<g><title>Identifiers, Back office: No</title><rect x="292.6" y="32.0" width="26.0" height="26.0" rx="6" fill="white" stroke="#333" stroke-width="1.2"/>
+</g>
+<g><title>Identifiers: Uses 0</title>
+<text x="362.6" y="48.3" font-size="9.5" text-anchor="end" fill="#111">0</text>
+</g>
+<g><title>Identifiers: Used by 1</title>
+<text x="413.7" y="48.3" font-size="9.5" text-anchor="end" fill="#111">1</text>
+</g>
+<g><title>Row Core model</title>
+<text x="86.6" y="76.5" font-size="10" text-anchor="end" font-weight="bold" fill="#111">2 Core model</text>
+</g>
+<g><title>Core model, Storage: No</title><rect x="152.6" y="60.0" width="26.0" height="26.0" rx="6" fill="white" stroke="#333" stroke-width="1.2"/>
+</g>
+<g><title>Core model, Orders: No</title><rect x="180.6" y="60.0" width="26.0" height="26.0" rx="6" fill="white" stroke="#333" stroke-width="1.2"/>
+</g>
+<g><title>Core model, Billing: No</title><rect x="208.6" y="60.0" width="26.0" height="26.0" rx="6" fill="white" stroke="#333" stroke-width="1.2"/>
+</g>
+<g><title>Core model, Invoicing: No</title><rect x="236.6" y="60.0" width="26.0" height="26.0" rx="6" fill="white" stroke="#333" stroke-width="1.2"/>
+</g>
+<g><title>Core model, Web shop: No</title><rect x="264.6" y="60.0" width="26.0" height="26.0" rx="6" fill="white" stroke="#333" stroke-width="1.2"/>
+</g>
+<g><title>Core model, Back office: No</title><rect x="292.6" y="60.0" width="26.0" height="26.0" rx="6" fill="white" stroke="#333" stroke-width="1.2"/>
+</g>
+<g><title>Core model: Uses 1</title>
+<text x="362.6" y="76.3" font-size="9.5" text-anchor="end" fill="#111">1</text>
+</g>
+<g><title>Core model: Used by 3</title>
+<text x="413.7" y="76.3" font-size="9.5" text-anchor="end" fill="#111">3</text>
+</g>
+<g><title>Row Storage</title>
+<text x="86.6" y="104.5" font-size="10" text-anchor="end" font-weight="bold" fill="#111">3 Storage</text>
+</g>
+<g><title>Storage, Identifiers: No</title><rect x="96.6" y="88.0" width="26.0" height="26.0" rx="6" fill="white" stroke="#333" stroke-width="1.2"/>
+</g>
+<g><title>Storage, Orders: No</title><rect x="180.6" y="88.0" width="26.0" height="26.0" rx="6" fill="white" stroke="#333" stroke-width="1.2"/>
+</g>
+<g><title>Storage, Billing: No</title><rect x="208.6" y="88.0" width="26.0" height="26.0" rx="6" fill="white" stroke="#333" stroke-width="1.2"/>
+</g>
+<g><title>Storage, Invoicing: No</title><rect x="236.6" y="88.0" width="26.0" height="26.0" rx="6" fill="white" stroke="#333" stroke-width="1.2"/>
+</g>
+<g><title>Storage, Web shop: No</title><rect x="264.6" y="88.0" width="26.0" height="26.0" rx="6" fill="white" stroke="#333" stroke-width="1.2"/>
+</g>
+<g><title>Storage, Back office: No</title><rect x="292.6" y="88.0" width="26.0" height="26.0" rx="6" fill="white" stroke="#333" stroke-width="1.2"/>
+</g>
+<g><title>Storage: Uses 1</title>
+<text x="362.6" y="104.3" font-size="9.5" text-anchor="end" fill="#111">1</text>
+</g>
+<g><title>Storage: Used by 2</title>
+<text x="413.7" y="104.3" font-size="9.5" text-anchor="end" fill="#111">2</text>
+</g>
+<g><title>Row Orders</title><rect x="0.0" y="116.0" width="90.6" height="26.0" rx="6" fill="#fbe9e3" stroke="#c4502f" stroke-width="1.2"/>
+<text x="86.6" y="132.5" font-size="10" text-anchor="end" font-weight="bold" fill="#111">4 Orders</text>
+</g>
+<g><title>Orders, Identifiers: No</title><rect x="96.6" y="116.0" width="26.0" height="26.0" rx="6" fill="white" stroke="#333" stroke-width="1.2"/>
+</g>
+<g><title>Orders, Invoicing: No</title><rect x="236.6" y="116.0" width="26.0" height="26.0" rx="6" fill="white" stroke="#333" stroke-width="1.2"/>
+</g>
+<g><title>Orders, Web shop: No</title><rect x="264.6" y="116.0" width="26.0" height="26.0" rx="6" fill="white" stroke="#333" stroke-width="1.2"/>
+</g>
+<g><title>Orders, Back office: No</title><rect x="292.6" y="116.0" width="26.0" height="26.0" rx="6" fill="white" stroke="#333" stroke-width="1.2"/>
+</g>
+<g><title>Orders: Uses 3</title>
+<text x="362.6" y="132.3" font-size="9.5" text-anchor="end" fill="#111">3</text>
+</g>
+<g><title>Orders: Used by 3</title>
+<text x="413.7" y="132.3" font-size="9.5" text-anchor="end" fill="#111">3</text>
+</g>
+<g><title>Row Billing</title>
+<text x="86.6" y="160.5" font-size="10" text-anchor="end" font-weight="bold" fill="#111">5 Billing</text>
+</g>
+<g><title>Billing, Identifiers: No</title><rect x="96.6" y="144.0" width="26.0" height="26.0" rx="6" fill="white" stroke="#333" stroke-width="1.2"/>
+</g>
+<g><title>Billing, Core model: No</title><rect x="124.6" y="144.0" width="26.0" height="26.0" rx="6" fill="white" stroke="#333" stroke-width="1.2"/>
+</g>
+<g><title>Billing, Storage: No</title><rect x="152.6" y="144.0" width="26.0" height="26.0" rx="6" fill="white" stroke="#333" stroke-width="1.2"/>
+</g>
+<g><title>Billing, Web shop: No</title><rect x="264.6" y="144.0" width="26.0" height="26.0" rx="6" fill="white" stroke="#333" stroke-width="1.2"/>
+</g>
+<g><title>Billing, Back office: No</title><rect x="292.6" y="144.0" width="26.0" height="26.0" rx="6" fill="white" stroke="#333" stroke-width="1.2"/>
+</g>
+<g><title>Billing: Uses 2</title>
+<text x="362.6" y="160.3" font-size="9.5" text-anchor="end" fill="#111">2</text>
+</g>
+<g><title>Billing: Used by 2</title>
+<text x="413.7" y="160.3" font-size="9.5" text-anchor="end" fill="#111">2</text>
+</g>
+<g><title>Row Invoicing</title>
+<text x="86.6" y="188.5" font-size="10" text-anchor="end" font-weight="bold" fill="#111">6 Invoicing</text>
+</g>
+<g><title>Invoicing, Identifiers: No</title><rect x="96.6" y="172.0" width="26.0" height="26.0" rx="6" fill="white" stroke="#333" stroke-width="1.2"/>
+</g>
+<g><title>Invoicing, Core model: No</title><rect x="124.6" y="172.0" width="26.0" height="26.0" rx="6" fill="white" stroke="#333" stroke-width="1.2"/>
+</g>
+<g><title>Invoicing, Billing: No</title><rect x="208.6" y="172.0" width="26.0" height="26.0" rx="6" fill="white" stroke="#333" stroke-width="1.2"/>
+</g>
+<g><title>Invoicing, Web shop: No</title><rect x="264.6" y="172.0" width="26.0" height="26.0" rx="6" fill="white" stroke="#333" stroke-width="1.2"/>
+</g>
+<g><title>Invoicing, Back office: No</title><rect x="292.6" y="172.0" width="26.0" height="26.0" rx="6" fill="white" stroke="#333" stroke-width="1.2"/>
+</g>
+<g><title>Invoicing: Uses 2</title>
+<text x="362.6" y="188.3" font-size="9.5" text-anchor="end" fill="#111">2</text>
+</g>
+<g><title>Invoicing: Used by 1</title>
+<text x="413.7" y="188.3" font-size="9.5" text-anchor="end" fill="#111">1</text>
+</g>
+<g><title>Row Web shop</title>
+<text x="86.6" y="216.5" font-size="10" text-anchor="end" font-weight="bold" fill="#111">7 Web shop</text>
+</g>
+<g><title>Web shop, Identifiers: No</title><rect x="96.6" y="200.0" width="26.0" height="26.0" rx="6" fill="white" stroke="#333" stroke-width="1.2"/>
+</g>
+<g><title>Web shop, Storage: No</title><rect x="152.6" y="200.0" width="26.0" height="26.0" rx="6" fill="white" stroke="#333" stroke-width="1.2"/>
+</g>
+<g><title>Web shop, Billing: No</title><rect x="208.6" y="200.0" width="26.0" height="26.0" rx="6" fill="white" stroke="#333" stroke-width="1.2"/>
+</g>
+<g><title>Web shop, Invoicing: No</title><rect x="236.6" y="200.0" width="26.0" height="26.0" rx="6" fill="white" stroke="#333" stroke-width="1.2"/>
+</g>
+<g><title>Web shop, Back office: No</title><rect x="292.6" y="200.0" width="26.0" height="26.0" rx="6" fill="white" stroke="#333" stroke-width="1.2"/>
+</g>
+<g><title>Web shop: Uses 2</title>
+<text x="362.6" y="216.3" font-size="9.5" text-anchor="end" fill="#111">2</text>
+</g>
+<g><title>Web shop: Used by 1</title>
+<text x="413.7" y="216.3" font-size="9.5" text-anchor="end" fill="#111">1</text>
+</g>
+<g><title>Row Back office</title>
+<text x="86.6" y="244.5" font-size="10" text-anchor="end" font-weight="bold" fill="#111">8 Back office</text>
+</g>
+<g><title>Back office, Identifiers: No</title><rect x="96.6" y="228.0" width="26.0" height="26.0" rx="6" fill="white" stroke="#333" stroke-width="1.2"/>
+</g>
+<g><title>Back office, Core model: No</title><rect x="124.6" y="228.0" width="26.0" height="26.0" rx="6" fill="white" stroke="#333" stroke-width="1.2"/>
+</g>
+<g><title>Back office, Storage: No</title><rect x="152.6" y="228.0" width="26.0" height="26.0" rx="6" fill="white" stroke="#333" stroke-width="1.2"/>
+</g>
+<g><title>Back office, Orders: No</title><rect x="180.6" y="228.0" width="26.0" height="26.0" rx="6" fill="white" stroke="#333" stroke-width="1.2"/>
+</g>
+<g><title>Back office, Invoicing: No</title><rect x="236.6" y="228.0" width="26.0" height="26.0" rx="6" fill="white" stroke="#333" stroke-width="1.2"/>
+</g>
+<g><title>Back office: Uses 2</title>
+<text x="362.6" y="244.3" font-size="9.5" text-anchor="end" fill="#111">2</text>
+</g>
+<g><title>Back office: Used by 0</title>
+<text x="413.7" y="244.3" font-size="9.5" text-anchor="end" fill="#111">0</text>
+</g>
+<g><title>Cycle of 3 elements: Orders, Billing, Invoicing</title>
+</g>
+<polyline points="177.6,113.0 265.6,113.0 265.6,201.0 177.6,201.0 177.6,113.0" fill="none" stroke="#333" stroke-width="1.2" stroke-dasharray="4,3"><title>Outline of cycle 1</title></polyline>
+<g><title>Identifiers, Identifiers: The element itself</title><rect x="96.6" y="32.0" width="26.0" height="26.0" rx="6" fill="#dcdcdc" stroke="#333" stroke-width="1.2"/>
+</g>
+<g><title>Core model, Identifiers: Yes. In the order: it uses an element listed before it.</title><rect x="96.6" y="60.0" width="26.0" height="26.0" rx="6" fill="white" stroke="#333" stroke-width="1.2"/>
+<text x="109.6" y="76.3" font-size="9.5" text-anchor="middle" font-weight="bold" fill="#111">●</text>
+</g>
+<g><title>Core model, Core model: The element itself</title><rect x="124.6" y="60.0" width="26.0" height="26.0" rx="6" fill="#dcdcdc" stroke="#333" stroke-width="1.2"/>
+</g>
+<g><title>Storage, Core model: Yes. In the order: it uses an element listed before it.</title><rect x="124.6" y="88.0" width="26.0" height="26.0" rx="6" fill="white" stroke="#333" stroke-width="1.2"/>
+<text x="137.6" y="104.3" font-size="9.5" text-anchor="middle" font-weight="bold" fill="#111">●</text>
+</g>
+<g><title>Storage, Storage: The element itself</title><rect x="152.6" y="88.0" width="26.0" height="26.0" rx="6" fill="#dcdcdc" stroke="#333" stroke-width="1.2"/>
+</g>
+<g><title>Orders, Core model: Yes. In the order: it uses an element listed before it.</title><rect x="124.6" y="116.0" width="26.0" height="26.0" rx="6" fill="white" stroke="#333" stroke-width="1.2"/>
+<text x="137.6" y="132.3" font-size="9.5" text-anchor="middle" font-weight="bold" fill="#111">●</text>
+</g>
+<g><title>Orders, Storage: Yes. In the order: it uses an element listed before it.</title><rect x="152.6" y="116.0" width="26.0" height="26.0" rx="6" fill="white" stroke="#333" stroke-width="1.2"/>
+<text x="165.6" y="132.3" font-size="9.5" text-anchor="middle" font-weight="bold" fill="#111">●</text>
+</g>
+<g><title>Orders, Orders: The element itself</title><rect x="180.6" y="116.0" width="26.0" height="26.0" rx="6" fill="#dcdcdc" stroke="#333" stroke-width="1.2"/>
+</g>
+<g><title>Orders, Billing: Yes. Against the order: both are in one cycle, so each reaches the other.</title><rect x="208.6" y="116.0" width="26.0" height="26.0" rx="6" fill="white" stroke="#333" stroke-width="1.2"/>
+<text x="221.6" y="132.3" font-size="9.5" text-anchor="middle" font-weight="bold" fill="#a33">◆</text>
+</g>
+<g><title>Billing, Orders: Yes. In the order: it uses an element listed before it.</title><rect x="180.6" y="144.0" width="26.0" height="26.0" rx="6" fill="white" stroke="#333" stroke-width="1.2"/>
+<text x="193.6" y="160.3" font-size="9.5" text-anchor="middle" font-weight="bold" fill="#111">●</text>
+</g>
+<g><title>Billing, Billing: The element itself</title><rect x="208.6" y="144.0" width="26.0" height="26.0" rx="6" fill="#dcdcdc" stroke="#333" stroke-width="1.2"/>
+</g>
+<g><title>Billing, Invoicing: Yes. Against the order: both are in one cycle, so each reaches the other.</title><rect x="236.6" y="144.0" width="26.0" height="26.0" rx="6" fill="white" stroke="#333" stroke-width="1.2"/>
+<text x="249.6" y="160.3" font-size="9.5" text-anchor="middle" font-weight="bold" fill="#a33">◆</text>
+</g>
+<g><title>Invoicing, Storage: Yes. In the order: it uses an element listed before it.</title><rect x="152.6" y="172.0" width="26.0" height="26.0" rx="6" fill="white" stroke="#333" stroke-width="1.2"/>
+<text x="165.6" y="188.3" font-size="9.5" text-anchor="middle" font-weight="bold" fill="#111">●</text>
+</g>
+<g><title>Invoicing, Orders: Yes. In the order: it uses an element listed before it.</title><rect x="180.6" y="172.0" width="26.0" height="26.0" rx="6" fill="white" stroke="#333" stroke-width="1.2"/>
+<text x="193.6" y="188.3" font-size="9.5" text-anchor="middle" font-weight="bold" fill="#111">●</text>
+</g>
+<g><title>Invoicing, Invoicing: The element itself</title><rect x="236.6" y="172.0" width="26.0" height="26.0" rx="6" fill="#dcdcdc" stroke="#333" stroke-width="1.2"/>
+</g>
+<g><title>Web shop, Core model: Yes. In the order: it uses an element listed before it.</title><rect x="124.6" y="200.0" width="26.0" height="26.0" rx="6" fill="white" stroke="#333" stroke-width="1.2"/>
+<text x="137.6" y="216.3" font-size="9.5" text-anchor="middle" font-weight="bold" fill="#111">●</text>
+</g>
+<g><title>Web shop, Orders: Yes. In the order: it uses an element listed before it.</title><rect x="180.6" y="200.0" width="26.0" height="26.0" rx="6" fill="white" stroke="#333" stroke-width="1.2"/>
+<text x="193.6" y="216.3" font-size="9.5" text-anchor="middle" font-weight="bold" fill="#111">●</text>
+</g>
+<g><title>Web shop, Web shop: The element itself</title><rect x="264.6" y="200.0" width="26.0" height="26.0" rx="6" fill="#dcdcdc" stroke="#333" stroke-width="1.2"/>
+</g>
+<g><title>Back office, Billing: Yes. In the order: it uses an element listed before it.</title><rect x="208.6" y="228.0" width="26.0" height="26.0" rx="6" fill="white" stroke="#333" stroke-width="1.2"/>
+<text x="221.6" y="244.3" font-size="9.5" text-anchor="middle" font-weight="bold" fill="#111">●</text>
+</g>
+<g><title>Back office, Web shop: Yes. In the order: it uses an element listed before it.</title><rect x="264.6" y="228.0" width="26.0" height="26.0" rx="6" fill="white" stroke="#333" stroke-width="1.2"/>
+<text x="277.6" y="244.3" font-size="9.5" text-anchor="middle" font-weight="bold" fill="#111">●</text>
+</g>
+<g><title>Back office, Back office: The element itself</title><rect x="292.6" y="228.0" width="26.0" height="26.0" rx="6" fill="#dcdcdc" stroke="#333" stroke-width="1.2"/>
+</g>
+<rect x="0.0" y="285.0" width="36" height="10" rx="2" fill="white" stroke="#333"/>
+<text x="46.0" y="293.5" font-size="10" fill="#333">● depends on</text>
+<rect x="0.0" y="301.0" width="36" height="10" rx="2" fill="white" stroke="#333"/>
+<text x="46.0" y="309.5" font-size="10" fill="#333">◆ against the order: it uses an element listed after it</text>
+<rect x="0.0" y="317.0" width="36" height="10" rx="2" fill="#dcdcdc" stroke="#333"/>
+<text x="46.0" y="325.5" font-size="10" fill="#333">the element itself (the diagonal)</text>
+<line x1="0.0" y1="338.0" x2="36.0" y2="338.0" stroke="#333" stroke-width="1.2" stroke-dasharray="4,3"/>
+<text x="46.0" y="341.5" font-size="10" fill="#333">around a cycle: each element reaches every other</text>
+<rect x="0.0" y="349.0" width="36" height="10" rx="2" fill="#fbe9e3" stroke="#c4502f"/>
+<text x="46.0" y="357.5" font-size="10" fill="#333">the selected cell's row and column</text>
+</svg>

@@ -29,6 +29,8 @@ pub mod flow_editor;
 pub mod galaxy_view;
 pub mod graph_view;
 mod http;
+/// MatrixView: two sets of elements compared cell by cell (#78).
+pub mod matrix_view;
 mod lookup;
 pub mod picture;
 pub mod render;
