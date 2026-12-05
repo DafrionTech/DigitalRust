@@ -152,8 +152,21 @@ impl MatrixData {
 
     /// The cell at `row`, `col` in words.
     pub fn reading(&self, row: usize, col: usize) -> Option<Reading> {
-        let (rn, cn) = (self.rows.get(row)?, self.columns().get(col)?);
-        let e = self.cell(row, col);
+        (row < self.rows.len() && col < self.columns().len()).then(|| self.read(row, col, self.cell(row, col), &self.cycle_of()))
+    }
+
+    /// Each element's cycle, by index into [`MatrixData::cycles`]; `None` outside any.
+    fn cycle_of(&self) -> Vec<Option<usize>> {
+        let mut of = vec![None; self.rows.len()];
+        for (k, c) in self.cycles().iter().enumerate() {
+            c.iter().for_each(|&i| of[i] = Some(k));
+        }
+        of
+    }
+
+    /// [`MatrixData::reading`] for a cell inside the grid, its entry and the cycles found once.
+    fn read(&self, row: usize, col: usize, e: Option<&Entry>, cycle_of: &[Option<usize>]) -> Reading {
+        let (rn, cn) = (&self.rows[row], &self.columns()[col]);
         let value = match (&self.scale, e.map(|e| e.value)) {
             (_, None) if self.one_set() && row == col => "The element itself".to_owned(),
             (Scale::Presence, Some(_)) => "Yes".to_owned(),
@@ -163,14 +176,14 @@ impl MatrixData {
             (Scale::Number { unit, .. }, Some(Value::Number(v))) => format!("{} {unit}", fmt_value(v)).trim_end().to_owned(),
             (Scale::Number { .. }, _) => "No reading".to_owned(),
         };
-        let in_cycle = self.cycles().into_iter().any(|c| c.contains(&row) && c.contains(&col));
-        let note = match (self.against_order(row, col), in_cycle) {
+        let in_cycle = self.one_set() && cycle_of[row].is_some() && cycle_of[row] == cycle_of[col];
+        let note = match (self.one_set() && col > row && e.is_some(), in_cycle) {
             (true, true) => "Against the order: both are in one cycle, so each reaches the other.",
             (true, false) => "Against the order: it uses an element listed after it.",
             (false, _) if e.is_some() && self.one_set() && self.scale == Scale::Presence => "In the order: it uses an element listed before it.",
             _ => "",
         };
-        Some(Reading { row: rn.clone(), relationship: self.relationship.clone(), col: cn.clone(), value, evidence: e.map(|e| e.evidence.clone()).unwrap_or_default(), note: note.into() })
+        Reading { row: rn.clone(), relationship: self.relationship.clone(), col: cn.clone(), value, evidence: e.map(|e| e.evidence.clone()).unwrap_or_default(), note: note.into() }
     }
 
     /// The row totals the view adds, as (heading, one value per displayed row): a one-set
@@ -273,6 +286,7 @@ pub fn figure(m: &MatrixData, transposed: bool, selected: Option<(usize, usize)>
     let host = |i: usize, j: usize| if transposed { (j, i) } else { (i, j) };
     let by_pos = m.by_pos();
     let cycles = m.cycles();
+    let cycle_of = m.cycle_of();
     let (n_rows, n_cols) = (rows.len(), cols.len());
     // One set: rows are numbered and the columns carry the numbers only.
     let row_label = |i: usize| if one { format!("{} {}", i + 1, rows[i]) } else { rows[i].clone() };
@@ -280,7 +294,7 @@ pub fn figure(m: &MatrixData, transposed: bool, selected: Option<(usize, usize)>
     let cell_text = |e: Option<&&Entry>, i: usize, j: usize| -> String {
         let (hr, hc) = host(i, j);
         match (&m.scale, e.map(|e| e.value)) {
-            (Scale::Presence, Some(_)) if m.against_order(hr, hc) => "◆".into(),
+            (Scale::Presence, Some(_)) if one && hc > hr => "◆".into(),
             (Scale::Presence, Some(_)) => "●".into(),
             (Scale::Levels { levels, .. }, Some(Value::Level(l))) => levels[l].0.clone(),
             (Scale::Levels { .. }, None) if !(one && i == j) => "—".into(),
@@ -324,7 +338,7 @@ pub fn figure(m: &MatrixData, transposed: bool, selected: Option<(usize, usize)>
             let (hr, hc) = host(i, j);
             let at = r(x_of(j), y, cw, ch);
             let e = by_pos.get(&(hr, hc));
-            let words = m.reading(hr, hc).expect("inside the grid");
+            let words = m.read(hr, hc, e.copied(), &cycle_of);
             let name = if transposed {
                 format!("{col}, {}: {}", rows[i], words.value)
             } else {
@@ -334,7 +348,7 @@ pub fn figure(m: &MatrixData, transposed: bool, selected: Option<(usize, usize)>
             let id = format!("cell-{hr}-{hc}");
             let t = cell_text(e, i, j);
             let diagonal = one && i == j && e.is_none();
-            let against = matches!(m.scale, Scale::Presence) && m.against_order(hr, hc);
+            let against = matches!(m.scale, Scale::Presence) && one && hc > hr && e.is_some();
             let tone = if against { Tone::Warn } else if e.is_none() { Tone::Weak } else { Tone::Strong };
             let runs = if t.is_empty() { Vec::new() } else { centred(at, &[ln(t, 9.5, e.is_some(), tone)]) };
             let b = match (&m.scale, e.map(|e| e.value)) {
@@ -379,7 +393,7 @@ pub fn figure(m: &MatrixData, transposed: bool, selected: Option<(usize, usize)>
     match &m.scale {
         Scale::Presence => {
             legend.push((Swatch::Box, format!("● {}", m.relationship)));
-            if one && m.cells.iter().any(|e| m.against_order(e.row, e.col)) {
+            if one && m.cells.iter().any(|e| e.col > e.row) {
                 legend.push((Swatch::Box, "◆ against the order: it uses an element listed after it".into()));
             }
         }

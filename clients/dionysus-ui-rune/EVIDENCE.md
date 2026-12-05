@@ -968,8 +968,34 @@ providers first, with one cycle of three). `bash evidence.sh` captures it headle
 | SVG export | **Shown** | `evidence/matrix/dependencies.svg` (`matrix --svg`, the same `ArchitectureView::svg` the Export SVG button writes) |
 | Sticky row and column headers | **Not done** | Headers pan with the matrix |
 | Host grouping of rows and columns | **Not done** | The host's order is kept; no group bands |
-| Real-window performance on a large matrix, screenshot regression reference | **Not done** | Budget note above 900 cells only |
+| Real-window performance on a large matrix | **Measured** | Frame timing below: 30 × 30 (the 900-cell budget) holds 60 Hz; 60 × 60 and 100 × 100 do not |
+| Screenshot regression reference | **Not done** | |
 | Security matrix (#103) and heatmap (#126) catalogue figures drawn by MatrixView | **Not done** | They keep their own figures |
+
+**Frame timing** in a real window: `target/release/examples/matrix --bench pan-N` pans a generated
+N × N dependency matrix (each component uses the three before it, every tenth closes a cycle of
+five) to and fro at 100 % zoom; `--bench step-N` moves the selected cell every frame, so the
+figure is laid out again each frame. 300 frames, the first 30 left out. Release build, Linux,
+Intel Arc (Meteor Lake), 60 Hz display, 2026-12-05; two runs where two are given:
+
+| Matrix | Build + encode p50 / p95 | Frame interval p50 / p95 | Peak RSS |
+|---|---|---|---|
+| 30 × 30, pan | 5.36 / 8.74 ms; 6.78 / 16.40 ms | 16.67 / 18.08 ms; 16.71 / 26.70 ms | 127.1 MB; 69.9 MB |
+| 30 × 30, step | 5.15 / 7.39 ms | 16.66 / 17.09 ms | 69.8 MB |
+| 60 × 60, pan | 23.52 / 28.67 ms; 34.68 / 58.20 ms | 26.74 / 33.76 ms; 37.81 / 61.31 ms | 103.7 MB; 103.9 MB |
+| 60 × 60, step | 21.68 / 28.36 ms; 54.87 / 61.56 ms | 25.66 / 31.24 ms; 57.68 / 64.64 ms | 99.6 MB; 100.1 MB |
+| 100 × 100, pan | 77.53 / 87.75 ms; 95.10 / 161.52 ms | 81.26 / 94.35 ms; 99.32 / 165.89 ms | 179.4 MB; 180.0 MB |
+| 100 × 100, step | 71.87 / 81.21 ms | 74.48 / 83.58 ms | 173.3 MB |
+
+Within the 900-cell budget the matrix holds 60 Hz. Past it, frame cost grows with the number of
+cells, panning as much as stepping: every cell is a focusable element with its text, built each
+frame whether on screen or not (`architecture_view::drawing`), so 3,600 cells run at about 26 to
+39 fps and 10,000 at about 10 to 13. The second runs were slower on the same machine; the spread
+is load, not the code. The first measurement found laying out quadratic in the cells (each cell
+found every cycle again and searched the cell list), so stepping on 60 × 60 did not finish 300
+frames in four minutes; the figure now finds cycles once and looks cells up by position. Not done:
+drawing only the cells on screen, which would change the canvas's tab order and accessibility tree
+for every figure.
 
 ## Known limits in this client (marked `shortcut:` in the code)
 
