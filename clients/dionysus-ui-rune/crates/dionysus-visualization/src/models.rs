@@ -77,16 +77,26 @@ const CHIP_W: f32 = 22.0;
 /// (referenced tables to the left), each foreign key drawn from its referencing column to the
 /// column it references, labelled with its delete action. The first `CASCADE` key and the
 /// header of the table it cascades into are the accent. Tables in an SQL schema other than
-/// `public` sit in a dashed frame. Refused when a relation's key names no column of its table.
+/// `public` sit in a dashed frame. A relation with no column keys is a table-to-table link
+/// between the headers, its cardinality as modelled or "unknown" (ADR-023: drawn, not assumed).
+/// Refused when a relation's key names no column of its table.
 pub fn schema(title: &str, m: &ClassModel) -> Result<Figure, String> {
     let n = m.classes.len();
     let index = |id: &str| m.classes.iter().position(|c| c.id == id);
     let mut keys = Vec::new();
-    for rel in m.relations.iter().filter(|x| !x.keys.0.is_empty()) {
-        let (Some(a), Some(b)) = (index(&rel.from), index(&rel.to)) else { return Err(format!("{} joins a table that is not there", rel.id)) };
-        let row = |t: usize, key: &str| m.classes[t].attributes.iter().position(|x| x.id == key).ok_or_else(|| format!("{} has no column {key}", m.classes[t].name));
-        // (referenced table, its row, referencing table, its row, the relation)
-        keys.push((a, row(a, &rel.keys.0)?, b, row(b, &rel.keys.1)?, rel));
+    for rel in &m.relations {
+        let keyed = !rel.keys.0.is_empty();
+        let (Some(a), Some(b)) = (index(&rel.from), index(&rel.to)) else {
+            // A keyless relation to a table not drawn is outside this view, as it always was.
+            if !keyed {
+                continue;
+            }
+            return Err(format!("{} joins a table that is not there", rel.id));
+        };
+        let row = |t: usize, key: &str| m.classes[t].attributes.iter().position(|x| x.id == key).map(Some).ok_or_else(|| format!("{} has no column {key}", m.classes[t].name));
+        // (referenced table, its row, referencing table, its row, the relation); no rows: a
+        // table-level link.
+        keys.push((a, if keyed { row(a, &rel.keys.0)? } else { None }, b, if keyed { row(b, &rel.keys.1)? } else { None }, rel));
     }
     let fks = m.foreign_keys();
     // Ranks: a referencing table right of what it references; a table nothing references
@@ -131,7 +141,12 @@ pub fn schema(title: &str, m: &ClassModel) -> Result<Figure, String> {
         .collect();
     // Columns: the gap before each holds one lane per key arriving from it and the widest label.
     let ranks = rank.iter().copied().max().map_or(0, |x| x + 1);
-    let label_of = |rel: &crate::class::Relation| if rel.constraint.is_empty() { "delete action not stated".to_owned() } else { rel.constraint.clone() };
+    let label_of = |rel: &crate::class::Relation| match (&rel.keys.0, &rel.ends.0.multiplicity, &rel.ends.1.multiplicity) {
+        (k, a, b) if k.is_empty() && !a.is_empty() && !b.is_empty() => format!("{a} to {b}"),
+        (k, _, _) if k.is_empty() => "cardinality unknown".to_owned(),
+        _ if rel.constraint.is_empty() => "delete action not stated".to_owned(),
+        _ => rel.constraint.clone(),
+    };
     let widest = keys.iter().map(|k| label_w(&label_of(k.4))).fold(0.0, f32::max);
     let into: Vec<usize> = (0..ranks).map(|c| keys.iter().filter(|k| rank[k.2] == c && rank[k.0] + 1 == c).count()).collect();
     let mut col_x = Vec::new();
@@ -232,12 +247,12 @@ pub fn schema(title: &str, m: &ClassModel) -> Result<Figure, String> {
     }
     // Foreign keys: from the referencing row's left edge, through a lane of their own in the gap
     // right of the referenced column, to the referenced row's right edge; same-row ends fan out.
-    let mut ends: BTreeMap<(usize, usize, bool), Vec<usize>> = BTreeMap::new();
+    let mut ends: BTreeMap<(usize, Option<usize>, bool), Vec<usize>> = BTreeMap::new();
     for (k, &(a, ra, b, rb, _)) in keys.iter().enumerate() {
         ends.entry((a, ra, true)).or_default().push(k);
         ends.entry((b, rb, false)).or_default().push(k);
     }
-    let off = |t: usize, row: usize, referenced: bool, k: usize| {
+    let off = |t: usize, row: Option<usize>, referenced: bool, k: usize| {
         let v = &ends[&(t, row, referenced)];
         spread(v.iter().position(|&x| x == k).unwrap_or(0), v.len(), 12.0, ROW_H)
     };
@@ -246,8 +261,10 @@ pub fn schema(title: &str, m: &ClassModel) -> Result<Figure, String> {
     let mut over = 0usize;
     let mut wires = Vec::new();
     for (k, &(a, ra, b, rb, rel)) in keys.iter().enumerate() {
-        let start = pt(at[b].x, row_rect(b, rb.min(shown(b))).y + ROW_H / 2.0 + off(b, rb, false, k));
-        let end = pt(right(&at[a]), row_rect(a, ra.min(shown(a))).y + ROW_H / 2.0 + off(a, ra, true, k));
+        // A keyed end at its row's middle; a table-level end at its header's.
+        let mid = |t: usize, row: Option<usize>| row.map_or(at[t].y + HEAD_H / 2.0, |i| row_rect(t, i.min(shown(t))).y + ROW_H / 2.0);
+        let start = pt(at[b].x, mid(b, rb) + off(b, rb, false, k));
+        let end = pt(right(&at[a]), mid(a, ra) + off(a, ra, true, k));
         let col_right = (0..n).filter(|&t| rank[t] == rank[a]).map(|t| right(&at[t])).fold(0.0, f32::max);
         let used = lane_used.entry(rank[a]).or_default();
         let lane = col_right + 24.0 + *used as f32 * 10.0;
@@ -262,16 +279,21 @@ pub fn schema(title: &str, m: &ClassModel) -> Result<Figure, String> {
             over += 1;
             vec![start, pt(start.x - 12.0, start.y), pt(start.x - 12.0, y), pt(lane, y), pt(lane, end.y), end]
         };
-        let tone = if rel.constraint.is_empty() { Tone::Warn } else { Tone::Strong };
+        let tone = if rel.constraint.is_empty() || ra.is_none() { Tone::Warn } else { Tone::Strong };
         // Beside the referencing column in the gap; over the top, on the top run.
         let label_at = if rank[b] == rank[a] + 1 { pt((start.x + lane) / 2.0 + 4.0, start.y) } else { pt((points[2].x + points[3].x) / 2.0, points[2].y) };
         let focal_here = focal == Some(k);
         let (ta, tb) = (&m.classes[a], &m.classes[b]);
-        let mut w = wire(&rel.id, points, Some(pill(label_at, &label, focal_here, tone)), format!("{}.{} references {}.{}, {label}{}", head(b), tb.attributes[rb].name, head(a), ta.attributes[ra].name, if focal_here { ", focal: destructive" } else { "" }));
+        let says = match (ra, rb) {
+            (Some(ra), Some(rb)) => format!("{}.{} references {}.{}", head(b), tb.attributes[rb].name, head(a), ta.attributes[ra].name),
+            _ => format!("{} relates to {}, no column keys", head(b), head(a)),
+        };
+        let mut w = wire(&rel.id, points, Some(pill(label_at, &label, focal_here, tone)), format!("{says}, {label}{}", if focal_here { ", focal: destructive" } else { "" }));
         w.accent = focal_here;
         wires.push(w);
     }
-    let legend = vec![
+    let keyless = keys.iter().any(|k| k.1.is_none());
+    let mut legend: Vec<(Swatch, String)> = vec![
         (Swatch::Line, "foreign key: from the referencing column to the column it references, labelled with its delete action".to_owned()),
         (Swatch::AccentLine, "the destructive key (ON DELETE CASCADE) and the table it cascades into".into()),
         (Swatch::Box, "PK primary key · FK foreign key · UQ unique · NN not null; \"null\" after a type: nullable".into()),
@@ -281,10 +303,13 @@ pub fn schema(title: &str, m: &ClassModel) -> Result<Figure, String> {
     .filter(|(s, _)| match s {
         Swatch::AccentLine => focal.is_some(),
         Swatch::DashedBox => !frames.is_empty(),
-        Swatch::Line => !keys.is_empty(),
+        Swatch::Line => keys.iter().any(|k| k.1.is_some()),
         _ => true,
     })
     .collect();
+    if keyless {
+        legend.insert(1, (Swatch::Line, "relationship without column keys: header to header, labelled with its cardinality, or \"cardinality unknown\" where none is modelled".into()));
+    }
     let mut f = finish(Notation::Schema, title, blocks, wires, legend);
     budget(&mut f.notes, "tables", n, 5, "show the subsystem, not the database");
     budget(&mut f.notes, "foreign keys", keys.len(), 6, "show the subsystem, not the database");
@@ -1360,6 +1385,24 @@ mod tests {
         let mut bad = m.clone();
         bad.relations[0].keys.1 = "orders.gone".into();
         assert_eq!(schema("x", &bad).unwrap_err(), "orders has no column orders.gone");
+    }
+
+    #[test]
+    fn a_relation_without_column_keys_is_a_table_link_with_its_id() {
+        let mut m = crate::class::shop_schema();
+        let mut loose = m.relations[0].clone();
+        (loose.id, loose.from, loose.to, loose.keys, loose.ends, loose.constraint) = ("rel_customer_invoices".into(), "customers".into(), "invoices".into(), Default::default(), Default::default(), String::new());
+        m.relations.push(loose);
+        let f = schema("Shop schema", &m).unwrap();
+        assert_clean(&f);
+        let w = f.wires.iter().find(|w| w.id == "rel_customer_invoices").expect("drawn");
+        assert_eq!(w.source, Source::Relationship("rel_customer_invoices".into()));
+        assert_eq!(w.label.as_ref().unwrap().text, "cardinality unknown");
+        assert!(w.name.contains("no column keys"), "{}", w.name);
+        // Header to header.
+        let (customers, invoices) = (f.block("customers").unwrap().rect, f.block("invoices").unwrap().rect);
+        assert!((w.points[0].y - (invoices.y + HEAD_H / 2.0)).abs() <= 6.0 && (w.points.last().unwrap().y - (customers.y + HEAD_H / 2.0)).abs() <= 6.0);
+        assert_eq!(f.wires.len(), 5, "the four keyed foreign keys stay");
     }
 
     #[test]

@@ -36,6 +36,8 @@ pub struct Event {
     pub title: String,
     pub note: String,
     pub focal: bool,
+    /// The model element the event shows: its card's and dot's source reference.
+    pub element: Option<String>,
 }
 
 #[derive(Clone, Debug, Default, PartialEq)]
@@ -98,8 +100,9 @@ pub fn timeline(t: &Timeline) -> Result<Figure, String> {
         let at = if side == 0 { r(l, -near - h, w, h) } else { r(l, near, w, h) };
         let edge = if side == 0 { at.y + at.h } else { at.y };
         wires.push(line(format!("stem-{i}"), vec![pt(cx, 0.0), pt(cx, edge)], Head::None, format!("Stem of {}", e.title)));
-        blocks.push(Block { runs: centred(at, &lines), accent: e.focal, ..block(format!("event-{i}"), Role::Node, Outline::Box, at, format!("{}, {}{}{}", e.when, e.title, if e.note.is_empty() { String::new() } else { format!(", {}", e.note) }, if e.focal { ", focal" } else { "" })) });
-        blocks.push(Block { depth: 0, accent: e.focal, ..block(format!("dot-{i}"), Role::Mark, Outline::Ellipse, r(cx - 5.0, -5.0, 10.0, 10.0), format!("{} on the axis", e.when)) });
+        let source = crate::charts::element(e.element.as_ref());
+        blocks.push(Block { source: source.clone(), runs: centred(at, &lines), accent: e.focal, ..block(format!("event-{i}"), Role::Node, Outline::Box, at, format!("{}, {}{}{}", e.when, e.title, if e.note.is_empty() { String::new() } else { format!(", {}", e.note) }, if e.focal { ", focal" } else { "" })) });
+        blocks.push(Block { source, depth: 0, accent: e.focal, ..block(format!("dot-{i}"), Role::Mark, Outline::Ellipse, r(cx - 5.0, -5.0, 10.0, 10.0), format!("{} on the axis", e.when)) });
     }
     // A tick label a stem below the axis would cross is left out: the card says its date.
     let below: Vec<f32> = stems[1].iter().map(|s| s.0).collect();
@@ -129,6 +132,9 @@ pub struct Task {
     /// A point in time: a diamond at `start`.
     pub milestone: bool,
     pub focal: bool,
+    /// The model element of the task's lane (its phase): the lane band's source reference,
+    /// taken from the lane's first task.
+    pub lane_element: Option<String>,
 }
 
 #[derive(Clone, Debug, Default, PartialEq)]
@@ -170,7 +176,7 @@ pub fn gantt(g: &Gantt) -> Result<Figure, String> {
         if phase != Some(&t.phase) {
             phase = Some(&t.phase);
             let at = r(0.0, y, x(span) + 8.0, 22.0);
-            blocks.push(Block { runs: vec![run(r(8.0, y, name_w - 16.0, 22.0), upper(&t.phase), 9.0, true, Align::Start, Tone::Strong)], depth: 1, ..block(format!("phase-{i}"), Role::Scope, Outline::Box, at, format!("Phase {}", t.phase)) });
+            blocks.push(Block { source: crate::charts::element(t.lane_element.as_ref()), runs: vec![run(r(8.0, y, name_w - 16.0, 22.0), upper(&t.phase), 9.0, true, Align::Start, Tone::Strong)], depth: 1, ..block(format!("phase-{i}"), Role::Scope, Outline::Box, at, format!("Phase {}", t.phase)) });
             y += 26.0;
         }
         row_y[i] = y;
@@ -536,7 +542,7 @@ pub fn user_journey(j: &Journey) -> Result<Figure, String> {
 
 /// A product's year.
 pub fn product_year() -> Timeline {
-    let e = |at: f64, when: &str, title: &str, note: &str| Event { at, when: when.into(), title: title.into(), note: note.into(), focal: false };
+    let e = |at: f64, when: &str, title: &str, note: &str| Event { at, when: when.into(), title: title.into(), note: note.into(), focal: false, element: None };
     let mut events = vec![e(0.5, "Jan", "Beta opens", "200 teams"), e(2.0, "Mar", "Pricing launched", ""), e(3.2, "Apr", "SOC 2 audit", ""), e(5.5, "Jun", "1.0 released", "general availability"), e(8.0, "Sep", "EU region", ""), e(10.5, "Nov", "Mobile app", "")];
     events[3].focal = true;
     let months = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
@@ -545,7 +551,7 @@ pub fn product_year() -> Timeline {
 
 /// A website relaunch over ten weeks.
 pub fn relaunch() -> Gantt {
-    let t = |id: &str, phase: &str, name: &str, start: f64, end: f64| Task { id: id.into(), phase: phase.into(), name: name.into(), start, end, milestone: false, focal: false };
+    let t = |id: &str, phase: &str, name: &str, start: f64, end: f64| Task { id: id.into(), phase: phase.into(), name: name.into(), start, end, milestone: false, focal: false, lane_element: None };
     let mut tasks = vec![
         t("research", "Discover", "User research", 0.0, 2.0),
         t("ia", "Discover", "Information architecture", 1.0, 3.0),
@@ -621,6 +627,26 @@ mod tests {
     use super::*;
     use crate::architecture::tests::{assert_clean, meets};
 
+    #[test]
+    fn an_event_carries_its_element() {
+        let mut t = product_year();
+        t.events[3].element = Some("urn:ga".into());
+        let f = timeline(&t).unwrap();
+        for id in ["event-3", "dot-3"] {
+            assert_eq!(f.block(id).unwrap().source, Source::Element("urn:ga".into()));
+        }
+        assert_eq!(f.block("event-0").unwrap().source, Source::ViewOnly);
+    }
+
+    #[test]
+    fn a_lane_carries_its_element() {
+        let mut g = relaunch();
+        g.tasks[2].lane_element = Some("urn:build".into()); // first task of the Build lane
+        let f = gantt(&g).unwrap();
+        assert_eq!(f.block("phase-2").unwrap().source, Source::Element("urn:build".into()));
+        assert_eq!(f.block("phase-0").unwrap().source, Source::ViewOnly);
+    }
+
     fn all() -> Vec<Figure> {
         vec![
             timeline(&product_year()).unwrap(),
@@ -658,7 +684,7 @@ mod tests {
     /// a free tier forever; they now finish, cards apart, with the crossing noted.
     #[test]
     fn events_on_one_date_are_placed_and_noted() {
-        let e = |title: &str| Event { at: 1.0, when: "2 Jan 2018".into(), title: title.into(), note: String::new(), focal: false };
+        let e = |title: &str| Event { at: 1.0, when: "2 Jan 2018".into(), title: title.into(), note: String::new(), focal: false, element: None };
         let t = timeline(&Timeline { title: "Same day".into(), from: 0.0, to: 4.0, ticks: Vec::new(), events: ["A", "B", "C", "D", "E"].map(e).to_vec() }).unwrap();
         let cards: Vec<_> = t.blocks.iter().filter(|b| b.id.starts_with("event-")).collect();
         assert_eq!(cards.len(), 5);

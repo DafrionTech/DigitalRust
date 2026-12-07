@@ -38,6 +38,8 @@ pub struct Item {
     pub x: f64,
     pub y: f64,
     pub focal: bool,
+    /// The model element the item shows: its dot's source reference.
+    pub element: Option<String>,
 }
 
 #[derive(Clone, Debug, Default, PartialEq)]
@@ -88,7 +90,7 @@ pub fn quadrant(q: &Quadrant) -> Result<Figure, String> {
     for (k, i) in q.items.iter().enumerate() {
         let c = pt(i.x as f32 * Q, (1.0 - i.y as f32) * Q);
         let quad = usize::from(i.x >= 0.5) + 2 * usize::from(i.y < 0.5);
-        blocks.push(Block { depth: 1, accent: i.focal, ..block(format!("dot-{k}"), Role::Mark, Outline::Ellipse, r(c.x - 5.0, c.y - 5.0, 10.0, 10.0), format!("{}: {} {:.0} %, {} {:.0} %, in {}{}", i.label, q.x_axis.0, i.x * 100.0, q.y_axis.0, i.y * 100.0, q.quadrants[quad], if i.focal { ", focal" } else { "" })) });
+        blocks.push(Block { source: crate::charts::element(i.element.as_ref()), depth: 1, accent: i.focal, ..block(format!("dot-{k}"), Role::Mark, Outline::Ellipse, r(c.x - 5.0, c.y - 5.0, 10.0, 10.0), format!("{}: {} {:.0} %, {} {:.0} %, in {}{}", i.label, q.x_axis.0, i.x * 100.0, q.y_axis.0, i.y * 100.0, q.quadrants[quad], if i.focal { ", focal" } else { "" })) });
         let tw = text_w(&i.label, 10.0, i.focal) + 4.0;
         let at = clear(r(if c.x + 10.0 + tw > Q { c.x - 10.0 - tw } else { c.x + 10.0 }, c.y - 8.0, tw, 16.0), &taken);
         taken.push(at);
@@ -366,7 +368,7 @@ pub fn plan(p: &Plan) -> Result<Figure, String> {
 
 /// Features by value and effort.
 pub fn features() -> Quadrant {
-    let i = |label: &str, x: f64, y: f64| Item { label: label.into(), x, y, focal: false };
+    let i = |label: &str, x: f64, y: f64| Item { label: label.into(), x, y, focal: false, element: None };
     let mut items = vec![i("Dark mode", 0.2, 0.35), i("SSO", 0.75, 0.85), i("CSV export", 0.15, 0.7), i("Offline sync", 0.85, 0.4), i("Search filters", 0.35, 0.8), i("Custom themes", 0.7, 0.15), i("Audit log", 0.6, 0.65)];
     items[2].focal = true;
     Quadrant {
@@ -416,6 +418,15 @@ pub fn flat() -> Plan {
 mod tests {
     use super::*;
     use crate::architecture::tests::assert_clean;
+
+    #[test]
+    fn an_item_carries_its_element() {
+        let mut q = features();
+        q.items[1].element = Some("urn:sso".into());
+        let f = quadrant(&q).unwrap();
+        assert_eq!(f.block("dot-1").unwrap().source, crate::architecture::Source::Element("urn:sso".into()));
+        assert_eq!(f.block("dot-0").unwrap().source, crate::architecture::Source::ViewOnly);
+    }
 
     fn all() -> Vec<Figure> {
         vec![quadrant(&features()).unwrap(), wardley(&tea_shop()).unwrap(), exploded(&sensor_box()).unwrap(), plan(&flat()).unwrap()]

@@ -412,6 +412,7 @@ pub fn build(n: Notation, title: &str, roles: &Roles, m: &Model) -> Result<Figur
                         k.scope = Some(format!("group:{g}"));
                     }
                     k.artifacts = m.across(roles, "artifact", &c.iri).iter().map(|a| (m.label(a), String::new())).collect();
+                    k.artifact_ids = m.across(roles, "artifact", &c.iri).iter().map(|a| a.to_string()).collect();
                     k
                 })
                 .collect();
@@ -419,11 +420,6 @@ pub fn build(n: Notation, title: &str, roles: &Roles, m: &Model) -> Result<Figur
                 let mut k = Scope::default();
                 (k.id, k.name) = (format!("group:{g}"), g);
                 scopes.push(k);
-            }
-            // A high level is phases with their components; without phases it would be bare
-            // labels and no connections.
-            if n == Notation::HighLevel && scopes.is_empty() {
-                return Err("a high level needs its phases (scope role) and nothing fills them".into());
             }
             // A link joins components, or tiers (a medallion's promotions).
             let drawn = |i: &str| components.iter().any(|c| c.id == i) || scopes.iter().any(|s| s.id == i);
@@ -495,7 +491,7 @@ pub fn build(n: Notation, title: &str, roles: &Roles, m: &Model) -> Result<Figur
             let (columns, rows) = board_axes(roles, &cards);
             let at = |v: &[String], x: Option<&str>| v.iter().position(|k| Some(k.as_str()) == x).unwrap_or(0);
             let cards_v = cards.iter().map(|c| board::Card { id: c.iri.clone(), row: at(&rows, roles.value("row", c)), col: at(&columns, roles.value("column", c)), text: c.label.clone(), ..board::Card::default() }).collect();
-            let links = m.links(roles, "link").iter().map(|l| board::CardLink { from: l.source.clone(), to: l.target.clone(), label: l.label.clone() }).collect();
+            let links = m.links(roles, "link").iter().map(|l| board::CardLink { from: l.source.clone(), to: l.target.clone(), label: l.label.clone(), id: None }).collect();
             board::board(n, &board::Board { title: t, columns, rows, cards: cards_v, links, ..board::Board::default() })
         }
         Notation::Tree | Notation::OrgChart => {
@@ -513,7 +509,7 @@ pub fn build(n: Notation, title: &str, roles: &Roles, m: &Model) -> Result<Figur
             let funnel = roles.properties.contains_key("value");
             let mut levels = m.by_role(roles, "level").into_iter().map(|x| Ok((if funnel { -number(roles, "value", x)? } else { number(roles, "rank", x)? }, x))).collect::<Result<Vec<_>, String>>()?;
             levels.sort_by(|a, b| a.0.total_cmp(&b.0));
-            let f = hierarchy::pyramid(&hierarchy::Ranked { title: t, levels: levels.iter().map(|(v, x)| hierarchy::Level { label: x.label.clone(), value: funnel.then_some(-*v), note: if funnel { String::new() } else { format!("rank {v}") }, focal: false }).collect(), funnel })?;
+            let f = hierarchy::pyramid(&hierarchy::Ranked { title: t, levels: levels.iter().map(|(v, x)| hierarchy::Level { label: x.label.clone(), value: funnel.then_some(-*v), note: if funnel { String::new() } else { format!("rank {v}") }, ..hierarchy::Level::default() }).collect(), funnel })?;
             let tags: Vec<(String, String)> = levels.iter().enumerate().flat_map(|(i, (_, x))| [(format!("level-{i}"), x.iri.clone()), (format!("bar-{i}"), x.iri.clone())]).collect();
             Ok(tag(f, &tags, &[]))
         }
@@ -521,14 +517,14 @@ pub fn build(n: Notation, title: &str, roles: &Roles, m: &Model) -> Result<Figur
             let sets = m.by_role(roles, "set");
             let members = m.by_role(roles, "member");
             let in_set = m.links(roles, "in_set");
-            let regions = members.iter().map(|x| hierarchy::Region { sets: sets.iter().enumerate().filter(|(_, s)| in_set.iter().any(|l| (l.source == x.iri && l.target == s.iri) || (l.source == s.iri && l.target == x.iri))).map(|(i, _)| i).collect(), label: x.label.clone(), focal: false }).collect();
-            let f = hierarchy::venn(&hierarchy::Venn { title: t, sets: sets.iter().map(|s| s.label.clone()).collect(), regions })?;
+            let regions = members.iter().map(|x| hierarchy::Region { sets: sets.iter().enumerate().filter(|(_, s)| in_set.iter().any(|l| (l.source == x.iri && l.target == s.iri) || (l.source == s.iri && l.target == x.iri))).map(|(i, _)| i).collect(), label: x.label.clone(), ..hierarchy::Region::default() }).collect();
+            let f = hierarchy::venn(&hierarchy::Venn { title: t, sets: sets.iter().map(|s| s.label.clone()).collect(), regions, ..hierarchy::Venn::default() })?;
             let tags: Vec<(String, String)> = members.iter().enumerate().map(|(j, x)| (format!("region-{j}"), x.iri.clone())).chain(sets.iter().enumerate().map(|(i, s)| (format!("name-{i}"), s.iri.clone()))).collect();
             Ok(tag(f, &tags, &[]))
         }
         Notation::Treemap => {
             let parts = m.by_role(roles, "part");
-            let built = parts.iter().map(|x| Ok(hierarchy::Part { group: roles.value("group", x).unwrap_or("All").to_owned(), label: x.label.clone(), value: number(roles, "value", x)?, focal: false })).collect::<Result<Vec<_>, String>>()?;
+            let built = parts.iter().map(|x| Ok(hierarchy::Part { group: roles.value("group", x).unwrap_or("All").to_owned(), label: x.label.clone(), value: number(roles, "value", x)?, ..hierarchy::Part::default() })).collect::<Result<Vec<_>, String>>()?;
             let mut groups: Vec<String> = Vec::new();
             for p in &built {
                 if !groups.contains(&p.group) {
@@ -570,7 +566,7 @@ pub fn build(n: Notation, title: &str, roles: &Roles, m: &Model) -> Result<Figur
                 return Err("the stages' links do not close one cycle through every stage; a loop would invent the missing link".into());
             }
             let hub = m.by_role(roles, "hub").first().map(|h| h.label.clone()).unwrap_or_default();
-            let f = hierarchy::flywheel(&hierarchy::Cycle { title: t, hub, stages: order.iter().map(|s| (s.label.clone(), String::new())).collect(), focal: None })?;
+            let f = hierarchy::flywheel(&hierarchy::Cycle { title: t, hub, stages: order.iter().map(|s| (s.label.clone(), String::new())).collect(), focal: None, links: None, stage_ids: Vec::new() })?;
             let mut tags: Vec<(String, String)> = order.iter().enumerate().map(|(i, s)| (format!("stage-{i}"), s.iri.clone())).collect();
             tags.extend(m.by_role(roles, "hub").iter().map(|h| ("hub".to_owned(), h.iri.clone())));
             Ok(tag(f, &tags, &[]))
@@ -581,7 +577,7 @@ pub fn build(n: Notation, title: &str, roles: &Roles, m: &Model) -> Result<Figur
             let from = events.first().map_or(0.0, |e| e.0.floor());
             let to = events.last().map_or(1.0, |e| e.0.floor() + 1.0);
             let ticks = (from as i32..=to as i32).map(|y| (f64::from(y) - from, y.to_string())).collect();
-            let ev = events.iter().map(|(at, x)| planning::Event { at: at - from, when: roles.value("date", x).unwrap_or_default().to_owned(), title: x.label.clone(), note: String::new(), focal: false }).collect();
+            let ev = events.iter().map(|(at, x)| planning::Event { at: at - from, when: roles.value("date", x).unwrap_or_default().to_owned(), title: x.label.clone(), note: String::new(), focal: false, element: None }).collect();
             let f = planning::timeline(&planning::Timeline { title: t, from: 0.0, to: (to - from).max(1.0), ticks, events: ev })?;
             let tags: Vec<(String, String)> = events.iter().enumerate().flat_map(|(i, (_, x))| [(format!("event-{i}"), x.iri.clone()), (format!("dot-{i}"), x.iri.clone())]).collect();
             Ok(tag(f, &tags, &[]))
@@ -591,7 +587,7 @@ pub fn build(n: Notation, title: &str, roles: &Roles, m: &Model) -> Result<Figur
             let from = items.iter().map(|i| i.0).fold(f64::MAX, f64::min).floor();
             let to = items.iter().map(|i| i.1).fold(f64::MIN, f64::max).ceil().max(from + 1.0);
             let phase = |x: &ModelElementV1| roles.value("phase", x).map(String::from).or_else(|| m.across(roles, "lane", &x.iri).first().map(|l| m.label(l))).unwrap_or_default();
-            let mut tasks: Vec<planning::Task> = items.iter().map(|(s, e, x)| planning::Task { id: x.iri.clone(), phase: phase(x), name: x.label.clone(), start: s - from, end: e - from, milestone: (e - s).abs() < 1e-9, focal: false }).collect();
+            let mut tasks: Vec<planning::Task> = items.iter().map(|(s, e, x)| planning::Task { id: x.iri.clone(), phase: phase(x), name: x.label.clone(), start: s - from, end: e - from, milestone: (e - s).abs() < 1e-9, focal: false, lane_element: None }).collect();
             tasks.sort_by(|a, b| a.phase.cmp(&b.phase).then(a.start.total_cmp(&b.start)));
             let deps = m.links(roles, "after").iter().map(|l| (l.source.clone(), l.target.clone())).collect();
             planning::gantt(&planning::Gantt { title: t, periods: (from as i32..to as i32).map(|y| y.to_string()).collect(), tasks, deps })
@@ -635,7 +631,7 @@ pub fn build(n: Notation, title: &str, roles: &Roles, m: &Model) -> Result<Figur
                 let values = cats.iter().map(|c| c.properties.get(&p.predicate).ok_or_else(|| format!("{} has no {}", c.label, short(&p.predicate))).and_then(|v| v.trim().parse::<f64>().map_err(|_| format!("{}'s {} `{v}` is not a number", c.label, short(&p.predicate))))).collect::<Result<Vec<_>, String>>()?;
                 series.push(charts::Series { name: short(&p.predicate), values, focal: false });
             }
-            let c = charts::Chart { title: t, unit: roles.param("unit").unwrap_or_default().to_owned(), categories: cats.iter().map(|c| c.label.clone()).collect(), series, focal: None };
+            let c = charts::Chart { title: t, unit: roles.param("unit").unwrap_or_default().to_owned(), categories: cats.iter().map(|c| c.label.clone()).collect(), series, focal: None, elements: Vec::new() };
             let f = match n {
                 Notation::Bar => charts::bar(&c),
                 Notation::Line => charts::line_chart(&c),
@@ -655,7 +651,7 @@ pub fn build(n: Notation, title: &str, roles: &Roles, m: &Model) -> Result<Figur
         Notation::Scatter => {
             let items = m.by_role(roles, "item");
             let (xs, ys) = (roles.properties.get("x").and_then(|v| v.first()).map(|p| short(&p.predicate)).unwrap_or_else(|| "x".into()), roles.properties.get("y").and_then(|v| v.first()).map(|p| short(&p.predicate)).unwrap_or_else(|| "y".into()));
-            let dots = items.iter().map(|x| Ok(charts::Dot { label: x.label.clone(), x: number(roles, "x", x)?, y: number(roles, "y", x)?, group: roles.value("group", x).unwrap_or_default().to_owned() })).collect::<Result<_, String>>()?;
+            let dots = items.iter().map(|x| Ok(charts::Dot { label: x.label.clone(), x: number(roles, "x", x)?, y: number(roles, "y", x)?, group: roles.value("group", x).unwrap_or_default().to_owned(), element: None })).collect::<Result<_, String>>()?;
             let f = charts::scatter(&charts::Scatter { title: t, x_name: xs, y_name: ys, dots, focal: None })?;
             let tags: Vec<(String, String)> = items.iter().enumerate().map(|(k, x)| (format!("dot-{k}"), x.iri.clone())).collect();
             Ok(tag(f, &tags, &[]))
@@ -663,8 +659,8 @@ pub fn build(n: Notation, title: &str, roles: &Roles, m: &Model) -> Result<Figur
         Notation::Heatmap => {
             let rows = m.by_role(roles, "row");
             let cols = roles.properties.get("value").cloned().unwrap_or_default();
-            let values = rows.iter().map(|r| cols.iter().map(|p| r.properties.get(&p.predicate).and_then(|v| v.trim().parse::<f64>().ok()).ok_or_else(|| format!("{} has no number for {}", r.label, short(&p.predicate)))).collect::<Result<Vec<_>, String>>()).collect::<Result<Vec<_>, String>>()?;
-            let f = charts::heatmap(&charts::Heat { title: t, unit: roles.param("unit").unwrap_or_default().to_owned(), rows: rows.iter().map(|r| r.label.clone()).collect(), columns: cols.iter().map(|p| short(&p.predicate)).collect(), values, focal: None })?;
+            let values = rows.iter().map(|r| cols.iter().map(|p| r.properties.get(&p.predicate).and_then(|v| v.trim().parse::<f64>().ok()).map(Some).ok_or_else(|| format!("{} has no number for {}", r.label, short(&p.predicate)))).collect::<Result<Vec<_>, String>>()).collect::<Result<Vec<_>, String>>()?;
+            let f = charts::heatmap(&charts::Heat { title: t, unit: roles.param("unit").unwrap_or_default().to_owned(), rows: rows.iter().map(|r| r.label.clone()).collect(), columns: cols.iter().map(|p| short(&p.predicate)).collect(), values, focal: None, row_elements: Vec::new() })?;
             let tags: Vec<(String, String)> = rows.iter().enumerate().flat_map(|(i, r)| std::iter::once((format!("row-{i}"), r.iri.clone())).chain((0..cols.len()).map(move |j| (format!("cell-{i}-{j}"), r.iri.clone())))).collect();
             Ok(tag(f, &tags, &[]))
         }
@@ -714,7 +710,7 @@ pub fn build(n: Notation, title: &str, roles: &Roles, m: &Model) -> Result<Figur
                 x_axis: (name("x"), x0.to_string(), x1.to_string()),
                 y_axis: (name("y"), y0.to_string(), y1.to_string()),
                 quadrants: [q("top_left"), q("top_right"), q("bottom_left"), q("bottom_right")],
-                items: items.iter().zip(&pts).map(|(x, (a, b))| strategy::Item { label: x.label.clone(), x: at(*a, x0, x1), y: at(*b, y0, y1), focal: false }).collect(),
+                items: items.iter().zip(&pts).map(|(x, (a, b))| strategy::Item { label: x.label.clone(), x: at(*a, x0, x1), y: at(*b, y0, y1), focal: false, element: None }).collect(),
             })?;
             let tags: Vec<(String, String)> = items.iter().enumerate().flat_map(|(k, x)| [(format!("dot-{k}"), x.iri.clone()), (format!("label-{k}"), x.iri.clone())]).collect();
             Ok(tag(f, &tags, &[]))

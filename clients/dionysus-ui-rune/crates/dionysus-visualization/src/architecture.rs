@@ -419,6 +419,9 @@ pub struct Component {
     pub note: String,
     /// What is deployed on it: (name, version).
     pub artifacts: Vec<(String, String)>,
+    /// Each artifact's element id, by position, as its chip's source reference (ADR-023);
+    /// missing or empty: the chip refers to this component.
+    pub artifact_ids: Vec<String>,
     /// Copies running; 0 or 1 shows no badge.
     pub replicas: u32,
     /// A pain point, in words.
@@ -886,7 +889,7 @@ pub(crate) fn node_blocks(c: &Component, at: Rect, status: &str, removed: bool) 
         let inner = r(chip.x + 8.0, chip.y, chip.w - 16.0, CHIP);
         out.push(Block {
             shape: Outline::Box,
-            id: format!("{}/{i}", c.id), source: Source::Element(c.id.clone()),
+            id: format!("{}/{i}", c.id), source: Source::Element(c.artifact_ids.get(i).filter(|a| !a.is_empty()).unwrap_or(&c.id).clone()),
             role: Role::Chip,
             rect: chip,
             runs: vec![run(inner, n.clone(), 11.0, false, Align::Start, Tone::Strong), run(inner, v.clone(), 9.0, false, Align::End, Tone::Weak)],
@@ -1339,6 +1342,9 @@ fn legend_for(n: Notation, blocks: &[Block], wires: &[Wire]) -> Vec<(Swatch, Str
 }
 
 fn columns(n: Notation, l: &Landscape) -> Figure {
+    // A high level with no phases has nothing to be cross-cutting over: its components and
+    // their connections are laid out as an architecture's unscoped ones (ADR-023).
+    let plain = n == Notation::HighLevel && l.scopes.is_empty();
     let gap = gap_for(l.links.iter().map(|k| k.label.as_str()));
     let sz = sizes(l, &|_| String::new());
     let bordered: &dyn Fn(&Scope) -> bool = match n {
@@ -1346,6 +1352,7 @@ fn columns(n: Notation, l: &Landscape) -> Figure {
         _ => &|_: &Scope| true,
     };
     let (by_flow, split, with_bars) = match n {
+        _ if plain => (true, true, false),
         Notation::Architecture | Notation::Delta => (true, true, false),
         Notation::Deployment => (false, false, false),
         _ => (false, false, true),
@@ -1353,6 +1360,7 @@ fn columns(n: Notation, l: &Landscape) -> Figure {
     let g = grid(l, by_flow, split, with_bars, bordered, &sz, gap);
     let mut blocks = Vec::new();
     let (zones_dashed, banner) = match n {
+        _ if plain => (false, false),
         Notation::Architecture | Notation::Delta | Notation::Deployment => (true, false),
         Notation::HighLevel => (false, true),
         _ => (false, false),
@@ -2398,6 +2406,32 @@ pub(crate) mod tests {
         assert_eq!(api, ["before/api", "after/api"]);
         let same = delta(&a, &a).unwrap();
         assert_eq!(same.notes, vec!["The two snapshots are the same: there is no change to show.".to_owned()]);
+    }
+
+    #[test]
+    fn a_high_level_without_phases_draws_components_and_connections() {
+        let mut l = analytics_stack();
+        l.scopes.clear();
+        l.components.iter_mut().for_each(|c| c.scope = None);
+        let f = figure(Notation::HighLevel, &l).unwrap();
+        assert_clean(&f);
+        assert!(f.blocks.iter().all(|b| b.role != Role::Band && b.role != Role::Scope), "no bars, banners or invented cluster");
+        assert_eq!(f.blocks.iter().filter(|b| b.role == Role::Node).count(), l.components.len());
+        assert_eq!(f.wires.len(), l.links.len(), "every connection is drawn");
+        assert!(f.wires.iter().all(|w| w.source == Source::Relationship(w.id.clone())));
+    }
+
+    #[test]
+    fn an_artifact_carries_its_element_id() {
+        let mut l = production();
+        l.components[1].artifact_ids = vec!["app:web".into()];
+        let f = figure(Notation::Deployment, &l).unwrap();
+        assert_eq!(f.block("web/0").unwrap().source, Source::Element("app:web".into()));
+        assert_eq!(f.block("web/1").unwrap().source, Source::Element("web".into()), "no id: the host node");
+        assert_eq!(f, figure(Notation::Deployment, &production()).map(|mut g| {
+            g.blocks.iter_mut().filter(|b| b.id == "web/0").for_each(|b| b.source = Source::Element("app:web".into()));
+            g
+        }).unwrap(), "only the reference changes");
     }
 
     #[test]
