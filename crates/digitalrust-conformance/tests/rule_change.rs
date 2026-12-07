@@ -227,7 +227,7 @@ fn a_rule_change_that_cannot_be_kept_was_never_in_effect() {
         fn load(&self) -> Result<Kept, String> {
             Ok(Kept::default())
         }
-        fn save(&self, _: &Kept) -> Result<(), String> {
+        fn append(&self, _: &Kept) -> Result<(), String> {
             if let Some(live) = self.live.get() {
                 let declared = live.rules()[..] == RULES[..];
                 self.seen.lock().unwrap().push((live.revision(), declared));

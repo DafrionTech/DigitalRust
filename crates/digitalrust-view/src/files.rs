@@ -130,6 +130,9 @@ impl DiagramStore for FileDiagramStore {
 pub struct FileModelSource {
     inner: MemoryModelSource,
     path: PathBuf,
+    // Held across change, write and undo, so writes land in revision order and an undo never
+    // takes back another proposal's accepted change.
+    lock: Mutex<()>,
 }
 
 /// The file's content.
@@ -157,7 +160,11 @@ impl FileModelSource {
             }
             None => MemoryModelSource::new(initial(), namespace, rule),
         };
-        Ok(FileModelSource { inner, path })
+        Ok(FileModelSource {
+            inner,
+            path,
+            lock: Mutex::new(()),
+        })
     }
 }
 
@@ -178,6 +185,7 @@ impl ModelSource for FileModelSource {
         self.inner.search(text, limit)
     }
     fn propose(&self, request: &ModelProposalRequest) -> Result<ModelProposalAnswer, StoreFailure> {
+        let _guard = self.lock.lock().unwrap_or_else(PoisonError::into_inner);
         let (before, revision) = self.inner.snapshot_at();
         let answer = self.inner.propose(request)?;
         if matches!(answer, ModelProposalAnswer::Accepted { .. }) {
@@ -449,6 +457,65 @@ mod tests {
             read_bounded(&model).unwrap().as_deref(),
             Some(&b"{\"a\":1}"[..])
         );
+        fs::remove_dir_all(&dir).unwrap();
+    }
+
+    #[test]
+    fn concurrent_accepted_changes_are_written_in_revision_order() {
+        use std::sync::atomic::{AtomicBool, Ordering};
+        let dir = scratch("concurrent");
+        let path = dir.join("model.json");
+        let src = FileModelSource::open(
+            &path,
+            MemoryModel::default,
+            "urn:digitalrust:x",
+            crate::source::allow_all,
+        )
+        .unwrap();
+        let done = AtomicBool::new(false);
+        std::thread::scope(|scope| {
+            // The saved revision never goes back while proposals race.
+            let watcher = scope.spawn(|| {
+                let mut last = 0;
+                while !done.load(Ordering::Relaxed) {
+                    if let Some(bytes) = read_bounded(&path).unwrap() {
+                        let saved: SavedModelV1 = serde_json::from_slice(&bytes).unwrap();
+                        assert!(saved.revision >= last, "{} after {last}", saved.revision);
+                        last = saved.revision;
+                    }
+                }
+            });
+            let proposers: Vec<_> = (0..8)
+                .map(|_| {
+                    scope.spawn(|| {
+                        let mut accepted = 0;
+                        while accepted < 25 {
+                            let answer = src
+                                .propose(&ModelProposalRequest {
+                                    schema_version: "1.0".into(),
+                                    expected_revision: src.revision().unwrap(),
+                                    proposal: crate::ModelProposalV1::CreateElement {
+                                        element_kind: "urn:x:K".into(),
+                                        label: "E".into(),
+                                    },
+                                })
+                                .unwrap();
+                            if matches!(answer, ModelProposalAnswer::Accepted { .. }) {
+                                accepted += 1;
+                            }
+                        }
+                    })
+                })
+                .collect();
+            for p in proposers {
+                p.join().unwrap();
+            }
+            done.store(true, Ordering::Relaxed);
+            watcher.join().unwrap();
+        });
+        let saved: SavedModelV1 =
+            serde_json::from_slice(&read_bounded(&path).unwrap().unwrap()).unwrap();
+        assert_eq!((saved.revision, saved.model.elements.len()), (201, 200));
         fs::remove_dir_all(&dir).unwrap();
     }
 }

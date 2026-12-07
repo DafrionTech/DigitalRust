@@ -177,3 +177,45 @@ async fn the_description_lists_every_operation_with_its_types() {
             .is_none()
     );
 }
+
+/// With a `Callers` layer, `/operations` and `/events` take only a caller its token names; without
+/// one they take every request.
+#[tokio::test]
+async fn a_callers_layer_makes_operations_and_events_need_a_named_caller() {
+    use digitalrust_core::event::Event;
+    let event =
+        digitalrust_codecs::events::to_cloudevent(&Event::new("a", "b", Default::default()));
+    let (_, operations) = service(8);
+    let app = |layered: bool| {
+        let app = operations
+            .clone()
+            .merge(digitalrust_axum::events(Arc::new(|_: &Event| Ok(true))));
+        match layered {
+            true => app.layer(axum::Extension(
+                digitalrust_axum::Callers::default().with("s3cret", "alice"),
+            )),
+            false => app,
+        }
+    };
+    let post = |path: &str, body: &str, credential: Option<&str>| {
+        let mut request = Request::post(path).header(header::CONTENT_TYPE, "application/json");
+        if let Some(credential) = credential {
+            request = request.header(header::AUTHORIZATION, credential);
+        }
+        request.body(Body::from(body.to_owned())).unwrap()
+    };
+    for (path, body) in [
+        ("/operations/create_movie", "{}"),
+        ("/events", event.as_str()),
+    ] {
+        for (layered, credential, expected) in [
+            (true, None, StatusCode::FORBIDDEN),
+            (true, Some("Bearer alice"), StatusCode::FORBIDDEN),
+            (true, Some("Bearer s3cret"), StatusCode::OK),
+            (false, None, StatusCode::OK),
+        ] {
+            let (status, _) = send(&app(layered), post(path, body, credential)).await;
+            assert_eq!(status, expected, "{path} {layered} {credential:?}");
+        }
+    }
+}

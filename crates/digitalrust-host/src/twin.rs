@@ -2,21 +2,22 @@
 //!
 //! [`TwinHost`] is a [`Network`]: reports staged in the outbox reach the twin host through
 //! [`relay`](digitalrust_runtime::events::relay), outside any business request (4.4). A report the
-//! host does not admit stays in the outbox and is sent again on the next relay.
+//! host does not answer, or answers with a 5xx, stays in the outbox and is sent again on the next
+//! relay. A 4xx, or a 2xx without an admission identifier, is final: it is warned and leaves.
 //!
 //! Wire: `POST /events` with one structured CloudEvents JSON report; the host answers 2xx with
 //! `{"admission_id": "..."}`. `GET /admissions/{admission_id}` answers
 //! `{"status": "processed" | "rejected" | "failed" | "uncertain", "digest": "..."}`.
 
 use digitalrust_core::id::Id;
-use digitalrust_runtime::events::{Event, Network};
+use digitalrust_runtime::events::{Event, Network, SEEN_WINDOW};
 use http_body_util::{BodyExt, Full};
 use hyper::body::Bytes;
 use hyper::client::conn::http1;
 use hyper::{Request, StatusCode, header};
 use hyper_util::rt::TokioIo;
 use serde_json::Value as Json;
-use std::collections::HashMap;
+use std::collections::{HashMap, VecDeque};
 use std::future::Future;
 use std::sync::{Arc, Mutex, MutexGuard};
 use std::time::Duration;
@@ -52,6 +53,8 @@ impl Receipt {
     }
 }
 
+type Admissions = HashMap<Id, Option<String>>;
+
 pub struct TwinHost {
     authority: String,
     encode: Encoder,
@@ -59,7 +62,8 @@ pub struct TwinHost {
     timeout: Duration,
     // Event ID to admission ID; `None` when the host refused the report at the door.
     // shortcut: in memory, so receipts of reports sent before a restart cannot be read; keep them in the store when 4.5 must survive one.
-    admissions: Mutex<HashMap<Id, Option<String>>>,
+    // shortcut: only the newest `SEEN_WINDOW` reports, so an older receipt reads as never admitted; keep them in the store if receipts are read that late.
+    admissions: Mutex<(Admissions, VecDeque<Id>)>,
 }
 
 impl TwinHost {
@@ -88,12 +92,12 @@ impl TwinHost {
 
     /// The admission identifier the host gave for report `id`, once admitted.
     pub fn admission(&self, id: &Id) -> Option<String> {
-        lock(&self.admissions).get(id).cloned().flatten()
+        lock(&self.admissions).0.get(id).cloned().flatten()
     }
 
     /// Reads back whether report `id` was recorded (4.5). `None` when it was never admitted.
     pub async fn receipt(&self, id: &Id) -> Option<Receipt> {
-        let admission = lock(&self.admissions).get(id).cloned()?;
+        let admission = lock(&self.admissions).0.get(id).cloned()?;
         let Some(admission) = admission else {
             return Some(Receipt {
                 status: Status::Rejected,
@@ -155,13 +159,14 @@ impl Network for TwinHost {
             let admission = match answer {
                 Some((status, body)) if status.is_success() => {
                     let answer: Json = serde_json::from_slice(&body).unwrap_or_default();
-                    match answer["admission_id"].as_str() {
-                        Some(admission) => Some(admission.to_owned()),
-                        None => {
-                            self.wait(&id, &source, "no admission identifier in the answer");
-                            return false;
-                        }
+                    let admission = answer["admission_id"].as_str().map(str::to_owned);
+                    // Final, like a 4xx: the relay stops at the first unacknowledged report, so waiting would block every later one.
+                    if admission.is_none() {
+                        (self.warn)(&format!(
+                            "twin host took report {id} from {source} with {status} but gave no admission identifier"
+                        ));
                     }
+                    admission
                 }
                 Some((status, _)) if status.is_client_error() => {
                     (self.warn)(&format!(
@@ -178,7 +183,16 @@ impl Network for TwinHost {
                     return false;
                 }
             };
-            lock(&self.admissions).insert(id, admission);
+            let mut admissions = lock(&self.admissions);
+            let (by_id, order) = &mut *admissions;
+            if by_id.insert(id.clone(), admission).is_none() {
+                order.push_back(id);
+                if order.len() > SEEN_WINDOW {
+                    if let Some(old) = order.pop_front() {
+                        by_id.remove(&old);
+                    }
+                }
+            }
             true
         }
     }

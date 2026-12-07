@@ -504,3 +504,60 @@ fn a_saved_form_opens_its_entity_and_back_skips_it() {
     assert_eq!(c.current(), &list, "Back skips the saved form");
     assert!(!c.can_go_back());
 }
+
+#[test]
+fn an_attach_from_a_form_keeps_what_was_typed() {
+    let (m1, p1) = (Id::from_text("M1"), Id::from_text("P1"));
+    let edit = at("MovieClient", ViewKind::Edit, Some(&m1));
+    let link = OperationRef {
+        controller: "MovieController",
+        method: "link_movie_actors",
+    };
+    let mut keys = keys(false);
+    keys.insert(
+        ("MovieClient", "link_actors"),
+        Target::Server {
+            operation: link,
+            then: None,
+        },
+    );
+    keys.insert(
+        ("MovieClient", "save"),
+        Target::Server {
+            operation: UPDATE_MOVIE,
+            then: Some(ClientTarget {
+                controller: "MovieClient",
+                view: ViewKind::Detail,
+            }),
+        },
+    );
+    let (mut c, _) = client(keys, edit.clone());
+    c.draft_mut(&edit).insert("runtime".into(), Value::Int(30));
+    let attach = MOVIE_CLIENT.raise(Gesture::Submit {
+        action: "link_actors",
+        entity: Some(m1.clone()),
+        draft: Fields::from([("actor".into(), Value::text(p1.as_str()))]),
+    });
+    let done = Fake(BTreeMap::from([
+        (link, Ok(Outcome::Found(Answer::Done))),
+        (UPDATE_MOVIE, Ok(Outcome::Found(Answer::Done))),
+    ]));
+    let dispatched = c.dispatch(attach.unwrap());
+    send(&mut c, &done, dispatched);
+    assert_eq!(c.current(), &edit);
+    let save = MOVIE_CLIENT.raise(Gesture::Submit {
+        action: "save",
+        entity: Some(m1.clone()),
+        draft: c.draft(&edit).cloned().unwrap_or_default(),
+    });
+    let Dispatched::Call(id, call) = c.dispatch(save.unwrap()) else {
+        panic!()
+    };
+    assert_eq!(
+        call.input["runtime"],
+        Value::Int(30),
+        "Save sends what was typed before the attach"
+    );
+    c.complete(id, block_on(done.call(call)));
+    assert_eq!(c.draft(&edit), None, "a saved form's draft is gone");
+}

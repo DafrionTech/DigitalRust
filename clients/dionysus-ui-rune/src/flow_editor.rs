@@ -382,6 +382,8 @@ impl<E: DiagramEditor> Session<E> {
     fn propose(&mut self, request: ModelProposalRequest, what: &str) -> bool {
         match self.server.propose(&request) {
             Ok(ModelProposalAnswer::Accepted { created, removed_from, .. }) => {
+                // What adding or reopening has to say follows the acceptance, not replaced by it.
+                self.notice.clear();
                 if let Some(iri) = created.filter(|_| matches!(request.proposal, ModelProposalV1::CreateElement { .. })) {
                     self.add(&iri);
                 } else {
@@ -397,7 +399,7 @@ impl<E: DiagramEditor> Session<E> {
                     }
                 }
                 let also = if removed_from.is_empty() { String::new() } else { format!(" It was removed from {} saved diagrams.", removed_from.len()) };
-                self.notice = format!("The host accepted {what}.{also}");
+                self.notice = format!("The host accepted {what}.{also} {}", self.notice).trim_end().to_owned();
                 true
             }
             Ok(ModelProposalAnswer::Refused { reason, .. }) => {
@@ -510,9 +512,11 @@ impl<E: DiagramEditor> Session<E> {
         let what = format!("{} new values for {}", changed.len(), self.editor.label(&iri));
         let ok = self.propose(self.editor.propose(ModelProposalV1::SetProperties { element: iri.clone(), values: changed }), &what);
         if ok {
+            // Keep what `propose` said, a failed model read included; editing the values again only prompts.
+            let said = std::mem::take(&mut self.notice);
             self.values_of = Some(iri);
             self.edit_values();
-            self.notice = format!("The host accepted {what}.");
+            self.notice = said;
         }
         ok
     }

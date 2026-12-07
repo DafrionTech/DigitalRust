@@ -640,7 +640,7 @@ const PER_ROW: usize = 20;
 /// Equal squares, filled in order category by category, row by row; each category a shade
 /// and named with its count. Refused for more than 400 squares.
 pub fn unit_grid(u: &Units) -> Result<Figure, String> {
-    let total: usize = u.parts.iter().map(|p| p.1).sum();
+    let total = u.parts.iter().fold(0usize, |a, p| a.saturating_add(p.1));
     if total == 0 || total > 400 {
         return Err(format!("a unit grid draws 1 to 400 squares, not {total}"));
     }
@@ -859,5 +859,11 @@ mod tests {
         let mut short = tickets();
         short.series[0].values.pop();
         assert!(bar(&short).is_err());
+    }
+
+    #[test]
+    fn a_unit_grid_refuses_counts_that_overflow() {
+        let u = Units { parts: vec![("Many".into(), usize::MAX), ("Few".into(), 2)], ..survey() };
+        assert!(unit_grid(&u).is_err());
     }
 }

@@ -32,7 +32,7 @@ use digitalrust_view::{
 use serde_json::json;
 use std::sync::Arc;
 
-use crate::Callers;
+use crate::{Callers, blocking};
 
 /// Whether `caller` may read (`write` false) or change (`write` true) the view state of `view`.
 /// The host decides; the routes never allow a request this refuses.
@@ -45,8 +45,6 @@ pub fn named_callers() -> DiagramAccess {
 }
 
 /// The diagram state routes over `store`, each request allowed by `access`.
-// shortcut: the store is called on the request's task; move calls to a blocking pool when a store
-// does slow I/O.
 pub fn diagrams<H>(store: Arc<dyn DiagramStore>, access: DiagramAccess) -> Router<H>
 where
     H: Clone + Send + Sync + 'static,
@@ -64,7 +62,7 @@ where
         if let Some(refused) = refuse(&read_access, callers, &headers, &iri, false) {
             return refused;
         }
-        answer(read_diagram_state(reader.as_ref(), &iri).map(|r| json!(r)))
+        blocking(move || answer(read_diagram_state(reader.as_ref(), &iri).map(|r| json!(r)))).await
     };
     let write = move |callers: Option<Extension<Callers>>, headers: HeaderMap, body: Bytes| async move {
         let request: DiagramStateUpdateRequest = match serde_json::from_slice(&body) {
@@ -74,7 +72,8 @@ where
         if let Some(refused) = refuse(&access, callers, &headers, &request.iri, true) {
             return refused;
         }
-        answer(update_diagram_state(store.as_ref(), &request).map(|r| json!(r)))
+        blocking(move || answer(update_diagram_state(store.as_ref(), &request).map(|r| json!(r))))
+            .await
     };
     Router::new().route("/diagrams/state", get(read).put(write))
 }
@@ -100,8 +99,10 @@ pub fn named_model_callers() -> ModelAccess {
 /// - `GET /model/search?text=&limit=`: 200 `{"schema_version","revision","elements"}`.
 /// - `POST /model/proposals` with `{"schema_version":"1.0","expected_revision","proposal"}`: 200
 ///   with the host's answer, `{"answer":"accepted","revision","created"?,"removed_from"?}` or
-///   `{"answer":"refused","revision","reason"}`. An accepted deletion of an element removes it
-///   from every saved diagram first, and `removed_from` lists them.
+///   `{"answer":"refused","revision","reason"}`. After the model accepts a deletion of an element,
+///   it is removed from every saved diagram it can be, best effort, and `removed_from` lists
+///   them; a diagram that cannot be cleaned is skipped, and one whose only member it was keeps
+///   its definition and reports that member as unresolved.
 /// - `GET /diagrams/definition?iri=`: 200 `{"schema_version","view_iri","version","definition"}`,
 ///   the saved type, membership and role bindings (ADR-023 step 9).
 /// - `POST /diagrams` with `{"schema_version":"1.0","iri","diagram_type","resources","bindings"}`:
@@ -131,7 +132,8 @@ where
         if let Some(refused) = refuse(&acc, callers, &headers, &iri, false) {
             return refused;
         }
-        members_answer(read_diagram_members(st.as_ref(), &iri).map(|r| json!(r)))
+        blocking(move || members_answer(read_diagram_members(st.as_ref(), &iri).map(|r| json!(r))))
+            .await
     };
     let (st, src, acc) = (Arc::clone(&store), Arc::clone(&source), Arc::clone(&access));
     let add = move |callers: Option<Extension<Callers>>, headers: HeaderMap, body: Bytes| async move {
@@ -142,7 +144,12 @@ where
         if let Some(refused) = refuse(&acc, callers, &headers, &request.iri, true) {
             return refused;
         }
-        members_answer(add_diagram_members(st.as_ref(), src.as_ref(), &request).map(|r| json!(r)))
+        blocking(move || {
+            members_answer(
+                add_diagram_members(st.as_ref(), src.as_ref(), &request).map(|r| json!(r)),
+            )
+        })
+        .await
     };
     let (st, src, acc) = (Arc::clone(&store), Arc::clone(&source), Arc::clone(&access));
     let read_model = move |RawQuery(query): RawQuery,
@@ -157,7 +164,10 @@ where
         if let Some(refused) = refuse(&acc, callers, &headers, &iri, false) {
             return refused;
         }
-        members_answer(read_diagram_model(st.as_ref(), src.as_ref(), &iri).map(|r| json!(r)))
+        blocking(move || {
+            members_answer(read_diagram_model(st.as_ref(), src.as_ref(), &iri).map(|r| json!(r)))
+        })
+        .await
     };
     let (src, m) = (Arc::clone(&source), Arc::clone(&model));
     let search = move |RawQuery(query): RawQuery,
@@ -172,17 +182,20 @@ where
             .and_then(|l| l.parse().ok())
             .unwrap_or(20usize)
             .min(200);
-        let found = src.revision().and_then(|revision| {
-            Ok(ModelSearchResult {
-                schema_version: DIAGRAM_WIRE_SCHEMA_VERSION.into(),
-                revision,
-                elements: src.search(&text, limit)?,
-            })
-        });
-        match found {
-            Ok(r) => ok(json!(r)),
-            Err(error) => failure(StatusCode::INTERNAL_SERVER_ERROR, &error.to_string()),
-        }
+        blocking(move || {
+            let found = src.revision().and_then(|revision| {
+                Ok(ModelSearchResult {
+                    schema_version: DIAGRAM_WIRE_SCHEMA_VERSION.into(),
+                    revision,
+                    elements: src.search(&text, limit)?,
+                })
+            });
+            match found {
+                Ok(r) => ok(json!(r)),
+                Err(error) => failure(StatusCode::INTERNAL_SERVER_ERROR, &error.to_string()),
+            }
+        })
+        .await
     };
     let (pst, psrc) = (Arc::clone(&store), Arc::clone(&source));
     let propose = move |callers: Option<Extension<Callers>>, headers: HeaderMap, body: Bytes| async move {
@@ -193,9 +206,12 @@ where
         if let Some(refused) = refuse_model(&model, callers, &headers, true) {
             return refused;
         }
-        members_answer(
-            propose_model_change(pst.as_ref(), psrc.as_ref(), &request).map(|a| json!(a)),
-        )
+        blocking(move || {
+            members_answer(
+                propose_model_change(pst.as_ref(), psrc.as_ref(), &request).map(|a| json!(a)),
+            )
+        })
+        .await
     };
     let (st, acc) = (Arc::clone(&store), Arc::clone(&access));
     let definition = move |RawQuery(query): RawQuery,
@@ -210,7 +226,7 @@ where
         if let Some(refused) = refuse(&acc, callers, &headers, &iri, false) {
             return refused;
         }
-        members_answer(read_diagram(st.as_ref(), &iri).map(|r| json!(r)))
+        blocking(move || members_answer(read_diagram(st.as_ref(), &iri).map(|r| json!(r)))).await
     };
     let (st, src, acc) = (Arc::clone(&store), Arc::clone(&source), Arc::clone(&access));
     let create = move |callers: Option<Extension<Callers>>, headers: HeaderMap, body: Bytes| async move {
@@ -221,7 +237,10 @@ where
         if let Some(refused) = refuse(&acc, callers, &headers, &request.iri, true) {
             return refused;
         }
-        members_answer(create_diagram(st.as_ref(), src.as_ref(), &request).map(|r| json!(r)))
+        blocking(move || {
+            members_answer(create_diagram(st.as_ref(), src.as_ref(), &request).map(|r| json!(r)))
+        })
+        .await
     };
     Router::new()
         .route("/diagrams/members", get(members).post(add))

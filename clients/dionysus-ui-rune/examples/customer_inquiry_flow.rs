@@ -395,9 +395,10 @@ mod tests {
         let steps = |b: &FlowBinding| b.steps.iter().map(|(t, k)| (t.clone(), k.role())).collect::<std::collections::BTreeSet<_>>();
         assert_eq!(steps(&fs.editor.binding), steps(&binding(Notation::Flowchart)), "read from the saved definition");
         assert_eq!(fs.editor.binding.new_link_kind, binding(Notation::Flowchart).new_link_kind);
+        fs.editor.hide(ci::RULE_192);
         fs.av.select(Some(ci::RULE_140.into()));
         assert!(fs.delete_selected(), "{}", fs.notice);
-        assert!(fs.notice.contains("removed from 2 saved diagrams"), "{}", fs.notice);
+        assert!(fs.notice.contains("removed from 2 saved diagrams") && fs.notice.ends_with("Unsaved changes to this diagram were dropped."), "{}", fs.notice);
         assert!(!fs.editor.elements.iter().any(|e| e.iri == ci::RULE_140));
         assert!(!open(&link, Notation::Swimlane).editor.elements.iter().any(|e| e.iri == ci::RULE_140), "the other diagram too");
         let call = "urn:dafrion:demo:genapp:relationship:call:LGICUS01:LGICDB01";

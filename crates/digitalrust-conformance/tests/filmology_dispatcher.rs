@@ -87,6 +87,26 @@ fn steps_2_and_14_end_as_refused_and_not_found() {
     );
 }
 
+/// A generated operation of one type treats another type's identifier as unknown.
+#[test]
+fn crud_of_one_type_does_not_reach_another_type() {
+    let d = filmology_app::dispatcher(MemoryStore::new(&MODEL));
+    let date = created(now(d.dispatch("create_date", Input::new())));
+    let other = || input(&[("id", date.clone())]);
+    assert_eq!(
+        now(d.dispatch("read_movie", other())),
+        Ending::Result(Output::Entity(None))
+    );
+    for verb in ["update_movie", "delete_movie"] {
+        let ending = now(d.dispatch(verb, other()));
+        assert!(matches!(ending, Ending::Refused(_)), "{verb}: {ending:?}");
+    }
+    assert!(matches!(
+        now(d.dispatch("read_date", other())),
+        Ending::Result(Output::Entity(Some(_)))
+    ));
+}
+
 /// Reviewer check 3, and 1.14: the failure carries nothing.
 #[test]
 fn an_unavailable_store_is_a_failure_not_not_found() {

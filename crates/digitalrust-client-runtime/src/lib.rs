@@ -223,9 +223,9 @@ impl<C: Clock> Client<C> {
         self.reachability = Reachability::Reachable;
         let ending = match outcome {
             Outcome::Found(answer) => {
-                // A sent change succeeded: the server's state replaces the draft (Dionysus 2.5).
-                // A read from the same view (a picker's list, a reread) leaves what was typed.
-                if !request.call.input.is_empty() {
+                // A sent form succeeded: the server's state replaces the draft (Dionysus 2.5).
+                // A read or another change from the same view (attach, detach) leaves what was typed.
+                if !request.call.input.is_empty() && request.then.is_some() {
                     self.drafts.remove(&request.origin);
                 }
                 let opened = self.apply(id, &request.origin, answer);

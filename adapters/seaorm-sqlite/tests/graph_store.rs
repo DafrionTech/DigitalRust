@@ -134,3 +134,68 @@ async fn an_invalid_stored_value_fails_the_request() {
     let read = store.transaction(|g| Ok(g.entities().count())).await;
     assert_eq!(read, Err(WorkError::Storage(StorageFailure::Failed)));
 }
+
+/// An entity type with no values and no to-one parent has a table of ids only.
+#[tokio::test]
+async fn a_bare_entity_type_is_stored_and_read_back() {
+    use digitalrust_core::entity::{EntityType, Model};
+    static BARE: Model = Model {
+        types: &[EntityType {
+            name: "Tag",
+            extends: None,
+            is_abstract: false,
+            values: &[],
+            value_references: &[],
+        }],
+        relationships: &[],
+    };
+    let dir = tempfile::tempdir().unwrap();
+    let url = format!("sqlite://{}?mode=rwc", dir.path().join("bare.db").display());
+    let store = GraphStore::new(SqliteStore::connect(&url).await.unwrap(), &BARE);
+    store.bootstrap().await.unwrap();
+    let tag = store
+        .transaction(|g| Ok(g.create("Tag", [], vec![])?))
+        .await
+        .unwrap();
+    let read = store.transaction(|g| Ok(g.read(&tag).is_some())).await;
+    assert_eq!(read, Ok(true));
+}
+
+/// Two requests that read and then write at the same time on a file database both succeed: the
+/// second waits for the first instead of failing as busy. SeaORM gives a SQLite pool one
+/// connection unless told otherwise; with more, the second writer's lock upgrade fails at once.
+#[test]
+fn concurrent_writers_on_a_file_database_both_commit() {
+    use std::sync::{Condvar, Mutex};
+    use std::time::Duration;
+    let runtime = || {
+        tokio::runtime::Builder::new_current_thread()
+            .enable_all()
+            .build()
+            .unwrap()
+    };
+    let (_db, store) = runtime().block_on(Db::new());
+    // Each request waits, after reading, until the other has read too (or a while has passed).
+    let loaded = (Mutex::new(0), Condvar::new());
+    let meet = || {
+        let (count, ready) = &loaded;
+        *count.lock().unwrap() += 1;
+        ready.notify_all();
+        let guard = count.lock().unwrap();
+        let _ = ready.wait_timeout_while(guard, Duration::from_millis(200), |n| *n < 2);
+    };
+    let results: Vec<_> = std::thread::scope(|scope| {
+        let writers: Vec<_> = (0..2)
+            .map(|_| {
+                scope.spawn(|| {
+                    runtime().block_on(store.transaction(|g| {
+                        meet();
+                        Ok(g.create("Date", [], vec![])?)
+                    }))
+                })
+            })
+            .collect();
+        writers.into_iter().map(|w| w.join().unwrap()).collect()
+    });
+    assert!(results.iter().all(Result::is_ok), "{results:?}");
+}

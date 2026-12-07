@@ -569,6 +569,18 @@ fn over_http_off_the_ui_thread() {
     let (i, false) = rt.state.app.refusal().unwrap() else { panic!() };
     assert_eq!((i.check.as_str(), i.field.as_deref()), ("restriction", Some("year")));
 
+    // The poll does not read an Edit Form again: a refusal stays on screen with what was typed.
+    act(&mut rt, |a| a.gesture("MovieClient", Gesture::Choose { action: "edit", entity: Some(m2.clone()) }));
+    type_in(&mut rt, "alias", "an alias well over twenty characters");
+    act(&mut rt, State::submit);
+    wait(&mut rt, &|rt| rt.state.app.refusal().is_some());
+    let due = rt.state.app.next_poll;
+    rt.update(|s, tx| {
+        render::poll(s, due, tx);
+    });
+    wait(&mut rt, &|rt| rt.state.app.client.pending().is_empty());
+    assert!(matches!(rt.state.app.refusal(), Some((i, false)) if i.field.as_deref() == Some("alias")), "{:#?}", names(&rt));
+
     // Reader over HTTP: the server answers 403, shown as not allowed.
     let server = InProcess::seeded();
     server.restrict();

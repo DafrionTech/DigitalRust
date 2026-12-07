@@ -172,6 +172,11 @@ pub fn version_of(bytes: &[u8]) -> String {
 }
 
 fn view_id(iri: &str) -> Result<ViewId, DiagramStateError> {
+    if crate::source::is_reserved(iri) {
+        return Err(DiagramStateError::Invalid(format!(
+            "{iri} is a reserved store key, not a view"
+        )));
+    }
     ViewId::new(iri).map_err(|error| DiagramStateError::Invalid(error.to_string()))
 }
 

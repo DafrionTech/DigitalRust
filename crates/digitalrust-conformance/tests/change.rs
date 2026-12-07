@@ -432,7 +432,7 @@ fn a_change_that_cannot_be_kept_fails_with_nothing_changed() {
         fn load(&self) -> Result<digitalrust_runtime::change::Kept, String> {
             Ok(Default::default())
         }
-        fn save(&self, _: &digitalrust_runtime::change::Kept) -> Result<(), String> {
+        fn append(&self, _: &digitalrust_runtime::change::Kept) -> Result<(), String> {
             Err("the disk is full".into())
         }
     }

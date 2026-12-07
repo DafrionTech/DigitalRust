@@ -152,8 +152,8 @@ async fn a_decorated_key_reaches_a_component_in_another_process() {
     );
 }
 
-/// Sends over HTTP, doing to each next event what its fault says. A drop lets later events
-/// overtake it, so they arrive out of order.
+/// Sends over HTTP, doing to each next event what its fault says. The relay stops at the first
+/// unacknowledged event, so a drop or a lost acknowledgement delays the later ones, never reorders them.
 struct Faulty {
     http: CloudEventsHttp,
     faults: Mutex<VecDeque<Fault>>,
@@ -226,8 +226,8 @@ fn repeats(lines: &[String]) -> Vec<String> {
 }
 
 /// Rules 2.9 and 2.10, and reviewer check 5: committed events go from this process's outbox to a
-/// subscriber in another, each once, despite drops, lost acknowledgements, duplicates and
-/// reordering; the receiver learns all five things. After it restarts it still knows a repeat.
+/// subscriber in another, each once and in order, despite drops, lost acknowledgements and
+/// duplicates; the receiver learns all five things. After it restarts it still knows a repeat.
 #[tokio::test]
 async fn events_reach_another_process_once_each_and_repeats_survive_its_restart() {
     use Fault::*;
@@ -269,13 +269,14 @@ async fn events_reach_another_process_once_each_and_repeats_survive_its_restart(
     .await
     .expect("every event acknowledged within 10 s");
     let lines = machine_b.stop();
-    let mut got = received(&lines);
-    assert_eq!(got[0], sent[1], "the dropped first event came later");
-    got.sort_by_key(|e| e.data["year"].clone());
-    assert_eq!(got, sent, "each once, with id, source, type, time and data");
+    assert_eq!(
+        received(&lines),
+        sent,
+        "each once and in order, with id, source, type, time and data"
+    );
     assert_eq!(
         repeats(&lines),
-        [sent[1].id.to_string(), sent[2].id.to_string()],
+        [sent[0].id.to_string(), sent[1].id.to_string()],
         "the duplicate and the resent unacknowledged event"
     );
 
@@ -291,6 +292,43 @@ async fn events_reach_another_process_once_each_and_repeats_survive_its_restart(
     assert_eq!(received(&lines), [later]);
     assert_eq!(repeats(&lines), [sent[2].id.to_string()]);
     std::fs::remove_file(path).unwrap();
+}
+
+/// A receiver behind `Callers` refuses an event without a token (403); the sender keeps it in the
+/// outbox with a warning, and the same event goes through once the sender has a known token.
+#[tokio::test]
+async fn a_receiver_behind_callers_takes_events_only_with_a_known_token() {
+    let received = Arc::new(Mutex::new(Vec::new()));
+    let sink = received.clone();
+    let router: axum::Router = digitalrust_axum::events(Arc::new(move |e: &Event| {
+        sink.lock().unwrap().push(e.clone());
+        Ok(true)
+    }))
+    .layer(axum::Extension(
+        digitalrust_axum::Callers::default().with("s3cret", "machine-a"),
+    ));
+    let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let authority = listener.local_addr().unwrap().to_string();
+    tokio::spawn(async move { axum::serve(listener, router).await });
+
+    let machine_a = dates();
+    let sent = add_date(&machine_a, 1927).await;
+    let warned = Arc::new(Mutex::new(Vec::<String>::new()));
+    let warnings = warned.clone();
+    let anonymous = CloudEventsHttp::new(&authority)
+        .on_warning(move |w| warnings.lock().unwrap().push(w.to_owned()));
+    assert_eq!(relay(machine_a.store(), &anonymous).await.unwrap(), 0);
+    assert_eq!(
+        machine_a.store().pending().await.unwrap(),
+        std::slice::from_ref(&sent)
+    );
+    assert!(received.lock().unwrap().is_empty());
+    assert!(warned.lock().unwrap()[0].contains("403"));
+
+    let named = CloudEventsHttp::new(&authority).with_token("s3cret");
+    assert_eq!(relay(machine_a.store(), &named).await.unwrap(), 1);
+    assert!(machine_a.store().pending().await.unwrap().is_empty());
+    assert_eq!(*received.lock().unwrap(), [sent]);
 }
 
 /// The events' machine-readable description is served (2.10): each type with the CloudEvents

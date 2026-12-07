@@ -6,22 +6,24 @@
 //!   [`ComponentManager::connect`](digitalrust_runtime::components::ComponentManager::connect).
 //! - [`CloudEventsHttp`] carries outbox events to another process's `POST /events`
 //!   (`digitalrust_axum::events`) as structured CloudEvents JSON; a 2xx answer is the acknowledgement.
+//!   A 4xx other than 401, 403, 408 and 429 is final: warned and acknowledged. Both take an
+//!   optional bearer token (`with_token`) for a receiver behind `digitalrust_axum::Callers`.
 //! - [`relay_every`] resends the outbox on a timer until each event is acknowledged: a host that
 //!   sends events to other machines runs it beside its server, which makes delivery at least once.
 //! - [`SeenFile`] is the receiver's record of events it applied, kept in a file so that a repeat
-//!   after a restart is still recognised.
+//!   after a restart is still recognised, within the newest [`SEEN_WINDOW`] events.
 
 use crate::twin::exchange;
 use digitalrust_codecs::events::{CLOUDEVENTS_MEDIA_TYPE, to_cloudevent};
 use digitalrust_codecs::json::{decode_ending, encode_input};
-use digitalrust_runtime::events::{self, Bus, Event};
+use digitalrust_runtime::events::{self, Bus, Event, SEEN_WINDOW};
 use digitalrust_runtime::network::{self, Answer, Call, Unreachable};
 use digitalrust_runtime::persistence::Outbox;
 use http_body_util::Full;
 use hyper::body::Bytes;
 use hyper::{Request, StatusCode, header};
 use serde_json::json;
-use std::collections::HashSet;
+use std::collections::{HashSet, VecDeque};
 use std::fs::{File, OpenOptions};
 use std::future::Future;
 use std::io::{self, Read, Write};
@@ -31,18 +33,21 @@ use std::time::Duration;
 
 const TIMEOUT: Duration = Duration::from_secs(10);
 
-// shortcut: plain HTTP, no TLS and no caller credential; add rustls and a token before calls or events leave a trusted network.
+// shortcut: plain HTTP, so the bearer token travels in clear; add rustls before calls or events leave a trusted network.
 async fn post(
     authority: &str,
+    token: Option<&str>,
     path: String,
     media_type: &str,
     body: Vec<u8>,
 ) -> Option<(StatusCode, Bytes)> {
-    let request = Request::post(path)
+    let mut request = Request::post(path)
         .header(header::HOST, authority)
-        .header(header::CONTENT_TYPE, media_type)
-        .body(Full::new(Bytes::from(body)))
-        .ok()?;
+        .header(header::CONTENT_TYPE, media_type);
+    if let Some(token) = token {
+        request = request.header(header::AUTHORIZATION, format!("Bearer {token}"));
+    }
+    let request = request.body(Full::new(Bytes::from(body))).ok()?;
     #[cfg(feature = "telemetry")]
     let request = {
         use opentelemetry::global;
@@ -65,19 +70,28 @@ async fn post(
 /// The components served by another process at `authority` (`host:port`).
 pub struct HttpNetwork {
     authority: String,
+    token: Option<String>,
 }
 
 impl HttpNetwork {
     pub fn new(authority: impl Into<String>) -> Self {
         Self {
             authority: authority.into(),
+            token: None,
         }
+    }
+
+    /// Sends `Authorization: Bearer <token>` with every call.
+    pub fn with_token(mut self, token: impl Into<String>) -> Self {
+        self.token = Some(token.into());
+        self
     }
 }
 
 impl network::Network for HttpNetwork {
     /// Unreachable when no answer came, when admission turned the call away (503 without a body),
-    /// or when the far side has no such component (404), as an absent component is in process.
+    /// or when the far side has no such component (404 without a body), as an absent component is
+    /// in process. A 404 with an ending, such as the refusal of an unknown operation, is that ending.
     fn call(&self, call: Call) -> Answer<'_> {
         Box::pin(async move {
             let path = format!(
@@ -85,38 +99,80 @@ impl network::Network for HttpNetwork {
                 call.component, call.operation
             );
             let body = encode_input(&call.input);
-            let (status, body) = post(&self.authority, path, "application/json", body)
+            let token = self.token.as_deref();
+            let (_, body) = post(&self.authority, token, path, "application/json", body)
                 .await
                 .ok_or(Unreachable)?;
-            if status == StatusCode::NOT_FOUND {
-                return Err(Unreachable);
-            }
             decode_ending(&body).ok_or(Unreachable)
         })
     }
 }
 
+type Warn = Box<dyn Fn(&str) + Send + Sync>;
+
 /// The event receiver of another process at `authority` (`host:port`).
 pub struct CloudEventsHttp {
     authority: String,
+    token: Option<String>,
+    warn: Option<Warn>,
 }
 
 impl CloudEventsHttp {
     pub fn new(authority: impl Into<String>) -> Self {
         Self {
             authority: authority.into(),
+            token: None,
+            warn: None,
         }
+    }
+
+    /// Sends `Authorization: Bearer <token>` with every event.
+    pub fn with_token(mut self, token: impl Into<String>) -> Self {
+        self.token = Some(token.into());
+        self
+    }
+
+    /// Sends a line for every event the receiver refused for good, or refused for its token, to
+    /// `sink` instead of standard error.
+    pub fn on_warning(mut self, sink: impl Fn(&str) + Send + Sync + 'static) -> Self {
+        self.warn = Some(Box::new(sink));
+        self
     }
 }
 
 impl events::Network for CloudEventsHttp {
     /// True on a 2xx answer, which the receiver gives once it applied the event or knew it (2.10).
+    /// Also true, with a warning, on a 4xx other than 401, 403, 408 and 429: a resend cannot
+    /// change it, so the event leaves the outbox instead of being resent forever. A 401 or 403 is
+    /// a missing or wrong token, which the host can fix, so it is warned and the event stays.
     fn send(&self, event: &Event) -> impl Future<Output = bool> + Send {
         let body = to_cloudevent(event).into_bytes();
+        let (id, source) = (event.id.clone(), event.source.clone());
         async move {
             let path = "/events".to_owned();
-            let answer = post(&self.authority, path, CLOUDEVENTS_MEDIA_TYPE, body).await;
-            answer.is_some_and(|(status, _)| status.is_success())
+            let token = self.token.as_deref();
+            let answer = post(&self.authority, token, path, CLOUDEVENTS_MEDIA_TYPE, body).await;
+            let Some((status, _)) = answer else {
+                return false;
+            };
+            let warn = |message: String| match &self.warn {
+                Some(warn) => warn(&message),
+                None => eprintln!("warning: {message}"),
+            };
+            if [StatusCode::UNAUTHORIZED, StatusCode::FORBIDDEN].contains(&status) {
+                warn(format!(
+                    "event {id} from {source} waits: the receiver answered {status}"
+                ));
+                return false;
+            }
+            let retry = [StatusCode::REQUEST_TIMEOUT, StatusCode::TOO_MANY_REQUESTS];
+            if status.is_client_error() && !retry.contains(&status) {
+                warn(format!(
+                    "event {id} from {source} refused for good with {status}"
+                ));
+                return true;
+            }
+            status.is_success()
         }
     }
 }
@@ -140,9 +196,11 @@ pub async fn relay_every(
     }
 }
 
-/// The (source, ID) of every event this receiver applied, one JSON line each, appended and synced.
+/// The (source, ID) of the newest [`SEEN_WINDOW`] events this receiver applied, one JSON line
+/// each, appended and synced. A repeat older than that is applied again.
+// shortcut: the file is compacted to the window only when opened, so it grows by a line per event between restarts; compact on a timer too if hosts run that long.
 pub struct SeenFile {
-    inner: Mutex<(File, HashSet<String>)>,
+    inner: Mutex<(File, HashSet<String>, VecDeque<String>)>,
 }
 
 impl SeenFile {
@@ -162,9 +220,23 @@ impl SeenFile {
             writeln!(file)?;
             file.sync_data()?;
         }
-        let seen = text.lines().map(str::to_owned).collect();
+        let mut order: VecDeque<String> = text.lines().map(str::to_owned).collect();
+        if order.len() > SEEN_WINDOW {
+            order.drain(..order.len() - SEEN_WINDOW);
+            let mut next = path.as_ref().to_owned().into_os_string();
+            next.push(".next");
+            let mut compacted = File::create(&next)?;
+            for key in &order {
+                writeln!(compacted, "{key}")?;
+            }
+            compacted.sync_all()?;
+            std::fs::rename(&next, path.as_ref())?;
+            crate::files::sync_parent(path.as_ref())?;
+            file = OpenOptions::new().append(true).open(path.as_ref())?;
+        }
+        let seen = order.iter().cloned().collect();
         Ok(Self {
-            inner: Mutex::new((file, seen)),
+            inner: Mutex::new((file, seen, order)),
         })
     }
 
@@ -174,14 +246,20 @@ impl SeenFile {
     pub fn receive(&self, bus: &Bus, event: &Event) -> io::Result<bool> {
         let key = json!([event.source, event.id.as_str()]).to_string();
         let mut inner = self.inner.lock().unwrap_or_else(|e| e.into_inner());
-        let (file, seen) = &mut *inner;
+        let (file, seen, order) = &mut *inner;
         if seen.contains(&key) {
             return Ok(false);
         }
         bus.publish(event);
         writeln!(file, "{key}")?;
         file.sync_data()?;
-        seen.insert(key);
+        seen.insert(key.clone());
+        order.push_back(key);
+        if order.len() > SEEN_WINDOW {
+            if let Some(old) = order.pop_front() {
+                seen.remove(&old);
+            }
+        }
         Ok(true)
     }
 }
@@ -208,6 +286,24 @@ mod tests {
             !again.receive(&bus, &event).unwrap(),
             "recognised after a restart"
         );
+        std::fs::remove_file(path).unwrap();
+    }
+
+    #[test]
+    fn the_record_is_compacted_to_the_window_when_opened() {
+        let path =
+            std::env::temp_dir().join(format!("digitalrust-window-{}.jsonl", std::process::id()));
+        let keys: String = (0..=SEEN_WINDOW)
+            .map(|n| format!("[\"urn:a\",\"{n}\"]\n"))
+            .collect();
+        std::fs::write(&path, keys).unwrap();
+        let seen = SeenFile::open(&path).unwrap();
+        let lines = std::fs::read_to_string(&path).unwrap().lines().count();
+        assert_eq!(
+            lines, SEEN_WINDOW,
+            "the oldest key is dropped from the file"
+        );
+        assert_eq!(seen.inner.lock().unwrap().1.len(), SEEN_WINDOW);
         std::fs::remove_file(path).unwrap();
     }
 }

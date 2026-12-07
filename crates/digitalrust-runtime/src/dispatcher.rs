@@ -183,7 +183,10 @@ impl Controller {
         )
         .operation(
             op("read", vec![key()], OutputType::Entity(ty)),
-            |w, input| Ok(Output::Entity(View::of(w.graph, &the_id(input)))),
+            move |w, input| {
+                let found = typed_id(w.graph, input, ty).ok();
+                Ok(Output::Entity(found.and_then(|id| View::of(w.graph, &id))))
+            },
         )
         .operation(
             op("list", list_input, OutputType::Entities(ty)),
@@ -218,7 +221,7 @@ impl Controller {
         .operation(
             op("update", update_input, OutputType::Nothing),
             move |w, input| {
-                let target = the_id(input);
+                let target = typed_id(w.graph, input, ty)?;
                 for d in model.values(ty).filter(|d| !d.read_only) {
                     if let Some(value) = input.get(d.name) {
                         w.graph.update(&target, d.name, value.clone())?;
@@ -261,8 +264,9 @@ impl Controller {
         )
         .operation(
             op("delete", vec![key()], OutputType::Nothing),
-            |w, input| {
-                w.graph.delete(&the_id(input))?;
+            move |w, input| {
+                let target = typed_id(w.graph, input, ty)?;
+                w.graph.delete(&target)?;
                 Ok(Output::Nothing)
             },
         )
@@ -272,6 +276,15 @@ impl Controller {
 /// The required `id` of checked input.
 fn the_id(input: &Input) -> Id {
     id(input, "id").expect("checked input has its required `id`")
+}
+
+/// The checked `id`, when it names an entity of `ty`; another type's entity is unknown here.
+fn typed_id(graph: &Graph, input: &Input, ty: &str) -> Result<Id, Refusal> {
+    let id = the_id(input);
+    match graph.read(&id) {
+        Some(e) if graph.model().is_a(e.entity_type(), ty) => Ok(id),
+        _ => Err(Refusal::NoSuchEntity(id)),
+    }
 }
 
 fn snake(name: &str) -> String {

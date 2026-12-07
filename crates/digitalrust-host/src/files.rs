@@ -1,50 +1,109 @@
 //! Files component: atomic reads and saves (supports Aphrodites 5.4 and 7.2).
 //!
-//! [`ChangeFile`] keeps a change engine's state in one JSON file, so the revision, the twin's
-//! settings and rules, a pending change and every outcome outlive the process (5.4).
+//! [`ChangeFile`] keeps a change engine's state in one file of JSON lines, so the revision, the
+//! twin's settings and rules, a pending change and every outcome outlive the process (5.4).
 
 use digitalrust_codecs::events::{from_cloudevent, to_cloudevent};
 use digitalrust_core::concept::Value;
 use digitalrust_runtime::change::{ChangeStore, Kept, Outcome, Pending, Step};
 use serde_json::{Value as Json, json};
-use std::io::Write;
+use std::io::{Seek, SeekFrom, Write};
 use std::path::PathBuf;
+use std::sync::Mutex;
 
-/// A [`ChangeStore`] in a file. A save writes a new file beside it and renames it over the old
-/// one, so a crash leaves the old state or the new one, never a mix.
-pub struct ChangeFile(PathBuf);
+/// A [`ChangeStore`] in a file of lines `{"kept": state}`, each the state after an apply with the
+/// outcomes it added. An append writes one line and syncs it before the change is answered, so a
+/// crash leaves at most an unanswered last line without its newline, which a load ignores.
+pub struct ChangeFile {
+    path: PathBuf,
+    /// Where the complete lines end, once loaded: the next line is written there.
+    end: Mutex<Option<u64>>,
+}
 
 impl ChangeFile {
     pub fn new(path: impl Into<PathBuf>) -> Self {
-        Self(path.into())
+        Self {
+            path: path.into(),
+            end: Mutex::default(),
+        }
+    }
+
+    /// The file before JSON lines was one state document, written whole by renaming: it is
+    /// written again as one line the same way, so a crash leaves it old or new.
+    fn migrate(&self, kept: &Kept) -> Result<u64, String> {
+        let fail = |e: std::io::Error| format!("{}: {e}", self.path.display());
+        let line = format!("{}\n", json!({"kept": write(kept)}));
+        let mut next = self.path.clone().into_os_string();
+        next.push(".next");
+        let mut file = std::fs::File::create(&next).map_err(fail)?;
+        file.write_all(line.as_bytes())
+            .and_then(|()| file.sync_all())
+            .map_err(fail)?;
+        std::fs::rename(&next, &self.path).map_err(fail)?;
+        sync_parent(&self.path).map_err(fail)?;
+        Ok(line.len() as u64)
     }
 }
 
 impl ChangeStore for ChangeFile {
     fn load(&self) -> Result<Kept, String> {
-        let bytes = match std::fs::read(&self.0) {
+        let damaged =
+            |e: String| format!("{} is not a kept change state: {e}", self.path.display());
+        let bytes = match std::fs::read(&self.path) {
             Ok(bytes) => bytes,
-            Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(Kept::default()),
-            Err(e) => return Err(format!("{}: {e}", self.0.display())),
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => Vec::new(),
+            Err(e) => return Err(format!("{}: {e}", self.path.display())),
         };
-        let json = serde_json::from_slice(&bytes).map_err(|e| e.to_string());
-        json.and_then(|j| read(&j))
-            .map_err(|e| format!("{} is not a kept change state: {e}", self.0.display()))
+        let complete = bytes.iter().rposition(|&b| b == b'\n').map_or(0, |i| i + 1);
+        // Without a newline, the file is a torn first line or the old document, written whole.
+        if complete == 0 && !bytes.is_empty() && !bytes.starts_with(b"{\"kept\"") {
+            let json = serde_json::from_slice(&bytes).map_err(|e| damaged(e.to_string()))?;
+            let kept = read(&json).map_err(damaged)?;
+            *self.end.lock().unwrap_or_else(|e| e.into_inner()) = Some(self.migrate(&kept)?);
+            return Ok(kept);
+        }
+        let mut kept = Kept::default();
+        for line in bytes[..complete]
+            .split(|&b| b == b'\n')
+            .filter(|l| !l.is_empty())
+        {
+            let json: Json = serde_json::from_slice(line).map_err(|e| damaged(e.to_string()))?;
+            let mut next = read(&json["kept"]).map_err(damaged)?;
+            kept.done.append(&mut next.done);
+            next.done = std::mem::take(&mut kept.done);
+            kept = next;
+        }
+        *self.end.lock().unwrap_or_else(|e| e.into_inner()) = Some(complete as u64);
+        Ok(kept)
     }
 
-    fn save(&self, kept: &Kept) -> Result<(), String> {
-        let fail = |e: std::io::Error| format!("{}: {e}", self.0.display());
-        let mut next = self.0.clone().into_os_string();
-        next.push(".next");
-        let mut file = std::fs::File::create(&next).map_err(fail)?;
-        file.write_all(write(kept).to_string().as_bytes())
-            .and_then(|()| file.sync_all())
+    fn append(&self, kept: &Kept) -> Result<(), String> {
+        let fail = |e: std::io::Error| format!("{}: {e}", self.path.display());
+        let mut end = self.end.lock().unwrap_or_else(|e| e.into_inner());
+        let at = end.ok_or(format!("{} was not loaded", self.path.display()))?;
+        let line = format!("{}\n", json!({"kept": write(kept)}));
+        let mut file = std::fs::OpenOptions::new()
+            .create(true)
+            .write(true)
+            .truncate(false)
+            .open(&self.path)
             .map_err(fail)?;
-        std::fs::rename(&next, &self.0).map_err(fail)?;
-        // Once renamed, the new state is the one a restart reads, so the save has happened: a
-        // failed directory sync must not report it failed (it would then be in effect unreported).
-        // shortcut: the sync failure is dropped, as ChangeFile has no warning sink; report it once the engine has one.
-        let _ = sync_parent(&self.0);
+        if at == 0 {
+            // The file may be new: its name must outlive a power loss before a line is answered.
+            sync_parent(&self.path).map_err(fail)?;
+        }
+        // Cutting at `at` first drops a torn line, or one whose append failed, before this one.
+        let written = file
+            .set_len(at)
+            .and_then(|()| file.seek(SeekFrom::Start(at)))
+            .and_then(|_| file.write_all(line.as_bytes()))
+            .and_then(|()| file.sync_data());
+        if let Err(e) = written {
+            // shortcut: if this cut fails too and the process then stops, the next load may find the line whole and put a change in effect that was answered failed; poison the store once the engine has a warning sink.
+            let _ = file.set_len(at).and_then(|()| file.sync_data());
+            return Err(fail(e));
+        }
+        *end = Some(at + line.len() as u64);
         Ok(())
     }
 }
@@ -195,14 +254,7 @@ mod tests {
     use super::*;
     use digitalrust_core::event::Event;
 
-    #[test]
-    fn a_kept_state_reads_back_as_saved() {
-        let path =
-            std::env::temp_dir().join(format!("digitalrust-kept-{}.json", std::process::id()));
-        let file = ChangeFile::new(&path);
-        let _ = std::fs::remove_file(&path);
-        assert_eq!(file.load().unwrap(), Kept::default());
-
+    fn sample() -> Kept {
         let report = |step: &str| {
             Event::new(
                 "urn:example:lab",
@@ -221,7 +273,7 @@ mod tests {
             revision: "revision-2".into(),
             report: report(change),
         };
-        let kept = Kept {
+        Kept {
             revision: Some("revision-2".into()),
             settings: vec![
                 ("retry_after_seconds".into(), Value::Int(30)),
@@ -242,11 +294,95 @@ mod tests {
             .into_iter()
             .map(|o| (o.change.clone(), o))
             .collect(),
-        };
-        file.save(&kept).unwrap();
+        }
+    }
+
+    fn fresh(name: &str) -> (PathBuf, ChangeFile) {
+        let path = std::env::temp_dir().join(format!(
+            "digitalrust-changes-{name}-{}.jsonl",
+            std::process::id()
+        ));
+        let _ = std::fs::remove_file(&path);
+        let file = ChangeFile::new(&path);
+        assert_eq!(file.load().unwrap(), Kept::default());
+        (path, file)
+    }
+
+    /// Appends each of `kept`'s outcomes on its own, as one apply each, with the state after it.
+    fn apply_each(file: &ChangeFile, kept: &Kept) {
+        for (change, outcome) in &kept.done {
+            let one = Kept {
+                done: [(change.clone(), outcome.clone())].into(),
+                ..kept.clone()
+            };
+            file.append(&one).unwrap();
+        }
+    }
+
+    #[test]
+    fn a_kept_state_reads_back_as_saved() {
+        let (path, file) = fresh("kept");
+        let kept = sample();
+        file.append(&kept).unwrap();
         assert_eq!(file.load().unwrap(), kept);
         std::fs::write(&path, b"{}").unwrap();
         assert!(file.load().is_err(), "a damaged file refuses the start");
+        std::fs::write(&path, b"{\"kept\": 1}\n").unwrap();
+        assert!(file.load().is_err(), "a damaged line refuses the start");
+        std::fs::remove_file(&path).unwrap();
+    }
+
+    #[test]
+    fn each_apply_appends_one_line_and_leaves_the_earlier_ones() {
+        let (path, file) = fresh("appends");
+        let kept = sample();
+        let mut before = Vec::new();
+        for (n, (change, outcome)) in kept.done.iter().enumerate() {
+            let one = Kept {
+                done: [(change.clone(), outcome.clone())].into(),
+                ..kept.clone()
+            };
+            file.append(&one).unwrap();
+            let now = std::fs::read(&path).unwrap();
+            assert!(now.starts_with(&before), "earlier bytes rewritten");
+            assert_eq!(now.iter().filter(|&&b| b == b'\n').count(), n + 1);
+            before = now;
+        }
+        assert_eq!(ChangeFile::new(&path).load().unwrap(), kept);
+        std::fs::remove_file(&path).unwrap();
+    }
+
+    #[test]
+    fn a_torn_last_line_is_ignored_and_cut_by_the_next_append() {
+        let (path, file) = fresh("torn");
+        let kept = sample();
+        apply_each(&file, &kept);
+        let whole = std::fs::read(&path).unwrap();
+        let mut torn = whole.clone();
+        torn.extend_from_slice(br#"{"kept":{"done":[{"change":"change-0009""#);
+        std::fs::write(&path, &torn).unwrap();
+
+        let again = ChangeFile::new(&path);
+        assert_eq!(again.load().unwrap(), kept, "every complete change intact");
+        let mut next = kept.clone();
+        next.revision = Some("revision-3".into());
+        let mut outcome = kept.done["change-0001"].clone();
+        outcome.change = "change-0005".into();
+        next.done = [(outcome.change.clone(), outcome)].into();
+        again.append(&next).unwrap();
+        let after = std::fs::read(&path).unwrap();
+        assert!(after.starts_with(&whole) && !after.windows(11).any(|w| w == b"change-0009"));
+        let loaded = ChangeFile::new(&path).load().unwrap();
+        assert_eq!(loaded.revision.as_deref(), Some("revision-3"));
+        assert_eq!(loaded.done.len(), 5);
+        std::fs::remove_file(&path).unwrap();
+    }
+
+    #[test]
+    fn a_torn_first_line_is_no_change() {
+        let (path, file) = fresh("torn-first");
+        std::fs::write(&path, br#"{"kept":{"done":[{"chan"#).unwrap();
+        assert_eq!(file.load().unwrap(), Kept::default());
         std::fs::remove_file(&path).unwrap();
     }
 }
