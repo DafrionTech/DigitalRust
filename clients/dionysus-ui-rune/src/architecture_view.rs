@@ -769,7 +769,7 @@ pub fn drawing<S: HasArchitectureView>(av: &ArchitectureView, k: &Skin, label: S
     }
     children.extend(quicklink::<S>(av, k));
     let zoom = row().absolute(8.0, 8.0).px(6.0).py(2.0).radius(4.0).fill(k.c.layer_01).border(1.0, k.c.border_base).child(text(format!("Zoom {:.0} %", v.zoom * 100.0)).font(k.ty.small).color(k.c.text_weak)).live_region(LiveRegion::Polite);
-    let el = k.field(col().key("architecture").size(w, h).fill(k.c.page), w, h)
+    let el = k.field(col().key("architecture").size(w, h).fill(k.c.page), w, h, v)
         .border(1.0, k.c.border_base)
         .radius(k.radius.md)
         .clip_rounded(k.radius.md)
