@@ -434,7 +434,7 @@ pub fn drawing<S: 'static>(gv: &GraphView, k: &Skin, label: String, hooks: Hooks
     }
     let (w, h) = v.size;
     let zoom = row().absolute(8.0, 8.0).px(6.0).py(2.0).radius(4.0).fill(k.c.layer_01).border(1.0, k.c.border_base).child(text(format!("Zoom {:.0} %", z * 100.0)).font(k.ty.small).color(k.c.text_weak)).live_region(LiveRegion::Polite);
-    k.field(col().key("diagram").size(w, h).fill(k.c.layer_01), w, h)
+    k.field(col().key("diagram").size(w, h).fill(k.c.layer_01), w, h, &v)
         .border(1.0, k.c.border_base)
         .radius(k.radius.md)
         .clip_rounded(k.radius.md)
