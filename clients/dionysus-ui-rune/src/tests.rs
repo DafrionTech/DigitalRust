@@ -177,7 +177,7 @@ fn following_m1s_relationships_shows_what_the_server_holds() {
 
 #[test]
 fn primary_actions_carry_the_accent() {
-    assert_eq!(dionysus_theme::Look::default().palette().accent, "#A78BFA", "Dafrion's accent (§5)");
+    assert_eq!(dionysus_theme::Look::default().palette().accent, "#67E8F9", "Dafrion's accent (desktop --primary)");
     for look in Look::all() {
         let k = render::kit(&look);
         let accent = rune::color::hex(look.palette().accent).unwrap();

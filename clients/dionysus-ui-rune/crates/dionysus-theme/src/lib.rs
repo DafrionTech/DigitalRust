@@ -121,40 +121,44 @@ impl ThemeId {
     pub fn palette(self, a: Appearance) -> Option<Palette> {
         use Appearance::*;
         Some(match (self, a) {
-            // §5: #111827 / #A78BFA, the design's Dafrion tokens (Main, floorplans). Two deviate:
-            // the field border #4B5563 is 1.9:1 on a field and 2.3:1 on a card, under the 3:1
-            // floor for a control's edge, so `border` is the nearest grey that meets it on both;
-            // the selection rgba(167,139,250,.16) is given solid, as painted over `surface`.
+            // Dafrion desktop's product theme (index.css, .dafrion-host-shell): ground --background
+            // #071019, panels --card #0D1D2B, fields --muted #162738, accent --primary/--ring #67E8F9.
+            // Two deviate: the control border #284158 is 1.4:1 on a field and 1.6:1 on a card,
+            // under the 3:1 floor for a control's edge, so `border` is it mixed 31 % toward the
+            // foreground (as desktop's --foreground-NN mixes are), and #284158 is the `divider`;
+            // the selection is the portaled menus' highlighted row #1C3850. The bars are the pet's
+            // --background #0B1C2B, desktop's translucent chrome over its field. Statuses are the
+            // atmosphere's dots (emerald, amber, red 400); desktop defines no pending or stale.
             (ThemeId::Dafrion, Dark) => Palette {
-                surface: "#111827",
-                foreground: "#F3F4F6",
-                muted: "#9CA3AF",
-                accent: "#A78BFA",
-                on_accent: "#111827",
-                border: "#6B7280",
-                focus: "#A78BFA",
-                selection: "#2A2A49",
+                surface: "#0D1D2B",
+                foreground: "#F1F5F9",
+                muted: "#94A8BD",
+                accent: "#67E8F9",
+                on_accent: "#071019",
+                border: "#66798A",
+                focus: "#67E8F9",
+                selection: "#1C3850",
                 success: "#34D399",
                 warning: "#FBBF24",
                 failure: "#F87171",
                 pending: "#60A5FA",
                 stale: "#FDBA74",
-                ground: "#0B1120",
-                chrome: "#0D1424",
-                raised: "#1F2937",
-                divider: "#374151",
-                link: "#C4B5FD",
+                ground: "#071019",
+                chrome: "#0B1C2B",
+                raised: "#162738",
+                divider: "#284158",
+                link: "#67E8F9",
             },
-            // The same violet, darkened until white text on it passes.
+            // Desktop's Dafrion is dark only: the same cyan, darkened until white text on it passes.
             (ThemeId::Dafrion, Light) => Palette {
                 surface: "#F9FAFB",
                 foreground: "#111827",
                 muted: "#4B5563",
-                accent: "#6D28D9",
+                accent: "#0E7490",
                 on_accent: "#FFFFFF",
                 border: "#6B7280",
-                focus: "#1D4ED8",
-                selection: "#EDE9FE",
+                focus: "#0E7490",
+                selection: "#CFFAFE",
                 success: "#047857",
                 warning: "#92400E",
                 failure: "#B91C1C",
@@ -165,7 +169,7 @@ impl ThemeId {
                 chrome: "#FFFFFF",
                 raised: "#FFFFFF",
                 divider: "#E5E7EB",
-                link: "#6D28D9",
+                link: "#0E7490",
             },
             // §5: #F5F7F2 / #24591A; brand green #92CB79 only as a tint behind dark text.
             (ThemeId::R3akt, Light) => Palette {
@@ -513,19 +517,21 @@ mod tests {
         assert!(failed.is_empty(), "{failed:#?}");
     }
 
-    /// The Dafrion theme is the design's Dafrion (Main and the floorplans), but for the field
-    /// border and the selection, which the palette's comment explains.
+    /// The Dafrion theme is Dafrion desktop's product theme, but for the control border, which the
+    /// palette's comment explains.
     #[test]
     fn dafrion_is_the_designs_tokens() {
         let p = ThemeId::Dafrion.palette(Appearance::Dark).unwrap();
         let tokens = [
-            (p.ground, "#0B1120"),
-            (p.chrome, "#0D1424"),
-            (p.surface, "#111827"),
-            (p.raised, "#1F2937"),
-            (p.foreground, "#F3F4F6"),
-            (p.accent, "#A78BFA"),
-            (p.divider, "#374151"),
+            (p.ground, "#071019"),
+            (p.surface, "#0D1D2B"),
+            (p.raised, "#162738"),
+            (p.foreground, "#F1F5F9"),
+            (p.muted, "#94A8BD"),
+            (p.accent, "#67E8F9"),
+            (p.on_accent, "#071019"),
+            (p.divider, "#284158"),
+            (p.selection, "#1C3850"),
             (p.success, "#34D399"),
             (p.warning, "#FBBF24"),
             (p.failure, "#F87171"),
@@ -536,7 +542,8 @@ mod tests {
         for (ours, design) in tokens {
             assert_eq!(ours, design);
         }
-        assert!(contrast("#4B5563", p.raised) < 3.0 && contrast(p.border, p.raised) >= 3.0, "the design's field border is below the floor; ours is not");
+        assert_ne!(p.pending, p.accent, "pending is not mistaken for the accent");
+        assert!(contrast("#284158", p.raised) < 3.0 && contrast(p.border, p.raised) >= 3.0, "desktop's control border is below the floor; ours is not");
         let g = ThemeId::Dafrion.geometry();
         assert_eq!((g.field_radius, g.card_radius, g.dialog_radius, g.focus_width, g.focus_offset), (6.0, 10.0, 14.0, 2.0, 2.0));
         assert_eq!((TYPE.display.size, TYPE.display.weight, TYPE.h1.size, TYPE.h2.size, TYPE.body.size), (32.0, 700.0, 24.0, 18.0, 14.0));
