@@ -17,7 +17,7 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
-use crate::architecture::{Align, Block, Component, Figure, Head, LABEL_H, Landscape, Link, Notation, Outline, PAD, Role, Run, SCOPE_PAD, SCOPE_TOP, Scope, Source, Swatch, Tone, Wire, bars, budget, finish, label_w, node_blocks, node_size, r, run, scope_block, text_w, wrap};
+use crate::architecture::{Align, Block, Component, Figure, Grid, Head, LABEL_H, Landscape, Link, Notation, Outline, PAD, Placed, Role, Run, SCOPE_PAD, SCOPE_TOP, Scope, Source, Swatch, Tone, Wire, bar_wires, bars, budget, finish, label_w, node_blocks, node_size, r, run, scope_block, text_w, wrap};
 use crate::class::{Attribute, ClassModel};
 use crate::impact::components;
 use crate::{Edge, EdgeKind, Graph, Node, Point, Property, Rect, pt};
@@ -855,6 +855,7 @@ pub(crate) fn integration(l: &Landscape) -> Figure {
         }
     }
     let total = r(0.0, 0.0, right(&z) + gap_r + right_w, 0.0);
+    let first_bar = blocks.len();
     bars(l, total.x, total.w, zone_h + 16.0, &mut blocks);
     // Ports: links entering or leaving the same side of a box fan out 12 points apart.
     let side = |k: &Link, from: bool| -> (String, u8) {
@@ -911,6 +912,14 @@ pub(crate) fn integration(l: &Landscape) -> Figure {
         w.accent = k.focal;
         wires.push(w);
     }
+    // Links to or from a cross-cutting bar, routed as in the architecture notations (ADR-023).
+    let cols = [(0.0, left_w), (zone_x + SCOPE_PAD, zone_x + SCOPE_PAD + inner), (right(&z) + gap_r, right(&z) + gap_r + right_w)];
+    let col = |id: &str| if is(&sources, id) { 0 } else if is(&consumers, id) { 2 } else { 1 };
+    let g = Grid { at: at.iter().map(|(id, a)| (id.clone(), Placed { rect: *a, col: col(id) })).collect(), cols: cols.to_vec(), frames: Vec::new(), bottom: zone_h };
+    let bar_at: Vec<(&str, Rect)> = blocks[first_bar..].iter().map(|b| (b.id.as_str(), b.rect)).collect();
+    let links: Vec<(&Link, String)> = l.links.iter().map(|k| (k, k.label.clone())).collect();
+    let mut notes = Vec::new();
+    wires.extend(bar_wires(&links, &g, &bar_at, &|id| l.name(id), &mut notes));
     let mut legend = vec![(Swatch::Line, "integration: the wire says its protocol".to_owned())];
     if l.links.iter().any(|k| k.dashed) {
         legend.push((Swatch::Dashed, "federated, triggered or optional".into()));
@@ -922,7 +931,7 @@ pub(crate) fn integration(l: &Landscape) -> Figure {
     if l.components.iter().any(|c| c.scope.is_none()) {
         legend.push((Swatch::Box, "full-width bar underneath: a cross-cutting concern".into()));
     }
-    finish(Notation::Integration, &l.title, blocks, wires, legend)
+    Figure { notes, ..finish(Notation::Integration, &l.title, blocks, wires, legend) }
 }
 
 // ---- SBGN process description (#104) ----
@@ -1490,5 +1499,29 @@ mod tests {
         let mut bad = carotenoid_cleavage();
         bad.links.push(link("x", "production", "apo", "ion", ""));
         assert!(crate::architecture::figure(Notation::Sbgn, &bad).unwrap_err().contains("put a process between them"));
+    }
+
+    #[test]
+    fn an_integration_draws_links_to_its_bars() {
+        let base = crate::architecture::figure(Notation::Integration, &data_platform()).unwrap();
+        let mut l = data_platform();
+        let new = [("b1", "store", "directory", ""), ("b2", "directory", "query", "SSO"), ("b3", "scheduler", "directory", "")];
+        l.links.extend(new.iter().map(|(id, a, b, t)| link(id, "", a, b, t)));
+        l.links.push(link("x", "", "store", "core-row", ""));
+        let f = crate::architecture::figure(Notation::Integration, &l).unwrap();
+        assert_clean(&f);
+        let on_edge = |p: Point, b: &Rect| (((p.x - b.x).abs() < 0.01 || (p.x - b.x - b.w).abs() < 0.01) && b.y - 0.01 <= p.y && p.y <= b.y + b.h + 0.01) || (((p.y - b.y).abs() < 0.01 || (p.y - b.y - b.h).abs() < 0.01) && b.x - 0.01 <= p.x && p.x <= b.x + b.w + 0.01);
+        for (id, from, to, _) in new {
+            let w = f.wires.iter().find(|w| w.id == id).unwrap_or_else(|| panic!("{id} is drawn"));
+            assert_eq!(w.source, Source::Relationship(id.into()));
+            assert!(on_edge(w.points[0], &f.block(from).unwrap().rect), "{id} leaves {from}: {:?}", w.points);
+            assert!(on_edge(*w.points.last().unwrap(), &f.block(to).unwrap().rect), "{id} ends on {to}: {:?}", w.points);
+            for s in w.points.windows(2) {
+                assert!(f.blocks.iter().filter(|b| b.role != Role::Scope).all(|b| !crate::architecture::tests::crosses(s[0], s[1], &b.rect)), "{id} runs through no box");
+            }
+        }
+        assert!(f.wires.iter().find(|w| w.id == "b2").unwrap().label.as_ref().is_some_and(|t| t.text == "SSO"));
+        assert_eq!(f.notes, vec!["Object store to Core (x) is not drawn: an end is not a box or bar here.".to_owned()]);
+        assert_eq!(f.blocks, base.blocks, "the blocks stay where they were");
     }
 }

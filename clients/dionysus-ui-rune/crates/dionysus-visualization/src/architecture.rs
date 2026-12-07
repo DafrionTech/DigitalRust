@@ -926,19 +926,19 @@ pub(crate) fn scope_block(s: &Scope, at: Rect, depth: usize, dashed: bool) -> Bl
 
 /// Where a component or scope landed and in which column.
 #[derive(Clone, Copy, Debug)]
-struct Placed {
-    rect: Rect,
-    col: usize,
+pub(crate) struct Placed {
+    pub(crate) rect: Rect,
+    pub(crate) col: usize,
 }
 
-struct Grid {
-    at: BTreeMap<String, Placed>,
+pub(crate) struct Grid {
+    pub(crate) at: BTreeMap<String, Placed>,
     /// Each column's left and right.
-    cols: Vec<(f32, f32)>,
+    pub(crate) cols: Vec<(f32, f32)>,
     /// Each top-level scope's frame, by scope index.
-    frames: Vec<(usize, Rect)>,
+    pub(crate) frames: Vec<(usize, Rect)>,
     /// The tallest group's bottom.
-    bottom: f32,
+    pub(crate) bottom: f32,
 }
 
 /// Longest path along component-to-component links, a cycle in one rank (ADR-023).
@@ -1189,7 +1189,7 @@ fn wire(k: &Link, label: &str, mut points: Vec<Point>, centre: Point, beside: f3
 /// drawn). A box drops to the top bar at its column: straight down from the lowest box, else out
 /// of its bottom and down beside its column. A lower bar is met on its outer side, past the top
 /// bar. Bar to bar brackets out to the right. A link with an end drawn as neither is noted.
-fn bar_wires(links: &[(&Link, String)], g: &Grid, bars: &[(&str, Rect)], names: &dyn Fn(&str) -> String, notes: &mut Vec<String>) -> Vec<Wire> {
+pub(crate) fn bar_wires(links: &[(&Link, String)], g: &Grid, bars: &[(&str, Rect)], names: &dyn Fn(&str) -> String, notes: &mut Vec<String>) -> Vec<Wire> {
     let bar = |id: &str| bars.iter().find(|(b, _)| *b == id).map(|(_, at)| *at);
     let mut wires = Vec::new();
     let (mut out, mut fan) = (0usize, BTreeMap::<String, usize>::new());
