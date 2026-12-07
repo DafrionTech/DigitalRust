@@ -51,6 +51,15 @@ pub struct TreeNode {
     pub focal: bool,
     /// A vacancy, or a planned node: dashed, and said.
     pub dashed: bool,
+    /// The model relationship joining this node to its parent: the wire's source. `None`: a
+    /// synthesized `parent->child` id.
+    pub link: Option<String>,
+    /// That relationship is recorded from this node to its parent (an org chart's role → unit):
+    /// the wire's points then run child to parent. The drawing is the same.
+    pub link_up: bool,
+    /// Further parents (a role in a second unit): each `(parent id, relationship id, up)`, `up`
+    /// as `link_up`. Laid out under `parent` only; each extra drawn as a dashed second line.
+    pub also: Vec<(String, String, bool)>,
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
@@ -74,6 +83,12 @@ pub fn tree(n: Notation, t: &Tree) -> Result<Figure, String> {
             Some(p) => Some(idx(p).ok_or_else(|| format!("{} has parent {p}, which is not in the tree", x.label))?),
             None => None,
         });
+        for (k, (q, _, _)) in x.also.iter().enumerate() {
+            idx(q).ok_or_else(|| format!("{} has parent {q}, which is not in the tree", x.label))?;
+            if q == &x.id || x.parent.as_ref() == Some(q) || x.also[..k].iter().any(|o| &o.0 == q) {
+                return Err(format!("{} has parent {q} twice", x.label));
+            }
+        }
     }
     let mut depth = vec![0usize; t.nodes.len()];
     for i in 0..t.nodes.len() {
@@ -156,10 +171,40 @@ pub fn tree(n: Notation, t: &Tree) -> Result<Figure, String> {
             let pts = vec![pt(a.center().x, a.y + a.h), pt(a.center().x, mid), pt(b.center().x, mid), pt(b.center().x, b.y)];
             let mut pts2 = pts.clone();
             pts2.dedup_by(|q, o| (q.x - o.x).abs() < 0.01 && (q.y - o.y).abs() < 0.01);
-            wires.push(Wire { source: Source::Relationship(format!("{}->{}", t.nodes[p].id, x.id)), ..line(format!("{}->{}", t.nodes[p].id, x.id), pts2, Head::None, format!("{} {} {}", x.label, if org { "reports to" } else { "is under" }, t.nodes[p].label)) });
+            if x.link_up {
+                pts2.reverse();
+            }
+            let rel = x.link.clone().unwrap_or_else(|| format!("{}->{}", t.nodes[p].id, x.id));
+            wires.push(Wire { source: Source::Relationship(rel), ..line(format!("{}->{}", t.nodes[p].id, x.id), pts2, Head::None, format!("{} {} {}", x.label, if org { "reports to" } else { "is under" }, t.nodes[p].label)) });
+        }
+        // A second line: an elbow between the two boxes, a quarter off centre so it leaves the
+        // tree's own stems, through the gap above the lower level or else below the upper one,
+        // whichever runs through no other box.
+        for (q, rel, up) in &x.also {
+            let q = idx(q).unwrap_or_default();
+            let (a, b) = (at[q], at[i]);
+            let toward = |s: Rect, o: Rect| s.center().x + if o.center().x < s.center().x { -s.w / 4.0 } else { s.w / 4.0 };
+            let end = |s: Rect, ds: usize, dother: usize| if ds < dother { s.y + s.h } else { s.y };
+            let (lo, hi) = (depth[q].max(depth[i]), depth[q].min(depth[i]));
+            let mut chans = vec![level_y[lo] - 16.0];
+            if lo != hi {
+                chans.push(level_y[hi] + level_h[hi] + 16.0);
+            }
+            let (pa, pb) = (pt(toward(a, b), end(a, depth[q], depth[i])), pt(toward(b, a), end(b, depth[i], depth[q])));
+            let path = |c: f32| vec![pa, pt(pa.x, c), pt(pb.x, c), pb];
+            let clear = |p: &Vec<Point>| !p.windows(2).any(|s| (0..at.len()).any(|k| k != i && k != q && crate::kit::hits(s[0], s[1], &at[k])));
+            let mut pts = chans.iter().map(|&c| path(c)).find(clear).unwrap_or_else(|| path(chans[0]));
+            if *up {
+                pts.reverse();
+            }
+            let name = format!("{} {} {}", x.label, if org { "also reports to" } else { "is also under" }, t.nodes[q].label);
+            wires.push(Wire { source: Source::Relationship(rel.clone()), dashed: true, ..line(format!("{}->{}/also", t.nodes[q].id, x.id), pts, Head::None, name) });
         }
     }
     let mut legend = vec![(Swatch::Line, if org { "reports to".to_owned() } else { "parent to child".into() }), (Swatch::StrongBox, "the root".into())];
+    if t.nodes.iter().any(|x| !x.also.is_empty()) {
+        legend.push((Swatch::Dashed, if org { "also reports to".into() } else { "also under".into() }));
+    }
     if t.nodes.iter().any(|x| x.dashed) {
         legend.push((Swatch::DashedBox, if org { "vacant position".into() } else { "planned".into() }));
     }
@@ -178,6 +223,8 @@ pub fn tree(n: Notation, t: &Tree) -> Result<Figure, String> {
 
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct Level {
+    /// The model element it shows, if any: the level's (or stage's bar and text's) source.
+    pub id: Option<String>,
     pub label: String,
     pub value: Option<f64>,
     pub note: String,
@@ -226,8 +273,9 @@ pub fn pyramid(p: &Ranked) -> Result<Figure, String> {
             let (tw, th) = measure(&lines);
             let text = r(w + 24.0, y + (LEVEL_H - th) / 2.0 - 2.0, tw + 4.0, th + 4.0);
             let name = format!("Stage {} of {k}, {}: {}{}{}{}", i + 1, l.label, fmt_value(vals[i]), kept.as_ref().map_or(String::new(), |k| format!(", {k}")), if l.note.is_empty() { String::new() } else { format!(", {}", l.note) }, if l.focal { ", focal" } else { "" });
-            blocks.push(Block { depth: if l.focal { 0 } else { 1 }, accent: l.focal, ..block(format!("bar-{i}"), Role::Mark, Outline::Box, bar, format!("Bar of {}", l.label)) });
-            blocks.push(Block { runs: centred(text, &lines).into_iter().map(|mut r| { r.align = crate::architecture::Align::Start; r }).collect(), accent: false, ..block(format!("level-{i}"), Role::Node, Outline::Text, text, name) });
+            let source = l.id.clone().map_or(Source::ViewOnly, Source::Element);
+            blocks.push(Block { source: source.clone(), depth: if l.focal { 0 } else { 1 }, accent: l.focal, ..block(format!("bar-{i}"), Role::Mark, Outline::Box, bar, format!("Bar of {}", l.label)) });
+            blocks.push(Block { source, runs: centred(text, &lines).into_iter().map(|mut r| { r.align = crate::architecture::Align::Start; r }).collect(), accent: false, ..block(format!("level-{i}"), Role::Node, Outline::Text, text, name) });
         }
         let mut f = finish(Notation::Pyramid, &p.title, blocks, Vec::new(), vec![(Swatch::Mark(1), "a stage: its width is its value".into()), (Swatch::AccentBox, "the drop-off that matters".into())]);
         if !p.levels.iter().any(|l| l.focal) {
@@ -255,7 +303,7 @@ pub fn pyramid(p: &Ranked) -> Result<Figure, String> {
         let at = r(c - bottom / 2.0, y, bottom, LEVEL_H);
         let text = r(c - top / 2.0 + 12.0, y, top - 24.0, LEVEL_H);
         let name = format!("Level {} of {k} from the top, {}{}{}", i + 1, l.label, if l.note.is_empty() { String::new() } else { format!(", {}", l.note) }, if l.focal { ", focal" } else { "" });
-        blocks.push(Block { runs: centred(text, &lines[i]), depth: [1, 0, 2][i % 3], accent: l.focal, ..block(format!("level-{i}"), Role::Node, Outline::Polygon(poly), at, name) });
+        blocks.push(Block { source: l.id.clone().map_or(Source::ViewOnly, Source::Element), runs: centred(text, &lines[i]), depth: [1, 0, 2][i % 3], accent: l.focal, ..block(format!("level-{i}"), Role::Node, Outline::Polygon(poly), at, name) });
     }
     let mut legend = vec![(Swatch::Box, "a level: the narrower, the fewer or the more fundamental".to_owned())];
     if p.levels.iter().any(|l| l.focal) {
@@ -270,6 +318,8 @@ pub fn pyramid(p: &Ranked) -> Result<Figure, String> {
 
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Region {
+    /// The model element (member) it shows, if any.
+    pub id: Option<String>,
     /// The sets it is in, by index: [0] is only the first set, [0, 1] both of the first two.
     pub sets: Vec<usize>,
     pub label: String,
@@ -280,6 +330,8 @@ pub struct Region {
 pub struct Venn {
     pub title: String,
     pub sets: Vec<String>,
+    /// The model element each set shows, by index as `sets`; missing or shorter: view-only.
+    pub set_ids: Vec<String>,
     pub regions: Vec<Region>,
 }
 
@@ -305,7 +357,7 @@ pub fn venn(v: &Venn) -> Result<Figure, String> {
         let edge = pt(c.x + dir.x / len * (rad + 20.0), c.y + dir.y / len * (rad + 20.0));
         let w = text_w(&upper(s), 10.0, true) + 8.0;
         let at = r(if dir.x < -0.2 { edge.x - w } else if dir.x > 0.2 { edge.x } else { edge.x - w / 2.0 }, edge.y - 10.0, w, 20.0);
-        blocks.push(Block { runs: centred(at, &[ln(upper(s), 10.0, true, Tone::Strong)]), ..block(format!("name-{i}"), Role::Band, Outline::Text, at, format!("Set {s}")) });
+        blocks.push(Block { source: v.set_ids.get(i).cloned().map_or(Source::ViewOnly, Source::Element), runs: centred(at, &[ln(upper(s), 10.0, true, Tone::Strong)]), ..block(format!("name-{i}"), Role::Band, Outline::Text, at, format!("Set {s}")) });
     }
     let all: Vec<usize> = (0..k).collect();
     for (j, g) in v.regions.iter().enumerate() {
@@ -333,7 +385,7 @@ pub fn venn(v: &Venn) -> Result<Figure, String> {
         let at = r(spot.x - w / 2.0 - 5.0, spot.y - h / 2.0 - 4.0, w + 10.0, h + 8.0);
         let names: Vec<&str> = g.sets.iter().map(|&s| v.sets[s].as_str()).collect();
         let where_ = if g.sets.len() == 1 { format!("only in {}", names[0]) } else { format!("in {}", names.join(" and ")) };
-        blocks.push(Block { runs: centred(at, &lines), accent: g.focal, ..block(format!("region-{j}"), Role::Node, if g.focal { Outline::Box } else { Outline::Text }, at, format!("{}: {where_}{}", g.label, if g.focal { ", focal" } else { "" })) });
+        blocks.push(Block { source: g.id.clone().map_or(Source::ViewOnly, Source::Element), runs: centred(at, &lines), accent: g.focal, ..block(format!("region-{j}"), Role::Node, if g.focal { Outline::Box } else { Outline::Text }, at, format!("{}: {where_}{}", g.label, if g.focal { ", focal" } else { "" })) });
     }
     let mut legend = vec![(Swatch::Line, "a set; where circles overlap, what is in both".to_owned())];
     if v.regions.iter().any(|g| g.focal) {
@@ -348,6 +400,8 @@ pub fn venn(v: &Venn) -> Result<Figure, String> {
 
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct Part {
+    /// The model element it shows, if any.
+    pub id: Option<String>,
     pub group: String,
     pub label: String,
     pub value: f64,
@@ -396,7 +450,7 @@ pub fn treemap(t: &Treemap) -> Result<Figure, String> {
             let (tw, th) = measure(&lines);
             let runs = if tw <= at.w - 12.0 && th <= at.h - 6.0 { centred(at, &lines) } else { Vec::new() };
             let name = format!("{} in {g}: {} {}, {:.0} % of the whole{}", p.label, fmt_value(p.value), t.unit, p.value / total * 100.0, if p.focal { ", focal" } else { "" });
-            blocks.push(Block { runs, depth: [0, 2, 1][gi % 3], accent: p.focal, ..block(format!("part-{gi}-{}", p.label), Role::Node, Outline::Box, at, name) });
+            blocks.push(Block { source: p.id.clone().map_or(Source::ViewOnly, Source::Element), runs, depth: [0, 2, 1][gi % 3], accent: p.focal, ..block(format!("part-{gi}-{}", p.label), Role::Node, Outline::Box, at, name) });
             y += ph;
         }
         x += gw + 4.0;
@@ -490,15 +544,30 @@ pub struct Cycle {
     /// (stage, note) in order; the last leads back to the first.
     pub stages: Vec<(String, String)>,
     pub focal: Option<usize>,
+    /// The model's links as (from stage, to stage, relationship id); only these are drawn, each
+    /// from a stage to the next. `None`: every stage leads to the next and the last to the first.
+    pub links: Option<Vec<(usize, usize, String)>>,
+    /// The model element each stage shows, by index as `stages`; missing or shorter: view-only.
+    pub stage_ids: Vec<String>,
 }
 
 /// Stages around a circle, clockwise from the top, each leading to the next by an arc and the
-/// last back to the first; the hub in the middle. Refused for fewer than three stages.
+/// last back to the first; the hub in the middle. With the model's links given, only those arcs
+/// are drawn and a missing one is noted. Refused for fewer than three stages, or a link that
+/// does not lead from a stage to the next.
 pub fn flywheel(c: &Cycle) -> Result<Figure, String> {
     let k = c.stages.len();
     if k < 3 {
         return Err(format!("a loop needs at least three stages, not {k}"));
     }
+    if let Some((a, b, id)) = c.links.iter().flatten().find(|(a, b, _)| *a >= k || *b != (*a + 1) % k) {
+        return Err(format!("link {id} from stage {a} to {b} does not lead to the next stage; order the stages along the links"));
+    }
+    // The relationship each stage leads on by; view-only for a closed loop the host did not detail.
+    let link = |i: usize| match &c.links {
+        None => Some(Source::ViewOnly),
+        Some(ls) => ls.iter().find(|l| l.0 == i).map(|l| Source::Relationship(l.2.clone())),
+    };
     let lines: Vec<Vec<crate::kit::Line>> = c.stages.iter().map(|(s, n)| titled(s, 16, n)).collect();
     let size: Vec<(f32, f32)> = lines.iter().map(|l| around(&Outline::Box, measure(l), (120.0, 44.0))).collect();
     let hub_lines = titled(&c.hub, 14, "");
@@ -516,22 +585,30 @@ pub fn flywheel(c: &Cycle) -> Result<Figure, String> {
     let mut wires = Vec::new();
     for (i, (s, n)) in c.stages.iter().enumerate() {
         let focal = c.focal == Some(i);
-        let next = &c.stages[(i + 1) % k].0;
-        blocks.push(Block { runs: centred(at[i], &lines[i]), accent: focal, ..block(format!("stage-{i}"), Role::Node, Outline::Box, at[i], format!("Stage {} of {k}, {s}{}, leads to {next}{}", i + 1, if n.is_empty() { String::new() } else { format!(", {n}") }, if focal { ", focal" } else { "" })) });
+        let next = if link(i).is_some() { format!(", leads to {}", c.stages[(i + 1) % k].0) } else { String::new() };
+        blocks.push(Block { source: c.stage_ids.get(i).cloned().map_or(Source::ViewOnly, Source::Element), runs: centred(at[i], &lines[i]), accent: focal, ..block(format!("stage-{i}"), Role::Node, Outline::Box, at[i], format!("Stage {} of {k}, {s}{}{next}{}", i + 1, if n.is_empty() { String::new() } else { format!(", {n}") }, if focal { ", focal" } else { "" })) });
     }
     let grow = |a: Rect| r(a.x - 8.0, a.y - 8.0, a.w + 16.0, a.h + 16.0);
+    let mut open = Vec::new();
     for i in 0..k {
         let j = (i + 1) % k;
+        let Some(source) = link(i) else {
+            open.push(format!("{} to {}", c.stages[i].0, c.stages[j].0));
+            continue;
+        };
         let (a0, a1) = (angle(i).to_degrees(), angle(i).to_degrees() + 360.0 / k as f32);
         let pts: Vec<Point> = (0..=360).map(|s| a0 + (a1 - a0) * s as f32 / 360.0).map(|d| pt(rad * d.to_radians().cos(), rad * d.to_radians().sin())).filter(|p| !grow(at[i]).contains(*p) && !grow(at[j]).contains(*p)).collect();
-        wires.push(Wire { accent: c.focal == Some(i), ..line(format!("arc-{i}"), pts, Head::Arrow, format!("{} leads to {}", c.stages[i].0, c.stages[j].0)) });
+        wires.push(Wire { source, accent: c.focal == Some(i), ..line(format!("arc-{i}"), pts, Head::Arrow, format!("{} leads to {}", c.stages[i].0, c.stages[j].0)) });
     }
-    let mut legend = vec![(Swatch::Line, "leads to; the last stage feeds the first".to_owned())];
+    let mut legend = vec![(Swatch::Line, if open.is_empty() { "leads to; the last stage feeds the first".to_owned() } else { "leads to".into() })];
     if c.focal.is_some() {
         legend.push((Swatch::AccentBox, "the stage that matters".into()));
     }
     let mut f = finish(Notation::Flywheel, &c.title, blocks, wires, legend);
     budget(&mut f.notes, "stages", k, 7, "merge stages");
+    if !open.is_empty() {
+        f.notes.push(format!("The loop is open: the model has no link from {}; none is drawn.", open.join(", nor from ")));
+    }
     Ok(f)
 }
 
@@ -539,7 +616,7 @@ pub fn flywheel(c: &Cycle) -> Result<Figure, String> {
 
 /// A product's documentation: three sections, eight pages, one planned.
 pub fn docs_tree() -> Tree {
-    let n = |id: &str, parent: Option<&str>, label: &str| TreeNode { id: id.into(), parent: parent.map(Into::into), label: label.into(), note: String::new(), focal: false, dashed: false };
+    let n = |id: &str, parent: Option<&str>, label: &str| TreeNode { id: id.into(), parent: parent.map(Into::into), label: label.into(), note: String::new(), ..TreeNode::default() };
     let mut nodes = vec![
         n("docs", None, "Documentation"),
         n("start", Some("docs"), "Getting started"),
@@ -560,7 +637,7 @@ pub fn docs_tree() -> Tree {
 
 /// A small engineering org with one vacancy.
 pub fn engineering_org() -> Tree {
-    let n = |id: &str, parent: Option<&str>, label: &str, role: &str| TreeNode { id: id.into(), parent: parent.map(Into::into), label: label.into(), note: role.into(), focal: false, dashed: false };
+    let n = |id: &str, parent: Option<&str>, label: &str, role: &str| TreeNode { id: id.into(), parent: parent.map(Into::into), label: label.into(), note: role.into(), ..TreeNode::default() };
     let mut nodes = vec![
         n("cto", None, "Maria Rossi", "CTO"),
         n("plat", Some("cto"), "Jon Park", "Head of platform"),
@@ -577,7 +654,7 @@ pub fn engineering_org() -> Tree {
 
 /// The testing pyramid.
 pub fn testing_pyramid() -> Ranked {
-    let l = |label: &str, note: &str| Level { label: label.into(), value: None, note: note.into(), focal: false };
+    let l = |label: &str, note: &str| Level { label: label.into(), value: None, note: note.into(), ..Level::default() };
     let mut levels = vec![l("Manual", "exploratory"), l("End to end", "slow, few"), l("Integration", "services together"), l("Unit", "fast, many")];
     levels[2].focal = true;
     Ranked { title: "Testing pyramid".into(), levels, funnel: false }
@@ -585,7 +662,7 @@ pub fn testing_pyramid() -> Ranked {
 
 /// A sign-up funnel; the biggest drop is focal.
 pub fn signup_funnel() -> Ranked {
-    let l = |label: &str, v: f64| Level { label: label.into(), value: Some(v), note: String::new(), focal: false };
+    let l = |label: &str, v: f64| Level { label: label.into(), value: Some(v), ..Level::default() };
     let mut levels = vec![l("Visited", 12000.0), l("Started sign-up", 3400.0), l("Verified email", 2900.0), l("First project", 1100.0)];
     levels[3].focal = true;
     Ranked { title: "Sign-up funnel".into(), levels, funnel: true }
@@ -593,15 +670,15 @@ pub fn signup_funnel() -> Ranked {
 
 /// Skills of three roles.
 pub fn skills() -> Venn {
-    let g = |sets: &[usize], label: &str| Region { sets: sets.to_vec(), label: label.into(), focal: false };
+    let g = |sets: &[usize], label: &str| Region { sets: sets.to_vec(), label: label.into(), ..Region::default() };
     let mut regions = vec![g(&[0], "Statistics"), g(&[1], "Software"), g(&[2], "Domain"), g(&[0, 1], "Machine learning"), g(&[1, 2], "Tools"), g(&[0, 2], "Research"), g(&[0, 1, 2], "Data science")];
     regions[6].focal = true;
-    Venn { title: "Where data science sits".into(), sets: vec!["Maths".into(), "Code".into(), "Business".into()], regions }
+    Venn { title: "Where data science sits".into(), sets: vec!["Maths".into(), "Code".into(), "Business".into()], regions, ..Venn::default() }
 }
 
 /// A cloud bill by service.
 pub fn cloud_bill() -> Treemap {
-    let p = |group: &str, label: &str, value: f64| Part { group: group.into(), label: label.into(), value, focal: false };
+    let p = |group: &str, label: &str, value: f64| Part { group: group.into(), label: label.into(), value, ..Part::default() };
     let mut parts = vec![
         p("Compute", "Web servers", 18.0),
         p("Compute", "Batch jobs", 9.0),
@@ -630,7 +707,7 @@ pub fn late_releases() -> Fishbone {
 /// A marketplace flywheel.
 pub fn marketplace() -> Cycle {
     let s = |a: &str, b: &str| (a.to_owned(), b.to_owned());
-    Cycle { title: "Marketplace flywheel".into(), hub: "Growth".into(), stages: vec![s("More sellers", ""), s("More choice", ""), s("Better experience", ""), s("More buyers", ""), s("Lower prices", "")], focal: Some(2) }
+    Cycle { title: "Marketplace flywheel".into(), hub: "Growth".into(), stages: vec![s("More sellers", ""), s("More choice", ""), s("Better experience", ""), s("More buyers", ""), s("Lower prices", "")], focal: Some(2), links: None, stage_ids: Vec::new() }
 }
 
 #[cfg(test)]
@@ -683,5 +760,105 @@ mod tests {
         assert!(treemap(&gone).is_err());
         assert_eq!(fmt_value(12000.0), "12,000");
         assert_eq!((fmt_value(f64::MIN), fmt_value(f64::INFINITY)), ("-9,223,372,036,854,775,808".to_owned(), "?".to_owned()), "never an overflow");
+    }
+
+    // ADR-023: an org chart's wire is the model's relationship, kept in its recorded direction.
+    #[test]
+    fn org_chart_wires_keep_the_recorded_relationship_and_direction() {
+        let mut t = engineering_org();
+        t.nodes[1].link = Some("rel:plat-in-cto".into());
+        t.nodes[1].link_up = true;
+        let plain = tree(Notation::OrgChart, &engineering_org()).unwrap();
+        let o = tree(Notation::OrgChart, &t).unwrap();
+        let w = o.wires.iter().find(|w| w.id == "cto->plat").unwrap();
+        assert_eq!(w.source, Source::Relationship("rel:plat-in-cto".into()));
+        let (child, unit) = (o.block("plat").unwrap().rect, o.block("cto").unwrap().rect);
+        assert!(child.y > unit.y + unit.h, "the unit stays above the role");
+        assert!((w.points[0].y - child.y).abs() < 0.01 && (w.points.last().unwrap().y - (unit.y + unit.h)).abs() < 0.01, "points run role to unit, as recorded");
+        let p = plain.wires.iter().find(|w| w.id == "cto->plat").unwrap();
+        assert_eq!(w.points.iter().rev().collect::<Vec<_>>(), p.points.iter().collect::<Vec<_>>(), "the same line");
+        assert_eq!(p.source, Source::Relationship("cto->plat".into()), "unchanged without a link");
+    }
+
+    // ADR-023: a second parent is drawn too, as a dashed second line with its own relationship.
+    #[test]
+    fn a_second_parent_is_a_dashed_wire_with_its_relationship() {
+        let plain = tree(Notation::OrgChart, &engineering_org()).unwrap();
+        let mut t = engineering_org();
+        t.nodes[5].also = vec![("plat".into(), "rel:web-in-plat".into(), true)];
+        let o = tree(Notation::OrgChart, &t).unwrap();
+        assert_clean(&o);
+        let w = o.wires.iter().find(|w| w.source == Source::Relationship("rel:web-in-plat".into())).unwrap();
+        assert!(w.dashed);
+        let (web, plat) = (o.block("web").unwrap().rect, o.block("plat").unwrap().rect);
+        let (s, e) = (w.points[0], *w.points.last().unwrap());
+        assert!((s.y - web.y).abs() < 0.01 && (web.x..=web.x + web.w).contains(&s.x), "starts at the role, as recorded");
+        assert!((e.y - (plat.y + plat.h)).abs() < 0.01 && (plat.x..=plat.x + plat.w).contains(&e.x), "ends at the second unit");
+        assert!(o.legend.iter().any(|l| l.0 == Swatch::Dashed) && !plain.legend.iter().any(|l| l.0 == Swatch::Dashed));
+        assert_eq!((o.blocks.clone(), o.wires.len()), (plain.blocks.clone(), plain.wires.len() + 1), "the layout is unchanged");
+        assert!(plain.wires.iter().all(|p| o.wires.contains(p)));
+        t.nodes[5].also[0].0 = "nobody".into();
+        assert!(tree(Notation::OrgChart, &t).is_err(), "an unknown parent");
+    }
+
+    // ADR-023: levels, stages, sets, members and parts name the element they show.
+    #[test]
+    fn ranked_venn_and_treemap_marks_carry_their_element() {
+        let mut p = signup_funnel();
+        p.levels[0].id = Some("e:visited".into());
+        let f = pyramid(&p).unwrap();
+        assert_eq!([f.block("bar-0").unwrap().source.id(), f.block("level-0").unwrap().source.id(), f.block("bar-1").unwrap().source.id()], [Some("e:visited"), Some("e:visited"), None]);
+        let mut p = testing_pyramid();
+        p.levels[2].id = Some("e:integration".into());
+        assert_eq!(pyramid(&p).unwrap().block("level-2").unwrap().source, Source::Element("e:integration".into()));
+        let mut v = skills();
+        v.set_ids = vec!["e:maths".into()];
+        v.regions[6].id = Some("e:ds".into());
+        let f = venn(&v).unwrap();
+        assert_eq!([f.block("name-0").unwrap().source.id(), f.block("name-1").unwrap().source.id(), f.block("region-6").unwrap().source.id()], [Some("e:maths"), None, Some("e:ds")]);
+        let mut tm = cloud_bill();
+        tm.parts[5].id = Some("e:warehouse".into());
+        assert_eq!(treemap(&tm).unwrap().block("part-2-Warehouse").unwrap().source, Source::Element("e:warehouse".into()));
+    }
+
+    // ADR-023: membership is shown by position: a region's mark is inside exactly the circles of its sets.
+    #[test]
+    fn a_region_sits_inside_exactly_its_sets() {
+        for v in [skills(), Venn { sets: vec!["a".into(), "b".into()], regions: [&[0][..], &[1], &[0, 1]].map(|s| Region { sets: s.to_vec(), label: "Member".into(), ..Region::default() }).to_vec(), ..Venn::default() }] {
+            let f = venn(&v).unwrap();
+            for (j, g) in v.regions.iter().enumerate() {
+                let a = f.block(&format!("region-{j}")).unwrap().rect;
+                // A two-set label's padded corner may reach a third circle (skills: 123 and 127 of 130), so only its centre counts.
+                let pts = if g.sets.len() == 1 { vec![pt(a.x, a.y), pt(a.x + a.w, a.y), pt(a.x, a.y + a.h), pt(a.x + a.w, a.y + a.h), a.center()] } else { vec![a.center()] };
+                for i in 0..v.sets.len() {
+                    let ring = &f.wires.iter().find(|w| w.id == format!("set-{i}")).unwrap().points[1..];
+                    let c = pt(ring.iter().map(|p| p.x).sum::<f32>() / ring.len() as f32, ring.iter().map(|p| p.y).sum::<f32>() / ring.len() as f32);
+                    let rad = ((ring[0].x - c.x).powi(2) + (ring[0].y - c.y).powi(2)).sqrt();
+                    let ins = pts.iter().map(|p| ((p.x - c.x).powi(2) + (p.y - c.y).powi(2)).sqrt() < rad).collect::<Vec<_>>();
+                    assert!(ins.iter().all(|&x| x == g.sets.contains(&i)), "{} and set {i}: {ins:?}", g.label);
+                }
+            }
+        }
+    }
+
+    // An open loop draws only the model's links and says it is open; no edge is invented.
+    #[test]
+    fn an_open_loop_draws_only_its_links_and_is_noted() {
+        let mut c = marketplace();
+        c.links = Some((0..4).map(|i| (i, i + 1, format!("rel:{i}"))).collect());
+        let f = flywheel(&c).unwrap();
+        assert_eq!(f.wires.len(), 4);
+        assert!(f.wires.iter().all(|w| matches!(&w.source, Source::Relationship(r) if r.starts_with("rel:"))));
+        assert!(f.wires.iter().all(|w| w.id != "arc-4"), "no link from the last stage to the first");
+        assert!(f.notes.iter().any(|n| n.contains("open") && n.contains("Lower prices to More sellers")), "{:?}", f.notes);
+        assert!(!f.block("stage-4").unwrap().name.contains("leads to"));
+        assert_clean(&f);
+        c.stage_ids = vec!["e:sellers".into()];
+        let f = flywheel(&c).unwrap();
+        assert_eq!([f.block("stage-0").unwrap().source.id(), f.block("stage-1").unwrap().source.id()], [Some("e:sellers"), None]);
+        c.links = Some(vec![(0, 2, "rel:skip".into())]);
+        assert!(flywheel(&c).is_err(), "a link that skips a stage");
+        let closed = flywheel(&marketplace()).unwrap();
+        assert_eq!((closed.wires.len(), closed.notes.len()), (5, 0), "closed as before without links");
     }
 }

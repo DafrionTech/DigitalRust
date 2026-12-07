@@ -107,10 +107,10 @@
   },
   "diagram_type": "architecture",
   "renderer": "dafrion-graph/1.0.0",
-  "revision": "5f120904bb43b6687acbc8649c7b8951a8be21388192822e0f27917345bc1a64",
-  "digest": "8705464ca8e79fedafb2894c5d852193cea670006ca253d5b86dac4280beb908",
-  "digest_repeat": "8705464ca8e79fedafb2894c5d852193cea670006ca253d5b86dac4280beb908",
-  "revision_repeat": "5f120904bb43b6687acbc8649c7b8951a8be21388192822e0f27917345bc1a64",
+  "revision": "1546e5752cacb942680e909072835d47cdb3e293dfc53bd7410178710cc5136c",
+  "digest": "2d8f1b6ddf0881c3c9ffee37acdaf49d9876d293c54ca241893e9966486cf175",
+  "digest_repeat": "2d8f1b6ddf0881c3c9ffee37acdaf49d9876d293c54ca241893e9966486cf175",
+  "revision_repeat": "1546e5752cacb942680e909072835d47cdb3e293dfc53bd7410178710cc5136c",
   "view_iri": "urn:dafrion:diagram:preview:8181b5420e8b9f52031859ba2a762657",
   "size": [
    1466.0,
@@ -326,10 +326,10 @@
   },
   "diagram_type": "it_current_state",
   "renderer": "dafrion-structure/1.0.0",
-  "revision": "5f120904bb43b6687acbc8649c7b8951a8be21388192822e0f27917345bc1a64",
+  "revision": "1546e5752cacb942680e909072835d47cdb3e293dfc53bd7410178710cc5136c",
   "digest": "af48bb4db79317b5733688201e62e0b9680ed37a442bc93194b806a6e2446e5d",
   "digest_repeat": "af48bb4db79317b5733688201e62e0b9680ed37a442bc93194b806a6e2446e5d",
-  "revision_repeat": "5f120904bb43b6687acbc8649c7b8951a8be21388192822e0f27917345bc1a64",
+  "revision_repeat": "1546e5752cacb942680e909072835d47cdb3e293dfc53bd7410178710cc5136c",
   "view_iri": "urn:dafrion:diagram:preview:c58806c71624e4748218b74839c7e6b9",
   "size": [
    580.0,
@@ -506,10 +506,10 @@
   },
   "diagram_type": "high_level",
   "renderer": "dafrion-structure/1.0.0",
-  "revision": "5f120904bb43b6687acbc8649c7b8951a8be21388192822e0f27917345bc1a64",
+  "revision": "1546e5752cacb942680e909072835d47cdb3e293dfc53bd7410178710cc5136c",
   "digest": "7c98737e258b63f7a9ef5eaa2bc82df03a6af5a2b0d35b83834e4fe5b961d748",
   "digest_repeat": "7c98737e258b63f7a9ef5eaa2bc82df03a6af5a2b0d35b83834e4fe5b961d748",
-  "revision_repeat": "5f120904bb43b6687acbc8649c7b8951a8be21388192822e0f27917345bc1a64",
+  "revision_repeat": "1546e5752cacb942680e909072835d47cdb3e293dfc53bd7410178710cc5136c",
   "view_iri": "urn:dafrion:diagram:preview:8b61ea49aae34aea47a6b127ef9a22ca",
   "size": [
    352.0,
@@ -579,7 +579,7 @@
   "actuals": null,
   "problems": [],
   "status": "CORE_PASS_NATIVE_UNVERIFIED",
-  "final": "FAILED"
+  "final": "PASS"
  },
  {
   "key": "deployment",
@@ -718,10 +718,10 @@
   },
   "diagram_type": "deployment",
   "renderer": "dafrion-structure/1.0.0",
-  "revision": "5f120904bb43b6687acbc8649c7b8951a8be21388192822e0f27917345bc1a64",
+  "revision": "1546e5752cacb942680e909072835d47cdb3e293dfc53bd7410178710cc5136c",
   "digest": "e9ad7327f59182dfb7cfd0a3b9d25b8cb93762dd00980b8d9df71bed3fecbbdc",
   "digest_repeat": "e9ad7327f59182dfb7cfd0a3b9d25b8cb93762dd00980b8d9df71bed3fecbbdc",
-  "revision_repeat": "5f120904bb43b6687acbc8649c7b8951a8be21388192822e0f27917345bc1a64",
+  "revision_repeat": "1546e5752cacb942680e909072835d47cdb3e293dfc53bd7410178710cc5136c",
   "view_iri": "urn:dafrion:diagram:preview:177543101f86094e27fd2f2719b0b438",
   "size": [
    2120.0,
@@ -905,10 +905,10 @@
   },
   "diagram_type": "nested",
   "renderer": "dafrion-hierarchy/1.0.0",
-  "revision": "5f120904bb43b6687acbc8649c7b8951a8be21388192822e0f27917345bc1a64",
+  "revision": "1546e5752cacb942680e909072835d47cdb3e293dfc53bd7410178710cc5136c",
   "digest": "4011a4dc117be5d6d7d8c97137536d86afa390c0574e24b424ace5bb6ec4929c",
   "digest_repeat": "4011a4dc117be5d6d7d8c97137536d86afa390c0574e24b424ace5bb6ec4929c",
-  "revision_repeat": "5f120904bb43b6687acbc8649c7b8951a8be21388192822e0f27917345bc1a64",
+  "revision_repeat": "1546e5752cacb942680e909072835d47cdb3e293dfc53bd7410178710cc5136c",
   "view_iri": "urn:dafrion:diagram:preview:a1f1a6e88c824ca1657248b0386594ee",
   "size": [
    652.0,
@@ -1287,10 +1287,10 @@
   },
   "diagram_type": "flowchart",
   "renderer": "dafrion-process/1.0.0",
-  "revision": "5f120904bb43b6687acbc8649c7b8951a8be21388192822e0f27917345bc1a64",
+  "revision": "1546e5752cacb942680e909072835d47cdb3e293dfc53bd7410178710cc5136c",
   "digest": "024be545c984f3f17015f941a11b6d35f47f0886fcd094a160b6a38d94d5bbab",
   "digest_repeat": "024be545c984f3f17015f941a11b6d35f47f0886fcd094a160b6a38d94d5bbab",
-  "revision_repeat": "5f120904bb43b6687acbc8649c7b8951a8be21388192822e0f27917345bc1a64",
+  "revision_repeat": "1546e5752cacb942680e909072835d47cdb3e293dfc53bd7410178710cc5136c",
   "view_iri": "urn:dafrion:diagram:preview:125735dea8977c13eb667474c58f86d8",
   "size": [
    327.0,
@@ -1506,10 +1506,10 @@
   },
   "diagram_type": "process",
   "renderer": "dafrion-process/1.0.0",
-  "revision": "5f120904bb43b6687acbc8649c7b8951a8be21388192822e0f27917345bc1a64",
+  "revision": "1546e5752cacb942680e909072835d47cdb3e293dfc53bd7410178710cc5136c",
   "digest": "7e3c75fd827f7db115e47aefbef1c2213fe1e558acd305fc7363ce90e7ccf8cf",
   "digest_repeat": "7e3c75fd827f7db115e47aefbef1c2213fe1e558acd305fc7363ce90e7ccf8cf",
-  "revision_repeat": "5f120904bb43b6687acbc8649c7b8951a8be21388192822e0f27917345bc1a64",
+  "revision_repeat": "1546e5752cacb942680e909072835d47cdb3e293dfc53bd7410178710cc5136c",
   "view_iri": "urn:dafrion:diagram:preview:462669ae621e816cd93abdc483565ab0",
   "size": [
    940.0,
@@ -1680,10 +1680,10 @@
   },
   "diagram_type": "data_flow",
   "renderer": "dafrion-structure/1.0.0",
-  "revision": "5f120904bb43b6687acbc8649c7b8951a8be21388192822e0f27917345bc1a64",
+  "revision": "1546e5752cacb942680e909072835d47cdb3e293dfc53bd7410178710cc5136c",
   "digest": "132510fbaaf0802e04daa3e42564509f50385bf3e9d67750048ef8ff46d9f590",
   "digest_repeat": "132510fbaaf0802e04daa3e42564509f50385bf3e9d67750048ef8ff46d9f590",
-  "revision_repeat": "5f120904bb43b6687acbc8649c7b8951a8be21388192822e0f27917345bc1a64",
+  "revision_repeat": "1546e5752cacb942680e909072835d47cdb3e293dfc53bd7410178710cc5136c",
   "view_iri": "urn:dafrion:diagram:preview:8d46ddc8359533e561b07afd39786ede",
   "size": [
    1016.0,
@@ -1748,7 +1748,7 @@
   "actuals": null,
   "problems": [],
   "status": "CORE_PASS_NATIVE_UNVERIFIED",
-  "final": "CORE_PASS_NATIVE_UNVERIFIED"
+  "final": "PASS"
  },
  {
   "key": "sequence",
@@ -2013,10 +2013,10 @@
   },
   "diagram_type": "database_schema",
   "renderer": "dafrion-structure/1.0.0",
-  "revision": "5f120904bb43b6687acbc8649c7b8951a8be21388192822e0f27917345bc1a64",
+  "revision": "1546e5752cacb942680e909072835d47cdb3e293dfc53bd7410178710cc5136c",
   "digest": "60151de4346451d1aba3abe59d7c326f71841d0ead00fc5001048b02736deae0",
   "digest_repeat": "60151de4346451d1aba3abe59d7c326f71841d0ead00fc5001048b02736deae0",
-  "revision_repeat": "5f120904bb43b6687acbc8649c7b8951a8be21388192822e0f27917345bc1a64",
+  "revision_repeat": "1546e5752cacb942680e909072835d47cdb3e293dfc53bd7410178710cc5136c",
   "view_iri": "urn:dafrion:diagram:preview:9e868222a487490304cafbd0be5ae35f",
   "size": [
    1736.0,
@@ -2084,7 +2084,7 @@
   "actuals": null,
   "problems": [],
   "status": "CORE_PASS_NATIVE_UNVERIFIED",
-  "final": "FAILED"
+  "final": "PASS"
  },
  {
   "key": "dependency",
@@ -2194,10 +2194,10 @@
   },
   "diagram_type": "dependency_graph",
   "renderer": "dafrion-graph/1.0.0",
-  "revision": "5f120904bb43b6687acbc8649c7b8951a8be21388192822e0f27917345bc1a64",
-  "digest": "9854ed1405a4d163e393db564957d9dc7a5ba384c35a3d99d3f11e7c5053966f",
-  "digest_repeat": "9854ed1405a4d163e393db564957d9dc7a5ba384c35a3d99d3f11e7c5053966f",
-  "revision_repeat": "5f120904bb43b6687acbc8649c7b8951a8be21388192822e0f27917345bc1a64",
+  "revision": "1546e5752cacb942680e909072835d47cdb3e293dfc53bd7410178710cc5136c",
+  "digest": "1ea654b7cedf58690411a80b7d2183e344814a6a186248ea8707560828e00b6f",
+  "digest_repeat": "1ea654b7cedf58690411a80b7d2183e344814a6a186248ea8707560828e00b6f",
+  "revision_repeat": "1546e5752cacb942680e909072835d47cdb3e293dfc53bd7410178710cc5136c",
   "view_iri": "urn:dafrion:diagram:preview:17cc47cc2775c6a0d9f3f0f954d694a8",
   "size": [
    1174.0,
@@ -2412,10 +2412,10 @@
   },
   "diagram_type": "uml_class",
   "renderer": "dafrion-structure/1.0.0",
-  "revision": "5f120904bb43b6687acbc8649c7b8951a8be21388192822e0f27917345bc1a64",
+  "revision": "1546e5752cacb942680e909072835d47cdb3e293dfc53bd7410178710cc5136c",
   "digest": "db6ff1d117a2fda5271bc90982309975c8d47a1118d6e7a6159154961033b3f3",
   "digest_repeat": "db6ff1d117a2fda5271bc90982309975c8d47a1118d6e7a6159154961033b3f3",
-  "revision_repeat": "5f120904bb43b6687acbc8649c7b8951a8be21388192822e0f27917345bc1a64",
+  "revision_repeat": "1546e5752cacb942680e909072835d47cdb3e293dfc53bd7410178710cc5136c",
   "view_iri": "urn:dafrion:diagram:preview:e2ffafbf1f9bb5f9fe890e40a4f88971",
   "size": [
    776.0,
@@ -2601,10 +2601,10 @@
   },
   "diagram_type": "er",
   "renderer": "dafrion-structure/1.0.0",
-  "revision": "5f120904bb43b6687acbc8649c7b8951a8be21388192822e0f27917345bc1a64",
+  "revision": "1546e5752cacb942680e909072835d47cdb3e293dfc53bd7410178710cc5136c",
   "digest": "4749d7b42fb0285b9153f12eda34f01318f2bda9b61a36dac614ae1a7fd6aed8",
   "digest_repeat": "4749d7b42fb0285b9153f12eda34f01318f2bda9b61a36dac614ae1a7fd6aed8",
-  "revision_repeat": "5f120904bb43b6687acbc8649c7b8951a8be21388192822e0f27917345bc1a64",
+  "revision_repeat": "1546e5752cacb942680e909072835d47cdb3e293dfc53bd7410178710cc5136c",
   "view_iri": "urn:dafrion:diagram:preview:1949e8b0dd318d21132c58e286d3063f",
   "size": [
    536.0,
@@ -2798,10 +2798,10 @@
   },
   "diagram_type": "tree",
   "renderer": "dafrion-hierarchy/1.0.0",
-  "revision": "5f120904bb43b6687acbc8649c7b8951a8be21388192822e0f27917345bc1a64",
+  "revision": "1546e5752cacb942680e909072835d47cdb3e293dfc53bd7410178710cc5136c",
   "digest": "9ef890e0f240c40a3294800775bef638efc014f851c39010bc23511734eb923f",
   "digest_repeat": "9ef890e0f240c40a3294800775bef638efc014f851c39010bc23511734eb923f",
-  "revision_repeat": "5f120904bb43b6687acbc8649c7b8951a8be21388192822e0f27917345bc1a64",
+  "revision_repeat": "1546e5752cacb942680e909072835d47cdb3e293dfc53bd7410178710cc5136c",
   "view_iri": "urn:dafrion:diagram:preview:7139526fa9d7ae29e063a17602201aca",
   "size": [
    1488.0,
@@ -2967,10 +2967,10 @@
   },
   "diagram_type": "org_chart",
   "renderer": "dafrion-hierarchy/1.0.0",
-  "revision": "5f120904bb43b6687acbc8649c7b8951a8be21388192822e0f27917345bc1a64",
+  "revision": "1546e5752cacb942680e909072835d47cdb3e293dfc53bd7410178710cc5136c",
   "digest": "8942e7da1aebb3b40e9e56bc28870af4ffcb89cca18061b8229227db9693ed64",
   "digest_repeat": "8942e7da1aebb3b40e9e56bc28870af4ffcb89cca18061b8229227db9693ed64",
-  "revision_repeat": "5f120904bb43b6687acbc8649c7b8951a8be21388192822e0f27917345bc1a64",
+  "revision_repeat": "1546e5752cacb942680e909072835d47cdb3e293dfc53bd7410178710cc5136c",
   "view_iri": "urn:dafrion:diagram:preview:792e4e0bef361983464b3eeb86c01d52",
   "size": [
    624.0,
@@ -3017,7 +3017,7 @@
   "actuals": null,
   "problems": [],
   "status": "CORE_PASS_NATIVE_UNVERIFIED",
-  "final": "FAILED"
+  "final": "PASS"
  },
  {
   "key": "pyramid",
@@ -3130,10 +3130,10 @@
   },
   "diagram_type": "pyramid_funnel",
   "renderer": "dafrion-sets/1.0.0",
-  "revision": "5f120904bb43b6687acbc8649c7b8951a8be21388192822e0f27917345bc1a64",
+  "revision": "1546e5752cacb942680e909072835d47cdb3e293dfc53bd7410178710cc5136c",
   "digest": "c4a5767111d2e735041437f25dd2329fe9c8895873d3825451053745f4c98946",
   "digest_repeat": "c4a5767111d2e735041437f25dd2329fe9c8895873d3825451053745f4c98946",
-  "revision_repeat": "5f120904bb43b6687acbc8649c7b8951a8be21388192822e0f27917345bc1a64",
+  "revision_repeat": "1546e5752cacb942680e909072835d47cdb3e293dfc53bd7410178710cc5136c",
   "view_iri": "urn:dafrion:diagram:preview:2d961eb9fe185209770e3c91bc180738",
   "size": [
    864.0,
@@ -3205,7 +3205,7 @@
   "actuals": null,
   "problems": [],
   "status": "CORE_PASS_NATIVE_UNVERIFIED",
-  "final": "CORE_PASS_NATIVE_UNVERIFIED"
+  "final": "PASS"
  },
  {
   "key": "venn",
@@ -3299,10 +3299,10 @@
   },
   "diagram_type": "venn",
   "renderer": "dafrion-sets/1.0.0",
-  "revision": "5f120904bb43b6687acbc8649c7b8951a8be21388192822e0f27917345bc1a64",
+  "revision": "1546e5752cacb942680e909072835d47cdb3e293dfc53bd7410178710cc5136c",
   "digest": "69c5a99ed91bb5224dfe43f6603dd4770ccff22948ba778b103b743d3998c7e8",
   "digest_repeat": "69c5a99ed91bb5224dfe43f6603dd4770ccff22948ba778b103b743d3998c7e8",
-  "revision_repeat": "5f120904bb43b6687acbc8649c7b8951a8be21388192822e0f27917345bc1a64",
+  "revision_repeat": "1546e5752cacb942680e909072835d47cdb3e293dfc53bd7410178710cc5136c",
   "view_iri": "urn:dafrion:diagram:preview:f33618eeef07e103648f65ce9544df2c",
   "size": [
    724.0,
@@ -3359,7 +3359,7 @@
   "actuals": null,
   "problems": [],
   "status": "CORE_PASS_NATIVE_UNVERIFIED",
-  "final": "CORE_PASS_NATIVE_UNVERIFIED"
+  "final": "PASS"
  },
  {
   "key": "treemap",
@@ -3490,10 +3490,10 @@
   },
   "diagram_type": "treemap",
   "renderer": "dafrion-chart/1.0.0",
-  "revision": "5f120904bb43b6687acbc8649c7b8951a8be21388192822e0f27917345bc1a64",
+  "revision": "1546e5752cacb942680e909072835d47cdb3e293dfc53bd7410178710cc5136c",
   "digest": "b0300b7690a91b15d148eb4d86afbfc15ca4a2aadb3113e31c41bc070ab710af",
   "digest_repeat": "b0300b7690a91b15d148eb4d86afbfc15ca4a2aadb3113e31c41bc070ab710af",
-  "revision_repeat": "5f120904bb43b6687acbc8649c7b8951a8be21388192822e0f27917345bc1a64",
+  "revision_repeat": "1546e5752cacb942680e909072835d47cdb3e293dfc53bd7410178710cc5136c",
   "view_iri": "urn:dafrion:diagram:preview:9a04dc86b6d99d7ece7270f4800790a4",
   "size": [
    888.0,
@@ -3578,7 +3578,7 @@
   "actuals": null,
   "problems": [],
   "status": "CORE_PASS_NATIVE_UNVERIFIED",
-  "final": "CORE_PASS_NATIVE_UNVERIFIED"
+  "final": "PASS"
  },
  {
   "key": "fishbone",
@@ -3732,10 +3732,10 @@
   },
   "diagram_type": "loop",
   "renderer": "dafrion-process/1.0.0",
-  "revision": "5f120904bb43b6687acbc8649c7b8951a8be21388192822e0f27917345bc1a64",
+  "revision": "1546e5752cacb942680e909072835d47cdb3e293dfc53bd7410178710cc5136c",
   "digest": "bbb2a2e9aff8d43e59f24e64828fa07adaba279083de81e31451ba989a6f710b",
   "digest_repeat": "bbb2a2e9aff8d43e59f24e64828fa07adaba279083de81e31451ba989a6f710b",
-  "revision_repeat": "5f120904bb43b6687acbc8649c7b8951a8be21388192822e0f27917345bc1a64",
+  "revision_repeat": "1546e5752cacb942680e909072835d47cdb3e293dfc53bd7410178710cc5136c",
   "view_iri": "urn:dafrion:diagram:preview:3331a905b5a80e67bd65fda9a1a2650b",
   "size": [
    1038.8056887254627,
@@ -3802,7 +3802,7 @@
   "actuals": null,
   "problems": [],
   "status": "CORE_PASS_NATIVE_UNVERIFIED",
-  "final": "CORE_PASS_NATIVE_UNVERIFIED"
+  "final": "PASS"
  },
  {
   "key": "timeline",
@@ -3909,10 +3909,10 @@
   },
   "diagram_type": "timeline",
   "renderer": "dafrion-board/1.0.0",
-  "revision": "5f120904bb43b6687acbc8649c7b8951a8be21388192822e0f27917345bc1a64",
+  "revision": "1546e5752cacb942680e909072835d47cdb3e293dfc53bd7410178710cc5136c",
   "digest": "3f773f7b96a0e7f9caa29ec02b35df7602992c6fa1aedb0cd9e0a7b8ad79ed21",
   "digest_repeat": "3f773f7b96a0e7f9caa29ec02b35df7602992c6fa1aedb0cd9e0a7b8ad79ed21",
-  "revision_repeat": "5f120904bb43b6687acbc8649c7b8951a8be21388192822e0f27917345bc1a64",
+  "revision_repeat": "1546e5752cacb942680e909072835d47cdb3e293dfc53bd7410178710cc5136c",
   "view_iri": "urn:dafrion:diagram:preview:4902d80ab23a1947835259ac2ab5e7c6",
   "size": [
    1104.0,
@@ -3977,7 +3977,7 @@
   "actuals": null,
   "problems": [],
   "status": "CORE_PASS_NATIVE_UNVERIFIED",
-  "final": "CORE_PASS_NATIVE_UNVERIFIED"
+  "final": "PASS"
  },
  {
   "key": "gantt",
@@ -4070,10 +4070,10 @@
   },
   "diagram_type": "gantt",
   "renderer": "dafrion-temporal/1.0.0",
-  "revision": "5f120904bb43b6687acbc8649c7b8951a8be21388192822e0f27917345bc1a64",
+  "revision": "1546e5752cacb942680e909072835d47cdb3e293dfc53bd7410178710cc5136c",
   "digest": "4ee7cafe6ee865cb43511374bd4bd8680aa238270b85825cf8a3d1be8406841d",
   "digest_repeat": "4ee7cafe6ee865cb43511374bd4bd8680aa238270b85825cf8a3d1be8406841d",
-  "revision_repeat": "5f120904bb43b6687acbc8649c7b8951a8be21388192822e0f27917345bc1a64",
+  "revision_repeat": "1546e5752cacb942680e909072835d47cdb3e293dfc53bd7410178710cc5136c",
   "view_iri": "urn:dafrion:diagram:preview:64c34a7e589312f5e86a5f522a6884cf",
   "size": [
    1427.2587601078167,
@@ -4273,10 +4273,10 @@
   },
   "diagram_type": "kanban",
   "renderer": "dafrion-board/1.0.0",
-  "revision": "5f120904bb43b6687acbc8649c7b8951a8be21388192822e0f27917345bc1a64",
+  "revision": "1546e5752cacb942680e909072835d47cdb3e293dfc53bd7410178710cc5136c",
   "digest": "87675bda26a7d21c48d1d77d68866c6c07b18e83f730bfa190e19cb7f0c99c27",
   "digest_repeat": "87675bda26a7d21c48d1d77d68866c6c07b18e83f730bfa190e19cb7f0c99c27",
-  "revision_repeat": "5f120904bb43b6687acbc8649c7b8951a8be21388192822e0f27917345bc1a64",
+  "revision_repeat": "1546e5752cacb942680e909072835d47cdb3e293dfc53bd7410178710cc5136c",
   "view_iri": "urn:dafrion:diagram:preview:629484872096c03954ce9d2e24d96f33",
   "size": [
    264.0,
@@ -4426,10 +4426,10 @@
   },
   "diagram_type": "story_map",
   "renderer": "dafrion-board/1.0.0",
-  "revision": "5f120904bb43b6687acbc8649c7b8951a8be21388192822e0f27917345bc1a64",
+  "revision": "1546e5752cacb942680e909072835d47cdb3e293dfc53bd7410178710cc5136c",
   "digest": "ff50dbe8144d7695112740340f3bf142785512415816d477a89c70f30f498e20",
   "digest_repeat": "ff50dbe8144d7695112740340f3bf142785512415816d477a89c70f30f498e20",
-  "revision_repeat": "5f120904bb43b6687acbc8649c7b8951a8be21388192822e0f27917345bc1a64",
+  "revision_repeat": "1546e5752cacb942680e909072835d47cdb3e293dfc53bd7410178710cc5136c",
   "view_iri": "urn:dafrion:diagram:preview:ef996821934febed26cb44e66f72478c",
   "size": [
    566.0,
@@ -4706,10 +4706,10 @@
   },
   "diagram_type": "bar",
   "renderer": "dafrion-chart/1.0.0",
-  "revision": "5f120904bb43b6687acbc8649c7b8951a8be21388192822e0f27917345bc1a64",
+  "revision": "1546e5752cacb942680e909072835d47cdb3e293dfc53bd7410178710cc5136c",
   "digest": "436dbeb86632c4144834c4a1bd6eb58b1f5a0f8a9a6f8e590b7ae59de83c4af3",
   "digest_repeat": "436dbeb86632c4144834c4a1bd6eb58b1f5a0f8a9a6f8e590b7ae59de83c4af3",
-  "revision_repeat": "5f120904bb43b6687acbc8649c7b8951a8be21388192822e0f27917345bc1a64",
+  "revision_repeat": "1546e5752cacb942680e909072835d47cdb3e293dfc53bd7410178710cc5136c",
   "view_iri": "urn:dafrion:diagram:preview:9f556204596b3f63370c989cbcb04350",
   "size": [
    964.0,
@@ -4794,7 +4794,7 @@
   "actuals": null,
   "problems": [],
   "status": "CORE_PASS_NATIVE_UNVERIFIED",
-  "final": "CORE_PASS_NATIVE_UNVERIFIED"
+  "final": "PASS"
  },
  {
   "key": "line",
@@ -4979,10 +4979,10 @@
   },
   "diagram_type": "scatter",
   "renderer": "dafrion-chart/1.0.0",
-  "revision": "5f120904bb43b6687acbc8649c7b8951a8be21388192822e0f27917345bc1a64",
+  "revision": "1546e5752cacb942680e909072835d47cdb3e293dfc53bd7410178710cc5136c",
   "digest": "8408d51162103823335d9fdc5915d6ae3a2e2814d6fda85de2ea8fb5db4d3d3d",
   "digest_repeat": "8408d51162103823335d9fdc5915d6ae3a2e2814d6fda85de2ea8fb5db4d3d3d",
-  "revision_repeat": "5f120904bb43b6687acbc8649c7b8951a8be21388192822e0f27917345bc1a64",
+  "revision_repeat": "1546e5752cacb942680e909072835d47cdb3e293dfc53bd7410178710cc5136c",
   "view_iri": "urn:dafrion:diagram:preview:4b98c39d5ef94e64661b239119b47dc6",
   "size": [
    924.0,
@@ -5047,7 +5047,7 @@
   "actuals": null,
   "problems": [],
   "status": "CORE_PASS_NATIVE_UNVERIFIED",
-  "final": "CORE_PASS_NATIVE_UNVERIFIED"
+  "final": "PASS"
  },
  {
   "key": "radar",
@@ -5281,10 +5281,10 @@
   },
   "diagram_type": "heatmap",
   "renderer": "dafrion-chart/1.0.0",
-  "revision": "5f120904bb43b6687acbc8649c7b8951a8be21388192822e0f27917345bc1a64",
+  "revision": "1546e5752cacb942680e909072835d47cdb3e293dfc53bd7410178710cc5136c",
   "digest": "4fe365592b5c39b9fe26a080983b7a2eecdb2978c62fcfd41004754ae591398c",
   "digest_repeat": "4fe365592b5c39b9fe26a080983b7a2eecdb2978c62fcfd41004754ae591398c",
-  "revision_repeat": "5f120904bb43b6687acbc8649c7b8951a8be21388192822e0f27917345bc1a64",
+  "revision_repeat": "1546e5752cacb942680e909072835d47cdb3e293dfc53bd7410178710cc5136c",
   "view_iri": "urn:dafrion:diagram:preview:0db03b5306fd3efcf1e0d671d2d1fb80",
   "size": [
    724.0,
@@ -5367,7 +5367,7 @@
   "actuals": null,
   "problems": [],
   "status": "CORE_PASS_NATIVE_UNVERIFIED",
-  "final": "CORE_PASS_NATIVE_UNVERIFIED"
+  "final": "PASS"
  },
  {
   "key": "sankey",
@@ -5561,10 +5561,10 @@
   },
   "diagram_type": "quadrant",
   "renderer": "dafrion-chart/1.0.0",
-  "revision": "5f120904bb43b6687acbc8649c7b8951a8be21388192822e0f27917345bc1a64",
+  "revision": "1546e5752cacb942680e909072835d47cdb3e293dfc53bd7410178710cc5136c",
   "digest": "ad30be0e957a31a3cea9b5957f41ef0eaf1f61e6cf769d923e82a2151be252e0",
   "digest_repeat": "ad30be0e957a31a3cea9b5957f41ef0eaf1f61e6cf769d923e82a2151be252e0",
-  "revision_repeat": "5f120904bb43b6687acbc8649c7b8951a8be21388192822e0f27917345bc1a64",
+  "revision_repeat": "1546e5752cacb942680e909072835d47cdb3e293dfc53bd7410178710cc5136c",
   "view_iri": "urn:dafrion:diagram:preview:92907659c283877fa1407e8f16a09878",
   "size": [
    924.0,
@@ -5631,7 +5631,7 @@
   "actuals": null,
   "problems": [],
   "status": "CORE_PASS_NATIVE_UNVERIFIED",
-  "final": "CORE_PASS_NATIVE_UNVERIFIED"
+  "final": "PASS"
  },
  {
   "key": "wardley",

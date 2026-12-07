@@ -4,7 +4,7 @@
 //! carries the value; every mark's value is in its accessible name, and series are told apart
 //! by shade and by name, never by colour alone.
 
-use crate::architecture::{Align, Block, Figure, Head, Notation, Outline, Role, Swatch, Tone, Wire, budget, finish, r, run, text_w, wrap};
+use crate::architecture::{Align, Block, Figure, Head, Notation, Outline, Role, Source, Swatch, Tone, Wire, budget, finish, r, run, text_w, wrap};
 use crate::hierarchy::fmt_value;
 use crate::kit::{block, centred, line, ln, measure};
 use crate::{Point, Rect, pt};
@@ -27,6 +27,13 @@ pub struct Chart {
     pub series: Vec<Series>,
     /// The category that matters, if one does.
     pub focal: Option<usize>,
+    /// Each category's model element, by index; a bar's source reference. May be short or empty.
+    pub elements: Vec<Option<String>>,
+}
+
+/// The source reference of an optional element id.
+pub(crate) fn element(id: Option<&String>) -> Source {
+    id.map_or(Source::ViewOnly, |id| Source::Element(id.clone()))
 }
 
 impl Chart {
@@ -129,7 +136,7 @@ pub fn bar(c: &Chart) -> Result<Figure, String> {
             let at = r(bx, y(*v), bw, PLOT_H - y(*v));
             let focal = c.focal == Some(i) && (k == 1 || s.focal);
             let who = if k > 1 { format!("{}, ", s.name) } else { String::new() };
-            blocks.push(Block { depth: SHADES[j % 4], accent: focal, ..block(format!("bar-{j}-{i}"), Role::Mark, Outline::Box, at, format!("{who}{}: {} {}{}", c.categories[i], fmt_value(*v), c.unit, if focal { ", focal" } else { "" })) });
+            blocks.push(Block { source: element(c.elements.get(i).and_then(Option::as_ref)), depth: SHADES[j % 4], accent: focal, ..block(format!("bar-{j}-{i}"), Role::Mark, Outline::Box, at, format!("{who}{}: {} {}{}", c.categories[i], fmt_value(*v), c.unit, if focal { ", focal" } else { "" })) });
             let label = fmt_value(*v);
             let tw = text_w(&label, 8.5, focal) + 2.0;
             blocks.push(text(format!("value-{j}-{i}"), r(bx + bw / 2.0 - tw / 2.0, y(*v) - 16.0, tw, 14.0), &label, 8.5, focal, Align::Middle, Tone::Strong, format!("{label} {}", c.unit)));
@@ -204,6 +211,8 @@ pub struct Dot {
     pub x: f64,
     pub y: f64,
     pub group: String,
+    /// The model element the dot shows: its source reference.
+    pub element: Option<String>,
 }
 
 #[derive(Clone, Debug, Default, PartialEq)]
@@ -252,7 +261,7 @@ pub fn scatter(s: &Scatter) -> Result<Figure, String> {
         let g = groups.iter().position(|g| *g == d.group).unwrap_or(0);
         let c = pt(x(d.x), y(d.y));
         let focal = s.focal == Some(k);
-        blocks.push(Block { depth: SHADES[g % 4], accent: focal, ..block(format!("dot-{k}"), Role::Mark, Outline::Ellipse, r(c.x - 5.0, c.y - 5.0, 10.0, 10.0), format!("{}{}: {} {}, {} {}{}", d.label, if d.group.is_empty() { String::new() } else { format!(" ({})", d.group) }, s.x_name, fmt_value(d.x), s.y_name, fmt_value(d.y), if focal { ", focal" } else { "" })) });
+        blocks.push(Block { source: element(d.element.as_ref()), depth: SHADES[g % 4], accent: focal, ..block(format!("dot-{k}"), Role::Mark, Outline::Ellipse, r(c.x - 5.0, c.y - 5.0, 10.0, 10.0), format!("{}{}: {} {}, {} {}{}", d.label, if d.group.is_empty() { String::new() } else { format!(" ({})", d.group) }, s.x_name, fmt_value(d.x), s.y_name, fmt_value(d.y), if focal { ", focal" } else { "" })) });
         if focal {
             let tw = text_w(&d.label, 10.0, true) + 4.0;
             blocks.push(text("focal-label", r(c.x + 9.0, c.y - 20.0, tw, 16.0), &d.label, 10.0, true, Align::Start, Tone::Strong, format!("{} is the dot that matters", d.label)));
@@ -442,9 +451,11 @@ pub struct Heat {
     pub unit: String,
     pub rows: Vec<String>,
     pub columns: Vec<String>,
-    /// By row, then column.
-    pub values: Vec<Vec<f64>>,
+    /// By row, then column; `None`: unknown, drawn as "?" with no shade and left off the scale.
+    pub values: Vec<Vec<Option<f64>>>,
     pub focal: Option<(usize, usize)>,
+    /// Each row's model element, by index: the source reference of its label and cells.
+    pub row_elements: Vec<Option<String>>,
 }
 
 /// Shades from lightest to darkest: four equal bins of the range.
@@ -459,8 +470,9 @@ pub fn heatmap(h: &Heat) -> Result<Figure, String> {
     if h.values.len() != h.rows.len() || h.values.iter().any(|r| r.len() != h.columns.len()) {
         return Err(format!("the values are not {} rows of {}", h.rows.len(), h.columns.len()));
     }
-    let all = h.values.iter().flatten().copied();
+    let all = h.values.iter().flatten().flatten().copied();
     let (lo, hi) = all.clone().fold((f64::MAX, f64::MIN), |(a, b), v| (a.min(v), b.max(v)));
+    let (lo, hi) = if lo > hi { (0.0, 0.0) } else { (lo, hi) };
     let bin = |v: f64| if hi > lo { (((v - lo) / (hi - lo) * 4.0) as usize).min(3) } else { 0 };
     let row_w = h.rows.iter().map(|n| text_w(n, 10.0, true)).fold(60.0, f32::max) + 16.0;
     let cw = h.columns.iter().map(|n| text_w(n, 9.0, true) + 8.0).chain(all.map(|v| text_w(&fmt_value(v), 9.5, true) + 12.0)).fold(44.0, f32::max);
@@ -471,17 +483,25 @@ pub fn heatmap(h: &Heat) -> Result<Figure, String> {
     }
     for (i, row) in h.rows.iter().enumerate() {
         let y = 24.0 + i as f32 * (ch + 2.0);
-        blocks.push(text(format!("row-{i}"), r(0.0, y, row_w - 8.0, ch), row, 10.0, true, Align::End, Tone::Strong, format!("Row {row}")));
+        let source = element(h.row_elements.get(i).and_then(Option::as_ref));
+        blocks.push(Block { source: source.clone(), ..text(format!("row-{i}"), r(0.0, y, row_w - 8.0, ch), row, 10.0, true, Align::End, Tone::Strong, format!("Row {row}")) });
         for (j, col) in h.columns.iter().enumerate() {
-            let v = h.values[i][j];
             let at = r(row_w + j as f32 * (cw + 2.0), y, cw, ch);
+            let Some(v) = h.values[i][j] else {
+                // Unknown, never zero: no scale shade, like MatrixView's empty cell.
+                blocks.push(Block { source: source.clone(), runs: centred(at, &[ln("?", 9.5, false, Tone::Weak)]), dashed: true, accent: h.focal == Some((i, j)), ..block(format!("cell-{i}-{j}"), Role::Band, Outline::Box, at, format!("{row}, {col}: unknown")) });
+                continue;
+            };
             let b = bin(v);
             let focal = h.focal == Some((i, j));
-            blocks.push(Block { runs: centred(at, &[ln(fmt_value(v), 9.5, focal || b == 3, Tone::Strong)]), depth: BINS[b], accent: focal, ..block(format!("cell-{i}-{j}"), Role::Mark, Outline::Box, at, format!("{row}, {col}: {} {}, {} quarter of the range{}", fmt_value(v), h.unit, ["lowest", "second", "third", "highest"][b], if focal { ", focal" } else { "" })) });
+            blocks.push(Block { source: source.clone(), runs: centred(at, &[ln(fmt_value(v), 9.5, focal || b == 3, Tone::Strong)]), depth: BINS[b], accent: focal, ..block(format!("cell-{i}-{j}"), Role::Mark, Outline::Box, at, format!("{row}, {col}: {} {}, {} quarter of the range{}", fmt_value(v), h.unit, ["lowest", "second", "third", "highest"][b], if focal { ", focal" } else { "" })) });
         }
     }
     let step = (hi - lo) / 4.0;
     let mut legend: Vec<(Swatch, String)> = (0..4).map(|b| (Swatch::Mark(BINS[b]), format!("{} to {} {}", fmt_value(lo + step * b as f64), fmt_value(lo + step * (b + 1) as f64), h.unit))).collect();
+    if h.values.iter().flatten().any(Option::is_none) {
+        legend.push((Swatch::DashedBox, "?: unknown, no value".into()));
+    }
     if h.focal.is_some() {
         legend.push((Swatch::AccentBox, "the cell that matters".into()));
     }
@@ -668,19 +688,19 @@ fn names(v: &[&str]) -> Vec<String> {
 pub fn tickets() -> Chart {
     let mut s = vec![series("Q1", &[420.0, 310.0, 180.0, 95.0]), series("Q2", &[380.0, 460.0, 150.0, 120.0])];
     s[1].focal = true;
-    Chart { title: "Support tickets by channel".into(), unit: "tickets".into(), categories: names(&["Email", "Chat", "Phone", "Forum"]), series: s, focal: Some(1) }
+    Chart { title: "Support tickets by channel".into(), unit: "tickets".into(), categories: names(&["Email", "Chat", "Phone", "Forum"]), series: s, focal: Some(1), elements: Vec::new() }
 }
 
 /// Monthly active users of three apps.
 pub fn active_users() -> Chart {
     let mut s = vec![series("Web", &[12.0, 13.5, 15.0, 15.5, 17.0, 18.2]), series("iOS", &[6.0, 7.5, 9.0, 11.0, 13.0, 15.5]), series("Android", &[8.0, 8.2, 8.1, 8.6, 8.9, 9.3])];
     s[1].focal = true;
-    Chart { title: "Monthly active users".into(), unit: "thousand".into(), categories: names(&["Jan", "Feb", "Mar", "Apr", "May", "Jun"]), series: s, focal: None }
+    Chart { title: "Monthly active users".into(), unit: "thousand".into(), categories: names(&["Jan", "Feb", "Mar", "Apr", "May", "Jun"]), series: s, focal: None, elements: Vec::new() }
 }
 
 /// Cities by cost and quality of life.
 pub fn cities() -> Scatter {
-    let d = |label: &str, x: f64, y: f64, group: &str| Dot { label: label.into(), x, y, group: group.into() };
+    let d = |label: &str, x: f64, y: f64, group: &str| Dot { label: label.into(), x, y, group: group.into(), element: None };
     Scatter {
         title: "Cost and quality of life".into(),
         x_name: "monthly cost (€)".into(),
@@ -694,17 +714,17 @@ pub fn cities() -> Scatter {
 pub fn laptops() -> Chart {
     let mut s = vec![series("Model A", &[8.0, 6.0, 9.0, 5.0, 7.0]), series("Model B", &[6.0, 9.0, 6.0, 8.0, 6.0])];
     s[0].focal = true;
-    Chart { title: "Laptop comparison".into(), unit: "points".into(), categories: names(&["Speed", "Battery", "Screen", "Weight", "Price"]), series: s, focal: None }
+    Chart { title: "Laptop comparison".into(), unit: "points".into(), categories: names(&["Speed", "Battery", "Screen", "Weight", "Price"]), series: s, focal: None, elements: Vec::new() }
 }
 
 /// Bicycle rentals by month.
 pub fn rentals() -> Chart {
-    Chart { title: "Bike rentals by month".into(), unit: "rentals".into(), categories: names(&["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"]), series: vec![series("2025", &[120.0, 140.0, 260.0, 480.0, 720.0, 900.0, 1100.0, 1040.0, 760.0, 420.0, 200.0, 130.0])], focal: Some(6) }
+    Chart { title: "Bike rentals by month".into(), unit: "rentals".into(), categories: names(&["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"]), series: vec![series("2025", &[120.0, 140.0, 260.0, 480.0, 720.0, 900.0, 1100.0, 1040.0, 760.0, 420.0, 200.0, 130.0])], focal: Some(6), elements: Vec::new() }
 }
 
 /// Profit bridge from last year to this year.
 pub fn profit_bridge() -> Chart {
-    Chart { title: "Profit, last year to this year".into(), unit: "k€".into(), categories: names(&["Last year", "Price rise", "Volume", "Costs", "Currency"]), series: vec![series("bridge", &[480.0, 90.0, 60.0, -140.0, -30.0])], focal: Some(3) }
+    Chart { title: "Profit, last year to this year".into(), unit: "k€".into(), categories: names(&["Last year", "Price rise", "Volume", "Costs", "Currency"]), series: vec![series("bridge", &[480.0, 90.0, 60.0, -140.0, -30.0])], focal: Some(3), elements: Vec::new() }
 }
 
 /// Website visits by weekday and hour band.
@@ -722,8 +742,12 @@ pub fn visits() -> Heat {
             vec![14.0, 70.0, 140.0, 120.0, 100.0, 110.0, 60.0],
             vec![20.0, 30.0, 90.0, 120.0, 115.0, 105.0, 70.0],
             vec![18.0, 25.0, 70.0, 100.0, 95.0, 80.0, 50.0],
-        ],
+        ]
+        .into_iter()
+        .map(|r| r.into_iter().map(Some).collect())
+        .collect(),
         focal: Some((2, 2)),
+        row_elements: Vec::new(),
     }
 }
 
@@ -747,6 +771,45 @@ pub fn survey() -> Units {
 mod tests {
     use super::*;
     use crate::architecture::tests::assert_clean;
+
+    #[test]
+    fn bars_and_dots_carry_their_elements() {
+        let mut c = tickets();
+        c.elements = vec![None, Some("urn:chat".into())];
+        let b = bar(&c).unwrap();
+        assert_eq!(b.block("bar-0-1").unwrap().source, Source::Element("urn:chat".into()));
+        assert_eq!(b.block("bar-1-1").unwrap().source, Source::Element("urn:chat".into()));
+        assert_eq!(b.block("bar-0-0").unwrap().source, Source::ViewOnly);
+        assert_eq!(b.block("bar-0-3").unwrap().source, Source::ViewOnly, "elements may be shorter than the categories");
+        let mut s = cities();
+        s.dots[4].element = Some("urn:vienna".into());
+        let f = scatter(&s).unwrap();
+        assert_eq!(f.block("dot-4").unwrap().source, Source::Element("urn:vienna".into()));
+        assert_eq!(f.block("dot-0").unwrap().source, Source::ViewOnly);
+    }
+
+    #[test]
+    fn an_unknown_cell_is_not_zero_and_leaves_the_scale_alone() {
+        let known = heatmap(&visits()).unwrap();
+        let mut h = visits();
+        h.values[0][0] = None; // 12, not the minimum (10)
+        h.values[1][0] = None; // 10, the minimum
+        h.row_elements = vec![Some("urn:mon".into())];
+        let f = heatmap(&h).unwrap();
+        let cell = f.block("cell-1-0").unwrap();
+        assert_eq!(cell.name, "Tue, 0–6: unknown");
+        assert_eq!(cell.runs[0].text, "?");
+        assert!(cell.role != Role::Mark && cell.depth == 0, "no scale shade");
+        // The scale now runs from 11 (Wed 0–6), not from zero or the unknown 10.
+        assert!(f.legend.iter().any(|(_, l)| l.starts_with("11 to ")), "{:?}", f.legend);
+        assert!(f.legend.iter().any(|(_, l)| l == "?: unknown, no value"));
+        assert_eq!(f.block("cell-2-2").unwrap().depth, known.block("cell-2-2").unwrap().depth);
+        assert_eq!(f.block("row-0").unwrap().source, Source::Element("urn:mon".into()));
+        assert_eq!(f.block("cell-0-3").unwrap().source, Source::Element("urn:mon".into()));
+        assert_eq!(f.block("cell-0-0").unwrap().source, Source::Element("urn:mon".into()));
+        assert_eq!(f.block("row-1").unwrap().source, Source::ViewOnly);
+        assert!(!known.legend.iter().any(|(_, l)| l.starts_with('?')), "nothing new when every value is known");
+    }
 
     fn all() -> Vec<Figure> {
         vec![

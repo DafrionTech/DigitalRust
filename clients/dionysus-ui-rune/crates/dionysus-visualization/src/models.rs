@@ -17,7 +17,7 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
-use crate::architecture::{Align, Block, Component, Figure, Head, LABEL_H, Landscape, Link, Notation, Outline, PAD, Role, Run, SCOPE_PAD, SCOPE_TOP, Scope, Source, Swatch, Tone, Wire, bars, budget, finish, label_w, node_blocks, node_size, r, run, scope_block, text_w, wrap};
+use crate::architecture::{Align, Block, Component, Figure, Grid, Head, LABEL_H, Landscape, Link, Notation, Outline, PAD, Placed, Role, Run, SCOPE_PAD, SCOPE_TOP, Scope, Source, Swatch, Tone, Wire, bar_wires, bars, budget, finish, label_w, node_blocks, node_size, r, run, scope_block, text_w, wrap};
 use crate::class::{Attribute, ClassModel};
 use crate::impact::components;
 use crate::{Edge, EdgeKind, Graph, Node, Point, Property, Rect, pt};
@@ -77,16 +77,26 @@ const CHIP_W: f32 = 22.0;
 /// (referenced tables to the left), each foreign key drawn from its referencing column to the
 /// column it references, labelled with its delete action. The first `CASCADE` key and the
 /// header of the table it cascades into are the accent. Tables in an SQL schema other than
-/// `public` sit in a dashed frame. Refused when a relation's key names no column of its table.
+/// `public` sit in a dashed frame. A relation with no column keys is a table-to-table link
+/// between the headers, its cardinality as modelled or "unknown" (ADR-023: drawn, not assumed).
+/// Refused when a relation's key names no column of its table.
 pub fn schema(title: &str, m: &ClassModel) -> Result<Figure, String> {
     let n = m.classes.len();
     let index = |id: &str| m.classes.iter().position(|c| c.id == id);
     let mut keys = Vec::new();
-    for rel in m.relations.iter().filter(|x| !x.keys.0.is_empty()) {
-        let (Some(a), Some(b)) = (index(&rel.from), index(&rel.to)) else { return Err(format!("{} joins a table that is not there", rel.id)) };
-        let row = |t: usize, key: &str| m.classes[t].attributes.iter().position(|x| x.id == key).ok_or_else(|| format!("{} has no column {key}", m.classes[t].name));
-        // (referenced table, its row, referencing table, its row, the relation)
-        keys.push((a, row(a, &rel.keys.0)?, b, row(b, &rel.keys.1)?, rel));
+    for rel in &m.relations {
+        let keyed = !rel.keys.0.is_empty();
+        let (Some(a), Some(b)) = (index(&rel.from), index(&rel.to)) else {
+            // A keyless relation to a table not drawn is outside this view, as it always was.
+            if !keyed {
+                continue;
+            }
+            return Err(format!("{} joins a table that is not there", rel.id));
+        };
+        let row = |t: usize, key: &str| m.classes[t].attributes.iter().position(|x| x.id == key).map(Some).ok_or_else(|| format!("{} has no column {key}", m.classes[t].name));
+        // (referenced table, its row, referencing table, its row, the relation); no rows: a
+        // table-level link.
+        keys.push((a, if keyed { row(a, &rel.keys.0)? } else { None }, b, if keyed { row(b, &rel.keys.1)? } else { None }, rel));
     }
     let fks = m.foreign_keys();
     // Ranks: a referencing table right of what it references; a table nothing references
@@ -131,7 +141,12 @@ pub fn schema(title: &str, m: &ClassModel) -> Result<Figure, String> {
         .collect();
     // Columns: the gap before each holds one lane per key arriving from it and the widest label.
     let ranks = rank.iter().copied().max().map_or(0, |x| x + 1);
-    let label_of = |rel: &crate::class::Relation| if rel.constraint.is_empty() { "delete action not stated".to_owned() } else { rel.constraint.clone() };
+    let label_of = |rel: &crate::class::Relation| match (&rel.keys.0, &rel.ends.0.multiplicity, &rel.ends.1.multiplicity) {
+        (k, a, b) if k.is_empty() && !a.is_empty() && !b.is_empty() => format!("{a} to {b}"),
+        (k, _, _) if k.is_empty() => "cardinality unknown".to_owned(),
+        _ if rel.constraint.is_empty() => "delete action not stated".to_owned(),
+        _ => rel.constraint.clone(),
+    };
     let widest = keys.iter().map(|k| label_w(&label_of(k.4))).fold(0.0, f32::max);
     let into: Vec<usize> = (0..ranks).map(|c| keys.iter().filter(|k| rank[k.2] == c && rank[k.0] + 1 == c).count()).collect();
     let mut col_x = Vec::new();
@@ -232,12 +247,12 @@ pub fn schema(title: &str, m: &ClassModel) -> Result<Figure, String> {
     }
     // Foreign keys: from the referencing row's left edge, through a lane of their own in the gap
     // right of the referenced column, to the referenced row's right edge; same-row ends fan out.
-    let mut ends: BTreeMap<(usize, usize, bool), Vec<usize>> = BTreeMap::new();
+    let mut ends: BTreeMap<(usize, Option<usize>, bool), Vec<usize>> = BTreeMap::new();
     for (k, &(a, ra, b, rb, _)) in keys.iter().enumerate() {
         ends.entry((a, ra, true)).or_default().push(k);
         ends.entry((b, rb, false)).or_default().push(k);
     }
-    let off = |t: usize, row: usize, referenced: bool, k: usize| {
+    let off = |t: usize, row: Option<usize>, referenced: bool, k: usize| {
         let v = &ends[&(t, row, referenced)];
         spread(v.iter().position(|&x| x == k).unwrap_or(0), v.len(), 12.0, ROW_H)
     };
@@ -246,8 +261,10 @@ pub fn schema(title: &str, m: &ClassModel) -> Result<Figure, String> {
     let mut over = 0usize;
     let mut wires = Vec::new();
     for (k, &(a, ra, b, rb, rel)) in keys.iter().enumerate() {
-        let start = pt(at[b].x, row_rect(b, rb.min(shown(b))).y + ROW_H / 2.0 + off(b, rb, false, k));
-        let end = pt(right(&at[a]), row_rect(a, ra.min(shown(a))).y + ROW_H / 2.0 + off(a, ra, true, k));
+        // A keyed end at its row's middle; a table-level end at its header's.
+        let mid = |t: usize, row: Option<usize>| row.map_or(at[t].y + HEAD_H / 2.0, |i| row_rect(t, i.min(shown(t))).y + ROW_H / 2.0);
+        let start = pt(at[b].x, mid(b, rb) + off(b, rb, false, k));
+        let end = pt(right(&at[a]), mid(a, ra) + off(a, ra, true, k));
         let col_right = (0..n).filter(|&t| rank[t] == rank[a]).map(|t| right(&at[t])).fold(0.0, f32::max);
         let used = lane_used.entry(rank[a]).or_default();
         let lane = col_right + 24.0 + *used as f32 * 10.0;
@@ -262,16 +279,21 @@ pub fn schema(title: &str, m: &ClassModel) -> Result<Figure, String> {
             over += 1;
             vec![start, pt(start.x - 12.0, start.y), pt(start.x - 12.0, y), pt(lane, y), pt(lane, end.y), end]
         };
-        let tone = if rel.constraint.is_empty() { Tone::Warn } else { Tone::Strong };
+        let tone = if rel.constraint.is_empty() || ra.is_none() { Tone::Warn } else { Tone::Strong };
         // Beside the referencing column in the gap; over the top, on the top run.
         let label_at = if rank[b] == rank[a] + 1 { pt((start.x + lane) / 2.0 + 4.0, start.y) } else { pt((points[2].x + points[3].x) / 2.0, points[2].y) };
         let focal_here = focal == Some(k);
         let (ta, tb) = (&m.classes[a], &m.classes[b]);
-        let mut w = wire(&rel.id, points, Some(pill(label_at, &label, focal_here, tone)), format!("{}.{} references {}.{}, {label}{}", head(b), tb.attributes[rb].name, head(a), ta.attributes[ra].name, if focal_here { ", focal: destructive" } else { "" }));
+        let says = match (ra, rb) {
+            (Some(ra), Some(rb)) => format!("{}.{} references {}.{}", head(b), tb.attributes[rb].name, head(a), ta.attributes[ra].name),
+            _ => format!("{} relates to {}, no column keys", head(b), head(a)),
+        };
+        let mut w = wire(&rel.id, points, Some(pill(label_at, &label, focal_here, tone)), format!("{says}, {label}{}", if focal_here { ", focal: destructive" } else { "" }));
         w.accent = focal_here;
         wires.push(w);
     }
-    let legend = vec![
+    let keyless = keys.iter().any(|k| k.1.is_none());
+    let mut legend: Vec<(Swatch, String)> = vec![
         (Swatch::Line, "foreign key: from the referencing column to the column it references, labelled with its delete action".to_owned()),
         (Swatch::AccentLine, "the destructive key (ON DELETE CASCADE) and the table it cascades into".into()),
         (Swatch::Box, "PK primary key · FK foreign key · UQ unique · NN not null; \"null\" after a type: nullable".into()),
@@ -281,10 +303,13 @@ pub fn schema(title: &str, m: &ClassModel) -> Result<Figure, String> {
     .filter(|(s, _)| match s {
         Swatch::AccentLine => focal.is_some(),
         Swatch::DashedBox => !frames.is_empty(),
-        Swatch::Line => !keys.is_empty(),
+        Swatch::Line => keys.iter().any(|k| k.1.is_some()),
         _ => true,
     })
     .collect();
+    if keyless {
+        legend.insert(1, (Swatch::Line, "relationship without column keys: header to header, labelled with its cardinality, or \"cardinality unknown\" where none is modelled".into()));
+    }
     let mut f = finish(Notation::Schema, title, blocks, wires, legend);
     budget(&mut f.notes, "tables", n, 5, "show the subsystem, not the database");
     budget(&mut f.notes, "foreign keys", keys.len(), 6, "show the subsystem, not the database");
@@ -781,8 +806,10 @@ pub(crate) fn integration(l: &Landscape) -> Figure {
     let is = |list: &[&Component], id: &str| list.iter().any(|c| c.id == id);
     let left_w = sources.iter().map(|c| sz(c).0).fold(160.0, f32::max);
     let right_w = consumers.iter().map(|c| sz(c).0).fold(160.0, f32::max);
-    let targets_in = l.links.iter().filter(|k| is(&sources, &k.from)).map(|k| k.to.as_str()).collect::<BTreeSet<_>>().len();
-    let targets_out = l.links.iter().filter(|k| is(&consumers, &k.to)).map(|k| k.to.as_str()).collect::<BTreeSet<_>>().len();
+    // A link to or from a cross-cutting bar has no lane in a gap (`bar_wires` draws it).
+    let boxed = |k: &Link| [&k.from, &k.to].iter().all(|id| l.component(id).is_some_and(|c| c.scope.is_some()));
+    let targets_in = l.links.iter().filter(|k| boxed(k) && is(&sources, &k.from)).map(|k| k.to.as_str()).collect::<BTreeSet<_>>().len();
+    let targets_out = l.links.iter().filter(|k| boxed(k) && is(&consumers, &k.to)).map(|k| k.to.as_str()).collect::<BTreeSet<_>>().len();
     let gap_l = labels(&|k| is(&sources, &k.from)) + 40.0 + targets_in as f32 * 12.0;
     let gap_r = labels(&|k| is(&consumers, &k.to)) + 40.0 + targets_out as f32 * 12.0;
     let inner_gap = labels(&|k| !is(&sources, &k.from) && !is(&consumers, &k.to)) + 32.0;
@@ -830,6 +857,7 @@ pub(crate) fn integration(l: &Landscape) -> Figure {
         }
     }
     let total = r(0.0, 0.0, right(&z) + gap_r + right_w, 0.0);
+    let first_bar = blocks.len();
     bars(l, total.x, total.w, zone_h + 16.0, &mut blocks);
     // Ports: links entering or leaving the same side of a box fan out 12 points apart.
     let side = |k: &Link, from: bool| -> (String, u8) {
@@ -858,7 +886,7 @@ pub(crate) fn integration(l: &Landscape) -> Figure {
         spread(v.iter().position(|x| x.1 == i).unwrap_or(0), v.len(), 20.0, room)
     };
     // One lane per target in the gap on each side, nearest the target last.
-    let lanes_for = |pick: &dyn Fn(&Link) -> bool| l.links.iter().filter(|k| pick(k)).map(|k| k.to.clone()).collect::<BTreeSet<_>>().into_iter().collect::<Vec<_>>();
+    let lanes_for = |pick: &dyn Fn(&Link) -> bool| l.links.iter().filter(|k| boxed(k) && pick(k)).map(|k| k.to.clone()).collect::<BTreeSet<_>>().into_iter().collect::<Vec<_>>();
     let into = lanes_for(&|k| is(&sources, &k.from));
     let out = lanes_for(&|k| is(&consumers, &k.to));
     let mut wires = Vec::new();
@@ -886,6 +914,15 @@ pub(crate) fn integration(l: &Landscape) -> Figure {
         w.accent = k.focal;
         wires.push(w);
     }
+    // Links to or from a cross-cutting bar, routed as in the architecture notations (ADR-023).
+    let cols = [(0.0, left_w), (zone_x + SCOPE_PAD, zone_x + SCOPE_PAD + inner), (right(&z) + gap_r, right(&z) + gap_r + right_w)];
+    let col = |id: &str| if is(&sources, id) { 0 } else if is(&consumers, id) { 2 } else { 1 };
+    let g = Grid { at: at.iter().map(|(id, a)| (id.clone(), Placed { rect: *a, col: col(id) })).collect(), cols: cols.to_vec(), frames: Vec::new(), bottom: zone_h };
+    let bar_at: Vec<(&str, Rect)> = blocks[first_bar..].iter().map(|b| (b.id.as_str(), b.rect)).collect();
+    let links: Vec<(&Link, String)> = l.links.iter().map(|k| (k, k.label.clone())).collect();
+    let mut notes = Vec::new();
+    let more = bar_wires(&links, &g, &bar_at, &wires, &blocks, &|id| l.name(id), &mut notes);
+    wires.extend(more);
     let mut legend = vec![(Swatch::Line, "integration: the wire says its protocol".to_owned())];
     if l.links.iter().any(|k| k.dashed) {
         legend.push((Swatch::Dashed, "federated, triggered or optional".into()));
@@ -897,7 +934,7 @@ pub(crate) fn integration(l: &Landscape) -> Figure {
     if l.components.iter().any(|c| c.scope.is_none()) {
         legend.push((Swatch::Box, "full-width bar underneath: a cross-cutting concern".into()));
     }
-    finish(Notation::Integration, &l.title, blocks, wires, legend)
+    Figure { notes, ..finish(Notation::Integration, &l.title, blocks, wires, legend) }
 }
 
 // ---- SBGN process description (#104) ----
@@ -1070,7 +1107,8 @@ fn link(id: &str, kind: &str, from: &str, to: &str, label: &str) -> Link {
 }
 
 /// A statistics office's data platform: four sources, a query engine over an object store and
-/// ingest, notebooks and a scheduler, four consumer surfaces, a directory underneath.
+/// ingest, notebooks and a scheduler, four consumer surfaces, a directory underneath that signs
+/// users in to the query engine.
 pub fn data_platform() -> Landscape {
     let scope = |id: &str, name: &str, kind: &str, parent: Option<&str>| Scope { id: id.into(), name: name.into(), kind: kind.into(), parent: parent.map(Into::into), ..Scope::default() };
     let mut components = vec![
@@ -1105,6 +1143,7 @@ pub fn data_platform() -> Landscape {
         link("query-api", "", "query", "api", "REST"),
         link("scheduler-ingest", "", "scheduler", "ingest", ""),
         link("scheduler-notebooks", "", "scheduler", "notebooks", ""),
+        link("directory-query", "", "directory", "query", "SSO"),
     ];
     for k in links.iter_mut().filter(|k| k.id == "db-query" || k.id.starts_with("scheduler")) {
         k.dashed = true;
@@ -1363,6 +1402,24 @@ mod tests {
     }
 
     #[test]
+    fn a_relation_without_column_keys_is_a_table_link_with_its_id() {
+        let mut m = crate::class::shop_schema();
+        let mut loose = m.relations[0].clone();
+        (loose.id, loose.from, loose.to, loose.keys, loose.ends, loose.constraint) = ("rel_customer_invoices".into(), "customers".into(), "invoices".into(), Default::default(), Default::default(), String::new());
+        m.relations.push(loose);
+        let f = schema("Shop schema", &m).unwrap();
+        assert_clean(&f);
+        let w = f.wires.iter().find(|w| w.id == "rel_customer_invoices").expect("drawn");
+        assert_eq!(w.source, Source::Relationship("rel_customer_invoices".into()));
+        assert_eq!(w.label.as_ref().unwrap().text, "cardinality unknown");
+        assert!(w.name.contains("no column keys"), "{}", w.name);
+        // Header to header.
+        let (customers, invoices) = (f.block("customers").unwrap().rect, f.block("invoices").unwrap().rect);
+        assert!((w.points[0].y - (invoices.y + HEAD_H / 2.0)).abs() <= 6.0 && (w.points.last().unwrap().y - (customers.y + HEAD_H / 2.0)).abs() <= 6.0);
+        assert_eq!(f.wires.len(), 5, "the four keyed foreign keys stay");
+    }
+
+    #[test]
     fn the_dependency_graph_ranks_counts_fan_in_and_marks_one_cycle() {
         let f = dependency("Service packages", &packages());
         let cycle: Vec<&Wire> = f.wires.iter().filter(|w| w.accent).collect();
@@ -1447,5 +1504,31 @@ mod tests {
         let mut bad = carotenoid_cleavage();
         bad.links.push(link("x", "production", "apo", "ion", ""));
         assert!(crate::architecture::figure(Notation::Sbgn, &bad).unwrap_err().contains("put a process between them"));
+    }
+
+    #[test]
+    fn an_integration_draws_links_to_its_bars() {
+        let base = crate::architecture::figure(Notation::Integration, &data_platform()).unwrap();
+        let mut l = data_platform();
+        let new = [("b0", "db", "directory", "LDAP"), ("b1", "store", "directory", ""), ("b2", "directory", "query", "SSO"), ("b3", "scheduler", "directory", "")];
+        l.links.extend(new.iter().map(|(id, a, b, t)| link(id, "", a, b, t)));
+        l.links.push(link("x", "", "store", "core-row", ""));
+        let f = crate::architecture::figure(Notation::Integration, &l).unwrap();
+        assert_clean(&f);
+        crate::architecture::tests::assert_bar_wires_clear(&f, &["directory-query", "b0", "b1", "b2", "b3"]);
+        crate::architecture::tests::assert_bar_wires_clear(&base, &["directory-query"]);
+        let on_edge = |p: Point, b: &Rect| (((p.x - b.x).abs() < 0.01 || (p.x - b.x - b.w).abs() < 0.01) && b.y - 0.01 <= p.y && p.y <= b.y + b.h + 0.01) || (((p.y - b.y).abs() < 0.01 || (p.y - b.y - b.h).abs() < 0.01) && b.x - 0.01 <= p.x && p.x <= b.x + b.w + 0.01);
+        for (id, from, to, _) in new {
+            let w = f.wires.iter().find(|w| w.id == id).unwrap_or_else(|| panic!("{id} is drawn"));
+            assert_eq!(w.source, Source::Relationship(id.into()));
+            assert!(on_edge(w.points[0], &f.block(from).unwrap().rect), "{id} leaves {from}: {:?}", w.points);
+            assert!(on_edge(*w.points.last().unwrap(), &f.block(to).unwrap().rect), "{id} ends on {to}: {:?}", w.points);
+            for s in w.points.windows(2) {
+                assert!(f.blocks.iter().filter(|b| b.role != Role::Scope).all(|b| !crate::architecture::tests::crosses(s[0], s[1], &b.rect)), "{id} runs through no box");
+            }
+        }
+        assert!(f.wires.iter().find(|w| w.id == "b2").unwrap().label.as_ref().is_some_and(|t| t.text == "SSO"));
+        assert_eq!(f.notes, vec!["Object store to Core (x) is not drawn: an end is not a box or bar here.".to_owned()]);
+        assert_eq!(f.blocks, base.blocks, "the blocks stay where they were");
     }
 }

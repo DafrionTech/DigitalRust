@@ -515,7 +515,6 @@ mod tests {
             let f = f.unwrap_or_else(|e| panic!("{key}: {e}"));
             let c = eurocom::capture(key).expect("a drawing comes from a capture");
             let nodes: std::collections::BTreeSet<&str> = c.nodes.iter().map(|x| x.iri).collect();
-            let links: std::collections::BTreeSet<&str> = c.links.iter().map(|l| l.iri).collect();
             let mut refs = std::collections::BTreeSet::new();
             for b in &f.blocks {
                 if let Source::Element(id) = &b.source {
@@ -527,17 +526,49 @@ mod tests {
                     refs.insert(id.clone());
                 }
             }
-            let mut rels = 0;
+            // Gantt lane memberships are emitted from the model, not Core hits; Core shows them by row too.
+            let links: std::collections::BTreeSet<&str> = c.links.iter().filter(|l| l.role != "lane").map(|l| l.iri).collect();
+            let mut wired = std::collections::BTreeSet::new();
             for w in &f.wires {
                 if let Source::Relationship(id) = &w.source {
-                    // Known native defect: a tree wire is named parent->child, so an org chart (role is
-                    // associated to its unit) names the recorded relationship backwards.
-                    let reversed = key == "org-chart";
-                    let pair = id.split_once("->").is_some_and(|(a, b)| c.links.iter().any(|l| (l.source, l.target) == (a, b) || (reversed && (l.target, l.source) == (a, b))));
-                    assert!(links.contains(id.as_str()) || pair, "{key}: {id} is not a relationship Core drew, in its direction");
-                    rels += 1;
+                    assert!(links.contains(id.as_str()), "{key}: {id} is not a relationship Core drew");
+                    wired.insert(id.as_str());
+                    // A tree or org chart wire runs from the recorded source (the child) to its parent.
+                    if matches!(key, "tree" | "org-chart") {
+                        let l = c.links.iter().find(|l| l.iri == id).unwrap();
+                        let (p, b) = (w.points[0], f.block(l.source).unwrap().rect);
+                        assert!((p.y - b.y).abs() < 1.0 && (b.x..=b.x + b.w).contains(&p.x), "{key}: {id} does not start at its recorded source");
+                    }
                 }
             }
+            let shows = |iri: &str| f.blocks.iter().filter(|b| b.source == Source::Element(iri.into())).map(|b| b.rect).collect::<Vec<_>>();
+            let inside = |a: dionysus_visualization::Rect, b: dionysus_visualization::Rect| a.x >= b.x && a.y >= b.y && a.x + a.w <= b.x + b.w && a.y + a.h <= b.y + b.h;
+            // Hosting and containment are drawn by nesting: the target inside the source.
+            let nested = |l: &eurocom::L| matches!(key, "deployment" | "nested") && shows(l.target).iter().any(|t| shows(l.source).iter().any(|s| inside(*t, *s)));
+            // Venn membership is drawn by position: each member's mark lies wholly inside the circle of
+            // every set it is recorded (member -> set) to belong to and wholly outside every other.
+            let mut placed = std::collections::BTreeSet::new();
+            if key == "venn" {
+                let role = |iri: &str| c.nodes.iter().find(|x| x.iri == iri).unwrap().role;
+                assert!(c.links.iter().all(|l| (role(l.source), role(l.target)) == ("member", "set")), "venn: a membership not recorded member -> set");
+                for m in c.nodes.iter().filter(|x| x.role == "member") {
+                    let [a] = shows(m.iri)[..] else { panic!("venn: {} is not one mark", m.iri) };
+                    for s in c.nodes.iter().filter(|x| x.role == "set") {
+                        let i = f.blocks.iter().find(|b| b.source == Source::Element(s.iri.into())).unwrap().id.trim_start_matches("name-").to_owned();
+                        let ring = &f.wires.iter().find(|w| w.id == format!("set-{i}")).unwrap().points[1..];
+                        let (cx, cy) = (ring.iter().map(|p| p.x).sum::<f32>() / ring.len() as f32, ring.iter().map(|p| p.y).sum::<f32>() / ring.len() as f32);
+                        let rad = (ring[0].x - cx).hypot(ring[0].y - cy);
+                        let ins = [(a.x, a.y), (a.x + a.w, a.y), (a.x, a.y + a.h), (a.x + a.w, a.y + a.h)].map(|(x, y)| (x - cx).hypot(y - cy) < rad);
+                        let link = c.links.iter().find(|l| (l.source, l.target) == (m.iri, s.iri));
+                        assert_eq!(ins, [link.is_some(); 4], "venn: {} and set {}", m.label, s.label);
+                        placed.extend(link.map(|l| l.iri));
+                    }
+                }
+            }
+            let missing: Vec<&str> = c.links.iter().filter(|l| links.contains(l.iri) && !wired.contains(l.iri) && !nested(l) && !placed.contains(l.iri)).map(|l| l.iri).collect();
+            // A deployment node's further hosting locations are wires with their IRI. An org chart draws all.
+            assert!(missing.is_empty(), "{key}: Core-drawn relationships not drawn: {missing:?}");
+            let rels = wired.len();
             // Budget notes are the renderer's advice on a busy selection, reported rather than hidden.
             println!("{key}: {} of {} elements and {rels} of {} relationships with source references; {} blocks; notes {:?}", refs.len(), nodes.len(), links.len(), f.blocks.len(), f.notes);
             drawn += 1;

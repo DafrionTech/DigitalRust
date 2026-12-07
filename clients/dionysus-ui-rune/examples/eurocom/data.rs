@@ -7,8 +7,8 @@ pub const CAPTURES: &[Capture] = &[
     Capture {
         key: "architecture",
         core_type: "architecture",
-        revision: "5f120904bb43b6687acbc8649c7b8951a8be21388192822e0f27917345bc1a64",
-        digest: "8705464ca8e79fedafb2894c5d852193cea670006ca253d5b86dac4280beb908",
+        revision: "1546e5752cacb942680e909072835d47cdb3e293dfc53bd7410178710cc5136c",
+        digest: "2d8f1b6ddf0881c3c9ffee37acdaf49d9876d293c54ca241893e9966486cf175",
         nodes: &[
             N { iri: "urn:daf:model:2b098f05-3cc7-4637-9a68-0dad07564747#element_0ab811a6_3406_493c_8db6_1e1a4059da0a", label: "MySAP ERP", role: "component", class: "dApplicationComponent", values: &[] },
             N { iri: "urn:daf:model:2b098f05-3cc7-4637-9a68-0dad07564747#element_605c1b26_c997_4fd5_80d7_e41b4b822153", label: "manage field services Task", role: "component", class: "dPhysicalService", values: &[] },
@@ -45,7 +45,7 @@ pub const CAPTURES: &[Capture] = &[
     Capture {
         key: "current-state",
         core_type: "it_current_state",
-        revision: "5f120904bb43b6687acbc8649c7b8951a8be21388192822e0f27917345bc1a64",
+        revision: "1546e5752cacb942680e909072835d47cdb3e293dfc53bd7410178710cc5136c",
         digest: "af48bb4db79317b5733688201e62e0b9680ed37a442bc93194b806a6e2446e5d",
         nodes: &[
             N { iri: "urn:daf:model:2b098f05-3cc7-4637-9a68-0dad07564747#element_2fc7dc4b_68ac_4be8_9ab9_b54737ca664d", label: "Module Sale", role: "system", class: "dApplicationComponent", values: &[("ApplicationType", "Custom")] },
@@ -82,7 +82,7 @@ pub const CAPTURES: &[Capture] = &[
     Capture {
         key: "high-level",
         core_type: "high_level",
-        revision: "5f120904bb43b6687acbc8649c7b8951a8be21388192822e0f27917345bc1a64",
+        revision: "1546e5752cacb942680e909072835d47cdb3e293dfc53bd7410178710cc5136c",
         digest: "7c98737e258b63f7a9ef5eaa2bc82df03a6af5a2b0d35b83834e4fe5b961d748",
         nodes: &[
             N { iri: "urn:daf:model:2b098f05-3cc7-4637-9a68-0dad07564747#element_92c6534b_baa1_4b17_82e3_4b62c57ecc45", label: "Set Schedule", role: "component", class: "dBusinessService", values: &[] },
@@ -109,7 +109,7 @@ pub const CAPTURES: &[Capture] = &[
     Capture {
         key: "deployment",
         core_type: "deployment",
-        revision: "5f120904bb43b6687acbc8649c7b8951a8be21388192822e0f27917345bc1a64",
+        revision: "1546e5752cacb942680e909072835d47cdb3e293dfc53bd7410178710cc5136c",
         digest: "e9ad7327f59182dfb7cfd0a3b9d25b8cb93762dd00980b8d9df71bed3fecbbdc",
         nodes: &[
             N { iri: "urn:daf:model:2b098f05-3cc7-4637-9a68-0dad07564747#element_9fe41387_6280_43a9_851d_7b1dadc7c489", label: "deplyment Node1", role: "host", class: "dDeploymentNode", values: &[] },
@@ -143,7 +143,7 @@ pub const CAPTURES: &[Capture] = &[
     Capture {
         key: "nested",
         core_type: "nested",
-        revision: "5f120904bb43b6687acbc8649c7b8951a8be21388192822e0f27917345bc1a64",
+        revision: "1546e5752cacb942680e909072835d47cdb3e293dfc53bd7410178710cc5136c",
         digest: "4011a4dc117be5d6d7d8c97137536d86afa390c0574e24b424ace5bb6ec4929c",
         nodes: &[
             N { iri: "urn:daf:model:2b098f05-3cc7-4637-9a68-0dad07564747#element_073431a0_460c_4d93_982d_7f07e779e3c2", label: "SAP Server", role: "member", class: "dDeploymentNode", values: &[] },
@@ -162,7 +162,7 @@ pub const CAPTURES: &[Capture] = &[
     Capture {
         key: "flowchart",
         core_type: "flowchart",
-        revision: "5f120904bb43b6687acbc8649c7b8951a8be21388192822e0f27917345bc1a64",
+        revision: "1546e5752cacb942680e909072835d47cdb3e293dfc53bd7410178710cc5136c",
         digest: "024be545c984f3f17015f941a11b6d35f47f0886fcd094a160b6a38d94d5bbab",
         nodes: &[
             N { iri: "urn:daf:model:2b098f05-3cc7-4637-9a68-0dad07564747#element_d0962d4a_792e_445b_9139_2078a6441c40", label: "Field Services Management", role: "step", class: "dBusinessProcess", values: &[] },
@@ -178,7 +178,7 @@ pub const CAPTURES: &[Capture] = &[
     Capture {
         key: "process",
         core_type: "process",
-        revision: "5f120904bb43b6687acbc8649c7b8951a8be21388192822e0f27917345bc1a64",
+        revision: "1546e5752cacb942680e909072835d47cdb3e293dfc53bd7410178710cc5136c",
         digest: "7e3c75fd827f7db115e47aefbef1c2213fe1e558acd305fc7363ce90e7ccf8cf",
         nodes: &[
             N { iri: "urn:daf:model:2b098f05-3cc7-4637-9a68-0dad07564747#element_d0962d4a_792e_445b_9139_2078a6441c40", label: "Field Services Management", role: "activity", class: "dBusinessProcess", values: &[] },
@@ -212,7 +212,7 @@ pub const CAPTURES: &[Capture] = &[
     Capture {
         key: "data-flow",
         core_type: "data_flow",
-        revision: "5f120904bb43b6687acbc8649c7b8951a8be21388192822e0f27917345bc1a64",
+        revision: "1546e5752cacb942680e909072835d47cdb3e293dfc53bd7410178710cc5136c",
         digest: "132510fbaaf0802e04daa3e42564509f50385bf3e9d67750048ef8ff46d9f590",
         nodes: &[
             N { iri: "urn:daf:model:2b098f05-3cc7-4637-9a68-0dad07564747#element_d77c045a_34c3_43d9_9c1f_19d86f03426c", label: "Transmitter", role: "node", class: "dDataEntity", values: &[] },
@@ -237,7 +237,7 @@ pub const CAPTURES: &[Capture] = &[
     Capture {
         key: "schema",
         core_type: "database_schema",
-        revision: "5f120904bb43b6687acbc8649c7b8951a8be21388192822e0f27917345bc1a64",
+        revision: "1546e5752cacb942680e909072835d47cdb3e293dfc53bd7410178710cc5136c",
         digest: "60151de4346451d1aba3abe59d7c326f71841d0ead00fc5001048b02736deae0",
         nodes: &[
             N { iri: "urn:daf:model:2b098f05-3cc7-4637-9a68-0dad07564747#element_7cd138af_7e98_431e_a573_1e112b53d6a7", label: "Activity", role: "table", class: "dTable", values: &[] },
@@ -259,8 +259,8 @@ pub const CAPTURES: &[Capture] = &[
     Capture {
         key: "dependency",
         core_type: "dependency_graph",
-        revision: "5f120904bb43b6687acbc8649c7b8951a8be21388192822e0f27917345bc1a64",
-        digest: "9854ed1405a4d163e393db564957d9dc7a5ba384c35a3d99d3f11e7c5053966f",
+        revision: "1546e5752cacb942680e909072835d47cdb3e293dfc53bd7410178710cc5136c",
+        digest: "1ea654b7cedf58690411a80b7d2183e344814a6a186248ea8707560828e00b6f",
         nodes: &[
             N { iri: "urn:daf:model:2b098f05-3cc7-4637-9a68-0dad07564747#element_4b64b241_be7f_4c84_ab2b_88d664318fe5", label: "Mobile Field App", role: "node", class: "dApplicationComponent", values: &[] },
             N { iri: "urn:daf:model:2b098f05-3cc7-4637-9a68-0dad07564747#element_8db06a41_dd53_4ee4_8502_a92511bb8710", label: "Field Management", role: "node", class: "dCapability", values: &[] },
@@ -295,7 +295,7 @@ pub const CAPTURES: &[Capture] = &[
     Capture {
         key: "uml",
         core_type: "uml_class",
-        revision: "5f120904bb43b6687acbc8649c7b8951a8be21388192822e0f27917345bc1a64",
+        revision: "1546e5752cacb942680e909072835d47cdb3e293dfc53bd7410178710cc5136c",
         digest: "db6ff1d117a2fda5271bc90982309975c8d47a1118d6e7a6159154961033b3f3",
         nodes: &[
             N { iri: "urn:daf:model:2b098f05-3cc7-4637-9a68-0dad07564747#element_2bf2b6e7_3b0b_4a85_ab7c_e3ef362cbe88", label: "MaintenanceContract", role: "class", class: "dModelClass", values: &[] },
@@ -337,7 +337,7 @@ pub const CAPTURES: &[Capture] = &[
     Capture {
         key: "er",
         core_type: "er",
-        revision: "5f120904bb43b6687acbc8649c7b8951a8be21388192822e0f27917345bc1a64",
+        revision: "1546e5752cacb942680e909072835d47cdb3e293dfc53bd7410178710cc5136c",
         digest: "4749d7b42fb0285b9153f12eda34f01318f2bda9b61a36dac614ae1a7fd6aed8",
         nodes: &[
             N { iri: "urn:daf:model:2b098f05-3cc7-4637-9a68-0dad07564747#element_d77c045a_34c3_43d9_9c1f_19d86f03426c", label: "Transmitter", role: "entity", class: "dDataEntity", values: &[] },
@@ -366,7 +366,7 @@ pub const CAPTURES: &[Capture] = &[
     Capture {
         key: "tree",
         core_type: "tree",
-        revision: "5f120904bb43b6687acbc8649c7b8951a8be21388192822e0f27917345bc1a64",
+        revision: "1546e5752cacb942680e909072835d47cdb3e293dfc53bd7410178710cc5136c",
         digest: "9ef890e0f240c40a3294800775bef638efc014f851c39010bc23511734eb923f",
         nodes: &[
             N { iri: "urn:daf:model:2b098f05-3cc7-4637-9a68-0dad07564747#element_9c1b1f39_b89a_4c6e_96c6_322cc780b8bd", label: "Improve Customer Satisfaction", role: "node", class: "dGoal", values: &[] },
@@ -393,7 +393,7 @@ pub const CAPTURES: &[Capture] = &[
     Capture {
         key: "org-chart",
         core_type: "org_chart",
-        revision: "5f120904bb43b6687acbc8649c7b8951a8be21388192822e0f27917345bc1a64",
+        revision: "1546e5752cacb942680e909072835d47cdb3e293dfc53bd7410178710cc5136c",
         digest: "8942e7da1aebb3b40e9e56bc28870af4ffcb89cca18061b8229227db9693ed64",
         nodes: &[
             N { iri: "urn:daf:model:2b098f05-3cc7-4637-9a68-0dad07564747#element_a3df2f52_af21_4719_a9eb_c61ede3fba12", label: "Call center Agent", role: "member", class: "dRole", values: &[] },
@@ -410,7 +410,7 @@ pub const CAPTURES: &[Capture] = &[
     Capture {
         key: "pyramid",
         core_type: "pyramid_funnel",
-        revision: "5f120904bb43b6687acbc8649c7b8951a8be21388192822e0f27917345bc1a64",
+        revision: "1546e5752cacb942680e909072835d47cdb3e293dfc53bd7410178710cc5136c",
         digest: "c4a5767111d2e735041437f25dd2329fe9c8895873d3825451053745f4c98946",
         nodes: &[
             N { iri: "urn:daf:model:2b098f05-3cc7-4637-9a68-0dad07564747#element_db0df061_7980_49a6_8f51_b5b8a1fdadcf", label: "Reduce cost per Task", role: "level", class: "dGoal", values: &[("Priority", "50")] },
@@ -430,7 +430,7 @@ pub const CAPTURES: &[Capture] = &[
     Capture {
         key: "venn",
         core_type: "venn",
-        revision: "5f120904bb43b6687acbc8649c7b8951a8be21388192822e0f27917345bc1a64",
+        revision: "1546e5752cacb942680e909072835d47cdb3e293dfc53bd7410178710cc5136c",
         digest: "69c5a99ed91bb5224dfe43f6603dd4770ccff22948ba778b103b743d3998c7e8",
         nodes: &[
             N { iri: "urn:daf:model:2b098f05-3cc7-4637-9a68-0dad07564747#element_4fbf844c_01f3_423f_9d8c_24246e008d6e", label: "Go to Market", role: "set", class: "dCapability", values: &[] },
@@ -449,7 +449,7 @@ pub const CAPTURES: &[Capture] = &[
     Capture {
         key: "treemap",
         core_type: "treemap",
-        revision: "5f120904bb43b6687acbc8649c7b8951a8be21388192822e0f27917345bc1a64",
+        revision: "1546e5752cacb942680e909072835d47cdb3e293dfc53bd7410178710cc5136c",
         digest: "b0300b7690a91b15d148eb4d86afbfc15ca4a2aadb3113e31c41bc070ab710af",
         nodes: &[
             N { iri: "urn:dafrion:quantity:480e5616-1615-598f-9f73-02ac8b38eeb6", label: "Count of Admin", role: "node", class: "dQuantityValue", values: &[("amount", "127")] },
@@ -472,7 +472,7 @@ pub const CAPTURES: &[Capture] = &[
     Capture {
         key: "loop",
         core_type: "loop",
-        revision: "5f120904bb43b6687acbc8649c7b8951a8be21388192822e0f27917345bc1a64",
+        revision: "1546e5752cacb942680e909072835d47cdb3e293dfc53bd7410178710cc5136c",
         digest: "bbb2a2e9aff8d43e59f24e64828fa07adaba279083de81e31451ba989a6f710b",
         nodes: &[
             N { iri: "urn:daf:model:2b098f05-3cc7-4637-9a68-0dad07564747#element_0bf26c49_679b_4a5e_a9b1_3d10e1736599", label: "Productivity Improvement --- IT", role: "stage", class: "dMeasurementIndicator", values: &[] },
@@ -491,7 +491,7 @@ pub const CAPTURES: &[Capture] = &[
     Capture {
         key: "timeline",
         core_type: "timeline",
-        revision: "5f120904bb43b6687acbc8649c7b8951a8be21388192822e0f27917345bc1a64",
+        revision: "1546e5752cacb942680e909072835d47cdb3e293dfc53bd7410178710cc5136c",
         digest: "3f773f7b96a0e7f9caa29ec02b35df7602992c6fa1aedb0cd9e0a7b8ad79ed21",
         nodes: &[
             N { iri: "urn:daf:model:2b098f05-3cc7-4637-9a68-0dad07564747#element_38e8c2f5_71b5_4386_8442_e98dceac1888", label: "Big Data & Search Solutions", role: "event", class: "dInitiative", values: &[("startDate", "2018-01-02")] },
@@ -510,7 +510,7 @@ pub const CAPTURES: &[Capture] = &[
     Capture {
         key: "gantt",
         core_type: "gantt",
-        revision: "5f120904bb43b6687acbc8649c7b8951a8be21388192822e0f27917345bc1a64",
+        revision: "1546e5752cacb942680e909072835d47cdb3e293dfc53bd7410178710cc5136c",
         digest: "4ee7cafe6ee865cb43511374bd4bd8680aa238270b85825cf8a3d1be8406841d",
         nodes: &[
             N { iri: "urn:daf:model:2b098f05-3cc7-4637-9a68-0dad07564747#element_a00ea41c_9bb0_4710_afa8_1529dd3c30c5", label: "Workforce Strategy", role: "lane", class: "dCapability", values: &[] },
@@ -542,7 +542,7 @@ pub const CAPTURES: &[Capture] = &[
     Capture {
         key: "kanban",
         core_type: "kanban",
-        revision: "5f120904bb43b6687acbc8649c7b8951a8be21388192822e0f27917345bc1a64",
+        revision: "1546e5752cacb942680e909072835d47cdb3e293dfc53bd7410178710cc5136c",
         digest: "87675bda26a7d21c48d1d77d68866c6c07b18e83f730bfa190e19cb7f0c99c27",
         nodes: &[
             N { iri: "urn:daf:model:2b098f05-3cc7-4637-9a68-0dad07564747#element_bc75ab85_80aa_48a1_a87a_1336e2a59ffe", label: "Virtual Routing", role: "item", class: "dInitiative", values: &[("status", "Implemented")] },
@@ -561,7 +561,7 @@ pub const CAPTURES: &[Capture] = &[
     Capture {
         key: "story-map",
         core_type: "story_map",
-        revision: "5f120904bb43b6687acbc8649c7b8951a8be21388192822e0f27917345bc1a64",
+        revision: "1546e5752cacb942680e909072835d47cdb3e293dfc53bd7410178710cc5136c",
         digest: "ff50dbe8144d7695112740340f3bf142785512415816d477a89c70f30f498e20",
         nodes: &[
             N { iri: "urn:daf:model:2b098f05-3cc7-4637-9a68-0dad07564747#element_8b048dc7_d862_4de5_9945_bdf302483e60", label: "As a Call center Manager I want to take over a trouble call so that I serve a difficult customer", role: "story", class: "dUserStory", values: &[] },
@@ -576,7 +576,7 @@ pub const CAPTURES: &[Capture] = &[
     Capture {
         key: "bar",
         core_type: "bar",
-        revision: "5f120904bb43b6687acbc8649c7b8951a8be21388192822e0f27917345bc1a64",
+        revision: "1546e5752cacb942680e909072835d47cdb3e293dfc53bd7410178710cc5136c",
         digest: "436dbeb86632c4144834c4a1bd6eb58b1f5a0f8a9a6f8e590b7ae59de83c4af3",
         nodes: &[
             N { iri: "urn:dafrion:quantity:12b54113-85f9-51b9-95c8-866079a81fb7", label: "Count of ERP system", role: "category", class: "dQuantityValue", values: &[("amount", "187")] },
@@ -599,7 +599,7 @@ pub const CAPTURES: &[Capture] = &[
     Capture {
         key: "scatter",
         core_type: "scatter",
-        revision: "5f120904bb43b6687acbc8649c7b8951a8be21388192822e0f27917345bc1a64",
+        revision: "1546e5752cacb942680e909072835d47cdb3e293dfc53bd7410178710cc5136c",
         digest: "8408d51162103823335d9fdc5915d6ae3a2e2814d6fda85de2ea8fb5db4d3d3d",
         nodes: &[
             N { iri: "urn:daf:model:2b098f05-3cc7-4637-9a68-0dad07564747#element_08c0558c_4fa5_4642_83ac_32dc435b5e19", label: "Employees Security Management", role: "item", class: "dCapability", values: &[("Criticality", "5"), ("Risk", "1")] },
@@ -618,17 +618,17 @@ pub const CAPTURES: &[Capture] = &[
     Capture {
         key: "heatmap",
         core_type: "heatmap",
-        revision: "5f120904bb43b6687acbc8649c7b8951a8be21388192822e0f27917345bc1a64",
+        revision: "1546e5752cacb942680e909072835d47cdb3e293dfc53bd7410178710cc5136c",
         digest: "4fe365592b5c39b9fe26a080983b7a2eecdb2978c62fcfd41004754ae591398c",
         nodes: &[
-            N { iri: "urn:daf:model:2b098f05-3cc7-4637-9a68-0dad07564747#element_10d9a483_9d62_4062_9543_18701109350d", label: "IT Service Provisioning", role: "row", class: "dCapability", values: &[("Risk", "5"), ("Criticality", "5")] },
-            N { iri: "urn:daf:model:2b098f05-3cc7-4637-9a68-0dad07564747#element_31f77884_99b5_4acd_8b60_46392d3b9de7", label: "Technical Infrastructure Services", role: "row", class: "dCapability", values: &[("Risk", "3"), ("Criticality", "1")] },
-            N { iri: "urn:daf:model:2b098f05-3cc7-4637-9a68-0dad07564747#element_00f4899a_9ed5_4ca6_afa0_39af9d69e991", label: "Enterprise", role: "row", class: "dCapability", values: &[("Risk", "2"), ("Criticality", "2")] },
-            N { iri: "urn:daf:model:2b098f05-3cc7-4637-9a68-0dad07564747#element_4fbf844c_01f3_423f_9d8c_24246e008d6e", label: "Go to Market", role: "row", class: "dCapability", values: &[("Risk", "5"), ("Criticality", "3")] },
-            N { iri: "urn:daf:model:2b098f05-3cc7-4637-9a68-0dad07564747#element_2bb472b2_f557_47e5_8788_1d0f7fc6e38b", label: "Sales Planning", role: "row", class: "dCapability", values: &[("Risk", "4"), ("Criticality", "4")] },
-            N { iri: "urn:daf:model:2b098f05-3cc7-4637-9a68-0dad07564747#element_3764ae56_cc41_4eb3_9ab4_29e5ac42f498", label: "HR", role: "row", class: "dCapability", values: &[("Risk", "2"), ("Criticality", "5")] },
-            N { iri: "urn:daf:model:2b098f05-3cc7-4637-9a68-0dad07564747#element_08c0558c_4fa5_4642_83ac_32dc435b5e19", label: "Employees Security Management", role: "row", class: "dCapability", values: &[("Risk", "1"), ("Criticality", "5")] },
-            N { iri: "urn:daf:model:2b098f05-3cc7-4637-9a68-0dad07564747#element_35e03901_81ca_4116_9677_4afd8657a088", label: "Repair", role: "row", class: "dCapability", values: &[("Risk", "4"), ("Criticality", "5")] },
+            N { iri: "urn:daf:model:2b098f05-3cc7-4637-9a68-0dad07564747#element_10d9a483_9d62_4062_9543_18701109350d", label: "IT Service Provisioning", role: "row", class: "dCapability", values: &[("Risk", "5"), ("Criticality", "5"), ("Increments", "None"), ("IncrementsToBe", "Initial")] },
+            N { iri: "urn:daf:model:2b098f05-3cc7-4637-9a68-0dad07564747#element_31f77884_99b5_4acd_8b60_46392d3b9de7", label: "Technical Infrastructure Services", role: "row", class: "dCapability", values: &[("Risk", "3"), ("Criticality", "1"), ("Increments", "None"), ("IncrementsToBe", "Initial")] },
+            N { iri: "urn:daf:model:2b098f05-3cc7-4637-9a68-0dad07564747#element_00f4899a_9ed5_4ca6_afa0_39af9d69e991", label: "Enterprise", role: "row", class: "dCapability", values: &[("Risk", "2"), ("Criticality", "2"), ("Increments", "Initial"), ("IncrementsToBe", "Initial")] },
+            N { iri: "urn:daf:model:2b098f05-3cc7-4637-9a68-0dad07564747#element_4fbf844c_01f3_423f_9d8c_24246e008d6e", label: "Go to Market", role: "row", class: "dCapability", values: &[("Risk", "5"), ("Criticality", "3"), ("Increments", "Defined"), ("IncrementsToBe", "Defined")] },
+            N { iri: "urn:daf:model:2b098f05-3cc7-4637-9a68-0dad07564747#element_2bb472b2_f557_47e5_8788_1d0f7fc6e38b", label: "Sales Planning", role: "row", class: "dCapability", values: &[("Risk", "4"), ("Criticality", "4"), ("Increments", "None"), ("IncrementsToBe", "Initial")] },
+            N { iri: "urn:daf:model:2b098f05-3cc7-4637-9a68-0dad07564747#element_3764ae56_cc41_4eb3_9ab4_29e5ac42f498", label: "HR", role: "row", class: "dCapability", values: &[("Risk", "2"), ("Criticality", "5"), ("Increments", "Under Development"), ("IncrementsToBe", "Under Development")] },
+            N { iri: "urn:daf:model:2b098f05-3cc7-4637-9a68-0dad07564747#element_08c0558c_4fa5_4642_83ac_32dc435b5e19", label: "Employees Security Management", role: "row", class: "dCapability", values: &[("Risk", "1"), ("Criticality", "5"), ("Increments", "None"), ("IncrementsToBe", "Initial")] },
+            N { iri: "urn:daf:model:2b098f05-3cc7-4637-9a68-0dad07564747#element_35e03901_81ca_4116_9677_4afd8657a088", label: "Repair", role: "row", class: "dCapability", values: &[("Risk", "4"), ("Criticality", "5"), ("Increments", "Defined"), ("IncrementsToBe", "Initial")] },
         ],
         links: &[
 
@@ -637,7 +637,7 @@ pub const CAPTURES: &[Capture] = &[
     Capture {
         key: "quadrant",
         core_type: "quadrant",
-        revision: "5f120904bb43b6687acbc8649c7b8951a8be21388192822e0f27917345bc1a64",
+        revision: "1546e5752cacb942680e909072835d47cdb3e293dfc53bd7410178710cc5136c",
         digest: "ad30be0e957a31a3cea9b5957f41ef0eaf1f61e6cf769d923e82a2151be252e0",
         nodes: &[
             N { iri: "urn:daf:model:2b098f05-3cc7-4637-9a68-0dad07564747#element_08c0558c_4fa5_4642_83ac_32dc435b5e19", label: "Employees Security Management", role: "item", class: "dCapability", values: &[("Criticality", "5"), ("Risk", "1")] },

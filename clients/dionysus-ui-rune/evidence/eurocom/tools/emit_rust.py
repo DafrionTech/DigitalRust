@@ -37,6 +37,8 @@ def main(outdir, index, dest):
         p = json.load(open(os.path.join(outdir, r['key'] + '.preview.json')))
         preds = [b['binding']['predicate'] for b in r['request']['definition'].get('bindings', []) if b['binding']['kind'] == 'property']
         preds += [h['source']['property'] for h in p['hits'] if h['source']['kind'] == 'property']
+        if r['request']['definition'].get('preset') == 'daf:capability_heatmap':  # the preset's text columns, unknown cells in Core: no hit, so carried as asserted
+            preds += [run.P + 'dCapability__Increments', run.P + 'dCapability__IncrementsToBe']
         preds = list(dict.fromkeys(preds))
         props = {}
         for h in p['hits']:

@@ -96,6 +96,7 @@ pub struct Step {
     pub label: String,
     pub kind: StepKind,
     /// The lane's id (swimlane, data flow) or the actor's (process); empty where there is none.
+    /// A data flow step with none sits outside every trust boundary.
     pub lane: String,
     pub note: String,
     pub focal: bool,
@@ -127,8 +128,9 @@ impl Flow {
         self.steps.iter().position(|s| s.id == id)
     }
 
-    /// Ids are unique and every arrow and lane reference resolves.
-    pub fn check(&self, lanes: bool) -> Result<(), String> {
+    /// Ids are unique and every arrow and lane reference resolves; with `open`, an empty lane
+    /// means outside every lane.
+    pub fn check(&self, lanes: bool, open: bool) -> Result<(), String> {
         let mut seen = BTreeSet::new();
         for id in self.steps.iter().map(|s| &s.id).chain(self.arrows.iter().map(|a| &a.id)) {
             if id.is_empty() || !seen.insert(id) {
@@ -143,7 +145,7 @@ impl Flow {
             }
         }
         if lanes {
-            for s in &self.steps {
+            for s in self.steps.iter().filter(|s| !(open && s.lane.is_empty())) {
                 if !self.lanes.iter().any(|(id, _)| *id == s.lane) {
                     return Err(format!("{} is in lane \"{}\", which is not a lane", s.label, s.lane));
                 }
@@ -215,11 +217,13 @@ pub fn flow(n: Notation, f: &Flow) -> Result<Figure, String> {
 /// [`flow`] with steps pinned to cells (by step id, as [`Cells`] numbers them), and where every
 /// step landed. A swimlane step keeps its lane: only its column is pinned.
 pub fn flow_pinned(n: Notation, f: &Flow, pins: &BTreeMap<String, (usize, usize)>) -> Result<(Figure, Cells), String> {
-    let st = style(n);
+    let mut st = style(n);
     if !matches!(n, Notation::Flowchart | Notation::Swimlane | Notation::Process | Notation::DataFlow | Notation::StateMachine) {
         return Err(format!("a {} is not drawn from a flow", n.word()));
     }
-    f.check(st.lanes)?;
+    // A data flow's trust boundaries are optional: none is invented (ADR-023).
+    f.check(st.lanes, n == Notation::DataFlow)?;
+    st.lanes &= !f.lanes.is_empty();
     let actor = |s: &crate::flow::Step| f.lanes.iter().find(|(id, _)| *id == s.lane).map_or(s.lane.clone(), |(_, name)| name.clone());
     let edges: Vec<(usize, usize)> = f.arrows.iter().map(|a| (f.index(&a.from).unwrap_or(0), f.index(&a.to).unwrap_or(0))).collect();
     // Numbering follows ranks, then the order given.
@@ -253,7 +257,8 @@ pub fn flow_pinned(n: Notation, f: &Flow, pins: &BTreeMap<String, (usize, usize)
         k => around(&k.shape(), measure(&lines[i]), (if k == StepKind::Decision { 132.0 } else { 120.0 }, if k == StepKind::Decision { 76.0 } else { 44.0 })),
     }).collect();
     let labels: Vec<Option<(f32, f32)>> = f.arrows.iter().map(|a| (!a.label.is_empty()).then(|| (label_w(&a.label), LABEL_H))).collect();
-    let lanes: Vec<usize> = f.steps.iter().map(|s| f.lanes.iter().position(|(id, _)| *id == s.lane).unwrap_or(0)).collect();
+    // A step in no lane takes the row past the last lane, outside every lane's frame.
+    let lanes: Vec<usize> = f.steps.iter().map(|s| f.lanes.iter().position(|(id, _)| *id == s.lane).unwrap_or(f.lanes.len())).collect();
     // Drawn (column, row) to the router's (rank, slot).
     let pinned: Vec<Option<(usize, usize)>> = f.steps.iter().map(|s| pins.get(&s.id).map(|&(c, r)| if st.across { (c, r) } else { (r, c) })).collect();
     let laid = route(&Spec { sizes: &sizes, shapes: &shapes, edges: &edges, labels: &labels, lanes: st.lanes.then_some(lanes.as_slice()), lane_count: if st.lanes { f.lanes.len() } else { 0 }, pinned: &pinned, across: st.across });
@@ -285,7 +290,7 @@ pub fn flow_pinned(n: Notation, f: &Flow, pins: &BTreeMap<String, (usize, usize)
         let at = laid.at[i];
         let shape = if s.kind == StepKind::Data { slanted(at, 14.0) } else { shapes[i].clone() };
         let runs = centred(inner(&shapes[i], at), &lines[i]);
-        let where_ = if st.lanes { format!(", in {}", actor(s)) } else if st.numbered { format!(", by {}", actor(s)) } else { String::new() };
+        let where_ = if st.lanes && !s.lane.is_empty() { format!(", in {}", actor(s)) } else if st.lanes { ", outside every role".into() } else if st.numbered { format!(", by {}", actor(s)) } else { String::new() };
         let lead = if st.numbered { format!("Step {}: ", number(i)) } else { String::new() };
         let note = if s.note.is_empty() { String::new() } else { format!(", {}", s.note) };
         let name = format!("{lead}{} {}{note}{where_}{}", upper_first(s.kind.word()), s.label, if s.focal { ", focal" } else { "" });
@@ -666,6 +671,30 @@ mod tests {
         let mut twice = support_triage();
         twice.steps[1].id = "open".into();
         assert!(flow(Notation::Flowchart, &twice).is_err());
+    }
+
+    #[test]
+    fn a_data_flow_without_trust_boundaries_draws_its_steps_and_flows() {
+        let mut none = payments();
+        none.lanes.clear();
+        none.steps.iter_mut().for_each(|s| s.lane.clear());
+        let f = flow(Notation::DataFlow, &none).unwrap();
+        assert_clean(&f);
+        assert!(f.blocks.iter().all(|b| b.role != Role::Scope), "no boundary is invented");
+        assert_eq!(f.blocks.iter().filter(|b| b.role == Role::Node).count(), 6);
+        assert_eq!(f.wires.len(), 5);
+        // Mixed: a step with no boundary sits outside every lane, its flows still drawn.
+        let mut some = payments();
+        some.steps[0].lane.clear();
+        let f = flow(Notation::DataFlow, &some).unwrap();
+        let customer = f.block("customer").unwrap();
+        assert!(customer.name.ends_with("outside every role"), "{}", customer.name);
+        assert!(f.blocks.iter().filter(|b| b.role == Role::Scope).all(|l| !inside(&customer.rect, &l.rect)));
+        assert!(f.wires.iter().any(|w| w.id == "customer->checkout"));
+        // A swimlane still needs every step in a lane.
+        let mut bad = purchase_order();
+        bad.steps[0].lane.clear();
+        assert!(flow(Notation::Swimlane, &bad).is_err());
     }
 
     #[test]
