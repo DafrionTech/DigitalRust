@@ -1083,11 +1083,13 @@ fn engine_columns<'a>(members: &[&'a Component], l: &Landscape, size: &dyn Fn(&s
         .collect()
 }
 
-/// Every link's wire. A link to the next column runs as a Z through the gap between them; one
-/// within a column brackets out to its right; any other (backward, or skipping columns) leaves
-/// and enters by the facing sides and runs over the top, in the column gaps and its own lane
-/// above `ceiling`, `pad` outside the columns (clear of a zone's heading and icon). Several wires on
-/// one side of a box fan out.
+/// Every link's wire. A link to the neighbouring column (either way) runs as a Z through the gap
+/// between them; one within a column brackets out to its right; any other (skipping columns, or
+/// backward past a neighbour) leaves and enters by the facing sides and runs over the top, in the
+/// column gaps and its own lane above `ceiling`, `pad` outside the columns (clear of a zone's
+/// heading and icon); with `pad` and both ends in the lower half it runs under the bottom instead,
+/// so it does not cross the wires between those columns' middles. Several wires on one side of a
+/// box fan out.
 fn route(links: &[(&Link, String)], at: &BTreeMap<String, Placed>, cols: &[(f32, f32)], ceiling: f32, pad: f32, names: &dyn Fn(&str) -> String) -> Vec<Wire> {
     #[derive(Clone, Copy, PartialEq)]
     enum Way {
@@ -1104,10 +1106,11 @@ fn route(links: &[(&Link, String)], at: &BTreeMap<String, Placed>, cols: &[(f32,
         .iter()
         .map(|(k, _)| {
             let (a, b) = (*at.get(&k.from)?, *at.get(&k.to)?);
-            Some((if b.col == a.col + 1 { Way::Z } else if a.col == b.col { Way::Bracket } else { Way::Over }, a, b))
+            Some((if b.col == a.col + 1 || a.col == b.col + 1 { Way::Z } else if a.col == b.col { Way::Bracket } else { Way::Over }, a, b))
         })
         .collect();
     let sides = |w: Way, a: &Placed, b: &Placed| match w {
+        Way::Z if b.col < a.col => (Side::Left, Side::Right),
         Way::Z => (Side::Right, Side::Left),
         Way::Bracket => (Side::Right, Side::Right),
         Way::Over if b.col < a.col => (Side::Left, Side::Right),
@@ -1133,7 +1136,8 @@ fn route(links: &[(&Link, String)], at: &BTreeMap<String, Placed>, cols: &[(f32,
             port.insert((i, out), pt(if side == Side::Left { rect.x } else { rect.x + rect.w }, y));
         }
     }
-    let (mut over, mut bracket): (usize, BTreeMap<usize, usize>) = (0, BTreeMap::new());
+    let (mut over, mut under, mut bracket): (usize, usize, BTreeMap<usize, usize>) = (0, 0, BTreeMap::new());
+    let floor = at.values().map(|p| p.rect.y + p.rect.h).fold(0.0, f32::max);
     let mut wires = Vec::new();
     for (i, w) in ways.iter().enumerate() {
         let Some((way, a, b)) = w else { continue };
@@ -1141,7 +1145,7 @@ fn route(links: &[(&Link, String)], at: &BTreeMap<String, Placed>, cols: &[(f32,
         let (p, q) = (port[&(i, true)], port[&(i, false)]);
         let (points, centre, beside) = match way {
             Way::Z => {
-                let gx = (cols[a.col].1 + cols[b.col].0) / 2.0;
+                let gx = (cols[a.col.min(b.col)].1 + cols[a.col.max(b.col)].0) / 2.0;
                 (vec![p, pt(gx, p.y), pt(gx, q.y), q], pt(gx, p.y), false)
             }
             Way::Bracket => {
@@ -1151,10 +1155,12 @@ fn route(links: &[(&Link, String)], at: &BTreeMap<String, Placed>, cols: &[(f32,
                 (vec![p, pt(x, p.y), pt(x, q.y), q], pt(x, (p.y + q.y) / 2.0), true)
             }
             Way::Over => {
-                over += 1;
-                let y = ceiling - over as f32 * (LANE + LABEL_H);
+                let low = pad > 0.0 && p.y > floor / 2.0 && q.y > floor / 2.0;
+                let lane = if low { &mut under } else { &mut over };
+                *lane += 1;
+                let y = if low { floor + *lane as f32 * (LANE + LABEL_H) } else { ceiling - *lane as f32 * (LANE + LABEL_H) };
                 // Close to the column edge: a label pill in a gap starts at least 16 points out.
-                let off = (2.0 + over as f32 * 4.0).min(14.0);
+                let off = (2.0 + *lane as f32 * 4.0).min(14.0);
                 // `pad` past the column edge; a zone end's port is already outside its column, so start from it.
                 let (xa, xb) = if b.col < a.col { ((cols[a.col].0 - pad).min(p.x) - off, (cols[b.col].1 + pad).max(q.x) + off) } else { ((cols[a.col].1 + pad).max(p.x) + off, (cols[b.col].0 - pad).min(q.x) - off) };
                 (vec![p, pt(xa, p.y), pt(xa, y), pt(xb, y), pt(xb, q.y), q], pt((xa + xb) / 2.0, y), false)
@@ -2448,8 +2454,9 @@ pub(crate) mod tests {
         let mut l = production();
         l.links.push(link("h1", "edge", "web", "hosts"));
         l.links.push(link("h2", "data", "cdn", "hosts"));
+        l.links.push(link("h3", "data", "web", "hosts"));
         let f = figure(Notation::Deployment, &l).unwrap();
-        for (id, zone, node) in [("h1", "edge", "web"), ("h2", "data", "cdn")] {
+        for (id, zone, node) in [("h1", "edge", "web"), ("h2", "data", "cdn"), ("h3", "data", "web")] {
             let w = f.wires.iter().find(|w| w.id == id).unwrap();
             assert_eq!(w.source, Source::Relationship(id.into()));
             let (z, n, (a, b)) = (f.block(zone).unwrap().rect, f.block(node).unwrap().rect, (w.points[0], *w.points.last().unwrap()));
@@ -2457,6 +2464,29 @@ pub(crate) mod tests {
             assert!((b.x - n.x).abs() < 0.01 || (b.x - n.x - n.w).abs() < 0.01, "{id} ends at its node");
             assert!(w.points.iter().skip(1).all(|p| !(z.x < p.x && p.x < z.x + z.w)), "{id} does not run back into its zone");
             assert_eq!(w.label.as_ref().unwrap().text, "hosts");
+        }
+        // To a neighbouring column, from either side: a direct Z, never over the zones.
+        for id in ["h1", "h3"] {
+            let w = f.wires.iter().find(|w| w.id == id).unwrap();
+            assert!(w.points.len() <= 4 && w.points.iter().all(|p| p.y >= 0.0), "{id} is direct: {:?}", w.points);
+        }
+        // EuroCom's shape: two zones host the node between them, and a node-to-node link joins
+        // the lower nodes of the outer zones. It runs under the bottom, crossing neither.
+        let l = Landscape {
+            scopes: vec![scope("a", "A", ""), scope("b", "B", ""), scope("c", "C", "")],
+            components: vec![comp("a1", "A1", "a", "", ""), comp("a2", "A2", "a", "", ""), comp("a3", "A3", "a", "", ""), comp("x", "X", "b", "", ""), comp("c1", "C1", "c", "", ""), comp("c2", "C2", "c", "", "")],
+            links: vec![link("n", "c2", "a3", ""), link("ha", "a", "x", "hosts"), link("hc", "c", "x", "hosts")],
+            ..Landscape::default()
+        };
+        let e = figure(Notation::Deployment, &l).unwrap();
+        let wire = |id: &str| e.wires.iter().find(|w| w.id == id).unwrap();
+        let box_of = |a: Point, b: Point| (a.x.min(b.x), a.x.max(b.x), a.y.min(b.y), a.y.max(b.y));
+        let touch = |p: (f32, f32, f32, f32), q: (f32, f32, f32, f32)| p.0 <= q.1 && q.0 <= p.1 && p.2 <= q.3 && q.2 <= p.3;
+        for id in ["ha", "hc"] {
+            assert!(wire(id).points.len() <= 4 && wire(id).points.iter().all(|p| p.y >= 0.0), "{id} is direct");
+            for s in wire(id).points.windows(2) {
+                assert!(wire("n").points.windows(2).all(|t| !touch(box_of(s[0], s[1]), box_of(t[0], t[1]))), "{id} does not meet n");
+            }
         }
         // Only the shared ports fan out: the layout and every other wire's identity stay.
         let base = figure(Notation::Deployment, &production()).unwrap();

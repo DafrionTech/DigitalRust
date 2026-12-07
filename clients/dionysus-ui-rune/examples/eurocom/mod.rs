@@ -242,11 +242,15 @@ fn draw(n: Notation, c: &Capture) -> Result<Figure, String> {
             let links: Vec<Link> = c.links.iter().filter(|l| host(l.source) && host(l.target)).map(link).chain(c.links.iter().filter(more).map(|l| {
                 let mut k = link(l);
                 k.label = "hosts".into();
+                // Dashed: told apart from a network path (zone frames are dashed boxes, not lines).
+                k.dashed = true;
                 k
             })).collect();
             let mut f = figure(n, &Landscape { title: t, axis: String::new(), scopes, components, links })?;
             if c.links.iter().any(|l| more(&l)) {
-                f.legend.push((Swatch::Line, "hosts: the location also hosts the node".into()));
+                // The only dashed wires here are hosts links: say so instead of the generic dashed entry.
+                f.legend.retain(|(s, _)| *s != Swatch::Dashed);
+                f.legend.push((Swatch::Dashed, "hosts: the location also hosts the node".into()));
             }
             Ok(f)
         }
