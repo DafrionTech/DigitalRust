@@ -1166,17 +1166,92 @@ fn route(links: &[(&Link, String)], at: &BTreeMap<String, Placed>, cols: &[(f32,
                 (vec![p, pt(xa, p.y), pt(xa, y), pt(xb, y), pt(xb, q.y), q], pt((xa + xb) / 2.0, y), false)
             }
         };
-        let mut points = points;
-        points.dedup_by(|x, y| (x.x - y.x).abs() < 0.01 && (x.y - y.y).abs() < 0.01);
-        let says = if label.is_empty() { String::new() } else { format!(": {label}") };
-        let label = (!label.is_empty()).then(|| {
-            let w = label_w(label);
-            let x = if beside { centre.x + 4.0 } else { centre.x - w / 2.0 };
-            run(r(x, centre.y - LABEL_H / 2.0, w, LABEL_H), label.clone(), 9.0, k.focal, Align::Middle, Tone::Strong)
-        });
-        let manner = if k.dashed { ", dashed" } else { "" };
-        let focal = if k.focal { ", focal" } else { "" };
-        wires.push(Wire { id: k.id.clone(), source: Source::Relationship(k.id.clone()), points, dashed: k.dashed, accent: k.focal, label, name: format!("{} to {}{says}{manner}{focal}", names(&k.from), names(&k.to)), head: Head::Arrow });
+        wires.push(wire(k, label, points, centre, if beside { 1.0 } else { 0.0 }, names));
+    }
+    wires
+}
+
+/// `k`'s wire along `points`, its label centred on `centre` (`beside` > 0: right of it, < 0: left).
+fn wire(k: &Link, label: &str, mut points: Vec<Point>, centre: Point, beside: f32, names: &dyn Fn(&str) -> String) -> Wire {
+    points.dedup_by(|x, y| (x.x - y.x).abs() < 0.01 && (x.y - y.y).abs() < 0.01);
+    let says = if label.is_empty() { String::new() } else { format!(": {label}") };
+    let label = (!label.is_empty()).then(|| {
+        let w = label_w(label);
+        let x = if beside > 0.0 { centre.x + 4.0 } else if beside < 0.0 { centre.x - 4.0 - w } else { centre.x - w / 2.0 };
+        run(r(x, centre.y - LABEL_H / 2.0, w, LABEL_H), label.to_owned(), 9.0, k.focal, Align::Middle, Tone::Strong)
+    });
+    let manner = if k.dashed { ", dashed" } else { "" };
+    let focal = if k.focal { ", focal" } else { "" };
+    Wire { id: k.id.clone(), source: Source::Relationship(k.id.clone()), points, dashed: k.dashed, accent: k.focal, label, name: format!("{} to {}{says}{manner}{focal}", names(&k.from), names(&k.to)), head: Head::Arrow }
+}
+
+/// The wires `route` cannot draw because an end is a cross-cutting bar (ADR-023: every link is
+/// drawn). A box drops to the top bar at its column: straight down from the lowest box, else out
+/// of its bottom and down beside its column. A lower bar is met on its outer side, past the top
+/// bar. Bar to bar brackets out to the right. A link with an end drawn as neither is noted.
+fn bar_wires(links: &[(&Link, String)], g: &Grid, bars: &[(&str, Rect)], names: &dyn Fn(&str) -> String, notes: &mut Vec<String>) -> Vec<Wire> {
+    let bar = |id: &str| bars.iter().find(|(b, _)| *b == id).map(|(_, at)| *at);
+    let mut wires = Vec::new();
+    let (mut out, mut fan) = (0usize, BTreeMap::<String, usize>::new());
+    // From box `id` at `p` down to bar `b`: the points, the label's centre and side. Several
+    // wires from one box fan out 10 points apart.
+    let mut down = |id: &str, p: &Placed, b: Rect, out: &mut usize| {
+        let (n, top) = (p.rect, bars[0].1);
+        let e = fan.entry(id.to_owned()).or_insert(0);
+        let j = *e;
+        *e += 1;
+        let x0 = n.center().x + j as f32 * 10.0;
+        let lowest = g.at.values().all(|o| o.col != p.col || o.rect.y + o.rect.h <= n.y + n.h + 0.01);
+        let mut v = vec![pt(x0, n.y + n.h)];
+        let x = if lowest {
+            x0
+        } else {
+            let y = n.y + n.h + ROW_GAP / 2.0;
+            // Past an arrowhead (7 points) at the column edge, short of a gap's label pill (16).
+            let x = g.cols[p.col].1 + 12.0 + j as f32 * 4.0;
+            v.extend([pt(x0, y), pt(x, y)]);
+            x
+        };
+        let from = v.last().unwrap().y;
+        if b == top {
+            v.push(pt(x, b.y));
+            return (v, pt(x, (from + b.y) / 2.0), 1.0);
+        }
+        // Under the grid, clear of the top bar, then down its outer side; each lane its own port.
+        let y = g.bottom + 4.0 + (*out % 3) as f32 * 4.0;
+        let left = x < top.center().x;
+        let xo = if left { top.x - 16.0 - *out as f32 * 10.0 } else { top.x + top.w + 16.0 + *out as f32 * 10.0 };
+        let cy = b.center().y + (*out % 3) as f32 * 8.0 - 8.0;
+        *out += 1;
+        v.extend([pt(x, y), pt(xo, y), pt(xo, cy), pt(if left { b.x } else { b.x + b.w }, cy)]);
+        (v, pt(xo, (y + cy) / 2.0), if left { -1.0 } else { 1.0 })
+    };
+    for (k, label) in links {
+        if g.at.contains_key(&k.from) && g.at.contains_key(&k.to) {
+            continue;
+        }
+        let (points, centre, beside) = match (bar(&k.from), bar(&k.to), g.at.get(&k.from), g.at.get(&k.to)) {
+            (Some(a), Some(b), ..) => {
+                let x = a.x + a.w + 16.0 + out as f32 * 10.0;
+                let dy = (out % 3) as f32 * 8.0 - 8.0;
+                out += 1;
+                // A bar's link to itself leaves above its middle and returns below.
+                let d = if a == b { 9.0 } else { 0.0 };
+                let (ya, yb) = (a.center().y + dy - d, b.center().y + dy + d);
+                (vec![pt(a.x + a.w, ya), pt(x, ya), pt(x, yb), pt(b.x + b.w, yb)], pt(x, (ya + yb) / 2.0), 1.0)
+            }
+            (None, Some(b), Some(p), _) => down(&k.from, p, b, &mut out),
+            (Some(a), None, _, Some(p)) => {
+                let (mut v, c, s) = down(&k.to, p, a, &mut out);
+                v.reverse();
+                (v, c, s)
+            }
+            _ => {
+                notes.push(format!("{} to {} ({}) is not drawn: an end is not a box or bar here.", names(&k.from), names(&k.to), k.id));
+                continue;
+            }
+        };
+        wires.push(wire(k, label, points, centre, beside, names));
     }
     wires
 }
@@ -1422,9 +1497,12 @@ fn columns(n: Notation, l: &Landscape) -> Figure {
     let links: Vec<(&Link, String)> = l.links.iter().map(|k| (k, k.label.clone())).collect();
     // A deployment's zones are all framed: its over-the-top wires climb outside them.
     let pad = if n == Notation::Deployment { SCOPE_PAD } else { 0.0 };
-    let wires = route(&links, &g.at, &g.cols, ceiling, pad, &|id| l.name(id));
+    let mut wires = route(&links, &g.at, &g.cols, ceiling, pad, &|id| l.name(id));
+    let bar_at: Vec<(&str, Rect)> = blocks.iter().filter(|b| b.role == Role::Band && l.component(&b.id).is_some()).map(|b| (b.id.as_str(), b.rect)).collect();
+    let mut notes = Vec::new();
+    wires.extend(bar_wires(&links, &g, &bar_at, &|id| l.name(id), &mut notes));
     let legend = legend_for(n, &blocks, &wires);
-    finish(n, &l.title, blocks, wires, legend)
+    Figure { notes, ..finish(n, &l.title, blocks, wires, legend) }
 }
 
 // ---- Nested ----
@@ -2434,6 +2512,35 @@ pub(crate) mod tests {
         assert_eq!(f.blocks.iter().filter(|b| b.role == Role::Node).count(), l.components.len());
         assert_eq!(f.wires.len(), l.links.len(), "every connection is drawn");
         assert!(f.wires.iter().all(|w| w.source == Source::Relationship(w.id.clone())));
+    }
+
+    #[test]
+    fn a_high_level_with_phases_draws_links_to_its_bars() {
+        let base = figure(Notation::HighLevel, &analytics_stack()).unwrap();
+        let mut l = analytics_stack();
+        let new = [("b1", "notebooks", "airflow"), ("b2", "keycloak", "superset"), ("b3", "minio", "airflow"), ("b4", "airflow", "keycloak")];
+        l.links.extend(new.iter().map(|(id, a, b)| link(id, a, b, "")));
+        l.links.push(Link { label: "auth".into(), ..link("b5", "keycloak", "notebooks", "") });
+        l.links.push(link("x", "nifi", "ingest", ""));
+        let f = figure(Notation::HighLevel, &l).unwrap();
+        assert_clean(&f);
+        let on_edge = |p: Point, b: &Rect| (((p.x - b.x).abs() < 0.01 || (p.x - b.x - b.w).abs() < 0.01) && b.y - 0.01 <= p.y && p.y <= b.y + b.h + 0.01) || (((p.y - b.y).abs() < 0.01 || (p.y - b.y - b.h).abs() < 0.01) && b.x - 0.01 <= p.x && p.x <= b.x + b.w + 0.01);
+        for (id, from, to) in new.iter().copied().chain([("b5", "keycloak", "notebooks")]) {
+            let w = f.wires.iter().find(|w| w.id == id).unwrap_or_else(|| panic!("{id} is drawn"));
+            assert_eq!(w.source, Source::Relationship(id.into()));
+            assert!(on_edge(w.points[0], &f.block(from).unwrap().rect), "{id} leaves {from}: {:?}", w.points);
+            assert!(on_edge(*w.points.last().unwrap(), &f.block(to).unwrap().rect), "{id} ends on {to}: {:?}", w.points);
+            let bars: Vec<Rect> = f.blocks.iter().filter(|b| b.role == Role::Band && l.component(&b.id).is_some()).map(|b| b.rect).collect();
+            for s in w.points.windows(2) {
+                assert!(bars.iter().all(|b| !crosses(s[0], s[1], b)), "{id} runs through no bar");
+            }
+        }
+        // The lowest box in its column meets the top bar straight down at its column.
+        let b1 = &f.wires.iter().find(|w| w.id == "b1").unwrap().points;
+        assert!(b1.len() == 2 && (b1[0].x - b1[1].x).abs() < 0.01 && b1[1].y == f.block("airflow").unwrap().rect.y, "{b1:?}");
+        assert_eq!(f.notes, vec!["NiFi to Ingestion (x) is not drawn: an end is not a box or bar here.".to_owned()]);
+        assert_eq!(f.blocks, base.blocks, "the blocks stay where they were");
+        assert_eq!(f.wires.iter().filter(|w| base.wires.iter().any(|b| b.id == w.id)).collect::<Vec<_>>(), base.wires.iter().collect::<Vec<_>>(), "the other wires stay");
     }
 
     #[test]
