@@ -1,5 +1,11 @@
 # DigitalRust
 
+<p align="center">
+  <img src="docs/brand/digitalrust-logo.svg" alt="DigitalRust logo: a blue D and an orange R joined by a circuit trace" height="160">
+  &nbsp;&nbsp;
+  <img src="docs/brand/digitalrust-icon.svg" alt="DigitalRust app icon: a blue D crossed by a trace ending in an orange node" height="160">
+</p>
+
 DigitalRust provides Rust infrastructure for both sides of a model-generated application. The native client implements Dionysus and the server implements Aphrodites 3.0. Both specifications are published in the [Digital Architecture Framework (DAF) repository][daf].
 
 ## Project structure
