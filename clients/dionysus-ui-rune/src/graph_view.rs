@@ -295,6 +295,10 @@ fn edges_shape(gv: &GraphView, k: &Skin) -> Shape {
 fn class_box<S: 'static>(n: &Node, i: usize, r: &Rect, z: f32, on: bool, k: &Skin, open: Option<Open<S>>) -> Vec<El> {
     let Some(c) = &n.class else { return Vec::new() };
     let mut head = col().absolute(0.0, 0.0).size(r.w, CLASS_HEADER * z).center().gap(1.0 * z);
+    // A lit theme bands the name compartment in the accent, as the design's class headers are.
+    if k.depth != dionysus_theme::Depth::Flat {
+        head = head.fill(k.accent.alpha(if on { 0.16 } else { 0.08 })).corners([6.0 * z, 6.0 * z, 0.0, 0.0]);
+    }
     if !c.tag.is_empty() {
         // The tag line also says "selected", so the header keeps two lines and fits.
         head = head.child(text(if on { format!("{} · selected", c.tag) } else { c.tag.clone() }).font(TextStyle::new(9.0 * z, 650.0)).color(k.c.text_weak));
@@ -370,6 +374,7 @@ pub fn drawing<S: 'static>(gv: &GraphView, k: &Skin, label: String, hooks: Hooks
             .fill(k.c.layer_02)
             // Selected: a three-point accent border and the word, not the colour alone.
             .border(if on { 3.0 } else if focal { 2.0 } else { 1.0 }, if on || focal { k.c.bg_accent } else { k.c.border_base });
+        e = k.card(e, k.c.layer_02, if on { 3.0 } else { 1.0 }, [r.w, r.h, 6.0 * z], on);
         e = if n.class.is_some() {
             e.children(class_box(n, i, &r, z, on, k, open))
         } else {
@@ -429,10 +434,7 @@ pub fn drawing<S: 'static>(gv: &GraphView, k: &Skin, label: String, hooks: Hooks
     }
     let (w, h) = v.size;
     let zoom = row().absolute(8.0, 8.0).px(6.0).py(2.0).radius(4.0).fill(k.c.layer_01).border(1.0, k.c.border_base).child(text(format!("Zoom {:.0} %", z * 100.0)).font(k.ty.small).color(k.c.text_weak)).live_region(LiveRegion::Polite);
-    col()
-        .key("diagram")
-        .size(w, h)
-        .fill(k.c.layer_01)
+    k.field(col().key("diagram").size(w, h).fill(k.c.layer_01), w, h, &v)
         .border(1.0, k.c.border_base)
         .radius(k.radius.md)
         .clip_rounded(k.radius.md)

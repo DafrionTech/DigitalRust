@@ -767,6 +767,9 @@ const CHIP_GAP: f32 = 6.0;
 const ROW_GAP: f32 = 40.0;
 pub(crate) const SCOPE_PAD: f32 = 24.0;
 pub(crate) const SCOPE_TOP: f32 = 36.0;
+/// The canvas shape a nested figure is laid out for (width over height): a workbench's figure area.
+/// shortcut: fixed, as `figure` takes no canvas size; pass the host's size if one is far off it.
+const NESTED_ASPECT: f32 = 4.0 / 3.0;
 pub(crate) const LABEL_H: f32 = 16.0;
 const PORT: f32 = 18.0;
 const LANE: f32 = 18.0;
@@ -1551,56 +1554,60 @@ fn columns(n: Notation, l: &Landscape) -> Figure {
 
 fn nested(l: &Landscape) -> Figure {
     let mut blocks = Vec::new();
-    // Lays out `s`'s content at (x, y), at least `min_w` wide; siblings along a row at even depths, a column at odd.
+    // Lays out `s`'s content at (x, y), at least `min_w` wide: its scopes, then its components, in a grid
+    // whose column count makes the scope's frame fit a NESTED_ASPECT canvas at the largest zoom.
     // Every element of one level takes the width of the widest (owner rule).
     fn place(l: &Landscape, s: &Scope, x: f32, y: f32, depth: usize, min_w: f32, out: &mut Vec<Block>) -> Rect {
         let at = out.len();
         out.push(Block { shape: Outline::Box, id: String::new(), source: Source::ViewOnly, role: Role::Scope, rect: Rect::default(), runs: Vec::new(), depth, dashed: false, accent: false, name: String::new() });
         let top = SCOPE_TOP;
-        let (mut cx, mut cy) = (x + SCOPE_PAD, y + top);
-        let (mut w, mut h): (f32, f32) = (0.0, 0.0);
-        let row = depth.is_multiple_of(2);
-        let mut step = |size: (f32, f32), cx: &mut f32, cy: &mut f32| {
-            if row {
-                *cx += size.0 + 16.0;
-                w += size.0 + 16.0;
-                h = h.max(size.1);
-            } else {
-                *cy += size.1 + 16.0;
-                h += size.1 + 16.0;
-                w = w.max(size.0);
-            }
-        };
         let scopes: Vec<&Scope> = l.scopes.iter().filter(|c| c.parent.as_deref() == Some(&s.id)).collect();
         let parts: Vec<&Component> = l.components.iter().filter(|c| c.scope.as_deref() == Some(&s.id)).collect();
-        let widest = level_width(l, &scopes, &parts, depth + 1);
-        for child in scopes {
-            let got = place(l, child, cx, cy, depth + 1, widest, out);
-            step((got.w, got.h), &mut cx, &mut cy);
+        let sizes = measure(l, &scopes, &parts, depth + 1);
+        let widest = sizes.iter().map(|z| z.0).fold(0.0, f32::max);
+        let n = sizes.len();
+        // Each row's height for `cols` columns.
+        let rows = |cols: usize| sizes.chunks(cols).map(|row| row.iter().map(|z| z.1).fold(0.0, f32::max)).collect::<Vec<f32>>();
+        // The frame for `cols` columns, before `min_w`: the choice ignores it so a dry run and the real one agree.
+        let frame = |cols: usize| {
+            let k = cols.min(n) as f32;
+            let rows = rows(cols);
+            let w = k * widest + 16.0 * (k - 1.0).max(0.0);
+            let h = rows.iter().sum::<f32>() + 16.0 * (rows.len() as f32 - 1.0).max(0.0);
+            ((w + 2.0 * SCOPE_PAD).max(scope_min_w(s)).max(160.0), (h + top + SCOPE_PAD).max(SCOPE_TOP + 16.0))
+        };
+        // The zoom a frame fits the canvas at goes as 1 / max(w, h * aspect); ties keep fewer columns.
+        let cost = |cols: usize| {
+            let (w, h) = frame(cols);
+            w.max(h * NESTED_ASPECT)
+        };
+        let cols = (1..=n.max(1)).min_by(|a, b| cost(*a).total_cmp(&cost(*b))).unwrap_or(1);
+        let mut row_y = y + top;
+        for (row, height) in rows(cols).into_iter().enumerate() {
+            for i in row * cols..((row + 1) * cols).min(n) {
+                let cx = x + SCOPE_PAD + (i - row * cols) as f32 * (widest + 16.0);
+                match scopes.get(i) {
+                    Some(child) => {
+                        place(l, child, cx, row_y, depth + 1, widest, out);
+                    }
+                    None => out.extend(node_blocks(parts[i - scopes.len()], r(cx, row_y, widest, sizes[i].1), "", false)),
+                }
+            }
+            row_y += height + 16.0;
         }
-        for c in parts {
-            let size = (widest, node_size(c, "").1);
-            out.extend(node_blocks(c, r(cx, cy, size.0, size.1), "", false));
-            step(size, &mut cx, &mut cy);
-        }
-        if row {
-            w = (w - 16.0).max(0.0);
-        } else {
-            h = (h - 16.0).max(0.0);
-        }
-        let rect = r(x, y, (w + 2.0 * SCOPE_PAD).max(scope_min_w(s)).max(160.0).max(min_w), (h + top + SCOPE_PAD).max(SCOPE_TOP + 16.0));
+        let (w, h) = frame(cols);
+        let rect = r(x, y, w.max(min_w), h);
         out[at] = scope_block(s, rect, depth, s.external);
         rect
     }
-    // The widest of one level's scopes (measured by a dry run) and components.
+    // One level's natural sizes, scopes (measured by a dry run) then components.
     // shortcut: each level is measured once per ancestor, so cost doubles with depth; memoise if views nest past ~10 levels.
-    fn level_width(l: &Landscape, scopes: &[&Scope], parts: &[&Component], depth: usize) -> f32 {
-        let s = scopes.iter().map(|c| place(l, c, 0.0, 0.0, depth, 0.0, &mut Vec::new()).w);
-        let c = parts.iter().map(|c| node_size(c, "").0);
-        s.chain(c).fold(0.0, f32::max)
+    fn measure(l: &Landscape, scopes: &[&Scope], parts: &[&Component], depth: usize) -> Vec<(f32, f32)> {
+        let s = scopes.iter().map(|c| place(l, c, 0.0, 0.0, depth, 0.0, &mut Vec::new())).map(|r| (r.w, r.h));
+        s.chain(parts.iter().map(|c| node_size(c, ""))).collect()
     }
     let roots: Vec<&Scope> = l.scopes.iter().filter(|s| s.parent.is_none()).collect();
-    let widest = level_width(l, &roots, &[], 0);
+    let widest = measure(l, &roots, &[], 0).iter().map(|z| z.0).fold(0.0, f32::max);
     let mut x = 0.0;
     for s in roots {
         let got = place(l, s, x, 0.0, 0, widest, &mut blocks);
@@ -2529,6 +2536,34 @@ pub(crate) mod tests {
         let f = figure(Notation::Medallion, &survey_tiers()).unwrap();
         let xs: Vec<f32> = survey_tiers().scopes.iter().map(|s| f.block(&s.id).unwrap().rect.x).collect();
         assert!(xs.windows(2).all(|w| w[0] < w[1]));
+    }
+
+    // The screenshot's case: nine model classes three scopes deep wrap into a grid shaped like
+    // the canvas instead of one row; two wide classes stack, as a column fits a 4:3 canvas larger.
+    #[test]
+    fn nested_cards_wrap_into_a_grid_shaped_like_the_canvas() {
+        let nest = |id: &str, parent: &str| Scope { parent: Some(parent.into()), ..scope(id, id, "") };
+        let names = ["DiagramCreateRequest", "DiagramMembersAddRequest", "DiagramMembersRead", "DiagramModelRead", "DiagramRead", "ModelSearchResult", "DiagramStateRead", "DiagramStateUpdateRequest", "DiagramStateUpdateResult"];
+        let l = Landscape {
+            title: "Inside".into(),
+            scopes: vec![scope("component", "digitalrust-client-http", ""), nest("function", "component"), nest("http", "function")],
+            components: names.iter().map(|n| comp(n, n, "http", "", "")).collect(),
+            ..Landscape::default()
+        };
+        let f = figure(Notation::Nested, &l).unwrap();
+        assert_clean(&f);
+        let http = f.block("http").unwrap().rect;
+        let ys: BTreeSet<i32> = names.iter().map(|n| f.block(n).unwrap().rect.y as i32).collect();
+        assert!(ys.len() > 1, "one row: {ys:?}");
+        for n in names {
+            assert!(inside(&f.block(n).unwrap().rect, &http), "{n} outside its scope");
+        }
+        // One row was about 9:1; the grid is within a factor of 1.5 of the canvas's shape.
+        let ratio = f.bounds.w / f.bounds.h;
+        assert!((ratio / NESTED_ASPECT).ln().abs() < 0.4, "aspect {ratio}");
+        let two = Landscape { components: l.components[..2].to_vec(), ..l };
+        let f = figure(Notation::Nested, &two).unwrap();
+        assert_eq!(f.block(names[0]).unwrap().rect.x, f.block(names[1]).unwrap().rect.x);
     }
 
     #[test]

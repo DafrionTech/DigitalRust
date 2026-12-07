@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="220 140 1100 730" width="1100" height="730" role="img" aria-label="DigitalRust logo: D and R joined by a circuit trace">
+<rect x="220" y="140" width="1100" height="730" rx="80" fill="#040B15"/>
+<path fill="#0A84FF" fill-rule="evenodd" d="M441 203H775L913 395L703 785H302L430 550L342 387ZM511 315H717L782 405L639 661H490L547 550L447 433Z"/>
+<path fill="#E0701F" d="M845 256H1123L1244 413L1100 628H1005L1168 810H1002L843 628L885 490H1047L1100 408L1063 357H917Z"/>
+<path d="M362 480H680L805 568H1110" fill="none" stroke="#040B15" stroke-width="104" stroke-linejoin="round"/>
+<path d="M362 480H680L805 568H1110" fill="none" stroke="#0A84FF" stroke-width="66" stroke-linejoin="round"/>
+<path d="M362 480H680L805 568H1110" fill="none" stroke="#FFFFFF" stroke-width="18" stroke-linejoin="round"/>
+<circle cx="362" cy="480" r="88" fill="#040B15"/><circle cx="362" cy="480" r="66" fill="#0A84FF"/><circle cx="362" cy="480" r="44" fill="#FFFFFF"/><circle cx="362" cy="480" r="24" fill="#0A84FF"/>
+<circle cx="1110" cy="562" r="88" fill="#040B15"/><circle cx="1110" cy="562" r="66" fill="#0A84FF"/><circle cx="1110" cy="562" r="44" fill="#FFFFFF"/><circle cx="1110" cy="562" r="24" fill="#0A84FF"/>
+</svg>

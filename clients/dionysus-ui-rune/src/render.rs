@@ -19,7 +19,7 @@ use digitalrust_core::id::Id;
 use rune::{Color, Current, Cx, El, FileDialogOptions, FileDialogResult, Key, KeyEvent, Link, LiveRegion, ScrollSpec, SurfaceFit, TextEdit, TextStyle, Tx, col, icon, row, text};
 use rune_kit::{BySize, Button, ButtonMetrics, ButtonVariant, Cell, ControlSize, Dialog, DialogMetrics, FieldMetrics, Kit, PaletteFocus, PaletteSeed, Placement, PopupRowMetrics, Select, SelectAppearance, Spinner, Table, TableColumn, TableState, TableStyle, TextArea, TextAreaMetrics, TextInput};
 use crate::settings::{Choice, Settings};
-use dionysus_theme::{Density, Geometry, Look, Motion, TOUCH_TARGET, TYPE, TypeStep};
+use dionysus_theme::{Density, Depth, Geometry, Look, Motion, TOUCH_TARGET, TYPE, TypeStep};
 use std::borrow::Cow;
 use std::ops::Deref;
 use std::collections::BTreeMap;
@@ -187,6 +187,8 @@ pub struct Skin {
     pub accent: Color,
     pub selection: Color,
     pub geometry: Geometry,
+    /// How cards and canvases are lit ([`Skin::card`], [`Skin::field`]).
+    pub depth: Depth,
 }
 
 impl Deref for Skin {
@@ -213,7 +215,118 @@ impl Skin {
             accent: hex(p.accent),
             selection: hex(p.selection),
             geometry: look.theme.geometry(),
+            depth: look.depth(),
         }
+    }
+
+    /// The look's [`Depth`] on a card, after its fill and edge: a top-lit fill and a soft drop
+    /// shadow; selected, an accent halo (a deeper shadow on a light ground). A flat theme's card
+    /// is `e` as it was. [`Skin::card`] adds the hover.
+    pub fn lit(&self, e: El, selected: bool) -> El {
+        use rune::Shadow;
+        let accent = self.accent;
+        match self.depth {
+            Depth::Flat => e,
+            // Desktop's panels: a faint white sheen at the top over the fill, a long soft drop.
+            Depth::Glow => {
+                let e = e.linear_gradient(std::f32::consts::PI, [(0.0, accent.alpha(0.08)), (0.55, accent.alpha(0.0)), (1.0, Color::BLACK.alpha(0.14))]).shadow(8.0, 22.0, Color::BLACK.alpha(0.5));
+                if selected { e.box_shadow(Shadow { blur: 26.0, spread: 2.0, color: accent.alpha(0.6), ..Shadow::default() }).box_shadow(tight_glow(accent)) } else { e }
+            }
+            Depth::Shadow => {
+                let e = e.linear_gradient(std::f32::consts::PI, [(0.0, Color::WHITE.alpha(0.0)), (1.0, Color::BLACK.alpha(0.035))]).shadow(1.0, 3.0, Color::BLACK.alpha(0.10)).shadow(4.0, 12.0, Color::BLACK.alpha(0.06));
+                if selected { e.box_shadow(Shadow { y: 4.0, blur: 14.0, color: accent.alpha(0.28), ..Shadow::default() }).box_shadow(Shadow { y: 1.0, blur: 4.0, spread: 1.0, color: accent.alpha(0.3), ..Shadow::default() }) } else { e }
+            }
+        }
+    }
+
+    /// A pressable card `w` by `h` points with corners `radius`, filled `fill` and edged
+    /// `border` points wide: [`Skin::lit`], and under the pointer or keyboard focus an accent
+    /// edge and halo (on a light ground, a deeper shadow) fade in. Call it before adding the
+    /// card's children. A selected card keeps its accent edge `border` wide under the pointer.
+    pub fn card(&self, e: El, fill: Color, border: f32, [w, h, radius]: [f32; 3], selected: bool) -> El {
+        use rune::Shadow;
+        // Each halo has a wide, soft layer and a tight one: a blur in screen points fades on a
+        // box drawn small (a diagram at 25 %), and the tight layer keeps the glow readable there
+        // while adding only a few points round a box at 100 %.
+        let (halo, tight, edge) = match self.depth {
+            Depth::Flat => return e,
+            Depth::Glow => (Shadow { blur: 20.0, spread: 1.0, color: self.accent.alpha(0.6), ..Shadow::default() }, tight_glow(self.accent), self.accent),
+            Depth::Shadow => (Shadow { y: 6.0, blur: 18.0, color: Color::BLACK.alpha(0.16), ..Shadow::default() }, Shadow { y: 2.0, blur: 5.0, color: Color::BLACK.alpha(0.14), ..Shadow::default() }, self.c.border_strong),
+        };
+        let edge = if selected { self.accent } else { edge };
+        let fade = if self.motion.control > 0.0 { rune::Anim::from(rune::Curve::tween(self.motion.control.min(0.18), rune::Easing::EASE_OUT)) } else { rune::Anim::INSTANT };
+        // Rune has no hover shadow: a copy of the card under its children carries one, shown
+        // while the card's hover group is. Opaque, as Rune draws a shadow under the box too.
+        let lifted = self.lit(rune::el().absolute(0.0, 0.0).size(w, h).radius(radius).fill(fill).border(border.max(1.0), edge), false);
+        let lifted = lifted.box_shadow(halo).box_shadow(tight).group_opacity(0.0, 1.0).group_motion(fade, fade).a11y_hidden();
+        self.lit(e, selected).hover_group().child(lifted)
+    }
+
+    /// The look's [`Depth`] on a canvas `w` by `h` points seen through `view`, after its fill: a
+    /// dot every 24 points of the drawing (desktop's dotted field), panning and zooming with it,
+    /// and, on a dark ground, an accent glow from the top right.
+    pub fn field(&self, e: El, w: f32, h: f32, view: &dionysus_visualization::Viewport) -> El {
+        let dot = match self.depth {
+            Depth::Flat => return e,
+            _ => self.divider,
+        };
+        let (step, origin) = dot_grid(view.zoom, [view.pan.x, view.pan.y]);
+        let e = e.shape_with(move |[w, h], _| {
+            let mut s = rune::Shape::new();
+            let mut x = origin[0];
+            while x < w {
+                let mut y = origin[1];
+                while y < h {
+                    s = s.rounded_rect([x - 1.0, y - 1.0, 2.0, 2.0], 1.0, dot);
+                    y += step;
+                }
+                x += step;
+            }
+            s
+        });
+        if self.depth == Depth::Glow { e.radial_gradient([0.85, 0.0], [w * 0.7, h * 0.8], [(0.0, self.accent.alpha(0.07)), (1.0, self.accent.alpha(0.0))]) } else { e }
+    }
+
+    /// The kit for a control whose selected state is written in the accent, as desktop's active
+    /// tabs are: a segmented control's pill on the selection, edged and written in the accent
+    /// (a hovered segment's ink too). A flat theme's is the kit.
+    pub fn active(&self) -> Kit {
+        let mut k = self.kit.clone();
+        if self.depth != Depth::Flat {
+            (k.c.bg_base, k.c.border_strong, k.c.text_base) = (self.selection, self.accent, self.accent);
+        }
+        k
+    }
+
+    /// The kit for a [`rune_kit::List`] whose active row is its selected one (pass the selected
+    /// row's index to `List::active`): on a lit theme that row is on the selection with an accent
+    /// check, as the tree's selected row is; the row under the pointer takes the same fill.
+    /// A flat theme's is the kit.
+    // shortcut: rune-kit's List writes every label in `text_strong`, so the selected label is not in
+    // the accent as a tree row's is; give List a per-row label colour upstream if that matters.
+    pub fn listed(&self) -> Kit {
+        let mut k = self.kit.clone();
+        if self.depth != Depth::Flat {
+            (k.c.surface_raised_hover, k.c.std_icon_strong) = (self.selection, self.accent);
+        }
+        k
+    }
+
+    /// The look's [`Depth`] on a piece of the shell's chrome (a side column, a bar), after its
+    /// fill: a faint top-lit sheen, on a dark ground an accent hairline along the edge facing the
+    /// canvas, and a soft shadow cast `toward` the canvas (`[x, y]`, a unit step such as
+    /// `[1.0, 0.0]` for a left column), so the chrome and the drawing read as two levels. Subtler
+    /// than [`Skin::lit`]: chrome recedes. A flat theme's is `e`.
+    pub fn lit_chrome(&self, e: El, [x, y]: [f32; 2]) -> El {
+        use rune::Shadow;
+        let (sheen, shade, edge, cast) = match self.depth {
+            Depth::Flat => return e,
+            Depth::Glow => (self.accent.alpha(0.04), Color::BLACK.alpha(0.12), self.accent.alpha(0.12), Color::BLACK.alpha(0.45)),
+            Depth::Shadow => (Color::WHITE.alpha(0.0), Color::BLACK.alpha(0.02), Color::WHITE.alpha(0.0), Color::BLACK.alpha(0.08)),
+        };
+        e.linear_gradient(std::f32::consts::PI, [(0.0, sheen), (0.5, sheen.alpha(0.0)), (1.0, shade)])
+            .box_shadow(Shadow { x: -x, y: -y, color: edge, inset: true, ..Shadow::default() })
+            .box_shadow(Shadow { x: 3.0 * x, y: 3.0 * y, blur: 12.0, color: cast, ..Shadow::default() })
     }
 
     /// A gap or padding at the look's density.
@@ -239,13 +352,8 @@ impl Skin {
 
     /// A panel on the ground: a card's fill, edge and corners, under its title.
     pub(crate) fn panel(&self, key: &str, title: &str) -> El {
-        col()
-            .key(key.to_owned())
-            .gap(self.s(16.0))
-            .padding(self.s(20.0))
-            .fill(self.surface)
-            .border(1.0, self.divider)
-            .radius(self.geometry.card_radius)
+        let card = col().key(key.to_owned()).gap(self.s(16.0)).padding(self.s(20.0)).fill(self.surface).border(1.0, self.divider).radius(self.geometry.card_radius);
+        self.lit(card, false)
             .child(text(title.to_owned()).font(self.ty(TYPE.h2)).color(self.c.text_strong).role("heading"))
     }
 
@@ -254,6 +362,33 @@ impl Skin {
     fn tinted(&self, key: &str, tone: Color) -> El {
         col().key(key.to_owned()).w_full().gap(self.s(6.0)).padding(self.s(16.0)).radius(self.geometry.card_radius).fill(tone.alpha(0.08)).border(1.0, tone.alpha(0.6))
     }
+}
+
+/// The tight layer of a dark ground's hover and selection halo ([`Skin::card`]).
+fn tight_glow(accent: Color) -> rune::Shadow {
+    rune::Shadow { blur: 6.0, spread: 1.5, color: accent.alpha(0.55), ..rune::Shadow::default() }
+}
+
+/// The canvas dots' spacing and first dot on screen at `zoom` and `pan`: every 24 points of the
+/// drawing, doubled or halved by powers of two to stay 16 to 48 points apart on screen, so a
+/// far zoom never turns them to noise; still on the drawing's grid, so they move with it.
+fn dot_grid(zoom: f32, pan: [f32; 2]) -> (f32, [f32; 2]) {
+    let mut step = 24.0 * zoom.max(0.01);
+    while step < 16.0 {
+        step *= 2.0;
+    }
+    while step > 48.0 {
+        step /= 2.0;
+    }
+    (step, pan.map(|p| p.rem_euclid(step)))
+}
+
+#[test]
+fn canvas_dots_keep_their_spacing_and_follow_the_pan() {
+    assert_eq!(dot_grid(1.0, [0.0, 0.0]), (24.0, [0.0, 0.0]));
+    assert_eq!(dot_grid(1.0, [30.0, -5.0]), (24.0, [6.0, 19.0]));
+    assert_eq!(dot_grid(0.25, [0.0, 0.0]).0, 24.0, "every fourth dot at 25 %");
+    assert_eq!(dot_grid(3.0, [0.0, 0.0]).0, 36.0, "a dot every 12 pt of the drawing at 300 %");
 }
 
 pub(crate) fn hex(h: &str) -> Color {
@@ -314,6 +449,14 @@ pub fn kit(look: &Look) -> Kit {
     if g.border_width > 1.0 {
         let input: Vec<rune::Shadow> = k.elevation.input().iter().map(|s| if s.blur == 0.0 { rune::Shadow { spread: g.border_width, ..*s } } else { *s }).collect();
         k.elevation = k.elevation.clone().with_input(input);
+    }
+    // A lit theme's hover is the accent, fading in and out as desktop's 180 ms transitions do.
+    if look.depth() != Depth::Flat {
+        k.c.hover = k.alpha(accent, if look.depth() == Depth::Glow { 0.12 } else { 0.08 });
+        if m.control > 0.0 {
+            let ease = |s: f32| rune::Anim::from(rune::Curve::tween(s, rune::Easing::EASE_OUT));
+            k.motion.hover = Some((ease(0.12), ease(0.18)));
+        }
     }
     let spring = |seconds: f32| if seconds > 0.0 { rune::Spring::new(seconds, 0.0) } else { rune::Spring::NONE };
     k.motion.control = spring(m.control);
@@ -442,7 +585,7 @@ fn nav_item(label: &str, count: Option<usize>, current: bool, k: &Skin) -> El {
         .center_y()
         .radius(7.0)
         .focus_ring(k.geometry.focus_width, k.geometry.focus_offset, k.c.border_focus)
-        .child(text(label.to_owned()).font(k.ty(TYPE.body)).color(k.c.text_strong).truncate().shrink().min_w(0.0).grow(1.0).a11y_hidden());
+        .child(text(label.to_owned()).font(k.ty(TYPE.body)).color(if current && k.depth != Depth::Flat { k.accent } else { k.c.text_strong }).truncate().shrink().min_w(0.0).grow(1.0).a11y_hidden());
     if let Some(n) = count {
         e = e.description(format!("{n} on the server")).child(k.caption(n.to_string()).a11y_hidden());
     }
