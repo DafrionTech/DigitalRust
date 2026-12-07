@@ -8,7 +8,7 @@
 mod data;
 mod legacy;
 
-use dionysus_visualization::architecture::{Component, Figure, Landscape, Link, Notation, Scope, figure};
+use dionysus_visualization::architecture::{Component, Figure, Landscape, Link, Notation, Scope, Swatch, figure};
 use dionysus_visualization::board::{Board, Card, CardLink, board};
 use dionysus_visualization::charts::{Chart, Dot, Heat, Scatter, Series, bar, heatmap, scatter};
 use dionysus_visualization::decorate::{Decorators, TypeIcon, decorate};
@@ -236,12 +236,17 @@ fn draw(n: Notation, c: &Capture) -> Result<Figure, String> {
                     k
                 })
                 .collect();
-            // A recorded link between two nodes is drawn as a connection.
-            let links = c.links.iter().filter(|l| host(l.source) && host(l.target)).map(link).collect();
+            // A recorded link between two nodes is drawn as a connection; a node's further hosting
+            // locations (it is nested in its first) as a "hosts" link from that location.
+            let more = |l: &&L| l.kind == "dLocationHostsNode" && host_zone(l.target).as_deref() != Some(l.source);
+            let links: Vec<Link> = c.links.iter().filter(|l| host(l.source) && host(l.target)).map(link).chain(c.links.iter().filter(more).map(|l| {
+                let mut k = link(l);
+                k.label = "hosts".into();
+                k
+            })).collect();
             let mut f = figure(n, &Landscape { title: t, axis: String::new(), scopes, components, links })?;
-            let more: Vec<String> = c.links.iter().filter(|l| l.kind == "dLocationHostsNode" && host_zone(l.target).as_deref() != Some(l.source)).map(|l| format!("{} in {}", label_of(c, l.target), label_of(c, l.source))).collect();
-            if !more.is_empty() {
-                f.notes.push(format!("Not drawn: a node sits in one location here; {} recorded link(s) omitted: {}.", more.len(), more.join(", ")));
+            if c.links.iter().any(|l| more(&l)) {
+                f.legend.push((Swatch::Line, "hosts: the location also hosts the node".into()));
             }
             Ok(f)
         }
@@ -273,23 +278,19 @@ fn draw(n: Notation, c: &Capture) -> Result<Figure, String> {
         Notation::Schema => models::schema(&t, &class_model(c, "table")),
         Notation::Tree | Notation::OrgChart => {
             // Both are recorded child to parent, as Core draws them: a goal to the goal that aggregates it,
-            // a role to the unit it is associated to. A node has one parent: its first recorded link.
-            let link = |x: &N| c.links.iter().find(|l| l.source == x.iri);
+            // a role to the unit it is associated to. A node is laid out under its first recorded link;
+            // any further one (a role in two units) is its dashed second line.
             let nodes = c
                 .nodes
                 .iter()
                 .map(|x| {
-                    let l = link(x);
-                    TreeNode { id: x.iri.into(), parent: l.map(|l| l.target.to_owned()), link: l.map(|l| l.iri.to_owned()), link_up: true, label: x.label.into(), note: x.class.trim_start_matches('d').into(), ..TreeNode::default() }
+                    let mut ls = c.links.iter().filter(|l| l.source == x.iri);
+                    let l = ls.next();
+                    let also = ls.map(|l| (l.target.to_owned(), l.iri.to_owned(), true)).collect();
+                    TreeNode { id: x.iri.into(), parent: l.map(|l| l.target.to_owned()), link: l.map(|l| l.iri.to_owned()), link_up: true, label: x.label.into(), note: x.class.trim_start_matches('d').into(), also, ..TreeNode::default() }
                 })
                 .collect();
-            let mut f = tree(n, &Tree { title: t, nodes })?;
-            let named = |i: &str| c.nodes.iter().find(|x| x.iri == i).map_or_else(|| i.to_owned(), |x| format!("{} ({})", x.label, x.class.trim_start_matches('d')));
-            let more: Vec<String> = c.links.iter().filter(|l| !c.nodes.iter().any(|x| link(x).is_some_and(|k| k.iri == l.iri))).map(|l| format!("{} to {}", named(l.source), named(l.target))).collect();
-            if !more.is_empty() {
-                f.notes.push(format!("Not drawn: a node has one parent here; {} recorded link(s) omitted: {}.", more.len(), more.join(", ")));
-            }
-            Ok(f)
+            tree(n, &Tree { title: t, nodes })
         }
         Notation::Pyramid => {
             let mut levels = nodes(c, "level").map(|x| Ok((x.number("Priority")?, x))).collect::<Result<Vec<_>, String>>()?;

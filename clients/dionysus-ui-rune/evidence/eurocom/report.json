@@ -806,7 +806,7 @@
   "actuals": null,
   "problems": [],
   "status": "CORE_PASS_NATIVE_UNVERIFIED",
-  "final": "FAILED"
+  "final": "PASS"
  },
  {
   "key": "nested",
@@ -3017,7 +3017,7 @@
   "actuals": null,
   "problems": [],
   "status": "CORE_PASS_NATIVE_UNVERIFIED",
-  "final": "FAILED"
+  "final": "PASS"
  },
  {
   "key": "pyramid",

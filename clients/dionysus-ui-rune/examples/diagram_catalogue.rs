@@ -547,12 +547,10 @@ mod tests {
             let nested = |l: &eurocom::L| matches!(key, "deployment" | "nested") && shows(l.target).iter().any(|t| shows(l.source).iter().any(|s| inside(*t, *s)));
             let missing: Vec<&str> = c.links.iter().filter(|l| links.contains(l.iri) && !wired.contains(l.iri) && !nested(l)).map(|l| l.iri).collect();
             // Known native limits: Venn membership is drawn by a region's place (the library's Venn tests
-            // check it), not per relationship; a node with a second parent (org chart) or location
-            // (deployment) keeps its first, and the page notes the rest.
+            // check it), not per relationship. A deployment node's further hosting locations are wires
+            // with their IRI (0). An org chart draws all (0).
             let expected = match key {
                 "venn" => links.len(),
-                "org-chart" => 1,
-                "deployment" => 2,
                 _ => 0,
             };
             assert_eq!(missing.len(), expected, "{key}: Core-drawn relationships not drawn: {missing:?}");

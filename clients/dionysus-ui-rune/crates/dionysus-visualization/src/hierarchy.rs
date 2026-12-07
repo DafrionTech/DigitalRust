@@ -57,6 +57,9 @@ pub struct TreeNode {
     /// That relationship is recorded from this node to its parent (an org chart's role → unit):
     /// the wire's points then run child to parent. The drawing is the same.
     pub link_up: bool,
+    /// Further parents (a role in a second unit): each `(parent id, relationship id, up)`, `up`
+    /// as `link_up`. Laid out under `parent` only; each extra drawn as a dashed second line.
+    pub also: Vec<(String, String, bool)>,
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
@@ -80,6 +83,12 @@ pub fn tree(n: Notation, t: &Tree) -> Result<Figure, String> {
             Some(p) => Some(idx(p).ok_or_else(|| format!("{} has parent {p}, which is not in the tree", x.label))?),
             None => None,
         });
+        for (k, (q, _, _)) in x.also.iter().enumerate() {
+            idx(q).ok_or_else(|| format!("{} has parent {q}, which is not in the tree", x.label))?;
+            if q == &x.id || x.parent.as_ref() == Some(q) || x.also[..k].iter().any(|o| &o.0 == q) {
+                return Err(format!("{} has parent {q} twice", x.label));
+            }
+        }
     }
     let mut depth = vec![0usize; t.nodes.len()];
     for i in 0..t.nodes.len() {
@@ -168,8 +177,34 @@ pub fn tree(n: Notation, t: &Tree) -> Result<Figure, String> {
             let rel = x.link.clone().unwrap_or_else(|| format!("{}->{}", t.nodes[p].id, x.id));
             wires.push(Wire { source: Source::Relationship(rel), ..line(format!("{}->{}", t.nodes[p].id, x.id), pts2, Head::None, format!("{} {} {}", x.label, if org { "reports to" } else { "is under" }, t.nodes[p].label)) });
         }
+        // A second line: an elbow between the two boxes, a quarter off centre so it leaves the
+        // tree's own stems, through the gap above the lower level or else below the upper one,
+        // whichever runs through no other box.
+        for (q, rel, up) in &x.also {
+            let q = idx(q).unwrap_or_default();
+            let (a, b) = (at[q], at[i]);
+            let toward = |s: Rect, o: Rect| s.center().x + if o.center().x < s.center().x { -s.w / 4.0 } else { s.w / 4.0 };
+            let end = |s: Rect, ds: usize, dother: usize| if ds < dother { s.y + s.h } else { s.y };
+            let (lo, hi) = (depth[q].max(depth[i]), depth[q].min(depth[i]));
+            let mut chans = vec![level_y[lo] - 16.0];
+            if lo != hi {
+                chans.push(level_y[hi] + level_h[hi] + 16.0);
+            }
+            let (pa, pb) = (pt(toward(a, b), end(a, depth[q], depth[i])), pt(toward(b, a), end(b, depth[i], depth[q])));
+            let path = |c: f32| vec![pa, pt(pa.x, c), pt(pb.x, c), pb];
+            let clear = |p: &Vec<Point>| !p.windows(2).any(|s| (0..at.len()).any(|k| k != i && k != q && crate::kit::hits(s[0], s[1], &at[k])));
+            let mut pts = chans.iter().map(|&c| path(c)).find(clear).unwrap_or_else(|| path(chans[0]));
+            if *up {
+                pts.reverse();
+            }
+            let name = format!("{} {} {}", x.label, if org { "also reports to" } else { "is also under" }, t.nodes[q].label);
+            wires.push(Wire { source: Source::Relationship(rel.clone()), dashed: true, ..line(format!("{}->{}/also", t.nodes[q].id, x.id), pts, Head::None, name) });
+        }
     }
     let mut legend = vec![(Swatch::Line, if org { "reports to".to_owned() } else { "parent to child".into() }), (Swatch::StrongBox, "the root".into())];
+    if t.nodes.iter().any(|x| !x.also.is_empty()) {
+        legend.push((Swatch::Dashed, if org { "also reports to".into() } else { "also under".into() }));
+    }
     if t.nodes.iter().any(|x| x.dashed) {
         legend.push((Swatch::DashedBox, if org { "vacant position".into() } else { "planned".into() }));
     }
@@ -743,6 +778,27 @@ mod tests {
         let p = plain.wires.iter().find(|w| w.id == "cto->plat").unwrap();
         assert_eq!(w.points.iter().rev().collect::<Vec<_>>(), p.points.iter().collect::<Vec<_>>(), "the same line");
         assert_eq!(p.source, Source::Relationship("cto->plat".into()), "unchanged without a link");
+    }
+
+    // ADR-023: a second parent is drawn too, as a dashed second line with its own relationship.
+    #[test]
+    fn a_second_parent_is_a_dashed_wire_with_its_relationship() {
+        let plain = tree(Notation::OrgChart, &engineering_org()).unwrap();
+        let mut t = engineering_org();
+        t.nodes[5].also = vec![("plat".into(), "rel:web-in-plat".into(), true)];
+        let o = tree(Notation::OrgChart, &t).unwrap();
+        assert_clean(&o);
+        let w = o.wires.iter().find(|w| w.source == Source::Relationship("rel:web-in-plat".into())).unwrap();
+        assert!(w.dashed);
+        let (web, plat) = (o.block("web").unwrap().rect, o.block("plat").unwrap().rect);
+        let (s, e) = (w.points[0], *w.points.last().unwrap());
+        assert!((s.y - web.y).abs() < 0.01 && (web.x..=web.x + web.w).contains(&s.x), "starts at the role, as recorded");
+        assert!((e.y - (plat.y + plat.h)).abs() < 0.01 && (plat.x..=plat.x + plat.w).contains(&e.x), "ends at the second unit");
+        assert!(o.legend.iter().any(|l| l.0 == Swatch::Dashed) && !plain.legend.iter().any(|l| l.0 == Swatch::Dashed));
+        assert_eq!((o.blocks.clone(), o.wires.len()), (plain.blocks.clone(), plain.wires.len() + 1), "the layout is unchanged");
+        assert!(plain.wires.iter().all(|p| o.wires.contains(p)));
+        t.nodes[5].also[0].0 = "nobody".into();
+        assert!(tree(Notation::OrgChart, &t).is_err(), "an unknown parent");
     }
 
     // ADR-023: levels, stages, sets, members and parts name the element they show.

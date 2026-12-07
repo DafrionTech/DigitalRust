@@ -1039,7 +1039,12 @@ fn grid(l: &Landscape, by_flow: bool, split: bool, bars: bool, bordered: &dyn Fn
             x = x.max(start + scope_min_w(&l.scopes[i]));
         }
         if let Some(i) = scope {
-            g.frames.push((*i, r(start, 0.0, x - start, g.bottom)));
+            let frame = r(start, 0.0, x - start, g.bottom);
+            g.frames.push((*i, frame));
+            // A drawn zone is a link end too (a deployment's further hosting location), at its last column.
+            if framed && !cols.is_empty() {
+                g.at.insert(l.scopes[*i].id.clone(), Placed { rect: frame, col: g.cols.len() - 1 });
+            }
         }
         x += gap;
     }
@@ -1081,8 +1086,9 @@ fn engine_columns<'a>(members: &[&'a Component], l: &Landscape, size: &dyn Fn(&s
 /// Every link's wire. A link to the next column runs as a Z through the gap between them; one
 /// within a column brackets out to its right; any other (backward, or skipping columns) leaves
 /// and enters by the facing sides and runs over the top, in the column gaps and its own lane
-/// above `ceiling`. Several wires on one side of a box fan out.
-fn route(links: &[(&Link, String)], at: &BTreeMap<String, Placed>, cols: &[(f32, f32)], ceiling: f32, names: &dyn Fn(&str) -> String) -> Vec<Wire> {
+/// above `ceiling`, `pad` outside the columns (clear of a zone's heading and icon). Several wires on
+/// one side of a box fan out.
+fn route(links: &[(&Link, String)], at: &BTreeMap<String, Placed>, cols: &[(f32, f32)], ceiling: f32, pad: f32, names: &dyn Fn(&str) -> String) -> Vec<Wire> {
     #[derive(Clone, Copy, PartialEq)]
     enum Way {
         Z,
@@ -1149,7 +1155,8 @@ fn route(links: &[(&Link, String)], at: &BTreeMap<String, Placed>, cols: &[(f32,
                 let y = ceiling - over as f32 * (LANE + LABEL_H);
                 // Close to the column edge: a label pill in a gap starts at least 16 points out.
                 let off = (2.0 + over as f32 * 4.0).min(14.0);
-                let (xa, xb) = if b.col < a.col { (cols[a.col].0 - off, cols[b.col].1 + off) } else { (cols[a.col].1 + off, cols[b.col].0 - off) };
+                // `pad` past the column edge; a zone end's port is already outside its column, so start from it.
+                let (xa, xb) = if b.col < a.col { ((cols[a.col].0 - pad).min(p.x) - off, (cols[b.col].1 + pad).max(q.x) + off) } else { ((cols[a.col].1 + pad).max(p.x) + off, (cols[b.col].0 - pad).min(q.x) - off) };
                 (vec![p, pt(xa, p.y), pt(xa, y), pt(xb, y), pt(xb, q.y), q], pt((xa + xb) / 2.0, y), false)
             }
         };
@@ -1407,7 +1414,9 @@ fn columns(n: Notation, l: &Landscape) -> Figure {
         bars(l, all.x, all.w, g.bottom, &mut blocks);
     }
     let links: Vec<(&Link, String)> = l.links.iter().map(|k| (k, k.label.clone())).collect();
-    let wires = route(&links, &g.at, &g.cols, ceiling, &|id| l.name(id));
+    // A deployment's zones are all framed: its over-the-top wires climb outside them.
+    let pad = if n == Notation::Deployment { SCOPE_PAD } else { 0.0 };
+    let wires = route(&links, &g.at, &g.cols, ceiling, pad, &|id| l.name(id));
     let legend = legend_for(n, &blocks, &wires);
     finish(n, &l.title, blocks, wires, legend)
 }
@@ -1557,7 +1566,7 @@ fn medallion(l: &Landscape) -> Figure {
         cols.push((x, x + tier_w));
     }
     let links: Vec<(&Link, String)> = promotions.iter().map(|k| (*k, k.label.clone())).collect();
-    let wires = route(&links, &at, &cols, 0.0, &|id| l.name(id));
+    let wires = route(&links, &at, &cols, 0.0, 0.0, &|id| l.name(id));
     let legend = legend_for(Notation::Medallion, &blocks, &wires);
     finish(Notation::Medallion, &l.title, blocks, wires, legend)
 }
@@ -1704,7 +1713,7 @@ pub fn delta(before: &Landscape, after: &Landscape) -> Result<Figure, String> {
             })
             .collect();
         let refs: Vec<(&Link, String)> = links.iter().map(|(k, s)| (k, s.clone())).collect();
-        let mut wires = route(&refs, &at, &cols, 0.0, &|id| l.name(id));
+        let mut wires = route(&refs, &at, &cols, 0.0, 0.0, &|id| l.name(id));
         for w in &mut wires {
             let st = status(&w.id);
             if !st.is_empty() {
@@ -2432,6 +2441,27 @@ pub(crate) mod tests {
             g.blocks.iter_mut().filter(|b| b.id == "web/0").for_each(|b| b.source = Source::Element("app:web".into()));
             g
         }).unwrap(), "only the reference changes");
+    }
+
+    #[test]
+    fn a_zone_to_node_hosting_link_is_drawn_with_its_id_and_direction() {
+        let mut l = production();
+        l.links.push(link("h1", "edge", "web", "hosts"));
+        l.links.push(link("h2", "data", "cdn", "hosts"));
+        let f = figure(Notation::Deployment, &l).unwrap();
+        for (id, zone, node) in [("h1", "edge", "web"), ("h2", "data", "cdn")] {
+            let w = f.wires.iter().find(|w| w.id == id).unwrap();
+            assert_eq!(w.source, Source::Relationship(id.into()));
+            let (z, n, (a, b)) = (f.block(zone).unwrap().rect, f.block(node).unwrap().rect, (w.points[0], *w.points.last().unwrap()));
+            assert!((a.x - z.x).abs() < 0.01 || (a.x - z.x - z.w).abs() < 0.01, "{id} leaves its zone's side");
+            assert!((b.x - n.x).abs() < 0.01 || (b.x - n.x - n.w).abs() < 0.01, "{id} ends at its node");
+            assert!(w.points.iter().skip(1).all(|p| !(z.x < p.x && p.x < z.x + z.w)), "{id} does not run back into its zone");
+            assert_eq!(w.label.as_ref().unwrap().text, "hosts");
+        }
+        // Only the shared ports fan out: the layout and every other wire's identity stay.
+        let base = figure(Notation::Deployment, &production()).unwrap();
+        let ids = |f: &Figure| f.wires.iter().filter(|w| !w.id.starts_with('h')).map(|w| (w.id.clone(), w.label.as_ref().map(|r| r.text.clone()))).collect::<Vec<_>>();
+        assert_eq!((&f.blocks, ids(&f)), (&base.blocks, ids(&base)), "nothing else changes");
     }
 
     #[test]
