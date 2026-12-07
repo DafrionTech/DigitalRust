@@ -30,12 +30,18 @@ where
 }
 
 type Subscriber = Arc<dyn Fn(&Event) -> Result<(), String> + Send + Sync>;
+/// An event's (source, ID).
+type Received = (String, Id);
+
+/// How many received (source, ID) pairs [`Bus::receive`] remembers.
+pub const SEEN_WINDOW: usize = 100_000;
 
 /// In-process publish and subscribe by event type (2.6, 2.8), and the receiving end across machines.
 pub struct Bus {
     subscribers: Mutex<BTreeMap<String, Vec<Subscriber>>>,
     // shortcut: in memory, so a repeat after a restart is applied again; a receiver that must survive one uses `digitalrust_host::remote::SeenFile`.
-    seen: Mutex<HashSet<(String, Id)>>,
+    // shortcut: only the newest `SEEN_WINDOW` pairs, so a repeat older than that is applied again; widen it when senders resend that late.
+    seen: Mutex<(HashSet<Received>, VecDeque<Received>)>,
     warn: Box<dyn Fn(&str) + Send + Sync>,
 }
 
@@ -83,7 +89,19 @@ impl Bus {
 
     /// An event from another machine: published once per (source, ID), false for a repeat (2.10).
     pub fn receive(&self, event: &Event) -> bool {
-        let first = lock(&self.seen).insert((event.source.clone(), event.id.clone()));
+        let key = (event.source.clone(), event.id.clone());
+        let mut seen = lock(&self.seen);
+        let (set, order) = &mut *seen;
+        let first = set.insert(key.clone());
+        if first {
+            order.push_back(key);
+            if order.len() > SEEN_WINDOW {
+                if let Some(old) = order.pop_front() {
+                    set.remove(&old);
+                }
+            }
+        }
+        drop(seen);
         if first {
             self.publish(event);
         }
@@ -105,14 +123,17 @@ pub trait Network {
 
 /// Sends every committed, unsent outbox row once more and marks the acknowledged ones sent.
 /// Call it after commits and on a timer: a row without acknowledgement stays for the next call.
-/// Returns how many were acknowledged.
+/// Stops at the first row without acknowledgement, so a peer that is down costs one attempt per
+/// call and rows leave in order. A network acknowledges a refusal a resend cannot change, so such
+/// a row does not hold the others back. Returns how many were acknowledged.
 pub async fn relay(store: &impl Outbox, network: &impl Network) -> Result<usize, StorageFailure> {
     let mut sent = 0;
     for event in store.pending().await? {
-        if network.send(&event).await {
-            store.mark_sent(&event).await?;
-            sent += 1;
+        if !network.send(&event).await {
+            break;
         }
+        store.mark_sent(&event).await?;
+        sent += 1;
     }
     Ok(sent)
 }
@@ -298,5 +319,44 @@ mod tests {
         let mut got = got.lock().unwrap().clone();
         got.sort_by_key(|e| e.data["stars"].clone());
         assert_eq!(got, sent);
+    }
+
+    #[test]
+    fn a_relay_stops_at_the_first_unacknowledged_event() {
+        let store = MemoryStore::new(&MODEL);
+        for n in 0..3 {
+            block_on(store.transaction_with_events(|_, events| {
+                events.push(rated(n));
+                Ok(())
+            }))
+            .unwrap();
+        }
+        let network = MemoryNetwork::with_faults([Fault::Drop]);
+        assert_eq!(block_on(relay(&store, &network)).unwrap(), 0);
+        assert!(
+            network.take().is_empty(),
+            "nothing after the failure was sent"
+        );
+        assert_eq!(block_on(relay(&store, &network)).unwrap(), 3);
+    }
+
+    #[test]
+    fn the_bus_remembers_a_bounded_window_of_received_events() {
+        let bus = Bus::new(|_| {});
+        let first = rated(0);
+        assert!(bus.receive(&first));
+        assert!(!bus.receive(&first));
+        for _ in 0..SEEN_WINDOW {
+            bus.receive(&Event::new(
+                "machine-a/filmology",
+                "movie.deleted",
+                Fields::default(),
+            ));
+        }
+        assert_eq!(lock(&bus.seen).0.len(), SEEN_WINDOW);
+        assert!(
+            bus.receive(&first),
+            "a repeat older than the window is applied again"
+        );
     }
 }

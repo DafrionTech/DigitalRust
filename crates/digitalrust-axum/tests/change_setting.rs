@@ -343,8 +343,14 @@ async fn customer_inquiry_t2_changes_the_retry_after_over_http() {
     );
     // 7. The contention answer says 5 again.
     assert_eq!(retry_after().await, "5");
+    // A forged package is refused like any other, and leaves no report to stage.
+    let (status, forged) = send(example("../invalid/package-altered-after-approval.json")).await;
+    assert_eq!(
+        (status, forged["step"].as_str()),
+        (StatusCode::UNPROCESSABLE_ENTITY, Some("refused"))
+    );
 
-    // Each package gave a change report, written per the evidence schema (5.5).
+    // Each authentic package gave a change report, written per the evidence schema (5.5).
     let reports = reports.lock().unwrap();
     assert_eq!(reports.len(), 4);
     for report in reports.iter() {
@@ -380,5 +386,52 @@ async fn an_applied_change_is_in_effect_after_a_restart_over_the_change_file() {
         applied,
         "the first outcome, report included"
     );
+    std::fs::remove_dir_all(&dir).unwrap();
+}
+
+/// Rule 5.4 over a change file written whole, as before it became JSON lines: it is still read,
+/// and after one more change and a restart both changes answer their first outcome.
+#[tokio::test]
+async fn a_change_file_in_the_old_format_still_loads() {
+    use digitalrust_codecs::package::{self, EXAMPLE_KEY, example_seal};
+    use digitalrust_host::files::ChangeFile;
+    use digitalrust_runtime::change::Step;
+
+    // A file `ChangeFile` wrote before 2026-12-07, after the pinned package was applied.
+    const OLD: &str = r#"{"done":[{"change":"change-0001","reason":null,"report":{"data":{"binding":"sha256:5ce2d8d72ce65c20ab735805c80047f2fc566171790149ff06c75ae31e78d979","change":"change-0001","class":"L1","instance":"01a25293-1a48-7000-9479-92997637a113","observed_at":1795435200000,"origin":"measured_lab","revision":"revision-2","step":"applied"},"datacontenttype":"application/json","id":"change/01a25293-1a48-7000-9479-92997637a113/1","source":"urn:example:source:customer-inquiry-lab","specversion":"1.0","time":"2026-11-23T12:00:00.000Z","type":"org.freetakteam.aphrodites.change.v1"},"revision":"revision-2","step":"applied"}],"pending":null,"revision":"revision-2","rules":[],"settings":[["retry_after_seconds",30]]}"#;
+    let dir = std::env::temp_dir().join(format!("digitalrust-old-format-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).unwrap();
+    let path = dir.join("kept.json");
+    std::fs::write(&path, OLD).unwrap();
+    let pinned = package::read(&example("package-l1-setting.json")).unwrap();
+    let mut next: Value = serde_json::from_slice(&example("package-l1-setting.json")).unwrap();
+    next["change"] = json!("change-0002");
+    next["expects"] = json!("revision-2");
+    next["brings"] = json!("revision-3");
+    next["content"]["settings"]["retry_after_seconds"] = json!(7);
+    example_seal(
+        &mut next,
+        "example-approver",
+        "2026-11-23T12:00:00Z",
+        EXAMPLE_KEY,
+    );
+    let next = package::read(&serde_json::to_vec(&next).unwrap()).unwrap();
+
+    let first = lab(Arc::new(ChangeFile::new(&path))).await;
+    assert_eq!(first.live.revision(), "revision-2");
+    let migrated = std::fs::read_to_string(&path).unwrap();
+    assert!(migrated.starts_with(r#"{"kept":"#) && migrated.ends_with('\n'));
+    let old = first.engine.apply(&pinned);
+    assert_eq!(old.step, Step::Applied, "the old file's outcome");
+    let applied = first.engine.apply(&next);
+    assert_eq!(applied.step, Step::Applied);
+    drop(first);
+
+    let again = lab(Arc::new(ChangeFile::new(&path))).await;
+    assert_eq!(again.live.revision(), "revision-3");
+    assert_eq!(again.live.current().integer("retry_after_seconds"), 7);
+    assert_eq!(again.engine.apply(&pinned), old);
+    assert_eq!(again.engine.apply(&next), applied);
     std::fs::remove_dir_all(&dir).unwrap();
 }

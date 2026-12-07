@@ -43,6 +43,9 @@
 //!   `Authorization: Bearer <token>`, checked against the [`Callers`] the host adds as a layer,
 //!   `.layer(Extension(callers))`. No credential calls as anonymous. An unknown token, another
 //!   scheme, or a bare name in `x-digitalrust-caller` is refused as not allowed (403).
+//! - When the host adds that [`Callers`] layer, `POST /operations/{name}` and `POST /events` take
+//!   only a named caller its bearer token proves; anything else, no credential included, is
+//!   refused with 403. Without the layer they take every request, as before.
 
 mod diagrams;
 pub use diagrams::{
@@ -138,9 +141,16 @@ where
 async fn call<S: Outbox + Send + Sync + 'static>(
     State(channel): State<Channel<S>>,
     Path(name): Path<String>,
+    callers: Option<Extension<Callers>>,
     headers: HeaderMap,
     body: Bytes,
 ) -> Response {
+    if !named(callers, &headers) {
+        return answer(
+            channel.codecs.fallback(),
+            &Ending::Refused(Refused::NotAllowed),
+        );
+    }
     let known = channel.dispatcher.operations().any(|o| o.name == name);
     let (dispatcher, operation) = (channel.dispatcher.clone(), name.clone());
     serve(
@@ -162,7 +172,8 @@ pub type ChangeHandler = Arc<dyn Fn(&str, &[u8]) -> (StatusCode, Json) + Send + 
 /// The change route's handler for one component's change engine (Aphrodites 5.2–5.5). Each
 /// outcome's change report goes to `report`, so the host stages it in the outbox like any other
 /// report. Applied answers 200, pending 202, refused 422, failed 500; bytes that are not a change
-/// package answer 400 with no report.
+/// package answer 400 with no report, and a package that is not the twin host's
+/// ([`ChangeEngine::authentic`]) answers 422 refused with no report.
 pub fn change_handler(
     component: &str,
     engine: Arc<ChangeEngine>,
@@ -177,6 +188,7 @@ pub fn change_handler(
             Ok(package) => package,
             Err(reason) => return (StatusCode::BAD_REQUEST, json!({"reason": reason})),
         };
+        let forged = engine.authentic(&package).is_err();
         let outcome = engine.apply(&package);
         let (status, step, reason) = match &outcome.step {
             Step::Applied => (StatusCode::OK, "applied", None),
@@ -189,7 +201,9 @@ pub fn change_handler(
         if let Some(reason) = reason {
             body["reason"] = json!(reason);
         }
-        report(outcome.report);
+        if !forged {
+            report(outcome.report);
+        }
         (status, body)
     })
 }
@@ -315,13 +329,16 @@ async fn change(
     if c.manager.identity(&component).is_none() {
         return StatusCode::NOT_FOUND.into_response();
     }
-    let (status, answer) = handler(&component, &body);
-    (
-        status,
-        [(header::CONTENT_TYPE, "application/json")],
-        answer.to_string(),
-    )
-        .into_response()
+    blocking(move || {
+        let (status, answer) = handler(&component, &body);
+        (
+            status,
+            [(header::CONTENT_TYPE, "application/json")],
+            answer.to_string(),
+        )
+            .into_response()
+    })
+    .await
 }
 
 fn binding(b: &Binding) -> Json {
@@ -426,19 +443,23 @@ pub fn events<H>(receive: Receiver) -> Router<H>
 where
     H: Clone + Send + Sync + 'static,
 {
-    let route = move |body: Bytes| async move {
+    let route = move |callers: Option<Extension<Callers>>, headers: HeaderMap, body: Bytes| async move {
+        if !named(callers, &headers) {
+            return StatusCode::FORBIDDEN.into_response();
+        }
         let event = match digitalrust_codecs::events::from_cloudevent(&body) {
             Ok(event) => event,
             Err(reason) => return (StatusCode::BAD_REQUEST, reason).into_response(),
         };
-        match receive(&event) {
+        blocking(move || match receive(&event) {
             Ok(first) => (
                 [(header::CONTENT_TYPE, "application/json")],
                 json!({"repeat": !first}).to_string(),
             )
                 .into_response(),
             Err(_) => StatusCode::INTERNAL_SERVER_ERROR.into_response(),
-        }
+        })
+        .await
     };
     let router = Router::new().route("/events", post(route));
     #[cfg(feature = "telemetry")]
@@ -501,6 +522,19 @@ impl Callers {
             if same { Some(caller.clone()) } else { found }
         })
     }
+}
+
+/// Whether the request may go on: always without a [`Callers`] layer; with one, only as a named
+/// caller its bearer token proves.
+fn named(callers: Option<Extension<Callers>>, headers: &HeaderMap) -> bool {
+    callers.is_none_or(|Extension(c)| matches!(c.caller(headers), Some(Caller::Named(_))))
+}
+
+/// Runs `f` on the blocking pool, as the stores behind it write files; a panic in it answers 500.
+async fn blocking(f: impl FnOnce() -> Response + Send + 'static) -> Response {
+    tokio::task::spawn_blocking(f)
+        .await
+        .unwrap_or_else(|_| StatusCode::INTERNAL_SERVER_ERROR.into_response())
 }
 
 fn answer(codec: Option<&dyn Codec>, ending: &Ending) -> Response {

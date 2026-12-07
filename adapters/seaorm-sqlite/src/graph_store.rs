@@ -247,13 +247,20 @@ impl GraphStore {
                 .iter()
                 .map(|n| format!("{n} = excluded.{n}"))
                 .collect();
-            let sql = format!(
-                "INSERT INTO {} (\"id\", {}) VALUES (?{}) ON CONFLICT (\"id\") DO UPDATE SET {}",
-                quote(table),
-                names.join(", "),
-                ", ?".repeat(names.len()),
-                updates.join(", ")
-            );
+            let sql = if names.is_empty() {
+                format!(
+                    "INSERT INTO {} (\"id\") VALUES (?) ON CONFLICT (\"id\") DO NOTHING",
+                    quote(table)
+                )
+            } else {
+                format!(
+                    "INSERT INTO {} (\"id\", {}) VALUES (?{}) ON CONFLICT (\"id\") DO UPDATE SET {}",
+                    quote(table),
+                    names.join(", "),
+                    ", ?".repeat(names.len()),
+                    updates.join(", ")
+                )
+            };
             let params = std::iter::once(Sql::from(id.as_str())).chain(values.iter().cloned());
             tx.execute(statement(sql, params)).await?;
         }

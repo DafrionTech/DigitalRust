@@ -393,7 +393,8 @@ impl State {
         }
         if self.remote.is_some() && now >= self.next_poll {
             self.next_poll = now + POLL;
-            if self.client.pending().values().all(|p| p.lost) {
+            // Not an Edit Form: a reread would replace a server refusal's message under the draft.
+            if self.client.pending().values().all(|p| p.lost) && self.location().view != ViewKind::Edit {
                 self.reread();
             }
         }

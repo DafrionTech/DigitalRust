@@ -830,6 +830,7 @@ dependencies = [
  "digitalrust-runtime",
  "digitalrust-view",
  "serde_json",
+ "tokio",
  "tower",
 ]
 

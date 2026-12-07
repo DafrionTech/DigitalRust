@@ -258,7 +258,11 @@ async fn reports_wait_while_the_host_is_unreachable_and_arrive_once_after() {
     }
     assert_eq!(relay(&store, &host).await.unwrap(), 0);
     assert_eq!(store.pending().await.unwrap().len(), 2);
-    assert_eq!(warned.lock().unwrap().len(), 2);
+    assert_eq!(
+        warned.lock().unwrap().len(),
+        1,
+        "the relay stops at the first"
+    );
     assert!(warned.lock().unwrap()[0].contains("waits"));
     assert_eq!(host.receipt(&reports[0].id).await, None);
 
@@ -335,6 +339,28 @@ async fn a_rejected_report_is_admitted_but_not_recorded() {
         Status::Rejected
     );
     assert!(warned.lock().unwrap()[0].contains("refused"));
+}
+
+/// A 2xx without an admission identifier is final too: waiting on it would block every later report.
+#[tokio::test]
+async fn a_report_taken_without_an_admission_identifier_does_not_block_the_outbox() {
+    let app = Router::new().route("/events", post(|| async { StatusCode::OK }));
+    let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let authority = listener.local_addr().unwrap().to_string();
+    tokio::spawn(async move { axum::serve(listener, app).await });
+    let (warned, warn) = warnings();
+    let host = TwinHost::new(authority, encoder(), warn);
+    let store = MemoryStore::new(&MODEL);
+    let reports = [report("found", &[]), report("not_found", &[])];
+    for r in &reports {
+        stage(&store, r).await;
+    }
+    assert_eq!(relay(&store, &host).await.unwrap(), 2);
+    assert!(store.pending().await.unwrap().is_empty());
+    assert_eq!(host.admission(&reports[0].id), None);
+    let warned = warned.lock().unwrap();
+    assert_eq!(warned.len(), 2);
+    assert!(warned[0].contains("no admission identifier"));
 }
 
 /// The customer-inquiry T1 scenario end to end (reference §4; reviewer checks 1 and 3): four

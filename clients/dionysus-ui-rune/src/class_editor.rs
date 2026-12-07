@@ -392,6 +392,7 @@ impl ClassEditor {
     /// Reads [`ClassEditor::presentation_text`]; lines it does not understand are skipped, ids
     /// no longer in the model are kept harmlessly.
     pub fn load_presentation(&mut self, text: &str) {
+        let hidden_before = self.hidden.len();
         for line in text.lines() {
             let f: Vec<&str> = line.split('\t').collect();
             let num = |i: usize| f.get(i).and_then(|v| v.parse::<f32>().ok()).filter(|v| v.is_finite());
@@ -414,6 +415,10 @@ impl ClassEditor {
                 }
                 _ => {}
             }
+        }
+        // As in `load_view_state`: removed classes change which index is which class.
+        if self.hidden.len() != hidden_before {
+            (self.selection, self.inline) = (MultiSelection::default(), None);
         }
         self.rebuild();
     }
@@ -492,6 +497,7 @@ impl ClassEditor {
     /// Draws every class removed from this diagram again.
     pub fn show_hidden(&mut self) {
         let n = std::mem::take(&mut self.hidden).len();
+        (self.selection, self.inline) = (MultiSelection::default(), None);
         self.rebuild();
         self.notice = Some(format!("Showing {n} removed {} again.", if n == 1 { "class" } else { "classes" }));
     }
@@ -1146,8 +1152,10 @@ mod remove_tests {
         // A new revision keeps it removed; showing brings it back.
         ed.adopt(Revision(2), model.clone());
         assert!(ed.graph.node_index(&id).is_none());
+        ed.selection.items = vec![Item::Node(i)];
         ed.show_hidden();
         assert_eq!((ed.graph.nodes.len(), ed.graph.edges.len()), (nodes, edges));
+        assert!(ed.selection.items.is_empty(), "the kept index would name another class now");
         // Delete from model is a proposal the host answers.
         let mut editable = ClassEditor::new(model.clone(), Revision(1), Some(Palette::default()), (800.0, 600.0), None);
         editable.selection.items = vec![Item::Node(i)];

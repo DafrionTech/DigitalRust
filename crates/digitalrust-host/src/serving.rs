@@ -11,6 +11,10 @@ use digitalrust_runtime::configuration::{Setting, SettingError, SettingsRegistry
 use std::fmt;
 use std::future::Future;
 use std::net::SocketAddr;
+use std::time::Duration;
+
+/// How long the requests in flight may drain after the first signal before the process ends.
+pub const DRAIN_LIMIT: Duration = Duration::from_secs(30);
 
 /// A setting that cannot be used, given wrongly, or not declared. It names the setting.
 #[derive(Debug)]
@@ -78,8 +82,15 @@ pub fn address(settings: &SettingsRegistry, name: &'static str) -> Result<Socket
 
 /// Resolves on the first Ctrl-C or SIGTERM. The handlers are installed by this call, so call it
 /// before serving: a signal that arrives later is caught, not fatal. A second signal while the
-/// requests in flight drain ends the process at once. Needs a Tokio runtime.
+/// requests in flight drain, or a drain longer than [`DRAIN_LIMIT`], ends the process with exit
+/// status 130. Needs a Tokio runtime.
 pub fn shutdown_signal() -> std::io::Result<impl Future<Output = ()> + Send + 'static> {
+    shutdown_signal_within(DRAIN_LIMIT)
+}
+
+fn shutdown_signal_within(
+    limit: Duration,
+) -> std::io::Result<impl Future<Output = ()> + Send + 'static> {
     #[cfg(unix)]
     {
         use tokio::signal::unix::{SignalKind, signal};
@@ -88,17 +99,17 @@ pub fn shutdown_signal() -> std::io::Result<impl Future<Output = ()> + Send + 's
         Ok(async move {
             either(&mut interrupt, &mut terminate).await;
             tokio::spawn(async move {
-                either(&mut interrupt, &mut terminate).await;
+                let _ = tokio::time::timeout(limit, either(&mut interrupt, &mut terminate)).await;
                 std::process::exit(130);
             });
         })
     }
     #[cfg(not(unix))]
     {
-        Ok(async {
+        Ok(async move {
             let _ = tokio::signal::ctrl_c().await;
-            tokio::spawn(async {
-                let _ = tokio::signal::ctrl_c().await;
+            tokio::spawn(async move {
+                let _ = tokio::time::timeout(limit, tokio::signal::ctrl_c()).await;
                 std::process::exit(130);
             });
         })
@@ -129,6 +140,39 @@ mod tests {
 
     fn load(args: &[&str]) -> Result<SettingsRegistry, StartError> {
         settings_from_args(&DECLARED, args.iter().map(|a| a.to_string()))
+    }
+
+    /// Runs in a child process, as it ends the process it runs in.
+    #[cfg(unix)]
+    #[test]
+    fn a_drain_longer_than_the_limit_ends_the_process() {
+        if std::env::var_os("DRAIN_CHILD").is_some() {
+            tokio::runtime::Builder::new_current_thread()
+                .enable_all()
+                .build()
+                .unwrap()
+                .block_on(async {
+                    let signal = shutdown_signal_within(Duration::from_millis(100)).unwrap();
+                    let me = std::process::id().to_string();
+                    std::process::Command::new("kill")
+                        .args(["-TERM", &me])
+                        .status()
+                        .unwrap();
+                    signal.await;
+                    // A drain that never ends.
+                    tokio::time::sleep(Duration::from_secs(10)).await;
+                });
+            std::process::exit(0);
+        }
+        let child = std::process::Command::new(std::env::current_exe().unwrap())
+            .args([
+                "--exact",
+                "serving::tests::a_drain_longer_than_the_limit_ends_the_process",
+            ])
+            .env("DRAIN_CHILD", "1")
+            .output()
+            .unwrap();
+        assert_eq!(child.status.code(), Some(130), "{child:?}");
     }
 
     #[test]

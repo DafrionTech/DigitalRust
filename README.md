@@ -113,7 +113,7 @@ cargo run --locked --manifest-path adapters/seaorm-sqlite/Cargo.toml --example f
 cargo test --locked --manifest-path adapters/seaorm-sqlite/Cargo.toml --all-targets
 ```
 
-The Filmology HTTP host takes typed settings as `name=value` arguments (`digitalrust_host::serving`). A setting that does not work stops the start, with a message naming it. Ctrl-C or SIGTERM lets requests in flight finish before it exits.
+The Filmology HTTP host takes typed settings as `name=value` arguments (`digitalrust_host::serving`). A setting that does not work stops the start, with a message naming it. Ctrl-C or SIGTERM gives requests in flight up to 30 seconds to finish before it exits.
 
 ```bash
 cargo run --locked --manifest-path adapters/seaorm-sqlite/Cargo.toml --example filmology_http -- database='sqlite://filmology.db?mode=rwc' address=127.0.0.1:8080

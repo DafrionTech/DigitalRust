@@ -160,7 +160,7 @@ impl<'a> Model<'a> {
 
 fn number(roles: &Roles, role: &str, e: &ModelElementV1) -> Result<f64, String> {
     let v = roles.value(role, e).ok_or_else(|| format!("{} has no {role}", e.label))?;
-    v.trim().parse().map_err(|_| format!("{}'s {role} `{v}` is not a number", e.label))
+    v.trim().parse().ok().filter(|v: &f64| v.is_finite()).ok_or_else(|| format!("{}'s {role} `{v}` is not a number", e.label))
 }
 
 fn ordered<'a>(roles: &Roles, mut v: Vec<&'a ModelElementV1>) -> Vec<&'a ModelElementV1> {
@@ -342,7 +342,7 @@ fn dist((a, b): (f32, f32), v: f32) -> f32 {
 
 /// A date `YYYY-MM-DD…` in years.
 fn years(v: &str) -> Result<f64, String> {
-    let p: Vec<f64> = v.get(..10).unwrap_or(v).split('-').map(|x| x.parse::<f64>()).collect::<Result<_, _>>().map_err(|_| format!("`{v}` is not a date"))?;
+    let p: Vec<f64> = v.get(..10).unwrap_or(v).split('-').map(|x| x.parse::<f64>().ok().filter(|x| x.is_finite())).collect::<Option<_>>().ok_or_else(|| format!("`{v}` is not a date"))?;
     if p.len() != 3 {
         return Err(format!("`{v}` is not a date"));
     }
@@ -887,6 +887,7 @@ mod tests {
     fn dates_and_order_read_from_properties() {
         assert!((years("2025-07-01").unwrap() - 2025.5).abs() < 1e-9);
         assert!(years("soon").is_err());
+        assert!(years("inf-01-01").is_err() && years("2025-NaN-01").is_err());
         assert_eq!(short("https://x/y#dCapability"), "dCapability");
     }
 }

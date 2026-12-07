@@ -89,12 +89,27 @@ pub struct Kept {
     pub done: BTreeMap<String, Outcome>,
 }
 
+impl Kept {
+    /// The state without the outcomes.
+    // shortcut: `done` stays whole in memory, bounded by the approved changes, which are human-rate governed events; compact outcomes older than N revisions if packages ever become machine-rate.
+    fn state(&self) -> Self {
+        Self {
+            revision: self.revision.clone(),
+            settings: self.settings.clone(),
+            rules: self.rules.clone(),
+            pending: self.pending.clone(),
+            done: BTreeMap::new(),
+        }
+    }
+}
+
 /// Where a change engine keeps its [`Kept`] state. A host gives one that outlives its process.
 pub trait ChangeStore: Send + Sync {
-    /// The state saved last, or the default when nothing was saved yet.
+    /// The state saved last, with every outcome appended, or the default when nothing was saved.
     fn load(&self) -> Result<Kept, String>;
-    /// Replaces the saved state whole, or fails and keeps the old one.
-    fn save(&self, kept: &Kept) -> Result<(), String>;
+    /// Adds `kept.done`'s outcomes to the saved ones, replacing one of the same change, and makes
+    /// the rest of `kept` the saved state; or fails and keeps the old state and outcomes.
+    fn append(&self, kept: &Kept) -> Result<(), String>;
 }
 
 /// A [`ChangeStore`] in memory: it outlives an engine, not the process.
@@ -106,8 +121,14 @@ impl ChangeStore for MemoryChangeStore {
         Ok(self.0.lock().unwrap_or_else(|e| e.into_inner()).clone())
     }
 
-    fn save(&self, kept: &Kept) -> Result<(), String> {
-        *self.0.lock().unwrap_or_else(|e| e.into_inner()) = kept.clone();
+    fn append(&self, kept: &Kept) -> Result<(), String> {
+        let mut saved = self.0.lock().unwrap_or_else(|e| e.into_inner());
+        let mut done = std::mem::take(&mut saved.done);
+        done.extend(kept.done.clone());
+        *saved = Kept {
+            done,
+            ..kept.clone()
+        };
         Ok(())
     }
 }
@@ -204,8 +225,12 @@ impl ChangeEngine {
                 Step::Applied,
                 pending.brings.clone(),
             );
+            let state = Kept {
+                done: [(pending.change.clone(), outcome.clone())].into(),
+                ..kept.state()
+            };
+            self.store.append(&state)?;
             kept.done.insert(pending.change, outcome.clone());
-            self.store.save(&kept)?;
             self.live.replace(pending.brings, settings);
             *self.kept.lock().unwrap_or_else(|e| e.into_inner()) = kept;
             return Ok(Some(outcome));
@@ -240,7 +265,7 @@ impl ChangeEngine {
             return first.clone();
         }
         let before = self.live.revision();
-        let mut next = kept.clone();
+        let mut next = kept.state();
         // The settings, and rules for an L2, to put in effect once `next` is kept (5.4).
         let mut effect = None;
         let outcome = if package.class == Class::L3 {
@@ -277,7 +302,7 @@ impl ChangeEngine {
             }
         };
         next.done.insert(package.change.clone(), outcome.clone());
-        if let Err(e) = self.store.save(&next) {
+        if let Err(e) = self.store.append(&next) {
             if package.class != Class::L3 && matches!(outcome.step, Step::Applied | Step::Pending) {
                 // Nothing was put in effect yet, so the old state stays whole.
                 let reason = format!("the change could not be kept: {e}");
@@ -292,6 +317,8 @@ impl ChangeEngine {
                 live.rules = rules;
             }
         }
+        next.done = std::mem::take(&mut kept.done);
+        next.done.insert(package.change.clone(), outcome.clone());
         *kept = next;
         outcome
     }
@@ -319,7 +346,9 @@ impl ChangeEngine {
     }
 
     /// Checks 1 and 2 of 5.3: the proof is the twin host's, and the package is the one approved.
-    fn authentic(&self, package: &Package) -> Result<(), String> {
+    /// [`Self::apply`] refuses a package that fails them; a host stages no report for that refusal,
+    /// so a forged package cannot add one.
+    pub fn authentic(&self, package: &Package) -> Result<(), String> {
         let (Some(approval), Some(proof)) = (&package.approval, &package.proof) else {
             return Err(match package.approval {
                 None => "the package carries no approval".into(),

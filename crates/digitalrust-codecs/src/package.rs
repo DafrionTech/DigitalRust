@@ -120,15 +120,20 @@ fn settings(content: &Map<String, Json>) -> Result<Vec<(String, Value)>, String>
             let value = match value {
                 Json::String(t) => Value::text(t),
                 Json::Bool(b) => Value::Bool(*b),
-                Json::Number(n) => Value::Int(
-                    n.as_i64()
-                        .ok_or(format!("setting `{name}` is not a whole number"))?,
-                ),
+                Json::Number(n) => Value::Int(whole(n).ok_or(format!(
+                    "setting `{name}` is not a whole number within ±2^53"
+                ))?),
                 _ => return Err(format!("setting `{name}` has no setting type")),
             };
             Ok((name.clone(), value))
         })
         .collect()
+}
+
+/// `n` as a whole number, only within ±2^53: the digest writes numbers as doubles (RFC 8785), so
+/// beyond that two different numbers would have the same digest and share an approval.
+fn whole(n: &serde_json::Number) -> Option<i64> {
+    n.as_i64().filter(|i| i.unsigned_abs() <= 1 << 53)
 }
 
 /// A verifier of the made-up `example-hmac-sha256` proof under `key`: (approval digest, proof value).
@@ -213,7 +218,7 @@ fn condition(json: &Json) -> Result<Condition, String> {
     let (Some((name, args)), None) = (members.next(), members.next()) else {
         return Err(bad());
     };
-    let int = |j: &Json| j.as_i64().ok_or_else(bad);
+    let int = |j: &Json| j.as_number().and_then(whole).ok_or_else(bad);
     let read = |j: &Json| j.as_str().map(path).ok_or_else(bad);
     Ok(match (name.as_str(), args) {
         ("all", Json::Array(all)) => Condition::All(leak(conditions(all)?)),
@@ -230,7 +235,7 @@ fn expression(target: &str, json: &Json) -> Result<Expression, String> {
     let bad = || format!("`{target}` is set to no value rule content can write");
     Ok(match json {
         Json::String(t) => Expression::Literal(Literal::Text(leak_str(t))),
-        Json::Number(n) => Expression::Literal(Literal::Integer(n.as_i64().ok_or_else(bad)?)),
+        Json::Number(n) => Expression::Literal(Literal::Integer(whole(n).ok_or_else(bad)?)),
         Json::Object(o) => match (o.len(), o.get("append")) {
             (1, Some(Json::Array(a))) if a.len() == 2 => match (a[0].as_str(), a[1].as_str()) {
                 (Some(read), Some(suffix)) => Expression::Append(path(read), leak_str(suffix)),
@@ -330,6 +335,8 @@ mod tests {
         for bad in [
             serde_json::json!({"retry_after_seconds": 1.5}),
             serde_json::json!({"retry_after_seconds": null}),
+            // Its digest is 9007199254740992's.
+            serde_json::json!({"retry_after_seconds": 9_007_199_254_740_993_i64}),
             serde_json::json!({}),
         ] {
             let mut p = valid.clone();
@@ -381,6 +388,8 @@ mod tests {
             r#"{"if": [{"more": ["n", 1]}], "set": {"a": 1}}"#,
             r#"{"if": [], "set": {"a": true}}"#,
             r#"{"if": [], "set": {"a": 1}, "then": 2}"#,
+            r#"{"if": [{"less": ["n", 9007199254740993]}], "set": {"a": 1}}"#,
+            r#"{"if": [], "set": {"a": -9007199254740993}}"#,
         ] {
             assert!(rule_content(bad).is_err(), "{bad}");
         }

@@ -23,6 +23,10 @@ impl StoreError {
     pub fn kind(&self) -> StorageFailure {
         let runtime_error = match &self.0 {
             DbErr::Conn(err) | DbErr::Exec(err) | DbErr::Query(err) => err,
+            // With one connection per pool, a request that waits out the acquire timeout met a busy store.
+            DbErr::ConnectionAcquire(sea_orm::ConnAcquireErr::Timeout) => {
+                return StorageFailure::Busy;
+            }
             _ => return StorageFailure::Failed,
         };
         if let RuntimeErr::SqlxError(sea_orm::sqlx::Error::Database(error)) = runtime_error {
@@ -65,10 +69,8 @@ impl SqliteStore {
     /// Connect to a SQLite database. Configure file creation or in-memory mode in the URL.
     pub async fn connect(url: &str) -> Result<Self, StoreError> {
         let mut options = ConnectOptions::new(url);
-        // A private in-memory SQLite database belongs to one connection.
-        if url == "sqlite::memory:" {
-            options.max_connections(1);
-        }
+        // One connection: a private in-memory database belongs to it, and concurrent file writers otherwise fail as busy.
+        options.max_connections(1);
         Ok(Self {
             connection: Database::connect(options).await.map_err(StoreError)?,
         })
@@ -98,5 +100,16 @@ impl SqliteStore {
                     StoreError(error)
                 }
             })
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_pool_acquire_timeout_is_busy() {
+        let timeout = DbErr::ConnectionAcquire(sea_orm::ConnAcquireErr::Timeout);
+        assert_eq!(StoreError(timeout).kind(), StorageFailure::Busy);
     }
 }

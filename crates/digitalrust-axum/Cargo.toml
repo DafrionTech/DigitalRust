@@ -29,6 +29,8 @@ digitalrust-view = { path = "../digitalrust-view" }
 axum = { version = "0.8", default-features = false, features = ["http1", "tokio"] }
 tower = { version = "0.5", features = ["limit", "load-shed"] }
 serde_json = "1"
+# Already in the graph through axum's `tokio` feature; named for `spawn_blocking`.
+tokio = { version = "1", features = ["rt"] }
 opentelemetry = { workspace = true, optional = true, features = ["trace"] }
 opentelemetry-http = { workspace = true, optional = true }
 tracing = { workspace = true, optional = true }
