@@ -456,6 +456,29 @@ impl Look {
         };
         format!("{} ({a})", self.theme.name())
     }
+
+    /// How surfaces are lit: Dafrion takes desktop's depth (dark: an accent glow; light: soft
+    /// shadows, as a glow on white reads as dirt); the other themes stay flat.
+    pub fn depth(&self) -> Depth {
+        match (self.theme, self.appearance) {
+            (ThemeId::Dafrion, Appearance::Dark) => Depth::Glow,
+            (ThemeId::Dafrion, Appearance::Light) => Depth::Shadow,
+            _ => Depth::Flat,
+        }
+    }
+}
+
+/// How cards, diagram nodes and canvases are lit (ADR-020). Colours come from the palette: the
+/// treatment adds none of its own.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Depth {
+    /// Fills and edges only.
+    Flat,
+    /// A top-lit fill, soft drop shadows and a dot field; hover lifts a card; an active tab or
+    /// row is written in the accent on the selection.
+    Shadow,
+    /// [`Depth::Shadow`], with the accent as a halo on a hovered or selected card.
+    Glow,
 }
 
 /// `#RRGGBB` as 0–255 channels.
@@ -649,5 +672,22 @@ mod tests {
         assert_eq!(seen.len(), 6);
         assert_eq!(Look::new(ThemeId::R3akt, Appearance::Dark).appearance, Appearance::Light);
         assert_eq!(ThemeId::parse("Enterprise"), Some(ThemeId::EnterpriseLight));
+    }
+
+    /// Only Dafrion is lit; its active tabs and rows write the accent on the selection, which
+    /// must keep the text floor; light Dafrion has no glow.
+    #[test]
+    fn only_dafrion_has_depth_and_its_active_ink_is_readable() {
+        for look in Look::all() {
+            let p = look.palette();
+            match look.depth() {
+                Depth::Flat => assert_ne!(look.theme, ThemeId::Dafrion),
+                d => {
+                    assert_eq!(look.theme, ThemeId::Dafrion);
+                    assert_eq!(d == Depth::Glow, look.appearance == Appearance::Dark, "no glow on a light ground");
+                    assert!(contrast(p.accent, p.selection) >= look.theme.floors().text, "{}: accent on selection", look.name());
+                }
+            }
+        }
     }
 }
