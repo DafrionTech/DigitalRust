@@ -569,6 +569,10 @@ fn block_els<S: HasArchitectureView>(b: &Block, av: &ArchitectureView, k: &Skin)
     if boxed || on {
         e = e.border(if on { 3.0 } else if b.accent || av.figure.reach.contains_key(&b.id) { 2.0 } else { 1.0 }, if on { k.c.bg_accent } else { border });
     }
+    // A node card is lit; scopes, bands, chips and marks stay flat.
+    if let Some(c) = fill.filter(|_| boxed && b.role == Role::Node) {
+        e = k.card(e, c, if on { 3.0 } else { 1.0 }, [r.w, r.h, 6.0 * v.zoom], on);
+    }
     if b.dashed && boxed {
         e = e.border_dash(4.0 * v.zoom.max(0.5), 4.0 * v.zoom.max(0.5));
     }
@@ -765,10 +769,7 @@ pub fn drawing<S: HasArchitectureView>(av: &ArchitectureView, k: &Skin, label: S
     }
     children.extend(quicklink::<S>(av, k));
     let zoom = row().absolute(8.0, 8.0).px(6.0).py(2.0).radius(4.0).fill(k.c.layer_01).border(1.0, k.c.border_base).child(text(format!("Zoom {:.0} %", v.zoom * 100.0)).font(k.ty.small).color(k.c.text_weak)).live_region(LiveRegion::Polite);
-    let el = col()
-        .key("architecture")
-        .size(w, h)
-        .fill(k.c.page)
+    let el = k.field(col().key("architecture").size(w, h).fill(k.c.page), w, h)
         .border(1.0, k.c.border_base)
         .radius(k.radius.md)
         .clip_rounded(k.radius.md)

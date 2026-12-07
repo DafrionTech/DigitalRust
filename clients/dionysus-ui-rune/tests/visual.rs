@@ -9,8 +9,9 @@ use std::path::{Path, PathBuf};
 use std::process::Command;
 
 /// Share of RGBA bytes that may differ. Phase 0 measured 89 of 4.66 M (0.002 %) between lavapipe
-/// and an Intel GPU; this allows ten times that.
-const TOLERANCE: f64 = 0.0002;
+/// and an Intel GPU on flat fills; Dafrion's gradients and blurred shadows measure up to 0.038 %
+/// between lavapipe and a GPU, so this allows 0.1 %.
+const TOLERANCE: f64 = 0.001;
 
 const STATES: [(&str, &str); 7] = [
     ("empty", "empty"),
