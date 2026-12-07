@@ -806,8 +806,10 @@ pub(crate) fn integration(l: &Landscape) -> Figure {
     let is = |list: &[&Component], id: &str| list.iter().any(|c| c.id == id);
     let left_w = sources.iter().map(|c| sz(c).0).fold(160.0, f32::max);
     let right_w = consumers.iter().map(|c| sz(c).0).fold(160.0, f32::max);
-    let targets_in = l.links.iter().filter(|k| is(&sources, &k.from)).map(|k| k.to.as_str()).collect::<BTreeSet<_>>().len();
-    let targets_out = l.links.iter().filter(|k| is(&consumers, &k.to)).map(|k| k.to.as_str()).collect::<BTreeSet<_>>().len();
+    // A link to or from a cross-cutting bar has no lane in a gap (`bar_wires` draws it).
+    let boxed = |k: &Link| [&k.from, &k.to].iter().all(|id| l.component(id).is_some_and(|c| c.scope.is_some()));
+    let targets_in = l.links.iter().filter(|k| boxed(k) && is(&sources, &k.from)).map(|k| k.to.as_str()).collect::<BTreeSet<_>>().len();
+    let targets_out = l.links.iter().filter(|k| boxed(k) && is(&consumers, &k.to)).map(|k| k.to.as_str()).collect::<BTreeSet<_>>().len();
     let gap_l = labels(&|k| is(&sources, &k.from)) + 40.0 + targets_in as f32 * 12.0;
     let gap_r = labels(&|k| is(&consumers, &k.to)) + 40.0 + targets_out as f32 * 12.0;
     let inner_gap = labels(&|k| !is(&sources, &k.from) && !is(&consumers, &k.to)) + 32.0;
@@ -884,7 +886,7 @@ pub(crate) fn integration(l: &Landscape) -> Figure {
         spread(v.iter().position(|x| x.1 == i).unwrap_or(0), v.len(), 20.0, room)
     };
     // One lane per target in the gap on each side, nearest the target last.
-    let lanes_for = |pick: &dyn Fn(&Link) -> bool| l.links.iter().filter(|k| pick(k)).map(|k| k.to.clone()).collect::<BTreeSet<_>>().into_iter().collect::<Vec<_>>();
+    let lanes_for = |pick: &dyn Fn(&Link) -> bool| l.links.iter().filter(|k| boxed(k) && pick(k)).map(|k| k.to.clone()).collect::<BTreeSet<_>>().into_iter().collect::<Vec<_>>();
     let into = lanes_for(&|k| is(&sources, &k.from));
     let out = lanes_for(&|k| is(&consumers, &k.to));
     let mut wires = Vec::new();
@@ -919,7 +921,8 @@ pub(crate) fn integration(l: &Landscape) -> Figure {
     let bar_at: Vec<(&str, Rect)> = blocks[first_bar..].iter().map(|b| (b.id.as_str(), b.rect)).collect();
     let links: Vec<(&Link, String)> = l.links.iter().map(|k| (k, k.label.clone())).collect();
     let mut notes = Vec::new();
-    wires.extend(bar_wires(&links, &g, &bar_at, &|id| l.name(id), &mut notes));
+    let more = bar_wires(&links, &g, &bar_at, &wires, &blocks, &|id| l.name(id), &mut notes);
+    wires.extend(more);
     let mut legend = vec![(Swatch::Line, "integration: the wire says its protocol".to_owned())];
     if l.links.iter().any(|k| k.dashed) {
         legend.push((Swatch::Dashed, "federated, triggered or optional".into()));
@@ -1104,7 +1107,8 @@ fn link(id: &str, kind: &str, from: &str, to: &str, label: &str) -> Link {
 }
 
 /// A statistics office's data platform: four sources, a query engine over an object store and
-/// ingest, notebooks and a scheduler, four consumer surfaces, a directory underneath.
+/// ingest, notebooks and a scheduler, four consumer surfaces, a directory underneath that signs
+/// users in to the query engine.
 pub fn data_platform() -> Landscape {
     let scope = |id: &str, name: &str, kind: &str, parent: Option<&str>| Scope { id: id.into(), name: name.into(), kind: kind.into(), parent: parent.map(Into::into), ..Scope::default() };
     let mut components = vec![
@@ -1139,6 +1143,7 @@ pub fn data_platform() -> Landscape {
         link("query-api", "", "query", "api", "REST"),
         link("scheduler-ingest", "", "scheduler", "ingest", ""),
         link("scheduler-notebooks", "", "scheduler", "notebooks", ""),
+        link("directory-query", "", "directory", "query", "SSO"),
     ];
     for k in links.iter_mut().filter(|k| k.id == "db-query" || k.id.starts_with("scheduler")) {
         k.dashed = true;
@@ -1505,11 +1510,13 @@ mod tests {
     fn an_integration_draws_links_to_its_bars() {
         let base = crate::architecture::figure(Notation::Integration, &data_platform()).unwrap();
         let mut l = data_platform();
-        let new = [("b1", "store", "directory", ""), ("b2", "directory", "query", "SSO"), ("b3", "scheduler", "directory", "")];
+        let new = [("b0", "db", "directory", "LDAP"), ("b1", "store", "directory", ""), ("b2", "directory", "query", "SSO"), ("b3", "scheduler", "directory", "")];
         l.links.extend(new.iter().map(|(id, a, b, t)| link(id, "", a, b, t)));
         l.links.push(link("x", "", "store", "core-row", ""));
         let f = crate::architecture::figure(Notation::Integration, &l).unwrap();
         assert_clean(&f);
+        crate::architecture::tests::assert_bar_wires_clear(&f, &["directory-query", "b0", "b1", "b2", "b3"]);
+        crate::architecture::tests::assert_bar_wires_clear(&base, &["directory-query"]);
         let on_edge = |p: Point, b: &Rect| (((p.x - b.x).abs() < 0.01 || (p.x - b.x - b.w).abs() < 0.01) && b.y - 0.01 <= p.y && p.y <= b.y + b.h + 0.01) || (((p.y - b.y).abs() < 0.01 || (p.y - b.y - b.h).abs() < 0.01) && b.x - 0.01 <= p.x && p.x <= b.x + b.w + 0.01);
         for (id, from, to, _) in new {
             let w = f.wires.iter().find(|w| w.id == id).unwrap_or_else(|| panic!("{id} is drawn"));
