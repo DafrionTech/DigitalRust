@@ -545,16 +545,29 @@ mod tests {
             let inside = |a: dionysus_visualization::Rect, b: dionysus_visualization::Rect| a.x >= b.x && a.y >= b.y && a.x + a.w <= b.x + b.w && a.y + a.h <= b.y + b.h;
             // Hosting and containment are drawn by nesting: the target inside the source.
             let nested = |l: &eurocom::L| matches!(key, "deployment" | "nested") && shows(l.target).iter().any(|t| shows(l.source).iter().any(|s| inside(*t, *s)));
-            let missing: Vec<&str> = c.links.iter().filter(|l| links.contains(l.iri) && !wired.contains(l.iri) && !nested(l)).map(|l| l.iri).collect();
-            // Known native limits: Venn membership is drawn by a region's place (the library's Venn tests
-            // check it), not per relationship. A deployment node's further hosting locations are wires
-            // with their IRI (0). An org chart draws all (0).
-            let expected = match key {
-                "venn" => links.len(),
-                _ => 0,
-            };
-            assert_eq!(missing.len(), expected, "{key}: Core-drawn relationships not drawn: {missing:?}");
-            assert!(matches!(key, "venn") || expected == 0 || f.notes.iter().any(|n| n.starts_with("Not drawn")), "{key}: an omission is noted");
+            // Venn membership is drawn by position: each member's mark lies wholly inside the circle of
+            // every set it is recorded (member -> set) to belong to and wholly outside every other.
+            let mut placed = std::collections::BTreeSet::new();
+            if key == "venn" {
+                let role = |iri: &str| c.nodes.iter().find(|x| x.iri == iri).unwrap().role;
+                assert!(c.links.iter().all(|l| (role(l.source), role(l.target)) == ("member", "set")), "venn: a membership not recorded member -> set");
+                for m in c.nodes.iter().filter(|x| x.role == "member") {
+                    let [a] = shows(m.iri)[..] else { panic!("venn: {} is not one mark", m.iri) };
+                    for s in c.nodes.iter().filter(|x| x.role == "set") {
+                        let i = f.blocks.iter().find(|b| b.source == Source::Element(s.iri.into())).unwrap().id.trim_start_matches("name-").to_owned();
+                        let ring = &f.wires.iter().find(|w| w.id == format!("set-{i}")).unwrap().points[1..];
+                        let (cx, cy) = (ring.iter().map(|p| p.x).sum::<f32>() / ring.len() as f32, ring.iter().map(|p| p.y).sum::<f32>() / ring.len() as f32);
+                        let rad = (ring[0].x - cx).hypot(ring[0].y - cy);
+                        let ins = [(a.x, a.y), (a.x + a.w, a.y), (a.x, a.y + a.h), (a.x + a.w, a.y + a.h)].map(|(x, y)| (x - cx).hypot(y - cy) < rad);
+                        let link = c.links.iter().find(|l| (l.source, l.target) == (m.iri, s.iri));
+                        assert_eq!(ins, [link.is_some(); 4], "venn: {} and set {}", m.label, s.label);
+                        placed.extend(link.map(|l| l.iri));
+                    }
+                }
+            }
+            let missing: Vec<&str> = c.links.iter().filter(|l| links.contains(l.iri) && !wired.contains(l.iri) && !nested(l) && !placed.contains(l.iri)).map(|l| l.iri).collect();
+            // A deployment node's further hosting locations are wires with their IRI. An org chart draws all.
+            assert!(missing.is_empty(), "{key}: Core-drawn relationships not drawn: {missing:?}");
             let rels = wired.len();
             // Budget notes are the renderer's advice on a busy selection, reported rather than hidden.
             println!("{key}: {} of {} elements and {rels} of {} relationships with source references; {} blocks; notes {:?}", refs.len(), nodes.len(), links.len(), f.blocks.len(), f.notes);

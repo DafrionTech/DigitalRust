@@ -821,6 +821,26 @@ mod tests {
         assert_eq!(treemap(&tm).unwrap().block("part-2-Warehouse").unwrap().source, Source::Element("e:warehouse".into()));
     }
 
+    // ADR-023: membership is shown by position: a region's mark is inside exactly the circles of its sets.
+    #[test]
+    fn a_region_sits_inside_exactly_its_sets() {
+        for v in [skills(), Venn { sets: vec!["a".into(), "b".into()], regions: [&[0][..], &[1], &[0, 1]].map(|s| Region { sets: s.to_vec(), label: "Member".into(), ..Region::default() }).to_vec(), ..Venn::default() }] {
+            let f = venn(&v).unwrap();
+            for (j, g) in v.regions.iter().enumerate() {
+                let a = f.block(&format!("region-{j}")).unwrap().rect;
+                // A two-set label's padded corner may reach a third circle (skills: 123 and 127 of 130), so only its centre counts.
+                let pts = if g.sets.len() == 1 { vec![pt(a.x, a.y), pt(a.x + a.w, a.y), pt(a.x, a.y + a.h), pt(a.x + a.w, a.y + a.h), a.center()] } else { vec![a.center()] };
+                for i in 0..v.sets.len() {
+                    let ring = &f.wires.iter().find(|w| w.id == format!("set-{i}")).unwrap().points[1..];
+                    let c = pt(ring.iter().map(|p| p.x).sum::<f32>() / ring.len() as f32, ring.iter().map(|p| p.y).sum::<f32>() / ring.len() as f32);
+                    let rad = ((ring[0].x - c.x).powi(2) + (ring[0].y - c.y).powi(2)).sqrt();
+                    let ins = pts.iter().map(|p| ((p.x - c.x).powi(2) + (p.y - c.y).powi(2)).sqrt() < rad).collect::<Vec<_>>();
+                    assert!(ins.iter().all(|&x| x == g.sets.contains(&i)), "{} and set {i}: {ins:?}", g.label);
+                }
+            }
+        }
+    }
+
     // An open loop draws only the model's links and says it is open; no edge is invented.
     #[test]
     fn an_open_loop_draws_only_its_links_and_is_noted() {
