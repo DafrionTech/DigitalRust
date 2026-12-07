@@ -1,20 +1,20 @@
 //! EuroCom examples for the diagram catalogue: the Dafrion EuroCom reference twin as Core drew it,
 //! fed to the native renderer. Each [`Capture`] is one Core preview's resource and relationship
 //! hits (IRI, label, role, recorded direction) with the asserted property values behind them, so a
-//! native element's source reference is the model element's IRI. Nothing is added: where the
-//! native snapshot cannot say what Core says (an unknown cell, an open loop) there is no drawing,
-//! and [`native_gap`] says why. Read-only, captured at one model revision; not a live host.
+//! native element's source reference is the model element's IRI. Nothing is added: an unknown
+//! cell stays unknown and an open loop stays open; where Core has no drawing [`native_gap`] says
+//! why. Read-only, captured at one model revision; not a live host.
 
 mod data;
 mod legacy;
 
-use dionysus_visualization::architecture::{Component, Figure, Landscape, Link, Notation, Scope, figure};
+use dionysus_visualization::architecture::{Component, Figure, Landscape, Link, Notation, Scope, Swatch, figure};
 use dionysus_visualization::board::{Board, Card, CardLink, board};
-use dionysus_visualization::charts::{Chart, Dot, Scatter, Series, bar, scatter};
+use dionysus_visualization::charts::{Chart, Dot, Heat, Scatter, Series, bar, heatmap, scatter};
 use dionysus_visualization::decorate::{Decorators, TypeIcon, decorate};
 use dionysus_visualization::class::{Class, ClassModel, Relation};
 use dionysus_visualization::flow::{Arrow, Flow, Step, StepKind, flow};
-use dionysus_visualization::hierarchy::{Level, Part, Ranked, Region, Tree, TreeNode, Treemap, Venn, pyramid, tree, treemap, venn};
+use dionysus_visualization::hierarchy::{Cycle, Level, Part, Ranked, Region, Tree, TreeNode, Treemap, Venn, flywheel, pyramid, tree, treemap, venn};
 use dionysus_visualization::planning::{Event, Gantt, Task, Timeline, gantt, timeline};
 use dionysus_visualization::strategy::{Item, Quadrant, quadrant};
 use dionysus_visualization::{Edge, EdgeKind, Graph, Node, Property, models, node_size};
@@ -68,18 +68,9 @@ pub fn capture(key: &str) -> Option<&'static Capture> {
     CAPTURES.iter().find(|c| c.key == key)
 }
 
-/// Why a notation has no native EuroCom drawing: no Core capture (the acceptance run's reason) or
-/// a native snapshot that cannot carry what Core drew.
+/// Why a notation has no native EuroCom drawing: no Core capture (the acceptance run's reason).
 pub fn native_gap(key: &str) -> Option<String> {
-    if let Some((_, status, why)) = GAPS.iter().find(|(k, ..)| *k == key) {
-        return Some(format!("{status}: {why}"));
-    }
-    match key {
-        "loop" => Some("Native defect: the flywheel always joins its last stage to its first, but EuroCom's KPI links do not close a cycle; drawing it would invent a feedback edge.".into()),
-        "heatmap" => Some("Native defect: the heatmap's cells are plain numbers, so the capabilities' non-numeric Increments (unknown in Core, shown as '?') would have to be drawn as zero.".into()),
-        "data-flow" => Some("Native limit: the data flow diagram puts every step in a trust-boundary lane, and EuroCom asserts no boundaries for its services and data entities.".into()),
-        _ => None,
-    }
+    GAPS.iter().find(|(k, ..)| *k == key).map(|(_, status, why)| format!("{status}: {why}"))
 }
 
 /// "dGoalAggregatesGoal" → "goal aggregates goal".
@@ -120,6 +111,12 @@ fn scope(id: &str, name: &str, kind: &str) -> Scope {
     k
 }
 
+fn link(l: &L) -> Link {
+    let mut k = Link::default();
+    (k.id, k.kind, k.from, k.to, k.label) = (l.iri.into(), l.kind.into(), l.source.into(), l.target.into(), words(l.kind));
+    k
+}
+
 fn title(c: &Capture) -> String {
     format!("EuroCom — {}", c.key.replace('-', " "))
 }
@@ -132,12 +129,7 @@ fn landscape(c: &Capture, scope_of: impl Fn(&N) -> Option<String>, scopes: Vec<S
         .map(|n| component(n.iri, n.label, n.class, scope_of(n), n.class.trim_start_matches('d')))
         .collect::<Vec<_>>();
     let drawn = |i: &str| components.iter().any(|k| k.id == i);
-    let links = c.links.iter().filter(|l| drawn(l.source) && drawn(l.target)).map(|l| {
-            let mut k = Link::default();
-            (k.id, k.kind, k.from, k.to, k.label) = (l.iri.into(), l.kind.into(), l.source.into(), l.target.into(), words(l.kind));
-            k
-        })
-        .collect();
+    let links = c.links.iter().filter(|l| drawn(l.source) && drawn(l.target)).map(link).collect();
     Landscape { title: title(c), axis: String::new(), scopes, components, links }
 }
 
@@ -234,14 +226,33 @@ fn draw(n: Notation, c: &Capture) -> Result<Figure, String> {
             // Zones are locations, hosts are nodes, and an application is an artifact of the node it runs in.
             let host_zone = |h: &str| c.links.iter().find(|l| l.kind == "dLocationHostsNode" && l.target == h).map(|l| l.source.to_owned());
             let scopes = nodes(c, "zone").map(|z| scope(z.iri, z.label, z.class)).collect();
-            let components = nodes(c, "host")
+            let host = |i: &str| nodes(c, "host").any(|h| h.iri == i);
+            let components: Vec<Component> = nodes(c, "host")
                 .map(|h| {
                     let mut k = component(h.iri, h.label, h.class, host_zone(h.iri), "NODE");
-                    k.artifacts = c.links.iter().filter(|l| l.kind == "dApplicationRunsInNode" && l.source == h.iri).map(|l| (label_of(c, l.target), String::new())).collect();
+                    let runs: Vec<&L> = c.links.iter().filter(|l| l.kind == "dApplicationRunsInNode" && l.source == h.iri).collect();
+                    k.artifacts = runs.iter().map(|l| (label_of(c, l.target), String::new())).collect();
+                    k.artifact_ids = runs.iter().map(|l| l.target.to_owned()).collect();
                     k
                 })
                 .collect();
-            figure(n, &Landscape { title: t, axis: String::new(), scopes, components, links: Vec::new() })
+            // A recorded link between two nodes is drawn as a connection; a node's further hosting
+            // locations (it is nested in its first) as a "hosts" link from that location.
+            let more = |l: &&L| l.kind == "dLocationHostsNode" && host_zone(l.target).as_deref() != Some(l.source);
+            let links: Vec<Link> = c.links.iter().filter(|l| host(l.source) && host(l.target)).map(link).chain(c.links.iter().filter(more).map(|l| {
+                let mut k = link(l);
+                k.label = "hosts".into();
+                // Dashed: told apart from a network path (zone frames are dashed boxes, not lines).
+                k.dashed = true;
+                k
+            })).collect();
+            let mut f = figure(n, &Landscape { title: t, axis: String::new(), scopes, components, links })?;
+            if c.links.iter().any(|l| more(&l)) {
+                // The only dashed wires here are hosts links: say so instead of the generic dashed entry.
+                f.legend.retain(|(s, _)| *s != Swatch::Dashed);
+                f.legend.push((Swatch::Dashed, "hosts: the location also hosts the node".into()));
+            }
+            Ok(f)
         }
         Notation::Nested => {
             let scopes = nodes(c, "container").map(|s| scope(s.iri, s.label, s.class)).collect();
@@ -270,28 +281,35 @@ fn draw(n: Notation, c: &Capture) -> Result<Figure, String> {
         }
         Notation::Schema => models::schema(&t, &class_model(c, "table")),
         Notation::Tree | Notation::OrgChart => {
-            // A tree's parent is the aggregate (source); an org chart's is the unit a role is associated to (target).
-            let parent = |x: &N| match n {
-                Notation::Tree => c.links.iter().find(|l| l.target == x.iri).map(|l| l.source.to_owned()),
-                _ => c.links.iter().find(|l| l.source == x.iri).map(|l| l.target.to_owned()),
-            };
-            let nodes = c.nodes.iter().map(|x| TreeNode { id: x.iri.into(), parent: parent(x), label: x.label.into(), note: x.class.trim_start_matches('d').into(), ..TreeNode::default() }).collect();
+            // Both are recorded child to parent, as Core draws them: a goal to the goal that aggregates it,
+            // a role to the unit it is associated to. A node is laid out under its first recorded link;
+            // any further one (a role in two units) is its dashed second line.
+            let nodes = c
+                .nodes
+                .iter()
+                .map(|x| {
+                    let mut ls = c.links.iter().filter(|l| l.source == x.iri);
+                    let l = ls.next();
+                    let also = ls.map(|l| (l.target.to_owned(), l.iri.to_owned(), true)).collect();
+                    TreeNode { id: x.iri.into(), parent: l.map(|l| l.target.to_owned()), link: l.map(|l| l.iri.to_owned()), link_up: true, label: x.label.into(), note: x.class.trim_start_matches('d').into(), also, ..TreeNode::default() }
+                })
+                .collect();
             tree(n, &Tree { title: t, nodes })
         }
         Notation::Pyramid => {
             let mut levels = nodes(c, "level").map(|x| Ok((x.number("Priority")?, x))).collect::<Result<Vec<_>, String>>()?;
             levels.sort_by(|a, b| a.0.total_cmp(&b.0).then(a.1.label.cmp(b.1.label)));
-            pyramid(&Ranked { title: t, levels: levels.iter().map(|(p, x)| Level { label: x.label.into(), value: None, note: format!("priority {p}"), focal: false }).collect(), funnel: false })
+            pyramid(&Ranked { title: t, levels: levels.iter().map(|(p, x)| Level { id: Some(x.iri.into()), label: x.label.into(), value: None, note: format!("priority {p}"), focal: false }).collect(), funnel: false })
         }
         Notation::Venn => {
             let sets: Vec<&N> = nodes(c, "set").collect();
             let regions = nodes(c, "member")
-                .map(|m| Region { sets: sets.iter().enumerate().filter(|(_, s)| c.links.iter().any(|l| (l.source, l.target) == (m.iri, s.iri) || (l.source, l.target) == (s.iri, m.iri))).map(|(i, _)| i).collect(), label: m.label.into(), focal: false })
+                .map(|m| Region { id: Some(m.iri.into()), sets: sets.iter().enumerate().filter(|(_, s)| c.links.iter().any(|l| (l.source, l.target) == (m.iri, s.iri) || (l.source, l.target) == (s.iri, m.iri))).map(|(i, _)| i).collect(), label: m.label.into(), focal: false })
                 .collect();
-            venn(&Venn { title: t, sets: sets.iter().map(|s| s.label.to_owned()).collect(), regions })
+            venn(&Venn { title: t, sets: sets.iter().map(|s| s.label.to_owned()).collect(), set_ids: sets.iter().map(|s| s.iri.to_owned()).collect(), regions })
         }
         Notation::Treemap => {
-            let parts = nodes(c, "node").map(|x| Ok(Part { group: String::new(), label: x.label.into(), value: x.number("amount")?, focal: false })).collect::<Result<_, String>>()?;
+            let parts = nodes(c, "node").map(|x| Ok(Part { id: Some(x.iri.into()), group: String::new(), label: x.label.into(), value: x.number("amount")?, focal: false })).collect::<Result<_, String>>()?;
             treemap(&Treemap { title: t, unit: "FTE".into(), parts })
         }
         Notation::Timeline => {
@@ -300,16 +318,17 @@ fn draw(n: Notation, c: &Capture) -> Result<Figure, String> {
             let from = events.first().map_or(0.0, |e| e.0.floor());
             let to = events.last().map_or(1.0, |e| e.0.floor() + 1.0);
             let ticks = (from as i32..=to as i32).map(|y| (f64::from(y) - from, y.to_string())).collect();
-            let events = events.iter().map(|(at, x)| Event { at: at - from, when: x.value("startDate").unwrap_or_default().into(), title: x.label.into(), note: "start".into(), focal: false }).collect();
+            let events = events.iter().map(|(at, x)| Event { at: at - from, when: x.value("startDate").unwrap_or_default().into(), title: x.label.into(), note: "start".into(), focal: false, element: Some(x.iri.into()) }).collect();
             timeline(&Timeline { title: t, from: 0.0, to: to - from, ticks, events })
         }
         Notation::Gantt => {
-            let lane = |x: &N| c.links.iter().find(|l| l.role == "lane" && l.source == x.iri).map_or_else(String::new, |l| label_of(c, l.target));
+            let lane_of = |x: &N| c.links.iter().find(|l| l.role == "lane" && l.source == x.iri).map(|l| l.target);
+            let lane = |x: &N| lane_of(x).map_or_else(String::new, |i| label_of(c, i));
             let items = nodes(c, "item").map(|x| Ok((date_years(x.value("startDate").unwrap_or_default())?, date_years(x.value("finishDate").unwrap_or_default())?, x))).collect::<Result<Vec<_>, String>>()?;
             let from = items.iter().map(|i| i.0).fold(f64::MAX, f64::min).floor();
             let to = items.iter().map(|i| i.1).fold(f64::MIN, f64::max).ceil();
             // Grouped by lane so each lane heads its tasks once; a task's first recorded lane names it.
-            let mut tasks: Vec<Task> = items.iter().map(|(s, e, x)| Task { id: x.iri.into(), phase: lane(x), name: x.label.into(), start: s - from, end: e - from, milestone: false, focal: false }).collect();
+            let mut tasks: Vec<Task> = items.iter().map(|(s, e, x)| Task { id: x.iri.into(), phase: lane(x), name: x.label.into(), start: s - from, end: e - from, milestone: false, focal: false, lane_element: lane_of(x).map(String::from) }).collect();
             tasks.sort_by(|a, b| a.phase.cmp(&b.phase).then(a.start.total_cmp(&b.start)));
             gantt(&Gantt { title: t, periods: (from as i32..to as i32).map(|y| y.to_string()).collect(), tasks, deps: Vec::new() })
         }
@@ -323,26 +342,40 @@ fn draw(n: Notation, c: &Capture) -> Result<Figure, String> {
             for (row, role) in ["activity", "task", "story"].iter().enumerate() {
                 cards.extend(nodes(c, role).map(|x| Card { id: x.iri.into(), row, col: 0, text: x.label.into(), note: x.class.trim_start_matches('d').into(), ..Card::default() }));
             }
-            let links = c.links.iter().map(|l| CardLink { from: l.source.into(), to: l.target.into(), label: words(l.kind) }).collect();
+            let links = c.links.iter().map(|l| CardLink { from: l.source.into(), to: l.target.into(), label: words(l.kind), id: Some(l.iri.into()) }).collect();
             board(n, &Board { title: t, columns: vec![String::new()], rows: ["Activity", "Task", "Story"].map(String::from).to_vec(), cards, links, ..Board::default() })
         }
         Notation::Bar => {
             let cats: Vec<&N> = nodes(c, "category").collect();
             let values = cats.iter().map(|x| x.number("amount")).collect::<Result<_, _>>()?;
-            bar(&Chart { title: t, unit: "FTE".into(), categories: cats.iter().map(|x| x.label.to_owned()).collect(), series: vec![Series { name: "amount".into(), values, focal: false }], focal: None })
+            bar(&Chart { title: t, unit: "FTE".into(), categories: cats.iter().map(|x| x.label.to_owned()).collect(), series: vec![Series { name: "amount".into(), values, focal: false }], focal: None, elements: cats.iter().map(|x| Some(x.iri.to_owned())).collect() })
         }
         Notation::Scatter => {
-            let dots = nodes(c, "item").map(|x| Ok(Dot { label: x.label.into(), x: x.number("Criticality")?, y: x.number("Risk")?, group: String::new() })).collect::<Result<_, String>>()?;
+            let dots = nodes(c, "item").map(|x| Ok(Dot { label: x.label.into(), x: x.number("Criticality")?, y: x.number("Risk")?, group: String::new(), element: Some(x.iri.into()) })).collect::<Result<_, String>>()?;
             scatter(&Scatter { title: t, x_name: "Criticality".into(), y_name: "Risk".into(), dots, focal: None })
         }
         Notation::Quadrant => {
-            let pts = nodes(c, "item").map(|x| Ok((x.number("Criticality")?, x.number("Risk")?, x.label))).collect::<Result<Vec<_>, String>>()?;
-            let span = |f: fn(&(f64, f64, &str)) -> f64| pts.iter().map(f).fold((f64::MAX, f64::MIN), |(a, b), v| (a.min(v), b.max(v)));
+            let pts = nodes(c, "item").map(|x| Ok((x.number("Criticality")?, x.number("Risk")?, x))).collect::<Result<Vec<_>, String>>()?;
+            let span = |f: fn(&(f64, f64, &N)) -> f64| pts.iter().map(f).fold((f64::MAX, f64::MIN), |(a, b), v| (a.min(v), b.max(v)));
             let ((x0, x1), (y0, y1)) = (span(|p| p.0), span(|p| p.1));
             // Positions are relative to the asserted values' range (no thresholds are asserted), as the axis ends say.
             let at = |v: f64, lo: f64, hi: f64| if hi > lo { (v - lo) / (hi - lo) } else { 0.5 };
-            let items = pts.iter().map(|(x, y, l)| Item { label: (*l).into(), x: at(*x, x0, x1), y: at(*y, y0, y1), focal: false }).collect();
+            let items = pts.iter().map(|(x, y, e)| Item { label: e.label.into(), x: at(*x, x0, x1), y: at(*y, y0, y1), focal: false, element: Some(e.iri.into()) }).collect();
             quadrant(&Quadrant { title: t, x_axis: ("Criticality".into(), x0.to_string(), x1.to_string()), y_axis: ("Risk".into(), y0.to_string(), y1.to_string()), quadrants: Default::default(), items })
+        }
+        Notation::Flywheel => {
+            // Stages in Core's order; only the recorded links are drawn, so the loop stays open where the model leaves it open.
+            let at = |i: &str| c.nodes.iter().position(|x| x.iri == i);
+            let links = c.links.iter().map(|l| Ok((at(l.source).ok_or("link source not drawn")?, at(l.target).ok_or("link target not drawn")?, l.iri.to_owned()))).collect::<Result<_, String>>()?;
+            flywheel(&Cycle { title: t, hub: String::new(), stages: c.nodes.iter().map(|x| (x.label.to_owned(), String::new())).collect(), focal: None, links: Some(links), stage_ids: c.nodes.iter().map(|x| x.iri.to_owned()).collect() })
+        }
+        Notation::Heatmap => {
+            // Core's daf:capability_heatmap columns, rows by label as Core orders them; a non-numeric value is unknown ("?"), never zero.
+            let cols = [("Criticality", "Criticality"), ("Increments", "Increments"), ("Increments To Be", "IncrementsToBe"), ("Risk", "Risk")];
+            let mut rows: Vec<&N> = nodes(c, "row").collect();
+            rows.sort_by_key(|x| x.label);
+            let values = rows.iter().map(|x| cols.iter().map(|(_, p)| x.value(p).and_then(|v| v.parse().ok())).collect()).collect();
+            heatmap(&Heat { title: t, unit: String::new(), rows: rows.iter().map(|x| x.label.to_owned()).collect(), columns: cols.iter().map(|(h, _)| (*h).to_owned()).collect(), values, focal: None, row_elements: rows.iter().map(|x| Some(x.iri.to_owned())).collect() })
         }
         _ => Err(format!("{key}: no native adapter", key = n.key())),
     }

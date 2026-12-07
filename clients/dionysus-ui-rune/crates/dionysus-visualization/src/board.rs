@@ -29,6 +29,8 @@ pub struct CardLink {
     pub from: String,
     pub to: String,
     pub label: String,
+    /// The model relationship it shows: the wire's source. `None`: a synthesized `from->to` id.
+    pub id: Option<String>,
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
@@ -231,7 +233,7 @@ pub fn board(n: Notation, b: &Board) -> Result<Figure, String> {
             }
         };
         let says = if l.label.is_empty() { String::new() } else { format!(", {}", l.label) };
-        wires.push(Wire { source: Source::Relationship(format!("{}->{}", l.from, l.to)), ..line(format!("link-{e}"), points, Head::Arrow, format!("{} to {}{says}", cs.text, ct.text)) });
+        wires.push(Wire { source: Source::Relationship(l.id.clone().unwrap_or_else(|| format!("{}->{}", l.from, l.to))), ..line(format!("link-{e}"), points, Head::Arrow, format!("{} to {}{says}", cs.text, ct.text)) });
     }
     let mut legend = Vec::new();
     match n {
@@ -298,7 +300,7 @@ fn card(id: &str, row: usize, col: usize, text: &str, note: &str) -> Card {
 }
 
 fn link(from: &str, to: &str, label: &str) -> CardLink {
-    CardLink { from: from.into(), to: to.into(), label: label.into() }
+    CardLink { from: from.into(), to: to.into(), label: label.into(), id: None }
 }
 
 /// A team's board: five states, a limit of three in progress that is exceeded, one blocked card.
@@ -413,5 +415,15 @@ mod tests {
         let mut bad = team_board();
         bad.cards[0].col = 9;
         assert!(board(Notation::Kanban, &bad).is_err());
+    }
+
+    #[test]
+    fn a_link_carries_its_relationship() {
+        let mut m = hotel_stay();
+        m.links[0].id = Some("rel:first".into());
+        let f = board(Notation::ServiceBlueprint, &m).unwrap();
+        let src = |id: &str| f.wires.iter().find(|w| w.id == id).unwrap().source.clone();
+        assert_eq!(src("link-0"), Source::Relationship("rel:first".into()));
+        assert_eq!(src("link-1"), Source::Relationship("f2->b3".into()), "no id: synthesized");
     }
 }
