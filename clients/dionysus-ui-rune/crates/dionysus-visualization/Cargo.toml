@@ -3,23 +3,30 @@
 # draws it today, GPUI (Phase 7) can draw the same.
 [package]
 name = "dionysus-visualization"
-version = "0.0.0"
+description = "Dionysus renderer-independent diagram data and interaction algorithms: graphs, layout, hit-testing, selection, zoom and pan, and the diagram catalogue as display lists"
+version = "0.1.0"
 edition = "2024"
+# 1.88, not the portable core's 1.85: the source uses let chains (checked with 1.85 and 1.88).
+rust-version = "1.88"
 license = "EPL-2.0"
-publish = false
+repository = "https://github.com/FreeTAKTeam/DigitalRust"
+keywords = ["diagram", "visualization", "layout", "uml", "graph"]
+categories = ["visualization"]
 
 [lints.rust]
 unsafe_code = "forbid"
 
 [dependencies]
 # The DAF model descriptors the model graph is built from.
-digitalrust-core = { path = "../../../../crates/digitalrust-core" }
+digitalrust-core = { version = "0.1.0", path = "../../../../crates/digitalrust-core" }
 # The shared layered layout (ADR-023).
-digitalrust-view = { path = "../../../../crates/digitalrust-view" }
+digitalrust-view = { version = "0.1.0", path = "../../../../crates/digitalrust-view" }
 # Reads the crate-map JSON (#177); the same pair digitalrust-view uses, already locked.
 # Proposed in ADR-014, owner approval pending.
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 
 [dev-dependencies]
+# Path only, so `cargo package` drops it: the published crate's own unit tests are not runnable
+# from crates.io (they also read fixtures outside the crate); run them from this repository.
 digitalrust-conformance = { path = "../../../../crates/digitalrust-conformance" }
