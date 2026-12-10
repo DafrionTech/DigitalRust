@@ -9,7 +9,7 @@ edition = "2024"
 # 1.88, not the portable core's 1.85: the source uses let chains (checked with 1.85 and 1.88).
 rust-version = "1.88"
 license = "EPL-2.0"
-repository = "https://github.com/FreeTAKTeam/DigitalRust"
+repository = "https://github.com/DafrionTech/DigitalRust"
 keywords = ["diagram", "visualization", "layout", "uml", "graph"]
 categories = ["visualization"]
 
