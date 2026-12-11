@@ -318,3 +318,43 @@ fn invalid_goal_evaluation_restores_the_world() {
     assert!(sim.tick().unwrap_err().contains("goal evaluation violated"));
     assert_eq!(sim.world.entities["red-0"].properties["x"], 1);
 }
+
+#[test]
+fn console_only_runs_without_creating_a_journal() {
+    use std::{
+        fs,
+        process::Command,
+        time::{SystemTime, UNIX_EPOCH},
+    };
+    let dir = std::env::temp_dir().join(format!(
+        "digitalrust-console-{}-{}",
+        std::process::id(),
+        SystemTime::now()
+            .duration_since(UNIX_EPOCH)
+            .unwrap()
+            .as_nanos()
+    ));
+    fs::create_dir(&dir).unwrap();
+    let output = Command::new(env!("CARGO_BIN_EXE_groundsim"))
+        .args(["--daf", "--fast", "--console-only"])
+        .current_dir(&dir)
+        .output()
+        .unwrap();
+    assert!(
+        output.status.success(),
+        "{}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+    let lines: Vec<serde_json::Value> = String::from_utf8(output.stdout)
+        .unwrap()
+        .lines()
+        .map(|line| serde_json::from_str(line).unwrap())
+        .collect();
+    assert!(
+        lines
+            .iter()
+            .any(|e| e["event_type"] == "simulation.stopped")
+    );
+    assert_eq!(fs::read_dir(&dir).unwrap().count(), 0);
+    fs::remove_dir(&dir).unwrap();
+}

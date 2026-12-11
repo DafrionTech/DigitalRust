@@ -1,5 +1,5 @@
 use digitalrust_simulation::{
-    Behaviour, Engine, Lifecycle, Metamodel, Publisher, Rules, Scenario, Simulation,
+    Behaviour, Engine, Event, Lifecycle, Metamodel, Publisher, Rules, Scenario, Simulation,
 };
 use digitalrust_simulation_fabric::Fabric;
 use digitalrust_simulation_krabmaga::Krabmaga;
@@ -11,6 +11,25 @@ use std::{
     thread,
     time::{Duration, Instant, SystemTime, UNIX_EPOCH},
 };
+
+enum Output {
+    Fabric(Box<Fabric>),
+    Console,
+}
+impl Publisher for Output {
+    fn publish(&mut self, event: &Event) -> Result<(), String> {
+        match self {
+            Self::Fabric(fabric) => fabric.publish(event),
+            Self::Console => {
+                println!(
+                    "{}",
+                    serde_json::to_string(event).map_err(|e| e.to_string())?
+                );
+                Ok(())
+            }
+        }
+    }
+}
 
 fn run<E: Engine, B: Behaviour, R: Rules, P: Publisher>(
     mut simulation: Simulation<E, B, R, P>,
@@ -60,7 +79,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let args: Vec<String> = env::args().skip(1).collect();
     if args.iter().any(|a| a == "--help") {
         println!(
-            "groundsim [--daf] [--fast] [--model FILE] [--scenario FILE] [--journal FILE] [--run-id ID]\nCommands on stdin: pause, resume, stop"
+            "groundsim [--daf] [--fast] [--console-only] [--model FILE] [--scenario FILE] [--journal FILE] [--run-id ID]\nCommands on stdin: pause, resume, stop"
         );
         return Ok(());
     }
@@ -80,6 +99,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             && ![
                 "--daf",
                 "--fast",
+                "--console-only",
                 "--model",
                 "--scenario",
                 "--journal",
@@ -111,19 +131,26 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let scenario: Scenario = serde_json::from_str(&fs::read_to_string(scenario_path)?)?;
     model.validate(&scenario)?;
     let engine = Krabmaga::new(model.autonomous(&scenario));
-    let id = option("--run-id")?.unwrap_or_else(|| {
-        format!(
-            "{}-{}-{}",
-            scenario.id,
-            SystemTime::now()
-                .duration_since(UNIX_EPOCH)
-                .unwrap_or_default()
-                .as_nanos(),
-            std::process::id()
-        )
-    });
-    let journal = option("--journal")?.unwrap_or_else(|| format!("{id}.sqlite"));
-    let publisher = Fabric::open(journal, id, true)?;
+    let publisher = if args.iter().any(|a| a == "--console-only") {
+        if option("--journal")?.is_some() || option("--run-id")?.is_some() {
+            return Err("--console-only cannot be combined with --journal or --run-id".into());
+        }
+        Output::Console
+    } else {
+        let id = option("--run-id")?.unwrap_or_else(|| {
+            format!(
+                "{}-{}-{}",
+                scenario.id,
+                SystemTime::now()
+                    .duration_since(UNIX_EPOCH)
+                    .unwrap_or_default()
+                    .as_nanos(),
+                std::process::id()
+            )
+        });
+        let journal = option("--journal")?.unwrap_or_else(|| format!("{id}.sqlite"));
+        Output::Fabric(Box::new(Fabric::open(journal, id, true)?))
+    };
     if daf {
         run(
             Simulation::new(&model, scenario, engine, DafBehaviour, DafRules, publisher)?,

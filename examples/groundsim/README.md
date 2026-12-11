@@ -8,9 +8,10 @@ From the repository root:
 cargo run -p groundsim -- --journal /tmp/groundsim.sqlite
 cargo run -p groundsim -- --daf --journal /tmp/daf-simulation.sqlite
 cargo run -p groundsim -- --fast --journal /tmp/groundsim-fast.sqlite
+cargo run -p groundsim -- --console-only
 ```
 
-The console emits JSON events. Type `pause`, `resume`, or `stop` followed by Enter. A unique run ID and exercise scope are generated automatically. Use `--run-id ID` to specify one (ASCII letters, digits, dot, underscore and hyphen only); use a fresh ID for each run. `--model FILE` and `--scenario FILE` load alternate JSON. `--daf` selects the independent DAF-inspired example's behavior and rules; `--fast` runs without wall-clock delays. The program exits on publication failure; it does not silently drop events.
+The console emits JSON events. Type `pause`, `resume`, or `stop` followed by Enter. A unique run ID and exercise scope are generated automatically. Use `--run-id ID` to specify one (ASCII letters, digits, dot, underscore and hyphen only); use a fresh ID for each run. `--model FILE` and `--scenario FILE` load alternate JSON. `--daf` selects the independent DAF-inspired example's behavior and rules; `--fast` runs without wall-clock delays. `--console-only` publishes to the console without opening a Fabric journal, so it cannot be combined with `--journal` or `--run-id`. The program exits on publication failure; it does not silently drop events.
 
 The journal is a local Fabric broker, not a network service. The runtime does not require a visualization client. See [the architecture and qualification report](../../docs/simulation/README.md) for limitations and the RCH migration plan.
 
