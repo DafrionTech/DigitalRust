@@ -468,3 +468,29 @@ fn group_goal_waits_for_its_subordinate_goals() {
         GoalStatus::Achieved
     );
 }
+
+#[test]
+fn successful_intention_is_cleared_after_the_rule_outcome() {
+    let (model, scenario) = fixture("ground");
+    let mut sim = Simulation::new(
+        &model,
+        scenario.clone(),
+        Krabmaga::new(model.autonomous(&scenario)),
+        GroundBehaviour,
+        GroundRules,
+        Capture::default(),
+    )
+    .unwrap();
+    sim.start().unwrap();
+    sim.tick().unwrap();
+    let agent = &sim.world.entities["red-0"];
+    assert!(agent.intention.is_none());
+    assert_eq!(agent.beliefs["zones"]["zone"]["x"], 5);
+    assert_ne!(
+        (
+            agent.properties["x"].as_i64().unwrap(),
+            agent.properties["y"].as_i64().unwrap()
+        ),
+        (1, 2)
+    );
+}
