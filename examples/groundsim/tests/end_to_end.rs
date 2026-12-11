@@ -205,3 +205,53 @@ fn rejected_rule_cannot_leave_a_partial_transition() {
             .any(|e| e.event_type == "action.rejected")
     );
 }
+
+#[test]
+fn unit_continues_when_another_goal_is_active() {
+    use digitalrust_simulation::{GoalStatus, Observation};
+    let (model, mut scenario) = fixture("ground");
+    let unit = scenario
+        .entities
+        .iter()
+        .find(|e| e.id == "red-0")
+        .unwrap()
+        .clone();
+    let mut finished = scenario
+        .goals
+        .iter()
+        .find(|g| g.owner == unit.id)
+        .unwrap()
+        .clone();
+    finished.id = "finished-goal".into();
+    finished.status = GoalStatus::Achieved;
+    scenario.goals.push(finished);
+    model.validate(&scenario).unwrap();
+    let observation = Observation {
+        entities: scenario.entities,
+        tick: 1,
+        co_located: vec![],
+    };
+    let proposal = GroundBehaviour.propose(&unit, &observation, &scenario.goals, scenario.seed);
+    assert_eq!(proposal.unwrap().capability, "move");
+}
+
+#[test]
+fn extreme_move_proposals_are_rejected_without_overflow() {
+    use digitalrust_simulation::{Action, World};
+    let (_, scenario) = fixture("ground");
+    let mut world = World {
+        entities: scenario
+            .entities
+            .into_iter()
+            .map(|e| (e.id.clone(), e))
+            .collect(),
+        goals: scenario.goals,
+        tick: 0,
+    };
+    let action = Action {
+        actor: "red-0".into(),
+        capability: "move".into(),
+        payload: serde_json::json!({"dx": i64::MIN, "dy": 0}),
+    };
+    assert!(GroundRules.apply(&mut world, action).is_err());
+}

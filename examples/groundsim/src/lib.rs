@@ -29,9 +29,10 @@ impl Behaviour for GroundBehaviour {
         goals: &[Goal],
         seed: u64,
     ) -> Option<Action> {
-        if goals
-            .iter()
-            .any(|g| g.owner == agent.id && g.status != GoalStatus::Active)
+        if goals.iter().any(|g| g.owner == agent.id)
+            && !goals
+                .iter()
+                .any(|g| g.owner == agent.id && g.status == GoalStatus::Active)
         {
             return None;
         }
@@ -90,7 +91,7 @@ impl Rules for GroundRules {
                     .get("dy")
                     .and_then(Value::as_i64)
                     .ok_or("missing dy")?;
-                if dx.abs() + dy.abs() != 1 {
+                if !matches!((dx, dy), (1, 0) | (-1, 0) | (0, 1) | (0, -1)) {
                     return Err("move must be one cell".into());
                 }
                 let (x, y) = (number(actor, "x") + dx, number(actor, "y") + dy);
