@@ -6,7 +6,15 @@
         "team": "string",
         "x": "integer",
         "y": "integer",
-        "score": "integer"
+        "score": "integer",
+        "shield": "integer",
+        "radar": "integer",
+        "weapon_range": "integer",
+        "effectiveness": "integer",
+        "damage": "integer",
+        "initiative": "integer",
+        "hit_roll": "integer",
+        "destroyed": "boolean"
       },
       "relationships": [
         "group"
@@ -22,6 +30,33 @@
         },
         "score": {
           "minimum": 0
+        },
+        "shield": {
+          "minimum": 0
+        },
+        "radar": {
+          "minimum": 0,
+          "maximum": 100
+        },
+        "weapon_range": {
+          "minimum": 0,
+          "maximum": 100
+        },
+        "effectiveness": {
+          "minimum": 0,
+          "maximum": 100
+        },
+        "damage": {
+          "minimum": 0,
+          "maximum": 100
+        },
+        "initiative": {
+          "minimum": 1,
+          "maximum": 100
+        },
+        "hit_roll": {
+          "minimum": 1,
+          "maximum": 100
         }
       },
       "spatial": {

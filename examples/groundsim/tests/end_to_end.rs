@@ -65,7 +65,7 @@ fn ground_agents_move_interact_and_are_seed_reproducible() {
     );
     assert!(events.iter().any(|e| e.event_type == "action.completed"));
     assert!(events.iter().any(|e| e.event_type == "entity.position"));
-    assert!(events.iter().any(|e| e.event_type == "interaction.play"));
+    assert!(events.iter().any(|e| e.event_type == "interaction.shot"));
     assert!(
         events
             .iter()
@@ -446,7 +446,7 @@ fn group_goal_waits_for_its_subordinate_goals() {
         .get_mut("red")
         .unwrap()
         .properties
-        .insert("score".into(), serde_json::json!(10));
+        .insert("score".into(), serde_json::json!(100));
     GroundRules.evaluate_goals(&mut world);
     assert_eq!(
         world
@@ -498,4 +498,201 @@ fn successful_intention_is_cleared_after_the_rule_outcome() {
         ),
         (1, 2)
     );
+}
+
+#[test]
+fn game_hits_deplete_shield_and_destroyed_units_cannot_act() {
+    use digitalrust_simulation::{Action, World};
+    use serde_json::json;
+    let (_, scenario) = fixture("ground");
+    let mut world = World {
+        entities: scenario
+            .entities
+            .into_iter()
+            .map(|e| (e.id.clone(), e))
+            .collect(),
+        goals: Vec::new(),
+        tick: 1,
+    };
+    for id in ["red-0", "blue-0"] {
+        let unit = world.entities.get_mut(id).unwrap();
+        unit.properties.insert("x".into(), json!(5));
+        unit.properties.insert("y".into(), json!(5));
+    }
+    world
+        .entities
+        .get_mut("red-0")
+        .unwrap()
+        .properties
+        .insert("effectiveness".into(), json!(0));
+    world
+        .entities
+        .get_mut("red-0")
+        .unwrap()
+        .properties
+        .insert("hit_roll".into(), json!(1));
+    let action = Action {
+        actor: "red-0".into(),
+        capability: "shoot".into(),
+        payload: json!({"target":"blue-0"}),
+    };
+    GroundRules.apply(&mut world, action.clone()).unwrap();
+    assert_eq!(world.entities["blue-0"].properties["shield"], 3);
+    world
+        .entities
+        .get_mut("red-0")
+        .unwrap()
+        .properties
+        .insert("effectiveness".into(), json!(100));
+    for remaining in [2, 1, 0] {
+        let events = GroundRules.apply(&mut world, action.clone()).unwrap();
+        assert_eq!(world.entities["blue-0"].properties["shield"], remaining);
+        if remaining == 0 {
+            assert!(events.iter().any(|(k, _, _)| k == "entity.destroyed"));
+            assert!(events.iter().any(|(k, _, p)| k == "exercise.mecp"
+                && p["content"].as_str().unwrap().starts_with("MECP/3/X03")));
+        }
+    }
+    assert!(!GroundBehaviour.can_act(&world.entities["blue-0"]));
+    assert!(GroundRules.apply(&mut world, action).is_err());
+}
+
+#[test]
+fn initiative_draws_are_seeded_and_sort_highest_first() {
+    use digitalrust_simulation::World;
+    let (_, scenario) = fixture("ground");
+    let mut world = World {
+        entities: scenario
+            .entities
+            .into_iter()
+            .map(|e| (e.id.clone(), e))
+            .collect(),
+        goals: Vec::new(),
+        tick: 1,
+    };
+    let mut copy = world.clone();
+    assert_eq!(
+        GroundRules.begin_round(&mut world, 42),
+        GroundRules.begin_round(&mut copy, 42)
+    );
+    let ids = vec!["red-0".to_owned(), "blue-0".to_owned(), "red-1".to_owned()];
+    let ordered = GroundBehaviour.order(ids, &world);
+    assert!(ordered.windows(2).all(|w| {
+        world.entities[&w[0]].properties["initiative"]
+            .as_i64()
+            .unwrap()
+            >= world.entities[&w[1]].properties["initiative"]
+                .as_i64()
+                .unwrap()
+    }));
+    assert!(ordered.iter().all(|id| {
+        (1..=100).contains(
+            &world.entities[id].properties["initiative"]
+                .as_i64()
+                .unwrap(),
+        )
+    }));
+}
+
+#[test]
+fn radar_and_weapon_range_both_bound_a_shot() {
+    use digitalrust_simulation::{Action, World};
+    use serde_json::json;
+    let (_, scenario) = fixture("ground");
+    let mut world = World {
+        entities: scenario
+            .entities
+            .into_iter()
+            .map(|e| (e.id.clone(), e))
+            .collect(),
+        goals: Vec::new(),
+        tick: 1,
+    };
+    let a = world.entities.get_mut("red-0").unwrap();
+    a.properties.insert("x".into(), json!(1));
+    a.properties.insert("y".into(), json!(1));
+    a.properties.insert("radar".into(), json!(2));
+    a.properties.insert("weapon_range".into(), json!(4));
+    let b = world.entities.get_mut("blue-0").unwrap();
+    b.properties.insert("x".into(), json!(4));
+    b.properties.insert("y".into(), json!(1));
+    let action = Action {
+        actor: "red-0".into(),
+        capability: "shoot".into(),
+        payload: json!({"target":"blue-0"}),
+    };
+    assert!(GroundRules.apply(&mut world, action.clone()).is_err());
+    let a = world.entities.get_mut("red-0").unwrap();
+    a.properties.insert("radar".into(), json!(4));
+    a.properties.insert("weapon_range".into(), json!(2));
+    assert!(GroundRules.apply(&mut world, action.clone()).is_err());
+    world
+        .entities
+        .get_mut("red-0")
+        .unwrap()
+        .properties
+        .insert("weapon_range".into(), json!(3));
+    assert!(GroundRules.apply(&mut world, action).is_ok());
+}
+
+#[test]
+fn initiative_orders_real_turns_and_a_destroyed_unit_loses_its_turn() {
+    use digitalrust_simulation::World;
+    use serde_json::json;
+    let (model, mut scenario) = fixture("ground");
+    for entity in scenario
+        .entities
+        .iter_mut()
+        .filter(|e| e.kind == "GroundUnit")
+    {
+        if entity.id == "red-0" || entity.id == "blue-0" {
+            entity.properties.insert("x".into(), json!(5));
+            entity.properties.insert("y".into(), json!(5));
+            entity.properties.insert("effectiveness".into(), json!(100));
+            entity.properties.insert("damage".into(), json!(3));
+        } else {
+            entity.properties.insert("destroyed".into(), json!(true));
+            entity.properties.insert("shield".into(), json!(0));
+        }
+    }
+    let mut snapshot = World {
+        entities: scenario
+            .entities
+            .iter()
+            .cloned()
+            .map(|e| (e.id.clone(), e))
+            .collect(),
+        goals: scenario.goals.clone(),
+        tick: 1,
+    };
+    for seed in 0..100 {
+        GroundRules.begin_round(&mut snapshot, seed);
+        if snapshot.entities["red-0"].properties["initiative"].as_i64()
+            > snapshot.entities["blue-0"].properties["initiative"].as_i64()
+        {
+            scenario.seed = seed;
+            break;
+        }
+    }
+    let output = Capture::default();
+    let reader = output.clone();
+    let mut sim = Simulation::new(
+        &model,
+        scenario.clone(),
+        Krabmaga::new(model.autonomous(&scenario)),
+        GroundBehaviour,
+        GroundRules,
+        output,
+    )
+    .unwrap();
+    sim.start().unwrap();
+    sim.tick().unwrap();
+    let events = reader.0.lock().unwrap();
+    let actions: Vec<_> = events
+        .iter()
+        .filter(|e| e.event_type == "action.proposed")
+        .map(|e| e.entity_id.as_deref().unwrap())
+        .collect();
+    assert_eq!(actions, vec!["red-0"]);
+    assert_eq!(sim.world.entities["blue-0"].properties["destroyed"], true);
 }

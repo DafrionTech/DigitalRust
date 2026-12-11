@@ -14,3 +14,25 @@ serde_json = "1"
 
 [dev-dependencies]
 tempfile = "3"
+
+[dependencies.r3akt-map-core]
+git = "https://github.com/FreeTAKTeam/Reticulum-Community-Hub.git"
+rev = "e806f43fa76827fa9567eb021f6b5810c25635b3"
+
+[dependencies.lxmf-sdk]
+git = "https://github.com/FreeTAKTeam/LXMF-rs.git"
+rev = "df14417135ad7b20f19a539705594dd8122a0f89"
+version = "0.17.0"
+default-features = false
+features = ["zmq-pipeline-backend"]
+
+[dependencies.uuid]
+version = "1"
+features = ["v4"]
+
+[dependencies.base64]
+version = "0.22"
+
+[dependencies.r3akt-profile-rch]
+git = "https://github.com/FreeTAKTeam/Reticulum-Community-Hub.git"
+rev = "e806f43fa76827fa9567eb021f6b5810c25635b3"
