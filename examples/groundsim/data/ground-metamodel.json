@@ -1,0 +1,78 @@
+{
+  "types": {
+    "GroundUnit": {
+      "autonomous": true,
+      "properties": {
+        "team": "string",
+        "x": "integer",
+        "y": "integer",
+        "score": "integer"
+      },
+      "relationships": [
+        "group"
+      ],
+      "constraints": {
+        "x": {
+          "minimum": 0,
+          "maximum": 9
+        },
+        "y": {
+          "minimum": 0,
+          "maximum": 9
+        },
+        "score": {
+          "minimum": 0
+        }
+      },
+      "spatial": {
+        "x": "x",
+        "y": "y"
+      }
+    },
+    "Group": {
+      "autonomous": false,
+      "properties": {
+        "team": "string",
+        "score": "integer"
+      },
+      "constraints": {
+        "score": {
+          "minimum": 0
+        }
+      }
+    },
+    "Organization": {
+      "autonomous": false,
+      "properties": {
+        "name": "string"
+      }
+    },
+    "Environment": {
+      "autonomous": false,
+      "properties": {
+        "width": "integer",
+        "height": "integer"
+      }
+    },
+    "Position": {
+      "autonomous": false,
+      "properties": {
+        "x": "integer",
+        "y": "integer"
+      }
+    },
+    "GameZone": {
+      "autonomous": false,
+      "properties": {
+        "x": "integer",
+        "y": "integer"
+      }
+    },
+    "GameResource": {
+      "autonomous": false,
+      "properties": {
+        "name": "string"
+      }
+    }
+  }
+}

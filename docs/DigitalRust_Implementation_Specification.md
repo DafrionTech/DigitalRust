@@ -258,3 +258,8 @@ Each pilot stays small enough to remove on its own. Linking the crate is not ado
 [sigilman]: https://github.com/FreeTAKTeam/sigil/blob/6f91caae1aca9c60c8a5520c0269c5fc21465e3d/Cargo.toml
 [uasman]: https://github.com/FreeTAKTeam/r3akt-uas/blob/1314251cc25fa6c129987037d97e4731f04878d8/Cargo.toml
 [dpcatalog]: https://github.com/FreeTAKTeam/DigitalPy/blob/910745e09d79451feadf10120a1a15eaadd2ed48/README.md#digitalpy-components
+
+
+## Simulation proof of concept (ADR-027)
+
+The standalone, metamodel-driven simulation proof of concept and its adopted engine and Fabric boundaries are described in [simulation/README.md](simulation/README.md). This addition is partial and does not change adopted Aphrodites or DAF contracts. krABMaga spatial and lifecycle load qualification and live Fabric transport qualification remain open.
