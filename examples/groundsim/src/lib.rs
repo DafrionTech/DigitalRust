@@ -3,6 +3,7 @@ use digitalrust_simulation::{
     Action, Behaviour, Entity, Goal, GoalStatus, Observation, Rules, World,
 };
 use serde_json::{Value, json};
+use std::collections::BTreeMap;
 
 type Changes = Vec<(String, Option<String>, Value)>;
 fn number(entity: &Entity, key: &str) -> i64 {
@@ -22,6 +23,20 @@ fn text<'a>(entity: &'a Entity, key: &str) -> &'a str {
 
 pub struct GroundBehaviour;
 impl Behaviour for GroundBehaviour {
+    fn observe(&self, agent: &Entity, observation: &Observation) -> BTreeMap<String, Value> {
+        let mut beliefs = agent.beliefs.clone();
+        if let Some(zone) = observation.entities.iter().find(|e| e.kind == "GameZone") {
+            beliefs.insert("zone_x".into(), json!(number(zone, "x")));
+            beliefs.insert("zone_y".into(), json!(number(zone, "y")));
+        }
+        let opponent = observation.entities.iter().any(|e| {
+            observation.co_located.contains(&e.id)
+                && e.kind == "GroundUnit"
+                && text(e, "team") != text(agent, "team")
+        });
+        beliefs.insert("opponent_present".into(), json!(opponent));
+        beliefs
+    }
     fn propose(
         &self,
         agent: &Entity,
@@ -36,20 +51,14 @@ impl Behaviour for GroundBehaviour {
         {
             return None;
         }
-        let zone = observation.entities.iter().find(|e| e.kind == "GameZone")?;
         let (x, y, zx, zy) = (
             number(agent, "x"),
             number(agent, "y"),
-            number(zone, "x"),
-            number(zone, "y"),
+            agent.beliefs.get("zone_x")?.as_i64()?,
+            agent.beliefs.get("zone_y")?.as_i64()?,
         );
         let (capability, payload) = if (x, y) == (zx, zy) {
-            let opponent = observation.entities.iter().any(|e| {
-                observation.co_located.contains(&e.id)
-                    && e.kind == "GroundUnit"
-                    && text(e, "team") != text(agent, "team")
-            });
-            if !opponent {
+            if !agent.beliefs.get("opponent_present")?.as_bool()? {
                 return None;
             }
             ("play", json!({}))

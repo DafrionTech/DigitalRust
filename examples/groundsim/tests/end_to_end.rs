@@ -53,6 +53,17 @@ fn ground_agents_move_interact_and_are_seed_reproducible() {
     let events = ground(42);
     assert_eq!(events, ground(42));
     assert_ne!(events, ground(43));
+    assert!(
+        events
+            .iter()
+            .any(|e| e.event_type == "agent.beliefs" && e.payload["zone_x"] == 5)
+    );
+    assert!(
+        events
+            .iter()
+            .any(|e| e.event_type == "action.proposed" && e.payload["capability"] == "move")
+    );
+    assert!(events.iter().any(|e| e.event_type == "action.completed"));
     assert!(events.iter().any(|e| e.event_type == "entity.position"));
     assert!(events.iter().any(|e| e.event_type == "interaction.play"));
     assert!(
@@ -160,6 +171,10 @@ fn rejected_rule_cannot_leave_a_partial_transition() {
             world: &mut World,
             action: Action,
         ) -> Result<Vec<(String, Option<String>, serde_json::Value)>, String> {
+            assert_eq!(
+                world.entities[&action.actor].intention.as_ref(),
+                Some(&action)
+            );
             world
                 .entities
                 .get_mut(&action.actor)
@@ -231,6 +246,8 @@ fn unit_continues_when_another_goal_is_active() {
         tick: 1,
         co_located: vec![],
     };
+    let mut unit = unit;
+    unit.beliefs = GroundBehaviour.observe(&unit, &observation);
     let proposal = GroundBehaviour.propose(&unit, &observation, &scenario.goals, scenario.seed);
     assert_eq!(proposal.unwrap().capability, "move");
 }
@@ -254,4 +271,50 @@ fn extreme_move_proposals_are_rejected_without_overflow() {
         payload: serde_json::json!({"dx": i64::MIN, "dy": 0}),
     };
     assert!(GroundRules.apply(&mut world, action).is_err());
+}
+
+#[test]
+fn invalid_goal_evaluation_restores_the_world() {
+    use digitalrust_simulation::{Action, Entity, Goal, Observation, World};
+    struct NoAction;
+    impl Behaviour for NoAction {
+        fn propose(&self, _: &Entity, _: &Observation, _: &[Goal], _: u64) -> Option<Action> {
+            None
+        }
+    }
+    struct InvalidEvaluation;
+    impl Rules for InvalidEvaluation {
+        fn apply(
+            &mut self,
+            _: &mut World,
+            _: Action,
+        ) -> Result<Vec<(String, Option<String>, serde_json::Value)>, String> {
+            unreachable!()
+        }
+        fn evaluate_goals(
+            &mut self,
+            world: &mut World,
+        ) -> Vec<(String, Option<String>, serde_json::Value)> {
+            world
+                .entities
+                .get_mut("red-0")
+                .unwrap()
+                .properties
+                .insert("x".into(), serde_json::json!(50));
+            vec![]
+        }
+    }
+    let (model, scenario) = fixture("ground");
+    let mut sim = Simulation::new(
+        &model,
+        scenario.clone(),
+        Krabmaga::new(model.autonomous(&scenario)),
+        NoAction,
+        InvalidEvaluation,
+        Capture::default(),
+    )
+    .unwrap();
+    sim.start().unwrap();
+    assert!(sim.tick().unwrap_err().contains("goal evaluation violated"));
+    assert_eq!(sim.world.entities["red-0"].properties["x"], 1);
 }
