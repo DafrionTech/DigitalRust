@@ -16,7 +16,7 @@ Reproducibility covers event contents and order for the same model, seed, inputs
 
 1. Release or otherwise pin the three generic simulation crates and agree their interfaces under ADR-027.
 2. Copy the GroundSim application and its data to RCH; replace its path dependencies with pinned versions. Keep business rules and scenarios in the application.
-3. Implement an RCH-owned publisher using its authenticated Fabric/Reticulum adapter and preserve synthetic scope and event fields. Integrate the existing RCH map as a consumer; never let it own simulation state.
+3. Implement an RCH-owned publisher using its authenticated Fabric/Reticulum adapter and preserve synthetic scope and event fields. Integrate the existing RCH map as a consumer; never let it own simulation state. At [RCH revision e806f43](https://github.com/FreeTAKTeam/Reticulum-Community-Hub/blob/e806f43fa76827fa9567eb021f6b5810c25635b3/crates/r3akt-rch-server/src/durable_broker/application.rs#L25-L42), the existing ordered durable intake accepts only four event types and marks an unknown required type upgrade-required. Do not inject simulation event types into that intake without an explicitly supported, isolated integration; this conclusion is from source inspection, not a runtime RCH test.
 4. Verify real-peer delivery, isolation, reconnect behavior, load and real-time operation separately. Do not infer those results from the local journal tests.
 
 ## Validation and remaining work
