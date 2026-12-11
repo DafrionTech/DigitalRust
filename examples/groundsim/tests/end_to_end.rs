@@ -69,6 +69,11 @@ fn ground_agents_move_interact_and_are_seed_reproducible() {
     assert!(
         events
             .iter()
+            .any(|e| e.event_type == "metric.updated" && e.payload["unit"] == "points")
+    );
+    assert!(
+        events
+            .iter()
             .any(|e| e.event_type == "goal.progress" && e.payload["status"] == "achieved")
     );
     assert!(events.iter().all(|e| e.synthetic_exercise));

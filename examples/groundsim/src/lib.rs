@@ -1,6 +1,6 @@
 //! Reference-domain behaviour and rules; none of these types are used by the simulation library.
 use digitalrust_simulation::{
-    Action, Behaviour, Entity, Goal, GoalStatus, Observation, Rules, World,
+    Action, Behaviour, Entity, Goal, GoalStatus, Metric, Observation, Rules, World,
 };
 use serde_json::{Value, json};
 use std::collections::BTreeMap;
@@ -188,11 +188,23 @@ impl Rules for GroundRules {
                     .ok_or("unknown group")?
                     .properties
                     .insert("score".into(), json!(group_score));
-                Ok(vec![(
-                    "interaction.play".into(),
-                    Some(action.actor),
-                    json!({"group":group,"unit_score":unit_score,"group_score":group_score}),
-                )])
+                let metric = Metric {
+                    name: format!("{group}.score"),
+                    value: group_score,
+                    unit: "points".into(),
+                };
+                Ok(vec![
+                    (
+                        "interaction.play".into(),
+                        Some(action.actor),
+                        json!({"group":group,"unit_score":unit_score,"group_score":group_score}),
+                    ),
+                    (
+                        "metric.updated".into(),
+                        Some(group),
+                        serde_json::to_value(metric).map_err(|e| e.to_string())?,
+                    ),
+                ])
             }
             _ => Err("unknown action".into()),
         }
