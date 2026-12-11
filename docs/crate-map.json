@@ -1,5 +1,5 @@
 {
-  "commit": "2e27a7951e795c4ebdd787b536d0606fe05bcfa8",
+  "commit": "b2e2254534b96f1d8b36df44ace15eb7e959e2dc",
   "crates": [
     {
       "binaries": [],
@@ -1008,6 +1008,91 @@
       "dependencies": [],
       "functions": [
         {
+          "id": "digitalrust-simulation::world",
+          "name": "Simulation world and lifecycle",
+          "paths": [
+            {
+              "file": "crates/digitalrust-simulation/src/lib.rs",
+              "path": "digitalrust_simulation::Simulation"
+            },
+            {
+              "file": "crates/digitalrust-simulation/src/lib.rs",
+              "path": "digitalrust_simulation::Metamodel"
+            },
+            {
+              "file": "crates/digitalrust-simulation/src/lib.rs",
+              "path": "digitalrust_simulation::World"
+            }
+          ],
+          "purpose": "Owns simulation state, validates transitions and emits synthetic events.",
+          "uses": []
+        }
+      ],
+      "group": "simulation-core",
+      "layer": "simulation",
+      "logical": "Simulation contracts",
+      "name": "digitalrust-simulation",
+      "purpose": "Validates external metamodels and executes domain-owned behavior and rules."
+    },
+    {
+      "binaries": [],
+      "dependencies": [
+        "digitalrust-simulation"
+      ],
+      "functions": [
+        {
+          "id": "digitalrust-simulation-fabric::events",
+          "name": "Fabric event journal",
+          "paths": [
+            {
+              "file": "crates/digitalrust-simulation-fabric/src/lib.rs",
+              "path": "digitalrust_simulation_fabric::Fabric"
+            },
+            {
+              "file": "crates/digitalrust-simulation-fabric/src/lib.rs",
+              "path": "digitalrust_simulation_fabric::Observer"
+            }
+          ],
+          "purpose": "Publishes and consumes scoped synthetic simulation events.",
+          "uses": []
+        }
+      ],
+      "group": "simulation-core",
+      "layer": "simulation",
+      "logical": "Fabric adapter",
+      "name": "digitalrust-simulation-fabric",
+      "purpose": "Publishes and observes isolated synthetic broker events."
+    },
+    {
+      "binaries": [],
+      "dependencies": [
+        "digitalrust-simulation"
+      ],
+      "functions": [
+        {
+          "id": "digitalrust-simulation-krabmaga::engine",
+          "name": "Scheduling and spatial index",
+          "paths": [
+            {
+              "file": "crates/digitalrust-simulation-krabmaga/src/lib.rs",
+              "path": "digitalrust_simulation_krabmaga::Krabmaga"
+            }
+          ],
+          "purpose": "Uses krABMaga behind the engine boundary.",
+          "uses": []
+        }
+      ],
+      "group": "simulation-core",
+      "layer": "simulation",
+      "logical": "krABMaga adapter",
+      "name": "digitalrust-simulation-krabmaga",
+      "purpose": "Schedules agents and indexes co-located positions."
+    },
+    {
+      "binaries": [],
+      "dependencies": [],
+      "functions": [
+        {
           "id": "digitalrust-view::views",
           "name": "Views of model elements",
           "paths": [
@@ -1116,6 +1201,50 @@
     },
     {
       "binaries": [
+        "groundsim",
+        "observe"
+      ],
+      "dependencies": [
+        "digitalrust-simulation",
+        "digitalrust-simulation-fabric",
+        "digitalrust-simulation-krabmaga"
+      ],
+      "functions": [
+        {
+          "id": "groundsim::domains",
+          "name": "Reference behavior and rules",
+          "paths": [
+            {
+              "file": "examples/groundsim/src/lib.rs",
+              "path": "groundsim::GroundBehaviour"
+            },
+            {
+              "file": "examples/groundsim/src/lib.rs",
+              "path": "groundsim::GroundRules"
+            },
+            {
+              "file": "examples/groundsim/src/lib.rs",
+              "path": "groundsim::DafBehaviour"
+            },
+            {
+              "file": "examples/groundsim/src/lib.rs",
+              "path": "groundsim::DafRules"
+            }
+          ],
+          "purpose": "Supplies independent domain behavior and rules.",
+          "uses": [
+            "digitalrust-simulation::world"
+          ]
+        }
+      ],
+      "group": "simulation-examples",
+      "layer": "simulation",
+      "logical": "GroundSim",
+      "name": "groundsim",
+      "purpose": "Runs fictional ground and DAF-inspired scenarios."
+    },
+    {
+      "binaries": [
         "xtask"
       ],
       "dependencies": [
@@ -1212,6 +1341,28 @@
       ],
       "id": "core",
       "name": "Portable core"
+    },
+    {
+      "groups": [
+        {
+          "crates": [
+            "digitalrust-simulation",
+            "digitalrust-simulation-krabmaga",
+            "digitalrust-simulation-fabric"
+          ],
+          "id": "simulation-core",
+          "name": "Simulation runtime"
+        },
+        {
+          "crates": [
+            "groundsim"
+          ],
+          "id": "simulation-examples",
+          "name": "Reference domains"
+        }
+      ],
+      "id": "simulation",
+      "name": "Synthetic simulation"
     }
   ],
   "schema": "digitalrust.crate-map/1",

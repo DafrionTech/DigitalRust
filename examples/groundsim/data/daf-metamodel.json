@@ -1,0 +1,37 @@
+{
+  "types": {
+    "dActor": {
+      "autonomous": true,
+      "properties": {
+        "work": "integer"
+      },
+      "relationships": [
+        "system"
+      ]
+    },
+    "dSystem": {
+      "autonomous": false,
+      "properties": {
+        "name": "string"
+      }
+    },
+    "dProcess": {
+      "autonomous": false,
+      "properties": {
+        "name": "string"
+      }
+    },
+    "dGoal": {
+      "autonomous": false,
+      "properties": {
+        "name": "string"
+      }
+    },
+    "dResource": {
+      "autonomous": false,
+      "properties": {
+        "name": "string"
+      }
+    }
+  }
+}

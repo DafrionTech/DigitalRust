@@ -114,6 +114,90 @@
             ] }
         ] }
       ]
+    },
+    {
+      "id": "simulation",
+      "name": "Synthetic simulation",
+      "groups": [
+        {
+          "id": "simulation-core",
+          "name": "Simulation runtime",
+          "crates": [
+            {
+              "crate": "digitalrust-simulation",
+              "logical": "Simulation contracts",
+              "purpose": "Validates external metamodels and executes domain-owned behavior and rules.",
+              "functions": [
+                {
+                  "id": "world",
+                  "name": "Simulation world and lifecycle",
+                  "purpose": "Owns simulation state, validates transitions and emits synthetic events.",
+                  "paths": [
+                    "Simulation",
+                    "Metamodel",
+                    "World"
+                  ]
+                }
+              ]
+            },
+            {
+              "crate": "digitalrust-simulation-krabmaga",
+              "logical": "krABMaga adapter",
+              "purpose": "Schedules agents and indexes co-located positions.",
+              "functions": [
+                {
+                  "id": "engine",
+                  "name": "Scheduling and spatial index",
+                  "purpose": "Uses krABMaga behind the engine boundary.",
+                  "paths": [
+                    "Krabmaga"
+                  ]
+                }
+              ]
+            },
+            {
+              "crate": "digitalrust-simulation-fabric",
+              "logical": "Fabric adapter",
+              "purpose": "Publishes and observes isolated synthetic broker events.",
+              "functions": [
+                {
+                  "id": "events",
+                  "name": "Fabric event journal",
+                  "purpose": "Publishes and consumes scoped synthetic simulation events.",
+                  "paths": [
+                    "Fabric",
+                    "Observer"
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "simulation-examples",
+          "name": "Reference domains",
+          "crates": [
+            {
+              "crate": "groundsim",
+              "logical": "GroundSim",
+              "purpose": "Runs fictional ground and DAF-inspired scenarios.",
+              "functions": [
+                {
+                  "id": "domains",
+                  "name": "Reference behavior and rules",
+                  "purpose": "Supplies independent domain behavior and rules.",
+                  "paths": [
+                    "GroundBehaviour",
+                    "GroundRules",
+                    "DafBehaviour",
+                    "DafRules"
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      ]
     }
   ]
 }
