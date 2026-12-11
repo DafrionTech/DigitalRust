@@ -260,6 +260,6 @@ Each pilot stays small enough to remove on its own. Linking the crate is not ado
 [dpcatalog]: https://github.com/FreeTAKTeam/DigitalPy/blob/910745e09d79451feadf10120a1a15eaadd2ed48/README.md#digitalpy-components
 
 
-## Proposed simulation proof of concept (ADR-027)
+## Simulation proof of concept (ADR-027)
 
-The standalone, metamodel-driven simulation proof of concept and its proposed engine and Fabric boundaries are described in [simulation/README.md](simulation/README.md). This addition is partial and does not change adopted Aphrodites or DAF contracts. krABMaga spatial and lifecycle load qualification and live Fabric transport qualification remain open.
+The standalone, metamodel-driven simulation proof of concept and its adopted engine and Fabric boundaries are described in [simulation/README.md](simulation/README.md). This addition is partial and does not change adopted Aphrodites or DAF contracts. krABMaga spatial and lifecycle load qualification and live Fabric transport qualification remain open.
