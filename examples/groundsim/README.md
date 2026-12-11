@@ -11,7 +11,7 @@ cargo run -p groundsim -- --fast --journal /tmp/groundsim-fast.sqlite
 cargo run -p groundsim -- --console-only
 ```
 
-The console emits JSON events. Type `pause`, `resume`, or `stop` followed by Enter. A unique run ID and exercise scope are generated automatically. Use `--run-id ID` to specify one (ASCII letters, digits, dot, underscore and hyphen only); use a fresh ID for each run. `--model FILE` and `--scenario FILE` load alternate JSON. `--daf` selects the independent DAF-inspired example's behavior and rules; `--fast` runs without wall-clock delays. `--console-only` publishes to the console without opening a Fabric journal, so it cannot be combined with `--journal` or `--run-id`. The program exits on publication failure; it does not silently drop events.
+The console emits JSON events. Type `pause`, `resume`, or `stop` followed by Enter. A unique run ID and exercise scope are generated automatically. Use `--run-id ID` to specify one (ASCII letters, digits, dot, underscore and hyphen only); use a fresh ID for each run. `--model FILE` and `--scenario FILE` load alternate JSON. `--daf` selects the independent DAF-inspired example's behavior and rules; `--fast` runs without wall-clock delays. `--console-only` publishes to the console without opening a Fabric journal, so it cannot be combined with `--journal` or `--run-id`. If a Fabric publication fails, the app reports the affected sequence and error on stderr when available, then keeps the simulation running in console-only mode. Closing the console output does not stop the simulation. Events from that point are not delivered to Fabric and are not retried.
 
 The journal is a local Fabric broker, not a network service. The runtime does not require a visualization client. See [the architecture and qualification report](../../docs/simulation/README.md) for limitations and the RCH migration plan.
 
@@ -22,4 +22,4 @@ cargo run -p groundsim -- --daf --journal /tmp/daf-observer.sqlite --run-id demo
 cargo run -p groundsim --bin observe -- /tmp/daf-observer.sqlite demonstration
 ```
 
-The observer reads retained events from the beginning, prints them and exits after `simulation.stopped`. Each invocation uses its own consumer ID. This is a diagnostic observer: it acknowledges a batch before printing, so console output is not a durable processing guarantee.
+The observer reads from the earliest event still retained, prints events and exits after `simulation.stopped`. Acknowledged events may already have been pruned, so a later observer cannot necessarily reconstruct the initial state. Each invocation creates a durable consumer ID; disconnected consumers can pin the journal and eventually exhaust its capacity. This is a diagnostic observer: it acknowledges a batch before printing, so console output is not a durable processing guarantee.

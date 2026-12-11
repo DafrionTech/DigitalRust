@@ -11,3 +11,6 @@ digitalrust-simulation = { path = "../../crates/digitalrust-simulation" }
 digitalrust-simulation-krabmaga = { path = "../../crates/digitalrust-simulation-krabmaga" }
 digitalrust-simulation-fabric = { path = "../../crates/digitalrust-simulation-fabric" }
 serde_json = "1"
+
+[dev-dependencies]
+tempfile = "3"
