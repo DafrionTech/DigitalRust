@@ -1,0 +1,67 @@
+{
+  "id": "daf-example",
+  "seed": 42,
+  "tick_ms": 1000,
+  "duration_ticks": 5,
+  "entities": [
+    {
+      "id": "actor",
+      "kind": "dActor",
+      "properties": {
+        "work": 0
+      },
+      "relationships": {
+        "system": [
+          "system"
+        ]
+      },
+      "capabilities": [
+        "work"
+      ]
+    },
+    {
+      "id": "system",
+      "kind": "dSystem",
+      "properties": {
+        "name": "system"
+      }
+    },
+    {
+      "id": "process",
+      "kind": "dProcess",
+      "properties": {
+        "name": "process"
+      }
+    },
+    {
+      "id": "goal",
+      "kind": "dGoal",
+      "properties": {
+        "name": "goal"
+      }
+    },
+    {
+      "id": "resource",
+      "kind": "dResource",
+      "properties": {
+        "name": "resource"
+      }
+    }
+  ],
+  "goals": [
+    {
+      "id": "business-goal",
+      "owner": "actor",
+      "priority": 1,
+      "target": 3,
+      "success": {
+        "score_at_least": 3
+      },
+      "deadline": null,
+      "progress": 0,
+      "status": "active",
+      "dependencies": [],
+      "subgoals": []
+    }
+  ]
+}

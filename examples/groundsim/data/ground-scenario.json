@@ -1,0 +1,434 @@
+{
+  "id": "groundsim",
+  "seed": 42,
+  "tick_ms": 1000,
+  "duration_ticks": 300,
+  "entities": [
+    {
+      "id": "red",
+      "kind": "Group",
+      "properties": {
+        "team": "red",
+        "score": 0
+      }
+    },
+    {
+      "id": "red-0",
+      "kind": "GroundUnit",
+      "properties": {
+        "team": "red",
+        "x": 1,
+        "y": 2,
+        "score": 0
+      },
+      "relationships": {
+        "group": [
+          "red"
+        ]
+      },
+      "capabilities": [
+        "move",
+        "play"
+      ]
+    },
+    {
+      "id": "red-1",
+      "kind": "GroundUnit",
+      "properties": {
+        "team": "red",
+        "x": 1,
+        "y": 3,
+        "score": 0
+      },
+      "relationships": {
+        "group": [
+          "red"
+        ]
+      },
+      "capabilities": [
+        "move",
+        "play"
+      ]
+    },
+    {
+      "id": "red-2",
+      "kind": "GroundUnit",
+      "properties": {
+        "team": "red",
+        "x": 1,
+        "y": 4,
+        "score": 0
+      },
+      "relationships": {
+        "group": [
+          "red"
+        ]
+      },
+      "capabilities": [
+        "move",
+        "play"
+      ]
+    },
+    {
+      "id": "red-3",
+      "kind": "GroundUnit",
+      "properties": {
+        "team": "red",
+        "x": 1,
+        "y": 5,
+        "score": 0
+      },
+      "relationships": {
+        "group": [
+          "red"
+        ]
+      },
+      "capabilities": [
+        "move",
+        "play"
+      ]
+    },
+    {
+      "id": "red-4",
+      "kind": "GroundUnit",
+      "properties": {
+        "team": "red",
+        "x": 1,
+        "y": 6,
+        "score": 0
+      },
+      "relationships": {
+        "group": [
+          "red"
+        ]
+      },
+      "capabilities": [
+        "move",
+        "play"
+      ]
+    },
+    {
+      "id": "blue",
+      "kind": "Group",
+      "properties": {
+        "team": "blue",
+        "score": 0
+      }
+    },
+    {
+      "id": "blue-0",
+      "kind": "GroundUnit",
+      "properties": {
+        "team": "blue",
+        "x": 8,
+        "y": 2,
+        "score": 0
+      },
+      "relationships": {
+        "group": [
+          "blue"
+        ]
+      },
+      "capabilities": [
+        "move",
+        "play"
+      ]
+    },
+    {
+      "id": "blue-1",
+      "kind": "GroundUnit",
+      "properties": {
+        "team": "blue",
+        "x": 8,
+        "y": 3,
+        "score": 0
+      },
+      "relationships": {
+        "group": [
+          "blue"
+        ]
+      },
+      "capabilities": [
+        "move",
+        "play"
+      ]
+    },
+    {
+      "id": "blue-2",
+      "kind": "GroundUnit",
+      "properties": {
+        "team": "blue",
+        "x": 8,
+        "y": 4,
+        "score": 0
+      },
+      "relationships": {
+        "group": [
+          "blue"
+        ]
+      },
+      "capabilities": [
+        "move",
+        "play"
+      ]
+    },
+    {
+      "id": "blue-3",
+      "kind": "GroundUnit",
+      "properties": {
+        "team": "blue",
+        "x": 8,
+        "y": 5,
+        "score": 0
+      },
+      "relationships": {
+        "group": [
+          "blue"
+        ]
+      },
+      "capabilities": [
+        "move",
+        "play"
+      ]
+    },
+    {
+      "id": "blue-4",
+      "kind": "GroundUnit",
+      "properties": {
+        "team": "blue",
+        "x": 8,
+        "y": 6,
+        "score": 0
+      },
+      "relationships": {
+        "group": [
+          "blue"
+        ]
+      },
+      "capabilities": [
+        "move",
+        "play"
+      ]
+    },
+    {
+      "id": "map",
+      "kind": "Environment",
+      "properties": {
+        "width": 10,
+        "height": 10
+      }
+    },
+    {
+      "id": "zone",
+      "kind": "GameZone",
+      "properties": {
+        "x": 5,
+        "y": 5
+      }
+    },
+    {
+      "id": "org",
+      "kind": "Organization",
+      "properties": {
+        "name": "Synthetic game"
+      }
+    },
+    {
+      "id": "position",
+      "kind": "Position",
+      "properties": {
+        "x": 5,
+        "y": 5
+      }
+    },
+    {
+      "id": "resource",
+      "kind": "GameResource",
+      "properties": {
+        "name": "points"
+      }
+    }
+  ],
+  "goals": [
+    {
+      "id": "red-0-goal",
+      "owner": "red-0",
+      "priority": 1,
+      "target": 2,
+      "success": {
+        "score_at_least": 2
+      },
+      "deadline": null,
+      "progress": 0,
+      "status": "active",
+      "dependencies": [],
+      "subgoals": []
+    },
+    {
+      "id": "red-1-goal",
+      "owner": "red-1",
+      "priority": 1,
+      "target": 2,
+      "success": {
+        "score_at_least": 2
+      },
+      "deadline": null,
+      "progress": 0,
+      "status": "active",
+      "dependencies": [],
+      "subgoals": []
+    },
+    {
+      "id": "red-2-goal",
+      "owner": "red-2",
+      "priority": 1,
+      "target": 2,
+      "success": {
+        "score_at_least": 2
+      },
+      "deadline": null,
+      "progress": 0,
+      "status": "active",
+      "dependencies": [],
+      "subgoals": []
+    },
+    {
+      "id": "red-3-goal",
+      "owner": "red-3",
+      "priority": 1,
+      "target": 2,
+      "success": {
+        "score_at_least": 2
+      },
+      "deadline": null,
+      "progress": 0,
+      "status": "active",
+      "dependencies": [],
+      "subgoals": []
+    },
+    {
+      "id": "red-4-goal",
+      "owner": "red-4",
+      "priority": 1,
+      "target": 2,
+      "success": {
+        "score_at_least": 2
+      },
+      "deadline": null,
+      "progress": 0,
+      "status": "active",
+      "dependencies": [],
+      "subgoals": []
+    },
+    {
+      "id": "blue-0-goal",
+      "owner": "blue-0",
+      "priority": 1,
+      "target": 2,
+      "success": {
+        "score_at_least": 2
+      },
+      "deadline": null,
+      "progress": 0,
+      "status": "active",
+      "dependencies": [],
+      "subgoals": []
+    },
+    {
+      "id": "blue-1-goal",
+      "owner": "blue-1",
+      "priority": 1,
+      "target": 2,
+      "success": {
+        "score_at_least": 2
+      },
+      "deadline": null,
+      "progress": 0,
+      "status": "active",
+      "dependencies": [],
+      "subgoals": []
+    },
+    {
+      "id": "blue-2-goal",
+      "owner": "blue-2",
+      "priority": 1,
+      "target": 2,
+      "success": {
+        "score_at_least": 2
+      },
+      "deadline": null,
+      "progress": 0,
+      "status": "active",
+      "dependencies": [],
+      "subgoals": []
+    },
+    {
+      "id": "blue-3-goal",
+      "owner": "blue-3",
+      "priority": 1,
+      "target": 2,
+      "success": {
+        "score_at_least": 2
+      },
+      "deadline": null,
+      "progress": 0,
+      "status": "active",
+      "dependencies": [],
+      "subgoals": []
+    },
+    {
+      "id": "blue-4-goal",
+      "owner": "blue-4",
+      "priority": 1,
+      "target": 2,
+      "success": {
+        "score_at_least": 2
+      },
+      "deadline": null,
+      "progress": 0,
+      "status": "active",
+      "dependencies": [],
+      "subgoals": []
+    },
+    {
+      "id": "red-goal",
+      "owner": "red",
+      "priority": 1,
+      "target": 10,
+      "success": {
+        "score_at_least": 10
+      },
+      "deadline": null,
+      "progress": 0,
+      "status": "active",
+      "dependencies": [],
+      "subgoals": [
+        "red-0-goal",
+        "red-1-goal",
+        "red-2-goal",
+        "red-3-goal",
+        "red-4-goal"
+      ]
+    },
+    {
+      "id": "blue-goal",
+      "owner": "blue",
+      "priority": 1,
+      "target": 10,
+      "success": {
+        "score_at_least": 10
+      },
+      "deadline": null,
+      "progress": 0,
+      "status": "active",
+      "dependencies": [],
+      "subgoals": [
+        "blue-0-goal",
+        "blue-1-goal",
+        "blue-2-goal",
+        "blue-3-goal",
+        "blue-4-goal"
+      ]
+    }
+  ]
+}

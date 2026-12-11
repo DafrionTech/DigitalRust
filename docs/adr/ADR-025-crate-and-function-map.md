@@ -132,3 +132,4 @@ Option 3.
 - 2026-12-05: The view fills its canvas (layout chosen per canvas size, functions in columns) and
   draws crates and functions with their DAF stereotypes and ADR-024 decorators, each switchable;
   Dafrion Studio offers both switches in the map's settings. No new dependency or wire change.
+- 2026-12-11: Added the proposed simulation crates and GroundSim to the existing placement and regenerated the map; the map contract and generator are unchanged (ADR-027).

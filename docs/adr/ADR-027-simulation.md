@@ -1,0 +1,26 @@
+# ADR-027: Metamodel-driven simulation proof of concept
+
+- Date: 2026-12-11
+- Last reviewed revision: b2e2254
+- Owner/approver: DigitalRust maintainer; adoption pending
+- Decision status: Proposed
+- Implementation status: Partial (local proof of concept; see [report](../simulation/README.md))
+
+## Context
+
+The requested GroundSim proof of concept needs reusable, domain-independent simulation, real-time execution and a second DAF-inspired domain. Synthetic exercise data must be distinguished and isolated. ADR-001 preserves the authoritative DAF model and the portable core; ADR-004 separates business events from telemetry; ADR-005 keeps Fabric and its transport at the consumer boundary. Issue #35 tracks qualification with RCH's existing Fabric adapters; [#195](https://github.com/DafrionTech/DigitalRust/issues/195) tracks simulation-specific delivery and load qualification.
+
+## Proposal
+
+Keep a simulation library separate from the existing portable core. Model entities and scenario data externally; implement behaviours and rules outside the engine. Expose a replaceable execution boundary and encapsulate krABMaga 0.6.2 in an adapter; keep the authoritative state in the simulation. Put the reference domains and their behavior in applications, with no reverse dependency. Publish explicitly synthetic events using the existing Fabric event-broker envelope in an isolated exercise scope, without changing transport protocols. Runtime and event payload interfaces, the krABMaga and Fabric broker dependencies, and their transitive dependencies are proposed for review. Fabric broker storage belongs in its adapter, not the portable core. A local broker is evidence of journal publication, not evidence of radio or mesh delivery.
+
+## Alternatives and consequences
+
+- A bespoke scheduler avoids krABMaga's transitive dependencies but does not satisfy the requested engine evaluation; retain a replaceable boundary.
+- Using only the in-process DigitalRust event bus would not demonstrate publication through Fabric. A broker journal demonstrates Fabric's event contract but alone is not a live RCH/Reticulum network.
+- Adding GroundSim concepts to the generic runtime would make migration harder and invalidate the second-domain test.
+- A full DAF model, production simulation infrastructure, replay and realistic interactions are outside this proof of concept.
+
+## Evidence and outstanding decisions
+
+Record commands, actual results and remaining gaps in the simulation documentation. Unit tests do not establish certification, real-peer delivery, production safety, or determinism outside controlled inputs. Maintainer approval of the detailed interfaces and dependencies remains pending.

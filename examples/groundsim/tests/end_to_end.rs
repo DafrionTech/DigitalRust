@@ -1,0 +1,207 @@
+use digitalrust_simulation::{
+    Behaviour, Engine, Event, Lifecycle, Metamodel, Publisher, Rules, Scenario, Simulation,
+};
+use digitalrust_simulation_krabmaga::Krabmaga;
+use groundsim::{DafBehaviour, DafRules, GroundBehaviour, GroundRules};
+use std::sync::{Arc, Mutex};
+
+#[derive(Clone, Default)]
+struct Capture(Arc<Mutex<Vec<Event>>>);
+impl Publisher for Capture {
+    fn publish(&mut self, event: &Event) -> Result<(), String> {
+        self.0.lock().unwrap().push(event.clone());
+        Ok(())
+    }
+}
+fn fixture(prefix: &str) -> (Metamodel, Scenario) {
+    let dir = format!("{}/data/{prefix}", env!("CARGO_MANIFEST_DIR"));
+    (
+        serde_json::from_str(&std::fs::read_to_string(format!("{dir}-metamodel.json")).unwrap())
+            .unwrap(),
+        serde_json::from_str(&std::fs::read_to_string(format!("{dir}-scenario.json")).unwrap())
+            .unwrap(),
+    )
+}
+fn execute<E: Engine, B: Behaviour, R: Rules>(mut sim: Simulation<E, B, R, Capture>) {
+    sim.start().unwrap();
+    while sim.lifecycle == Lifecycle::Running {
+        sim.tick().unwrap();
+    }
+}
+fn ground(seed: u64) -> Vec<Event> {
+    let (model, mut scenario) = fixture("ground");
+    scenario.seed = seed;
+    scenario.duration_ticks = 30;
+    assert_eq!(model.autonomous(&scenario).len(), 10);
+    let output = Capture::default();
+    let reader = output.clone();
+    execute(
+        Simulation::new(
+            &model,
+            scenario.clone(),
+            Krabmaga::new(model.autonomous(&scenario)),
+            GroundBehaviour,
+            GroundRules,
+            output,
+        )
+        .unwrap(),
+    );
+    reader.0.lock().unwrap().clone()
+}
+#[test]
+fn ground_agents_move_interact_and_are_seed_reproducible() {
+    let events = ground(42);
+    assert_eq!(events, ground(42));
+    assert_ne!(events, ground(43));
+    assert!(events.iter().any(|e| e.event_type == "entity.position"));
+    assert!(events.iter().any(|e| e.event_type == "interaction.play"));
+    assert!(
+        events
+            .iter()
+            .any(|e| e.event_type == "goal.progress" && e.payload["status"] == "achieved")
+    );
+    assert!(events.iter().all(|e| e.synthetic_exercise));
+    assert!(
+        events
+            .windows(2)
+            .all(|w| w[1].sequence == w[0].sequence + 1)
+    );
+}
+#[test]
+fn second_domain_runs_without_ground_rules() {
+    let (model, scenario) = fixture("daf");
+    let output = Capture::default();
+    let reader = output.clone();
+    execute(
+        Simulation::new(
+            &model,
+            scenario.clone(),
+            Krabmaga::new(model.autonomous(&scenario)),
+            DafBehaviour,
+            DafRules,
+            output,
+        )
+        .unwrap(),
+    );
+    let events = reader.0.lock().unwrap();
+    assert!(
+        events
+            .iter()
+            .any(|e| e.event_type == "goal.progress" && e.payload["status"] == "achieved")
+    );
+}
+#[test]
+fn lifecycle_blocks_paused_ticks_and_resume_advances() {
+    let (model, scenario) = fixture("daf");
+    let mut sim = Simulation::new(
+        &model,
+        scenario.clone(),
+        Krabmaga::new(model.autonomous(&scenario)),
+        DafBehaviour,
+        DafRules,
+        Capture::default(),
+    )
+    .unwrap();
+    sim.start().unwrap();
+    sim.pause().unwrap();
+    assert!(sim.tick().is_err());
+    assert_eq!(sim.world.tick, 0);
+    sim.resume().unwrap();
+    sim.tick().unwrap();
+    assert_eq!(sim.world.tick, 1);
+    sim.stop().unwrap();
+    assert!(sim.tick().is_err());
+}
+#[test]
+fn invalid_scenarios_are_rejected() {
+    let (model, mut scenario) = fixture("ground");
+    scenario.entities[0].kind = "missing".into();
+    assert!(model.validate(&scenario).is_err());
+    let (model, mut scenario) = fixture("ground");
+    scenario.entities[0].id = scenario.entities[1].id.clone();
+    assert!(model.validate(&scenario).is_err());
+}
+
+#[test]
+fn external_bounds_reject_initial_values() {
+    let (model, mut scenario) = fixture("ground");
+    scenario
+        .entities
+        .iter_mut()
+        .find(|e| e.kind == "GroundUnit")
+        .unwrap()
+        .properties
+        .insert("x".into(), serde_json::json!(10));
+    assert!(
+        model
+            .validate(&scenario)
+            .unwrap_err()
+            .contains("constraint violated")
+    );
+}
+
+#[test]
+fn rejected_rule_cannot_leave_a_partial_transition() {
+    use digitalrust_simulation::{Action, Entity, Goal, Observation, World};
+    struct BadBehaviour;
+    impl Behaviour for BadBehaviour {
+        fn propose(&self, agent: &Entity, _: &Observation, _: &[Goal], _: u64) -> Option<Action> {
+            Some(Action {
+                actor: agent.id.clone(),
+                capability: "move".into(),
+                payload: serde_json::Value::Null,
+            })
+        }
+    }
+    struct BadRule;
+    impl Rules for BadRule {
+        fn apply(
+            &mut self,
+            world: &mut World,
+            action: Action,
+        ) -> Result<Vec<(String, Option<String>, serde_json::Value)>, String> {
+            world
+                .entities
+                .get_mut(&action.actor)
+                .unwrap()
+                .properties
+                .insert("x".into(), serde_json::json!(50));
+            Ok(vec![])
+        }
+        fn evaluate_goals(
+            &mut self,
+            _: &mut World,
+        ) -> Vec<(String, Option<String>, serde_json::Value)> {
+            vec![]
+        }
+    }
+    let (model, scenario) = fixture("ground");
+    let before = scenario
+        .entities
+        .iter()
+        .find(|e| e.id == "red-0")
+        .unwrap()
+        .clone();
+    let output = Capture::default();
+    let reader = output.clone();
+    let mut sim = Simulation::new(
+        &model,
+        scenario,
+        Krabmaga::new(vec!["red-0".into()]),
+        BadBehaviour,
+        BadRule,
+        output,
+    )
+    .unwrap();
+    sim.start().unwrap();
+    sim.tick().unwrap();
+    assert_eq!(sim.world.entities["red-0"], before);
+    assert!(
+        reader
+            .0
+            .lock()
+            .unwrap()
+            .iter()
+            .any(|e| e.event_type == "action.rejected")
+    );
+}
