@@ -22,7 +22,7 @@ digitalrust-core = { version = "0.1.0", path = "../../../../crates/digitalrust-c
 # The shared layered layout (ADR-023).
 digitalrust-view = { version = "0.1.0", path = "../../../../crates/digitalrust-view" }
 # Reads the crate-map JSON (#177); the same pair digitalrust-view uses, already locked.
-# Proposed in ADR-014, owner approval pending.
+# Approved by the owner on 2026-12-10 (ADR-014).
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 
