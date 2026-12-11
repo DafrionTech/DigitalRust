@@ -25,10 +25,18 @@ pub struct GroundBehaviour;
 impl Behaviour for GroundBehaviour {
     fn observe(&self, agent: &Entity, observation: &Observation) -> BTreeMap<String, Value> {
         let mut beliefs = agent.beliefs.clone();
-        if let Some(zone) = observation.entities.iter().find(|e| e.kind == "GameZone") {
-            beliefs.insert("zone_x".into(), json!(number(zone, "x")));
-            beliefs.insert("zone_y".into(), json!(number(zone, "y")));
-        }
+        let zones: serde_json::Map<String, Value> = observation
+            .entities
+            .iter()
+            .filter(|e| e.kind == "GameZone")
+            .map(|e| {
+                (
+                    e.id.clone(),
+                    json!({"x": number(e, "x"), "y": number(e, "y")}),
+                )
+            })
+            .collect();
+        beliefs.insert("zones".into(), Value::Object(zones));
         let opponent = observation.entities.iter().any(|e| {
             observation.co_located.contains(&e.id)
                 && e.kind == "GroundUnit"
@@ -44,33 +52,40 @@ impl Behaviour for GroundBehaviour {
         goals: &[Goal],
         seed: u64,
     ) -> Option<Action> {
-        if goals.iter().any(|g| g.owner == agent.id)
-            && !goals
-                .iter()
-                .any(|g| g.owner == agent.id && g.status == GoalStatus::Active)
-        {
-            return None;
-        }
+        let goal = goals
+            .iter()
+            .filter(|g| {
+                g.owner == agent.id
+                    && g.status == GoalStatus::Active
+                    && g.dependencies.iter().all(|id| {
+                        goals
+                            .iter()
+                            .any(|dep| dep.id == *id && dep.status == GoalStatus::Achieved)
+                    })
+            })
+            .max_by(|a, b| a.priority.cmp(&b.priority).then_with(|| b.id.cmp(&a.id)))?;
+        let zone_id = goal.target.get("zone")?.as_str()?;
+        let zone = agent.beliefs.get("zones")?.get(zone_id)?;
         let (x, y, zx, zy) = (
             number(agent, "x"),
             number(agent, "y"),
-            agent.beliefs.get("zone_x")?.as_i64()?,
-            agent.beliefs.get("zone_y")?.as_i64()?,
+            zone.get("x")?.as_i64()?,
+            zone.get("y")?.as_i64()?,
         );
         let (capability, payload) = if (x, y) == (zx, zy) {
             if !agent.beliefs.get("opponent_present")?.as_bool()? {
                 return None;
             }
-            ("play", json!({}))
+            ("play", json!({"zone":zone_id}))
         } else {
             let x_first = seed
                 .wrapping_add(observation.tick)
                 .wrapping_add(agent.id.bytes().map(u64::from).sum::<u64>())
                 .is_multiple_of(2);
             let (dx, dy) = if x != zx && (x_first || y == zy) {
-                ((zx - x).signum(), 0)
+                (i64::from(zx > x) - i64::from(zx < x), 0)
             } else {
-                (0, (zy - y).signum())
+                (0, i64::from(zy > y) - i64::from(zy < y))
             };
             ("move", json!({"dx":dx,"dy":dy}))
         };
@@ -125,11 +140,16 @@ impl Rules for GroundRules {
                 )])
             }
             "play" => {
+                let zone_id = action
+                    .payload
+                    .get("zone")
+                    .and_then(Value::as_str)
+                    .ok_or("missing zone")?;
                 let zone = world
                     .entities
-                    .values()
-                    .find(|e| e.kind == "GameZone")
-                    .ok_or("no zone")?;
+                    .get(zone_id)
+                    .filter(|e| e.kind == "GameZone")
+                    .ok_or("unknown zone")?;
                 if (number(actor, "x"), number(actor, "y"))
                     != (number(zone, "x"), number(zone, "y"))
                 {
@@ -243,7 +263,13 @@ fn evaluate(world: &mut World, property: &str) -> Changes {
             .unwrap_or(u64::MAX);
         let old = goal.progress;
         goal.progress = progress;
-        if progress >= target && goal.dependencies.iter().all(|d| achieved.contains(d)) {
+        if progress >= target
+            && goal
+                .dependencies
+                .iter()
+                .chain(&goal.subgoals)
+                .all(|d| achieved.contains(d))
+        {
             goal.status = GoalStatus::Achieved;
         } else if goal.deadline.is_some_and(|d| world.tick >= d) {
             goal.status = GoalStatus::Failed;

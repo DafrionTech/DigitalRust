@@ -254,7 +254,9 @@
       "id": "red-0-goal",
       "owner": "red-0",
       "priority": 1,
-      "target": 2,
+      "target": {
+        "zone": "zone"
+      },
       "success": {
         "score_at_least": 2
       },
@@ -268,7 +270,9 @@
       "id": "red-1-goal",
       "owner": "red-1",
       "priority": 1,
-      "target": 2,
+      "target": {
+        "zone": "zone"
+      },
       "success": {
         "score_at_least": 2
       },
@@ -282,7 +286,9 @@
       "id": "red-2-goal",
       "owner": "red-2",
       "priority": 1,
-      "target": 2,
+      "target": {
+        "zone": "zone"
+      },
       "success": {
         "score_at_least": 2
       },
@@ -296,7 +302,9 @@
       "id": "red-3-goal",
       "owner": "red-3",
       "priority": 1,
-      "target": 2,
+      "target": {
+        "zone": "zone"
+      },
       "success": {
         "score_at_least": 2
       },
@@ -310,7 +318,9 @@
       "id": "red-4-goal",
       "owner": "red-4",
       "priority": 1,
-      "target": 2,
+      "target": {
+        "zone": "zone"
+      },
       "success": {
         "score_at_least": 2
       },
@@ -324,7 +334,9 @@
       "id": "blue-0-goal",
       "owner": "blue-0",
       "priority": 1,
-      "target": 2,
+      "target": {
+        "zone": "zone"
+      },
       "success": {
         "score_at_least": 2
       },
@@ -338,7 +350,9 @@
       "id": "blue-1-goal",
       "owner": "blue-1",
       "priority": 1,
-      "target": 2,
+      "target": {
+        "zone": "zone"
+      },
       "success": {
         "score_at_least": 2
       },
@@ -352,7 +366,9 @@
       "id": "blue-2-goal",
       "owner": "blue-2",
       "priority": 1,
-      "target": 2,
+      "target": {
+        "zone": "zone"
+      },
       "success": {
         "score_at_least": 2
       },
@@ -366,7 +382,9 @@
       "id": "blue-3-goal",
       "owner": "blue-3",
       "priority": 1,
-      "target": 2,
+      "target": {
+        "zone": "zone"
+      },
       "success": {
         "score_at_least": 2
       },
@@ -380,7 +398,9 @@
       "id": "blue-4-goal",
       "owner": "blue-4",
       "priority": 1,
-      "target": 2,
+      "target": {
+        "zone": "zone"
+      },
       "success": {
         "score_at_least": 2
       },
@@ -394,7 +414,9 @@
       "id": "red-goal",
       "owner": "red",
       "priority": 1,
-      "target": 10,
+      "target": {
+        "zone": "zone"
+      },
       "success": {
         "score_at_least": 10
       },
@@ -414,7 +436,9 @@
       "id": "blue-goal",
       "owner": "blue",
       "priority": 1,
-      "target": 10,
+      "target": {
+        "zone": "zone"
+      },
       "success": {
         "score_at_least": 10
       },

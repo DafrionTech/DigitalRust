@@ -56,7 +56,7 @@ fn ground_agents_move_interact_and_are_seed_reproducible() {
     assert!(
         events
             .iter()
-            .any(|e| e.event_type == "agent.beliefs" && e.payload["zone_x"] == 5)
+            .any(|e| e.event_type == "agent.beliefs" && e.payload["zones"]["zone"]["x"] == 5)
     );
     assert!(
         events
@@ -357,4 +357,114 @@ fn console_only_runs_without_creating_a_journal() {
     );
     assert_eq!(fs::read_dir(&dir).unwrap().count(), 0);
     fs::remove_dir(&dir).unwrap();
+}
+
+#[test]
+fn unit_pursues_the_highest_priority_unblocked_goal_target() {
+    use digitalrust_simulation::Observation;
+    let (_, mut scenario) = fixture("ground");
+    scenario
+        .entities
+        .iter_mut()
+        .find(|e| e.id == "zone")
+        .unwrap()
+        .properties
+        .insert("y".into(), serde_json::json!(2));
+    let mut second_zone = scenario
+        .entities
+        .iter()
+        .find(|e| e.id == "zone")
+        .unwrap()
+        .clone();
+    second_zone.id = "second-zone".into();
+    second_zone
+        .properties
+        .insert("x".into(), serde_json::json!(0));
+    second_zone
+        .properties
+        .insert("y".into(), serde_json::json!(2));
+    scenario.entities.push(second_zone);
+    let mut high = scenario
+        .goals
+        .iter()
+        .find(|g| g.owner == "red-0")
+        .unwrap()
+        .clone();
+    high.id = "high".into();
+    high.priority = 10;
+    high.target = serde_json::json!({"zone":"second-zone"});
+    scenario.goals.push(high);
+    let observation = Observation {
+        entities: scenario.entities.clone(),
+        tick: 1,
+        co_located: vec![],
+    };
+    let mut unit = scenario
+        .entities
+        .iter()
+        .find(|e| e.id == "red-0")
+        .unwrap()
+        .clone();
+    unit.beliefs = GroundBehaviour.observe(&unit, &observation);
+    let action = GroundBehaviour
+        .propose(&unit, &observation, &scenario.goals, scenario.seed)
+        .unwrap();
+    assert_eq!(action.payload["dx"], -1);
+    scenario
+        .goals
+        .iter_mut()
+        .find(|g| g.id == "high")
+        .unwrap()
+        .dependencies
+        .push("red-1-goal".into());
+    let action = GroundBehaviour
+        .propose(&unit, &observation, &scenario.goals, scenario.seed)
+        .unwrap();
+    assert_eq!(action.payload["dx"], 1);
+}
+
+#[test]
+fn group_goal_waits_for_its_subordinate_goals() {
+    use digitalrust_simulation::{GoalStatus, World};
+    let (_, scenario) = fixture("ground");
+    let mut world = World {
+        entities: scenario
+            .entities
+            .into_iter()
+            .map(|e| (e.id.clone(), e))
+            .collect(),
+        goals: scenario.goals,
+        tick: 1,
+    };
+    world
+        .entities
+        .get_mut("red")
+        .unwrap()
+        .properties
+        .insert("score".into(), serde_json::json!(10));
+    GroundRules.evaluate_goals(&mut world);
+    assert_eq!(
+        world
+            .goals
+            .iter()
+            .find(|g| g.id == "red-goal")
+            .unwrap()
+            .status,
+        GoalStatus::Active
+    );
+    for goal in &mut world.goals {
+        if goal.owner.starts_with("red-") {
+            goal.status = GoalStatus::Achieved;
+        }
+    }
+    GroundRules.evaluate_goals(&mut world);
+    assert_eq!(
+        world
+            .goals
+            .iter()
+            .find(|g| g.id == "red-goal")
+            .unwrap()
+            .status,
+        GoalStatus::Achieved
+    );
 }

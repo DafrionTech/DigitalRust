@@ -1,6 +1,6 @@
 # GroundSim reference application
 
-GroundSim is a synthetic game, not a tactical simulator. Two groups of five units move on a fictional 10 × 10 grid and gain points through an abstract interaction in a shared zone. Goals stop the run when all are resolved, or at the scenario's 300-tick limit (one second per tick by default). Domain behavior and rules are in this application; JSON files hold the external metamodel and initial scenario.
+GroundSim is a synthetic game, not a tactical simulator. Two groups of five units move on a fictional 10 × 10 grid and gain points through an abstract interaction in a shared zone. Units select their highest-priority unblocked active goal and move toward its configured zone; group goals depend on their subordinate unit goals. Goals stop the run when all are resolved, or at the scenario's 300-tick limit (one second per tick by default). Domain behavior and rules are in this application; JSON files hold the external metamodel and initial scenario.
 
 From the repository root:
 
