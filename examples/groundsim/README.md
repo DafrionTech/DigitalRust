@@ -11,7 +11,7 @@ cargo run -p groundsim -- --fast --journal /tmp/groundsim-fast.sqlite
 cargo run -p groundsim -- --console-only
 ```
 
-The console emits JSON events. Type `pause`, `resume`, or `stop` followed by Enter. A unique run ID and exercise scope are generated automatically. Use `--run-id ID` to specify one (ASCII letters, digits, dot, underscore and hyphen only); use a fresh ID for each run. `--model FILE` and `--scenario FILE` load alternate JSON. `--daf` selects the independent DAF-inspired example's behavior and rules; `--fast` runs without wall-clock delays. `--console-only` publishes to the console without opening a Fabric journal, so it cannot be combined with `--journal` or `--run-id`. If a Fabric publication fails, the app reports the affected sequence and error on stderr when available, then keeps the simulation running in console-only mode. Closing the console output does not stop the simulation. Events from that point are not delivered to Fabric and are not retried.
+The console emits JSON events. Type `pause`, `resume`, or `stop` followed by Enter. A unique run ID and exercise scope are generated automatically. Use `--run-id ID` to specify one (ASCII letters, digits, dot, underscore and hyphen only); use a fresh ID for each run. `--model FILE` and `--scenario FILE` load alternate JSON. `--daf` selects the independent DAF-inspired example's behavior and rules; `--fast` runs without wall-clock delays. Use `--tick-ms MS` to override wall-clock milliseconds per tick, `--time-scale FACTOR` to speed up (`> 1.0`) or slow down (`< 1.0`) wall-clock pacing, and `--move-delay-ms MS` to pause after each unit move or destruction event (e.g., `--move-delay-ms 1000` for 1 second per unit move). `--console-only` publishes to the console without opening a Fabric journal, so it cannot be combined with `--journal` or `--run-id`. If a Fabric publication fails, the app reports the affected sequence and error on stderr when available, then keeps the simulation running in console-only mode. Closing the console output does not stop the simulation. Events from that point are not delivered to Fabric and are not retried.
 
 The journal is a local Fabric broker, not a network service. The runtime does not require a visualization client. See [the architecture and qualification report](../../docs/simulation/README.md) for limitations and the RCH migration plan.
 
@@ -46,8 +46,8 @@ The `rch_marker_sender` consumes the exercise Fabric journal and uses RCH's shar
 Start an authorized local Fabric daemon connected to the RCH over Reticulum and expose its ZeroMQ SDK endpoint on loopback. Then, before the simulation starts, run:
 
 ```sh
-GROUNDSIM_IDENTITY_FILE=/path/to/sender.identity cargo run -p groundsim --bin rch_marker_sender -- /tmp/groundsim-rch.sqlite fresh-run 43.967594 -66.090628 100 tcp://127.0.0.1:19100 SENDER_DELIVERY_HASH RCH_DELIVERY_HASH
-cargo run -p groundsim -- --journal /tmp/groundsim-rch.sqlite --run-id fresh-run
+GROUNDSIM_IDENTITY_FILE=/path/to/sender.identity cargo run -p groundsim --features rch-live --bin rch_marker_sender -- --pace-ms 1000 /tmp/groundsim-rch.sqlite fresh-run 43.967594 -66.090628 100 tcp://127.0.0.1:19100 SENDER_DELIVERY_HASH RCH_DELIVERY_HASH
+cargo run -p groundsim -- --move-delay-ms 1000 --journal /tmp/groundsim-rch.sqlite --run-id fresh-run
 ```
 
 Wait for the sender's ready message before starting GroundSim. Sender and exercise journal use new run identifiers. The sender waits for an LXMF delivery receipt before advancing, but receipt is not RCH application acceptance; authorization, remote processing, reconnect and long-running behavior need separate verification. This reference observer acknowledges journal batches before downstream delivery. On failure it stops; it cannot recover a partially processed batch. Marker identities are scoped to the running sender and it does not delete markers on exit. There is no reconnect or historical replay. Only use on an exercise hub.

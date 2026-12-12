@@ -1312,6 +1312,7 @@ dependencies = [
  "lxmf-sdk",
  "r3akt-map-core",
  "r3akt-profile-rch",
+ "serde",
  "serde_json",
  "tempfile",
  "uuid",

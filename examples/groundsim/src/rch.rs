@@ -1,5 +1,5 @@
 //! Translate GroundSim positions to the shared RCH/REM marker wire format.
-use crate::geography::GeoGrid;
+use crate::{geography::GeoGrid, unit_display_name};
 use digitalrust_simulation::Event;
 use r3akt_map_core::{
     MarkerDraft, MarkerRecord, Position, marker_wire, time::iso8601_from_unix_ms,
@@ -20,6 +20,7 @@ pub struct MarkerProjection {
     grid: GeoGrid,
     source: String,
     markers: BTreeMap<String, MarkerRecord>,
+    sides: BTreeMap<String, String>,
     existing: Option<BTreeMap<String, String>>,
 }
 impl MarkerProjection {
@@ -31,6 +32,7 @@ impl MarkerProjection {
             grid,
             source: source.to_ascii_lowercase(),
             markers: BTreeMap::new(),
+            sides: BTreeMap::new(),
             existing: None,
         })
     }
@@ -86,24 +88,36 @@ impl MarkerProjection {
         }
         if event.event_type == "entity.destroyed" {
             let (lat, lon) = self.grid.removal_position()?;
-            let record = self
+            let mut record = self
                 .markers
-                .get_mut(id)
-                .ok_or("destroyed unit has no marker")?;
+                .get(id)
+                .ok_or("destroyed unit has no marker")?
+                .clone();
             record.move_to(Position::new(lat, lon).map_err(|e| e.to_string())?, now);
+            if record.updated_ts_ms <= self.markers[id].updated_ts_ms {
+                record.updated_ts_ms = self.markers[id].updated_ts_ms.saturating_add(1);
+            }
             let command_id = format!("groundsim-{}", Uuid::new_v4().simple());
-            let cmd = json!({"command_id":command_id,"command_type":"mission.marker.position.patch","timestamp":iso8601_from_unix_ms(now),"source":{"rns_identity":self.source},"args":{"object_destination_hash":record.object_destination_hash,"lat":lat,"lon":lon}});
+            let cmd = json!({"command_id":command_id,"command_type":"mission.marker.position.patch","timestamp":iso8601_from_unix_ms(record.updated_ts_ms),"source":{"rns_identity":self.source},"args":{"object_destination_hash":record.object_destination_hash,"lat":lat,"lon":lon}});
             let fields = marker_wire::encode_fields(
                 "mission.marker.position.updated",
-                record,
+                &record,
                 &self.source,
                 Some(&json!([cmd])),
             )?;
+            let marker_id = record.object_destination_hash.clone();
+            self.markers.insert(id.clone(), record);
             return Ok(Some(MarkerMessage {
                 fields,
                 command_id,
-                marker_id: record.object_destination_hash.clone(),
+                marker_id,
             }));
+        }
+        if event.event_type == "entity.created" && event.payload["kind"] == "ForceSide" {
+            if let Some(hostility) = event.payload["properties"]["hostility"].as_str() {
+                self.sides.insert(id.clone(), hostility.to_owned());
+            }
+            return Ok(None);
         }
         let (p, create) = match event.event_type.as_str() {
             "entity.created" if event.payload["kind"] == "GroundUnit" => {
@@ -120,10 +134,22 @@ impl MarkerProjection {
             if self.markers.contains_key(id) {
                 return Err("duplicate initial unit".into());
             }
-            let symbol = match p["team"].as_str() {
-                Some("blue") => "friendly",
-                Some("red") => "hostile",
-                _ => return Err("unknown unit team".into()),
+            let side_hostility = event.payload["relationships"]["side"]
+                .as_array()
+                .and_then(|arr| arr.first())
+                .and_then(Value::as_str)
+                .and_then(|side_id| self.sides.get(side_id))
+                .map(String::as_str);
+            let symbol = match side_hostility {
+                Some("FR" | "AFR") => "friendly",
+                Some("HO" | "AHO") => "hostile",
+                Some("NEUTRL") => "neutral",
+                Some("UNK" | "PENDNG" | "SUSPCT") => "unknown",
+                _ => match p["team"].as_str() {
+                    Some("blue") => "friendly",
+                    Some("red") => "hostile",
+                    _ => return Err("unknown unit side or team".into()),
+                },
             };
             let object = match &self.existing {
                 Some(ids) => ids
@@ -136,7 +162,7 @@ impl MarkerProjection {
                 MarkerDraft {
                     marker_type: symbol.into(),
                     symbol: symbol.into(),
-                    name: format!("SIMULATED {id}"),
+                    name: unit_display_name(id),
                     category: "nato".into(),
                     position,
                     notes: Some("Synthetic GroundSim exercise".into()),
@@ -160,21 +186,64 @@ impl MarkerProjection {
             record.updated_ts_ms = self.markers[id].updated_ts_ms.saturating_add(1);
         }
         let command_id = format!("groundsim-{}", Uuid::new_v4().simple());
-        let (action, kind, args): (&str, &str, Value) = if create && self.existing.is_none() {
-            (
-                "mission.marker.create",
-                "mission.marker.created",
-                json!({"object_destination_hash":record.object_destination_hash,"marker_type":record.marker_type,"symbol":record.symbol,"name":record.name,"category":record.category,"lat":record.lat,"lon":record.lon,"notes":record.notes}),
-            )
+        let ts = iso8601_from_unix_ms(record.updated_ts_ms);
+        let (kind, cmds): (&str, Value) = if create && self.existing.is_none() {
+            let cmd = json!({
+                "command_id": command_id,
+                "command_type": "mission.marker.create",
+                "timestamp": ts,
+                "source": {"rns_identity": self.source},
+                "args": {
+                    "object_destination_hash": record.object_destination_hash,
+                    "marker_type": record.marker_type,
+                    "symbol": record.symbol,
+                    "name": record.name,
+                    "category": record.category,
+                    "lat": record.lat,
+                    "lon": record.lon,
+                    "notes": record.notes
+                }
+            });
+            ("mission.marker.created", json!([cmd]))
+        } else if create {
+            let rename_id = format!("groundsim-{}", Uuid::new_v4().simple());
+            let rename_cmd = json!({
+                "command_id": rename_id,
+                "command_type": "mission.marker.patch",
+                "timestamp": ts,
+                "source": {"rns_identity": self.source},
+                "args": {
+                    "object_destination_hash": record.object_destination_hash,
+                    "name": record.name
+                }
+            });
+            let move_cmd = json!({
+                "command_id": command_id,
+                "command_type": "mission.marker.position.patch",
+                "timestamp": ts,
+                "source": {"rns_identity": self.source},
+                "args": {
+                    "object_destination_hash": record.object_destination_hash,
+                    "lat": record.lat,
+                    "lon": record.lon
+                }
+            });
+            ("mission.marker.updated", json!([rename_cmd, move_cmd]))
         } else {
-            (
-                "mission.marker.position.patch",
-                "mission.marker.position.updated",
-                json!({"object_destination_hash":record.object_destination_hash,"lat":record.lat,"lon":record.lon}),
-            )
+            let cmd = json!({
+                "command_id": command_id,
+                "command_type": "mission.marker.position.patch",
+                "timestamp": ts,
+                "source": {"rns_identity": self.source},
+                "args": {
+                    "object_destination_hash": record.object_destination_hash,
+                    "lat": record.lat,
+                    "lon": record.lon
+                }
+            });
+            ("mission.marker.position.updated", json!([cmd]))
         };
-        let cmd = json!({"command_id":command_id,"command_type":action,"timestamp":iso8601_from_unix_ms(record.updated_ts_ms),"source":{"rns_identity":self.source},"args":args});
-        let fields = marker_wire::encode_fields(kind, &record, &self.source, Some(&json!([cmd])))?;
+        let fields = marker_wire::encode_fields(kind, &record, &self.source, Some(&cmds))?;
         let marker_id = record.object_destination_hash.clone();
         self.markers.insert(id.clone(), record);
         Ok(Some(MarkerMessage {
@@ -203,9 +272,11 @@ mod tests {
             payload: json!({"kind":"GroundUnit","properties":{"team":"blue","x":1,"y":2}}),
         };
         let original = projection.apply(&event).unwrap().unwrap().marker_id;
+        let created_ts = projection.markers["blue-0"].updated_ts_ms;
         event.event_type = "entity.destroyed".into();
         event.payload = json!({"x":1,"y":2});
         let moved = projection.apply(&event).unwrap().unwrap();
+        assert!(projection.markers["blue-0"].updated_ts_ms > created_ts);
         let command = r3akt_map_core::msgpack::to_json(&moved.fields).unwrap();
         assert_eq!(moved.marker_id, original);
         assert_eq!(
@@ -261,12 +332,14 @@ mod tests {
         let result = p.apply(&event).unwrap().unwrap();
         let fields = r3akt_map_core::msgpack::to_json(&result.fields).unwrap();
         assert_eq!(result.marker_id, "3965f7dbc69b4069adb55c69051f9455");
+        assert_eq!(fields["9"][0]["command_type"], "mission.marker.patch");
+        assert_eq!(fields["9"][0]["args"]["name"], "SIMBlue0");
         assert_eq!(
-            fields["9"][0]["command_type"],
+            fields["9"][1]["command_type"],
             "mission.marker.position.patch"
         );
         assert_eq!(
-            fields["9"][0]["args"]["object_destination_hash"],
+            fields["9"][1]["args"]["object_destination_hash"],
             result.marker_id
         );
     }
@@ -311,5 +384,40 @@ mod tests {
         assert_eq!(moved.marker_id, created.marker_id);
         event.synthetic_exercise = false;
         assert!(projection.apply(&event).is_err());
+    }
+
+    #[test]
+    fn maps_force_side_hostility_code_to_marker_symbol() {
+        let mut projection = MarkerProjection::new(
+            GeoGrid::new(43.967594, -66.090628, 100.0).unwrap(),
+            "11223344556677889900aabbccddeeff".into(),
+        )
+        .unwrap();
+        let side_event = Event {
+            simulation_id: "test".into(),
+            entity_id: Some("side-neutral".into()),
+            event_type: "entity.created".into(),
+            simulation_time_ms: 0,
+            sequence: 1,
+            synthetic_exercise: true,
+            payload: json!({"kind":"ForceSide","properties":{"name":"Neutral","hostility":"NEUTRL"}}),
+        };
+        assert!(projection.apply(&side_event).unwrap().is_none());
+        let unit_event = Event {
+            simulation_id: "test".into(),
+            entity_id: Some("obs-0".into()),
+            event_type: "entity.created".into(),
+            simulation_time_ms: 0,
+            sequence: 2,
+            synthetic_exercise: true,
+            payload: json!({
+                "kind":"GroundUnit",
+                "properties":{"team":"other","x":1,"y":2},
+                "relationships":{"side":["side-neutral"]}
+            }),
+        };
+        let created = projection.apply(&unit_event).unwrap().unwrap();
+        let fields = r3akt_map_core::msgpack::to_json(&created.fields).unwrap();
+        assert_eq!(fields["9"][0]["args"]["symbol"], "neutral");
     }
 }

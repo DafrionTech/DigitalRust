@@ -5,11 +5,46 @@
   "duration_ticks": 300,
   "entities": [
     {
+      "id": "side-red",
+      "kind": "ForceSide",
+      "properties": {
+        "name": "Red Force",
+        "hostility": "HO"
+      },
+      "relationships": {
+        "hostile_to": [
+          "side-blue"
+        ]
+      }
+    },
+    {
+      "id": "side-blue",
+      "kind": "ForceSide",
+      "properties": {
+        "name": "Blue Force",
+        "hostility": "FR"
+      },
+      "relationships": {
+        "hostile_to": [
+          "side-red"
+        ]
+      }
+    },
+    {
       "id": "red",
       "kind": "Group",
       "properties": {
         "team": "red",
         "score": 0
+      },
+      "relationships": {
+        "subordinates": [
+          "red-0",
+          "red-1",
+          "red-2",
+          "red-3",
+          "red-4"
+        ]
       }
     },
     {
@@ -18,7 +53,7 @@
       "properties": {
         "team": "red",
         "x": 1,
-        "y": 2,
+        "y": 3,
         "score": 0,
         "shield": 3,
         "radar": 5,
@@ -26,12 +61,16 @@
         "effectiveness": 60,
         "damage": 1,
         "initiative": 1,
-        "hit_roll": 1,
-        "destroyed": false
+        "destroyed": false,
+        "echelon": "TEAM",
+        "operational_status": "OPR"
       },
       "relationships": {
         "group": [
           "red"
+        ],
+        "side": [
+          "side-red"
         ]
       },
       "capabilities": [
@@ -45,7 +84,7 @@
       "properties": {
         "team": "red",
         "x": 1,
-        "y": 3,
+        "y": 4,
         "score": 0,
         "shield": 3,
         "radar": 5,
@@ -53,12 +92,16 @@
         "effectiveness": 60,
         "damage": 1,
         "initiative": 1,
-        "hit_roll": 1,
-        "destroyed": false
+        "destroyed": false,
+        "echelon": "TEAM",
+        "operational_status": "OPR"
       },
       "relationships": {
         "group": [
           "red"
+        ],
+        "side": [
+          "side-red"
         ]
       },
       "capabilities": [
@@ -72,7 +115,7 @@
       "properties": {
         "team": "red",
         "x": 1,
-        "y": 4,
+        "y": 5,
         "score": 0,
         "shield": 3,
         "radar": 5,
@@ -80,12 +123,16 @@
         "effectiveness": 60,
         "damage": 1,
         "initiative": 1,
-        "hit_roll": 1,
-        "destroyed": false
+        "destroyed": false,
+        "echelon": "TEAM",
+        "operational_status": "OPR"
       },
       "relationships": {
         "group": [
           "red"
+        ],
+        "side": [
+          "side-red"
         ]
       },
       "capabilities": [
@@ -99,7 +146,7 @@
       "properties": {
         "team": "red",
         "x": 1,
-        "y": 5,
+        "y": 6,
         "score": 0,
         "shield": 3,
         "radar": 5,
@@ -107,12 +154,16 @@
         "effectiveness": 60,
         "damage": 1,
         "initiative": 1,
-        "hit_roll": 1,
-        "destroyed": false
+        "destroyed": false,
+        "echelon": "TEAM",
+        "operational_status": "OPR"
       },
       "relationships": {
         "group": [
           "red"
+        ],
+        "side": [
+          "side-red"
         ]
       },
       "capabilities": [
@@ -126,7 +177,7 @@
       "properties": {
         "team": "red",
         "x": 1,
-        "y": 6,
+        "y": 7,
         "score": 0,
         "shield": 3,
         "radar": 5,
@@ -134,12 +185,16 @@
         "effectiveness": 60,
         "damage": 1,
         "initiative": 1,
-        "hit_roll": 1,
-        "destroyed": false
+        "destroyed": false,
+        "echelon": "TEAM",
+        "operational_status": "OPR"
       },
       "relationships": {
         "group": [
           "red"
+        ],
+        "side": [
+          "side-red"
         ]
       },
       "capabilities": [
@@ -153,6 +208,15 @@
       "properties": {
         "team": "blue",
         "score": 0
+      },
+      "relationships": {
+        "subordinates": [
+          "blue-0",
+          "blue-1",
+          "blue-2",
+          "blue-3",
+          "blue-4"
+        ]
       }
     },
     {
@@ -160,8 +224,8 @@
       "kind": "GroundUnit",
       "properties": {
         "team": "blue",
-        "x": 8,
-        "y": 2,
+        "x": 9,
+        "y": 3,
         "score": 0,
         "shield": 3,
         "radar": 5,
@@ -169,12 +233,16 @@
         "effectiveness": 60,
         "damage": 1,
         "initiative": 1,
-        "hit_roll": 1,
-        "destroyed": false
+        "destroyed": false,
+        "echelon": "TEAM",
+        "operational_status": "OPR"
       },
       "relationships": {
         "group": [
           "blue"
+        ],
+        "side": [
+          "side-blue"
         ]
       },
       "capabilities": [
@@ -187,8 +255,8 @@
       "kind": "GroundUnit",
       "properties": {
         "team": "blue",
-        "x": 8,
-        "y": 3,
+        "x": 9,
+        "y": 4,
         "score": 0,
         "shield": 3,
         "radar": 5,
@@ -196,12 +264,16 @@
         "effectiveness": 60,
         "damage": 1,
         "initiative": 1,
-        "hit_roll": 1,
-        "destroyed": false
+        "destroyed": false,
+        "echelon": "TEAM",
+        "operational_status": "OPR"
       },
       "relationships": {
         "group": [
           "blue"
+        ],
+        "side": [
+          "side-blue"
         ]
       },
       "capabilities": [
@@ -214,8 +286,8 @@
       "kind": "GroundUnit",
       "properties": {
         "team": "blue",
-        "x": 8,
-        "y": 4,
+        "x": 9,
+        "y": 5,
         "score": 0,
         "shield": 3,
         "radar": 5,
@@ -223,12 +295,16 @@
         "effectiveness": 60,
         "damage": 1,
         "initiative": 1,
-        "hit_roll": 1,
-        "destroyed": false
+        "destroyed": false,
+        "echelon": "TEAM",
+        "operational_status": "OPR"
       },
       "relationships": {
         "group": [
           "blue"
+        ],
+        "side": [
+          "side-blue"
         ]
       },
       "capabilities": [
@@ -241,8 +317,8 @@
       "kind": "GroundUnit",
       "properties": {
         "team": "blue",
-        "x": 8,
-        "y": 5,
+        "x": 9,
+        "y": 6,
         "score": 0,
         "shield": 3,
         "radar": 5,
@@ -250,12 +326,16 @@
         "effectiveness": 60,
         "damage": 1,
         "initiative": 1,
-        "hit_roll": 1,
-        "destroyed": false
+        "destroyed": false,
+        "echelon": "TEAM",
+        "operational_status": "OPR"
       },
       "relationships": {
         "group": [
           "blue"
+        ],
+        "side": [
+          "side-blue"
         ]
       },
       "capabilities": [
@@ -268,8 +348,8 @@
       "kind": "GroundUnit",
       "properties": {
         "team": "blue",
-        "x": 8,
-        "y": 6,
+        "x": 9,
+        "y": 7,
         "score": 0,
         "shield": 3,
         "radar": 5,
@@ -277,12 +357,16 @@
         "effectiveness": 60,
         "damage": 1,
         "initiative": 1,
-        "hit_roll": 1,
-        "destroyed": false
+        "destroyed": false,
+        "echelon": "TEAM",
+        "operational_status": "OPR"
       },
       "relationships": {
         "group": [
           "blue"
+        ],
+        "side": [
+          "side-blue"
         ]
       },
       "capabilities": [

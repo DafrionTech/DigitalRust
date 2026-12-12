@@ -63,6 +63,10 @@ fn projects_initial_and_moving_positions_from_the_fabric_journal() {
         .iter()
         .find(|e| e["entity_id"] == "blue-0")
         .unwrap();
-    assert!((first["payload"]["lat"].as_f64().unwrap() - 43.9698418).abs() < 0.000001);
-    assert!((first["payload"]["lon"].as_f64().unwrap() - (-66.0800067)).abs() < 0.000001);
+    let (expected_lat, expected_lon) = groundsim::geography::GeoGrid::new(43.967594, -66.090628, 100.0)
+        .unwrap()
+        .cell_center(9, 3)
+        .unwrap();
+    assert!((first["payload"]["lat"].as_f64().unwrap() - expected_lat).abs() < 0.000001);
+    assert!((first["payload"]["lon"].as_f64().unwrap() - expected_lon).abs() < 0.000001);
 }

@@ -18,16 +18,25 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     eprintln!("geographic observer ready");
     let mut expected = 1;
     loop {
-        for mut event in observer.fetch()? {
-            if event.sequence != expected {
+        let batch = observer.fetch_unacked()?;
+        if batch.is_empty() {
+            thread::sleep(Duration::from_millis(100));
+            continue;
+        }
+        let mut stopped = false;
+        let mut next_expected = expected;
+        for event in &batch.events {
+            if event.sequence != next_expected {
                 return Err(format!(
-                    "missing simulation events: expected sequence {expected}, received {}",
+                    "missing simulation events: expected sequence {next_expected}, received {}",
                     event.sequence
                 )
                 .into());
             }
-            expected += 1;
-            let stopped = event.event_type == "simulation.stopped";
+            next_expected += 1;
+            if event.event_type == "simulation.stopped" {
+                stopped = true;
+            }
             let p = &event.payload;
             let pos = match event.event_type.as_str() {
                 "entity.created" if p["kind"] == "GroundUnit" => Some((&p["properties"], true)),
@@ -43,15 +52,17 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                 } else {
                     None
                 };
-                event.event_type = "simulation.geographic_position".into();
-                event.payload = serde_json::json!({"x":x,"y":y,"lat":lat,"lon":lon,"team":team,"cell_metres":args[4].parse::<f64>()?,"initial":created});
-                println!("{}", serde_json::to_string(&event)?);
+                let mut out = event.clone();
+                out.event_type = "simulation.geographic_position".into();
+                out.payload = serde_json::json!({"x":x,"y":y,"lat":lat,"lon":lon,"team":team,"cell_metres":args[4].parse::<f64>()?,"initial":created});
+                println!("{}", serde_json::to_string(&out)?);
                 io::stdout().flush()?;
             }
-            if stopped {
-                return Ok(());
-            }
         }
-        thread::sleep(Duration::from_millis(100));
+        observer.ack(batch)?;
+        expected = next_expected;
+        if stopped {
+            return Ok(());
+        }
     }
 }
