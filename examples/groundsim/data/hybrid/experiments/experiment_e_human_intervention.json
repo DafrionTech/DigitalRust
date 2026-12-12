@@ -1,0 +1,70 @@
+{
+  "id": "exp-e-human-intervention",
+  "name": "Experiment E — Human Intervention",
+  "description": "Repeat resource scarcity while a human exercise director adjusts replenishment and service availability.",
+  "seed": 43,
+  "duration_ticks": 40,
+  "tick_ms": 1000,
+  "sync_interval_ticks": 1,
+  "initial_inputs": {
+    "red_init_ammo": 8.0,
+    "red_init_fuel": 8.0,
+    "red_init_food": 6.0,
+    "red_init_medical_supplies": 6.0,
+    "red_ammo_replenish_rate": 0.4,
+    "red_fuel_replenish_rate": 0.8,
+    "red_food_replenish_rate": 0.4,
+    "red_medical_replenish_rate": 0.2,
+    "red_shared_budget_enabled": 1.0,
+    "red_shared_replenishment_budget": 1.2
+  },
+  "disruptions": [],
+  "information_delay_ticks": 0,
+  "scheduled_interventions": [
+    {
+      "id": "dir-expand-budget",
+      "tick": 10,
+      "actor": "exercise-director",
+      "command": {
+        "kind": "set_input",
+        "variable": "red_shared_replenishment_budget",
+        "value": 6.0
+      },
+      "note": "Director lifts shared replenishment budget after observing shortage"
+    },
+    {
+      "id": "dir-boost-food",
+      "tick": 12,
+      "actor": "exercise-director",
+      "command": {
+        "kind": "set_input",
+        "variable": "red_food_replenish_rate",
+        "value": 2.0
+      },
+      "note": "Director prioritizes sustenance replenishment"
+    },
+    {
+      "id": "dir-boost-fuel",
+      "tick": 14,
+      "actor": "exercise-director",
+      "command": {
+        "kind": "set_input",
+        "variable": "red_fuel_replenish_rate",
+        "value": 3.0
+      },
+      "note": "Director prioritizes movement credits"
+    }
+  ],
+  "monitored_variables": [
+    "red_ammo", "red_fuel", "red_food", "red_medical_supplies",
+    "red_pending_supply_requests", "red_pending_medical_requests",
+    "red_service_availability", "red_shared_replenishment_budget",
+    "blue_ammo", "blue_fuel", "blue_food", "blue_medical_supplies",
+    "blue_pending_supply_requests", "blue_pending_medical_requests",
+    "blue_service_availability"
+  ],
+  "shortage_thresholds": {
+    "red_food": 10.0,
+    "red_fuel": 10.0
+  }
+}

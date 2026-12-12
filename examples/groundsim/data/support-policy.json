@@ -1,0 +1,18 @@
+{
+  "log_ammo_urgency": 16.2073570860954,
+  "log_fuel_urgency": 11.554865544114248,
+  "log_food_urgency": 6.944381305204621,
+  "log_medic_resupply_bonus": 19.069068796359456,
+  "log_distance_penalty": 1.5911958130612904,
+  "log_target_threat_penalty": 9.34078623157496,
+  "log_partner_overlap_penalty": 32.22815902172882,
+  "log_depot_reload_threshold": 19.994766213493083,
+  "move_goal_weight": 4.354441979279518,
+  "move_threat_avoid_weight": 9.738053239989835,
+  "move_threat_radius": 4.126336177276355,
+  "move_ally_cover_weight": 1.1896662394257258,
+  "med_wound_urgency": 14.473672869280618,
+  "med_distance_penalty": 1.7689054188499524,
+  "med_partner_overlap_penalty": 34.25629216430164,
+  "med_vanguard_trail": 2.278964299868541
+}

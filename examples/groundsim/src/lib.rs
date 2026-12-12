@@ -2,6 +2,7 @@
 pub mod doctrine;
 #[cfg(feature = "rch-live")]
 pub mod geography;
+pub mod hybrid;
 pub mod mlp;
 #[cfg(feature = "rch-live")]
 pub mod rch;
@@ -107,8 +108,10 @@ fn is_hostile_with<'a>(
     text(a, "team") != text(b, "team")
 }
 fn alive(e: &Entity) -> bool {
-    e.kind == "GroundUnit"
-        && !matches!(text(e, "operational_status"), "NOP" | "TNOPS")
+    matches!(
+        e.kind.as_str(),
+        "GroundUnit" | "LogisticsUnit" | "MedicalUnit"
+    ) && !matches!(text(e, "operational_status"), "NOP" | "TNOPS")
         && e.properties.get("destroyed").and_then(Value::as_bool) != Some(true)
 }
 const CONTACT_MEMORY_TICKS: u64 = 4;

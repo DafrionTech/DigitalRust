@@ -1,0 +1,36 @@
+{
+  "id": "exp-a-baseline",
+  "name": "Experiment A — Baseline",
+  "description": "Constant external replenishment and normal service availability to test equilibrium.",
+  "seed": 42,
+  "duration_ticks": 40,
+  "tick_ms": 1000,
+  "sync_interval_ticks": 1,
+  "initial_inputs": {
+    "red_ammo_replenish_rate": 0.6,
+    "red_fuel_replenish_rate": 1.5,
+    "red_food_replenish_rate": 0.7,
+    "red_medical_replenish_rate": 0.35,
+    "blue_ammo_replenish_rate": 0.6,
+    "blue_fuel_replenish_rate": 1.5,
+    "blue_food_replenish_rate": 0.7,
+    "blue_medical_replenish_rate": 0.35
+  },
+  "disruptions": [],
+  "information_delay_ticks": 0,
+  "scheduled_interventions": [],
+  "monitored_variables": [
+    "red_ammo", "red_fuel", "red_food", "red_medical_supplies",
+    "red_pending_supply_requests", "red_pending_medical_requests",
+    "red_service_availability", "red_cumulative_ammo_consumed",
+    "blue_ammo", "blue_fuel", "blue_food", "blue_medical_supplies",
+    "blue_pending_supply_requests", "blue_pending_medical_requests",
+    "blue_service_availability", "blue_cumulative_ammo_consumed"
+  ],
+  "shortage_thresholds": {
+    "red_ammo": 10.0,
+    "red_fuel": 10.0,
+    "red_food": 10.0,
+    "blue_ammo": 10.0
+  }
+}

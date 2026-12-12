@@ -44,6 +44,10 @@
           "mutability": "descriptor"
         },
         "initiative": "integer",
+        "bearing": {
+          "type": "integer",
+          "optional": true
+        },
         "destroyed": "boolean"
       },
       "relationships": {
@@ -93,6 +97,108 @@
         "x": "x",
         "y": "y"
       }
+    },
+    "MedicalUnit": {
+      "extends": "MilitaryUnit",
+      "autonomous": true,
+      "properties": {
+        "team": {
+          "type": "string",
+          "mutability": "descriptor"
+        },
+        "x": {
+          "type": "integer",
+          "mutability": "state",
+          "semantic_uri": "http://www.sisostds.org/ontologies/C2SIM#hasEast"
+        },
+        "y": {
+          "type": "integer",
+          "mutability": "state",
+          "semantic_uri": "http://www.sisostds.org/ontologies/C2SIM#hasNorth"
+        },
+        "shield": "integer",
+        "service_range": {
+          "type": "integer",
+          "mutability": "descriptor"
+        },
+        "restore_amount": {
+          "type": "integer",
+          "mutability": "descriptor"
+        },
+        "initiative": "integer",
+        "bearing": {
+          "type": "integer",
+          "optional": true
+        },
+        "destroyed": "boolean"
+      },
+      "relationships": {
+        "group": {
+          "target": "Group",
+          "min": 1,
+          "max": 1
+        }
+      },
+      "constraints": {
+        "x": { "minimum": 0, "maximum": 9 },
+        "y": { "minimum": 0, "maximum": 9 },
+        "shield": { "minimum": 0 },
+        "service_range": { "minimum": 0, "maximum": 10 },
+        "restore_amount": { "minimum": 1, "maximum": 20 },
+        "initiative": { "minimum": 1, "maximum": 100 }
+      },
+      "spatial": { "x": "x", "y": "y" }
+    },
+    "LogisticsUnit": {
+      "extends": "MilitaryUnit",
+      "autonomous": true,
+      "properties": {
+        "team": {
+          "type": "string",
+          "mutability": "descriptor"
+        },
+        "x": {
+          "type": "integer",
+          "mutability": "state",
+          "semantic_uri": "http://www.sisostds.org/ontologies/C2SIM#hasEast"
+        },
+        "y": {
+          "type": "integer",
+          "mutability": "state",
+          "semantic_uri": "http://www.sisostds.org/ontologies/C2SIM#hasNorth"
+        },
+        "shield": "integer",
+        "service_range": {
+          "type": "integer",
+          "mutability": "descriptor"
+        },
+        "transfer_capacity": {
+          "type": "integer",
+          "mutability": "descriptor"
+        },
+        "initiative": "integer",
+        "bearing": {
+          "type": "integer",
+          "optional": true
+        },
+        "destroyed": "boolean"
+      },
+      "relationships": {
+        "group": {
+          "target": "Group",
+          "min": 1,
+          "max": 1
+        }
+      },
+      "constraints": {
+        "x": { "minimum": 0, "maximum": 9 },
+        "y": { "minimum": 0, "maximum": 9 },
+        "shield": { "minimum": 0 },
+        "service_range": { "minimum": 0, "maximum": 10 },
+        "transfer_capacity": { "minimum": 1, "maximum": 50 },
+        "initiative": { "minimum": 1, "maximum": 100 }
+      },
+      "spatial": { "x": "x", "y": "y" }
     },
     "Group": {
       "extends": "CollectiveEntity",
@@ -162,6 +268,43 @@
     "GameResource": {
       "extends": "Resource",
       "autonomous": false
+    },
+    "SupplyDepot": {
+      "extends": "Entity",
+      "autonomous": false,
+      "properties": {
+        "team": {
+          "type": "string",
+          "mutability": "descriptor"
+        },
+        "x": {
+          "type": "integer",
+          "mutability": "descriptor"
+        },
+        "y": {
+          "type": "integer",
+          "mutability": "descriptor"
+        },
+        "shield": "integer",
+        "operational_status": {
+          "type": "string",
+          "enum": "UnitOperationalStatusCode"
+        },
+        "destroyed": "boolean"
+      },
+      "relationships": {
+        "side": {
+          "target": "ForceSide",
+          "min": 1,
+          "max": 1
+        }
+      },
+      "constraints": {
+        "x": { "minimum": 0, "maximum": 49 },
+        "y": { "minimum": 0, "maximum": 24 },
+        "shield": { "minimum": 0 }
+      },
+      "spatial": { "x": "x", "y": "y" }
     }
   }
 }

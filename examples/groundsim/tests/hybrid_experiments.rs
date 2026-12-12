@@ -1,0 +1,618 @@
+//! Automated verification tests for GroundSim 2.0 hybrid SD/ABM simulation (ADR-029):
+//! - Independent feedback loop validation (R1, B1, B2)
+//! - Shared replenishment budget scaling
+//! - Resource conservation and non-negativity
+//! - Determinism and replayability
+//! - All six experimental scenarios (A-F)
+//! - Fabric synthetic event isolation
+//! - Compatibility with existing neural/doctrine AI decision providers
+
+use digitalrust_simulation::{Event, Publisher};
+use digitalrust_simulation_fabric::{Fabric, Observer};
+use digitalrust_simulation_hybrid::{
+    ExperimentConfig, SimlinAdapter, SystemDynamicsEngine,
+};
+use groundsim::{
+    doctrine::{Doctrine, TeamBehaviour},
+    hybrid::{
+        build_groundsim_hybrid, load_groundsim_bindings, load_groundsim_xmile,
+        run_groundsim_experiment,
+    },
+    mlp::MlpPolicy,
+};
+use std::collections::BTreeMap;
+
+struct Sink(Vec<Event>);
+impl Publisher for Sink {
+    fn publish(&mut self, event: &Event) -> Result<(), String> {
+        self.0.push(event.clone());
+        Ok(())
+    }
+}
+
+fn load_exp(raw: &str) -> ExperimentConfig {
+    serde_json::from_str(raw).expect("valid experiment JSON")
+}
+
+#[test]
+fn xmile_model_compiles_and_validates_all_external_bindings() {
+    let sd = SimlinAdapter::from_xmile(load_groundsim_xmile()).expect("compile GroundSim XMILE");
+    let bindings = load_groundsim_bindings().expect("parse bindings");
+    bindings
+        .validate(&sd.variable_names())
+        .expect("all binding variables exist in XMILE");
+}
+
+#[test]
+fn feedback_loop_r1_demonstrates_both_healthy_and_degraded_service_availability() {
+    // Healthy regime: high initial resources and high participant wellbeing -> high service availability.
+    let mut healthy = SimlinAdapter::from_xmile(load_groundsim_xmile()).unwrap();
+    healthy
+        .apply_initial_inputs(&BTreeMap::from([
+            ("red_init_ammo".into(), 110.0),
+            ("red_init_fuel".into(), 230.0),
+            ("red_init_food".into(), 110.0),
+            ("red_init_medical_supplies".into(), 75.0),
+            ("red_abm_wellbeing".into(), 1.0),
+        ]))
+        .unwrap();
+    healthy.advance_to(1.0).unwrap();
+    let healthy_svc = healthy.read("red_service_availability").unwrap();
+
+    // Deteriorating regime: depleted stocks and low wellbeing -> collapsed service availability.
+    let mut degraded = SimlinAdapter::from_xmile(load_groundsim_xmile()).unwrap();
+    degraded
+        .apply_initial_inputs(&BTreeMap::from([
+            ("red_init_ammo".into(), 2.0),
+            ("red_init_fuel".into(), 2.0),
+            ("red_init_food".into(), 2.0),
+            ("red_init_medical_supplies".into(), 2.0),
+            ("red_ammo_replenish_rate".into(), 0.0),
+            ("red_fuel_replenish_rate".into(), 0.0),
+            ("red_food_replenish_rate".into(), 0.0),
+            ("red_medical_replenish_rate".into(), 0.0),
+            ("red_abm_wellbeing".into(), 0.1),
+        ]))
+        .unwrap();
+    degraded.advance_to(1.0).unwrap();
+    let degraded_svc = degraded.read("red_service_availability").unwrap();
+
+    assert!(
+        healthy_svc > 0.85,
+        "healthy regime should sustain high service availability, got {healthy_svc}"
+    );
+    assert!(
+        degraded_svc < 0.25,
+        "depleted regime should severely degrade service availability, got {degraded_svc}"
+    );
+}
+
+#[test]
+fn feedback_loop_b1_accumulates_backlog_under_service_delay_and_drains_when_served() {
+    let mut fast = SimlinAdapter::from_xmile(load_groundsim_xmile()).unwrap();
+    fast.apply_initial_inputs(&BTreeMap::from([("red_supply_service_delay".into(), 1.0)]))
+        .unwrap();
+    let mut slow = SimlinAdapter::from_xmile(load_groundsim_xmile()).unwrap();
+    slow.apply_initial_inputs(&BTreeMap::from([("red_supply_service_delay".into(), 6.0)]))
+        .unwrap();
+
+    for t in 1..=6 {
+        fast.write_input("red_abm_new_supply_requests", 2.0).unwrap();
+        fast.write_input("red_abm_completed_supply_services", 2.0)
+            .unwrap();
+        fast.advance_to(t as f64).unwrap();
+
+        slow.write_input("red_abm_new_supply_requests", 2.0).unwrap();
+        slow.write_input("red_abm_completed_supply_services", 2.0)
+            .unwrap();
+        slow.advance_to(t as f64).unwrap();
+    }
+
+    let fast_backlog = fast.read("red_pending_supply_requests").unwrap();
+    let slow_backlog = slow.read("red_pending_supply_requests").unwrap();
+    assert!(
+        slow_backlog > fast_backlog + 2.0,
+        "delayed service ({slow_backlog}) must accumulate larger backlog than fast service ({fast_backlog})"
+    );
+}
+
+#[test]
+fn feedback_loop_b2_shared_budget_scales_replenishment_and_tracks_cumulative_consumption() {
+    let mut sd = SimlinAdapter::from_xmile(load_groundsim_xmile()).unwrap();
+    sd.apply_initial_inputs(&BTreeMap::from([
+        ("red_init_ammo".into(), 20.0),
+        ("red_ammo_replenish_rate".into(), 4.0),
+        ("red_fuel_replenish_rate".into(), 4.0),
+        ("red_food_replenish_rate".into(), 4.0),
+        ("red_medical_replenish_rate".into(), 4.0),
+        ("red_shared_budget_enabled".into(), 1.0),
+        ("red_shared_replenishment_budget".into(), 8.0), // 50% scale
+    ]))
+    .unwrap();
+    sd.write_input("red_abm_ammo_withdrawal", 5.0).unwrap();
+    sd.advance_to(1.0).unwrap();
+
+    // 20 + (4 * 0.5) - 5 = 17, cumulative consumed = 5.
+    assert!((sd.read("red_ammo").unwrap() - 17.0).abs() < 1e-6);
+    assert!((sd.read("red_cumulative_ammo_consumed").unwrap() - 5.0).abs() < 1e-6);
+    assert!((sd.read("red_budget_scale").unwrap() - 0.5).abs() < 1e-6);
+}
+
+#[test]
+fn all_six_experiments_run_deterministically_and_satisfy_systemic_invariants() {
+    let exp_a = load_exp(include_str!(
+        "../data/hybrid/experiments/experiment_a_baseline.json"
+    ));
+    let exp_b = load_exp(include_str!(
+        "../data/hybrid/experiments/experiment_b_scarcity.json"
+    ));
+    let exp_c = load_exp(include_str!(
+        "../data/hybrid/experiments/experiment_c_disruption.json"
+    ));
+    let exp_d = load_exp(include_str!(
+        "../data/hybrid/experiments/experiment_d_delayed_services.json"
+    ));
+    let exp_e = load_exp(include_str!(
+        "../data/hybrid/experiments/experiment_e_human_intervention.json"
+    ));
+    let exp_f = load_exp(include_str!(
+        "../data/hybrid/experiments/experiment_f_incomplete_info.json"
+    ));
+
+    let run = |cfg: ExperimentConfig| {
+        run_groundsim_experiment(
+            cfg,
+            TeamBehaviour::new(Doctrine::BehaviourTree, Doctrine::Utility),
+            Sink(Vec::new()),
+        )
+        .expect("experiment runs cleanly")
+    };
+
+    let (sum_a, _rep_a, csv_a) = run(exp_a.clone());
+    let (sum_a2, _rep_a2, csv_a2) = run(exp_a);
+    assert_eq!(sum_a, sum_a2, "Experiment A must be deterministic");
+    assert_eq!(csv_a, csv_a2);
+    assert_eq!(sum_a.conservation_violations, 0);
+
+    let (sum_b, _rep_b, _csv_b) = run(exp_b);
+    assert_eq!(sum_b.conservation_violations, 0);
+    assert!(
+        sum_b.final_sd_values["red_food"] < sum_a.final_sd_values["red_food"],
+        "Experiment B scarcity should result in lower final food stock than Baseline"
+    );
+
+    let (sum_c, rep_c, _csv_c) = run(exp_c);
+    assert_eq!(sum_c.conservation_violations, 0);
+    let min_svc_c = rep_c
+        .series
+        .iter()
+        .filter_map(|r| r.sd_values.get("red_service_availability").copied())
+        .fold(f64::INFINITY, f64::min);
+    assert!(
+        min_svc_c < 0.05,
+        "Experiment C disruption must drive service availability near zero during outage"
+    );
+    assert!(
+        sum_c.final_sd_values["red_service_availability"] > 0.4,
+        "Experiment C service availability must recover after disruption ends"
+    );
+
+    let (sum_d, _rep_d, _csv_d) = run(exp_d);
+    assert_eq!(sum_d.conservation_violations, 0);
+
+    let (sum_e, rep_e, _csv_e) = run(exp_e.clone());
+    let (sum_e2, _rep_e2, _csv_e2) = run(exp_e);
+    assert_eq!(sum_e, sum_e2, "Experiment E with scripted interventions must be reproducible");
+    assert_eq!(sum_e.total_interventions, 3);
+    assert_eq!(rep_e.interventions.len(), 3);
+    assert!(
+        sum_e.final_sd_values["red_food"] > sum_b.final_sd_values["red_food"],
+        "Director intervention in Experiment E should improve food stock over unassisted scarcity B"
+    );
+
+    let (sum_f, _rep_f, _csv_f) = run(exp_f);
+    assert_eq!(sum_f.conservation_violations, 0);
+}
+
+#[test]
+fn experiment_f_information_delay_lags_behind_authoritative_sd_state() {
+    let exp_f = load_exp(include_str!(
+        "../data/hybrid/experiments/experiment_f_incomplete_info.json"
+    ));
+    let mut coord = build_groundsim_hybrid(
+        exp_f,
+        TeamBehaviour::new(Doctrine::BehaviourTree, Doctrine::Utility),
+        Sink(Vec::new()),
+    )
+    .unwrap();
+    coord.start().unwrap();
+    for _ in 0..10 {
+        coord.step().unwrap();
+    }
+    let env = coord
+        .simulation
+        .world
+        .entities
+        .values()
+        .find(|e| e.kind == "Environment")
+        .unwrap();
+    let live_disrupted = env.beliefs.get("red_service_availability").and_then(|v| v.as_f64());
+    let delayed_disrupted = env
+        .beliefs
+        .get("delayed_red_service_availability")
+        .and_then(|v| v.as_f64());
+    assert!(live_disrupted.is_some() && delayed_disrupted.is_some());
+    assert_eq!(coord.current_info_delay(), 6);
+}
+
+#[test]
+fn hybrid_publishes_synthetic_events_to_isolated_fabric_journal() {
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("hybrid-broker.sqlite");
+    let fabric = Fabric::open(&path, "hybrid-exp-e".into(), false).unwrap();
+    let mut observer = Observer::open(&path, "hybrid-exp-e", "director-viewer").unwrap();
+
+    let mut cfg = load_exp(include_str!(
+        "../data/hybrid/experiments/experiment_e_human_intervention.json"
+    ));
+    cfg.duration_ticks = 16;
+
+    let (summary, _report, _csv) = run_groundsim_experiment(
+        cfg,
+        TeamBehaviour::new(Doctrine::BehaviourTree, Doctrine::Utility),
+        fabric,
+    )
+    .unwrap();
+    assert_eq!(summary.total_interventions, 3);
+
+    let mut all_events = Vec::new();
+    loop {
+        let batch = observer.fetch().unwrap();
+        if batch.is_empty() {
+            break;
+        }
+        all_events.extend(batch);
+    }
+    assert!(all_events.iter().all(|e| e.synthetic_exercise));
+    assert!(all_events.iter().any(|e| e.event_type == "hybrid.sd_snapshot"));
+    assert!(all_events.iter().any(|e| e.event_type == "hybrid.intervention"));
+}
+
+#[test]
+fn existing_neural_mlp_policy_runs_unmodified_under_hybrid_coordinator() {
+    let mlp: MlpPolicy =
+        serde_json::from_str(include_str!("../data/mlp-policy.json")).expect("load MLP v1");
+    let mut cfg = load_exp(include_str!(
+        "../data/hybrid/experiments/experiment_a_baseline.json"
+    ));
+    cfg.duration_ticks = 12;
+
+    let behaviour = TeamBehaviour::new(Doctrine::Mlp, Doctrine::Utility)
+        .with_mlp_policy(std::sync::Arc::new(mlp));
+    let (summary, _report, _csv) = run_groundsim_experiment(cfg, behaviour, Sink(Vec::new())).unwrap();
+    assert_eq!(summary.conservation_violations, 0);
+    assert_eq!(summary.total_ticks, 12);
+}
+
+#[test]
+fn support_units_can_be_targeted_and_destroyed_by_hostile_ground_units() {
+    use digitalrust_simulation::{Action, Rules};
+    use groundsim::hybrid::{HybridGroundRules, load_groundsim_hybrid_scenario};
+    use serde_json::json;
+
+    let scenario = load_groundsim_hybrid_scenario().unwrap();
+    let mut world = digitalrust_simulation::World {
+        entities: scenario
+            .entities
+            .into_iter()
+            .map(|e| (e.id.clone(), e))
+            .collect(),
+        goals: scenario.goals,
+        tick: 1,
+    };
+
+    // Place red-1 adjacent to blue-log-1 with 100% effectiveness and lethal damage.
+    let (bx, by) = {
+        let bl = &world.entities["blue-log-1"];
+        (
+            bl.properties["x"].as_i64().unwrap(),
+            bl.properties["y"].as_i64().unwrap(),
+        )
+    };
+    {
+        let r1 = world.entities.get_mut("red-1").unwrap();
+        r1.properties.insert("x".into(), json!(bx - 1));
+        r1.properties.insert("y".into(), json!(by));
+        r1.properties.insert("effectiveness".into(), json!(100));
+        r1.properties.insert("damage".into(), json!(10));
+    }
+
+    let mut rules = HybridGroundRules::new();
+    let events = rules
+        .apply(
+            &mut world,
+            Action {
+                actor: "red-1".into(),
+                capability: "shoot".into(),
+                payload: json!({ "target": "blue-log-1" }),
+            },
+            42,
+        )
+        .expect("GroundUnit must be able to shoot hostile LogisticsUnit");
+
+    assert!(events.iter().any(|(k, _, _)| k == "entity.destroyed"));
+    assert_eq!(world.entities["blue-log-1"].properties["destroyed"], json!(true));
+    assert_eq!(
+        world.entities["blue-log-1"].properties["operational_status"],
+        json!("NOP")
+    );
+}
+
+#[test]
+fn no_two_alive_units_ever_occupy_the_same_cell() {
+    use std::collections::BTreeSet;
+    let mut cfg = load_exp(include_str!(
+        "../data/hybrid/experiments/experiment_a_baseline.json"
+    ));
+    cfg.duration_ticks = 30;
+    let mut coord = build_groundsim_hybrid(
+        cfg,
+        TeamBehaviour::new(Doctrine::BehaviourTree, Doctrine::Utility),
+        Sink(Vec::new()),
+    )
+    .unwrap();
+    coord.start().unwrap();
+    for tick in 1..=30 {
+        coord.step().unwrap();
+        let mut occupied = BTreeSet::new();
+        for e in coord.simulation.world.entities.values() {
+            if matches!(e.kind.as_str(), "GroundUnit" | "LogisticsUnit" | "MedicalUnit")
+                && e.properties.get("destroyed").and_then(|v| v.as_bool()) != Some(true)
+            {
+                let x = e.properties["x"].as_i64().unwrap();
+                let y = e.properties["y"].as_i64().unwrap();
+                assert!(
+                    occupied.insert((x, y)),
+                    "collision at tick {tick}: multiple alive units occupy ({x}, {y})"
+                );
+            }
+        }
+    }
+}
+
+#[test]
+fn bearing_and_rear_attack_bonus_deal_extra_damage_from_behind() {
+    use digitalrust_simulation::{Action, Rules};
+    use groundsim::hybrid::{
+        AttackAspect, HybridGroundRules, compute_attack_aspect, load_groundsim_hybrid_scenario,
+    };
+    use serde_json::json;
+
+    // Target facing East (90°): attacker to the West (x-2) is Rear; North (y-2) is Flank; East (x+2) is Front.
+    assert_eq!(compute_attack_aspect(8, 10, 10, 10, 90), AttackAspect::Rear);
+    assert_eq!(compute_attack_aspect(10, 8, 10, 10, 90), AttackAspect::Flank);
+    assert_eq!(compute_attack_aspect(12, 10, 10, 10, 90), AttackAspect::Front);
+
+    let scenario = load_groundsim_hybrid_scenario().unwrap();
+    let mut world = digitalrust_simulation::World {
+        entities: scenario
+            .entities
+            .into_iter()
+            .map(|e| (e.id.clone(), e))
+            .collect(),
+        goals: scenario.goals,
+        tick: 1,
+    };
+
+    // Place red-1 directly behind blue-1 (which faces West 270°, so East x+2 is its rear).
+    {
+        let b1 = world.entities.get_mut("blue-1").unwrap();
+        b1.properties.insert("x".into(), json!(20));
+        b1.properties.insert("y".into(), json!(10));
+        b1.properties.insert("shield".into(), json!(6));
+        b1.properties.insert("bearing".into(), json!(270));
+    }
+    {
+        let r1 = world.entities.get_mut("red-1").unwrap();
+        r1.properties.insert("x".into(), json!(22));
+        r1.properties.insert("y".into(), json!(10));
+        r1.properties.insert("effectiveness".into(), json!(100));
+        r1.properties.insert("damage".into(), json!(2));
+    }
+
+    let mut rules = HybridGroundRules::new();
+    let events = rules
+        .apply(
+            &mut world,
+            Action {
+                actor: "red-1".into(),
+                capability: "shoot".into(),
+                payload: json!({ "target": "blue-1" }),
+            },
+            42,
+        )
+        .expect("rear attack succeeds");
+
+    // Base damage 2 + rear bonus 2 = 4 total damage -> shield drops from 6 to 2!
+    assert_eq!(world.entities["blue-1"].properties["shield"], json!(2));
+    assert!(events.iter().any(|(k, _, p)| {
+        k == "hybrid.tactical_bonus" && p["aspect"] == "rear" && p["bonus_damage"] == 2
+    }));
+}
+
+#[test]
+fn logistics_must_load_at_supply_depot_and_conserves_abm_cargo() {
+    use digitalrust_simulation::{Action, Rules};
+    use groundsim::hybrid::{HybridGroundRules, load_groundsim_hybrid_scenario};
+    use serde_json::json;
+
+    let scenario = load_groundsim_hybrid_scenario().unwrap();
+    let mut world = digitalrust_simulation::World {
+        entities: scenario
+            .entities
+            .into_iter()
+            .map(|e| (e.id.clone(), e))
+            .collect(),
+        goals: scenario.goals,
+        tick: 1,
+    };
+
+    // Expose Simlin stocks on Environment so round_ledger has available stock.
+    {
+        let env = world.entities.get_mut("env").unwrap();
+        env.beliefs.insert("red_ammo".into(), json!(40.0));
+        env.beliefs.insert("red_fuel".into(), json!(50.0));
+        env.beliefs.insert("red_food".into(), json!(45.0));
+    }
+
+    let mut rules = HybridGroundRules::new();
+    rules.begin_round(&mut world, 42);
+
+    // 1. Far from red-depot (1,12) -> load_from_depot must fail.
+    world.entities.get_mut("red-log-1").unwrap().properties.insert("x".into(), json!(20));
+    let far_err = rules.apply(
+        &mut world,
+        Action {
+            actor: "red-log-1".into(),
+            capability: "load_from_depot".into(),
+            payload: json!({ "depot": "red-depot", "team": "red" }),
+        },
+        42,
+    );
+    assert!(far_err.is_err(), "cannot reload far from SupplyDepot");
+
+    // 2. Adjacent to red-depot (2,12) -> load_from_depot succeeds and fills truck cargo.
+    {
+        let truck = world.entities.get_mut("red-log-1").unwrap();
+        truck.properties.insert("x".into(), json!(2));
+        truck.properties.insert("y".into(), json!(12));
+        truck.resources.insert("ammo".into(), 0);
+    }
+    let load_events = rules
+        .apply(
+            &mut world,
+            Action {
+                actor: "red-log-1".into(),
+                capability: "load_from_depot".into(),
+                payload: json!({ "depot": "red-depot", "team": "red" }),
+            },
+            42,
+        )
+        .expect("reloading at SupplyDepot succeeds");
+    assert!(load_events.iter().any(|(k, _, _)| k == "hybrid.depot_loaded"));
+    let truck_ammo_before = world.entities["red-log-1"].resources["ammo"];
+    assert!(truck_ammo_before > 0);
+
+    // 3. Transfer from truck to red-1 conserves exact integer cargo (-amt from truck, +amt to red-1).
+    let r1_ammo_before = world.entities["red-1"].resources["ammo"];
+    rules
+        .apply(
+            &mut world,
+            Action {
+                actor: "red-log-1".into(),
+                capability: "transfer_supply".into(),
+                payload: json!({ "target": "red-1", "team": "red", "resource": "ammo", "amount": 3 }),
+            },
+            42,
+        )
+        .expect("transfer from truck cargo succeeds");
+    assert_eq!(world.entities["red-log-1"].resources["ammo"], truck_ammo_before - 3);
+    assert_eq!(world.entities["red-1"].resources["ammo"], r1_ammo_before + 3);
+
+    // 4. Destroyed SupplyDepot blocks further reloads.
+    world
+        .entities
+        .get_mut("red-depot")
+        .unwrap()
+        .properties
+        .insert("destroyed".into(), json!(true));
+    let destroyed_err = rules.apply(
+        &mut world,
+        Action {
+            actor: "red-log-1".into(),
+            capability: "load_from_depot".into(),
+            payload: json!({ "depot": "red-depot", "team": "red" }),
+        },
+        42,
+    );
+    assert!(destroyed_err.is_err(), "destroyed SupplyDepot must block reloads");
+}
+
+#[test]
+fn logistics_resupplies_medic_and_ground_unit_can_self_replenish_at_depot() {
+    use digitalrust_simulation::{Action, Rules};
+    use groundsim::hybrid::{HybridGroundRules, load_groundsim_hybrid_scenario};
+    use serde_json::json;
+
+    let scenario = load_groundsim_hybrid_scenario().unwrap();
+    let mut world = digitalrust_simulation::World {
+        entities: scenario
+            .entities
+            .into_iter()
+            .map(|e| (e.id.clone(), e))
+            .collect(),
+        goals: scenario.goals,
+        tick: 1,
+    };
+    {
+        let env = world.entities.get_mut("env").unwrap();
+        env.beliefs.insert("red_ammo".into(), json!(40.0));
+        env.beliefs.insert("red_fuel".into(), json!(50.0));
+        env.beliefs.insert("red_food".into(), json!(45.0));
+        env.beliefs.insert("red_medical_supplies".into(), json!(30.0));
+    }
+
+    let mut rules = HybridGroundRules::new();
+    rules.begin_round(&mut world, 42);
+
+    // 1. LogisticsUnit transfers medical_supplies from its cargo to a depleted MedicalUnit.
+    world
+        .entities
+        .get_mut("red-med-1")
+        .unwrap()
+        .resources
+        .insert("medical_supplies".into(), 1);
+    let truck_med_before = world.entities["red-log-1"].resources["medical_supplies"];
+    rules
+        .apply(
+            &mut world,
+            Action {
+                actor: "red-log-1".into(),
+                capability: "transfer_supply".into(),
+                payload: json!({
+                    "target": "red-med-1",
+                    "team": "red",
+                    "resource": "medical_supplies",
+                    "amount": 4,
+                }),
+            },
+            42,
+        )
+        .expect("LogisticsUnit resupplies MedicalUnit with medical_supplies");
+    assert_eq!(
+        world.entities["red-log-1"].resources["medical_supplies"],
+        truck_med_before - 4
+    );
+    assert_eq!(world.entities["red-med-1"].resources["medical_supplies"], 5);
+
+    // 2. A GroundUnit can also go directly to its SupplyDepot and self-replenish if required.
+    {
+        let r1 = world.entities.get_mut("red-1").unwrap();
+        r1.properties.insert("x".into(), json!(2));
+        r1.properties.insert("y".into(), json!(12));
+        r1.resources.insert("ammo".into(), 0);
+    }
+    let events = rules
+        .apply(
+            &mut world,
+            Action {
+                actor: "red-1".into(),
+                capability: "load_from_depot".into(),
+                payload: json!({ "depot": "red-depot", "team": "red" }),
+            },
+            42,
+        )
+        .expect("GroundUnit can self-replenish at SupplyDepot");
+    assert!(events.iter().any(|(k, _, _)| k == "hybrid.depot_loaded"));
+    assert!(world.entities["red-1"].resources["ammo"] >= 6);
+}

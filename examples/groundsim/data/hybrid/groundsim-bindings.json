@@ -1,0 +1,45 @@
+{
+  "id": "groundsim-hybrid-bindings",
+  "version": "2.0.0",
+  "bindings": [
+    { "id": "red-sd-ammo", "category": "stock_availability", "direction": "sd_to_abm", "source": "red_ammo", "target": "red_ammo", "unit": "credits", "aggregation": "last", "sync_every_ticks": 1 },
+    { "id": "red-sd-fuel", "category": "stock_availability", "direction": "sd_to_abm", "source": "red_fuel", "target": "red_fuel", "unit": "credits", "aggregation": "last", "sync_every_ticks": 1 },
+    { "id": "red-sd-food", "category": "stock_availability", "direction": "sd_to_abm", "source": "red_food", "target": "red_food", "unit": "credits", "aggregation": "last", "sync_every_ticks": 1 },
+    { "id": "red-sd-medical", "category": "stock_availability", "direction": "sd_to_abm", "source": "red_medical_supplies", "target": "red_medical_supplies", "unit": "credits", "aggregation": "last", "sync_every_ticks": 1 },
+    { "id": "red-sd-service-avail", "category": "external_condition", "direction": "sd_to_abm", "source": "red_service_availability", "target": "red_service_availability", "unit": "ratio", "aggregation": "last", "sync_every_ticks": 1 },
+    { "id": "red-sd-supply-delay", "category": "external_condition", "direction": "sd_to_abm", "source": "red_supply_service_delay", "target": "red_supply_service_delay", "unit": "ticks", "aggregation": "last", "sync_every_ticks": 1 },
+    { "id": "red-sd-medical-delay", "category": "external_condition", "direction": "sd_to_abm", "source": "red_medical_service_delay", "target": "red_medical_service_delay", "unit": "ticks", "aggregation": "last", "sync_every_ticks": 1 },
+    { "id": "red-sd-pending-supply", "category": "stock_availability", "direction": "sd_to_abm", "source": "red_pending_supply_requests", "target": "red_pending_supply_requests", "unit": "requests", "aggregation": "last", "sync_every_ticks": 1 },
+    { "id": "red-sd-pending-medical", "category": "stock_availability", "direction": "sd_to_abm", "source": "red_pending_medical_requests", "target": "red_pending_medical_requests", "unit": "requests", "aggregation": "last", "sync_every_ticks": 1 },
+
+    { "id": "red-abm-ammo-withdraw", "category": "validated_withdrawal", "direction": "abm_to_sd", "source": "red.ammo_withdrawal", "target": "red_abm_ammo_withdrawal", "unit": "credits/tick", "aggregation": "sum", "sync_every_ticks": 1, "guarded_stock": "red_ammo" },
+    { "id": "red-abm-fuel-withdraw", "category": "validated_withdrawal", "direction": "abm_to_sd", "source": "red.fuel_withdrawal", "target": "red_abm_fuel_withdrawal", "unit": "credits/tick", "aggregation": "sum", "sync_every_ticks": 1, "guarded_stock": "red_fuel" },
+    { "id": "red-abm-food-withdraw", "category": "validated_withdrawal", "direction": "abm_to_sd", "source": "red.food_withdrawal", "target": "red_abm_food_withdrawal", "unit": "credits/tick", "aggregation": "sum", "sync_every_ticks": 1, "guarded_stock": "red_food" },
+    { "id": "red-abm-medical-withdraw", "category": "validated_withdrawal", "direction": "abm_to_sd", "source": "red.medical_withdrawal", "target": "red_abm_medical_withdrawal", "unit": "credits/tick", "aggregation": "sum", "sync_every_ticks": 1, "guarded_stock": "red_medical_supplies" },
+    { "id": "red-abm-new-supply", "category": "new_service_request", "direction": "abm_to_sd", "source": "red.new_supply_request", "target": "red_abm_new_supply_requests", "unit": "requests/tick", "aggregation": "sum", "sync_every_ticks": 1 },
+    { "id": "red-abm-done-supply", "category": "completed_service", "direction": "abm_to_sd", "source": "red.completed_supply_service", "target": "red_abm_completed_supply_services", "unit": "requests/tick", "aggregation": "sum", "sync_every_ticks": 1 },
+    { "id": "red-abm-new-medical", "category": "new_service_request", "direction": "abm_to_sd", "source": "red.new_medical_request", "target": "red_abm_new_medical_requests", "unit": "requests/tick", "aggregation": "sum", "sync_every_ticks": 1 },
+    { "id": "red-abm-done-medical", "category": "completed_service", "direction": "abm_to_sd", "source": "red.completed_medical_service", "target": "red_abm_completed_medical_services", "unit": "requests/tick", "aggregation": "sum", "sync_every_ticks": 1 },
+    { "id": "red-abm-wellbeing", "category": "aggregate_participant_condition", "direction": "abm_to_sd", "source": "red.avg_wellbeing", "target": "red_abm_wellbeing", "unit": "ratio", "aggregation": "mean", "sync_every_ticks": 1 },
+
+    { "id": "blue-sd-ammo", "category": "stock_availability", "direction": "sd_to_abm", "source": "blue_ammo", "target": "blue_ammo", "unit": "credits", "aggregation": "last", "sync_every_ticks": 1 },
+    { "id": "blue-sd-fuel", "category": "stock_availability", "direction": "sd_to_abm", "source": "blue_fuel", "target": "blue_fuel", "unit": "credits", "aggregation": "last", "sync_every_ticks": 1 },
+    { "id": "blue-sd-food", "category": "stock_availability", "direction": "sd_to_abm", "source": "blue_food", "target": "blue_food", "unit": "credits", "aggregation": "last", "sync_every_ticks": 1 },
+    { "id": "blue-sd-medical", "category": "stock_availability", "direction": "sd_to_abm", "source": "blue_medical_supplies", "target": "blue_medical_supplies", "unit": "credits", "aggregation": "last", "sync_every_ticks": 1 },
+    { "id": "blue-sd-service-avail", "category": "external_condition", "direction": "sd_to_abm", "source": "blue_service_availability", "target": "blue_service_availability", "unit": "ratio", "aggregation": "last", "sync_every_ticks": 1 },
+    { "id": "blue-sd-supply-delay", "category": "external_condition", "direction": "sd_to_abm", "source": "blue_supply_service_delay", "target": "blue_supply_service_delay", "unit": "ticks", "aggregation": "last", "sync_every_ticks": 1 },
+    { "id": "blue-sd-medical-delay", "category": "external_condition", "direction": "sd_to_abm", "source": "blue_medical_service_delay", "target": "blue_medical_service_delay", "unit": "ticks", "aggregation": "last", "sync_every_ticks": 1 },
+    { "id": "blue-sd-pending-supply", "category": "stock_availability", "direction": "sd_to_abm", "source": "blue_pending_supply_requests", "target": "blue_pending_supply_requests", "unit": "requests", "aggregation": "last", "sync_every_ticks": 1 },
+    { "id": "blue-sd-pending-medical", "category": "stock_availability", "direction": "sd_to_abm", "source": "blue_pending_medical_requests", "target": "blue_pending_medical_requests", "unit": "requests", "aggregation": "last", "sync_every_ticks": 1 },
+
+    { "id": "blue-abm-ammo-withdraw", "category": "validated_withdrawal", "direction": "abm_to_sd", "source": "blue.ammo_withdrawal", "target": "blue_abm_ammo_withdrawal", "unit": "credits/tick", "aggregation": "sum", "sync_every_ticks": 1, "guarded_stock": "blue_ammo" },
+    { "id": "blue-abm-fuel-withdraw", "category": "validated_withdrawal", "direction": "abm_to_sd", "source": "blue.fuel_withdrawal", "target": "blue_abm_fuel_withdrawal", "unit": "credits/tick", "aggregation": "sum", "sync_every_ticks": 1, "guarded_stock": "blue_fuel" },
+    { "id": "blue-abm-food-withdraw", "category": "validated_withdrawal", "direction": "abm_to_sd", "source": "blue.food_withdrawal", "target": "blue_abm_food_withdrawal", "unit": "credits/tick", "aggregation": "sum", "sync_every_ticks": 1, "guarded_stock": "blue_food" },
+    { "id": "blue-abm-medical-withdraw", "category": "validated_withdrawal", "direction": "abm_to_sd", "source": "blue.medical_withdrawal", "target": "blue_abm_medical_withdrawal", "unit": "credits/tick", "aggregation": "sum", "sync_every_ticks": 1, "guarded_stock": "blue_medical_supplies" },
+    { "id": "blue-abm-new-supply", "category": "new_service_request", "direction": "abm_to_sd", "source": "blue.new_supply_request", "target": "blue_abm_new_supply_requests", "unit": "requests/tick", "aggregation": "sum", "sync_every_ticks": 1 },
+    { "id": "blue-abm-done-supply", "category": "completed_service", "direction": "abm_to_sd", "source": "blue.completed_supply_service", "target": "blue_abm_completed_supply_services", "unit": "requests/tick", "aggregation": "sum", "sync_every_ticks": 1 },
+    { "id": "blue-abm-new-medical", "category": "new_service_request", "direction": "abm_to_sd", "source": "blue.new_medical_request", "target": "blue_abm_new_medical_requests", "unit": "requests/tick", "aggregation": "sum", "sync_every_ticks": 1 },
+    { "id": "blue-abm-done-medical", "category": "completed_service", "direction": "abm_to_sd", "source": "blue.completed_medical_service", "target": "blue_abm_completed_medical_services", "unit": "requests/tick", "aggregation": "sum", "sync_every_ticks": 1 },
+    { "id": "blue-abm-wellbeing", "category": "aggregate_participant_condition", "direction": "abm_to_sd", "source": "blue.avg_wellbeing", "target": "blue_abm_wellbeing", "unit": "ratio", "aggregation": "mean", "sync_every_ticks": 1 }
+  ]
+}

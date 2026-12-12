@@ -1,0 +1,1663 @@
+//! R3AKT SimManager — GroundSim 2.0 Hybrid SD/ABM Control & Visualization Console (ADR-014, ADR-029).
+//!
+//! Integrates all GroundSim 2.0 functions in one native Rune application:
+//!   - Experiment selector (Experiments A–F)
+//!   - Live simulation lifecycle controls (Start/Restart, Pause/Resume, Stop, Real-time vs Fast)
+//!   - Live Human Exercise Director interventions (Supply Disruption, Service Disruption,
+//!     Replenishment Rate boosts, Observation Information Delay)
+//!   - 5 live-updating views:
+//!       1. Tactical Map (10x10 live grid + unit roster with shields & individual inventories)
+//!       2. Time Series (`dionysus_visualization::charts::line_chart`)
+//!       3. Stocks & Backlogs (`dionysus_visualization::charts::bar`)
+//!       4. Stock & Flow Diagram (`dionysus_visualization::flow::flow`)
+//!       5. Causal Loop Diagram R1/B1/B2 (`dionysus_visualization::flow::flow`)
+//!   - CSV/JSON & Dionysus SVG export
+//!
+//! Usage (from DigitalRust repo root):
+//!   cargo run --manifest-path clients/dionysus-ui-rune/Cargo.toml --example groundsim_hybrid
+//!   cargo run --manifest-path clients/dionysus-ui-rune/Cargo.toml --example groundsim_hybrid -- --csv /tmp/groundsim-e.csv --svg-dir /tmp/groundsim-svgs
+
+use dionysus_theme::Look;
+use dionysus_ui_rune::architecture_view::{self, ArchitectureView, HasArchitectureView};
+use dionysus_ui_rune::render::Skin;
+use dionysus_visualization::architecture::{Figure, Notation};
+use dionysus_visualization::charts::{Chart, Series, bar, line_chart};
+use dionysus_visualization::flow::{Arrow, Flow, Step, StepKind, flow};
+use rune::{AppSpec, Color, Cx, El, KeyEvent, Tx, col, row, text};
+use rune_kit::{Button, ButtonVariant};
+use std::collections::BTreeMap;
+use std::fs;
+use std::io::{BufRead, BufReader, Write};
+use std::path::{Path, PathBuf};
+use std::process::{Child, ChildStdin, Command, Stdio};
+use std::sync::mpsc::{self, Receiver};
+use std::thread;
+
+const SIZE: (f32, f32) = (960.0, 520.0);
+
+const EXPERIMENTS: [(&str, &str); 6] = [
+    ("Exp A: Baseline", "examples/groundsim/data/hybrid/experiments/experiment_a_baseline.json"),
+    ("Exp B: Scarcity", "examples/groundsim/data/hybrid/experiments/experiment_b_scarcity.json"),
+    ("Exp C: Disruption", "examples/groundsim/data/hybrid/experiments/experiment_c_disruption.json"),
+    ("Exp D: Delays", "examples/groundsim/data/hybrid/experiments/experiment_d_delayed_services.json"),
+    ("Exp E: Human", "examples/groundsim/data/hybrid/experiments/experiment_e_human_intervention.json"),
+    ("Exp F: Info Delay", "examples/groundsim/data/hybrid/experiments/experiment_f_incomplete_info.json"),
+];
+
+const AI_DOCTRINES: [(&str, &str); 6] = [
+    ("MLP v3", "mlp3"),
+    ("MLP v2", "mlp2"),
+    ("MLP v1", "mlp"),
+    ("Utility", "utility"),
+    ("BT", "bt"),
+    ("GOAP", "goap"),
+];
+
+const TABS: [&str; 5] = [
+    "Tactical Map",
+    "Time Series",
+    "Stocks & Backlogs",
+    "Stock & Flow",
+    "Causal Loops",
+];
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum FogMode {
+    Omniscient,
+    RedView,
+    BlueView,
+}
+
+impl FogMode {
+    fn next(self) -> Self {
+        match self {
+            Self::Omniscient => Self::RedView,
+            Self::RedView => Self::BlueView,
+            Self::BlueView => Self::Omniscient,
+        }
+    }
+    fn label(self) -> &'static str {
+        match self {
+            Self::Omniscient => "FoW: Omniscient",
+            Self::RedView => "FoW: Red View",
+            Self::BlueView => "FoW: Blue View",
+        }
+    }
+}
+
+#[derive(Clone, Debug)]
+struct EntitySnap {
+    id: String,
+    kind: String,
+    team: String,
+    x: i64,
+    y: i64,
+    shield: i64,
+    destroyed: bool,
+    ammo: i64,
+    fuel: i64,
+    food: i64,
+    med: i64,
+    bearing: i64,
+    radar: i64,
+}
+
+#[derive(Clone, Debug)]
+struct ScenarioResult {
+    winner: String,
+    red_score: String,
+    blue_score: String,
+    red_alive: String,
+    blue_alive: String,
+    ticks: String,
+    red_svc: String,
+    blue_svc: String,
+    violations: String,
+    interventions: String,
+    shortages: String,
+    recoveries: String,
+}
+
+#[derive(Clone, Debug)]
+struct HybridDataset {
+    title: String,
+    ticks: Vec<String>,
+    columns: BTreeMap<String, Vec<f64>>,
+    entities: Vec<EntitySnap>,
+    interventions_log: Vec<String>,
+    interventions_total: usize,
+    current_tick: u64,
+    sd_time: f64,
+    info_delay: u64,
+    sim_state: String,
+    grid_w: i64,
+    grid_h: i64,
+    red_strat: String,
+    blue_strat: String,
+    result: Option<ScenarioResult>,
+}
+
+impl HybridDataset {
+    fn empty(title: &str) -> Self {
+        Self {
+            title: title.to_owned(),
+            ticks: Vec::new(),
+            columns: BTreeMap::new(),
+            entities: Vec::new(),
+            interventions_log: Vec::new(),
+            interventions_total: 0,
+            current_tick: 0,
+            sd_time: 0.0,
+            info_delay: 0,
+            sim_state: "ready".into(),
+            grid_w: 50,
+            grid_h: 25,
+            red_strat: "Balanced Front".into(),
+            blue_strat: "Balanced Front".into(),
+            result: None,
+        }
+    }
+
+    fn from_csv(path: &Path) -> Result<Self, String> {
+        let raw = fs::read_to_string(path)
+            .map_err(|e| format!("cannot read CSV {}: {e}", path.display()))?;
+        let mut lines = raw.lines();
+        let header = lines.next().ok_or_else(|| "empty CSV file".to_string())?;
+        let cols: Vec<&str> = header.split(',').collect();
+        let mut ds = Self::empty(
+            path.file_stem()
+                .and_then(|s| s.to_str())
+                .unwrap_or("GroundSim 2.0"),
+        );
+        ds.sim_state = "loaded-csv".into();
+
+        for line in lines {
+            if line.trim().is_empty() {
+                continue;
+            }
+            let parts: Vec<&str> = line.split(',').collect();
+            if parts.len() != cols.len() {
+                continue;
+            }
+            let tick_str = parts[0].trim().to_owned();
+            let tick_num: u64 = tick_str.parse().unwrap_or(0);
+            ds.current_tick = tick_num;
+            ds.sd_time = parts.get(2).and_then(|s| s.trim().parse().ok()).unwrap_or(0.0);
+            ds.ticks.push(format!("t{tick_str}"));
+            let interv_cnt: usize = parts.get(3).and_then(|s| s.trim().parse().ok()).unwrap_or(0);
+            if interv_cnt > 0 {
+                ds.interventions_total += interv_cnt;
+                ds.interventions_log
+                    .push(format!("t{tick_num}: {interv_cnt} intervention(s)"));
+            }
+            for (idx, col_name) in cols.iter().enumerate().skip(4) {
+                let val = parts[idx].trim().parse::<f64>().unwrap_or(0.0);
+                ds.columns
+                    .entry((*col_name).to_owned())
+                    .or_default()
+                    .push(val);
+            }
+        }
+        Ok(ds)
+    }
+
+    fn last_val(&self, key: &str) -> f64 {
+        self.columns
+            .get(key)
+            .and_then(|v| v.last().copied())
+            .unwrap_or(0.0)
+    }
+
+    fn sampled_indices(&self) -> Vec<usize> {
+        let n = self.ticks.len();
+        if n <= 12 {
+            return (0..n).collect();
+        }
+        let step = (n - 1) as f64 / 11.0;
+        let mut idx: Vec<usize> = (0..12)
+            .map(|i| ((i as f64) * step).round() as usize)
+            .collect();
+        idx.dedup();
+        idx
+    }
+
+    fn timeseries_figure(&self) -> Figure {
+        let idx = self.sampled_indices();
+        let categories: Vec<String> = if idx.is_empty() {
+            vec!["t0".into()]
+        } else {
+            idx.iter().map(|&i| self.ticks[i].clone()).collect()
+        };
+        let mut series = Vec::new();
+        for (key, label, focal) in [
+            ("sd.red_ammo", "Red Ammo", true),
+            ("sd.red_fuel", "Red Fuel", false),
+            ("sd.red_food", "Red Food", false),
+            ("sd.red_medical_supplies", "Red Medical", false),
+        ] {
+            if let Some(vals) = self.columns.get(key)
+                && !idx.is_empty()
+            {
+                series.push(Series {
+                    name: label.into(),
+                    values: idx
+                        .iter()
+                        .map(|&i| vals.get(i).copied().unwrap_or(0.0))
+                        .collect(),
+                    focal,
+                });
+            }
+        }
+        if series.is_empty() {
+            series.push(Series {
+                name: "Waiting for ticks".into(),
+                values: vec![0.0; categories.len()],
+                focal: true,
+            });
+        }
+        line_chart(&Chart {
+            title: format!("{} · Resource Stocks Over Time", self.title),
+            unit: "credits".into(),
+            categories,
+            series,
+            focal: None,
+            elements: Vec::new(),
+        })
+        .expect("valid time-series line chart")
+    }
+
+    fn inventory_backlog_figure(&self) -> Figure {
+        let categories = vec![
+            "Ammo".into(),
+            "Fuel".into(),
+            "Food".into(),
+            "Medical".into(),
+            "Supply Q".into(),
+            "Med Q".into(),
+        ];
+        let red_vals = vec![
+            self.last_val("sd.red_ammo"),
+            self.last_val("sd.red_fuel"),
+            self.last_val("sd.red_food"),
+            self.last_val("sd.red_medical_supplies"),
+            self.last_val("sd.red_pending_supply_requests"),
+            self.last_val("sd.red_pending_medical_requests"),
+        ];
+        let blue_vals = vec![
+            self.last_val("sd.blue_ammo"),
+            self.last_val("sd.blue_fuel"),
+            self.last_val("sd.blue_food"),
+            self.last_val("sd.blue_medical_supplies"),
+            self.last_val("sd.blue_pending_supply_requests"),
+            self.last_val("sd.blue_pending_medical_requests"),
+        ];
+        bar(&Chart {
+            title: format!("{} · Current Stocks & Service Backlogs", self.title),
+            unit: "units".into(),
+            categories,
+            series: vec![
+                Series { name: "Red Org".into(), values: red_vals, focal: true },
+                Series { name: "Blue Org".into(), values: blue_vals, focal: false },
+            ],
+            focal: Some(4),
+            elements: Vec::new(),
+        })
+        .expect("valid inventory/backlog bar chart")
+    }
+}
+
+fn stock_and_flow_figure() -> Figure {
+    let f = Flow {
+        title: "GroundSim 2.0 · Stock-and-Flow Structure (per Organization)".into(),
+        lanes: vec![
+            ("sd".into(), "System Dynamics (Simlin)".into()),
+            ("abm".into(), "Agent-Based Simulation (DigitalRust)".into()),
+        ],
+        steps: vec![
+            Step { id: "ext".into(), label: "External Replenishment".into(), kind: StepKind::Entity, lane: "sd".into(), note: "Budget & Disruptions".into(), focal: false },
+            Step { id: "stocks".into(), label: "Ammo / Fuel / Food / Med".into(), kind: StepKind::Store, lane: "sd".into(), note: "Authoritative SD Stocks".into(), focal: true },
+            Step { id: "backlogs".into(), label: "Pending Supply & Med".into(), kind: StepKind::Store, lane: "sd".into(), note: "Service Demand Backlogs".into(), focal: false },
+            Step { id: "svc".into(), label: "Service Availability".into(), kind: StepKind::Process, lane: "sd".into(), note: "R1 Reinforcing Hub".into(), focal: false },
+            Step { id: "units".into(), label: "Ground / Logistics / Med Units".into(), kind: StepKind::Process, lane: "abm".into(), note: "Individual Inventories & Shield".into(), focal: false },
+        ],
+        arrows: vec![
+            Arrow { id: "a1".into(), from: "ext".into(), to: "stocks".into(), label: "inflow".into(), dashed: false, focal: false },
+            Arrow { id: "a2".into(), from: "stocks".into(), to: "svc".into(), label: "availability".into(), dashed: true, focal: true },
+            Arrow { id: "a3".into(), from: "svc".into(), to: "units".into(), label: "capacity".into(), dashed: false, focal: false },
+            Arrow { id: "a4".into(), from: "units".into(), to: "stocks".into(), label: "validated withdrawals".into(), dashed: false, focal: true },
+            Arrow { id: "a5".into(), from: "units".into(), to: "backlogs".into(), label: "requests / completions".into(), dashed: false, focal: false },
+            Arrow { id: "a6".into(), from: "units".into(), to: "svc".into(), label: "ABM wellbeing".into(), dashed: true, focal: false },
+        ],
+    };
+    flow(Notation::DataFlow, &f).expect("valid stock-and-flow figure")
+}
+
+fn causal_loop_figure() -> Figure {
+    let f = Flow {
+        title: "GroundSim 2.0 · Causal Loop Diagram (R1, B1, B2)".into(),
+        lanes: Vec::new(),
+        steps: vec![
+            Step { id: "res".into(), label: "Resource Availability".into(), kind: StepKind::State, lane: String::new(), note: "B2 + R1".into(), focal: true },
+            Step { id: "svc".into(), label: "Service Availability".into(), kind: StepKind::Process, lane: String::new(), note: "R1".into(), focal: true },
+            Step { id: "well".into(), label: "Participant Wellbeing".into(), kind: StepKind::State, lane: String::new(), note: "ABM Shield".into(), focal: false },
+            Step { id: "q".into(), label: "Service Backlogs".into(), kind: StepKind::Data, lane: String::new(), note: "B1".into(), focal: false },
+            Step { id: "act".into(), label: "Agent Activity".into(), kind: StepKind::Action, lane: String::new(), note: "B2".into(), focal: false },
+        ],
+        arrows: vec![
+            Arrow { id: "r1a".into(), from: "res".into(), to: "svc".into(), label: "+ (R1)".into(), dashed: false, focal: true },
+            Arrow { id: "r1b".into(), from: "svc".into(), to: "well".into(), label: "+ (R1)".into(), dashed: false, focal: true },
+            Arrow { id: "r1c".into(), from: "well".into(), to: "svc".into(), label: "+ (R1)".into(), dashed: true, focal: true },
+            Arrow { id: "b1a".into(), from: "svc".into(), to: "q".into(), label: "- resolution (B1)".into(), dashed: false, focal: false },
+            Arrow { id: "b2a".into(), from: "res".into(), to: "act".into(), label: "+ enables (B2)".into(), dashed: false, focal: false },
+            Arrow { id: "b2b".into(), from: "act".into(), to: "res".into(), label: "- consumes (B2)".into(), dashed: false, focal: false },
+        ],
+    };
+    flow(Notation::Flowchart, &f).expect("valid causal loop figure")
+}
+
+enum StreamMsg {
+    Line(String),
+    Closed,
+}
+
+struct LiveSession {
+    child: Child,
+    stdin: ChildStdin,
+    rx: Receiver<StreamMsg>,
+}
+
+impl LiveSession {
+    fn send(&mut self, cmd: &str) {
+        let _ = writeln!(self.stdin, "{cmd}");
+        let _ = self.stdin.flush();
+    }
+}
+
+impl Drop for LiveSession {
+    fn drop(&mut self) {
+        let _ = self.child.kill();
+    }
+}
+
+fn find_repo_root() -> PathBuf {
+    let cwd = std::env::current_dir().unwrap_or_else(|_| PathBuf::from("."));
+    if cwd.join("target/debug/hybrid_director").is_file()
+        || cwd.join("examples/groundsim/data/hybrid").is_dir()
+    {
+        return cwd;
+    }
+    if let Some(parent) = cwd.parent().and_then(Path::parent)
+        && parent.join("examples/groundsim/data/hybrid").is_dir()
+    {
+        return parent.to_path_buf();
+    }
+    cwd
+}
+
+struct Page {
+    repo_root: PathBuf,
+    exp_idx: usize,
+    tab: usize,
+    duration_ticks: u64,
+    seed: u64,
+    red_ai_idx: usize,
+    blue_ai_idx: usize,
+    fog_mode: FogMode,
+    fast_mode: bool,
+    supply_cut: bool,
+    service_cut: bool,
+    food_rate: f64,
+    fuel_rate: f64,
+    status_banner: String,
+    dataset: HybridDataset,
+    arch: ArchitectureView,
+    look: Look,
+    session: Option<LiveSession>,
+}
+
+impl Page {
+    fn figure_for(dataset: &HybridDataset, tab: usize) -> Figure {
+        match tab {
+            1 => dataset.timeseries_figure(),
+            2 => dataset.inventory_backlog_figure(),
+            3 => stock_and_flow_figure(),
+            _ => causal_loop_figure(),
+        }
+    }
+
+    fn new(dataset: HybridDataset) -> Self {
+        let repo_root = find_repo_root();
+        let arch = ArchitectureView::new(Self::figure_for(&dataset, 1), SIZE);
+        Self {
+            repo_root,
+            exp_idx: 4, // Default to Experiment E (Human Intervention)
+            tab: 0,     // Default to Tactical Map
+            duration_ticks: 160,
+            seed: 42,
+            red_ai_idx: 0,  // MLP v3
+            blue_ai_idx: 1, // MLP v2
+            fog_mode: FogMode::Omniscient,
+            fast_mode: false,
+            supply_cut: false,
+            service_cut: false,
+            food_rate: 4.0,
+            fuel_rate: 5.0,
+            status_banner: "Select an experiment and click Start to run live.".into(),
+            dataset,
+            arch,
+            look: Look::default(),
+            session: None,
+        }
+    }
+
+    fn refresh_chart(&mut self) {
+        if self.tab >= 1 {
+            self.arch = ArchitectureView::new(Self::figure_for(&self.dataset, self.tab), SIZE);
+        }
+    }
+
+    fn select_tab(&mut self, tab: usize) {
+        self.tab = tab;
+        self.refresh_chart();
+    }
+
+    fn start_experiment(&mut self) {
+        self.session = None;
+        let (name, rel_cfg) = EXPERIMENTS[self.exp_idx];
+        let cfg_path = self.repo_root.join(rel_cfg);
+        let bin_path = self.repo_root.join("target/debug/hybrid_director");
+        let csv_out = format!("/tmp/r3akt-simmanager-exp-{}.csv", self.exp_idx);
+        let json_out = format!("/tmp/r3akt-simmanager-exp-{}.json", self.exp_idx);
+
+        self.dataset = HybridDataset::empty(name);
+        self.dataset.sim_state = "starting".into();
+        self.supply_cut = false;
+        self.service_cut = false;
+        self.food_rate = 4.0;
+        self.fuel_rate = 5.0;
+
+        let mut cmd = if bin_path.is_file() {
+            Command::new(&bin_path)
+        } else {
+            let mut c = Command::new("cargo");
+            c.current_dir(&self.repo_root)
+                .args(["run", "-q", "-p", "groundsim", "--bin", "hybrid_director", "--"]);
+            c
+        };
+        cmd.arg("--config")
+            .arg(&cfg_path)
+            .arg("--duration-ticks")
+            .arg(self.duration_ticks.to_string())
+            .arg("--seed")
+            .arg(self.seed.to_string())
+            .arg("--red-ai")
+            .arg(AI_DOCTRINES[self.red_ai_idx].1)
+            .arg("--blue-ai")
+            .arg(AI_DOCTRINES[self.blue_ai_idx].1)
+            .arg("--interactive")
+            .arg("--stream")
+            .arg("--csv")
+            .arg(&csv_out)
+            .arg("--json")
+            .arg(&json_out)
+            .stdin(Stdio::piped())
+            .stdout(Stdio::piped())
+            .stderr(Stdio::null());
+        if !self.fast_mode {
+            cmd.arg("--realtime").arg("--tick-ms").arg("450");
+        } else {
+            cmd.arg("--realtime").arg("--tick-ms").arg("60");
+        }
+
+        match cmd.spawn() {
+            Ok(mut child) => {
+                let stdin = child.stdin.take().expect("piped stdin");
+                let stdout = child.stdout.take().expect("piped stdout");
+                let (tx, rx) = mpsc::channel();
+                thread::spawn(move || {
+                    let reader = BufReader::new(stdout);
+                    for line in reader.lines().map_while(Result::ok) {
+                        if tx.send(StreamMsg::Line(line)).is_err() {
+                            break;
+                        }
+                    }
+                    let _ = tx.send(StreamMsg::Closed);
+                });
+                self.session = Some(LiveSession { child, stdin, rx });
+                self.status_banner = format!("Running {name} (live Exercise Director active)");
+            }
+            Err(e) => {
+                self.status_banner = format!("Failed to launch hybrid_director: {e}");
+                self.dataset.sim_state = "error".into();
+            }
+        }
+    }
+
+    fn send_cmd(&mut self, cmd: &str, label: &str) {
+        if let Some(sess) = &mut self.session {
+            sess.send(cmd);
+            self.status_banner = format!("Director sent: {label}");
+        } else {
+            self.status_banner = "Start a simulation first to send Exercise Director commands.".into();
+        }
+    }
+
+    fn export_svgs(&mut self) {
+        let dir = Path::new("/tmp/r3akt-simmanager-svgs");
+        if let Err(e) = fs::create_dir_all(dir) {
+            self.status_banner = format!("SVG export error: {e}");
+            return;
+        }
+        for (tab_idx, slug) in [
+            (1, "timeseries"),
+            (2, "stocks_backlogs"),
+            (3, "stock_and_flow"),
+            (4, "causal_loops"),
+        ] {
+            let av = ArchitectureView::new(Self::figure_for(&self.dataset, tab_idx), SIZE);
+            let _ = fs::write(dir.join(format!("{slug}.svg")), av.svg());
+        }
+        self.status_banner = "Exported 4 Dionysus SVGs to /tmp/r3akt-simmanager-svgs/".into();
+    }
+
+    fn drain_stream(&mut self) -> bool {
+        let mut updated = false;
+        let mut closed = false;
+        if let Some(sess) = &mut self.session {
+            while let Ok(msg) = sess.rx.try_recv() {
+                match msg {
+                    StreamMsg::Closed => {
+                        closed = true;
+                        break;
+                    }
+                    StreamMsg::Line(line) => {
+                        updated = true;
+                        if line == "DONE" {
+                            self.dataset.sim_state = "completed".into();
+                            self.status_banner = format!(
+                                "Completed {} · CSV/JSON saved to /tmp/r3akt-simmanager-exp-{}.{{csv,json}}",
+                                self.dataset.title, self.exp_idx
+                            );
+                        } else if let Some(rest) = line.strip_prefix("RESULT|") {
+                            let mut map: BTreeMap<&str, &str> = BTreeMap::new();
+                            for part in rest.split('|') {
+                                if let Some((k, v)) = part.split_once('=') {
+                                    map.insert(k, v);
+                                }
+                            }
+                            self.dataset.result = Some(ScenarioResult {
+                                winner: (*map.get("winner").unwrap_or(&"COMPLETE")).to_owned(),
+                                red_score: (*map.get("red_score").unwrap_or(&"0")).to_owned(),
+                                blue_score: (*map.get("blue_score").unwrap_or(&"0")).to_owned(),
+                                red_alive: (*map.get("red_alive").unwrap_or(&"0")).to_owned(),
+                                blue_alive: (*map.get("blue_alive").unwrap_or(&"0")).to_owned(),
+                                ticks: (*map.get("ticks").unwrap_or(&"0")).to_owned(),
+                                red_svc: (*map.get("red_svc").unwrap_or(&"0")).to_owned(),
+                                blue_svc: (*map.get("blue_svc").unwrap_or(&"0")).to_owned(),
+                                violations: (*map.get("violations").unwrap_or(&"0")).to_owned(),
+                                interventions: (*map.get("interventions").unwrap_or(&"0")).to_owned(),
+                                shortages: (*map.get("shortages").unwrap_or(&"None")).to_owned(),
+                                recoveries: (*map.get("recoveries").unwrap_or(&"N/A")).to_owned(),
+                            });
+                        } else if let Some(rest) = line.strip_prefix("TICK|") {
+                            let mut tick_num = self.dataset.current_tick;
+                            let mut is_new_tick = false;
+                            for part in rest.split('|') {
+                                if let Some((k, v)) = part.split_once('=') {
+                                    match k {
+                                        "tick" => {
+                                            if let Ok(t) = v.parse::<u64>() {
+                                                is_new_tick = self.dataset.ticks.is_empty()
+                                                    || t > self.dataset.current_tick;
+                                                tick_num = t;
+                                                self.dataset.current_tick = t;
+                                            }
+                                        }
+                                        "sd_time" => {
+                                            if let Ok(f) = v.parse::<f64>() {
+                                                self.dataset.sd_time = f;
+                                            }
+                                        }
+                                        "info_delay" => {
+                                            if let Ok(d) = v.parse::<u64>() {
+                                                self.dataset.info_delay = d;
+                                            }
+                                        }
+                                        "grid_w" => {
+                                            if let Ok(w) = v.parse::<i64>() {
+                                                self.dataset.grid_w = w.clamp(5, 60);
+                                            }
+                                        }
+                                        "grid_h" => {
+                                            if let Ok(h) = v.parse::<i64>() {
+                                                self.dataset.grid_h = h.clamp(5, 60);
+                                            }
+                                        }
+                                        "red_strat" => self.dataset.red_strat = v.to_owned(),
+                                        "blue_strat" => self.dataset.blue_strat = v.to_owned(),
+                                        "state" => self.dataset.sim_state = v.to_owned(),
+                                        "interventions" => {
+                                            if let Ok(c) = v.parse::<usize>() {
+                                                self.dataset.interventions_total = c;
+                                            }
+                                        }
+                                        "last_int" => {
+                                            self.dataset
+                                                .interventions_log
+                                                .push(format!("t{tick_num}: {v}"));
+                                            if self.dataset.interventions_log.len() > 8 {
+                                                self.dataset.interventions_log.remove(0);
+                                            }
+                                        }
+                                        col_key if col_key.starts_with("sd.") || col_key.starts_with("abm.") => {
+                                            if let Ok(val) = v.parse::<f64>() {
+                                                let entry = self
+                                                    .dataset
+                                                    .columns
+                                                    .entry(col_key.to_owned())
+                                                    .or_default();
+                                                if is_new_tick {
+                                                    entry.push(val);
+                                                } else if let Some(last) = entry.last_mut() {
+                                                    *last = val;
+                                                } else {
+                                                    entry.push(val);
+                                                }
+                                            }
+                                        }
+                                        _ => {}
+                                    }
+                                }
+                            }
+                            if is_new_tick {
+                                self.dataset.ticks.push(format!("t{tick_num}"));
+                            }
+                        } else if let Some(rest) = line.strip_prefix("ENTITIES|") {
+                            let mut entities = Vec::new();
+                            for item in rest.split('|') {
+                                let f: Vec<&str> = item.split(',').collect();
+                                if f.len() >= 10 {
+                                    let team = f[2].to_owned();
+                                    let def_b = if team == "red" { 90 } else { 270 };
+                                    entities.push(EntitySnap {
+                                        id: f[0].to_owned(),
+                                        kind: f[1].to_owned(),
+                                        team,
+                                        x: f[3].parse().unwrap_or(0),
+                                        y: f[4].parse().unwrap_or(0),
+                                        shield: f[5].parse().unwrap_or(0),
+                                        destroyed: f[6] == "1",
+                                        ammo: f[7].parse().unwrap_or(0),
+                                        fuel: f[8].parse().unwrap_or(0),
+                                        food: f[9].parse().unwrap_or(0),
+                                        bearing: f.get(10).and_then(|s| s.parse().ok()).unwrap_or(def_b),
+                                        radar: f.get(11).and_then(|s| s.parse().ok()).unwrap_or(5),
+                                        med: f.get(12).and_then(|s| s.parse().ok()).unwrap_or(0),
+                                    });
+                                }
+                            }
+                            self.dataset.entities = entities;
+                        }
+                    }
+                }
+            }
+        }
+        if closed {
+            self.session = None;
+            if self.dataset.sim_state == "running" {
+                self.dataset.sim_state = "completed".into();
+            }
+        }
+        if updated && self.tab >= 1 {
+            self.refresh_chart();
+        }
+        updated
+    }
+}
+
+impl HasArchitectureView for Page {
+    fn arch(&self) -> &ArchitectureView {
+        &self.arch
+    }
+    fn arch_mut(&mut self) -> &mut ArchitectureView {
+        &mut self.arch
+    }
+    fn canvas_key(&mut self, ev: &KeyEvent) -> bool {
+        self.arch.key(ev)
+    }
+}
+
+fn poll(p: &mut Page, now: f64, tx: &mut Tx) -> bool {
+    let changed = p.drain_stream();
+    if p.session.is_some() {
+        tx.wake_at(now + 0.12);
+    }
+    changed
+}
+
+fn bearing_arrow(bearing: i64) -> &'static str {
+    match ((bearing % 360) + 360) % 360 {
+        45..=134 => "→",
+        135..=224 => "↓",
+        225..=314 => "←",
+        _ => "↑",
+    }
+}
+
+fn cell_visible_to(entities: &[EntitySnap], x: i64, y: i64, viewer_team: &str) -> bool {
+    entities.iter().any(|e| {
+        !e.destroyed
+            && e.team == viewer_team
+            && e.radar > 0
+            && {
+                let dx = e.x - x;
+                let dy = e.y - y;
+                dx * dx + dy * dy <= e.radar * e.radar
+            }
+    })
+}
+
+fn short_tag(e: &EntitySnap) -> String {
+    if e.destroyed {
+        return "×".into();
+    }
+    match (e.kind.as_str(), e.team.as_str()) {
+        ("GameZone", _) => "Z".into(),
+        ("SupplyDepot", _) => "D".into(),
+        ("LogisticsUnit", _) => "L".into(),
+        ("MedicalUnit", _) => "M".into(),
+        ("GroundUnit", _) => bearing_arrow(e.bearing).into(),
+        _ => e.id.clone(),
+    }
+}
+
+// Command and bar icons: SVG path data on a 24-point grid, stroked 2 wide (the approved mock-up's).
+const I_START: &str = "M7 4v16l13-8Z";
+const I_RERUN: &str = "M21 12a9 9 0 1 1-3-6.7L21 8M21 3v5h-5";
+const I_PAUSE: &str = "M9 5v14M15 5v14";
+const I_STOP: &str = "M7 6h10a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H7a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1Z";
+const I_SHORTER: &str = "m11 19-7-7 7-7M20 19l-7-7 7-7";
+const I_LONGER: &str = "m13 5 7 7-7 7M4 5l7 7-7 7";
+const I_SPEED: &str = "m12 14 4-4M5.2 18a9 9 0 1 1 13.6 0";
+const I_SUPPLY: &str = "m21 8-9-5-9 5v8l9 5 9-5ZM3 8l9 5 9-5M12 13v8";
+const I_SERVICE: &str = "M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z";
+const I_DELAY: &str = "M3 12a9 9 0 1 0 18 0a9 9 0 1 0-18 0ZM12 7v5l3 2";
+const I_AI: &str = "M8 6h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2ZM9 2v4M15 2v4M9 18v4M15 18v4M2 9h4M2 15h4M18 9h4M18 15h4";
+const I_FOG: &str = "M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12ZM9 12a3 3 0 1 0 6 0a3 3 0 1 0-6 0Z";
+const I_SEED: &str = "M4 9h16M4 15h16M10 3 8 21M16 3l-2 18";
+const I_EXPORT: &str = "M12 3v12M7 10l5 5 5-5M5 21h14";
+const I_SHIELD: &str = "M12 3 5 6v6c0 4.5 3 7.5 7 9 4-1.5 7-4.5 7-9V6Z";
+
+/// The four resources (ammo, fuel, food, med): name, icon and bar colour, the same on unit cards,
+/// the depot stocks and the key.
+const RES: [(&str, &str, [f32; 3]); 4] = [
+    ("Ammo", "M12 5a7 7 0 1 0 0 14 7 7 0 0 0 0-14ZM12 2v5M12 17v5M2 12h5M17 12h5", [0.95, 0.64, 0.16]),
+    ("Fuel", "M12 3s6 6.5 6 11a6 6 0 0 1-12 0c0-4.5 6-11 6-11Z", [0.20, 0.68, 0.95]),
+    ("Food", "M6 3v6a2 2 0 0 0 4 0V3M8 11v10M17 3c-2 1.5-3 4-3 7h3v11", [0.32, 0.78, 0.44]),
+    ("Med", "M9 4h6v5h5v6h-5v5H9v-5H4V9h5Z", [0.92, 0.28, 0.62]),
+];
+
+fn rgb([r, g, b]: [f32; 3]) -> Color {
+    Color::p3a(r, g, b, 1.0)
+}
+
+/// `d` drawn `side` points square in `colour`; decorative, so out of the accessibility tree.
+fn icon(d: &str, side: f32, colour: Color) -> El {
+    // Stroke widths stay in points under a view box: scale the grid's 2 with the icon.
+    canvas(Shape::new().view_box(24.0, 24.0).stroke_svg(d, 2.0 * side / 24.0, LineCap::Round, colour))
+        .size(side, side)
+        .a11y_hidden()
+}
+
+/// The side's marker, as on the map: a red square or a blue dot.
+fn side_mark(red: bool) -> El {
+    let m = col().size(9.0, 9.0);
+    if red {
+        m.radius(2.0).fill(Color::p3a(0.78, 0.20, 0.20, 0.95))
+    } else {
+        m.radius(4.5).fill(Color::p3a(0.16, 0.40, 0.82, 0.95))
+    }
+}
+
+fn panel(k: &Skin) -> El {
+    col().gap(k.s(8.0)).padding(k.s(12.0)).radius(6.0).fill(k.surface).border(1.0, k.c.border_base)
+}
+
+/// A compact 36-point command: `name` is its tooltip and accessible label; it shows the icon `d`
+/// (none when empty), the side marker `mark` and `value`. `on` is the quiet selected style.
+fn command(name: String, d: &'static str, mark: Option<bool>, value: String, on: bool, k: &Skin) -> Button {
+    let link = k.link;
+    Button::new(name.clone())
+        .help(name)
+        .variant(if on { ButtonVariant::Neutral } else { ButtonVariant::Outline })
+        .control_size(ControlSize::ExtraLarge)
+        .label_with(move |font, ink| {
+            let ink = if on { link } else { ink };
+            row()
+                .gap(6.0)
+                .center_y()
+                .children((!d.is_empty()).then(|| icon(d, 18.0, ink)))
+                .children(mark.map(side_mark))
+                .children((!value.is_empty()).then(|| text(value).font(font).color(ink)))
+        })
+}
+
+fn progress_bar(ratio: f32, width: f32, height: f32, fill: Color, track: Color) -> El {
+    let clamped = ratio.clamp(0.0, 1.0);
+    let filled_w = (width * clamped).max(if clamped > 0.0 { 2.0 } else { 0.0 });
+    row()
+        .size(width, height)
+        .radius(height * 0.5)
+        .fill(track)
+        .child(col().size(filled_w, height).radius(height * 0.5).fill(fill))
+}
+
+fn unit_card(e: &EntitySnap, k: &Skin) -> El {
+    let is_red = e.team == "red";
+    let badge_bg = if e.destroyed {
+        Color::p3a(0.32, 0.32, 0.34, 0.9)
+    } else if is_red {
+        match e.kind.as_str() {
+            "LogisticsUnit" => Color::p3a(0.84, 0.44, 0.14, 0.95),
+            "MedicalUnit" => Color::p3a(0.84, 0.24, 0.52, 0.95),
+            _ => Color::p3a(0.78, 0.20, 0.20, 0.95),
+        }
+    } else {
+        match e.kind.as_str() {
+            "LogisticsUnit" => Color::p3a(0.12, 0.60, 0.64, 0.95),
+            "MedicalUnit" => Color::p3a(0.26, 0.58, 0.92, 0.95),
+            _ => Color::p3a(0.16, 0.40, 0.82, 0.95),
+        }
+    };
+
+    let shield_ratio = if e.destroyed {
+        0.0
+    } else if e.kind == "SupplyDepot" {
+        (e.shield as f32 / 14.0).clamp(0.0, 1.0)
+    } else {
+        (e.shield as f32 / 8.0).clamp(0.0, 1.0)
+    };
+    let shield_color = if shield_ratio > 0.6 {
+        Color::p3a(0.22, 0.74, 0.38, 1.0)
+    } else if shield_ratio > 0.3 {
+        Color::p3a(0.92, 0.68, 0.18, 1.0)
+    } else {
+        Color::p3a(0.86, 0.24, 0.24, 1.0)
+    };
+    let critical = !e.destroyed && shield_ratio <= 0.3;
+    let track = k.c.layer_02;
+
+    let label = e
+        .id
+        .replace("red-", "R")
+        .replace("blue-", "B")
+        .replace("log-", "L")
+        .replace("med-", "M")
+        .replace("depot", "DEP");
+
+    let badge = col()
+        .size(34.0, 18.0)
+        .radius(4.0)
+        .fill(badge_bg)
+        .center()
+        .child(text(label).font(k.ty.small).color(Color::WHITE));
+
+    let (a_max, f_max, fd_max) = match e.kind.as_str() {
+        "LogisticsUnit" => (30.0, 100.0, 40.0),
+        _ => (3.0, 10.0, 4.0),
+    };
+    let ammo = (0, e.ammo as f32 / a_max);
+    let fuel = (1, e.fuel as f32 / f_max);
+    let food = (2, e.food as f32 / fd_max);
+    let resources = match e.kind.as_str() {
+        "SupplyDepot" => vec![],
+        "MedicalUnit" => vec![(3, e.med as f32 / 8.0)],
+        "LogisticsUnit" => vec![ammo, fuel, food, (3, e.med as f32 / 16.0)],
+        _ => vec![ammo, fuel, food],
+    };
+    let bar = |name: &str, d: &str, ratio: f32, colour: Color| {
+        row()
+            .gap(6.0)
+            .center_y()
+            .help(name.to_owned())
+            .child(icon(d, 13.0, k.c.text_weak))
+            .child(progress_bar(ratio, 98.0, 6.0, colour, track))
+    };
+    let (word, word_colour) = if e.destroyed {
+        ("Destroyed", k.c.text_weak)
+    } else if critical {
+        ("Critical", k.c.danger.fg)
+    } else {
+        ("", k.c.text_weak)
+    };
+
+    col()
+        .w(136.0)
+        .gap(4.0)
+        .padding(8.0)
+        .radius(6.0)
+        .fill(if e.destroyed { Color::TRANSPARENT } else { k.c.layer_01 })
+        .border(1.0, if critical { k.c.danger.border } else { k.c.border_base })
+        .child(
+            row()
+                .w_full()
+                .center_y()
+                .child(badge)
+                .child(col().grow(1.0))
+                .child(text(word).font(k.ty.small).color(word_colour)),
+        )
+        .child(bar("Shield", I_SHIELD, shield_ratio, shield_color))
+        .children(resources.into_iter().map(|(i, ratio)| {
+            let (name, d, c) = RES[i];
+            bar(name, d, ratio.clamp(0.0, 1.0), rgb(c))
+        }))
+}
+
+/// One row of the depot stocks table: `name` (led by its icon `d`, if any), then each side's
+/// value and a bar full at `max`.
+#[allow(clippy::too_many_arguments)]
+fn stock_gauge_row(d: &str, name: &str, red: f64, blue: f64, max: f64, unit: &str, color: Color, k: &Skin) -> El {
+    let cell = |v: f64| {
+        row()
+            .w(112.0)
+            .gap(6.0)
+            .center_y()
+            .child(col().w(34.0).child(text(format!("{v:.0}{unit}")).font(k.ty.small).color(k.c.text_strong)))
+            .child(progress_bar((v / max).clamp(0.0, 1.0) as f32, 66.0, 6.0, color, k.c.layer_02))
+    };
+    row()
+        .center_y()
+        .child(
+            row()
+                .w(72.0)
+                .gap(6.0)
+                .center_y()
+                .children((!d.is_empty()).then(|| icon(d, 13.0, k.c.text_weak)))
+                .child(text(name.to_owned()).font(k.ty.small).color(k.c.text_strong)),
+        )
+        .child(cell(red))
+        .child(cell(blue))
+}
+
+fn tactical_map_view(p: &Page, k: &Skin) -> El {
+    let red_grd = Color::p3a(0.78, 0.20, 0.20, 0.95);
+    let red_log = Color::p3a(0.86, 0.46, 0.14, 0.95);
+    let red_med = Color::p3a(0.84, 0.24, 0.52, 0.95);
+    let red_dep = Color::p3a(0.95, 0.62, 0.12, 0.98);
+    let blue_grd = Color::p3a(0.16, 0.40, 0.82, 0.95);
+    let blue_log = Color::p3a(0.12, 0.60, 0.64, 0.95);
+    let blue_med = Color::p3a(0.26, 0.58, 0.92, 0.95);
+    let blue_dep = Color::p3a(0.18, 0.78, 0.86, 0.98);
+    let zone_fill = Color::p3a(0.88, 0.68, 0.16, 0.42);
+    let dead_fill = Color::p3a(0.32, 0.32, 0.34, 0.55);
+    let fog_fill = Color::p3a(0.08, 0.09, 0.12, 0.96);
+
+    let viewer_team = match p.fog_mode {
+        FogMode::Omniscient => None,
+        FogMode::RedView => Some("red"),
+        FogMode::BlueView => Some("blue"),
+    };
+
+    let w = p.dataset.grid_w;
+    let h = p.dataset.grid_h;
+    let cell_w = if w >= 40 { 17.5 } else if w > 15 { 24.0 } else { 44.0 };
+    let cell_h = if h >= 20 { 20.0 } else { 42.0 };
+    let gap_px = if w >= 40 { 1.0 } else { 2.0 };
+
+    let mut grid_rows = Vec::new();
+    for y in 0..h {
+        let mut cells = Vec::new();
+        for x in 0..w {
+            let in_sight = viewer_team
+                .is_none_or(|vt| cell_visible_to(&p.dataset.entities, x, y, vt));
+
+            let occupant = p
+                .dataset
+                .entities
+                .iter()
+                .find(|e| {
+                    e.x == x
+                        && e.y == y
+                        && e.kind != "GameZone"
+                        && !e.destroyed
+                        && (in_sight || viewer_team.is_some_and(|vt| e.team == vt))
+                })
+                .or_else(|| {
+                    p.dataset.entities.iter().find(|e| {
+                        e.x == x
+                            && e.y == y
+                            && e.kind != "GameZone"
+                            && (in_sight || viewer_team.is_some_and(|vt| e.team == vt))
+                    })
+                })
+                .or_else(|| p.dataset.entities.iter().find(|e| e.x == x && e.y == y));
+
+            let (bg, fg, label) = match occupant {
+                Some(e) if e.destroyed => (dead_fill, k.c.text_weak, short_tag(e)),
+                Some(e) if e.kind == "GameZone" => {
+                    (if in_sight { zone_fill } else { fog_fill }, k.c.text_strong, short_tag(e))
+                }
+                Some(e) if e.team == "red" && e.kind == "SupplyDepot" => (red_dep, Color::BLACK, short_tag(e)),
+                Some(e) if e.team == "red" && e.kind == "LogisticsUnit" => (red_log, Color::WHITE, short_tag(e)),
+                Some(e) if e.team == "red" && e.kind == "MedicalUnit" => (red_med, Color::WHITE, short_tag(e)),
+                Some(e) if e.team == "red" => (red_grd, Color::WHITE, short_tag(e)),
+                Some(e) if e.team == "blue" && e.kind == "SupplyDepot" => (blue_dep, Color::BLACK, short_tag(e)),
+                Some(e) if e.team == "blue" && e.kind == "LogisticsUnit" => (blue_log, Color::WHITE, short_tag(e)),
+                Some(e) if e.team == "blue" && e.kind == "MedicalUnit" => (blue_med, Color::WHITE, short_tag(e)),
+                Some(e) if e.team == "blue" => (blue_grd, Color::WHITE, short_tag(e)),
+                _ => (if in_sight { k.c.layer_01 } else { fog_fill }, k.c.text_weak, String::new()),
+            };
+
+            let cell = col()
+                .size(cell_w, cell_h)
+                .radius(2.0)
+                .fill(bg)
+                .center()
+                .child(text(label).font(k.ty.small).color(fg));
+            cells.push(cell);
+        }
+        grid_rows.push(row().gap(gap_px).children(cells));
+    }
+
+    let side_line = |red: bool, words: String| {
+        row()
+            .gap(6.0)
+            .center_y()
+            .child(side_mark(red))
+            .child(text(words).font(k.ty.small).color(k.c.text_weak))
+    };
+    let map_panel = col()
+        .radius(6.0)
+        .fill(k.surface)
+        .border(1.0, k.c.border_base)
+        .child(
+            row()
+                .w_full()
+                .flex_wrap()
+                .gap(k.s(16.0))
+                .center_y()
+                .px(14.0)
+                .py(10.0)
+                .fill(k.c.layer_02)
+                .child(text(format!("Battlefield · {w} × {h}")).font(k.ty.body_medium).color(k.c.text_strong))
+                .child(side_line(true, format!("Red: {}, {}", AI_DOCTRINES[p.red_ai_idx].0, p.dataset.red_strat)))
+                .child(side_line(false, format!("Blue: {}, {}", AI_DOCTRINES[p.blue_ai_idx].0, p.dataset.blue_strat))),
+        )
+        .child(col().gap(gap_px).padding(k.s(8.0)).children(grid_rows));
+
+    let d = &p.dataset;
+    let stocks = RES.iter().map(|(name, icon_d, c)| {
+        let key = name.to_lowercase();
+        let key = if key == "med" { "medical_supplies".to_owned() } else { key };
+        let max = match *name {
+            "Fuel" => 250.0,
+            "Med" => 80.0,
+            _ => 120.0,
+        };
+        stock_gauge_row(icon_d, name, d.last_val(&format!("sd.red_{key}")), d.last_val(&format!("sd.blue_{key}")), max, "", rgb(*c), k)
+    });
+    let queue = |side: &str| {
+        text(format!(
+            "{:.0} / {:.0}",
+            d.last_val(&format!("sd.{side}_pending_supply_requests")),
+            d.last_val(&format!("sd.{side}_pending_medical_requests"))
+        ))
+        .font(k.ty.small)
+        .color(k.c.text_strong)
+    };
+    let heading = |red: bool, words: &str| row().w(112.0).gap(6.0).center_y().child(side_mark(red)).child(k.overline(words, k.c.text_weak));
+    let stocks_panel = panel(k)
+        .w(320.0)
+        .gap(6.0)
+        .child(k.overline("Supply depot stocks", k.c.text_weak))
+        .child(row().child(col().w(72.0).child(k.overline("Stock", k.c.text_weak))).child(heading(true, "Red")).child(heading(false, "Blue")))
+        .children(stocks)
+        .child(stock_gauge_row(
+            "",
+            "Service",
+            d.last_val("sd.red_service_availability") * 100.0,
+            d.last_val("sd.blue_service_availability") * 100.0,
+            100.0,
+            "%",
+            k.accent,
+            k,
+        ))
+        .child(
+            row()
+                .help("Pending supply / medical requests")
+                .child(col().w(72.0).child(text("Q").font(k.ty.small).color(k.c.text_strong)))
+                .child(col().w(112.0).child(queue("red")))
+                .child(queue("blue")),
+        );
+
+    let force = |team: &str, other: &str, title: &str| {
+        let shown: Vec<&EntitySnap> = d
+            .entities
+            .iter()
+            .filter(|e| {
+                e.kind != "GameZone"
+                    && e.team == team
+                    && (viewer_team != Some(other) || cell_visible_to(&d.entities, e.x, e.y, other))
+            })
+            .collect();
+        let alive = shown.iter().filter(|e| !e.destroyed).count();
+        panel(k)
+            .w(320.0)
+            .grow(1.0)
+            .child(
+                row()
+                    .gap(6.0)
+                    .center_y()
+                    .child(side_mark(team == "red"))
+                    .child(k.overline(&format!("{title} force · {alive} of {} alive", shown.len()), k.c.text_weak)),
+            )
+            .child(row().w_full().flex_wrap().gap(6.0).children(shown.into_iter().map(|e| unit_card(e, k))))
+    };
+
+    let key_row = |mark: El, words: &str| {
+        row()
+            .gap(8.0)
+            .center_y()
+            .child(mark)
+            .child(text(words.to_owned()).font(k.ty.small).color(k.c.text_weak))
+    };
+    let swatch = |d: &str, c: Color| row().gap(6.0).center_y().child(icon(d, 13.0, k.c.text_weak)).child(col().size(14.0, 6.0).radius(3.0).fill(c));
+    let cell = |bg: Color, fg: Color, tag: &str| col().size(18.0, 18.0).radius(2.0).fill(bg).center().child(text(tag.to_owned()).font(k.ty.small).color(fg));
+    let cells = |cs: [(Color, Color, &str); 3]| row().gap(2.0).children(cs.map(|(bg, fg, tag)| cell(bg, fg, tag)));
+    let bars_key = col()
+        .w(320.0)
+        .grow(1.0)
+        .gap(8.0)
+        .child(key_row(swatch(I_SHIELD, Color::p3a(0.22, 0.74, 0.38, 1.0)), "Shield: green, then amber, then red as it drops"))
+        .children(RES.iter().map(|(name, d, c)| key_row(swatch(d, rgb(*c)), name)))
+        .child(
+            text("Bars are full at the unit's capacity. A red border marks a shield at 30% or less.")
+                .font(k.ty.small)
+                .color(k.c.text_weak),
+        );
+    let map_key = col()
+        .w(320.0)
+        .grow(1.0)
+        .gap(8.0)
+        .child(key_row(cell(red_grd, Color::WHITE, "↑"), "Red ground unit on the map, arrow is heading"))
+        .child(key_row(cell(blue_grd, Color::WHITE, "←"), "Blue ground unit on the map"))
+        .child(key_row(
+            cells([(red_dep, Color::BLACK, "D"), (red_log, Color::WHITE, "L"), (red_med, Color::WHITE, "M")]),
+            "Red support: D depot, L logistics, M medical",
+        ))
+        .child(key_row(
+            cells([(blue_dep, Color::BLACK, "D"), (blue_log, Color::WHITE, "L"), (blue_med, Color::WHITE, "M")]),
+            "Blue support: D depot, L logistics, M medical",
+        ))
+        .child(key_row(cell(zone_fill, k.c.text_strong, "Z"), "Objective zone"))
+        .child(key_row(cell(dead_fill, k.c.text_weak, "×"), "Destroyed unit"))
+        .child(key_row(cell(fog_fill, k.c.text_weak, ""), "Out of the viewer's sight (fog of war). Rear attacks deal +2 damage."));
+
+    col()
+        .w_full()
+        .gap(k.s(16.0))
+        .child(row().gap(k.s(16.0)).items_start().child(map_panel).child(stocks_panel))
+        .child(row().w_full().gap(k.s(16.0)).items_start().child(force("red", "blue", "Red")).child(force("blue", "red", "Blue")))
+        .child(
+            panel(k)
+                .w_full()
+                .child(k.overline("Key", k.c.text_weak))
+                .child(row().w_full().gap(k.s(24.0)).items_start().child(bars_key).child(map_key)),
+        )
+}
+
+fn view(p: &Page, cx: &mut Cx<Page>) -> El {
+    let mut look = p.look;
+    look.motion.reduced |= cx.system_reduced_motion();
+    let k = &Skin::new(look);
+    let live = p.session.is_some();
+    let paused = p.dataset.sim_state == "paused";
+
+    // Header: title, tick and seed, the result pop-up's reopener and the run state.
+    let state = &p.dataset.sim_state;
+    let tone = match state.as_str() {
+        "completed" => Some(k.c.success),
+        "running" | "starting" => Some(k.c.info),
+        "paused" => Some(k.c.warning),
+        "error" => Some(k.c.danger),
+        _ => None,
+    };
+    let (chip_bg, chip_fg) = tone.map_or((k.c.layer_02, k.c.text_weak), |t| (t.bg, t.fg));
+    let word = state.replace('-', " ");
+    let word = word.get(..1).unwrap_or_default().to_uppercase() + word.get(1..).unwrap_or_default();
+    let header = row()
+        .w_full()
+        .gap(k.s(12.0))
+        .center_y()
+        .child(text("R3AKT SimManager").font(TextStyle::new(16.0, 600.0)).color(k.c.text_strong).role("heading"))
+        .child(text("GroundSim 2.0").font(k.ty.small).color(k.c.text_weak))
+        .child(text(p.status_banner.clone()).font(k.ty.small).color(k.c.text_weak).live_region(LiveRegion::Polite))
+        .child(col().grow(1.0))
+        .child(
+            text(format!("Tick {} / {} · seed {}", p.dataset.current_tick, p.duration_ticks, p.seed))
+                .font(k.ty.mono)
+                .color(k.c.text_weak),
+        )
+        .children(p.dataset.result.as_ref().map(|_| {
+            Button::new("Show result")
+                .variant(ButtonVariant::Ghost)
+                .on_press(|s: &mut Page| s.result_open = true)
+                .build(k)
+        }))
+        .child(
+            row()
+                .h(22.0)
+                .px(10.0)
+                .radius(11.0)
+                .center_y()
+                .fill(chip_bg)
+                .child(text(word).font(k.ty.small_medium).color(chip_fg)),
+        );
+
+    // Commands: one panel, three labelled groups of compact icon buttons.
+    let group = |title: String, items: Vec<El>| {
+        col()
+            .gap(k.s(6.0))
+            .child(k.overline(&title, k.c.text_weak))
+            .child(row().gap(4.0).center_y().children(items))
+    };
+    let sep = || col().size(1.0, 24.0).fill(k.c.border_base);
+    let ai_short = |i: usize| AI_DOCTRINES[i].0.strip_prefix("MLP ").unwrap_or(AI_DOCTRINES[i].0).to_owned();
+
+    let experiments = EXPERIMENTS
+        .iter()
+        .enumerate()
+        .map(|(i, (label, _))| {
+            let letter = ((b'A' + i as u8) as char).to_string();
+            command((*label).to_owned(), "", None, letter, i == p.exp_idx, k)
+                .on_press(move |s: &mut Page| {
+                    s.exp_idx = i;
+                    s.seed = 42 + (i as u64);
+                    s.start_experiment();
+                })
+                .build(k)
+                .px(9.0)
+        })
+        .collect();
+
+    let (run_name, run_icon) = if live {
+        ("Restart", I_RERUN)
+    } else if p.dataset.result.is_some() {
+        ("Run again", I_RERUN)
+    } else {
+        ("Start", I_START)
+    };
+    let run = vec![
+        command(run_name.into(), run_icon, None, String::new(), false, k)
+            .variant(ButtonVariant::Contrast)
+            .on_press(|s: &mut Page| s.start_experiment())
+            .build(k)
+            .px(9.0),
+        command(
+            if paused { "Resume" } else { "Pause" }.into(),
+            if paused { I_START } else { I_PAUSE },
+            None,
+            String::new(),
+            false,
+            k,
+        )
+        .disabled(!live)
+        .on_press(|s: &mut Page| {
+            if s.dataset.sim_state == "paused" {
+                s.send_cmd("resume", "Resume simulation");
+            } else {
+                s.send_cmd("pause", "Pause simulation");
+            }
+        })
+        .build(k)
+        .px(9.0),
+        command("Stop".into(), I_STOP, None, String::new(), false, k)
+            .disabled(!live)
+            .on_press(|s: &mut Page| {
+                s.send_cmd("stop", "Stop simulation");
+                s.session = None;
+                s.dataset.sim_state = "stopped".into();
+            })
+            .build(k)
+            .px(9.0),
+        sep(),
+        command("Shorten the run by 40 ticks".into(), I_SHORTER, None, String::new(), false, k)
+            .on_press(|s: &mut Page| {
+                s.duration_ticks = s.duration_ticks.saturating_sub(40).max(40);
+                s.status_banner = format!("Duration set to {} ticks (click Restart to apply)", s.duration_ticks);
+            })
+            .build(k)
+            .px(9.0),
+        text(format!("{}t", p.duration_ticks)).font(k.ty.mono).color(k.c.text_strong),
+        command("Extend the run by 40 ticks".into(), I_LONGER, None, String::new(), false, k)
+            .on_press(|s: &mut Page| {
+                s.duration_ticks = (s.duration_ticks + 40).min(1000);
+                s.status_banner = format!("Duration set to {} ticks (click Restart to apply)", s.duration_ticks);
+            })
+            .build(k)
+            .px(9.0),
+        command(
+            format!("Speed: {}", if p.fast_mode { "Fast" } else { "Real-time" }),
+            I_SPEED,
+            None,
+            if p.fast_mode { "Fast" } else { "1×" }.into(),
+            false,
+            k,
+        )
+        .on_press(|s: &mut Page| {
+            s.fast_mode = !s.fast_mode;
+            s.status_banner = format!(
+                "Speed set to {} (takes effect on next Start/Restart)",
+                if s.fast_mode { "Fast" } else { "Real-Time" }
+            );
+        })
+        .build(k)
+        .px(9.0),
+    ];
+
+    let flag = |on: bool| if on { "on" } else { "off" };
+    let director = vec![
+        command(format!("Supply cut: {}", flag(p.supply_cut)), I_SUPPLY, None, String::new(), p.supply_cut, k)
+            .on_press(|s: &mut Page| {
+                s.supply_cut = !s.supply_cut;
+                let flag = if s.supply_cut { 1 } else { 0 };
+                s.send_cmd(
+                    &format!("disrupt red_supply_disrupted {flag}"),
+                    &format!("Red Supply Disruption = {flag}"),
+                );
+            })
+            .build(k)
+            .px(9.0),
+        command(format!("Service cut: {}", flag(p.service_cut)), I_SERVICE, None, String::new(), p.service_cut, k)
+            .on_press(|s: &mut Page| {
+                s.service_cut = !s.service_cut;
+                let flag = if s.service_cut { 1 } else { 0 };
+                s.send_cmd(
+                    &format!("disrupt red_service_disrupted {flag}"),
+                    &format!("Red Service Disruption = {flag}"),
+                );
+            })
+            .build(k)
+            .px(9.0),
+        command("Food + 2".into(), RES[2].1, None, "+2".into(), false, k)
+            .on_press(|s: &mut Page| {
+                s.food_rate += 2.0;
+                let r = s.food_rate;
+                s.send_cmd(&format!("set red_food_replenish_rate {r}"), &format!("Red Food Replenish Rate = {r}"));
+            })
+            .build(k)
+            .px(9.0),
+        command("Fuel + 2".into(), RES[1].1, None, "+2".into(), false, k)
+            .on_press(|s: &mut Page| {
+                s.fuel_rate += 2.0;
+                let r = s.fuel_rate;
+                s.send_cmd(&format!("set red_fuel_replenish_rate {r}"), &format!("Red Fuel Replenish Rate = {r}"));
+            })
+            .build(k)
+            .px(9.0),
+        sep(),
+        command(
+            format!("Info delay: {} ticks", p.dataset.info_delay),
+            I_DELAY,
+            None,
+            format!("{}t", p.dataset.info_delay),
+            false,
+            k,
+        )
+        .on_press(|s: &mut Page| {
+            let next = match s.dataset.info_delay {
+                0 => 3,
+                3 => 6,
+                _ => 0,
+            };
+            s.dataset.info_delay = next;
+            s.send_cmd(&format!("delay {next}"), &format!("Information Delay = {next} ticks"));
+        })
+        .build(k)
+        .px(9.0),
+        command(format!("Red AI: {}", AI_DOCTRINES[p.red_ai_idx].0), I_AI, Some(true), ai_short(p.red_ai_idx), false, k)
+            .on_press(|s: &mut Page| {
+                s.red_ai_idx = (s.red_ai_idx + 1) % AI_DOCTRINES.len();
+                s.status_banner = format!("Red AI set to {} (click Restart to apply)", AI_DOCTRINES[s.red_ai_idx].0);
+            })
+            .build(k)
+            .px(9.0),
+        command(format!("Blue AI: {}", AI_DOCTRINES[p.blue_ai_idx].0), I_AI, Some(false), ai_short(p.blue_ai_idx), false, k)
+            .on_press(|s: &mut Page| {
+                s.blue_ai_idx = (s.blue_ai_idx + 1) % AI_DOCTRINES.len();
+                s.status_banner = format!("Blue AI set to {} (click Restart to apply)", AI_DOCTRINES[s.blue_ai_idx].0);
+            })
+            .build(k)
+            .px(9.0),
+        command(
+            p.fog_mode.label().into(),
+            I_FOG,
+            None,
+            match p.fog_mode {
+                FogMode::Omniscient => "All",
+                FogMode::RedView => "Red",
+                FogMode::BlueView => "Blue",
+            }
+            .into(),
+            p.fog_mode != FogMode::Omniscient,
+            k,
+        )
+        .on_press(|s: &mut Page| {
+            s.fog_mode = s.fog_mode.next();
+            s.status_banner = format!("Visibility switched to {}", s.fog_mode.label());
+        })
+        .build(k)
+        .px(9.0),
+        command(format!("Seed: {} (+1 and restart)", p.seed), I_SEED, None, p.seed.to_string(), false, k)
+            .on_press(|s: &mut Page| {
+                s.seed = s.seed.wrapping_add(1);
+                s.start_experiment();
+            })
+            .build(k)
+            .px(9.0),
+        sep(),
+        command("Export SVGs".into(), I_EXPORT, None, String::new(), false, k)
+            .on_press(|s: &mut Page| s.export_svgs())
+            .build(k)
+            .px(9.0),
+    ];
+
+    let experiment = EXPERIMENTS[p.exp_idx].0.trim_start_matches("Exp ").replace(':', "");
+    let commands = panel(k).w_full().child(
+        row()
+            .w_full()
+            .flex_wrap()
+            .gap(k.s(24.0))
+            .items_start()
+            .child(group(format!("Experiment · {experiment}"), experiments))
+            .child(group("Run".into(), run))
+            .child(group("Director".into(), director)),
+    );
+
+    // Tabs: quiet, underlined when current.
+    let tabs = col()
+        .w_full()
+        .child(
+            row()
+                .gap(k.s(20.0))
+                .role("tablist")
+                .label("R3AKT SimManager Views")
+                .children(TABS.iter().enumerate().map(|(i, label)| {
+                    let current = i == p.tab;
+                    col()
+                        .child(
+                            Button::new(*label)
+                                .variant(if current { ButtonVariant::Ghost } else { ButtonVariant::GhostMuted })
+                                .control_size(ControlSize::ExtraLarge)
+                                .on_press(move |s: &mut Page| s.select_tab(i))
+                                .build(k)
+                                .px(4.0),
+                        )
+                        .child(col().w_full().h(2.0).fill(if current { k.accent } else { Color::TRANSPARENT }))
+                })),
+        )
+        .child(col().w_full().h(1.0).fill(k.c.border_base));
+
+    let body = if p.tab == 0 {
+        tactical_map_view(p, k).grow(1.0).shrink().min_h(0.0).scroll(ScrollSpec { stick_bottom: false })
+    } else {
+        architecture_view::main::<Page>(&p.arch, k, TABS[p.tab].to_owned())
+    };
+
+    let content = col()
+        .w_full()
+        .h_full()
+        .fill(k.c.page)
+        .padding(k.s(14.0))
+        .gap(k.s(12.0))
+        .child(header)
+        .child(commands)
+        .child(tabs)
+        .child(body);
+
+    // The scenario result: a modal pop-up over everything, reopened from the header.
+    let mut layer = Vec::new();
+    if let Some(res) = &p.dataset.result {
+        let winner = res.winner.to_lowercase();
+        let winner = winner.get(..1).unwrap_or_default().to_uppercase() + winner.get(1..).unwrap_or_default();
+        let line = |mark: Option<bool>, words: String| {
+            row()
+                .gap(6.0)
+                .center_y()
+                .children(mark.map(side_mark))
+                .child(text(words).font(k.ty.small).color(k.c.text_strong).wrap().shrink())
+        };
+        let tile = |title: &str, lines: [El; 2]| {
+            col()
+                .w(160.0)
+                .grow(1.0)
+                .gap(6.0)
+                .px(12.0)
+                .py(10.0)
+                .radius(6.0)
+                .fill(k.c.layer_02)
+                .border(1.0, k.c.border_muted)
+                .child(k.overline(title, k.c.text_weak))
+                .children(lines)
+        };
+        let tiles = row()
+            .w_full()
+            .flex_wrap()
+            .gap(8.0)
+            .child(tile("Score", [line(Some(true), format!("Red {}", res.red_score)), line(Some(false), format!("Blue {}", res.blue_score))]))
+            .child(tile("Units alive", [line(Some(true), format!("Red {}", res.red_alive)), line(Some(false), format!("Blue {}", res.blue_alive))]))
+            .child(tile(
+                "Service availability",
+                [line(Some(true), format!("Red {}%", res.red_svc)), line(Some(false), format!("Blue {}%", res.blue_svc))],
+            ))
+            .child(tile("Shortages", [line(None, res.shortages.clone()), col()]))
+            .child(tile("Recovery", [line(None, res.recoveries.clone()), col()]))
+            .child(tile(
+                "Checks",
+                [line(None, format!("Interventions {}", res.interventions)), line(None, format!("Conservation violations {}", res.violations))],
+            ));
+        let actions = row()
+            .w_full()
+            .gap(k.s(8.0))
+            .child(col().grow(1.0))
+            .child(
+                Button::new("Close")
+                    .variant(ButtonVariant::Outline)
+                    .control_size(ControlSize::Large)
+                    .on_press(|s: &mut Page| s.result_open = false)
+                    .build(k),
+            )
+            .child(
+                Button::new("Run again")
+                    .variant(ButtonVariant::Contrast)
+                    .control_size(ControlSize::Large)
+                    .label_with(|font, ink| {
+                        row()
+                            .gap(6.0)
+                            .center_y()
+                            .child(icon(I_RERUN, 16.0, ink))
+                            .child(text("Run again").font(font).color(ink))
+                    })
+                    .on_press(|s: &mut Page| s.start_experiment())
+                    .build(k),
+            );
+        Dialog::new("result", format!("Scenario complete: {winner}"))
+            .description(format!(
+                "{} · Red {} to Blue {} after {} ticks",
+                p.dataset.title, res.red_score, res.blue_score, res.ticks
+            ))
+            .open(p.result_open)
+            .fit()
+            .width(580.0)
+            .on_close(|s: &mut Page| s.result_open = false)
+            .child(
+                col()
+                    .w_full()
+                    .gap(k.s(12.0))
+                    .padding(k.s(20.0))
+                    .child(tiles)
+                    .child(
+                        text(format!("Reports saved to /tmp/r3akt-simmanager-exp-{}.csv and .json", p.exp_idx))
+                            .font(k.ty.small)
+                            .color(k.c.text_weak)
+                            .wrap()
+                            .w_full(),
+                    )
+                    .child(actions),
+            )
+            .build(k, &mut layer);
+    }
+    rune_kit::root(content, layer)
+}
+
+fn load_initial_dataset() -> Option<HybridDataset> {
+    let args = rune::extra_args();
+    if let Some(i) = args.iter().position(|a| a == "--csv")
+        && let Some(path) = args.get(i + 1)
+    {
+        return Some(
+            HybridDataset::from_csv(Path::new(path))
+                .unwrap_or_else(|e| panic!("failed to load --csv {path}: {e}")),
+        );
+    }
+    None
+}
+
+fn init() -> Page {
+    if let Some(ds) = load_initial_dataset() {
+        let mut p = Page::new(ds);
+        p.tab = 1; // Show Time Series when opened directly on a saved CSV
+        p.refresh_chart();
+        p
+    } else {
+        let mut p = Page::new(HybridDataset::empty("R3AKT SimManager"));
+        p.start_experiment(); // Auto-start Experiment E live so the user sees it immediately!
+        p
+    }
+}
+
+fn main() {
+    let args = rune::extra_args();
+    if let Some(i) = args.iter().position(|a| a == "--svg-dir") {
+        let dir = Path::new(args.get(i + 1).expect("--svg-dir needs a directory path"));
+        fs::create_dir_all(dir).expect("create svg output dir");
+        let ds = load_initial_dataset().unwrap_or_else(|| HybridDataset::empty("GroundSim 2.0"));
+        for (tab_idx, slug) in [
+            (1, "timeseries"),
+            (2, "stocks_backlogs"),
+            (3, "stock_and_flow"),
+            (4, "causal_loops"),
+        ] {
+            let av = ArchitectureView::new(Page::figure_for(&ds, tab_idx), SIZE);
+            let out = dir.join(format!("{slug}.svg"));
+            fs::write(&out, av.svg()).unwrap_or_else(|e| panic!("write {}: {e}", out.display()));
+        }
+        return;
+    }
+
+    let spec = AppSpec {
+        poll: Some(poll),
+        ..AppSpec::new("R3AKT SimManager — GroundSim 2.0", (1560.0, 920.0), init, view)
+    };
+    rune::App::new(spec).run();
+}

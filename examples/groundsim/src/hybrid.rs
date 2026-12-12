@@ -1,0 +1,2407 @@
+//! GroundSim 2.0 hybrid System Dynamics + Agent-Based Simulation bridge, support-unit behaviours,
+//! and resource-conserving rules (ADR-029).
+//!
+//! Individual unit inventories (`Entity.resources`) and `shield` remain authoritative in ABM;
+//! shared organization stocks remain authoritative in Simlin.
+
+use crate::{GroundRules, load_ground_metamodel, manhattan, number, text};
+use digitalrust_simulation::{
+    Action, Behaviour, Entity, Event, Goal, Observation, Publisher, Rules, Scenario, World,
+};
+use digitalrust_simulation_hybrid::{
+    AbmSignal, BindingSet, ExperimentConfig, ExperimentReport, ExperimentSummary,
+    HybridCoordinator, HybridDomainBridge, SimlinAdapter, StockReservationLedger,
+};
+use digitalrust_simulation_krabmaga::Krabmaga;
+use serde::{Deserialize, Serialize};
+use serde_json::{Value, json};
+use std::collections::BTreeMap;
+
+/// Maximum individual shield for health restoration caps.
+pub const MAX_UNIT_SHIELD: i64 = 8;
+
+/// Trainable strategic policy for `LogisticsUnit` and `MedicalUnit` (16 parameters, saved to
+/// `examples/groundsim/data/support-policy.json`). Replaces brittle ping-pong evasion with
+/// threat-aware detour routing, partner target deconfliction, and learned urgency weights.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct SupportPolicy {
+    // Logistics target selection weights
+    pub log_ammo_urgency: f64,
+    pub log_fuel_urgency: f64,
+    pub log_food_urgency: f64,
+    pub log_medic_resupply_bonus: f64,
+    pub log_distance_penalty: f64,
+    pub log_target_threat_penalty: f64,
+    pub log_partner_overlap_penalty: f64,
+    pub log_depot_reload_threshold: f64,
+    // Logistics & Medic detour movement weights
+    pub move_goal_weight: f64,
+    pub move_threat_avoid_weight: f64,
+    pub move_threat_radius: f64,
+    pub move_ally_cover_weight: f64,
+    // Medic triage & vanguard positioning weights
+    pub med_wound_urgency: f64,
+    pub med_distance_penalty: f64,
+    pub med_partner_overlap_penalty: f64,
+    pub med_vanguard_trail: f64,
+}
+
+impl Default for SupportPolicy {
+    fn default() -> Self {
+        Self {
+            log_ammo_urgency: 14.0,
+            log_fuel_urgency: 12.0,
+            log_food_urgency: 6.0,
+            log_medic_resupply_bonus: 18.0,
+            log_distance_penalty: 1.4,
+            log_target_threat_penalty: 8.0,
+            log_partner_overlap_penalty: 28.0,
+            log_depot_reload_threshold: 20.0,
+            move_goal_weight: 5.0,
+            move_threat_avoid_weight: 10.0,
+            move_threat_radius: 5.0,
+            move_ally_cover_weight: 1.5,
+            med_wound_urgency: 16.0,
+            med_distance_penalty: 1.5,
+            med_partner_overlap_penalty: 30.0,
+            med_vanguard_trail: 2.0,
+        }
+    }
+}
+
+impl SupportPolicy {
+    pub const PARAM_COUNT: usize = 16;
+
+    pub fn load_default() -> Self {
+        serde_json::from_str(include_str!("../data/support-policy.json")).unwrap_or_default()
+    }
+
+    pub fn to_flat(&self) -> Vec<f64> {
+        vec![
+            self.log_ammo_urgency,
+            self.log_fuel_urgency,
+            self.log_food_urgency,
+            self.log_medic_resupply_bonus,
+            self.log_distance_penalty,
+            self.log_target_threat_penalty,
+            self.log_partner_overlap_penalty,
+            self.log_depot_reload_threshold,
+            self.move_goal_weight,
+            self.move_threat_avoid_weight,
+            self.move_threat_radius,
+            self.move_ally_cover_weight,
+            self.med_wound_urgency,
+            self.med_distance_penalty,
+            self.med_partner_overlap_penalty,
+            self.med_vanguard_trail,
+        ]
+    }
+
+    pub fn from_flat(v: &[f64]) -> Result<Self, String> {
+        if v.len() != Self::PARAM_COUNT {
+            return Err(format!("expected {} SupportPolicy params, got {}", Self::PARAM_COUNT, v.len()));
+        }
+        Ok(Self {
+            log_ammo_urgency: v[0].clamp(0.5, 40.0),
+            log_fuel_urgency: v[1].clamp(0.5, 40.0),
+            log_food_urgency: v[2].clamp(0.5, 30.0),
+            log_medic_resupply_bonus: v[3].clamp(0.0, 50.0),
+            log_distance_penalty: v[4].clamp(0.1, 10.0),
+            log_target_threat_penalty: v[5].clamp(0.0, 30.0),
+            log_partner_overlap_penalty: v[6].clamp(0.0, 80.0),
+            log_depot_reload_threshold: v[7].clamp(8.0, 60.0),
+            move_goal_weight: v[8].clamp(0.5, 25.0),
+            move_threat_avoid_weight: v[9].clamp(0.0, 35.0),
+            move_threat_radius: v[10].clamp(2.0, 9.0),
+            move_ally_cover_weight: v[11].clamp(0.0, 10.0),
+            med_wound_urgency: v[12].clamp(1.0, 45.0),
+            med_distance_penalty: v[13].clamp(0.1, 10.0),
+            med_partner_overlap_penalty: v[14].clamp(0.0, 80.0),
+            med_vanguard_trail: v[15].clamp(1.0, 6.0),
+        })
+    }
+}
+
+/// Seeded operational strategy assigned to an organization at scenario start so battles
+/// exhibit genuine strategic diversity (flanking, pincer, breakthrough, balanced) while
+/// remaining 100% deterministic for any given seed.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum OperationalStrategy {
+    BalancedFront,
+    NorthHammer,
+    SouthHammer,
+    DoubleEnvelopment,
+    CenterSpearhead,
+    RearAmbush,
+    SupportHunter,
+}
+
+impl OperationalStrategy {
+    pub const ALL: [Self; 7] = [
+        Self::BalancedFront,
+        Self::NorthHammer,
+        Self::SouthHammer,
+        Self::DoubleEnvelopment,
+        Self::CenterSpearhead,
+        Self::RearAmbush,
+        Self::SupportHunter,
+    ];
+
+    pub fn from_seed(seed: u64, team_salt: u64) -> Self {
+        let mut x = seed.wrapping_mul(0x9e3779b97f4a7c15) ^ team_salt.wrapping_mul(0xbf58476d1ce4e5b9);
+        x ^= x >> 30;
+        x = x.wrapping_mul(0x94d049bb133111eb);
+        x ^= x >> 31;
+        Self::ALL[(x as usize) % Self::ALL.len()]
+    }
+
+    pub fn label(self) -> &'static str {
+        match self {
+            Self::BalancedFront => "Balanced Front",
+            Self::NorthHammer => "North Hammer",
+            Self::SouthHammer => "South Hammer",
+            Self::DoubleEnvelopment => "Double Envelopment",
+            Self::CenterSpearhead => "Center Spearhead",
+            Self::RearAmbush => "Rear Ambush",
+            Self::SupportHunter => "Support Hunter",
+        }
+    }
+
+    /// Assign each unit index (1..=10) a target sector zone id matching this operational plan.
+    fn target_zone_for_unit(self, unit_num: usize) -> &'static str {
+        match self {
+            Self::BalancedFront => match unit_num {
+                1..=3 => "zone-north",
+                4..=7 => "zone-center",
+                _ => "zone-south",
+            },
+            Self::NorthHammer => match unit_num {
+                1..=7 => "zone-north",
+                8..=9 => "zone-center",
+                _ => "zone-south",
+            },
+            Self::SouthHammer => match unit_num {
+                1 => "zone-north",
+                2..=3 => "zone-center",
+                _ => "zone-south",
+            },
+            Self::DoubleEnvelopment => match unit_num {
+                1..=5 => "zone-north",
+                _ => "zone-south",
+            },
+            Self::CenterSpearhead => match unit_num {
+                1 => "zone-north",
+                2..=9 => "zone-center",
+                _ => "zone-south",
+            },
+            Self::RearAmbush => match unit_num {
+                1..=2 => "zone-north",
+                3..=4 => "zone-south",
+                _ => "zone-center",
+            },
+            Self::SupportHunter => match unit_num {
+                1..=3 => "zone-north",
+                4..=6 => "zone-center",
+                _ => "zone-south",
+            },
+        }
+    }
+
+    /// Return tactical role tag for unit 1..=10 under this strategy:
+    /// `"flank_north"`, `"flank_south"`, `"hunter"`, `"reserve"`, or `"front"`.
+    pub fn unit_role(self, unit_num: usize) -> &'static str {
+        match self {
+            Self::RearAmbush => match unit_num {
+                1..=2 => "flank_north",
+                9..=10 => "flank_south",
+                5..=6 => "reserve",
+                _ => "front",
+            },
+            Self::SupportHunter => match unit_num {
+                1..=2 | 9..=10 => "hunter",
+                5..=6 => "reserve",
+                _ => "front",
+            },
+            Self::DoubleEnvelopment => match unit_num {
+                1..=2 => "flank_north",
+                9..=10 => "flank_south",
+                _ => "front",
+            },
+            Self::NorthHammer | Self::SouthHammer => match unit_num {
+                5..=6 => "reserve",
+                _ => "front",
+            },
+            _ => "front",
+        }
+    }
+}
+
+/// Compute cardinal bearing in degrees (0=N, 90=E, 180=S, 270=W) from a delta.
+pub fn bearing_from_delta(dx: i64, dy: i64, fallback: i64) -> i64 {
+    if dx == 0 && dy == 0 {
+        return fallback;
+    }
+    if dx.abs() >= dy.abs() {
+        if dx > 0 { 90 } else { 270 }
+    } else if dy < 0 {
+        0
+    } else {
+        180
+    }
+}
+
+/// Default initial bearing for a team (Red faces East 90°, Blue faces West 270°).
+pub fn default_bearing(team: &str) -> i64 {
+    if team == "red" { 90 } else { 270 }
+}
+
+/// Tactical attack aspect based on target's `bearing` vs vector from target -> attacker.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum AttackAspect {
+    Front,
+    Flank,
+    Rear,
+}
+
+impl AttackAspect {
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::Front => "front",
+            Self::Flank => "flank",
+            Self::Rear => "rear",
+        }
+    }
+    /// Extra damage awarded when striking from the flank (+1) or rear (+2).
+    pub fn bonus_damage(self) -> i64 {
+        match self {
+            Self::Front => 0,
+            Self::Flank => 1,
+            Self::Rear => 2,
+        }
+    }
+    /// Extra hit probability (%) awarded when striking from the flank (+10%) or rear (+25%).
+    pub fn bonus_effectiveness(self) -> i64 {
+        match self {
+            Self::Front => 0,
+            Self::Flank => 10,
+            Self::Rear => 25,
+        }
+    }
+}
+
+/// Determine whether an attacker at `(ax, ay)` strikes a target at `(tx, ty)` facing `target_bearing`
+/// from the Front, Flank, or Rear.
+pub fn compute_attack_aspect(ax: i64, ay: i64, tx: i64, ty: i64, target_bearing: i64) -> AttackAspect {
+    let vx = (ax - tx) as f64;
+    let vy = (ay - ty) as f64;
+    let len = vx.hypot(vy);
+    if len < 1e-9 {
+        return AttackAspect::Front;
+    }
+    // Bearing unit vector: 0=N(0,-1), 90=E(1,0), 180=S(0,1), 270=W(-1,0).
+    let rad = (target_bearing as f64).to_radians();
+    let fx = rad.sin();
+    let fy = -rad.cos();
+    let dot = ((vx * fx + vy * fy) / len).clamp(-1.0, 1.0);
+    let angle_deg = dot.acos().to_degrees();
+    if angle_deg >= 135.0 {
+        AttackAspect::Rear
+    } else if angle_deg >= 60.0 {
+        AttackAspect::Flank
+    } else {
+        AttackAspect::Front
+    }
+}
+
+/// Apply seeded operational strategies, tactical roles, and initial bearings to Red and Blue units.
+pub fn apply_seeded_strategies(scenario: &mut Scenario) -> (OperationalStrategy, OperationalStrategy) {
+    let red_strat = OperationalStrategy::from_seed(scenario.seed, 1);
+    let blue_strat = OperationalStrategy::from_seed(scenario.seed, 2);
+    for entity in &mut scenario.entities {
+        if matches!(entity.kind.as_str(), "GroundUnit" | "LogisticsUnit" | "MedicalUnit") {
+            let team = text(entity, "team").to_owned();
+            entity
+                .properties
+                .entry("bearing".into())
+                .or_insert_with(|| json!(default_bearing(&team)));
+            if entity.kind == "GroundUnit" {
+                let role = if let Some(n) = entity.id.strip_prefix("red-").and_then(|s| s.parse::<usize>().ok()) {
+                    red_strat.unit_role(n)
+                } else if let Some(n) = entity.id.strip_prefix("blue-").and_then(|s| s.parse::<usize>().ok()) {
+                    blue_strat.unit_role(n)
+                } else {
+                    "front"
+                };
+                entity.beliefs.insert("tactical_role".into(), json!(role));
+            }
+        }
+    }
+    for goal in &mut scenario.goals {
+        if let Some(num_str) = goal.owner.strip_prefix("red-")
+            && let Ok(num) = num_str.parse::<usize>()
+        {
+            goal.target = json!({ "zone": red_strat.target_zone_for_unit(num) });
+        } else if let Some(num_str) = goal.owner.strip_prefix("blue-")
+            && let Ok(num) = num_str.parse::<usize>()
+        {
+            goal.target = json!({ "zone": blue_strat.target_zone_for_unit(num) });
+        }
+    }
+    (red_strat, blue_strat)
+}
+
+/// Load the embedded GroundSim 2.0 XMILE resource model.
+pub fn load_groundsim_xmile() -> &'static str {
+    include_str!("../data/hybrid/groundsim-resources.xmile")
+}
+
+/// Load the embedded external variable-binding definitions.
+pub fn load_groundsim_bindings() -> Result<BindingSet, String> {
+    serde_json::from_str(include_str!("../data/hybrid/groundsim-bindings.json"))
+        .map_err(|e| format!("invalid GroundSim hybrid bindings: {e}"))
+}
+
+/// Load the 3-layer GroundSim metamodel widened to the 50x25 hybrid tactical grid (x: 0..=49, y: 0..=24).
+pub fn load_groundsim_hybrid_metamodel() -> Result<digitalrust_simulation::Metamodel, String> {
+    let mut model = load_ground_metamodel()?;
+    for kind in ["GroundUnit", "MedicalUnit", "LogisticsUnit"] {
+        if let Some(ty) = model.types.get_mut(kind) {
+            if let Some(bounds) = ty.constraints.get_mut("x") {
+                bounds.maximum = Some(49);
+            }
+            if let Some(bounds) = ty.constraints.get_mut("y") {
+                bounds.maximum = Some(24);
+            }
+        }
+    }
+    Ok(model)
+}
+
+/// Load the GroundSim 2.0 hybrid scenario (GroundUnit + LogisticsUnit + MedicalUnit).
+pub fn load_groundsim_hybrid_scenario() -> Result<Scenario, String> {
+    serde_json::from_str(include_str!("../data/hybrid/ground-hybrid-scenario.json"))
+        .map_err(|e| format!("invalid GroundSim hybrid scenario: {e}"))
+}
+
+/// Standard list of non-negative stocks checked every synchronization cycle.
+pub fn groundsim_non_negative_stocks() -> Vec<String> {
+    vec![
+        "red_ammo".into(),
+        "red_fuel".into(),
+        "red_food".into(),
+        "red_medical_supplies".into(),
+        "red_pending_supply_requests".into(),
+        "red_pending_medical_requests".into(),
+        "blue_ammo".into(),
+        "blue_fuel".into(),
+        "blue_food".into(),
+        "blue_medical_supplies".into(),
+        "blue_pending_supply_requests".into(),
+        "blue_pending_medical_requests".into(),
+    ]
+}
+
+fn is_unit_alive(e: &Entity) -> bool {
+    matches!(e.kind.as_str(), "GroundUnit" | "LogisticsUnit" | "MedicalUnit")
+        && !matches!(text(e, "operational_status"), "NOP" | "TNOPS")
+        && e.properties.get("destroyed").and_then(Value::as_bool) != Some(true)
+}
+
+fn cell_occupied_by_alive(entities: &[Entity], x: i64, y: i64, ignore_id: &str) -> bool {
+    entities.iter().any(|e| {
+        e.id != ignore_id
+            && is_unit_alive(e)
+            && number(e, "x") == x
+            && number(e, "y") == y
+    })
+}
+
+#[allow(clippy::too_many_arguments)]
+fn step_toward(
+    ax: i64,
+    ay: i64,
+    tx: i64,
+    ty: i64,
+    width: i64,
+    height: i64,
+    entities: &[Entity],
+    self_id: &str,
+) -> Option<(i64, i64)> {
+    let dx = (tx - ax).signum();
+    let dy = (ty - ay).signum();
+    let mut candidates = Vec::with_capacity(4);
+    if (tx - ax).abs() >= (ty - ay).abs() {
+        if dx != 0 {
+            candidates.push((ax + dx, ay));
+        }
+        if dy != 0 {
+            candidates.push((ax, ay + dy));
+        }
+    } else {
+        if dy != 0 {
+            candidates.push((ax, ay + dy));
+        }
+        if dx != 0 {
+            candidates.push((ax + dx, ay));
+        }
+    }
+    // Sidestep fallbacks to route around occupied cells.
+    for (nx, ny) in [(ax + 1, ay), (ax - 1, ay), (ax, ay + 1), (ax, ay - 1)] {
+        if !candidates.contains(&(nx, ny)) {
+            candidates.push((nx, ny));
+        }
+    }
+    candidates.into_iter().find(|&(nx, ny)| {
+        nx >= 0
+            && ny >= 0
+            && nx < width
+            && ny < height
+            && !cell_occupied_by_alive(entities, nx, ny, self_id)
+    })
+}
+
+/// Choose the highest-scoring unoccupied neighbor cell for a support unit, smoothly routing
+/// AROUND hostile combatants instead of oscillating 1-step-forward / 1-step-back!
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum SupportRiskProfile {
+    /// Logistics trucks stay conservative: wide threat radius, strong fire avoidance, prefer safe flanks.
+    LogisticsConservative,
+    /// Medics on active rescue: brave under fire, willing to push into enemy weapon range to save a wounded unit.
+    MedicCombatRescue,
+    /// Medics repositioning or reloading when not actively healing: moderate caution.
+    MedicTransit,
+}
+
+#[allow(clippy::too_many_arguments)]
+fn smart_support_step(
+    ax: i64,
+    ay: i64,
+    tx: i64,
+    ty: i64,
+    service_range: i64,
+    width: i64,
+    height: i64,
+    team: &str,
+    entities: &[Entity],
+    self_id: &str,
+    pol: &SupportPolicy,
+    risk: SupportRiskProfile,
+) -> Option<(i64, i64)> {
+    let cur_dist = manhattan(ax, ay, tx, ty) as f64;
+    let (threat_weight_mult, eff_threat_radius, range_bonus_mult, escape_dist) = match risk {
+        SupportRiskProfile::LogisticsConservative => (
+            1.6,
+            (pol.move_threat_radius + 1.5).max(5.5),
+            2.2,
+            4i64,
+        ),
+        SupportRiskProfile::MedicCombatRescue => (
+            0.2,
+            2.5,
+            4.5,
+            1i64,
+        ),
+        SupportRiskProfile::MedicTransit => (
+            0.6,
+            pol.move_threat_radius.max(3.5),
+            2.8,
+            2i64,
+        ),
+    };
+    // Recover previous step direction from current bearing so we penalize 180-degree ping-pong.
+    let cur_bearing = entities
+        .iter()
+        .find(|e| e.id == self_id)
+        .and_then(|e| e.properties.get("bearing"))
+        .and_then(Value::as_i64);
+    let prev_dir: Option<(i64, i64)> = match cur_bearing {
+        Some(0) => Some((0, -1)),
+        Some(90) => Some((1, 0)),
+        Some(180) => Some((0, 1)),
+        Some(270) => Some((-1, 0)),
+        _ => None,
+    };
+
+    // Check immediate danger at current cell so we allow reversing when an enemy is right on top of us.
+    let min_hostile_now = entities
+        .iter()
+        .filter(|e| e.kind == "GroundUnit" && is_unit_alive(e) && text(e, "team") != team)
+        .map(|e| manhattan(ax, ay, number(e, "x"), number(e, "y")))
+        .min()
+        .unwrap_or(99);
+
+    let mut best: Option<(f64, (i64, i64))> = None;
+
+    for (nx, ny) in [(ax + 1, ay), (ax - 1, ay), (ax, ay + 1), (ax, ay - 1)] {
+        if nx < 0
+            || ny < 0
+            || nx >= width
+            || ny >= height
+            || cell_occupied_by_alive(entities, nx, ny, self_id)
+        {
+            continue;
+        }
+        let next_dist_i = manhattan(nx, ny, tx, ty);
+        let next_dist = next_dist_i as f64;
+        let progress = (cur_dist - next_dist) * pol.move_goal_weight;
+
+        // Strong completion bonus when this step brings the unit inside service_range of its target!
+        let range_bonus = if service_range > 0 && next_dist_i <= service_range {
+            pol.move_goal_weight * range_bonus_mult
+        } else {
+            0.0
+        };
+
+        // Role-differentiated threat repulsion field:
+        // - LogisticsConservative: strong repulsion across full enemy weapon range (5.5+ cells).
+        // - MedicCombatRescue: minimal repulsion (0.2x, radius 2.5) so medics push under fire to heal.
+        let mut threat_pen = 0.0;
+        for e in entities {
+            if e.kind == "GroundUnit" && is_unit_alive(e) && text(e, "team") != team {
+                let d = manhattan(nx, ny, number(e, "x"), number(e, "y")) as f64;
+                if d <= eff_threat_radius {
+                    let scale = if d <= 2.0 { 1.0 } else { 0.55 };
+                    threat_pen += (eff_threat_radius + 1.0 - d)
+                        * pol.move_threat_avoid_weight
+                        * threat_weight_mult
+                        * scale;
+                }
+            }
+        }
+
+        // Anti-oscillation hysteresis: discourage immediate 180-degree reversal
+        // unless escaping an enemy inside this role's danger threshold.
+        let reverse_pen = if min_hostile_now > escape_dist
+            && prev_dir.is_some_and(|(pdx, pdy)| (nx - ax) == -pdx && (ny - ay) == -pdy)
+        {
+            pol.move_goal_weight * 2.5
+        } else {
+            0.0
+        };
+
+        // Mild preference for staying near friendly combat cover.
+        let near_allies = entities
+            .iter()
+            .filter(|e| {
+                e.kind == "GroundUnit"
+                    && is_unit_alive(e)
+                    && text(e, "team") == team
+                    && manhattan(nx, ny, number(e, "x"), number(e, "y")) <= 5
+            })
+            .count()
+            .min(3) as f64;
+        let cover_bonus = near_allies * pol.move_ally_cover_weight;
+
+        let score = progress + range_bonus - threat_pen - reverse_pen + cover_bonus;
+        if best.is_none_or(|(b, _)| score > b) {
+            best = Some((score, (nx, ny)));
+        }
+    }
+    best.map(|(_, pos)| pos)
+}
+
+/// Hybrid behaviour wrapper preserving any existing GroundUnit decision provider (`GroundBehaviour`,
+/// `TeamBehaviour`, `MlpPolicy`, `MlpV2Policy`, `MlpV3Policy`) while adding trainable
+/// `SupportPolicy`-driven `LogisticsUnit` and `MedicalUnit` support roles.
+pub struct HybridGroundBehaviour<B> {
+    inner: B,
+    red_support: SupportPolicy,
+    blue_support: SupportPolicy,
+}
+
+impl<B> HybridGroundBehaviour<B> {
+    pub fn new(inner: B) -> Self {
+        let pol = SupportPolicy::load_default();
+        Self {
+            inner,
+            red_support: pol.clone(),
+            blue_support: pol,
+        }
+    }
+
+    pub fn with_support_policies(mut self, red: SupportPolicy, blue: SupportPolicy) -> Self {
+        self.red_support = red;
+        self.blue_support = blue;
+        self
+    }
+
+    fn support_policy(&self, team: &str) -> &SupportPolicy {
+        if team == "red" {
+            &self.red_support
+        } else {
+            &self.blue_support
+        }
+    }
+}
+
+impl<B: Behaviour> Behaviour for HybridGroundBehaviour<B> {
+    fn can_act(&self, agent: &Entity) -> bool {
+        if agent.kind == "GroundUnit" {
+            self.inner.can_act(agent)
+        } else {
+            is_unit_alive(agent)
+        }
+    }
+
+    fn order(&self, agents: Vec<String>, world: &World) -> Vec<String> {
+        let mut ordered = self.inner.order(agents, world);
+        ordered.sort_by(|a, b| {
+            let ia = world.entities.get(a).map_or(0, |e| number(e, "initiative"));
+            let ib = world.entities.get(b).map_or(0, |e| number(e, "initiative"));
+            ib.cmp(&ia).then_with(|| a.cmp(b))
+        });
+        ordered
+    }
+
+    fn uses_co_located(&self) -> bool {
+        self.inner.uses_co_located()
+    }
+
+    fn observe(&self, agent: &Entity, observation: &Observation) -> BTreeMap<String, Value> {
+        if agent.kind == "GroundUnit" {
+            self.inner.observe(agent, observation)
+        } else {
+            agent.beliefs.clone()
+        }
+    }
+
+    fn propose(
+        &self,
+        agent: &Entity,
+        observation: &Observation,
+        goals: &[Goal],
+        seed: u64,
+    ) -> Option<Action> {
+        let (width, height) = observation
+            .entities
+            .iter()
+            .find(|e| e.kind == "Environment")
+            .map(|e| (number(e, "width"), number(e, "height")))
+            .unwrap_or((50, 25));
+
+        match agent.kind.as_str() {
+            "GroundUnit" => {
+                let ammo = agent.resources.get("ammo").copied().unwrap_or(0);
+                let fuel = agent.resources.get("fuel").copied().unwrap_or(0);
+                let shield = number(agent, "shield");
+
+                // Request medical care when wounded.
+                if shield <= 2 && agent.capabilities.iter().any(|c| c == "request_medical") {
+                    return Some(Action {
+                        actor: agent.id.clone(),
+                        capability: "request_medical".into(),
+                        payload: json!({ "team": text(agent, "team") }),
+                    });
+                }
+                // Request resupply when out of ammo or fuel. If already near an intact friendly
+                // SupplyDepot — or if all friendly LogisticsUnits are destroyed — go to the Depot directly!
+                if ammo == 0 || fuel == 0 {
+                    let team = text(agent, "team");
+                    let (ax, ay) = (number(agent, "x"), number(agent, "y"));
+                    let has_logistics = observation.entities.iter().any(|e| {
+                        e.kind == "LogisticsUnit" && is_unit_alive(e) && text(e, "team") == team
+                    });
+                    if let Some(depot) = observation.entities.iter().find(|e| {
+                        e.kind == "SupplyDepot"
+                            && text(e, "team") == team
+                            && e.properties.get("destroyed").and_then(Value::as_bool) != Some(true)
+                    }) {
+                        let (dx_pos, dy_pos) = (number(depot, "x"), number(depot, "y"));
+                        let dist = manhattan(ax, ay, dx_pos, dy_pos);
+                        if dist <= 2 {
+                            return Some(Action {
+                                actor: agent.id.clone(),
+                                capability: "load_from_depot".into(),
+                                payload: json!({ "depot": depot.id, "team": team }),
+                            });
+                        }
+                        if (!has_logistics || dist <= 8)
+                            && fuel > 0
+                            && let Some((nx, ny)) = step_toward(
+                                ax,
+                                ay,
+                                dx_pos,
+                                dy_pos,
+                                width,
+                                height,
+                                &observation.entities,
+                                &agent.id,
+                            )
+                        {
+                            return Some(Action {
+                                actor: agent.id.clone(),
+                                capability: "move".into(),
+                                payload: json!({ "dx": nx - ax, "dy": ny - ay }),
+                            });
+                        }
+                    }
+                    if agent.capabilities.iter().any(|c| c == "request_supply") {
+                        return Some(Action {
+                            actor: agent.id.clone(),
+                            capability: "request_supply".into(),
+                            payload: json!({ "team": team }),
+                        });
+                    }
+                }
+
+                let proposed = self.inner.propose(agent, observation, goals, seed);
+
+                // Fog-of-War aware tactical role execution:
+                // - "reserve": holds behind the front until tick >= 14 or an enemy enters radar range.
+                // - "flank_north" / "flank_south": swings wide along top/bottom edge into enemy rear
+                //   to strike enemy units from behind (rear-attack bonus) and raid support units.
+                // - "hunter": prioritizes any spotted hostile LogisticsUnit / MedicalUnit in radar range.
+                let team = text(agent, "team");
+                let (ax, ay) = (number(agent, "x"), number(agent, "y"));
+                let radar = number(agent, "radar").max(1);
+                let w_range = number(agent, "weapon_range").max(1);
+                let role = agent
+                    .beliefs
+                    .get("tactical_role")
+                    .and_then(Value::as_str)
+                    .unwrap_or("front");
+
+                // Visible hostile entities within this unit's radar (Fog of War).
+                let spotted_hostiles: Vec<&Entity> = observation
+                    .entities
+                    .iter()
+                    .filter(|e| {
+                        is_unit_alive(e)
+                            && text(e, "team") != team
+                            && {
+                                let dx = number(e, "x") - ax;
+                                let dy = number(e, "y") - ay;
+                                dx * dx + dy * dy <= radar * radar
+                            }
+                    })
+                    .collect();
+
+                let spotted_supports: Vec<&Entity> = spotted_hostiles
+                    .iter()
+                    .copied()
+                    .filter(|e| matches!(e.kind.as_str(), "LogisticsUnit" | "MedicalUnit"))
+                    .collect();
+
+                let spotted_depot: Option<&Entity> = observation.entities.iter().find(|e| {
+                    e.kind == "SupplyDepot"
+                        && text(e, "team") != team
+                        && e.properties.get("destroyed").and_then(Value::as_bool) != Some(true)
+                        && {
+                            let dx = number(e, "x") - ax;
+                            let dy = number(e, "y") - ay;
+                            dx * dx + dy * dy <= radar * radar
+                        }
+                });
+
+                // 1. Reserve role: hold back until tick 14 unless an enemy is spotted on radar.
+                if role == "reserve" && observation.tick < 14 && spotted_hostiles.is_empty() {
+                    return None;
+                }
+
+                // 2. Support Hunter / Flanker: prioritize hostile SupplyDepot or support units
+                //    spotted within Fog-of-War radar!
+                if matches!(role, "hunter" | "flank_north" | "flank_south")
+                    && (!spotted_supports.is_empty() || spotted_depot.is_some())
+                {
+                    let target_opt = spotted_supports
+                        .iter()
+                        .copied()
+                        .min_by_key(|e| (manhattan(ax, ay, number(e, "x"), number(e, "y")), e.id.clone()))
+                        .or(spotted_depot);
+                    if let Some(target) = target_opt {
+                        let (tx, ty) = (number(target, "x"), number(target, "y"));
+                        let dx = ax - tx;
+                        let dy = ay - ty;
+                        if ammo > 0 && dx * dx + dy * dy <= w_range * w_range {
+                            return Some(Action {
+                                actor: agent.id.clone(),
+                                capability: "shoot".into(),
+                                payload: json!({ "target": target.id }),
+                            });
+                        }
+                        if fuel > 0
+                            && let Some((nx, ny)) = step_toward(
+                                ax,
+                                ay,
+                                tx,
+                                ty,
+                                width,
+                                height,
+                                &observation.entities,
+                                &agent.id,
+                            )
+                        {
+                            return Some(Action {
+                                actor: agent.id.clone(),
+                                capability: "move".into(),
+                                payload: json!({ "dx": nx - ax, "dy": ny - ay }),
+                            });
+                        }
+                    }
+                }
+
+                // 3. Deep Flank / Rear Ambush maneuver: sweep along top (y=1) or bottom (y=height-2)
+                //    into the enemy rear (x=width-6 for Red, x=5 for Blue) before cutting inward!
+                if matches!(role, "flank_north" | "flank_south")
+                    && spotted_hostiles.is_empty()
+                    && fuel > 0
+                {
+                    let edge_y = if role == "flank_north" { 1 } else { height - 2 };
+                    let deep_x = if team == "red" { width - 6 } else { 5 };
+                    let reached_deep = if team == "red" { ax >= deep_x - 2 } else { ax <= deep_x + 2 };
+                    let (wx, wy) = if !reached_deep {
+                        // First reach the flank corridor, then advance deep behind enemy lines.
+                        if (ay - edge_y).abs() > 2 {
+                            (ax, edge_y)
+                        } else {
+                            (deep_x, edge_y)
+                        }
+                    } else {
+                        // Turn inward toward the enemy rear center to strike from behind!
+                        (deep_x, height / 2)
+                    };
+                    if let Some((nx, ny)) = step_toward(
+                        ax,
+                        ay,
+                        wx,
+                        wy,
+                        width,
+                        height,
+                        &observation.entities,
+                        &agent.id,
+                    ) {
+                        return Some(Action {
+                            actor: agent.id.clone(),
+                            capability: "move".into(),
+                            payload: json!({ "dx": nx - ax, "dy": ny - ay }),
+                        });
+                    }
+                }
+
+                // 4. Support Hunter sweep: when no enemies are on radar, push toward enemy rear
+                //    lanes where logistics and medics operate.
+                if role == "hunter" && spotted_hostiles.is_empty() && fuel > 0 {
+                    let rear_x = if team == "red" { width - 9 } else { 8 };
+                    let lane_y = if ay < height / 2 { 5 } else { height - 6 };
+                    if let Some((nx, ny)) = step_toward(
+                        ax,
+                        ay,
+                        rear_x,
+                        lane_y,
+                        width,
+                        height,
+                        &observation.entities,
+                        &agent.id,
+                    ) {
+                        return Some(Action {
+                            actor: agent.id.clone(),
+                            capability: "move".into(),
+                            payload: json!({ "dx": nx - ax, "dy": ny - ay }),
+                        });
+                    }
+                }
+
+                // 5. Endgame sweep & pincer surround: once all hostile combat GroundUnits are
+                // eliminated, coordinate surviving GroundUnits to flank, cut off, and destroy
+                // remaining hostile LogisticsUnit / MedicalUnit entities instead of idling at zones.
+                let enemy_combatants_left = observation.entities.iter().any(|e| {
+                    e.kind == "GroundUnit" && is_unit_alive(e) && text(e, "team") != team
+                });
+                if !enemy_combatants_left {
+                    let (ax, ay) = (number(agent, "x"), number(agent, "y"));
+                    let w_range = number(agent, "weapon_range").max(1);
+                    let mut enemy_supports: Vec<&Entity> = observation
+                        .entities
+                        .iter()
+                        .filter(|e| {
+                            matches!(e.kind.as_str(), "LogisticsUnit" | "MedicalUnit")
+                                && is_unit_alive(e)
+                                && text(e, "team") != team
+                        })
+                        .collect();
+                    enemy_supports.sort_by_key(|e| {
+                        (manhattan(ax, ay, number(e, "x"), number(e, "y")), e.id.clone())
+                    });
+
+                    if let Some(target) = enemy_supports.first() {
+                        let (tx, ty) = (number(target, "x"), number(target, "y"));
+                        let dx = ax - tx;
+                        let dy = ay - ty;
+                        if ammo > 0 && dx * dx + dy * dy <= w_range * w_range {
+                            return Some(Action {
+                                actor: agent.id.clone(),
+                                capability: "shoot".into(),
+                                payload: json!({ "target": target.id }),
+                            });
+                        }
+                        if fuel > 0 {
+                            // Assign each friendly GroundUnit a distinct pincer/cut-off slot
+                            // around the fleeing support unit (ahead, north flank, south flank, direct).
+                            let mut friendly_ids: Vec<&str> = observation
+                                .entities
+                                .iter()
+                                .filter(|e| {
+                                    e.kind == "GroundUnit"
+                                        && is_unit_alive(e)
+                                        && text(e, "team") == team
+                                })
+                                .map(|e| e.id.as_str())
+                                .collect();
+                            friendly_ids.sort_unstable();
+                            let slot = friendly_ids
+                                .iter()
+                                .position(|&id| id == agent.id.as_str())
+                                .unwrap_or(0)
+                                % 4;
+                            // Escape direction is away from the center toward the enemy's back edge.
+                            let escape_dx = if team == "red" { 2 } else { -2 };
+                            let (goal_x, goal_y) = match slot {
+                                0 => ((tx + escape_dx).clamp(0, width - 1), ty),
+                                1 => (tx, (ty - 2).clamp(0, height - 1)),
+                                2 => (tx, (ty + 2).clamp(0, height - 1)),
+                                _ => (tx, ty),
+                            };
+                            let (dest_x, dest_y) = if manhattan(ax, ay, goal_x, goal_y) <= 1 {
+                                (tx, ty)
+                            } else {
+                                (goal_x, goal_y)
+                            };
+                            if let Some((nx, ny)) = step_toward(
+                                ax,
+                                ay,
+                                dest_x,
+                                dest_y,
+                                width,
+                                height,
+                                &observation.entities,
+                                &agent.id,
+                            ) {
+                                return Some(Action {
+                                    actor: agent.id.clone(),
+                                    capability: "move".into(),
+                                    payload: json!({ "dx": nx - ax, "dy": ny - ay }),
+                                });
+                            }
+                        }
+                    }
+                }
+
+                let proposed = proposed?;
+                match proposed.capability.as_str() {
+                    "move" if fuel <= 0 => Some(Action {
+                        actor: agent.id.clone(),
+                        capability: "request_supply".into(),
+                        payload: json!({ "team": text(agent, "team"), "resource": "fuel" }),
+                    }),
+                    "shoot" if ammo <= 0 => Some(Action {
+                        actor: agent.id.clone(),
+                        capability: "request_supply".into(),
+                        payload: json!({ "team": text(agent, "team"), "resource": "ammo" }),
+                    }),
+                    _ => Some(proposed),
+                }
+            }
+            "LogisticsUnit" => {
+                let team = text(agent, "team");
+                let pol = self.support_policy(team);
+                let (ax, ay) = (number(agent, "x"), number(agent, "y"));
+                let range = number(agent, "service_range").max(1);
+                let cap = number(agent, "transfer_capacity").max(1);
+                let cargo_ammo = agent.resources.get("ammo").copied().unwrap_or(0);
+                let cargo_fuel = agent.resources.get("fuel").copied().unwrap_or(0);
+                let cargo_food = agent.resources.get("food").copied().unwrap_or(0);
+                let cargo_med = agent.resources.get("medical_supplies").copied().unwrap_or(0);
+                let total_cargo = cargo_ammo + cargo_fuel + cargo_food + cargo_med;
+
+                // Phase 1: If total cargo is low OR a critically needed resource (fuel/ammo/food/med)
+                // is depleted while friendly units need it, route back to the friendly SupplyDepot
+                // (provided the Depot actually has stock available in Simlin).
+                let fuel_starved = observation
+                    .entities
+                    .iter()
+                    .filter(|e| {
+                        e.kind == "GroundUnit"
+                            && is_unit_alive(e)
+                            && text(e, "team") == team
+                            && e.resources.get("fuel").copied().unwrap_or(0) <= 3
+                    })
+                    .count();
+                let ammo_starved = observation
+                    .entities
+                    .iter()
+                    .filter(|e| {
+                        e.kind == "GroundUnit"
+                            && is_unit_alive(e)
+                            && text(e, "team") == team
+                            && e.resources.get("ammo").copied().unwrap_or(0) <= 1
+                    })
+                    .count();
+                let med_starved = observation
+                    .entities
+                    .iter()
+                    .any(|e| {
+                        e.kind == "MedicalUnit"
+                            && is_unit_alive(e)
+                            && text(e, "team") == team
+                            && e.resources.get("medical_supplies").copied().unwrap_or(0) <= 2
+                    });
+                let sd_fuel = agent.beliefs.get(&format!("{team}_fuel")).and_then(Value::as_f64).unwrap_or(100.0);
+                let sd_ammo = agent.beliefs.get(&format!("{team}_ammo")).and_then(Value::as_f64).unwrap_or(100.0);
+                let sd_food = agent.beliefs.get(&format!("{team}_food")).and_then(Value::as_f64).unwrap_or(100.0);
+                let sd_med = agent.beliefs.get(&format!("{team}_medical_supplies")).and_then(Value::as_f64).unwrap_or(50.0);
+                let depot_has_stock = sd_fuel >= 10.0 || sd_ammo >= 3.0 || sd_food >= 4.0 || sd_med >= 4.0;
+
+                let needs_depot_reload = depot_has_stock
+                    && ((total_cargo as f64) <= pol.log_depot_reload_threshold
+                        || (cargo_fuel < 10 && fuel_starved >= 2 && sd_fuel >= 10.0)
+                        || (cargo_ammo < 3 && ammo_starved >= 2 && sd_ammo >= 3.0)
+                        || (cargo_med == 0 && med_starved && sd_med >= 4.0)
+                        || (cargo_ammo < 3 && cargo_fuel < 10 && cargo_food < 4));
+
+                if needs_depot_reload
+                    && let Some(depot) = observation.entities.iter().find(|e| {
+                        e.kind == "SupplyDepot"
+                            && text(e, "team") == team
+                            && e.properties.get("destroyed").and_then(Value::as_bool) != Some(true)
+                    })
+                {
+                    let (dx_pos, dy_pos) = (number(depot, "x"), number(depot, "y"));
+                    if manhattan(ax, ay, dx_pos, dy_pos) <= 2 {
+                        return Some(Action {
+                            actor: agent.id.clone(),
+                            capability: "load_from_depot".into(),
+                            payload: json!({ "depot": depot.id, "team": team }),
+                        });
+                    }
+                    if let Some((nx, ny)) = smart_support_step(
+                        ax,
+                        ay,
+                        dx_pos,
+                        dy_pos,
+                        2,
+                        width,
+                        height,
+                        team,
+                        &observation.entities,
+                        &agent.id,
+                        pol,
+                        SupportRiskProfile::LogisticsConservative,
+                    ) {
+                        return Some(Action {
+                            actor: agent.id.clone(),
+                            capability: "move".into(),
+                            payload: json!({ "x": nx, "y": ny }),
+                        });
+                    }
+                }
+
+                // Partner deconfliction: find other alive friendly LogisticsUnits so trucks split
+                // across sectors instead of both chasing the exact same unit!
+                let partner_positions: Vec<(i64, i64)> = observation
+                    .entities
+                    .iter()
+                    .filter(|e| {
+                        e.kind == "LogisticsUnit"
+                            && e.id != agent.id
+                            && is_unit_alive(e)
+                            && text(e, "team") == team
+                    })
+                    .map(|e| (number(e, "x"), number(e, "y")))
+                    .collect();
+
+                // Score all friendly GroundUnits and MedicalUnits using the trainable SupportPolicy.
+                let best_target = observation
+                    .entities
+                    .iter()
+                    .filter(|e| {
+                        matches!(e.kind.as_str(), "GroundUnit" | "MedicalUnit")
+                            && is_unit_alive(e)
+                            && text(e, "team") == team
+                    })
+                    .filter_map(|e| {
+                        let (ex, ey) = (number(e, "x"), number(e, "y"));
+                        let dist = manhattan(ax, ay, ex, ey) as f64;
+                        let (urgency, res_name, avail) = if e.kind == "MedicalUnit" {
+                            let m = e.resources.get("medical_supplies").copied().unwrap_or(0);
+                            if m > 4 || cargo_med <= 0 {
+                                return None;
+                            }
+                            ((5 - m) as f64 * pol.log_medic_resupply_bonus, "medical_supplies", cargo_med)
+                        } else {
+                            let ua = e.resources.get("ammo").copied().unwrap_or(0);
+                            let uf = e.resources.get("fuel").copied().unwrap_or(0);
+                            let ufd = e.resources.get("food").copied().unwrap_or(0);
+                            let mut opts = [
+                                (
+                                    if cargo_ammo > 0 { (3 - ua).max(0) as f64 * pol.log_ammo_urgency + if ua == 0 { pol.log_ammo_urgency } else { 0.0 } } else { -1.0 },
+                                    "ammo",
+                                    cargo_ammo,
+                                ),
+                                (
+                                    if cargo_fuel > 0 { (10 - uf).max(0) as f64 * (pol.log_fuel_urgency * 0.35) + if uf <= 2 { pol.log_fuel_urgency } else { 0.0 } } else { -1.0 },
+                                    "fuel",
+                                    cargo_fuel,
+                                ),
+                                (
+                                    if cargo_food > 0 { (4 - ufd).max(0) as f64 * pol.log_food_urgency } else { -1.0 },
+                                    "food",
+                                    cargo_food,
+                                ),
+                            ];
+                            opts.sort_by(|a, b| b.0.total_cmp(&a.0));
+                            if opts[0].0 <= 0.0 {
+                                return None;
+                            }
+                            opts[0]
+                        };
+
+                        // Threat near target (Logistics is conservative: checks full weapon range 5)
+                        let near_threats = observation
+                            .entities
+                            .iter()
+                            .filter(|h| {
+                                h.kind == "GroundUnit"
+                                    && is_unit_alive(h)
+                                    && text(h, "team") != team
+                                    && manhattan(ex, ey, number(h, "x"), number(h, "y")) <= 5
+                            })
+                            .count() as f64;
+
+                        // Partner overlap: penalize targets that a partner LogisticsUnit is already much closer to.
+                        let partner_closer = partner_positions.iter().any(|&(px, py)| {
+                            let pd = manhattan(px, py, ex, ey) as f64;
+                            pd + 2.0 < dist
+                        });
+                        let overlap_pen = if partner_closer {
+                            pol.log_partner_overlap_penalty
+                        } else {
+                            0.0
+                        };
+
+                        let score = urgency
+                            - dist * pol.log_distance_penalty
+                            - near_threats * pol.log_target_threat_penalty
+                            - overlap_pen;
+                        Some((score, e, res_name, avail))
+                    })
+                    .max_by(|a, b| a.0.total_cmp(&b.0));
+
+                if let Some((_, target, resource, avail)) = best_target {
+                    let (tx, ty) = (number(target, "x"), number(target, "y"));
+                    if manhattan(ax, ay, tx, ty) <= range {
+                        if target.kind == "GroundUnit" {
+                            // Combined convoy resupply pack: top up ammo + fuel + food in one stop!
+                            return Some(Action {
+                                actor: agent.id.clone(),
+                                capability: "transfer_supply".into(),
+                                payload: json!({
+                                    "target": target.id,
+                                    "team": team,
+                                    "resource": "pack",
+                                    "amount": cap,
+                                }),
+                            });
+                        }
+                        let unit_load = match resource {
+                            "ammo" => 3,
+                            "fuel" => 10,
+                            "food" => 4,
+                            "medical_supplies" => 8,
+                            _ => (cap / 10).max(3),
+                        };
+                        let amount = unit_load.min(avail);
+                        if amount > 0 {
+                            return Some(Action {
+                                actor: agent.id.clone(),
+                                capability: "transfer_supply".into(),
+                                payload: json!({
+                                    "target": target.id,
+                                    "team": team,
+                                    "resource": resource,
+                                    "amount": amount,
+                                }),
+                            });
+                        }
+                    } else if let Some((nx, ny)) = smart_support_step(
+                        ax,
+                        ay,
+                        tx,
+                        ty,
+                        range,
+                        width,
+                        height,
+                        team,
+                        &observation.entities,
+                        &agent.id,
+                        pol,
+                        SupportRiskProfile::LogisticsConservative,
+                    ) {
+                        return Some(Action {
+                            actor: agent.id.clone(),
+                            capability: "move".into(),
+                            payload: json!({ "x": nx, "y": ny }),
+                        });
+                    }
+                }
+                None
+            }
+            "MedicalUnit" => {
+                let team = text(agent, "team");
+                let pol = self.support_policy(team);
+                let (ax, ay) = (number(agent, "x"), number(agent, "y"));
+                let range = number(agent, "service_range").max(1);
+                let med_cargo = agent.resources.get("medical_supplies").copied().unwrap_or(0);
+
+                // Phase 1: Medics rely on LogisticsUnits for medical_supplies resupply.
+                // When medkit is empty (0), actively rendezvous with the nearest friendly LogisticsUnit
+                // carrying medical_supplies (or drive to SupplyDepot if no LogisticsUnit has any).
+                if med_cargo <= 1 {
+                    let best_log_with_med = observation
+                        .entities
+                        .iter()
+                        .filter(|e| {
+                            e.kind == "LogisticsUnit"
+                                && is_unit_alive(e)
+                                && text(e, "team") == team
+                                && e.resources.get("medical_supplies").copied().unwrap_or(0) > 0
+                        })
+                        .min_by_key(|e| manhattan(ax, ay, number(e, "x"), number(e, "y")));
+
+                    if med_cargo == 0 {
+                        if let Some(truck) = best_log_with_med {
+                            let (lx, ly) = (number(truck, "x"), number(truck, "y"));
+                            let log_range = number(truck, "service_range").max(1);
+                            if manhattan(ax, ay, lx, ly) > log_range
+                                && let Some((nx, ny)) = smart_support_step(
+                                    ax,
+                                    ay,
+                                    lx,
+                                    ly,
+                                    log_range,
+                                    width,
+                                    height,
+                                    team,
+                                    &observation.entities,
+                                    &agent.id,
+                                    pol,
+                                    SupportRiskProfile::MedicTransit,
+                                )
+                            {
+                                return Some(Action {
+                                    actor: agent.id.clone(),
+                                    capability: "move".into(),
+                                    payload: json!({ "x": nx, "y": ny }),
+                                });
+                            }
+                            return Some(Action {
+                                actor: agent.id.clone(),
+                                capability: "request_supply".into(),
+                                payload: json!({ "team": team, "resource": "medical_supplies" }),
+                            });
+                        } else if let Some(depot) = observation.entities.iter().find(|e| {
+                            e.kind == "SupplyDepot"
+                                && text(e, "team") == team
+                                && e.properties.get("destroyed").and_then(Value::as_bool) != Some(true)
+                        }) {
+                            let (dx_pos, dy_pos) = (number(depot, "x"), number(depot, "y"));
+                            if manhattan(ax, ay, dx_pos, dy_pos) <= 2 {
+                                return Some(Action {
+                                    actor: agent.id.clone(),
+                                    capability: "load_from_depot".into(),
+                                    payload: json!({ "depot": depot.id, "team": team }),
+                                });
+                            }
+                            if let Some((nx, ny)) = smart_support_step(
+                                ax,
+                                ay,
+                                dx_pos,
+                                dy_pos,
+                                2,
+                                width,
+                                height,
+                                team,
+                                &observation.entities,
+                                &agent.id,
+                                pol,
+                                SupportRiskProfile::MedicTransit,
+                            ) {
+                                return Some(Action {
+                                    actor: agent.id.clone(),
+                                    capability: "move".into(),
+                                    payload: json!({ "x": nx, "y": ny }),
+                                });
+                            }
+                        }
+                    } else if best_log_with_med.is_none()
+                        && let Some(depot) = observation.entities.iter().find(|e| {
+                            e.kind == "SupplyDepot"
+                                && text(e, "team") == team
+                                && e.properties.get("destroyed").and_then(Value::as_bool) != Some(true)
+                        })
+                    {
+                        let (dx_pos, dy_pos) = (number(depot, "x"), number(depot, "y"));
+                        if manhattan(ax, ay, dx_pos, dy_pos) <= 2 {
+                            return Some(Action {
+                                actor: agent.id.clone(),
+                                capability: "load_from_depot".into(),
+                                payload: json!({ "depot": depot.id, "team": team }),
+                            });
+                        }
+                        if let Some((nx, ny)) = smart_support_step(
+                            ax,
+                            ay,
+                            dx_pos,
+                            dy_pos,
+                            2,
+                            width,
+                            height,
+                            team,
+                            &observation.entities,
+                            &agent.id,
+                            pol,
+                            SupportRiskProfile::MedicTransit,
+                        ) {
+                            return Some(Action {
+                                actor: agent.id.clone(),
+                                capability: "move".into(),
+                                payload: json!({ "x": nx, "y": ny }),
+                            });
+                        }
+                    }
+                }
+
+                // Partner deconfliction for Medics so the two medics cover different wounded units.
+                let partner_meds: Vec<(i64, i64)> = observation
+                    .entities
+                    .iter()
+                    .filter(|e| {
+                        e.kind == "MedicalUnit"
+                            && e.id != agent.id
+                            && is_unit_alive(e)
+                            && text(e, "team") == team
+                    })
+                    .map(|e| (number(e, "x"), number(e, "y")))
+                    .collect();
+
+                // Phase 2: Triage the highest-priority wounded friendly unit (GroundUnit, LogisticsUnit,
+                // or partner MedicalUnit).
+                if med_cargo > 0
+                    && let Some((_, wounded)) = observation
+                        .entities
+                        .iter()
+                        .filter(|e| {
+                            e.id != agent.id
+                                && matches!(e.kind.as_str(), "GroundUnit" | "LogisticsUnit" | "MedicalUnit")
+                                && is_unit_alive(e)
+                                && text(e, "team") == team
+                                && {
+                                    let max_sh = if e.kind == "GroundUnit" { MAX_UNIT_SHIELD } else { 5 };
+                                    number(e, "shield") < max_sh
+                                }
+                        })
+                        .map(|e| {
+                            let (ex, ey) = (number(e, "x"), number(e, "y"));
+                            let dist = manhattan(ax, ay, ex, ey) as f64;
+                            let max_sh = if e.kind == "GroundUnit" { MAX_UNIT_SHIELD } else { 5 };
+                            let missing = (max_sh - number(e, "shield")) as f64;
+                            let role_mult = if e.kind == "GroundUnit" { 1.0 } else { 0.85 };
+                            let partner_closer = partner_meds
+                                .iter()
+                                .any(|&(px, py)| (manhattan(px, py, ex, ey) as f64) + 2.0 < dist);
+                            let score = missing * pol.med_wound_urgency * role_mult
+                                - dist * pol.med_distance_penalty
+                                - if partner_closer { pol.med_partner_overlap_penalty } else { 0.0 };
+                            (score, e)
+                        })
+                        .max_by(|a, b| a.0.total_cmp(&b.0))
+                {
+                    let (tx, ty) = (number(wounded, "x"), number(wounded, "y"));
+                    if manhattan(ax, ay, tx, ty) <= range {
+                        return Some(Action {
+                            actor: agent.id.clone(),
+                            capability: "restore_health".into(),
+                            payload: json!({ "target": wounded.id, "team": team }),
+                        });
+                    } else if let Some((nx, ny)) = smart_support_step(
+                        ax,
+                        ay,
+                        tx,
+                        ty,
+                        range,
+                        width,
+                        height,
+                        team,
+                        &observation.entities,
+                        &agent.id,
+                        pol,
+                        SupportRiskProfile::MedicCombatRescue,
+                    ) {
+                        return Some(Action {
+                            actor: agent.id.clone(),
+                            capability: "move".into(),
+                            payload: json!({ "x": nx, "y": ny }),
+                        });
+                    }
+                }
+
+                // Phase 3: Forward triage positioning — split north/south behind the vanguard!
+                let mut friendlies: Vec<(i64, i64)> = observation
+                    .entities
+                    .iter()
+                    .filter(|e| e.kind == "GroundUnit" && is_unit_alive(e) && text(e, "team") == team)
+                    .map(|e| (number(e, "x"), number(e, "y")))
+                    .collect();
+                if !friendlies.is_empty() {
+                    if team == "red" {
+                        friendlies.sort_by_key(|(x, _)| -*x);
+                    } else {
+                        friendlies.sort_by_key(|(x, _)| *x);
+                    }
+                    let vanguard = &friendlies[..friendlies.len().min(4)];
+                    let front_x = vanguard.iter().map(|(x, _)| *x).sum::<i64>() / vanguard.len() as i64;
+                    let front_y = vanguard.iter().map(|(_, y)| *y).sum::<i64>() / vanguard.len() as i64;
+                    let trail = pol.med_vanguard_trail.round() as i64;
+                    let trail_x = if team == "red" {
+                        (front_x - trail).max(0)
+                    } else {
+                        (front_x + trail).min(width - 1)
+                    };
+                    // Offset med-1 north and med-2 south by 2 cells to cover both wings cleanly.
+                    let wing_y = if agent.id.ends_with("-1") {
+                        (front_y - 2).max(1)
+                    } else {
+                        (front_y + 2).min(height - 2)
+                    };
+                    if manhattan(ax, ay, trail_x, wing_y) > 1
+                        && let Some((nx, ny)) = smart_support_step(
+                            ax,
+                            ay,
+                            trail_x,
+                            wing_y,
+                            1,
+                            width,
+                            height,
+                            team,
+                            &observation.entities,
+                            &agent.id,
+                            pol,
+                            SupportRiskProfile::MedicTransit,
+                        )
+                    {
+                        return Some(Action {
+                            actor: agent.id.clone(),
+                            capability: "move".into(),
+                            payload: json!({ "x": nx, "y": ny }),
+                        });
+                    }
+                }
+                None
+            }
+            _ => None,
+        }
+    }
+}
+
+/// Hybrid rules wrapper delegating standard combat/movement/zone scoring to `GroundRules`
+/// while enforcing individual resource consumption, support transfers, and conservation.
+pub struct HybridGroundRules {
+    inner: GroundRules,
+    round_ledger: StockReservationLedger,
+}
+
+impl Default for HybridGroundRules {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
+impl HybridGroundRules {
+    pub fn new() -> Self {
+        Self {
+            inner: GroundRules,
+            round_ledger: StockReservationLedger::default(),
+        }
+    }
+
+    fn sd_stock_key(team: &str, resource: &str) -> String {
+        match resource {
+            "medical" | "medical_supplies" => format!("{team}_medical_supplies"),
+            other => format!("{team}_{other}"),
+        }
+    }
+}
+
+impl Rules for HybridGroundRules {
+    fn begin_round(
+        &mut self,
+        world: &mut World,
+        seed: u64,
+    ) -> Vec<(String, Option<String>, Value)> {
+        let mut events = self.inner.begin_round(world, seed);
+
+        // Initialize per-round stock reservation ledger from SD values exposed on Environment.
+        let mut snap = BTreeMap::new();
+        if let Some(env) = world.entities.values().find(|e| e.kind == "Environment") {
+            for (k, v) in &env.beliefs {
+                if let Some(f) = v.as_f64() {
+                    snap.insert(k.clone(), f);
+                }
+            }
+        }
+        self.round_ledger.reset_from_snapshot(&snap);
+
+        // Recurring sustenance consumption (Food) every 3 ticks per alive GroundUnit.
+        if world.tick.is_multiple_of(3) {
+            let unit_ids: Vec<String> = world
+                .entities
+                .values()
+                .filter(|e| e.kind == "GroundUnit" && is_unit_alive(e))
+                .map(|e| e.id.clone())
+                .collect();
+
+            for id in unit_ids {
+                if let Some(unit) = world.entities.get_mut(&id) {
+                    let team = text(unit, "team").to_owned();
+                    let food = unit.resources.get("food").copied().unwrap_or(0);
+                    if food > 0 {
+                        unit.resources.insert("food".into(), food - 1);
+                        events.push((
+                            "hybrid.resource_consumed".into(),
+                            Some(id),
+                            json!({ "team": team, "resource": "food", "amount": 1 }),
+                        ));
+                    } else {
+                        // Sustenance shortage degrades wellbeing (shield down to min 1) and raises demand.
+                        let shield = number(unit, "shield");
+                        if shield > 1 {
+                            unit.properties.insert("shield".into(), json!(shield - 1));
+                        }
+                        events.push((
+                            "hybrid.supply_requested".into(),
+                            Some(id),
+                            json!({ "team": team, "resource": "food", "count": 1 }),
+                        ));
+                    }
+                }
+            }
+        }
+        events
+    }
+
+    fn apply(
+        &mut self,
+        world: &mut World,
+        action: Action,
+        seed: u64,
+    ) -> Result<Vec<(String, Option<String>, Value)>, String> {
+        let actor = world
+            .entities
+            .get(&action.actor)
+            .ok_or_else(|| format!("unknown actor {}", action.actor))?
+            .clone();
+
+        match (actor.kind.as_str(), action.capability.as_str()) {
+            ("GroundUnit", "move") => {
+                let fuel = actor.resources.get("fuel").copied().unwrap_or(0);
+                if fuel < 1 {
+                    return Err("insufficient fuel for movement".into());
+                }
+                let dx = action.payload.get("dx").and_then(Value::as_i64).unwrap_or(0);
+                let dy = action.payload.get("dy").and_then(Value::as_i64).unwrap_or(0);
+                let nx = number(&actor, "x") + dx;
+                let ny = number(&actor, "y") + dy;
+                if world.entities.values().any(|e| {
+                    e.id != actor.id
+                        && is_unit_alive(e)
+                        && number(e, "x") == nx
+                        && number(e, "y") == ny
+                }) {
+                    return Err(format!("cell ({nx}, {ny}) is already occupied by another unit"));
+                }
+                let team = text(&actor, "team").to_owned();
+                let mut events = self.inner.apply(world, action.clone(), seed)?;
+                if let Some(u) = world.entities.get_mut(&action.actor) {
+                    u.resources.insert("fuel".into(), fuel - 1);
+                    let cur_b = u
+                        .properties
+                        .get("bearing")
+                        .and_then(Value::as_i64)
+                        .unwrap_or_else(|| default_bearing(&team));
+                    u.properties
+                        .insert("bearing".into(), json!(bearing_from_delta(dx, dy, cur_b)));
+                }
+                events.push((
+                    "hybrid.resource_consumed".into(),
+                    Some(action.actor),
+                    json!({ "team": team, "resource": "fuel", "amount": 1 }),
+                ));
+                Ok(events)
+            }
+            ("GroundUnit", "shoot") => {
+                let ammo = actor.resources.get("ammo").copied().unwrap_or(0);
+                if ammo < 1 {
+                    return Err("insufficient ammo for action".into());
+                }
+                let team = text(&actor, "team").to_owned();
+                let target_id = action
+                    .payload
+                    .get("target")
+                    .and_then(Value::as_str)
+                    .unwrap_or_default()
+                    .to_owned();
+
+                // Compute bearing & rear/flank attack aspect BEFORE executing the shot.
+                let (ax, ay) = (number(&actor, "x"), number(&actor, "y"));
+                let (tx, ty, target_bearing, aspect) = if let Some(target) = world.entities.get(&target_id) {
+                    let tx = number(target, "x");
+                    let ty = number(target, "y");
+                    let t_team = text(target, "team");
+                    let tb = target
+                        .properties
+                        .get("bearing")
+                        .and_then(Value::as_i64)
+                        .unwrap_or_else(|| default_bearing(t_team));
+                    (tx, ty, tb, compute_attack_aspect(ax, ay, tx, ty, tb))
+                } else {
+                    (ax, ay, 0, AttackAspect::Front)
+                };
+
+                // Turn attacker to face target.
+                if let Some(u) = world.entities.get_mut(&action.actor) {
+                    let cur_b = u
+                        .properties
+                        .get("bearing")
+                        .and_then(Value::as_i64)
+                        .unwrap_or_else(|| default_bearing(&team));
+                    u.properties.insert(
+                        "bearing".into(),
+                        json!(bearing_from_delta(tx - ax, ty - ay, cur_b)),
+                    );
+                }
+
+                // If targeting a hostile SupplyDepot, resolve facility raid directly.
+                if let Some(depot) = world.entities.get(&target_id).cloned()
+                    && depot.kind == "SupplyDepot"
+                {
+                    if text(&depot, "team") == team
+                        || depot.properties.get("destroyed").and_then(Value::as_bool) == Some(true)
+                    {
+                        return Err("cannot shoot friendly or destroyed depot".into());
+                    }
+                    let w_range = number(&actor, "weapon_range").max(1);
+                    let dx = ax - tx;
+                    let dy = ay - ty;
+                    if dx * dx + dy * dy > w_range * w_range {
+                        return Err("depot outside weapon range".into());
+                    }
+                    let dmg = number(&actor, "damage").max(1);
+                    let new_shield = (number(&depot, "shield") - dmg).max(0);
+                    if let Some(u) = world.entities.get_mut(&action.actor) {
+                        u.resources.insert("ammo".into(), ammo - 1);
+                    }
+                    if let Some(d) = world.entities.get_mut(&target_id) {
+                        d.properties.insert("shield".into(), json!(new_shield));
+                        if new_shield == 0 {
+                            d.properties.insert("destroyed".into(), json!(true));
+                            d.properties
+                                .insert("operational_status".into(), json!("NOP"));
+                        }
+                    }
+                    let mut events = vec![
+                        (
+                            "interaction.shot".into(),
+                            Some(action.actor.clone()),
+                            json!({ "target": target_id, "hit": true, "damage": dmg, "shield": new_shield }),
+                        ),
+                        (
+                            "hybrid.resource_consumed".into(),
+                            Some(action.actor),
+                            json!({ "team": team, "resource": "ammo", "amount": 1 }),
+                        ),
+                    ];
+                    if new_shield == 0 {
+                        events.push((
+                            "entity.destroyed".into(),
+                            Some(target_id),
+                            json!({ "x": tx, "y": ty, "kind": "SupplyDepot" }),
+                        ));
+                    }
+                    return Ok(events);
+                }
+
+                let mut events = self.inner.apply(world, action.clone(), seed)?;
+                if let Some(u) = world.entities.get_mut(&action.actor) {
+                    u.resources.insert("ammo".into(), ammo - 1);
+                }
+
+                // Apply Rear (+2 dmg, +25% hit) and Flank (+1 dmg, +10% hit) tactical bonuses!
+                let bonus_dmg = aspect.bonus_damage();
+                let was_hit = events.iter().any(|(k, _, p)| {
+                    k == "interaction.shot" && p.get("hit").and_then(Value::as_bool) == Some(true)
+                });
+                if bonus_dmg > 0
+                    && was_hit
+                    && let Some(target) = world.entities.get_mut(&target_id)
+                    && is_unit_alive(target)
+                {
+                    let new_shield = (number(target, "shield") - bonus_dmg).max(0);
+                    target.properties.insert("shield".into(), json!(new_shield));
+                    if new_shield == 0 {
+                        target.properties.insert("destroyed".into(), json!(true));
+                        target
+                            .properties
+                            .insert("operational_status".into(), json!("NOP"));
+                        events.push((
+                            "entity.destroyed".into(),
+                            Some(target_id.clone()),
+                            json!({
+                                "x": tx,
+                                "y": ty,
+                                "by": action.actor,
+                                "attack_aspect": aspect.as_str(),
+                            }),
+                        ));
+                    }
+                    events.push((
+                        "hybrid.tactical_bonus".into(),
+                        Some(action.actor.clone()),
+                        json!({
+                            "target": target_id,
+                            "aspect": aspect.as_str(),
+                            "target_bearing": target_bearing,
+                            "bonus_damage": bonus_dmg,
+                            "bonus_effectiveness": aspect.bonus_effectiveness(),
+                        }),
+                    ));
+                }
+
+                events.push((
+                    "hybrid.resource_consumed".into(),
+                    Some(action.actor),
+                    json!({ "team": team, "resource": "ammo", "amount": 1 }),
+                ));
+                Ok(events)
+            }
+            ("GroundUnit" | "MedicalUnit", "request_supply") => {
+                let team = text(&actor, "team").to_owned();
+                Ok(vec![(
+                    "hybrid.supply_requested".into(),
+                    Some(action.actor),
+                    json!({ "team": team, "count": 1 }),
+                )])
+            }
+            ("GroundUnit", "load_from_depot") => {
+                let depot_id = action
+                    .payload
+                    .get("depot")
+                    .and_then(Value::as_str)
+                    .ok_or_else(|| "missing depot id".to_string())?
+                    .to_owned();
+                let team = text(&actor, "team").to_owned();
+                let depot = world
+                    .entities
+                    .get(&depot_id)
+                    .ok_or_else(|| format!("unknown depot {depot_id}"))?;
+                if depot.kind != "SupplyDepot"
+                    || text(depot, "team") != team
+                    || depot.properties.get("destroyed").and_then(Value::as_bool) == Some(true)
+                {
+                    return Err("friendly SupplyDepot is destroyed or unavailable".into());
+                }
+                if manhattan(number(&actor, "x"), number(&actor, "y"), number(depot, "x"), number(depot, "y")) > 2 {
+                    return Err("GroundUnit must be at the SupplyDepot to replenish".into());
+                }
+                let mut loaded_events = Vec::new();
+                for (res, target_cap) in [("ammo", 6i64), ("fuel", 16i64), ("food", 6i64)] {
+                    let cur = actor.resources.get(res).copied().unwrap_or(0);
+                    let need = (target_cap - cur).max(0);
+                    if need > 0 {
+                        let stock_key = Self::sd_stock_key(&team, res);
+                        let granted = self.round_ledger.reserve(&stock_key, need as f64).floor() as i64;
+                        if granted > 0 {
+                            if let Some(u) = world.entities.get_mut(&action.actor) {
+                                *u.resources.entry(res.to_owned()).or_insert(0) += granted;
+                            }
+                            loaded_events.push((
+                                "hybrid.depot_loaded".into(),
+                                Some(action.actor.clone()),
+                                json!({
+                                    "team": team,
+                                    "depot": depot_id,
+                                    "resource": res,
+                                    "amount": granted,
+                                }),
+                            ));
+                        }
+                    }
+                }
+                if loaded_events.is_empty() {
+                    return Err("no shared stock available at SupplyDepot".into());
+                }
+                Ok(loaded_events)
+            }
+            ("GroundUnit", "request_medical") => {
+                let team = text(&actor, "team").to_owned();
+                Ok(vec![(
+                    "hybrid.medical_requested".into(),
+                    Some(action.actor),
+                    json!({ "team": team, "count": 1 }),
+                )])
+            }
+            ("LogisticsUnit" | "MedicalUnit", "move") => {
+                let nx = action
+                    .payload
+                    .get("x")
+                    .and_then(Value::as_i64)
+                    .ok_or_else(|| "missing move x".to_string())?;
+                let ny = action
+                    .payload
+                    .get("y")
+                    .and_then(Value::as_i64)
+                    .ok_or_else(|| "missing move y".to_string())?;
+                if manhattan(number(&actor, "x"), number(&actor, "y"), nx, ny) != 1 {
+                    return Err("support unit moves 1 cell per tick".into());
+                }
+                if world.entities.values().any(|e| {
+                    e.id != actor.id
+                        && is_unit_alive(e)
+                        && number(e, "x") == nx
+                        && number(e, "y") == ny
+                }) {
+                    return Err(format!("cell ({nx}, {ny}) is already occupied by another unit"));
+                }
+                if let Some(u) = world.entities.get_mut(&action.actor) {
+                    let ox = number(u, "x");
+                    let oy = number(u, "y");
+                    let team = text(u, "team").to_owned();
+                    let cur_b = u
+                        .properties
+                        .get("bearing")
+                        .and_then(Value::as_i64)
+                        .unwrap_or_else(|| default_bearing(&team));
+                    u.properties.insert("x".into(), json!(nx));
+                    u.properties.insert("y".into(), json!(ny));
+                    u.properties
+                        .insert("bearing".into(), json!(bearing_from_delta(nx - ox, ny - oy, cur_b)));
+                }
+                Ok(vec![(
+                    "entity.position".into(),
+                    Some(action.actor),
+                    json!({ "x": nx, "y": ny }),
+                )])
+            }
+            ("LogisticsUnit", "load_from_depot") => {
+                let depot_id = action
+                    .payload
+                    .get("depot")
+                    .and_then(Value::as_str)
+                    .ok_or_else(|| "missing depot id".to_string())?
+                    .to_owned();
+                let team = text(&actor, "team").to_owned();
+                let depot = world
+                    .entities
+                    .get(&depot_id)
+                    .ok_or_else(|| format!("unknown depot {depot_id}"))?;
+                if depot.kind != "SupplyDepot"
+                    || text(depot, "team") != team
+                    || depot.properties.get("destroyed").and_then(Value::as_bool) == Some(true)
+                {
+                    return Err("friendly SupplyDepot is destroyed or unavailable".into());
+                }
+                if manhattan(number(&actor, "x"), number(&actor, "y"), number(depot, "x"), number(depot, "y")) > 2 {
+                    return Err("LogisticsUnit must be at the SupplyDepot to reload".into());
+                }
+                let svc_avail = actor
+                    .beliefs
+                    .get(&format!("{team}_service_availability"))
+                    .and_then(Value::as_f64)
+                    .unwrap_or(1.0);
+                if svc_avail <= 0.01 {
+                    return Err("depot logistics service unavailable".into());
+                }
+                // Full 10-unit convoy capacity: 30 ammo, 100 fuel, 40 food, 16 medical_supplies.
+                let mut loaded_events = Vec::new();
+                for (res, sd_res, target_cap) in [
+                    ("ammo", "ammo", 30i64),
+                    ("fuel", "fuel", 100i64),
+                    ("food", "food", 40i64),
+                    ("medical_supplies", "medical", 16i64),
+                ] {
+                    let cur = actor.resources.get(res).copied().unwrap_or(0);
+                    let need = (target_cap - cur).max(0);
+                    if need > 0 {
+                        let req = ((need as f64) * svc_avail.max(0.25)).floor().max(1.0);
+                        let stock_key = Self::sd_stock_key(&team, res);
+                        let granted = self.round_ledger.reserve(&stock_key, req).floor() as i64;
+                        if granted > 0 {
+                            if let Some(u) = world.entities.get_mut(&action.actor) {
+                                *u.resources.entry(res.to_owned()).or_insert(0) += granted;
+                            }
+                            loaded_events.push((
+                                "hybrid.depot_loaded".into(),
+                                Some(action.actor.clone()),
+                                json!({
+                                    "team": team,
+                                    "depot": depot_id,
+                                    "resource": sd_res,
+                                    "amount": granted,
+                                }),
+                            ));
+                        }
+                    }
+                }
+                if loaded_events.is_empty() {
+                    return Err("no shared stock available at SupplyDepot".into());
+                }
+                Ok(loaded_events)
+            }
+            ("MedicalUnit", "load_from_depot") => {
+                let depot_id = action
+                    .payload
+                    .get("depot")
+                    .and_then(Value::as_str)
+                    .ok_or_else(|| "missing depot id".to_string())?
+                    .to_owned();
+                let team = text(&actor, "team").to_owned();
+                let depot = world
+                    .entities
+                    .get(&depot_id)
+                    .ok_or_else(|| format!("unknown depot {depot_id}"))?;
+                if depot.kind != "SupplyDepot"
+                    || text(depot, "team") != team
+                    || depot.properties.get("destroyed").and_then(Value::as_bool) == Some(true)
+                {
+                    return Err("friendly SupplyDepot is destroyed or unavailable".into());
+                }
+                if manhattan(number(&actor, "x"), number(&actor, "y"), number(depot, "x"), number(depot, "y")) > 2 {
+                    return Err("MedicalUnit must be at the SupplyDepot to reload".into());
+                }
+                let cur = actor.resources.get("medical_supplies").copied().unwrap_or(0);
+                let need = (10 - cur).max(0);
+                let stock_key = Self::sd_stock_key(&team, "medical_supplies");
+                let granted = self.round_ledger.reserve(&stock_key, need as f64).floor() as i64;
+                if granted <= 0 {
+                    return Err("insufficient medical_supplies at SupplyDepot".into());
+                }
+                if let Some(u) = world.entities.get_mut(&action.actor) {
+                    *u.resources.entry("medical_supplies".into()).or_insert(0) += granted;
+                }
+                Ok(vec![(
+                    "hybrid.depot_loaded".into(),
+                    Some(action.actor),
+                    json!({
+                        "team": team,
+                        "depot": depot_id,
+                        "resource": "medical",
+                        "amount": granted,
+                    }),
+                )])
+            }
+            ("LogisticsUnit", "transfer_supply") => {
+                let target_id = action
+                    .payload
+                    .get("target")
+                    .and_then(Value::as_str)
+                    .ok_or_else(|| "missing transfer target".to_string())?
+                    .to_owned();
+                let resource = action
+                    .payload
+                    .get("resource")
+                    .and_then(Value::as_str)
+                    .ok_or_else(|| "missing resource kind".to_string())?
+                    .to_owned();
+                let team = text(&actor, "team").to_owned();
+
+                if resource == "pack" {
+                    // Combined convoy resupply pack: top up ammo (to 3), fuel (to 10), food (to 4)
+                    // in a single stop, strictly conserving every unit from truck cargo to recipient.
+                    let (cur_a, cur_f, cur_fd) = {
+                        let r = world
+                            .entities
+                            .get(&target_id)
+                            .ok_or_else(|| format!("unknown target {target_id}"))?;
+                        (
+                            r.resources.get("ammo").copied().unwrap_or(0),
+                            r.resources.get("fuel").copied().unwrap_or(0),
+                            r.resources.get("food").copied().unwrap_or(0),
+                        )
+                    };
+                    let mut events = Vec::new();
+                    for (res, cur_val, cap_val) in [
+                        ("ammo", cur_a, 3i64),
+                        ("fuel", cur_f, 10i64),
+                        ("food", cur_fd, 4i64),
+                    ] {
+                        let need = (cap_val - cur_val).max(0);
+                        let carried = world
+                            .entities
+                            .get(&action.actor)
+                            .and_then(|t| t.resources.get(res).copied())
+                            .unwrap_or(0);
+                        let granted = need.min(carried);
+                        if granted > 0 {
+                            if let Some(truck) = world.entities.get_mut(&action.actor) {
+                                truck.resources.insert(res.to_owned(), carried - granted);
+                            }
+                            if let Some(recipient) = world.entities.get_mut(&target_id) {
+                                *recipient.resources.entry(res.to_owned()).or_insert(0) += granted;
+                            }
+                            events.push((
+                                "hybrid.resource_transferred".into(),
+                                Some(action.actor.clone()),
+                                json!({
+                                    "team": team,
+                                    "target": target_id,
+                                    "resource": res,
+                                    "amount": granted,
+                                    "completed_services": 1,
+                                }),
+                            ));
+                        }
+                    }
+                    if events.is_empty() {
+                        return Err("LogisticsUnit has no needed cargo for target — return to SupplyDepot".into());
+                    }
+                    return Ok(events);
+                }
+
+                let requested = action
+                    .payload
+                    .get("amount")
+                    .and_then(Value::as_i64)
+                    .unwrap_or(1)
+                    .max(1);
+                let carried = actor.resources.get(&resource).copied().unwrap_or(0);
+                let granted = requested.min(carried);
+                if granted <= 0 {
+                    return Err(format!("LogisticsUnit has no carried {resource} — return to SupplyDepot"));
+                }
+
+                // Exact ABM-to-ABM physical conservation: -granted from truck, +granted to target.
+                if let Some(truck) = world.entities.get_mut(&action.actor) {
+                    truck.resources.insert(resource.clone(), carried - granted);
+                }
+                let recipient = world
+                    .entities
+                    .get_mut(&target_id)
+                    .ok_or_else(|| format!("unknown target {target_id}"))?;
+                *recipient.resources.entry(resource.clone()).or_insert(0) += granted;
+
+                Ok(vec![(
+                    "hybrid.resource_transferred".into(),
+                    Some(action.actor),
+                    json!({
+                        "team": team,
+                        "target": target_id,
+                        "resource": resource,
+                        "amount": granted,
+                        "completed_services": 1,
+                    }),
+                )])
+            }
+            ("MedicalUnit", "restore_health") => {
+                let target_id = action
+                    .payload
+                    .get("target")
+                    .and_then(Value::as_str)
+                    .ok_or_else(|| "missing medical target".to_string())?
+                    .to_owned();
+                let team = text(&actor, "team").to_owned();
+                let carried_med = actor.resources.get("medical_supplies").copied().unwrap_or(0);
+                let restore = number(&actor, "restore_amount").max(1);
+                let (cur_shield, max_shield) = {
+                    let r = world
+                        .entities
+                        .get(&target_id)
+                        .ok_or_else(|| format!("unknown target {target_id}"))?;
+                    let max_sh = if r.kind == "GroundUnit" { MAX_UNIT_SHIELD } else { 5 };
+                    (number(r, "shield"), max_sh)
+                };
+                let missing = (max_shield - cur_shield).max(0);
+                let used = restore.min(carried_med).min(missing);
+                if used <= 0 {
+                    return Err("MedicalUnit medkit empty or target already at full health".into());
+                }
+
+                if let Some(medic) = world.entities.get_mut(&action.actor) {
+                    medic
+                        .resources
+                        .insert("medical_supplies".into(), carried_med - used);
+                }
+                let recipient = world
+                    .entities
+                    .get_mut(&target_id)
+                    .ok_or_else(|| format!("unknown target {target_id}"))?;
+                let new_shield = (cur_shield + used).min(max_shield);
+                recipient
+                    .properties
+                    .insert("shield".into(), json!(new_shield));
+
+                Ok(vec![(
+                    "hybrid.medical_completed".into(),
+                    Some(action.actor),
+                    json!({
+                        "team": team,
+                        "target": target_id,
+                        "medical_used": used,
+                        "restored_to": new_shield,
+                        "completed_services": 1,
+                    }),
+                )])
+            }
+            _ => self.inner.apply(world, action, seed),
+        }
+    }
+
+    fn evaluate_goals(&mut self, world: &mut World) -> Vec<(String, Option<String>, Value)> {
+        self.inner.evaluate_goals(world)
+    }
+}
+
+/// Domain bridge connecting GroundSim ABM state/events to the generic `HybridCoordinator`.
+#[derive(Default)]
+pub struct GroundHybridBridge;
+
+impl HybridDomainBridge for GroundHybridBridge {
+    fn expose_sd_state(
+        &mut self,
+        world: &mut World,
+        sd_state: &BTreeMap<String, f64>,
+        delayed_sd_state: &BTreeMap<String, f64>,
+    ) {
+        // Authoritative SD stock levels are exposed on Environment (for rules ledger) and support units.
+        for entity in world.entities.values_mut() {
+            if matches!(
+                entity.kind.as_str(),
+                "Environment" | "LogisticsUnit" | "MedicalUnit"
+            ) {
+                for (k, &v) in sd_state {
+                    entity.beliefs.insert(k.clone(), json!(v));
+                }
+            }
+            if entity.kind == "Environment" {
+                for (k, &v) in delayed_sd_state {
+                    entity.beliefs.insert(format!("delayed_{k}"), json!(v));
+                }
+            }
+        }
+    }
+
+    fn collect_abm_signals(&mut self, world: &World, events: &[Event]) -> Vec<AbmSignal> {
+        let mut signals = Vec::new();
+        for ev in events {
+            let team = ev
+                .payload
+                .get("team")
+                .and_then(Value::as_str)
+                .unwrap_or_default();
+            if team.is_empty() {
+                continue;
+            }
+            match ev.event_type.as_str() {
+                "hybrid.depot_loaded" => {
+                    let res = ev
+                        .payload
+                        .get("resource")
+                        .and_then(Value::as_str)
+                        .unwrap_or_default();
+                    let amt = ev
+                        .payload
+                        .get("amount")
+                        .and_then(Value::as_f64)
+                        .unwrap_or(0.0);
+                    if matches!(res, "ammo" | "fuel" | "food" | "medical") && amt > 0.0 {
+                        signals.push(AbmSignal {
+                            key: format!("{team}.{res}_withdrawal"),
+                            value: amt,
+                            entity_id: ev.entity_id.clone(),
+                        });
+                    }
+                }
+                "hybrid.resource_transferred" => {
+                    signals.push(AbmSignal {
+                        key: format!("{team}.completed_supply_service"),
+                        value: 1.0,
+                        entity_id: ev.entity_id.clone(),
+                    });
+                }
+                "hybrid.medical_completed" => {
+                    signals.push(AbmSignal {
+                        key: format!("{team}.completed_medical_service"),
+                        value: 1.0,
+                        entity_id: ev.entity_id.clone(),
+                    });
+                }
+                "hybrid.supply_requested" => {
+                    let cnt = ev
+                        .payload
+                        .get("count")
+                        .and_then(Value::as_f64)
+                        .unwrap_or(1.0);
+                    signals.push(AbmSignal {
+                        key: format!("{team}.new_supply_request"),
+                        value: cnt,
+                        entity_id: ev.entity_id.clone(),
+                    });
+                }
+                "hybrid.medical_requested" => {
+                    let cnt = ev
+                        .payload
+                        .get("count")
+                        .and_then(Value::as_f64)
+                        .unwrap_or(1.0);
+                    signals.push(AbmSignal {
+                        key: format!("{team}.new_medical_request"),
+                        value: cnt,
+                        entity_id: ev.entity_id.clone(),
+                    });
+                }
+                _ => {}
+            }
+        }
+
+        // Aggregate participant wellbeing derived directly from ABM GroundUnit + SupportUnit shield state.
+        for team in ["red", "blue"] {
+            let mut sum_ratio = 0.0;
+            let mut count = 0usize;
+            for e in world.entities.values() {
+                if matches!(e.kind.as_str(), "GroundUnit" | "LogisticsUnit" | "MedicalUnit")
+                    && text(e, "team") == team
+                {
+                    let ratio = if is_unit_alive(e) {
+                        (number(e, "shield") as f64 / MAX_UNIT_SHIELD as f64).clamp(0.0, 1.0)
+                    } else {
+                        0.0
+                    };
+                    sum_ratio += ratio;
+                    count += 1;
+                }
+            }
+            let wellbeing = if count > 0 {
+                sum_ratio / count as f64
+            } else {
+                0.0
+            };
+            signals.push(AbmSignal {
+                key: format!("{team}.avg_wellbeing"),
+                value: wellbeing,
+                entity_id: None,
+            });
+        }
+
+        signals
+    }
+
+    fn collect_abm_metrics(&self, world: &World) -> BTreeMap<String, f64> {
+        let mut metrics = BTreeMap::new();
+        for team in ["red", "blue"] {
+            let mut ammo = 0i64;
+            let mut fuel = 0i64;
+            let mut food = 0i64;
+            let mut alive = 0usize;
+            let mut total = 0usize;
+            let mut shield_sum = 0.0;
+            for e in world.entities.values() {
+                if e.kind == "GroundUnit" && text(e, "team") == team {
+                    total += 1;
+                    if is_unit_alive(e) {
+                        alive += 1;
+                        ammo += e.resources.get("ammo").copied().unwrap_or(0);
+                        fuel += e.resources.get("fuel").copied().unwrap_or(0);
+                        food += e.resources.get("food").copied().unwrap_or(0);
+                        shield_sum +=
+                            (number(e, "shield") as f64 / MAX_UNIT_SHIELD as f64).clamp(0.0, 1.0);
+                    }
+                }
+            }
+            let score = world
+                .entities
+                .values()
+                .find(|e| e.kind == "Group" && text(e, "team") == team)
+                .map_or(0, |g| number(g, "score"));
+
+            metrics.insert(format!("{team}_abm_ammo"), ammo as f64);
+            metrics.insert(format!("{team}_abm_fuel"), fuel as f64);
+            metrics.insert(format!("{team}_abm_food"), food as f64);
+            metrics.insert(format!("{team}_alive_units"), alive as f64);
+            metrics.insert(
+                format!("{team}_wellbeing"),
+                if total > 0 {
+                    shield_sum / total as f64
+                } else {
+                    0.0
+                },
+            );
+            metrics.insert(format!("{team}_score"), score as f64);
+        }
+        metrics
+    }
+}
+
+/// Type alias for the fully wired GroundSim 2.0 hybrid coordinator.
+pub type GroundHybridCoordinator<B, P> = HybridCoordinator<
+    SimlinAdapter,
+    Krabmaga,
+    HybridGroundBehaviour<B>,
+    HybridGroundRules,
+    P,
+    GroundHybridBridge,
+>;
+
+/// Construct a ready-to-run GroundSim 2.0 `HybridCoordinator` with explicit per-side `SupportPolicy`.
+pub fn build_groundsim_hybrid_with_support<B: Behaviour, P: Publisher>(
+    config: ExperimentConfig,
+    base_behaviour: B,
+    red_support: SupportPolicy,
+    blue_support: SupportPolicy,
+    publisher: P,
+) -> Result<GroundHybridCoordinator<B, P>, String> {
+    let model = load_groundsim_hybrid_metamodel()?;
+    let mut scenario = load_groundsim_hybrid_scenario()?;
+    scenario.id = config.id.clone();
+    scenario.seed = config.seed;
+    scenario.tick_ms = config.tick_ms;
+    scenario.duration_ticks = config.duration_ticks;
+    let _ = apply_seeded_strategies(&mut scenario);
+
+    let engine = Krabmaga::new(model.autonomous(&scenario));
+    let sd = SimlinAdapter::from_xmile(load_groundsim_xmile())?;
+    let bindings = load_groundsim_bindings()?;
+
+    HybridCoordinator::new(
+        &model,
+        scenario,
+        engine,
+        HybridGroundBehaviour::new(base_behaviour).with_support_policies(red_support, blue_support),
+        HybridGroundRules::new(),
+        publisher,
+        sd,
+        bindings,
+        config,
+        GroundHybridBridge,
+        groundsim_non_negative_stocks(),
+    )
+}
+
+/// Construct a ready-to-run GroundSim 2.0 `HybridCoordinator` from an external `ExperimentConfig`.
+pub fn build_groundsim_hybrid<B: Behaviour, P: Publisher>(
+    config: ExperimentConfig,
+    base_behaviour: B,
+    publisher: P,
+) -> Result<GroundHybridCoordinator<B, P>, String> {
+    let pol = SupportPolicy::load_default();
+    build_groundsim_hybrid_with_support(config, base_behaviour, pol.clone(), pol, publisher)
+}
+
+/// Run a complete GroundSim 2.0 experiment in accelerated mode and return `(Summary, Report, CSV)`.
+pub fn run_groundsim_experiment<B: Behaviour, P: Publisher>(
+    config: ExperimentConfig,
+    base_behaviour: B,
+    publisher: P,
+) -> Result<(ExperimentSummary, ExperimentReport, String), String> {
+    let mut coord = build_groundsim_hybrid(config, base_behaviour, publisher)?;
+    let summary = coord.run_accelerated()?;
+    let report = coord.report();
+    let csv = coord.recorder.to_csv();
+    Ok((summary, report, csv))
+}
