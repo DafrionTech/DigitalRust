@@ -229,7 +229,10 @@ fn build_symmetric_scenario(
         progress: 0,
         status: GoalStatus::Active,
         dependencies: vec![],
-        subgoals: blue_ids.into_iter().map(|id| format!("{id}-goal")).collect(),
+        subgoals: blue_ids
+            .into_iter()
+            .map(|id| format!("{id}-goal"))
+            .collect(),
     });
 
     let scenario = Scenario {
@@ -329,9 +332,7 @@ fn eval_candidate(
         0.0
     };
 
-    let fitness = (wins as f64) * 80.0
-        - (losses as f64) * 80.0
-        - (draws as f64) * 25.0
+    let fitness = (wins as f64) * 80.0 - (losses as f64) * 80.0 - (draws as f64) * 25.0
         + speed_bonus
         + (my_surv - opp_surv) * 4.5
         + (my_hits - opp_hits) * 0.6;
@@ -528,10 +529,7 @@ fn run_nes_stage(
         adam.step(theta, &grad);
 
         let mean_fit = raw_scores.iter().sum::<f64>() / raw_scores.len() as f64;
-        let max_fit = raw_scores
-            .iter()
-            .copied()
-            .fold(f64::NEG_INFINITY, f64::max);
+        let max_fit = raw_scores.iter().copied().fold(f64::NEG_INFINITY, f64::max);
         let total_wins: u64 = outcomes.iter().map(|o| o.wins).sum();
         let total_losses: u64 = outcomes.iter().map(|o| o.losses).sum();
         let total_draws: u64 = outcomes.iter().map(|o| o.draws).sum();
@@ -715,12 +713,14 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         .map(|v| v.parse())
         .transpose()?
         .unwrap_or(34);
-    let mlp1_path = PathBuf::from(option("--mlp1-weights")?.unwrap_or_else(|| {
-        format!("{}/data/mlp-policy.json", env!("CARGO_MANIFEST_DIR"))
-    }));
-    let out_path = PathBuf::from(option("--out")?.unwrap_or_else(|| {
-        format!("{}/data/mlp2-policy.json", env!("CARGO_MANIFEST_DIR"))
-    }));
+    let mlp1_path = PathBuf::from(
+        option("--mlp1-weights")?
+            .unwrap_or_else(|| format!("{}/data/mlp-policy.json", env!("CARGO_MANIFEST_DIR"))),
+    );
+    let out_path = PathBuf::from(
+        option("--out")?
+            .unwrap_or_else(|| format!("{}/data/mlp2-policy.json", env!("CARGO_MANIFEST_DIR"))),
+    );
 
     let mlp1 = Arc::new(serde_json::from_str::<MlpPolicy>(&fs::read_to_string(
         &mlp1_path,

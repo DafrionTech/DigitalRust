@@ -753,17 +753,14 @@ fn unit_intercepts_radar_contact_and_focuses_lowest_shield_target() {
     {
         e.properties.insert("destroyed".into(), json!(true));
     }
-    let set = |entities: &mut [digitalrust_simulation::Entity],
-               id: &str,
-               x: i64,
-               y: i64,
-               shield: i64| {
-        let e = entities.iter_mut().find(|e| e.id == id).unwrap();
-        e.properties.insert("destroyed".into(), json!(false));
-        e.properties.insert("x".into(), json!(x));
-        e.properties.insert("y".into(), json!(y));
-        e.properties.insert("shield".into(), json!(shield));
-    };
+    let set =
+        |entities: &mut [digitalrust_simulation::Entity], id: &str, x: i64, y: i64, shield: i64| {
+            let e = entities.iter_mut().find(|e| e.id == id).unwrap();
+            e.properties.insert("destroyed".into(), json!(false));
+            e.properties.insert("x".into(), json!(x));
+            e.properties.insert("y".into(), json!(y));
+            e.properties.insert("shield".into(), json!(shield));
+        };
     // Zone is at (5, 5), but blue-0 is spotted north at (2, 5) within radar=5, outside weapon_range=2.
     set(&mut scenario.entities, "red-0", 2, 2, 3);
     set(&mut scenario.entities, "blue-0", 2, 5, 3);
@@ -815,17 +812,14 @@ fn wounded_unit_retreats_toward_healthy_ally_and_avoids_stacking() {
     {
         e.properties.insert("destroyed".into(), json!(true));
     }
-    let set = |entities: &mut [digitalrust_simulation::Entity],
-               id: &str,
-               x: i64,
-               y: i64,
-               shield: i64| {
-        let e = entities.iter_mut().find(|e| e.id == id).unwrap();
-        e.properties.insert("destroyed".into(), json!(false));
-        e.properties.insert("x".into(), json!(x));
-        e.properties.insert("y".into(), json!(y));
-        e.properties.insert("shield".into(), json!(shield));
-    };
+    let set =
+        |entities: &mut [digitalrust_simulation::Entity], id: &str, x: i64, y: i64, shield: i64| {
+            let e = entities.iter_mut().find(|e| e.id == id).unwrap();
+            e.properties.insert("destroyed".into(), json!(false));
+            e.properties.insert("x".into(), json!(x));
+            e.properties.insert("y".into(), json!(y));
+            e.properties.insert("shield".into(), json!(shield));
+        };
     // Wounded red-0 at (4, 4) sees blue-0 at (5, 4) and healthy ally red-1 at (2, 4).
     set(&mut scenario.entities, "red-0", 4, 4, 1);
     set(&mut scenario.entities, "red-1", 2, 4, 3);
@@ -1108,12 +1102,20 @@ fn force_side_hostility_and_operational_status_govern_combat() {
     });
     // Move blue-0 onto side-neutral right next to red-0 at (2, 3).
     {
-        let r = scenario.entities.iter_mut().find(|e| e.id == "red-0").unwrap();
+        let r = scenario
+            .entities
+            .iter_mut()
+            .find(|e| e.id == "red-0")
+            .unwrap();
         r.properties.insert("x".into(), json!(2));
         r.properties.insert("y".into(), json!(3));
     }
     {
-        let b = scenario.entities.iter_mut().find(|e| e.id == "blue-0").unwrap();
+        let b = scenario
+            .entities
+            .iter_mut()
+            .find(|e| e.id == "blue-0")
+            .unwrap();
         b.properties.insert("x".into(), json!(3));
         b.properties.insert("y".into(), json!(3));
         b.relationships

@@ -228,9 +228,8 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let scenario: Scenario = serde_json::from_str(&fs::read_to_string(scenario_path)?)?;
     model.validate(&scenario)?;
     let mlp_policy = if red_ai == Doctrine::Mlp || blue_ai == Doctrine::Mlp {
-        let path = option("--mlp-weights")?.unwrap_or_else(|| {
-            format!("{}/data/mlp-policy.json", env!("CARGO_MANIFEST_DIR"))
-        });
+        let path = option("--mlp-weights")?
+            .unwrap_or_else(|| format!("{}/data/mlp-policy.json", env!("CARGO_MANIFEST_DIR")));
         let raw = fs::read_to_string(&path).map_err(|e| {
             format!("failed to read MLP weights at '{path}': {e} (run `cargo run --release --bin train_mlp` first)")
         })?;
@@ -239,9 +238,8 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         Arc::new(MlpPolicy::default())
     };
     let mlp2_policy = if red_ai == Doctrine::Mlp2 || blue_ai == Doctrine::Mlp2 {
-        let path = option("--mlp2-weights")?.unwrap_or_else(|| {
-            format!("{}/data/mlp2-policy.json", env!("CARGO_MANIFEST_DIR"))
-        });
+        let path = option("--mlp2-weights")?
+            .unwrap_or_else(|| format!("{}/data/mlp2-policy.json", env!("CARGO_MANIFEST_DIR")));
         let raw = fs::read_to_string(&path).map_err(|e| {
             format!("failed to read MLP-v2 weights at '{path}': {e} (run `cargo run --release --bin train_mlp2` first)")
         })?;
@@ -250,9 +248,8 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         Arc::new(MlpV2Policy::default())
     };
     let mlp3_policy = if red_ai == Doctrine::Mlp3 || blue_ai == Doctrine::Mlp3 {
-        let path = option("--mlp3-weights")?.unwrap_or_else(|| {
-            format!("{}/data/mlp3-policy.json", env!("CARGO_MANIFEST_DIR"))
-        });
+        let path = option("--mlp3-weights")?
+            .unwrap_or_else(|| format!("{}/data/mlp3-policy.json", env!("CARGO_MANIFEST_DIR")));
         let raw = fs::read_to_string(&path).map_err(|e| {
             format!("failed to read MLP-v3 weights at '{path}': {e} (run `cargo run --release --bin train_mlp3` first)")
         })?;

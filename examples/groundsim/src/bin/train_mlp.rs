@@ -231,7 +231,10 @@ fn build_symmetric_scenario(
         progress: 0,
         status: GoalStatus::Active,
         dependencies: vec![],
-        subgoals: blue_ids.into_iter().map(|id| format!("{id}-goal")).collect(),
+        subgoals: blue_ids
+            .into_iter()
+            .map(|id| format!("{id}-goal"))
+            .collect(),
     });
 
     let scenario = Scenario {
@@ -514,10 +517,7 @@ fn run_nes_stage(
         adam.step(theta, &grad);
 
         let mean_fit = raw_scores.iter().sum::<f64>() / raw_scores.len() as f64;
-        let max_fit = raw_scores
-            .iter()
-            .copied()
-            .fold(f64::NEG_INFINITY, f64::max);
+        let max_fit = raw_scores.iter().copied().fold(f64::NEG_INFINITY, f64::max);
         let total_wins: u64 = outcomes.iter().map(|o| o.wins).sum();
         let total_losses: u64 = outcomes.iter().map(|o| o.losses).sum();
         let total_draws: u64 = outcomes.iter().map(|o| o.draws).sum();
@@ -691,9 +691,8 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         .transpose()?
         .unwrap_or(34);
     let out_path = PathBuf::from(
-        option("--out")?.unwrap_or_else(|| {
-            format!("{}/data/mlp-policy.json", env!("CARGO_MANIFEST_DIR"))
-        }),
+        option("--out")?
+            .unwrap_or_else(|| format!("{}/data/mlp-policy.json", env!("CARGO_MANIFEST_DIR"))),
     );
 
     let threads = thread::available_parallelism()

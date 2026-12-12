@@ -115,8 +115,11 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             for attempt in 1..=MAX_ATTEMPTS {
                 let mut failed = Vec::new();
                 let mut queue = pending.into_iter().peekable();
-                let mut in_flight: Vec<(groundsim::rch::MarkerMessage, lxmf_sdk::MessageId, Instant)> =
-                    Vec::with_capacity(MAX_IN_FLIGHT);
+                let mut in_flight: Vec<(
+                    groundsim::rch::MarkerMessage,
+                    lxmf_sdk::MessageId,
+                    Instant,
+                )> = Vec::with_capacity(MAX_IN_FLIGHT);
                 loop {
                     // Send the next queued message when a pipeline slot is free and pacing allows.
                     while in_flight.len() < MAX_IN_FLIGHT

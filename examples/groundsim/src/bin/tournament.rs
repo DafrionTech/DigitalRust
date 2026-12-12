@@ -6,13 +6,7 @@ use groundsim::{
     load_ground_metamodel,
 };
 use serde_json::json;
-use std::{
-    collections::BTreeMap,
-    env,
-    sync::Mutex,
-    thread,
-    time::Instant,
-};
+use std::{collections::BTreeMap, env, sync::Mutex, thread, time::Instant};
 
 fn build_25v25_model_and_scenario() -> Result<(Metamodel, Scenario), String> {
     let mut model = load_ground_metamodel()?;
@@ -295,10 +289,7 @@ struct Aggregate {
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
     let args: Vec<String> = env::args().skip(1).collect();
-    let seeds_per_pair: u64 = args
-        .first()
-        .and_then(|s| s.parse().ok())
-        .unwrap_or(34); // 30 ordered pairs * 34 = 1,020 simulations
+    let seeds_per_pair: u64 = args.first().and_then(|s| s.parse().ok()).unwrap_or(34); // 30 ordered pairs * 34 = 1,020 simulations
 
     let t0 = Instant::now();
     let (model, scenario) = build_25v25_model_and_scenario()?;
@@ -314,7 +305,9 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         }
     }
     let total_sims = tasks.len() as u64 * seeds_per_pair;
-    let workers = thread::available_parallelism().map(|n| n.get()).unwrap_or(4);
+    let workers = thread::available_parallelism()
+        .map(|n| n.get())
+        .unwrap_or(4);
     eprintln!(
         "Running {total_sims} headless 25v25 simulations ({} ordered pairs x {seeds_per_pair} held-out seeds) on {workers} threads...",
         tasks.len()
@@ -332,21 +325,29 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             let done = &done;
             let model = &model;
             let scenario = &scenario;
-            s.spawn(move || loop {
-                let next = queue.lock().unwrap().pop();
-                let Some((red, blue)) = next else { break };
-                let res =
-                    run_comparison_with_rl(model, scenario, red, blue, seeds_per_pair, rl_weights)
-                        .expect("comparison failed");
-                let n = done.fetch_add(1, std::sync::atomic::Ordering::Relaxed) + 1;
-                if n.is_multiple_of(5) || n == total_pairs {
-                    eprintln!(
-                        "Progress: {n}/{total_pairs} pairs ({} / {total_sims} sims) in {:.1}s",
-                        n as u64 * seeds_per_pair,
-                        t_run.elapsed().as_secs_f64()
-                    );
+            s.spawn(move || {
+                loop {
+                    let next = queue.lock().unwrap().pop();
+                    let Some((red, blue)) = next else { break };
+                    let res = run_comparison_with_rl(
+                        model,
+                        scenario,
+                        red,
+                        blue,
+                        seeds_per_pair,
+                        rl_weights,
+                    )
+                    .expect("comparison failed");
+                    let n = done.fetch_add(1, std::sync::atomic::Ordering::Relaxed) + 1;
+                    if n.is_multiple_of(5) || n == total_pairs {
+                        eprintln!(
+                            "Progress: {n}/{total_pairs} pairs ({} / {total_sims} sims) in {:.1}s",
+                            n as u64 * seeds_per_pair,
+                            t_run.elapsed().as_secs_f64()
+                        );
+                    }
+                    results.lock().unwrap().push(res);
                 }
-                results.lock().unwrap().push(res);
             });
         }
     });

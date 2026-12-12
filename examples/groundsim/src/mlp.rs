@@ -367,9 +367,7 @@ impl MlpV2Policy {
                 .map(|_| next_f32(0.30))
                 .collect(),
             b1: vec![0.0; V2_H1_DIM],
-            w2: (0..V2_H2_DIM * V2_H1_DIM)
-                .map(|_| next_f32(0.30))
-                .collect(),
+            w2: (0..V2_H2_DIM * V2_H1_DIM).map(|_| next_f32(0.30)).collect(),
             b2: vec![0.0; V2_H2_DIM],
             w3: (0..V2_H2_DIM).map(|_| next_f32(0.30)).collect(),
             w_skip: (0..V2_INPUT_DIM).map(|_| next_f32(0.20)).collect(),
@@ -951,7 +949,9 @@ pub fn mlp_v3_propose(
         * 2.0
         - 1.0;
     let dist_to_zone_norm = zone
-        .map(|(zx, zy)| (manhattan(ax, ay, zx, zy) as f32 / (width.max(height).max(1) as f32)).min(1.0))
+        .map(|(zx, zy)| {
+            (manhattan(ax, ay, zx, zy) as f32 / (width.max(height).max(1) as f32)).min(1.0)
+        })
         .unwrap_or(0.0);
 
     let mut occupied: Vec<(i64, i64)> = allies.iter().map(|a| (a.x, a.y)).collect();
@@ -1048,12 +1048,11 @@ pub fn mlp_v3_propose(
     // Precompute anti-kiter geometry for primary_enemy
     let enemy_near_edge = primary_enemy
         .map(|e| {
-            let edge_d = e
-                .x
-                .min(width - 1 - e.x)
-                .min(e.y)
-                .min(height - 1 - e.y)
-                .max(0);
+            let edge_d =
+                e.x.min(width - 1 - e.x)
+                    .min(e.y)
+                    .min(height - 1 - e.y)
+                    .max(0);
             (1.0 - (edge_d as f32 / 6.0)).clamp(0.0, 1.0)
         })
         .unwrap_or(0.0);

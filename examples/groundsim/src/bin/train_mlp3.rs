@@ -233,7 +233,10 @@ fn build_symmetric_scenario(
         progress: 0,
         status: GoalStatus::Active,
         dependencies: vec![],
-        subgoals: blue_ids.into_iter().map(|id| format!("{id}-goal")).collect(),
+        subgoals: blue_ids
+            .into_iter()
+            .map(|id| format!("{id}-goal"))
+            .collect(),
     });
 
     let scenario = Scenario {
@@ -298,9 +301,7 @@ fn score_single_game(
     } else {
         -35.0
     };
-    outcome_pts
-        + (my_surv as f64 - opp_surv as f64) * 4.0
-        + (my_score - opp_score) as f64 * 1.5
+    outcome_pts + (my_surv as f64 - opp_surv as f64) * 4.0 + (my_score - opp_score) as f64 * 1.5
 }
 
 /// Evaluate candidate MLP-v3 against BOTH MLP-v1 and MLP-v2 in the same generation
@@ -498,13 +499,7 @@ fn run_nes_round(
                                 mlp3: Arc::new(pol),
                             };
                             eval_candidate_dual(
-                                model,
-                                scenario,
-                                &bundle,
-                                gen_seed,
-                                flip_sides,
-                                cfg.w_v1,
-                                cfg.w_v2,
+                                model, scenario, &bundle, gen_seed, flip_sides, cfg.w_v1, cfg.w_v2,
                             )
                         });
                         match outcome {
@@ -559,10 +554,7 @@ fn run_nes_round(
         adam.step(theta, &grad);
 
         let mean_fit = raw_scores.iter().sum::<f64>() / raw_scores.len() as f64;
-        let max_fit = raw_scores
-            .iter()
-            .copied()
-            .fold(f64::NEG_INFINITY, f64::max);
+        let max_fit = raw_scores.iter().copied().fold(f64::NEG_INFINITY, f64::max);
         let total_wins: u64 = outcomes.iter().map(|o| o.wins).sum();
         let total_losses: u64 = outcomes.iter().map(|o| o.losses).sum();
         let total_draws: u64 = outcomes.iter().map(|o| o.draws).sum();
@@ -772,15 +764,18 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         .map(|v| v.parse())
         .transpose()?
         .unwrap_or(34);
-    let mlp1_path = PathBuf::from(option("--mlp1-weights")?.unwrap_or_else(|| {
-        format!("{}/data/mlp-policy.json", env!("CARGO_MANIFEST_DIR"))
-    }));
-    let mlp2_path = PathBuf::from(option("--mlp2-weights")?.unwrap_or_else(|| {
-        format!("{}/data/mlp2-policy.json", env!("CARGO_MANIFEST_DIR"))
-    }));
-    let out_path = PathBuf::from(option("--out")?.unwrap_or_else(|| {
-        format!("{}/data/mlp3-policy.json", env!("CARGO_MANIFEST_DIR"))
-    }));
+    let mlp1_path = PathBuf::from(
+        option("--mlp1-weights")?
+            .unwrap_or_else(|| format!("{}/data/mlp-policy.json", env!("CARGO_MANIFEST_DIR"))),
+    );
+    let mlp2_path = PathBuf::from(
+        option("--mlp2-weights")?
+            .unwrap_or_else(|| format!("{}/data/mlp2-policy.json", env!("CARGO_MANIFEST_DIR"))),
+    );
+    let out_path = PathBuf::from(
+        option("--out")?
+            .unwrap_or_else(|| format!("{}/data/mlp3-policy.json", env!("CARGO_MANIFEST_DIR"))),
+    );
 
     let mlp1 = Arc::new(serde_json::from_str::<MlpPolicy>(&fs::read_to_string(
         &mlp1_path,
@@ -829,7 +824,9 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         },
     )?;
 
-    let validate = |label: &str, vec_w: &[f32]| -> Result<(MatchupStats, MatchupStats, f64), String> {
+    let validate = |label: &str,
+                    vec_w: &[f32]|
+     -> Result<(MatchupStats, MatchupStats, f64), String> {
         let pol = Arc::new(MlpV3Policy::from_flat(vec_w)?);
         let bundle = PolicyBundle {
             rl_weights: TOURNAMENT_RL_WEIGHTS,
@@ -837,8 +834,24 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             mlp2: mlp2.clone(),
             mlp3: pol,
         };
-        let st_v1 = eval_matchup(&model_25, &scen_25, &bundle, Doctrine::Mlp, 5, 150_000, threads)?;
-        let st_v2 = eval_matchup(&model_25, &scen_25, &bundle, Doctrine::Mlp2, 5, 150_000, threads)?;
+        let st_v1 = eval_matchup(
+            &model_25,
+            &scen_25,
+            &bundle,
+            Doctrine::Mlp,
+            5,
+            150_000,
+            threads,
+        )?;
+        let st_v2 = eval_matchup(
+            &model_25,
+            &scen_25,
+            &bundle,
+            Doctrine::Mlp2,
+            5,
+            150_000,
+            threads,
+        )?;
         // Min-boosted composite rewards beating BOTH opponents rather than crushing only one.
         let s1 = st_v1.composite_score();
         let s2 = st_v2.composite_score();
@@ -903,7 +916,10 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
 
         let sigma = sigmas[round.min(sigmas.len() - 1)];
         let lr = lrs[round.min(lrs.len() - 1)];
-        let label = format!("Phase 2 Round {}/{max_rounds} (25v25 vs v1 & v2)", round + 1);
+        let label = format!(
+            "Phase 2 Round {}/{max_rounds} (25v25 vs v1 & v2)",
+            round + 1
+        );
         let (round_best, _) = run_nes_round(
             &model_25,
             &scen_25,
@@ -982,7 +998,15 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     );
     for (name, opp) in [("MLP-v1", Doctrine::Mlp), ("MLP-v2", Doctrine::Mlp2)] {
         let t0 = Instant::now();
-        let st = eval_matchup(&model_25, &scen_25, &final_bundle, opp, match_seeds, 1, threads)?;
+        let st = eval_matchup(
+            &model_25,
+            &scen_25,
+            &final_bundle,
+            opp,
+            match_seeds,
+            1,
+            threads,
+        )?;
         println!(
             "  MLP-v3 vs {name}: {:>2}W / {:>2}L / {:>2}D | {:>5.1}% win | score {:.1} ({:.1}c+{:.1}z) vs {:.1} ({:.1}c+{:.1}z) | surv {:.2} vs {:.2} | ticks {:.1} ({:.1}s)",
             st.wins,
@@ -1015,7 +1039,15 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     println!("{}", "-".repeat(80));
     for opp in [Doctrine::Utility, Doctrine::Rl, Doctrine::BehaviourTree] {
         let t0 = Instant::now();
-        let st = eval_matchup(&model_25, &scen_25, &final_bundle, opp, eval_seeds, 1, threads)?;
+        let st = eval_matchup(
+            &model_25,
+            &scen_25,
+            &final_bundle,
+            opp,
+            eval_seeds,
+            1,
+            threads,
+        )?;
         println!(
             "{:<10} | {:>2}/{:>2}/{:>2}  | {:>6.1}% | {:>5.1} ({:>4.1}c+{:>4.1}z) vs {:>5.1} | surv {:>5.2} vs {:>5.2} | ticks {:>5.1} ({:.1}s)",
             opp.as_str(),

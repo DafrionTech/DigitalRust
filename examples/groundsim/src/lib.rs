@@ -1,8 +1,8 @@
 //! Reference-domain behaviour and rules; none of these types are used by the simulation library.
 pub mod doctrine;
-pub mod mlp;
 #[cfg(feature = "rch-live")]
 pub mod geography;
+pub mod mlp;
 #[cfg(feature = "rch-live")]
 pub mod rch;
 
@@ -14,12 +14,14 @@ use std::collections::BTreeMap;
 
 /// Load and compose the 3-layer GroundSim metamodel: C2SIM Core -> SMX Profile -> GroundSim Game Extension.
 pub fn load_ground_metamodel() -> Result<Metamodel, String> {
-    let core: Metamodel =
-        serde_json::from_str(include_str!("../../../docs/simulation/c2sim-core-layer.json"))
-            .map_err(|e| format!("invalid core metamodel: {e}"))?;
-    let smx: Metamodel =
-        serde_json::from_str(include_str!("../../../docs/simulation/c2sim-smx-profile.json"))
-            .map_err(|e| format!("invalid SMX profile: {e}"))?;
+    let core: Metamodel = serde_json::from_str(include_str!(
+        "../../../docs/simulation/c2sim-core-layer.json"
+    ))
+    .map_err(|e| format!("invalid core metamodel: {e}"))?;
+    let smx: Metamodel = serde_json::from_str(include_str!(
+        "../../../docs/simulation/c2sim-smx-profile.json"
+    ))
+    .map_err(|e| format!("invalid SMX profile: {e}"))?;
     let game: Metamodel = serde_json::from_str(include_str!("../data/ground-metamodel.json"))
         .map_err(|e| format!("invalid GroundSim metamodel: {e}"))?;
     Metamodel::compose(&[&core, &smx, &game])
@@ -130,7 +132,12 @@ fn manhattan(ax: i64, ay: i64, bx: i64, by: i64) -> i64 {
 }
 fn within(a: &Entity, b: &Entity, range: i64) -> bool {
     let r = i128::from(range.max(0));
-    dist_sq(number(a, "x"), number(a, "y"), number(b, "x"), number(b, "y")) <= r * r
+    dist_sq(
+        number(a, "x"),
+        number(a, "y"),
+        number(b, "x"),
+        number(b, "y"),
+    ) <= r * r
 }
 fn parse_contacts(value: Option<&Value>) -> Vec<Contact> {
     let Some(items) = value.and_then(Value::as_array) else {
@@ -285,9 +292,7 @@ impl Behaviour for GroundBehaviour {
             .entities
             .iter()
             .filter(|e| {
-                alive(e)
-                    && is_hostile_with(agent, e, lookup_side)
-                    && within(agent, e, radar)
+                alive(e) && is_hostile_with(agent, e, lookup_side) && within(agent, e, radar)
             })
             .map(|e| Contact {
                 id: e.id.clone(),
@@ -334,9 +339,7 @@ impl Behaviour for GroundBehaviour {
         for ally in &visible_ally_entities {
             let ally_radar = number(ally, "radar");
             for enemy in observation.entities.iter().filter(|e| {
-                alive(e)
-                    && is_hostile_with(agent, e, lookup_side)
-                    && within(ally, e, ally_radar)
+                alive(e) && is_hostile_with(agent, e, lookup_side) && within(ally, e, ally_radar)
             }) {
                 if !visible_enemies.iter().any(|v| v.id == enemy.id) {
                     shared_contacts.insert(
@@ -489,9 +492,8 @@ impl Behaviour for GroundBehaviour {
                     if let Some((dx, dy)) =
                         choose_step(agent, observation, seed, &occupied, &[], |nx, ny| {
                             let enemy_dist = manhattan(nx, ny, nearest_enemy.x, nearest_enemy.y);
-                            let rally_term = rally
-                                .map(|r| -2 * manhattan(nx, ny, r.x, r.y))
-                                .unwrap_or(0);
+                            let rally_term =
+                                rally.map(|r| -2 * manhattan(nx, ny, r.x, r.y)).unwrap_or(0);
                             4 * enemy_dist + rally_term
                         })
                         && manhattan(ax + dx, ay + dy, nearest_enemy.x, nearest_enemy.y)
@@ -528,10 +530,9 @@ impl Behaviour for GroundBehaviour {
                         .then_with(|| b.shield.cmp(&a.shield))
                         .then_with(|| a.id.cmp(&b.id))
                 })?;
-                let (dx, dy) =
-                    choose_step(agent, observation, seed, &occupied, &[], |nx, ny| {
-                        -4 * manhattan(nx, ny, friend.x, friend.y)
-                    })?;
+                let (dx, dy) = choose_step(agent, observation, seed, &occupied, &[], |nx, ny| {
+                    -4 * manhattan(nx, ny, friend.x, friend.y)
+                })?;
                 Some(Action {
                     actor: agent.id.clone(),
                     capability: "move".into(),
@@ -539,15 +540,12 @@ impl Behaviour for GroundBehaviour {
                 })
             }
             "intercept" => {
-                let target = enemies
-                    .iter()
-                    .chain(&shared_enemies)
-                    .min_by(|a, b| {
-                        dist_sq(ax, ay, a.x, a.y)
-                            .cmp(&dist_sq(ax, ay, b.x, b.y))
-                            .then_with(|| a.shield.cmp(&b.shield))
-                            .then_with(|| a.id.cmp(&b.id))
-                    })?;
+                let target = enemies.iter().chain(&shared_enemies).min_by(|a, b| {
+                    dist_sq(ax, ay, a.x, a.y)
+                        .cmp(&dist_sq(ax, ay, b.x, b.y))
+                        .then_with(|| a.shield.cmp(&b.shield))
+                        .then_with(|| a.id.cmp(&b.id))
+                })?;
                 let (dx, dy) = choose_step(
                     agent,
                     observation,
@@ -674,8 +672,7 @@ impl Rules for GroundRules {
                     .ok_or("missing target")?
                     .to_owned();
                 let target = world.entities.get(&target_id).ok_or("unknown target")?;
-                let hostile =
-                    is_hostile_with(actor, target, |id| world.entities.get(id));
+                let hostile = is_hostile_with(actor, target, |id| world.entities.get(id));
                 if !alive(target) || !hostile {
                     return Err("target is not an active hostile opponent".into());
                 }
@@ -748,17 +745,17 @@ impl Rules for GroundRules {
                         json!({"shield":shield,"destroyed":shield==0,"operational_status":op_status}),
                     ));
                     if shield == 0 {
-                        let mecp_severity =
-                            if side_id(target) == Some("side-red") || text(target, "team") == "red"
-                            {
-                                0 // Mayday (red)
-                            } else if side_id(target) == Some("side-blue")
-                                || text(target, "team") == "blue"
-                            {
-                                2 // Safety (green)
-                            } else {
-                                3 // Routine
-                            };
+                        let mecp_severity = if side_id(target) == Some("side-red")
+                            || text(target, "team") == "red"
+                        {
+                            0 // Mayday (red)
+                        } else if side_id(target) == Some("side-blue")
+                            || text(target, "team") == "blue"
+                        {
+                            2 // Safety (green)
+                        } else {
+                            3 // Routine
+                        };
                         changes.push((
                             "entity.destroyed".into(),
                             Some(target_id.clone()),
@@ -812,10 +809,8 @@ impl Rules for GroundRules {
             let mut counts: BTreeMap<String, usize> = BTreeMap::new();
             for unit in world.entities.values().filter(|e| alive(e)) {
                 if manhattan(number(unit, "x"), number(unit, "y"), *zx, *zy) <= ZONE_CONTROL_RADIUS
-                    && let Some(group_id) = unit
-                        .relationships
-                        .get("group")
-                        .and_then(|ids| ids.first())
+                    && let Some(group_id) =
+                        unit.relationships.get("group").and_then(|ids| ids.first())
                 {
                     *counts.entry(group_id.clone()).or_insert(0) += 1;
                 }

@@ -182,9 +182,13 @@ impl Behaviour for TeamBehaviour {
         match self.doctrine_for(agent) {
             Doctrine::Fsm => fsm_propose(agent, observation, goals, seed),
             Doctrine::BehaviourTree => bt_propose(agent, observation, goals, seed),
-            Doctrine::Utility => {
-                utility_propose(agent, observation, goals, seed, PolicyWeights::HANDCRAFTED_UTILITY)
-            }
+            Doctrine::Utility => utility_propose(
+                agent,
+                observation,
+                goals,
+                seed,
+                PolicyWeights::HANDCRAFTED_UTILITY,
+            ),
             Doctrine::Goap => goap_propose(agent, observation, goals, seed),
             Doctrine::Bdi => bdi_propose(agent, observation, goals, seed),
             Doctrine::Rl => utility_propose(agent, observation, goals, seed, self.rl_weights),
@@ -244,9 +248,7 @@ fn update_fsm_state(agent: &Entity, beliefs: &mut BTreeMap<String, Value>) {
         .filter(|a| manhattan(ax, ay, a.x, a.y) <= SQUAD_COHESION_DIST)
         .cloned()
         .collect();
-    let in_range = enemies
-        .iter()
-        .any(|e| dist_sq(ax, ay, e.x, e.y) <= wr * wr);
+    let in_range = enemies.iter().any(|e| dist_sq(ax, ay, e.x, e.y) <= wr * wr);
     let safe_dist_sq = (wr + 2) * (wr + 2);
     let still_threatened = enemies
         .iter()
@@ -338,7 +340,8 @@ fn fsm_propose(
                     .cmp(&dist_sq(ax, ay, b.x, b.y))
                     .then_with(|| a.id.cmp(&b.id))
             })?;
-            let (dx, dy) = simple_step_toward(agent, observation, enemy.x, enemy.y, &occupied, true)?;
+            let (dx, dy) =
+                simple_step_toward(agent, observation, enemy.x, enemy.y, &occupied, true)?;
             Some(Action {
                 actor: agent.id.clone(),
                 capability: "move".into(),
@@ -351,7 +354,8 @@ fn fsm_propose(
                     .cmp(&dist_sq(ax, ay, b.x, b.y))
                     .then_with(|| a.id.cmp(&b.id))
             })?;
-            let (dx, dy) = simple_step_toward(agent, observation, ally.x, ally.y, &occupied, false)?;
+            let (dx, dy) =
+                simple_step_toward(agent, observation, ally.x, ally.y, &occupied, false)?;
             Some(Action {
                 actor: agent.id.clone(),
                 capability: "move".into(),
@@ -364,7 +368,8 @@ fn fsm_propose(
                     .cmp(&dist_sq(ax, ay, b.x, b.y))
                     .then_with(|| a.id.cmp(&b.id))
             })?;
-            let (dx, dy) = simple_step_toward(agent, observation, enemy.x, enemy.y, &occupied, false)?;
+            let (dx, dy) =
+                simple_step_toward(agent, observation, enemy.x, enemy.y, &occupied, false)?;
             Some(Action {
                 actor: agent.id.clone(),
                 capability: "move".into(),
@@ -487,9 +492,7 @@ fn bt_propose(
             BtNode::Condition(|c| {
                 let (x, y) = (number(c.agent, "x"), number(c.agent, "y"));
                 let wr = i128::from(number(c.agent, "weapon_range").max(0));
-                c.enemies
-                    .iter()
-                    .any(|e| dist_sq(x, y, e.x, e.y) <= wr * wr)
+                c.enemies.iter().any(|e| dist_sq(x, y, e.x, e.y) <= wr * wr)
             }),
             BtNode::Action(|c| GroundBehaviour.propose(c.agent, c.observation, c.goals, c.seed)),
         ]),
@@ -559,7 +562,11 @@ fn utility_propose(
         if d2 > wr_sq {
             continue;
         }
-        let kill_bonus = if enemy.shield <= my_damage { w.kill_bonus } else { 0 };
+        let kill_bonus = if enemy.shield <= my_damage {
+            w.kill_bonus
+        } else {
+            0
+        };
         let wound_bonus = w.wound_weight * (3 - enemy.shield.clamp(0, 3));
         let focus_synergy = if squad_mates
             .iter()
@@ -574,8 +581,8 @@ fn utility_propose(
         } else {
             0
         };
-        let score =
-            w.base_shoot + kill_bonus + wound_bonus + focus_synergy + survival_penalty - (d2 as i64);
+        let score = w.base_shoot + kill_bonus + wound_bonus + focus_synergy + survival_penalty
+            - (d2 as i64);
         consider(
             score,
             Action {
@@ -887,10 +894,14 @@ fn goap_propose(
                         .then_with(|| dist_sq(ax, ay, a.x, a.y).cmp(&dist_sq(ax, ay, b.x, b.y)))
                         .then_with(|| a.id.cmp(&b.id))
                 })?;
-            let (dx, dy) =
-                choose_step(agent, observation, seed, &occupied, &squad_mates, |nx, ny| {
-                    -4 * manhattan(nx, ny, target.x, target.y)
-                })?;
+            let (dx, dy) = choose_step(
+                agent,
+                observation,
+                seed,
+                &occupied,
+                &squad_mates,
+                |nx, ny| -4 * manhattan(nx, ny, target.x, target.y),
+            )?;
             Some(Action {
                 actor: agent.id.clone(),
                 capability: "move".into(),
@@ -902,10 +913,14 @@ fn goap_propose(
             if (ax, ay) == (zx, zy) {
                 return None;
             }
-            let (dx, dy) =
-                choose_step(agent, observation, seed, &occupied, &squad_mates, |nx, ny| {
-                    -4 * manhattan(nx, ny, zx, zy)
-                })?;
+            let (dx, dy) = choose_step(
+                agent,
+                observation,
+                seed,
+                &occupied,
+                &squad_mates,
+                |nx, ny| -4 * manhattan(nx, ny, zx, zy),
+            )?;
             Some(Action {
                 actor: agent.id.clone(),
                 capability: "move".into(),
@@ -1026,7 +1041,10 @@ fn bdi_propose(
 
     if let Some(plan) = agent.beliefs.get("bdi_plan") {
         let kind = plan.get("kind").and_then(Value::as_str).unwrap_or_default();
-        let target_id = plan.get("target").and_then(Value::as_str).unwrap_or_default();
+        let target_id = plan
+            .get("target")
+            .and_then(Value::as_str)
+            .unwrap_or_default();
         if kind == "kill" {
             if let Some(enemy) = enemies.iter().find(|e| e.id == target_id)
                 && dist_sq(ax, ay, enemy.x, enemy.y) <= wr_sq
@@ -1038,10 +1056,14 @@ fn bdi_propose(
                 });
             }
             if let Some(enemy) = enemies.iter().chain(&shared).find(|e| e.id == target_id) {
-                let (dx, dy) =
-                    choose_step(agent, observation, seed, &occupied, &squad_mates, |nx, ny| {
-                        -4 * manhattan(nx, ny, enemy.x, enemy.y)
-                    })?;
+                let (dx, dy) = choose_step(
+                    agent,
+                    observation,
+                    seed,
+                    &occupied,
+                    &squad_mates,
+                    |nx, ny| -4 * manhattan(nx, ny, enemy.x, enemy.y),
+                )?;
                 return Some(Action {
                     actor: agent.id.clone(),
                     capability: "move".into(),
@@ -1051,9 +1073,9 @@ fn bdi_propose(
         } else if kind == "rally"
             && let Some(ally) = allies.iter().find(|a| a.id == target_id)
         {
-            let nearest_enemy = enemies.iter().min_by(|a, b| {
-                dist_sq(ax, ay, a.x, a.y).cmp(&dist_sq(ax, ay, b.x, b.y))
-            });
+            let nearest_enemy = enemies
+                .iter()
+                .min_by(|a, b| dist_sq(ax, ay, a.x, a.y).cmp(&dist_sq(ax, ay, b.x, b.y)));
             let (dx, dy) = choose_step(agent, observation, seed, &occupied, &[], |nx, ny| {
                 let ally_pull = -4 * manhattan(nx, ny, ally.x, ally.y);
                 let enemy_push = nearest_enemy
@@ -1074,9 +1096,14 @@ fn bdi_propose(
     if (ax, ay) == (zx, zy) {
         return None;
     }
-    let (dx, dy) = choose_step(agent, observation, seed, &occupied, &squad_mates, |nx, ny| {
-        -4 * manhattan(nx, ny, zx, zy)
-    })?;
+    let (dx, dy) = choose_step(
+        agent,
+        observation,
+        seed,
+        &occupied,
+        &squad_mates,
+        |nx, ny| -4 * manhattan(nx, ny, zx, zy),
+    )?;
     Some(Action {
         actor: agent.id.clone(),
         capability: "move".into(),
