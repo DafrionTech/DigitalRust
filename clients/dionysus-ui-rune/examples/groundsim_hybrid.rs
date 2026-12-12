@@ -23,8 +23,11 @@ use dionysus_ui_rune::render::Skin;
 use dionysus_visualization::architecture::{Figure, Notation};
 use dionysus_visualization::charts::{Chart, Series, bar, line_chart};
 use dionysus_visualization::flow::{Arrow, Flow, Step, StepKind, flow};
-use rune::{AppSpec, Color, Cx, El, KeyEvent, Tx, col, row, text};
-use rune_kit::{Button, ButtonVariant};
+use rune::{
+    AppSpec, Color, Cx, El, KeyEvent, LineCap, LiveRegion, ScrollSpec, Shape, TextStyle, Tx,
+    canvas, col, row, text,
+};
+use rune_kit::{Button, ButtonVariant, ControlSize, Dialog};
 use std::collections::BTreeMap;
 use std::fs;
 use std::io::{BufRead, BufReader, Write};
@@ -36,15 +39,35 @@ use std::thread;
 const SIZE: (f32, f32) = (960.0, 520.0);
 
 const EXPERIMENTS: [(&str, &str); 6] = [
-    ("Exp A: Baseline", "examples/groundsim/data/hybrid/experiments/experiment_a_baseline.json"),
-    ("Exp B: Scarcity", "examples/groundsim/data/hybrid/experiments/experiment_b_scarcity.json"),
-    ("Exp C: Disruption", "examples/groundsim/data/hybrid/experiments/experiment_c_disruption.json"),
-    ("Exp D: Delays", "examples/groundsim/data/hybrid/experiments/experiment_d_delayed_services.json"),
-    ("Exp E: Human", "examples/groundsim/data/hybrid/experiments/experiment_e_human_intervention.json"),
-    ("Exp F: Info Delay", "examples/groundsim/data/hybrid/experiments/experiment_f_incomplete_info.json"),
+    (
+        "Exp A: Baseline",
+        "examples/groundsim/data/hybrid/experiments/experiment_a_baseline.json",
+    ),
+    (
+        "Exp B: Scarcity",
+        "examples/groundsim/data/hybrid/experiments/experiment_b_scarcity.json",
+    ),
+    (
+        "Exp C: Disruption",
+        "examples/groundsim/data/hybrid/experiments/experiment_c_disruption.json",
+    ),
+    (
+        "Exp D: Delays",
+        "examples/groundsim/data/hybrid/experiments/experiment_d_delayed_services.json",
+    ),
+    (
+        "Exp E: Human",
+        "examples/groundsim/data/hybrid/experiments/experiment_e_human_intervention.json",
+    ),
+    (
+        "Exp F: Info Delay",
+        "examples/groundsim/data/hybrid/experiments/experiment_f_incomplete_info.json",
+    ),
 ];
 
-const AI_DOCTRINES: [(&str, &str); 6] = [
+const AI_DOCTRINES: [(&str, &str); 8] = [
+    ("MLP v5", "mlp5"),
+    ("MLP v4", "mlp4"),
     ("MLP v3", "mlp3"),
     ("MLP v2", "mlp2"),
     ("MLP v1", "mlp"),
@@ -54,11 +77,11 @@ const AI_DOCTRINES: [(&str, &str); 6] = [
 ];
 
 const TABS: [&str; 5] = [
-    "Tactical Map",
-    "Time Series",
-    "Stocks & Backlogs",
-    "Stock & Flow",
-    "Causal Loops",
+    "Tactical map",
+    "Time series",
+    "Stocks and backlogs",
+    "Stock and flow",
+    "Causal loops",
 ];
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -78,9 +101,9 @@ impl FogMode {
     }
     fn label(self) -> &'static str {
         match self {
-            Self::Omniscient => "FoW: Omniscient",
-            Self::RedView => "FoW: Red View",
-            Self::BlueView => "FoW: Blue View",
+            Self::Omniscient => "Fog of war: Omniscient",
+            Self::RedView => "Fog of war: Red view",
+            Self::BlueView => "Fog of war: Blue view",
         }
     }
 }
@@ -182,9 +205,15 @@ impl HybridDataset {
             let tick_str = parts[0].trim().to_owned();
             let tick_num: u64 = tick_str.parse().unwrap_or(0);
             ds.current_tick = tick_num;
-            ds.sd_time = parts.get(2).and_then(|s| s.trim().parse().ok()).unwrap_or(0.0);
+            ds.sd_time = parts
+                .get(2)
+                .and_then(|s| s.trim().parse().ok())
+                .unwrap_or(0.0);
             ds.ticks.push(format!("t{tick_str}"));
-            let interv_cnt: usize = parts.get(3).and_then(|s| s.trim().parse().ok()).unwrap_or(0);
+            let interv_cnt: usize = parts
+                .get(3)
+                .and_then(|s| s.trim().parse().ok())
+                .unwrap_or(0);
             if interv_cnt > 0 {
                 ds.interventions_total += interv_cnt;
                 ds.interventions_log
@@ -296,8 +325,16 @@ impl HybridDataset {
             unit: "units".into(),
             categories,
             series: vec![
-                Series { name: "Red Org".into(), values: red_vals, focal: true },
-                Series { name: "Blue Org".into(), values: blue_vals, focal: false },
+                Series {
+                    name: "Red Org".into(),
+                    values: red_vals,
+                    focal: true,
+                },
+                Series {
+                    name: "Blue Org".into(),
+                    values: blue_vals,
+                    focal: false,
+                },
             ],
             focal: Some(4),
             elements: Vec::new(),
@@ -314,19 +351,96 @@ fn stock_and_flow_figure() -> Figure {
             ("abm".into(), "Agent-Based Simulation (DigitalRust)".into()),
         ],
         steps: vec![
-            Step { id: "ext".into(), label: "External Replenishment".into(), kind: StepKind::Entity, lane: "sd".into(), note: "Budget & Disruptions".into(), focal: false },
-            Step { id: "stocks".into(), label: "Ammo / Fuel / Food / Med".into(), kind: StepKind::Store, lane: "sd".into(), note: "Authoritative SD Stocks".into(), focal: true },
-            Step { id: "backlogs".into(), label: "Pending Supply & Med".into(), kind: StepKind::Store, lane: "sd".into(), note: "Service Demand Backlogs".into(), focal: false },
-            Step { id: "svc".into(), label: "Service Availability".into(), kind: StepKind::Process, lane: "sd".into(), note: "R1 Reinforcing Hub".into(), focal: false },
-            Step { id: "units".into(), label: "Ground / Logistics / Med Units".into(), kind: StepKind::Process, lane: "abm".into(), note: "Individual Inventories & Shield".into(), focal: false },
+            Step {
+                id: "ext".into(),
+                label: "External Replenishment".into(),
+                kind: StepKind::Entity,
+                lane: "sd".into(),
+                note: "Budget & Disruptions".into(),
+                focal: false,
+            },
+            Step {
+                id: "stocks".into(),
+                label: "Ammo / Fuel / Food / Med".into(),
+                kind: StepKind::Store,
+                lane: "sd".into(),
+                note: "Authoritative SD Stocks".into(),
+                focal: true,
+            },
+            Step {
+                id: "backlogs".into(),
+                label: "Pending Supply & Med".into(),
+                kind: StepKind::Store,
+                lane: "sd".into(),
+                note: "Service Demand Backlogs".into(),
+                focal: false,
+            },
+            Step {
+                id: "svc".into(),
+                label: "Service Availability".into(),
+                kind: StepKind::Process,
+                lane: "sd".into(),
+                note: "R1 Reinforcing Hub".into(),
+                focal: false,
+            },
+            Step {
+                id: "units".into(),
+                label: "Ground / Logistics / Med Units".into(),
+                kind: StepKind::Process,
+                lane: "abm".into(),
+                note: "Individual Inventories & Shield".into(),
+                focal: false,
+            },
         ],
         arrows: vec![
-            Arrow { id: "a1".into(), from: "ext".into(), to: "stocks".into(), label: "inflow".into(), dashed: false, focal: false },
-            Arrow { id: "a2".into(), from: "stocks".into(), to: "svc".into(), label: "availability".into(), dashed: true, focal: true },
-            Arrow { id: "a3".into(), from: "svc".into(), to: "units".into(), label: "capacity".into(), dashed: false, focal: false },
-            Arrow { id: "a4".into(), from: "units".into(), to: "stocks".into(), label: "validated withdrawals".into(), dashed: false, focal: true },
-            Arrow { id: "a5".into(), from: "units".into(), to: "backlogs".into(), label: "requests / completions".into(), dashed: false, focal: false },
-            Arrow { id: "a6".into(), from: "units".into(), to: "svc".into(), label: "ABM wellbeing".into(), dashed: true, focal: false },
+            Arrow {
+                id: "a1".into(),
+                from: "ext".into(),
+                to: "stocks".into(),
+                label: "inflow".into(),
+                dashed: false,
+                focal: false,
+            },
+            Arrow {
+                id: "a2".into(),
+                from: "stocks".into(),
+                to: "svc".into(),
+                label: "availability".into(),
+                dashed: true,
+                focal: true,
+            },
+            Arrow {
+                id: "a3".into(),
+                from: "svc".into(),
+                to: "units".into(),
+                label: "capacity".into(),
+                dashed: false,
+                focal: false,
+            },
+            Arrow {
+                id: "a4".into(),
+                from: "units".into(),
+                to: "stocks".into(),
+                label: "validated withdrawals".into(),
+                dashed: false,
+                focal: true,
+            },
+            Arrow {
+                id: "a5".into(),
+                from: "units".into(),
+                to: "backlogs".into(),
+                label: "requests / completions".into(),
+                dashed: false,
+                focal: false,
+            },
+            Arrow {
+                id: "a6".into(),
+                from: "units".into(),
+                to: "svc".into(),
+                label: "ABM wellbeing".into(),
+                dashed: true,
+                focal: false,
+            },
         ],
     };
     flow(Notation::DataFlow, &f).expect("valid stock-and-flow figure")
@@ -337,19 +451,96 @@ fn causal_loop_figure() -> Figure {
         title: "GroundSim 2.0 · Causal Loop Diagram (R1, B1, B2)".into(),
         lanes: Vec::new(),
         steps: vec![
-            Step { id: "res".into(), label: "Resource Availability".into(), kind: StepKind::State, lane: String::new(), note: "B2 + R1".into(), focal: true },
-            Step { id: "svc".into(), label: "Service Availability".into(), kind: StepKind::Process, lane: String::new(), note: "R1".into(), focal: true },
-            Step { id: "well".into(), label: "Participant Wellbeing".into(), kind: StepKind::State, lane: String::new(), note: "ABM Shield".into(), focal: false },
-            Step { id: "q".into(), label: "Service Backlogs".into(), kind: StepKind::Data, lane: String::new(), note: "B1".into(), focal: false },
-            Step { id: "act".into(), label: "Agent Activity".into(), kind: StepKind::Action, lane: String::new(), note: "B2".into(), focal: false },
+            Step {
+                id: "res".into(),
+                label: "Resource Availability".into(),
+                kind: StepKind::State,
+                lane: String::new(),
+                note: "B2 + R1".into(),
+                focal: true,
+            },
+            Step {
+                id: "svc".into(),
+                label: "Service Availability".into(),
+                kind: StepKind::Process,
+                lane: String::new(),
+                note: "R1".into(),
+                focal: true,
+            },
+            Step {
+                id: "well".into(),
+                label: "Participant Wellbeing".into(),
+                kind: StepKind::State,
+                lane: String::new(),
+                note: "ABM Shield".into(),
+                focal: false,
+            },
+            Step {
+                id: "q".into(),
+                label: "Service Backlogs".into(),
+                kind: StepKind::Data,
+                lane: String::new(),
+                note: "B1".into(),
+                focal: false,
+            },
+            Step {
+                id: "act".into(),
+                label: "Agent Activity".into(),
+                kind: StepKind::Action,
+                lane: String::new(),
+                note: "B2".into(),
+                focal: false,
+            },
         ],
         arrows: vec![
-            Arrow { id: "r1a".into(), from: "res".into(), to: "svc".into(), label: "+ (R1)".into(), dashed: false, focal: true },
-            Arrow { id: "r1b".into(), from: "svc".into(), to: "well".into(), label: "+ (R1)".into(), dashed: false, focal: true },
-            Arrow { id: "r1c".into(), from: "well".into(), to: "svc".into(), label: "+ (R1)".into(), dashed: true, focal: true },
-            Arrow { id: "b1a".into(), from: "svc".into(), to: "q".into(), label: "- resolution (B1)".into(), dashed: false, focal: false },
-            Arrow { id: "b2a".into(), from: "res".into(), to: "act".into(), label: "+ enables (B2)".into(), dashed: false, focal: false },
-            Arrow { id: "b2b".into(), from: "act".into(), to: "res".into(), label: "- consumes (B2)".into(), dashed: false, focal: false },
+            Arrow {
+                id: "r1a".into(),
+                from: "res".into(),
+                to: "svc".into(),
+                label: "+ (R1)".into(),
+                dashed: false,
+                focal: true,
+            },
+            Arrow {
+                id: "r1b".into(),
+                from: "svc".into(),
+                to: "well".into(),
+                label: "+ (R1)".into(),
+                dashed: false,
+                focal: true,
+            },
+            Arrow {
+                id: "r1c".into(),
+                from: "well".into(),
+                to: "svc".into(),
+                label: "+ (R1)".into(),
+                dashed: true,
+                focal: true,
+            },
+            Arrow {
+                id: "b1a".into(),
+                from: "svc".into(),
+                to: "q".into(),
+                label: "- resolution (B1)".into(),
+                dashed: false,
+                focal: false,
+            },
+            Arrow {
+                id: "b2a".into(),
+                from: "res".into(),
+                to: "act".into(),
+                label: "+ enables (B2)".into(),
+                dashed: false,
+                focal: false,
+            },
+            Arrow {
+                id: "b2b".into(),
+                from: "act".into(),
+                to: "res".into(),
+                label: "- consumes (B2)".into(),
+                dashed: false,
+                focal: false,
+            },
         ],
     };
     flow(Notation::Flowchart, &f).expect("valid causal loop figure")
@@ -409,6 +600,10 @@ struct Page {
     food_rate: f64,
     fuel_rate: f64,
     status_banner: String,
+    /// The scenario result pop-up is showing (it opens when a result arrives).
+    result_open: bool,
+    /// The entity id whose card was pressed: highlighted on the map, kept across updates.
+    selected_unit: Option<String>,
     dataset: HybridDataset,
     arch: ArchitectureView,
     look: Look,
@@ -434,8 +629,8 @@ impl Page {
             tab: 0,     // Default to Tactical Map
             duration_ticks: 160,
             seed: 42,
-            red_ai_idx: 0,  // MLP v3
-            blue_ai_idx: 1, // MLP v2
+            red_ai_idx: 0,  // MLP v5
+            blue_ai_idx: 1, // MLP v4
             fog_mode: FogMode::Omniscient,
             fast_mode: false,
             supply_cut: false,
@@ -443,6 +638,8 @@ impl Page {
             food_rate: 4.0,
             fuel_rate: 5.0,
             status_banner: "Select an experiment and click Start to run live.".into(),
+            result_open: false,
+            selected_unit: None,
             dataset,
             arch,
             look: Look::default(),
@@ -480,8 +677,15 @@ impl Page {
             Command::new(&bin_path)
         } else {
             let mut c = Command::new("cargo");
-            c.current_dir(&self.repo_root)
-                .args(["run", "-q", "-p", "groundsim", "--bin", "hybrid_director", "--"]);
+            c.current_dir(&self.repo_root).args([
+                "run",
+                "-q",
+                "-p",
+                "groundsim",
+                "--bin",
+                "hybrid_director",
+                "--",
+            ]);
             c
         };
         cmd.arg("--config")
@@ -538,7 +742,8 @@ impl Page {
             sess.send(cmd);
             self.status_banner = format!("Director sent: {label}");
         } else {
-            self.status_banner = "Start a simulation first to send Exercise Director commands.".into();
+            self.status_banner =
+                "Start a simulation first to send Exercise Director commands.".into();
         }
     }
 
@@ -585,6 +790,7 @@ impl Page {
                                     map.insert(k, v);
                                 }
                             }
+                            self.result_open = true;
                             self.dataset.result = Some(ScenarioResult {
                                 winner: (*map.get("winner").unwrap_or(&"COMPLETE")).to_owned(),
                                 red_score: (*map.get("red_score").unwrap_or(&"0")).to_owned(),
@@ -595,7 +801,8 @@ impl Page {
                                 red_svc: (*map.get("red_svc").unwrap_or(&"0")).to_owned(),
                                 blue_svc: (*map.get("blue_svc").unwrap_or(&"0")).to_owned(),
                                 violations: (*map.get("violations").unwrap_or(&"0")).to_owned(),
-                                interventions: (*map.get("interventions").unwrap_or(&"0")).to_owned(),
+                                interventions: (*map.get("interventions").unwrap_or(&"0"))
+                                    .to_owned(),
                                 shortages: (*map.get("shortages").unwrap_or(&"None")).to_owned(),
                                 recoveries: (*map.get("recoveries").unwrap_or(&"N/A")).to_owned(),
                             });
@@ -649,7 +856,10 @@ impl Page {
                                                 self.dataset.interventions_log.remove(0);
                                             }
                                         }
-                                        col_key if col_key.starts_with("sd.") || col_key.starts_with("abm.") => {
+                                        col_key
+                                            if col_key.starts_with("sd.")
+                                                || col_key.starts_with("abm.") =>
+                                        {
                                             if let Ok(val) = v.parse::<f64>() {
                                                 let entry = self
                                                     .dataset
@@ -690,7 +900,10 @@ impl Page {
                                         ammo: f[7].parse().unwrap_or(0),
                                         fuel: f[8].parse().unwrap_or(0),
                                         food: f[9].parse().unwrap_or(0),
-                                        bearing: f.get(10).and_then(|s| s.parse().ok()).unwrap_or(def_b),
+                                        bearing: f
+                                            .get(10)
+                                            .and_then(|s| s.parse().ok())
+                                            .unwrap_or(def_b),
                                         radar: f.get(11).and_then(|s| s.parse().ok()).unwrap_or(5),
                                         med: f.get(12).and_then(|s| s.parse().ok()).unwrap_or(0),
                                     });
@@ -736,7 +949,7 @@ fn poll(p: &mut Page, now: f64, tx: &mut Tx) -> bool {
 }
 
 fn bearing_arrow(bearing: i64) -> &'static str {
-    match ((bearing % 360) + 360) % 360 {
+    match bearing.rem_euclid(360) {
         45..=134 => "→",
         135..=224 => "↓",
         225..=314 => "←",
@@ -746,14 +959,11 @@ fn bearing_arrow(bearing: i64) -> &'static str {
 
 fn cell_visible_to(entities: &[EntitySnap], x: i64, y: i64, viewer_team: &str) -> bool {
     entities.iter().any(|e| {
-        !e.destroyed
-            && e.team == viewer_team
-            && e.radar > 0
-            && {
-                let dx = e.x - x;
-                let dy = e.y - y;
-                dx * dx + dy * dy <= e.radar * e.radar
-            }
+        !e.destroyed && e.team == viewer_team && e.radar > 0 && {
+            let dx = e.x - x;
+            let dy = e.y - y;
+            dx * dx + dy * dy <= e.radar * e.radar
+        }
     })
 }
 
@@ -783,7 +993,8 @@ const I_SUPPLY: &str = "m21 8-9-5-9 5v8l9 5 9-5ZM3 8l9 5 9-5M12 13v8";
 const I_SERVICE: &str = "M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z";
 const I_DELAY: &str = "M3 12a9 9 0 1 0 18 0a9 9 0 1 0-18 0ZM12 7v5l3 2";
 const I_AI: &str = "M8 6h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2ZM9 2v4M15 2v4M9 18v4M15 18v4M2 9h4M2 15h4M18 9h4M18 15h4";
-const I_FOG: &str = "M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12ZM9 12a3 3 0 1 0 6 0a3 3 0 1 0-6 0Z";
+const I_FOG: &str =
+    "M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12ZM9 12a3 3 0 1 0 6 0a3 3 0 1 0-6 0Z";
 const I_SEED: &str = "M4 9h16M4 15h16M10 3 8 21M16 3l-2 18";
 const I_EXPORT: &str = "M12 3v12M7 10l5 5 5-5M5 21h14";
 const I_SHIELD: &str = "M12 3 5 6v6c0 4.5 3 7.5 7 9 4-1.5 7-4.5 7-9V6Z";
@@ -791,9 +1002,21 @@ const I_SHIELD: &str = "M12 3 5 6v6c0 4.5 3 7.5 7 9 4-1.5 7-4.5 7-9V6Z";
 /// The four resources (ammo, fuel, food, med): name, icon and bar colour, the same on unit cards,
 /// the depot stocks and the key.
 const RES: [(&str, &str, [f32; 3]); 4] = [
-    ("Ammo", "M12 5a7 7 0 1 0 0 14 7 7 0 0 0 0-14ZM12 2v5M12 17v5M2 12h5M17 12h5", [0.95, 0.64, 0.16]),
-    ("Fuel", "M12 3s6 6.5 6 11a6 6 0 0 1-12 0c0-4.5 6-11 6-11Z", [0.20, 0.68, 0.95]),
-    ("Food", "M6 3v6a2 2 0 0 0 4 0V3M8 11v10M17 3c-2 1.5-3 4-3 7h3v11", [0.32, 0.78, 0.44]),
+    (
+        "Ammo",
+        "M12 5a7 7 0 1 0 0 14 7 7 0 0 0 0-14ZM12 2v5M12 17v5M2 12h5M17 12h5",
+        [0.95, 0.64, 0.16],
+    ),
+    (
+        "Fuel",
+        "M12 3s6 6.5 6 11a6 6 0 0 1-12 0c0-4.5 6-11 6-11Z",
+        [0.20, 0.68, 0.95],
+    ),
+    (
+        "Food",
+        "M6 3v6a2 2 0 0 0 4 0V3M8 11v10M17 3c-2 1.5-3 4-3 7h3v11",
+        [0.32, 0.78, 0.44],
+    ),
     ("Med", "M9 4h6v5h5v6h-5v5H9v-5H4V9h5Z", [0.92, 0.28, 0.62]),
 ];
 
@@ -804,9 +1027,14 @@ fn rgb([r, g, b]: [f32; 3]) -> Color {
 /// `d` drawn `side` points square in `colour`; decorative, so out of the accessibility tree.
 fn icon(d: &str, side: f32, colour: Color) -> El {
     // Stroke widths stay in points under a view box: scale the grid's 2 with the icon.
-    canvas(Shape::new().view_box(24.0, 24.0).stroke_svg(d, 2.0 * side / 24.0, LineCap::Round, colour))
-        .size(side, side)
-        .a11y_hidden()
+    canvas(Shape::new().view_box(24.0, 24.0).stroke_svg(
+        d,
+        2.0 * side / 24.0,
+        LineCap::Round,
+        colour,
+    ))
+    .size(side, side)
+    .a11y_hidden()
 }
 
 /// The side's marker, as on the map: a red square or a blue dot.
@@ -820,16 +1048,32 @@ fn side_mark(red: bool) -> El {
 }
 
 fn panel(k: &Skin) -> El {
-    col().gap(k.s(8.0)).padding(k.s(12.0)).radius(6.0).fill(k.surface).border(1.0, k.c.border_base)
+    col()
+        .gap(k.s(8.0))
+        .padding(k.s(12.0))
+        .radius(6.0)
+        .fill(k.surface)
+        .border(1.0, k.c.border_base)
 }
 
 /// A compact 36-point command: `name` is its tooltip and accessible label; it shows the icon `d`
 /// (none when empty), the side marker `mark` and `value`. `on` is the quiet selected style.
-fn command(name: String, d: &'static str, mark: Option<bool>, value: String, on: bool, k: &Skin) -> Button {
+fn command(
+    name: String,
+    d: &'static str,
+    mark: Option<bool>,
+    value: String,
+    on: bool,
+    k: &Skin,
+) -> Button {
     let link = k.link;
     Button::new(name.clone())
         .help(name)
-        .variant(if on { ButtonVariant::Neutral } else { ButtonVariant::Outline })
+        .variant(if on {
+            ButtonVariant::Neutral
+        } else {
+            ButtonVariant::Outline
+        })
         .control_size(ControlSize::ExtraLarge)
         .label_with(move |font, ink| {
             let ink = if on { link } else { ink };
@@ -842,17 +1086,26 @@ fn command(name: String, d: &'static str, mark: Option<bool>, value: String, on:
         })
 }
 
-fn progress_bar(ratio: f32, width: f32, height: f32, fill: Color, track: Color) -> El {
+/// A bar that fills the width its row leaves it, `ratio` of it filled.
+fn progress_bar(ratio: f32, height: f32, fill: Color, track: Color) -> El {
     let clamped = ratio.clamp(0.0, 1.0);
-    let filled_w = (width * clamped).max(if clamped > 0.0 { 2.0 } else { 0.0 });
     row()
-        .size(width, height)
+        .w(0.0)
+        .grow(1.0)
+        .h(height)
         .radius(height * 0.5)
         .fill(track)
-        .child(col().size(filled_w, height).radius(height * 0.5).fill(fill))
+        .child(
+            col()
+                .w_frac(clamped)
+                .min_w(if clamped > 0.0 { 2.0 } else { 0.0 })
+                .h(height)
+                .radius(height * 0.5)
+                .fill(fill),
+        )
 }
 
-fn unit_card(e: &EntitySnap, k: &Skin) -> El {
+fn unit_card(e: &EntitySnap, selected: bool, k: &Skin) -> El {
     let is_red = e.team == "red";
     let badge_bg = if e.destroyed {
         Color::p3a(0.32, 0.32, 0.34, 0.9)
@@ -887,20 +1140,23 @@ fn unit_card(e: &EntitySnap, k: &Skin) -> El {
     let critical = !e.destroyed && shield_ratio <= 0.3;
     let track = k.c.layer_02;
 
-    let label = e
-        .id
-        .replace("red-", "R")
-        .replace("blue-", "B")
-        .replace("log-", "L")
-        .replace("med-", "M")
-        .replace("depot", "DEP");
+    let label =
+        e.id.replace("red-", "R")
+            .replace("blue-", "B")
+            .replace("log-", "L")
+            .replace("med-", "M")
+            .replace("depot", "DEP");
 
     let badge = col()
-        .size(34.0, 18.0)
+        .size(44.0, 20.0)
         .radius(4.0)
         .fill(badge_bg)
         .center()
-        .child(text(label).font(k.ty.small).color(Color::WHITE));
+        .child(
+            text(label.clone())
+                .font(k.ty.small_medium)
+                .color(Color::WHITE),
+        );
 
     let (a_max, f_max, fd_max) = match e.kind.as_str() {
         "LogisticsUnit" => (30.0, 100.0, 40.0),
@@ -917,11 +1173,12 @@ fn unit_card(e: &EntitySnap, k: &Skin) -> El {
     };
     let bar = |name: &str, d: &str, ratio: f32, colour: Color| {
         row()
+            .w_full()
             .gap(6.0)
             .center_y()
             .help(name.to_owned())
             .child(icon(d, 13.0, k.c.text_weak))
-            .child(progress_bar(ratio, 98.0, 6.0, colour, track))
+            .child(progress_bar(ratio, 7.0, colour, track))
     };
     let (word, word_colour) = if e.destroyed {
         ("Destroyed", k.c.text_weak)
@@ -931,20 +1188,52 @@ fn unit_card(e: &EntitySnap, k: &Skin) -> El {
         ("", k.c.text_weak)
     };
 
+    // Sized by its force panel's grid: a third of the width, a fifth of the height.
     col()
-        .w(136.0)
-        .gap(4.0)
-        .padding(8.0)
+        .gap(3.0)
+        .padding(7.0)
         .radius(6.0)
-        .fill(if e.destroyed { Color::TRANSPARENT } else { k.c.layer_01 })
-        .border(1.0, if critical { k.c.danger.border } else { k.c.border_base })
+        .fill(if e.destroyed {
+            Color::TRANSPARENT
+        } else {
+            k.c.layer_01
+        })
+        .border(
+            if selected { 2.0 } else { 1.0 },
+            if selected {
+                k.accent
+            } else if critical {
+                k.c.danger.border
+            } else {
+                k.c.border_base
+            },
+        )
+        // Pressing selects the unit on the map; pressing the selected card clears it.
+        .role("button")
+        .label(format!(
+            "Select {label} on the map{}",
+            if selected { ", selected" } else { "" }
+        ))
+        .focusable(true)
+        .focus_selected(selected)
+        .on_press({
+            let id = e.id.clone();
+            move |s: &mut Page| {
+                s.selected_unit = if s.selected_unit.as_ref() == Some(&id) {
+                    None
+                } else {
+                    Some(id.clone())
+                };
+            }
+        })
+        .press_on_return()
         .child(
             row()
                 .w_full()
                 .center_y()
                 .child(badge)
                 .child(col().grow(1.0))
-                .child(text(word).font(k.ty.small).color(word_colour)),
+                .child(text(word).font(k.ty.small_medium).color(word_colour)),
         )
         .child(bar("Shield", I_SHIELD, shield_ratio, shield_color))
         .children(resources.into_iter().map(|(i, ratio)| {
@@ -953,18 +1242,17 @@ fn unit_card(e: &EntitySnap, k: &Skin) -> El {
         }))
 }
 
-/// One row of the depot stocks table: `name` (led by its icon `d`, if any), then each side's
-/// value and a bar full at `max`.
-#[allow(clippy::too_many_arguments)]
-fn stock_gauge_row(d: &str, name: &str, red: f64, blue: f64, max: f64, unit: &str, color: Color, k: &Skin) -> El {
-    let cell = |v: f64| {
-        row()
-            .w(112.0)
-            .gap(6.0)
-            .center_y()
-            .child(col().w(34.0).child(text(format!("{v:.0}{unit}")).font(k.ty.small).color(k.c.text_strong)))
-            .child(progress_bar((v / max).clamp(0.0, 1.0) as f32, 66.0, 6.0, color, k.c.layer_02))
-    };
+/// One row of a side's depot stocks table: `name` (led by its icon `d`, if any), then the
+/// value `v` and a bar full at `max`.
+fn stock_gauge_row(
+    d: &str,
+    name: &str,
+    v: f64,
+    max: f64,
+    unit: &str,
+    color: Color,
+    k: &Skin,
+) -> El {
     row()
         .center_y()
         .child(
@@ -973,10 +1261,31 @@ fn stock_gauge_row(d: &str, name: &str, red: f64, blue: f64, max: f64, unit: &st
                 .gap(6.0)
                 .center_y()
                 .children((!d.is_empty()).then(|| icon(d, 13.0, k.c.text_weak)))
-                .child(text(name.to_owned()).font(k.ty.small).color(k.c.text_strong)),
+                .child(
+                    text(name.to_owned())
+                        .font(k.ty.small)
+                        .color(k.c.text_strong),
+                ),
         )
-        .child(cell(red))
-        .child(cell(blue))
+        .child(
+            row()
+                .w(112.0)
+                .gap(6.0)
+                .center_y()
+                .child(
+                    col().w(34.0).child(
+                        text(format!("{v:.0}{unit}"))
+                            .font(k.ty.small)
+                            .color(k.c.text_strong),
+                    ),
+                )
+                .child(progress_bar(
+                    (v / max).clamp(0.0, 1.0) as f32,
+                    6.0,
+                    color,
+                    k.c.layer_02,
+                )),
+        )
 }
 
 fn tactical_map_view(p: &Page, k: &Skin) -> El {
@@ -1000,27 +1309,44 @@ fn tactical_map_view(p: &Page, k: &Skin) -> El {
 
     let w = p.dataset.grid_w;
     let h = p.dataset.grid_h;
-    let cell_w = if w >= 40 { 17.5 } else if w > 15 { 24.0 } else { 44.0 };
+    let cell_w = if w >= 40 {
+        17.5
+    } else if w > 15 {
+        24.0
+    } else {
+        44.0
+    };
     let cell_h = if h >= 20 { 20.0 } else { 42.0 };
     let gap_px = if w >= 40 { 1.0 } else { 2.0 };
+
+    // The selected unit and its cell, unless the fog view hides it.
+    let picked_entity = p
+        .selected_unit
+        .as_ref()
+        .and_then(|id| p.dataset.entities.iter().find(|e| &e.id == id))
+        .filter(|e| {
+            viewer_team
+                .is_none_or(|vt| e.team == vt || cell_visible_to(&p.dataset.entities, e.x, e.y, vt))
+        });
+    let picked = picked_entity.map(|e| (e.x, e.y));
 
     let mut grid_rows = Vec::new();
     for y in 0..h {
         let mut cells = Vec::new();
         for x in 0..w {
-            let in_sight = viewer_team
-                .is_none_or(|vt| cell_visible_to(&p.dataset.entities, x, y, vt));
+            let in_sight =
+                viewer_team.is_none_or(|vt| cell_visible_to(&p.dataset.entities, x, y, vt));
 
-            let occupant = p
-                .dataset
-                .entities
-                .iter()
-                .find(|e| {
-                    e.x == x
-                        && e.y == y
-                        && e.kind != "GameZone"
-                        && !e.destroyed
-                        && (in_sight || viewer_team.is_some_and(|vt| e.team == vt))
+            let occupant = picked_entity
+                .filter(|e| e.x == x && e.y == y)
+                .or_else(|| {
+                    p.dataset.entities.iter().find(|e| {
+                        e.x == x
+                            && e.y == y
+                            && e.kind != "GameZone"
+                            && !e.destroyed
+                            && (in_sight || viewer_team.is_some_and(|vt| e.team == vt))
+                    })
                 })
                 .or_else(|| {
                     p.dataset.entities.iter().find(|e| {
@@ -1030,22 +1356,49 @@ fn tactical_map_view(p: &Page, k: &Skin) -> El {
                             && (in_sight || viewer_team.is_some_and(|vt| e.team == vt))
                     })
                 })
-                .or_else(|| p.dataset.entities.iter().find(|e| e.x == x && e.y == y));
+                .or_else(|| {
+                    p.dataset
+                        .entities
+                        .iter()
+                        .find(|e| e.x == x && e.y == y && e.kind == "GameZone")
+                });
 
             let (bg, fg, label) = match occupant {
                 Some(e) if e.destroyed => (dead_fill, k.c.text_weak, short_tag(e)),
-                Some(e) if e.kind == "GameZone" => {
-                    (if in_sight { zone_fill } else { fog_fill }, k.c.text_strong, short_tag(e))
+                Some(e) if e.kind == "GameZone" => (
+                    if in_sight { zone_fill } else { fog_fill },
+                    k.c.text_strong,
+                    short_tag(e),
+                ),
+                Some(e) if e.team == "red" && e.kind == "SupplyDepot" => {
+                    (red_dep, Color::BLACK, short_tag(e))
                 }
-                Some(e) if e.team == "red" && e.kind == "SupplyDepot" => (red_dep, Color::BLACK, short_tag(e)),
-                Some(e) if e.team == "red" && e.kind == "LogisticsUnit" => (red_log, Color::WHITE, short_tag(e)),
-                Some(e) if e.team == "red" && e.kind == "MedicalUnit" => (red_med, Color::WHITE, short_tag(e)),
+                Some(e) if e.team == "red" && e.kind == "LogisticsUnit" => {
+                    (red_log, Color::WHITE, short_tag(e))
+                }
+                Some(e) if e.team == "red" && e.kind == "MedicalUnit" => {
+                    (red_med, Color::WHITE, short_tag(e))
+                }
                 Some(e) if e.team == "red" => (red_grd, Color::WHITE, short_tag(e)),
-                Some(e) if e.team == "blue" && e.kind == "SupplyDepot" => (blue_dep, Color::BLACK, short_tag(e)),
-                Some(e) if e.team == "blue" && e.kind == "LogisticsUnit" => (blue_log, Color::WHITE, short_tag(e)),
-                Some(e) if e.team == "blue" && e.kind == "MedicalUnit" => (blue_med, Color::WHITE, short_tag(e)),
+                Some(e) if e.team == "blue" && e.kind == "SupplyDepot" => {
+                    (blue_dep, Color::BLACK, short_tag(e))
+                }
+                Some(e) if e.team == "blue" && e.kind == "LogisticsUnit" => {
+                    (blue_log, Color::WHITE, short_tag(e))
+                }
+                Some(e) if e.team == "blue" && e.kind == "MedicalUnit" => {
+                    (blue_med, Color::WHITE, short_tag(e))
+                }
                 Some(e) if e.team == "blue" => (blue_grd, Color::WHITE, short_tag(e)),
-                _ => (if in_sight { k.c.layer_01 } else { fog_fill }, k.c.text_weak, String::new()),
+                // A faint crosshair through the selected unit helps find it on a large grid.
+                _ if in_sight && picked.is_some_and(|(px, py)| px == x || py == y) => {
+                    (k.accent.alpha(0.14), k.c.text_weak, String::new())
+                }
+                _ => (
+                    if in_sight { k.c.layer_01 } else { fog_fill },
+                    k.c.text_weak,
+                    String::new(),
+                ),
             };
 
             let cell = col()
@@ -1054,6 +1407,11 @@ fn tactical_map_view(p: &Page, k: &Skin) -> El {
                 .fill(bg)
                 .center()
                 .child(text(label).font(k.ty.small).color(fg));
+            let cell = if picked == Some((x, y)) {
+                cell.border(2.0, Color::WHITE)
+            } else {
+                cell
+            };
             cells.push(cell);
         }
         grid_rows.push(row().gap(gap_px).children(cells));
@@ -1079,56 +1437,102 @@ fn tactical_map_view(p: &Page, k: &Skin) -> El {
                 .px(14.0)
                 .py(10.0)
                 .fill(k.c.layer_02)
-                .child(text(format!("Battlefield · {w} × {h}")).font(k.ty.body_medium).color(k.c.text_strong))
-                .child(side_line(true, format!("Red: {}, {}", AI_DOCTRINES[p.red_ai_idx].0, p.dataset.red_strat)))
-                .child(side_line(false, format!("Blue: {}, {}", AI_DOCTRINES[p.blue_ai_idx].0, p.dataset.blue_strat))),
+                .child(
+                    text(format!("Battlefield · {w} × {h}"))
+                        .font(k.ty.body_medium)
+                        .color(k.c.text_strong),
+                )
+                .child(side_line(
+                    true,
+                    format!(
+                        "Red: {}, {}",
+                        AI_DOCTRINES[p.red_ai_idx].0, p.dataset.red_strat
+                    ),
+                ))
+                .child(side_line(
+                    false,
+                    format!(
+                        "Blue: {}, {}",
+                        AI_DOCTRINES[p.blue_ai_idx].0, p.dataset.blue_strat
+                    ),
+                )),
         )
         .child(col().gap(gap_px).padding(k.s(8.0)).children(grid_rows));
 
     let d = &p.dataset;
-    let stocks = RES.iter().map(|(name, icon_d, c)| {
-        let key = name.to_lowercase();
-        let key = if key == "med" { "medical_supplies".to_owned() } else { key };
-        let max = match *name {
-            "Fuel" => 250.0,
-            "Med" => 80.0,
-            _ => 120.0,
-        };
-        stock_gauge_row(icon_d, name, d.last_val(&format!("sd.red_{key}")), d.last_val(&format!("sd.blue_{key}")), max, "", rgb(*c), k)
-    });
-    let queue = |side: &str| {
-        text(format!(
-            "{:.0} / {:.0}",
-            d.last_val(&format!("sd.{side}_pending_supply_requests")),
-            d.last_val(&format!("sd.{side}_pending_medical_requests"))
-        ))
-        .font(k.ty.small)
-        .color(k.c.text_strong)
-    };
-    let heading = |red: bool, words: &str| row().w(112.0).gap(6.0).center_y().child(side_mark(red)).child(k.overline(words, k.c.text_weak));
-    let stocks_panel = panel(k)
-        .w(320.0)
-        .gap(6.0)
-        .child(k.overline("Supply depot stocks", k.c.text_weak))
-        .child(row().child(col().w(72.0).child(k.overline("Stock", k.c.text_weak))).child(heading(true, "Red")).child(heading(false, "Blue")))
-        .children(stocks)
-        .child(stock_gauge_row(
+    // One depot stocks panel per side, set under that side's force.
+    let stocks_panel = |side: &str| {
+        let mut rows: Vec<El> = RES
+            .iter()
+            .map(|(name, icon_d, c)| {
+                let key = name.to_lowercase();
+                let key = if key == "med" {
+                    "medical_supplies".to_owned()
+                } else {
+                    key
+                };
+                let max = match *name {
+                    "Fuel" => 250.0,
+                    "Med" => 80.0,
+                    _ => 120.0,
+                };
+                stock_gauge_row(
+                    icon_d,
+                    name,
+                    d.last_val(&format!("sd.{side}_{key}")),
+                    max,
+                    "",
+                    rgb(*c),
+                    k,
+                )
+            })
+            .collect();
+        rows.push(stock_gauge_row(
             "",
             "Service",
-            d.last_val("sd.red_service_availability") * 100.0,
-            d.last_val("sd.blue_service_availability") * 100.0,
+            d.last_val(&format!("sd.{side}_service_availability")) * 100.0,
             100.0,
             "%",
             k.accent,
             k,
-        ))
-        .child(
+        ));
+        rows.push(
             row()
                 .help("Pending supply / medical requests")
-                .child(col().w(72.0).child(text("Q").font(k.ty.small).color(k.c.text_strong)))
-                .child(col().w(112.0).child(queue("red")))
-                .child(queue("blue")),
+                .child(
+                    col()
+                        .w(72.0)
+                        .child(text("Q").font(k.ty.small).color(k.c.text_strong)),
+                )
+                .child(
+                    text(format!(
+                        "{:.0} / {:.0}",
+                        d.last_val(&format!("sd.{side}_pending_supply_requests")),
+                        d.last_val(&format!("sd.{side}_pending_medical_requests"))
+                    ))
+                    .font(k.ty.small)
+                    .color(k.c.text_strong),
+                ),
         );
+        let red = side == "red";
+        panel(k)
+            .gap(6.0)
+            .child(
+                row()
+                    .gap(6.0)
+                    .center_y()
+                    .child(side_mark(red))
+                    .child(k.overline(
+                        if red {
+                            "Red depot stocks"
+                        } else {
+                            "Blue depot stocks"
+                        },
+                        k.c.text_weak,
+                    )),
+            )
+            .children(rows)
+    };
 
     let force = |team: &str, other: &str, title: &str| {
         let shown: Vec<&EntitySnap> = d
@@ -1142,16 +1546,37 @@ fn tactical_map_view(p: &Page, k: &Skin) -> El {
             .collect();
         let alive = shown.iter().filter(|e| !e.destroyed).count();
         panel(k)
-            .w(320.0)
             .grow(1.0)
             .child(
                 row()
                     .gap(6.0)
                     .center_y()
                     .child(side_mark(team == "red"))
-                    .child(k.overline(&format!("{title} force · {alive} of {} alive", shown.len()), k.c.text_weak)),
+                    .child(k.overline(
+                        &format!("{title} force · {alive} of {} alive", shown.len()),
+                        k.c.text_weak,
+                    )),
             )
-            .child(row().w_full().flex_wrap().gap(6.0).children(shown.into_iter().map(|e| unit_card(e, k))))
+            .child(
+                col()
+                    .w_full()
+                    .grow(1.0)
+                    .gap(6.0)
+                    .children(shown.chunks(3).map(|line| {
+                        // Three equal columns; a short last row keeps the same card width.
+                        row()
+                            .w_full()
+                            .grow(1.0)
+                            .gap(6.0)
+                            .items_stretch()
+                            .children(line.iter().map(|e| {
+                                unit_card(e, p.selected_unit.as_ref() == Some(&e.id), k)
+                                    .w(0.0)
+                                    .grow(1.0)
+                            }))
+                            .children((line.len()..3).map(|_| col().w(0.0).grow(1.0)))
+                    })),
+            )
     };
 
     let key_row = |mark: El, words: &str| {
@@ -1161,48 +1586,123 @@ fn tactical_map_view(p: &Page, k: &Skin) -> El {
             .child(mark)
             .child(text(words.to_owned()).font(k.ty.small).color(k.c.text_weak))
     };
-    let swatch = |d: &str, c: Color| row().gap(6.0).center_y().child(icon(d, 13.0, k.c.text_weak)).child(col().size(14.0, 6.0).radius(3.0).fill(c));
-    let cell = |bg: Color, fg: Color, tag: &str| col().size(18.0, 18.0).radius(2.0).fill(bg).center().child(text(tag.to_owned()).font(k.ty.small).color(fg));
-    let cells = |cs: [(Color, Color, &str); 3]| row().gap(2.0).children(cs.map(|(bg, fg, tag)| cell(bg, fg, tag)));
+    let swatch = |d: &str, c: Color| {
+        row()
+            .gap(6.0)
+            .center_y()
+            .child(icon(d, 13.0, k.c.text_weak))
+            .child(col().size(14.0, 6.0).radius(3.0).fill(c))
+    };
+    let cell = |bg: Color, fg: Color, tag: &str| {
+        col()
+            .size(18.0, 18.0)
+            .radius(2.0)
+            .fill(bg)
+            .center()
+            .child(text(tag.to_owned()).font(k.ty.small).color(fg))
+    };
+    let cells = |cs: [(Color, Color, &str); 3]| {
+        row()
+            .gap(2.0)
+            .children(cs.map(|(bg, fg, tag)| cell(bg, fg, tag)))
+    };
     let bars_key = col()
-        .w(320.0)
+        .w(296.0)
         .grow(1.0)
         .gap(8.0)
-        .child(key_row(swatch(I_SHIELD, Color::p3a(0.22, 0.74, 0.38, 1.0)), "Shield: green, then amber, then red as it drops"))
-        .children(RES.iter().map(|(name, d, c)| key_row(swatch(d, rgb(*c)), name)))
+        .child(key_row(
+            swatch(I_SHIELD, Color::p3a(0.22, 0.74, 0.38, 1.0)),
+            "Shield: green, then amber, then red as it drops",
+        ))
+        .children(
+            RES.iter()
+                .map(|(name, d, c)| key_row(swatch(d, rgb(*c)), name)),
+        )
         .child(
-            text("Bars are full at the unit's capacity. A red border marks a shield at 30% or less.")
-                .font(k.ty.small)
-                .color(k.c.text_weak),
+            text(
+                "Bars are full at the unit's capacity. A red border marks a shield at 30% or less.",
+            )
+            .font(k.ty.small)
+            .color(k.c.text_weak),
         );
     let map_key = col()
-        .w(320.0)
+        .w(296.0)
         .grow(1.0)
         .gap(8.0)
-        .child(key_row(cell(red_grd, Color::WHITE, "↑"), "Red ground unit on the map, arrow is heading"))
-        .child(key_row(cell(blue_grd, Color::WHITE, "←"), "Blue ground unit on the map"))
         .child(key_row(
-            cells([(red_dep, Color::BLACK, "D"), (red_log, Color::WHITE, "L"), (red_med, Color::WHITE, "M")]),
+            cell(red_grd, Color::WHITE, "↑"),
+            "Red ground unit on the map, arrow is heading",
+        ))
+        .child(key_row(
+            cell(blue_grd, Color::WHITE, "←"),
+            "Blue ground unit on the map",
+        ))
+        .child(key_row(
+            cells([
+                (red_dep, Color::BLACK, "D"),
+                (red_log, Color::WHITE, "L"),
+                (red_med, Color::WHITE, "M"),
+            ]),
             "Red support: D depot, L logistics, M medical",
         ))
         .child(key_row(
-            cells([(blue_dep, Color::BLACK, "D"), (blue_log, Color::WHITE, "L"), (blue_med, Color::WHITE, "M")]),
+            cells([
+                (blue_dep, Color::BLACK, "D"),
+                (blue_log, Color::WHITE, "L"),
+                (blue_med, Color::WHITE, "M"),
+            ]),
             "Blue support: D depot, L logistics, M medical",
         ))
-        .child(key_row(cell(zone_fill, k.c.text_strong, "Z"), "Objective zone"))
-        .child(key_row(cell(dead_fill, k.c.text_weak, "×"), "Destroyed unit"))
-        .child(key_row(cell(fog_fill, k.c.text_weak, ""), "Out of the viewer's sight (fog of war). Rear attacks deal +2 damage."));
+        .child(key_row(
+            cell(zone_fill, k.c.text_strong, "Z"),
+            "Objective zone",
+        ))
+        .child(key_row(
+            cell(dead_fill, k.c.text_weak, "×"),
+            "Destroyed unit",
+        ))
+        .child(key_row(
+            cell(fog_fill, k.c.text_weak, ""),
+            "Out of the viewer's sight (fog of war). Rear attacks deal +2 damage.",
+        ));
 
+    // Two rows sharing column widths: map | Red force | Blue force at the map's height, then
+    // Key | Red stocks | Blue stocks. Both wrap at the same width when the window is narrow.
+    let map_w = w as f32 * cell_w + (w - 1) as f32 * gap_px + 2.0 * k.s(8.0) + 2.0;
     col()
         .w_full()
         .gap(k.s(16.0))
-        .child(row().gap(k.s(16.0)).items_start().child(map_panel).child(stocks_panel))
-        .child(row().w_full().gap(k.s(16.0)).items_start().child(force("red", "blue", "Red")).child(force("blue", "red", "Blue")))
         .child(
-            panel(k)
+            row()
                 .w_full()
-                .child(k.overline("Key", k.c.text_weak))
-                .child(row().w_full().gap(k.s(24.0)).items_start().child(bars_key).child(map_key)),
+                .flex_wrap()
+                .gap(k.s(16.0))
+                .items_stretch()
+                .child(map_panel.w(map_w))
+                .child(force("red", "blue", "Red").w(280.0).grow(1.0))
+                .child(force("blue", "red", "Blue").w(280.0).grow(1.0)),
+        )
+        .child(
+            row()
+                .w_full()
+                .flex_wrap()
+                .gap(k.s(16.0))
+                .items_start()
+                .child(
+                    panel(k)
+                        .w(map_w)
+                        .child(k.overline("Key", k.c.text_weak))
+                        .child(
+                            row()
+                                .w_full()
+                                .gap(k.s(24.0))
+                                .items_start()
+                                .child(bars_key)
+                                .child(map_key),
+                        ),
+                )
+                .child(stocks_panel("red").w(280.0).grow(1.0))
+                .child(stocks_panel("blue").w(280.0).grow(1.0)),
         )
 }
 
@@ -1229,14 +1729,42 @@ fn view(p: &Page, cx: &mut Cx<Page>) -> El {
         .w_full()
         .gap(k.s(12.0))
         .center_y()
-        .child(text("R3AKT SimManager").font(TextStyle::new(16.0, 600.0)).color(k.c.text_strong).role("heading"))
-        .child(text("GroundSim 2.0").font(k.ty.small).color(k.c.text_weak))
-        .child(text(p.status_banner.clone()).font(k.ty.small).color(k.c.text_weak).live_region(LiveRegion::Polite))
-        .child(col().grow(1.0))
         .child(
-            text(format!("Tick {} / {} · seed {}", p.dataset.current_tick, p.duration_ticks, p.seed))
-                .font(k.ty.mono)
-                .color(k.c.text_weak),
+            text("R3AKT SimManager")
+                .font(TextStyle::new(16.0, 600.0))
+                .color(k.c.text_strong)
+                .role("heading"),
+        )
+        .child(text("GroundSim 2.0").font(k.ty.small).color(k.c.text_weak))
+        .child(
+            text(p.status_banner.clone())
+                .font(k.ty.small)
+                .color(k.c.text_weak)
+                .live_region(LiveRegion::Polite),
+        )
+        .child(col().grow(1.0))
+        .child(side_mark(true))
+        .child(
+            text(format!(
+                "Red {:.0} : Blue {:.0}",
+                p.dataset.last_val("abm.red_score"),
+                p.dataset.last_val("abm.blue_score")
+            ))
+            .font(k.ty.mono)
+            .color(k.c.text_strong),
+        )
+        .child(side_mark(false))
+        .child(
+            text(format!(
+                "SD t={:.0} · Interventions {} · Tick {} / {} · seed {}",
+                p.dataset.sd_time,
+                p.dataset.interventions_total,
+                p.dataset.current_tick,
+                p.duration_ticks,
+                p.seed
+            ))
+            .font(k.ty.mono)
+            .color(k.c.text_weak),
         )
         .children(p.dataset.result.as_ref().map(|_| {
             Button::new("Show result")
@@ -1262,7 +1790,13 @@ fn view(p: &Page, cx: &mut Cx<Page>) -> El {
             .child(row().gap(4.0).center_y().children(items))
     };
     let sep = || col().size(1.0, 24.0).fill(k.c.border_base);
-    let ai_short = |i: usize| AI_DOCTRINES[i].0.strip_prefix("MLP ").unwrap_or(AI_DOCTRINES[i].0).to_owned();
+    let ai_short = |i: usize| {
+        AI_DOCTRINES[i]
+            .0
+            .strip_prefix("MLP ")
+            .unwrap_or(AI_DOCTRINES[i].0)
+            .to_owned()
+    };
 
     let experiments = EXPERIMENTS
         .iter()
@@ -1321,21 +1855,43 @@ fn view(p: &Page, cx: &mut Cx<Page>) -> El {
             .build(k)
             .px(9.0),
         sep(),
-        command("Shorten the run by 40 ticks".into(), I_SHORTER, None, String::new(), false, k)
-            .on_press(|s: &mut Page| {
-                s.duration_ticks = s.duration_ticks.saturating_sub(40).max(40);
-                s.status_banner = format!("Duration set to {} ticks (click Restart to apply)", s.duration_ticks);
-            })
-            .build(k)
-            .px(9.0),
-        text(format!("{}t", p.duration_ticks)).font(k.ty.mono).color(k.c.text_strong),
-        command("Extend the run by 40 ticks".into(), I_LONGER, None, String::new(), false, k)
-            .on_press(|s: &mut Page| {
-                s.duration_ticks = (s.duration_ticks + 40).min(1000);
-                s.status_banner = format!("Duration set to {} ticks (click Restart to apply)", s.duration_ticks);
-            })
-            .build(k)
-            .px(9.0),
+        command(
+            "Shorten the run by 40 ticks".into(),
+            I_SHORTER,
+            None,
+            String::new(),
+            false,
+            k,
+        )
+        .on_press(|s: &mut Page| {
+            s.duration_ticks = s.duration_ticks.saturating_sub(40).max(40);
+            s.status_banner = format!(
+                "Duration set to {} ticks (click Restart to apply)",
+                s.duration_ticks
+            );
+        })
+        .build(k)
+        .px(9.0),
+        text(format!("{}t", p.duration_ticks))
+            .font(k.ty.mono)
+            .color(k.c.text_strong),
+        command(
+            "Extend the run by 40 ticks".into(),
+            I_LONGER,
+            None,
+            String::new(),
+            false,
+            k,
+        )
+        .on_press(|s: &mut Page| {
+            s.duration_ticks = (s.duration_ticks + 40).min(1000);
+            s.status_banner = format!(
+                "Duration set to {} ticks (click Restart to apply)",
+                s.duration_ticks
+            );
+        })
+        .build(k)
+        .px(9.0),
         command(
             format!("Speed: {}", if p.fast_mode { "Fast" } else { "Real-time" }),
             I_SPEED,
@@ -1357,33 +1913,50 @@ fn view(p: &Page, cx: &mut Cx<Page>) -> El {
 
     let flag = |on: bool| if on { "on" } else { "off" };
     let director = vec![
-        command(format!("Supply cut: {}", flag(p.supply_cut)), I_SUPPLY, None, String::new(), p.supply_cut, k)
-            .on_press(|s: &mut Page| {
-                s.supply_cut = !s.supply_cut;
-                let flag = if s.supply_cut { 1 } else { 0 };
-                s.send_cmd(
-                    &format!("disrupt red_supply_disrupted {flag}"),
-                    &format!("Red Supply Disruption = {flag}"),
-                );
-            })
-            .build(k)
-            .px(9.0),
-        command(format!("Service cut: {}", flag(p.service_cut)), I_SERVICE, None, String::new(), p.service_cut, k)
-            .on_press(|s: &mut Page| {
-                s.service_cut = !s.service_cut;
-                let flag = if s.service_cut { 1 } else { 0 };
-                s.send_cmd(
-                    &format!("disrupt red_service_disrupted {flag}"),
-                    &format!("Red Service Disruption = {flag}"),
-                );
-            })
-            .build(k)
-            .px(9.0),
+        command(
+            format!("Supply cut: {}", flag(p.supply_cut)),
+            I_SUPPLY,
+            None,
+            String::new(),
+            p.supply_cut,
+            k,
+        )
+        .on_press(|s: &mut Page| {
+            s.supply_cut = !s.supply_cut;
+            let flag = if s.supply_cut { 1 } else { 0 };
+            s.send_cmd(
+                &format!("disrupt red_supply_disrupted {flag}"),
+                &format!("Red Supply Disruption = {flag}"),
+            );
+        })
+        .build(k)
+        .px(9.0),
+        command(
+            format!("Service cut: {}", flag(p.service_cut)),
+            I_SERVICE,
+            None,
+            String::new(),
+            p.service_cut,
+            k,
+        )
+        .on_press(|s: &mut Page| {
+            s.service_cut = !s.service_cut;
+            let flag = if s.service_cut { 1 } else { 0 };
+            s.send_cmd(
+                &format!("disrupt red_service_disrupted {flag}"),
+                &format!("Red Service Disruption = {flag}"),
+            );
+        })
+        .build(k)
+        .px(9.0),
         command("Food + 2".into(), RES[2].1, None, "+2".into(), false, k)
             .on_press(|s: &mut Page| {
                 s.food_rate += 2.0;
                 let r = s.food_rate;
-                s.send_cmd(&format!("set red_food_replenish_rate {r}"), &format!("Red Food Replenish Rate = {r}"));
+                s.send_cmd(
+                    &format!("set red_food_replenish_rate {r}"),
+                    &format!("Red Food Replenish Rate = {r}"),
+                );
             })
             .build(k)
             .px(9.0),
@@ -1391,7 +1964,10 @@ fn view(p: &Page, cx: &mut Cx<Page>) -> El {
             .on_press(|s: &mut Page| {
                 s.fuel_rate += 2.0;
                 let r = s.fuel_rate;
-                s.send_cmd(&format!("set red_fuel_replenish_rate {r}"), &format!("Red Fuel Replenish Rate = {r}"));
+                s.send_cmd(
+                    &format!("set red_fuel_replenish_rate {r}"),
+                    &format!("Red Fuel Replenish Rate = {r}"),
+                );
             })
             .build(k)
             .px(9.0),
@@ -1411,24 +1987,47 @@ fn view(p: &Page, cx: &mut Cx<Page>) -> El {
                 _ => 0,
             };
             s.dataset.info_delay = next;
-            s.send_cmd(&format!("delay {next}"), &format!("Information Delay = {next} ticks"));
+            s.send_cmd(
+                &format!("delay {next}"),
+                &format!("Information Delay = {next} ticks"),
+            );
         })
         .build(k)
         .px(9.0),
-        command(format!("Red AI: {}", AI_DOCTRINES[p.red_ai_idx].0), I_AI, Some(true), ai_short(p.red_ai_idx), false, k)
-            .on_press(|s: &mut Page| {
-                s.red_ai_idx = (s.red_ai_idx + 1) % AI_DOCTRINES.len();
-                s.status_banner = format!("Red AI set to {} (click Restart to apply)", AI_DOCTRINES[s.red_ai_idx].0);
-            })
-            .build(k)
-            .px(9.0),
-        command(format!("Blue AI: {}", AI_DOCTRINES[p.blue_ai_idx].0), I_AI, Some(false), ai_short(p.blue_ai_idx), false, k)
-            .on_press(|s: &mut Page| {
-                s.blue_ai_idx = (s.blue_ai_idx + 1) % AI_DOCTRINES.len();
-                s.status_banner = format!("Blue AI set to {} (click Restart to apply)", AI_DOCTRINES[s.blue_ai_idx].0);
-            })
-            .build(k)
-            .px(9.0),
+        command(
+            format!("Red AI: {}", AI_DOCTRINES[p.red_ai_idx].0),
+            I_AI,
+            Some(true),
+            ai_short(p.red_ai_idx),
+            false,
+            k,
+        )
+        .on_press(|s: &mut Page| {
+            s.red_ai_idx = (s.red_ai_idx + 1) % AI_DOCTRINES.len();
+            s.status_banner = format!(
+                "Red AI set to {} (click Restart to apply)",
+                AI_DOCTRINES[s.red_ai_idx].0
+            );
+        })
+        .build(k)
+        .px(9.0),
+        command(
+            format!("Blue AI: {}", AI_DOCTRINES[p.blue_ai_idx].0),
+            I_AI,
+            Some(false),
+            ai_short(p.blue_ai_idx),
+            false,
+            k,
+        )
+        .on_press(|s: &mut Page| {
+            s.blue_ai_idx = (s.blue_ai_idx + 1) % AI_DOCTRINES.len();
+            s.status_banner = format!(
+                "Blue AI set to {} (click Restart to apply)",
+                AI_DOCTRINES[s.blue_ai_idx].0
+            );
+        })
+        .build(k)
+        .px(9.0),
         command(
             p.fog_mode.label().into(),
             I_FOG,
@@ -1448,21 +2047,38 @@ fn view(p: &Page, cx: &mut Cx<Page>) -> El {
         })
         .build(k)
         .px(9.0),
-        command(format!("Seed: {} (+1 and restart)", p.seed), I_SEED, None, p.seed.to_string(), false, k)
-            .on_press(|s: &mut Page| {
-                s.seed = s.seed.wrapping_add(1);
-                s.start_experiment();
-            })
-            .build(k)
-            .px(9.0),
+        command(
+            format!("Seed: {} (+1 and restart)", p.seed),
+            I_SEED,
+            None,
+            p.seed.to_string(),
+            false,
+            k,
+        )
+        .on_press(|s: &mut Page| {
+            s.seed = s.seed.wrapping_add(1);
+            s.start_experiment();
+        })
+        .build(k)
+        .px(9.0),
         sep(),
-        command("Export SVGs".into(), I_EXPORT, None, String::new(), false, k)
-            .on_press(|s: &mut Page| s.export_svgs())
-            .build(k)
-            .px(9.0),
+        command(
+            "Export SVGs".into(),
+            I_EXPORT,
+            None,
+            String::new(),
+            false,
+            k,
+        )
+        .on_press(|s: &mut Page| s.export_svgs())
+        .build(k)
+        .px(9.0),
     ];
 
-    let experiment = EXPERIMENTS[p.exp_idx].0.trim_start_matches("Exp ").replace(':', "");
+    let experiment = EXPERIMENTS[p.exp_idx]
+        .0
+        .trim_start_matches("Exp ")
+        .replace(':', "");
     let commands = panel(k).w_full().child(
         row()
             .w_full()
@@ -1487,19 +2103,33 @@ fn view(p: &Page, cx: &mut Cx<Page>) -> El {
                     col()
                         .child(
                             Button::new(*label)
-                                .variant(if current { ButtonVariant::Ghost } else { ButtonVariant::GhostMuted })
+                                .variant(if current {
+                                    ButtonVariant::Ghost
+                                } else {
+                                    ButtonVariant::GhostMuted
+                                })
                                 .control_size(ControlSize::ExtraLarge)
                                 .on_press(move |s: &mut Page| s.select_tab(i))
                                 .build(k)
                                 .px(4.0),
                         )
-                        .child(col().w_full().h(2.0).fill(if current { k.accent } else { Color::TRANSPARENT }))
+                        .child(col().w_full().h(2.0).fill(if current {
+                            k.accent
+                        } else {
+                            Color::TRANSPARENT
+                        }))
                 })),
         )
         .child(col().w_full().h(1.0).fill(k.c.border_base));
 
     let body = if p.tab == 0 {
-        tactical_map_view(p, k).grow(1.0).shrink().min_h(0.0).scroll(ScrollSpec { stick_bottom: false })
+        tactical_map_view(p, k)
+            .grow(1.0)
+            .shrink()
+            .min_h(0.0)
+            .scroll(ScrollSpec {
+                stick_bottom: false,
+            })
     } else {
         architecture_view::main::<Page>(&p.arch, k, TABS[p.tab].to_owned())
     };
@@ -1519,13 +2149,20 @@ fn view(p: &Page, cx: &mut Cx<Page>) -> El {
     let mut layer = Vec::new();
     if let Some(res) = &p.dataset.result {
         let winner = res.winner.to_lowercase();
-        let winner = winner.get(..1).unwrap_or_default().to_uppercase() + winner.get(1..).unwrap_or_default();
+        let winner = winner.get(..1).unwrap_or_default().to_uppercase()
+            + winner.get(1..).unwrap_or_default();
         let line = |mark: Option<bool>, words: String| {
             row()
                 .gap(6.0)
                 .center_y()
                 .children(mark.map(side_mark))
-                .child(text(words).font(k.ty.small).color(k.c.text_strong).wrap().shrink())
+                .child(
+                    text(words)
+                        .font(k.ty.small)
+                        .color(k.c.text_strong)
+                        .wrap()
+                        .shrink(),
+                )
         };
         let tile = |title: &str, lines: [El; 2]| {
             col()
@@ -1544,17 +2181,41 @@ fn view(p: &Page, cx: &mut Cx<Page>) -> El {
             .w_full()
             .flex_wrap()
             .gap(8.0)
-            .child(tile("Score", [line(Some(true), format!("Red {}", res.red_score)), line(Some(false), format!("Blue {}", res.blue_score))]))
-            .child(tile("Units alive", [line(Some(true), format!("Red {}", res.red_alive)), line(Some(false), format!("Blue {}", res.blue_alive))]))
+            .child(tile(
+                "Score",
+                [
+                    line(Some(true), format!("Red {}", res.red_score)),
+                    line(Some(false), format!("Blue {}", res.blue_score)),
+                ],
+            ))
+            .child(tile(
+                "Units alive",
+                [
+                    line(Some(true), format!("Red {}", res.red_alive)),
+                    line(Some(false), format!("Blue {}", res.blue_alive)),
+                ],
+            ))
             .child(tile(
                 "Service availability",
-                [line(Some(true), format!("Red {}%", res.red_svc)), line(Some(false), format!("Blue {}%", res.blue_svc))],
+                [
+                    line(Some(true), format!("Red {}%", res.red_svc)),
+                    line(Some(false), format!("Blue {}%", res.blue_svc)),
+                ],
             ))
-            .child(tile("Shortages", [line(None, res.shortages.clone()), col()]))
-            .child(tile("Recovery", [line(None, res.recoveries.clone()), col()]))
+            .child(tile(
+                "Shortages",
+                [line(None, res.shortages.clone()), col()],
+            ))
+            .child(tile(
+                "Recovery",
+                [line(None, res.recoveries.clone()), col()],
+            ))
             .child(tile(
                 "Checks",
-                [line(None, format!("Interventions {}", res.interventions)), line(None, format!("Conservation violations {}", res.violations))],
+                [
+                    line(None, format!("Interventions {}", res.interventions)),
+                    line(None, format!("Conservation violations {}", res.violations)),
+                ],
             ));
         let actions = row()
             .w_full()
@@ -1597,11 +2258,14 @@ fn view(p: &Page, cx: &mut Cx<Page>) -> El {
                     .padding(k.s(20.0))
                     .child(tiles)
                     .child(
-                        text(format!("Reports saved to /tmp/r3akt-simmanager-exp-{}.csv and .json", p.exp_idx))
-                            .font(k.ty.small)
-                            .color(k.c.text_weak)
-                            .wrap()
-                            .w_full(),
+                        text(format!(
+                            "Reports saved to /tmp/r3akt-simmanager-exp-{}.csv and .json",
+                            p.exp_idx
+                        ))
+                        .font(k.ty.small)
+                        .color(k.c.text_weak)
+                        .wrap()
+                        .w_full(),
                     )
                     .child(actions),
             )
@@ -1657,7 +2321,12 @@ fn main() {
 
     let spec = AppSpec {
         poll: Some(poll),
-        ..AppSpec::new("R3AKT SimManager — GroundSim 2.0", (1560.0, 920.0), init, view)
+        ..AppSpec::new(
+            "R3AKT SimManager — GroundSim 2.0",
+            (1560.0, 920.0),
+            init,
+            view,
+        )
     };
     rune::App::new(spec).run();
 }
