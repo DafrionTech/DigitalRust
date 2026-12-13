@@ -1211,27 +1211,8 @@ fn draw_nato_symbol(
         }
     }
 
-    // 4. Destroyed status overlay (bold diagonal X).
-    if destroyed {
-        let s = size * 0.48;
-        shape = shape
-            .line(
-                [cx - s, cy - s],
-                [cx + s, cy + s],
-                stroke_w * 1.1,
-                LineCap::Round,
-                ink_col,
-            )
-            .line(
-                [cx + s, cy - s],
-                [cx - s, cy + s],
-                stroke_w * 1.1,
-                LineCap::Round,
-                ink_col,
-            );
-    }
-
-    // 5. Direction of Movement Indicator (Field Q) for live mobile units.
+    // 4. Direction of Movement Indicator (Field Q) for live mobile units.
+    // (Destroyed units are shown in grey without a movement arrow.)
     if !destroyed
         && kind != NatoKind::Facility
         && let Some(deg) = bearing
@@ -2539,76 +2520,334 @@ fn view(p: &Page, cx: &mut Cx<Page>) -> El {
         .child(tabs)
         .child(body);
 
-    // The scenario result: a modal pop-up over everything, reopened from the header.
+    // The scenario result: a graphical modal report over everything, reopened from the header.
     let mut layer = Vec::new();
     if let Some(res) = &p.dataset.result {
         let winner = res.winner.to_lowercase();
         let winner = winner.get(..1).unwrap_or_default().to_uppercase()
             + winner.get(1..).unwrap_or_default();
-        let line = |mark: Option<bool>, words: String| {
+
+        let red_bar = Color::p3a(0.84, 0.24, 0.24, 0.95);
+        let blue_bar = Color::p3a(0.18, 0.48, 0.88, 0.95);
+        let ok_green = Color::p3a(0.22, 0.70, 0.36, 1.0);
+        let warn_amber = Color::p3a(0.90, 0.62, 0.14, 1.0);
+        let danger_red = Color::p3a(0.86, 0.24, 0.24, 1.0);
+
+        let bar_row = |mark: Option<bool>,
+                       res_icon: Option<&str>,
+                       label: String,
+                       value_text: String,
+                       ratio: f32,
+                       fill: Color| {
             row()
+                .w_full()
                 .gap(6.0)
                 .center_y()
                 .children(mark.map(side_mark))
+                .children(res_icon.map(|d| icon(d, 13.0, k.c.text_weak)))
+                .child(text(label).font(k.ty.small).color(k.c.text_strong).w(66.0))
+                .child(col().grow(1.0).child(progress_bar(
+                    ratio.clamp(0.0, 1.0),
+                    7.0,
+                    fill,
+                    k.c.layer_01,
+                )))
                 .child(
-                    text(words)
-                        .font(k.ty.small)
+                    text(value_text)
+                        .font(k.ty.mono)
                         .color(k.c.text_strong)
-                        .wrap()
-                        .shrink(),
+                        .w(44.0),
                 )
         };
-        let tile = |title: &str, lines: [El; 2]| {
+
+        struct ParsedMetric {
+            is_red: Option<bool>,
+            icon_d: Option<&'static str>,
+            color: Color,
+            label: String,
+            ticks: Option<u64>,
+            raw_val: String,
+        }
+        let parse_metrics = |raw: &str| -> Vec<ParsedMetric> {
+            let trimmed = raw.trim();
+            if trimmed.is_empty()
+                || trimmed.eq_ignore_ascii_case("none")
+                || trimmed == "-"
+                || trimmed == "—"
+            {
+                return Vec::new();
+            }
+            trimmed
+                .split(',')
+                .filter_map(|part| {
+                    let p = part.trim();
+                    if p.is_empty() {
+                        return None;
+                    }
+                    let (key, val) = p.split_once(':').unwrap_or((p, ""));
+                    let key = key.trim();
+                    let val = val.trim();
+                    let (is_red, rest) = if let Some(r) = key.strip_prefix("red_") {
+                        (Some(true), r)
+                    } else if let Some(r) = key.strip_prefix("blue_") {
+                        (Some(false), r)
+                    } else {
+                        (None, key)
+                    };
+                    let (label, icon_d, color) = match rest {
+                        "ammo" => ("Ammo".to_owned(), Some(RES[0].1), rgb(RES[0].2)),
+                        "fuel" => ("Fuel".to_owned(), Some(RES[1].1), rgb(RES[1].2)),
+                        "food" => ("Food".to_owned(), Some(RES[2].1), rgb(RES[2].2)),
+                        "medical_supplies" | "medical" | "med" => {
+                            ("Medical".to_owned(), Some(RES[3].1), rgb(RES[3].2))
+                        }
+                        "service_availability" => (
+                            "Service".to_owned(),
+                            Some(I_SERVICE),
+                            Color::p3a(0.35, 0.65, 0.90, 1.0),
+                        ),
+                        other => {
+                            let pretty = other
+                                .split('_')
+                                .filter(|w| !w.is_empty())
+                                .map(|w| {
+                                    let mut ch = w.chars();
+                                    match ch.next() {
+                                        Some(c) => {
+                                            c.to_uppercase().collect::<String>() + ch.as_str()
+                                        }
+                                        None => String::new(),
+                                    }
+                                })
+                                .collect::<Vec<_>>()
+                                .join(" ");
+                            (pretty, None, k.accent)
+                        }
+                    };
+                    let ticks = val
+                        .trim_end_matches(|c: char| !c.is_ascii_digit())
+                        .parse::<u64>()
+                        .ok();
+                    Some(ParsedMetric {
+                        is_red,
+                        icon_d,
+                        color,
+                        label,
+                        ticks,
+                        raw_val: val.to_owned(),
+                    })
+                })
+                .collect()
+        };
+
+        let tile = |title: &str, min_w: f32, rows: Vec<El>| {
             col()
-                .w(160.0)
+                .w(min_w)
                 .grow(1.0)
-                .gap(6.0)
+                .gap(7.0)
                 .px(12.0)
                 .py(10.0)
                 .radius(6.0)
                 .fill(k.c.layer_02)
                 .border(1.0, k.c.border_muted)
                 .child(k.overline(title, k.c.text_weak))
-                .children(lines)
+                .children(rows)
         };
+
+        let parse_num = |s: &str| -> i64 { s.trim().parse::<f64>().unwrap_or(0.0).round() as i64 };
+        let red_score_n = parse_num(&res.red_score).max(0);
+        let blue_score_n = parse_num(&res.blue_score).max(0);
+        let red_alive_n = parse_num(&res.red_alive).max(0);
+        let blue_alive_n = parse_num(&res.blue_alive).max(0);
+        let red_svc_n = parse_num(&res.red_svc).clamp(0, 100);
+        let blue_svc_n = parse_num(&res.blue_svc).clamp(0, 100);
+        let total_ticks_n = parse_num(&res.ticks).max(1);
+        let violations_n = parse_num(&res.violations).max(0);
+
+        let max_score = red_score_n.max(blue_score_n).max(1) as f32;
+        let max_alive = red_alive_n.max(blue_alive_n).max(10) as f32;
+        let svc_color = |pct: i64| {
+            if pct >= 70 {
+                ok_green
+            } else if pct >= 40 {
+                warn_amber
+            } else {
+                danger_red
+            }
+        };
+
+        let total_ticks_f = total_ticks_n as f32;
+        let shortage_items = parse_metrics(&res.shortages);
+        let shortage_rows: Vec<El> = if shortage_items.is_empty() {
+            vec![
+                row()
+                    .gap(6.0)
+                    .center_y()
+                    .child(col().size(8.0, 8.0).radius(4.0).fill(ok_green))
+                    .child(
+                        text("No resource shortages")
+                            .font(k.ty.small)
+                            .color(k.c.text_strong),
+                    ),
+            ]
+        } else {
+            shortage_items
+                .into_iter()
+                .map(|m| {
+                    let ratio = m
+                        .ticks
+                        .map_or(1.0, |t| (t as f32 / total_ticks_f).max(0.08));
+                    let vtxt = m
+                        .ticks
+                        .map_or_else(|| m.raw_val.clone(), |t| format!("{t}t"));
+                    bar_row(m.is_red, m.icon_d, m.label, vtxt, ratio, m.color)
+                })
+                .collect()
+        };
+
+        let recovery_items = parse_metrics(&res.recoveries);
+        let recovery_rows: Vec<El> = if recovery_items.is_empty() {
+            vec![
+                row()
+                    .gap(6.0)
+                    .center_y()
+                    .child(col().size(8.0, 8.0).radius(4.0).fill(ok_green))
+                    .child(
+                        text("No recovery needed")
+                            .font(k.ty.small)
+                            .color(k.c.text_strong),
+                    ),
+            ]
+        } else {
+            recovery_items
+                .into_iter()
+                .map(|m| {
+                    let unrec = m.raw_val.eq_ignore_ascii_case("unrecovered") || m.ticks.is_none();
+                    let ratio = if unrec {
+                        1.0
+                    } else {
+                        (m.ticks.unwrap_or(0) as f32 / total_ticks_f).max(0.08)
+                    };
+                    let fill = if unrec { danger_red } else { ok_green };
+                    let vtxt = if unrec {
+                        "None".to_owned()
+                    } else {
+                        format!("{}t", m.ticks.unwrap_or(0))
+                    };
+                    bar_row(m.is_red, m.icon_d, m.label, vtxt, ratio, fill)
+                })
+                .collect()
+        };
+
+        let check_row = |dot: Color, label: &str, value: String| {
+            row()
+                .w_full()
+                .gap(6.0)
+                .center_y()
+                .child(col().size(8.0, 8.0).radius(4.0).fill(dot))
+                .child(
+                    text(label.to_owned())
+                        .font(k.ty.small)
+                        .color(k.c.text_strong),
+                )
+                .child(col().grow(1.0))
+                .child(text(value).font(k.ty.mono).color(k.c.text_strong))
+        };
+
         let tiles = row()
             .w_full()
             .flex_wrap()
             .gap(8.0)
             .child(tile(
                 "Score",
-                [
-                    line(Some(true), format!("Red {}", res.red_score)),
-                    line(Some(false), format!("Blue {}", res.blue_score)),
+                180.0,
+                vec![
+                    bar_row(
+                        Some(true),
+                        None,
+                        "Red".into(),
+                        res.red_score.clone(),
+                        red_score_n as f32 / max_score,
+                        red_bar,
+                    ),
+                    bar_row(
+                        Some(false),
+                        None,
+                        "Blue".into(),
+                        res.blue_score.clone(),
+                        blue_score_n as f32 / max_score,
+                        blue_bar,
+                    ),
                 ],
             ))
             .child(tile(
                 "Units alive",
-                [
-                    line(Some(true), format!("Red {}", res.red_alive)),
-                    line(Some(false), format!("Blue {}", res.blue_alive)),
+                180.0,
+                vec![
+                    bar_row(
+                        Some(true),
+                        None,
+                        "Red".into(),
+                        format!("{red_alive_n}/10"),
+                        red_alive_n as f32 / max_alive,
+                        red_bar,
+                    ),
+                    bar_row(
+                        Some(false),
+                        None,
+                        "Blue".into(),
+                        format!("{blue_alive_n}/10"),
+                        blue_alive_n as f32 / max_alive,
+                        blue_bar,
+                    ),
                 ],
             ))
             .child(tile(
                 "Service availability",
-                [
-                    line(Some(true), format!("Red {}%", res.red_svc)),
-                    line(Some(false), format!("Blue {}%", res.blue_svc)),
+                180.0,
+                vec![
+                    bar_row(
+                        Some(true),
+                        None,
+                        "Red".into(),
+                        format!("{red_svc_n}%"),
+                        red_svc_n as f32 / 100.0,
+                        svc_color(red_svc_n),
+                    ),
+                    bar_row(
+                        Some(false),
+                        None,
+                        "Blue".into(),
+                        format!("{blue_svc_n}%"),
+                        blue_svc_n as f32 / 100.0,
+                        svc_color(blue_svc_n),
+                    ),
                 ],
             ))
+            .child(tile("Shortages", 280.0, shortage_rows))
+            .child(tile("Recovery time", 280.0, recovery_rows))
             .child(tile(
-                "Shortages",
-                [line(None, res.shortages.clone()), col()],
-            ))
-            .child(tile(
-                "Recovery",
-                [line(None, res.recoveries.clone()), col()],
-            ))
-            .child(tile(
-                "Checks",
-                [
-                    line(None, format!("Interventions {}", res.interventions)),
-                    line(None, format!("Conservation violations {}", res.violations)),
+                "Integrity checks",
+                280.0,
+                vec![
+                    check_row(
+                        k.accent,
+                        "Director interventions",
+                        res.interventions.clone(),
+                    ),
+                    check_row(
+                        if violations_n == 0 {
+                            ok_green
+                        } else {
+                            danger_red
+                        },
+                        "Stock conservation",
+                        if violations_n == 0 {
+                            "OK (0)".into()
+                        } else {
+                            format!("{violations_n} err")
+                        },
+                    ),
                 ],
             ));
         let actions = row()
@@ -2643,7 +2882,7 @@ fn view(p: &Page, cx: &mut Cx<Page>) -> El {
             ))
             .open(p.result_open)
             .fit()
-            .width(580.0)
+            .width(640.0)
             .on_close(|s: &mut Page| s.result_open = false)
             .child(
                 col()
