@@ -1359,17 +1359,25 @@ fn tactical_map_view(p: &Page, k: &Skin) -> El {
         FogMode::BlueView => Some("blue"),
     };
 
+    const SQRT3: f32 = 1.732_050_8;
+    const SQRT3_2: f32 = 0.866_025_4;
+
     let w = p.dataset.grid_w;
     let h = p.dataset.grid_h;
-    let cell_w = if w >= 40 {
-        17.5
+    let hex_r: f32 = if w >= 40 {
+        10.5
     } else if w > 15 {
-        24.0
+        14.5
     } else {
-        44.0
+        24.0
     };
-    let cell_h = if h >= 20 { 20.0 } else { 42.0 };
-    let gap_px = if w >= 40 { 1.0 } else { 2.0 };
+    let hex_w = SQRT3 * hex_r;
+    let row_dy = 1.5 * hex_r;
+    let pad = 6.0f32;
+    let map_w = pad * 2.0 + hex_w * (w as f32 + 0.5);
+    let map_h = pad * 2.0 + hex_r * 2.0 + row_dy * (h.saturating_sub(1) as f32);
+    let r_draw = (hex_r - 0.65).max(2.0);
+    let hex_border = k.c.border_base.alpha(0.35);
 
     // The selected unit and its cell, unless the fog view hides it.
     let picked_entity = p
@@ -1382,9 +1390,22 @@ fn tactical_map_view(p: &Page, k: &Skin) -> El {
         });
     let picked = picked_entity.map(|e| (e.x, e.y));
 
-    let mut grid_rows = Vec::new();
+    let hex_polygon = |cx: f32, cy: f32, r: f32| -> Vec<[f32; 2]> {
+        vec![
+            [cx, cy - r],
+            [cx + r * SQRT3_2, cy - r * 0.5],
+            [cx + r * SQRT3_2, cy + r * 0.5],
+            [cx, cy + r],
+            [cx - r * SQRT3_2, cy + r * 0.5],
+            [cx - r * SQRT3_2, cy - r * 0.5],
+        ]
+    };
+
+    let mut hex_shape = Shape::new();
+    let mut picked_outline: Option<Vec<[f32; 2]>> = None;
+    let mut label_overlays: Vec<El> = Vec::new();
+
     for y in 0..h {
-        let mut cells = Vec::new();
         for x in 0..w {
             let in_sight =
                 viewer_team.is_none_or(|vt| cell_visible_to(&p.dataset.entities, x, y, vt));
@@ -1442,7 +1463,7 @@ fn tactical_map_view(p: &Page, k: &Skin) -> El {
                     (blue_med, Color::WHITE, short_tag(e))
                 }
                 Some(e) if e.team == "blue" => (blue_grd, Color::WHITE, short_tag(e)),
-                // A faint crosshair through the selected unit helps find it on a large grid.
+                // A faint crosshair through the selected unit helps find it on a large hex grid.
                 _ if in_sight && picked.is_some_and(|(px, py)| px == x || py == y) => {
                     (k.accent.alpha(0.14), k.c.text_weak, String::new())
                 }
@@ -1453,21 +1474,51 @@ fn tactical_map_view(p: &Page, k: &Skin) -> El {
                 ),
             };
 
-            let cell = col()
-                .size(cell_w, cell_h)
-                .radius(2.0)
-                .fill(bg)
-                .center()
-                .child(text(label).font(k.ty.small).color(fg));
-            let cell = if picked == Some((x, y)) {
-                cell.border(2.0, Color::WHITE)
-            } else {
-                cell
-            };
-            cells.push(cell);
+            let cx = pad + hex_w * (x as f32 + if y % 2 != 0 { 1.0 } else { 0.5 });
+            let cy = pad + hex_r + (y as f32) * row_dy;
+            let verts = hex_polygon(cx, cy, r_draw);
+            hex_shape = hex_shape.fill(verts.clone(), bg);
+            for i in 0..6 {
+                hex_shape = hex_shape.line(
+                    verts[i],
+                    verts[(i + 1) % 6],
+                    0.75,
+                    LineCap::Round,
+                    hex_border,
+                );
+            }
+
+            if picked == Some((x, y)) {
+                picked_outline = Some(hex_polygon(cx, cy, r_draw + 0.4));
+            }
+
+            if !label.is_empty() {
+                label_overlays.push(
+                    col()
+                        .absolute(cx - hex_w * 0.5, cy - hex_r * 0.55)
+                        .size(hex_w, hex_r * 1.1)
+                        .center()
+                        .child(text(label).font(k.ty.small).color(fg)),
+                );
+            }
         }
-        grid_rows.push(row().gap(gap_px).children(cells));
     }
+
+    if let Some(hi) = picked_outline {
+        for i in 0..6 {
+            hex_shape = hex_shape.line(hi[i], hi[(i + 1) % 6], 2.0, LineCap::Round, Color::WHITE);
+        }
+    }
+
+    let mut hex_layers = Vec::with_capacity(label_overlays.len() + 1);
+    hex_layers.push(
+        canvas(hex_shape)
+            .absolute(0.0, 0.0)
+            .size(map_w, map_h)
+            .a11y_hidden(),
+    );
+    hex_layers.extend(label_overlays);
+    let hex_board = col().size(map_w, map_h).children(hex_layers);
 
     let side_line = |red: bool, words: String| {
         row()
@@ -1490,7 +1541,7 @@ fn tactical_map_view(p: &Page, k: &Skin) -> El {
                 .py(10.0)
                 .fill(k.c.layer_02)
                 .child(
-                    text(format!("Battlefield · {w} × {h}"))
+                    text(format!("Hex Battlefield · {w} × {h}"))
                         .font(k.ty.body_medium)
                         .color(k.c.text_strong),
                 )
@@ -1509,7 +1560,7 @@ fn tactical_map_view(p: &Page, k: &Skin) -> El {
                     ),
                 )),
         )
-        .child(col().gap(gap_px).padding(k.s(8.0)).children(grid_rows));
+        .child(col().padding(k.s(8.0)).child(hex_board));
 
     let d = &p.dataset;
     // One depot stocks panel per side, set under that side's force.
@@ -1720,7 +1771,7 @@ fn tactical_map_view(p: &Page, k: &Skin) -> El {
 
     // Two rows sharing column widths: map | Red force | Blue force at the map's height, then
     // Key | Red stocks | Blue stocks. Both wrap at the same width when the window is narrow.
-    let map_w = w as f32 * cell_w + (w - 1) as f32 * gap_px + 2.0 * k.s(8.0) + 2.0;
+    let map_w = map_w + 2.0 * k.s(8.0) + 2.0;
     col()
         .w_full()
         .gap(k.s(16.0))

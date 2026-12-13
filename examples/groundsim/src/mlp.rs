@@ -1,7 +1,8 @@
 //! Compact, deterministic, pure-Rust 2-layer MLP action-scoring policy (12 -> 16 -> 1, ~225 f32 weights).
 //! Zero external ML runtime dependencies; serializes to ~2 KB of JSON.
 use crate::{
-    Contact, SQUAD_COHESION_DIST, dist_sq, manhattan, number, parse_contacts, parse_last_seen,
+    Contact, SQUAD_COHESION_DIST, dist_sq, hex_dirs, manhattan, number, parse_contacts,
+    parse_last_seen,
 };
 use digitalrust_simulation::{Action, Entity, Goal, GoalStatus, Observation};
 use serde::{Deserialize, Serialize};
@@ -291,15 +292,12 @@ pub fn mlp_propose(
     }
 
     // Score move candidates
-    let x_first = seed
+    let rot = (seed
         .wrapping_add(observation.tick)
         .wrapping_add(agent.id.bytes().map(u64::from).sum::<u64>())
-        .is_multiple_of(2);
-    let dirs: [(i64, i64); 4] = if x_first {
-        [(1, 0), (-1, 0), (0, 1), (0, -1)]
-    } else {
-        [(0, 1), (0, -1), (1, 0), (-1, 0)]
-    };
+        % 6) as usize;
+    let mut dirs = hex_dirs(ay);
+    dirs.rotate_left(rot);
 
     let has_free_cell = dirs.iter().any(|&(dx, dy)| {
         let (nx, ny) = (ax + dx, ay + dy);
@@ -703,15 +701,12 @@ pub fn mlp_v2_propose(
     }
 
     // Score move candidates
-    let x_first = seed
+    let rot = (seed
         .wrapping_add(observation.tick)
         .wrapping_add(agent.id.bytes().map(u64::from).sum::<u64>())
-        .is_multiple_of(2);
-    let dirs: [(i64, i64); 4] = if x_first {
-        [(1, 0), (-1, 0), (0, 1), (0, -1)]
-    } else {
-        [(0, 1), (0, -1), (1, 0), (-1, 0)]
-    };
+        % 6) as usize;
+    let mut dirs = hex_dirs(ay);
+    dirs.rotate_left(rot);
 
     let has_free_cell = dirs.iter().any(|&(dx, dy)| {
         let (nx, ny) = (ax + dx, ay + dy);
@@ -1196,15 +1191,12 @@ pub fn mlp_v3_propose(
     }
 
     // Score move candidates via dedicated Move Head
-    let x_first = seed
+    let rot = (seed
         .wrapping_add(observation.tick)
         .wrapping_add(agent.id.bytes().map(u64::from).sum::<u64>())
-        .is_multiple_of(2);
-    let dirs: [(i64, i64); 4] = if x_first {
-        [(1, 0), (-1, 0), (0, 1), (0, -1)]
-    } else {
-        [(0, 1), (0, -1), (1, 0), (-1, 0)]
-    };
+        % 6) as usize;
+    let mut dirs = hex_dirs(ay);
+    dirs.rotate_left(rot);
 
     let has_free_cell = dirs.iter().any(|&(dx, dy)| {
         let (nx, ny) = (ax + dx, ay + dy);

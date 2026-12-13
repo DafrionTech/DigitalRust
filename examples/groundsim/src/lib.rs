@@ -130,8 +130,51 @@ fn dist_sq(ax: i64, ay: i64, bx: i64, by: i64) -> i128 {
     let dy = i128::from(ay) - i128::from(by);
     dx * dx + dy * dy
 }
+/// Convert odd-r (pointy-top) offset hex coordinates `(x, y)` to axial `(q, r)`.
+pub fn oddr_to_axial(x: i64, y: i64) -> (i64, i64) {
+    let q = x - ((y - y.rem_euclid(2)) / 2);
+    (q, y)
+}
+
+/// Exact step distance between two cells on an odd-r (pointy-top) hex grid.
+pub fn hex_distance(ax: i64, ay: i64, bx: i64, by: i64) -> i64 {
+    let (q1, r1) = oddr_to_axial(ax, ay);
+    let (q2, r2) = oddr_to_axial(bx, by);
+    let dq = q1 - q2;
+    let dr = r1 - r2;
+    (dq.abs() + (dq + dr).abs() + dr.abs()) / 2
+}
+
+/// The 6 adjacent movement deltas `(dx, dy)` from row `y` on an odd-r (pointy-top) hex grid.
+/// Order: East, South-East, South-West, West, North-West, North-East.
+pub fn hex_dirs(y: i64) -> [(i64, i64); 6] {
+    if y.rem_euclid(2) == 0 {
+        [(1, 0), (0, 1), (-1, 1), (-1, 0), (-1, -1), (0, -1)]
+    } else {
+        [(1, 0), (1, 1), (0, 1), (-1, 0), (0, -1), (1, -1)]
+    }
+}
+
+/// The 6 neighboring coordinates `(nx, ny)` adjacent to `(x, y)` on an odd-r hex grid.
+pub fn hex_neighbors(x: i64, y: i64) -> [(i64, i64); 6] {
+    hex_dirs(y).map(|(dx, dy)| (x + dx, y + dy))
+}
+
+/// True iff `(dx, dy)` is a valid 1-hex step from row `y`.
+pub fn is_valid_hex_step(y: i64, dx: i64, dy: i64) -> bool {
+    hex_dirs(y).contains(&(dx, dy))
+}
+
+/// Continuous 2D center `(cx, cy)` of hex `(x, y)` in unit horizontal hex spacing.
+pub fn hex_center(x: i64, y: i64) -> (f64, f64) {
+    const SQRT3_OVER_2: f64 = 0.866_025_403_784_438_6;
+    let cx = x as f64 + if y.rem_euclid(2) != 0 { 0.5 } else { 0.0 };
+    let cy = y as f64 * SQRT3_OVER_2;
+    (cx, cy)
+}
+
 fn manhattan(ax: i64, ay: i64, bx: i64, by: i64) -> i64 {
-    (ax - bx).abs() + (ay - by).abs()
+    hex_distance(ax, ay, bx, by)
 }
 fn within(a: &Entity, b: &Entity, range: i64) -> bool {
     let r = i128::from(range.max(0));
@@ -209,15 +252,12 @@ fn choose_step(
         .find(|e| e.kind == "Environment")
         .map(|e| (number(e, "width"), number(e, "height")))
         .unwrap_or((10, 10));
-    let x_first = seed
+    let rot = (seed
         .wrapping_add(observation.tick)
         .wrapping_add(agent.id.bytes().map(u64::from).sum::<u64>())
-        .is_multiple_of(2);
-    let dirs: [(i64, i64); 4] = if x_first {
-        [(1, 0), (-1, 0), (0, 1), (0, -1)]
-    } else {
-        [(0, 1), (0, -1), (1, 0), (-1, 0)]
-    };
+        % 6) as usize;
+    let mut dirs = hex_dirs(ay);
+    dirs.rotate_left(rot);
     let mut best: Option<(i64, i64, i64)> = None;
     for (dx, dy) in dirs {
         let (nx, ny) = (ax + dx, ay + dy);
@@ -643,8 +683,8 @@ impl Rules for GroundRules {
                     .get("dy")
                     .and_then(Value::as_i64)
                     .ok_or("missing dy")?;
-                if !matches!((dx, dy), (1, 0) | (-1, 0) | (0, 1) | (0, -1)) {
-                    return Err("move must be one cell".into());
+                if !is_valid_hex_step(number(actor, "y"), dx, dy) {
+                    return Err("move must be one adjacent hex".into());
                 }
                 let (x, y) = (number(actor, "x") + dx, number(actor, "y") + dy);
                 let map = world

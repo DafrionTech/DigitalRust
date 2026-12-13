@@ -2,7 +2,7 @@
 //! FSM, Behaviour Tree, Utility AI, GOAP, BDI (persistent intentions), and offline-trained RL policy.
 use crate::{
     Contact, GroundBehaviour, GroundRules, SQUAD_COHESION_DIST, alive, choose_step, dist_sq,
-    manhattan,
+    hex_dirs, manhattan,
     mlp::{MlpPolicy, MlpV2Policy, MlpV3Policy, mlp_propose, mlp_v2_propose, mlp_v3_propose},
     number, parse_contacts, parse_last_seen, should_retreat, side_id, text,
 };
@@ -314,7 +314,7 @@ fn simple_step_toward(
     let (ax, ay) = (number(agent, "x"), number(agent, "y"));
     let (w, h) = map_bounds(observation);
     let mut best: Option<(i64, i64, i64)> = None;
-    for (dx, dy) in [(1, 0), (-1, 0), (0, 1), (0, -1)] {
+    for (dx, dy) in hex_dirs(ay) {
         let (nx, ny) = (ax + dx, ay + dy);
         if nx < 0 || ny < 0 || nx >= w || ny >= h {
             continue;
@@ -637,15 +637,12 @@ fn utility_propose(
         );
     }
 
-    let x_first = seed
+    let rot = (seed
         .wrapping_add(observation.tick)
         .wrapping_add(agent.id.bytes().map(u64::from).sum::<u64>())
-        .is_multiple_of(2);
-    let dirs: [(i64, i64); 4] = if x_first {
-        [(1, 0), (-1, 0), (0, 1), (0, -1)]
-    } else {
-        [(0, 1), (0, -1), (1, 0), (-1, 0)]
-    };
+        % 6) as usize;
+    let mut dirs = hex_dirs(ay);
+    dirs.rotate_left(rot);
 
     let primary_enemy = enemies.iter().chain(&shared_enemies).min_by(|a, b| {
         dist_sq(ax, ay, a.x, a.y)

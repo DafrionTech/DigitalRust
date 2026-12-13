@@ -4,7 +4,10 @@
 //! Individual unit inventories (`Entity.resources`) and `shield` remain authoritative in ABM;
 //! shared organization stocks remain authoritative in Simlin.
 
-use crate::{GroundRules, load_ground_metamodel, manhattan, number, text};
+use crate::{
+    GroundRules, hex_center, hex_distance, hex_neighbors, load_ground_metamodel, manhattan, number,
+    text,
+};
 use digitalrust_simulation::{
     Action, Behaviour, Entity, Event, Goal, Observation, Publisher, Rules, Scenario, World,
 };
@@ -423,6 +426,18 @@ impl OperationalStrategy {
     }
 }
 
+/// Compute 6-direction hex compass bearing in degrees (30=NE, 90=E, 150=SE, 210=SW, 270=W, 330=NW).
+pub fn bearing_from_hex_step(ax: i64, ay: i64, nx: i64, ny: i64, fallback: i64) -> i64 {
+    if ax == nx && ay == ny {
+        return fallback;
+    }
+    let (x1, y1) = hex_center(ax, ay);
+    let (x2, y2) = hex_center(nx, ny);
+    let deg = (x2 - x1).atan2(-(y2 - y1)).to_degrees().rem_euclid(360.0);
+    let sector = ((deg / 60.0).floor() as i64).rem_euclid(6);
+    sector * 60 + 30
+}
+
 /// Compute cardinal bearing in degrees (0=N, 90=E, 180=S, 270=W) from a delta.
 pub fn bearing_from_delta(dx: i64, dy: i64, fallback: i64) -> i64 {
     if dx == 0 && dy == 0 {
@@ -614,33 +629,16 @@ fn step_toward(
     entities: &[Entity],
     self_id: &str,
 ) -> Option<(i64, i64)> {
-    let dx = (tx - ax).signum();
-    let dy = (ty - ay).signum();
-    if dx == 0 && dy == 0 {
+    if ax == tx && ay == ty {
         return None;
     }
-    let mut candidates = Vec::with_capacity(4);
-    if (tx - ax).abs() >= (ty - ay).abs() {
-        if dx != 0 {
-            candidates.push((ax + dx, ay));
-        }
-        if dy != 0 {
-            candidates.push((ax, ay + dy));
-        }
-    } else {
-        if dy != 0 {
-            candidates.push((ax, ay + dy));
-        }
-        if dx != 0 {
-            candidates.push((ax + dx, ay));
-        }
-    }
-    // Sidestep fallbacks to route around occupied cells.
-    for (nx, ny) in [(ax + 1, ay), (ax - 1, ay), (ax, ay + 1), (ax, ay - 1)] {
-        if !candidates.contains(&(nx, ny)) {
-            candidates.push((nx, ny));
-        }
-    }
+    let mut candidates: Vec<(i64, i64)> = hex_neighbors(ax, ay).into_iter().collect();
+    candidates.sort_by_key(|&(nx, ny)| {
+        (
+            hex_distance(nx, ny, tx, ty),
+            (nx - tx).abs() + (ny - ty).abs(),
+        )
+    });
     candidates.into_iter().find(|&(nx, ny)| {
         nx >= 0
             && ny >= 0
@@ -698,19 +696,12 @@ fn smart_support_step(
             2i64,
         ),
     };
-    // Recover previous step direction from current bearing so we penalize 180-degree ping-pong.
+    // Recover current bearing so we penalize 180-degree hex ping-pong.
     let cur_bearing = entities
         .iter()
         .find(|e| e.id == self_id)
         .and_then(|e| e.properties.get("bearing"))
         .and_then(Value::as_i64);
-    let prev_dir: Option<(i64, i64)> = match cur_bearing {
-        Some(0) => Some((0, -1)),
-        Some(90) => Some((1, 0)),
-        Some(180) => Some((0, 1)),
-        Some(270) => Some((-1, 0)),
-        _ => None,
-    };
 
     // Check immediate danger at current cell so we allow reversing when an enemy is right on top of us.
     let min_hostile_now = entities
@@ -722,7 +713,7 @@ fn smart_support_step(
 
     let mut best: Option<(f64, (i64, i64))> = None;
 
-    for (nx, ny) in [(ax + 1, ay), (ax - 1, ay), (ax, ay + 1), (ax, ay - 1)] {
+    for (nx, ny) in hex_neighbors(ax, ay) {
         if nx < 0
             || ny < 0
             || nx >= width
@@ -762,7 +753,10 @@ fn smart_support_step(
         // Anti-oscillation hysteresis: discourage immediate 180-degree reversal
         // unless escaping an enemy inside this role's danger threshold.
         let reverse_pen = if min_hostile_now > escape_dist
-            && prev_dir.is_some_and(|(pdx, pdy)| (nx - ax) == -pdx && (ny - ay) == -pdy)
+            && cur_bearing.is_some_and(|cb| {
+                let step_b = bearing_from_hex_step(ax, ay, nx, ny, cb);
+                (step_b - cb).rem_euclid(360) == 180
+            })
         {
             pol.move_goal_weight * 2.5
         } else {
@@ -1950,8 +1944,10 @@ impl Rules for HybridGroundRules {
                 }
                 let dx = action.payload.get("dx").and_then(Value::as_i64).unwrap_or(0);
                 let dy = action.payload.get("dy").and_then(Value::as_i64).unwrap_or(0);
-                let nx = number(&actor, "x") + dx;
-                let ny = number(&actor, "y") + dy;
+                let ox = number(&actor, "x");
+                let oy = number(&actor, "y");
+                let nx = ox + dx;
+                let ny = oy + dy;
                 if world.entities.values().any(|e| {
                     e.id != actor.id
                         && is_unit_alive(e)
@@ -1970,7 +1966,7 @@ impl Rules for HybridGroundRules {
                         .and_then(Value::as_i64)
                         .unwrap_or_else(|| default_bearing(&team));
                     u.properties
-                        .insert("bearing".into(), json!(bearing_from_delta(dx, dy, cur_b)));
+                        .insert("bearing".into(), json!(bearing_from_hex_step(ox, oy, nx, ny, cur_b)));
                 }
                 events.push((
                     "hybrid.resource_consumed".into(),
@@ -2204,8 +2200,8 @@ impl Rules for HybridGroundRules {
                     .get("y")
                     .and_then(Value::as_i64)
                     .ok_or_else(|| "missing move y".to_string())?;
-                if manhattan(number(&actor, "x"), number(&actor, "y"), nx, ny) != 1 {
-                    return Err("support unit moves 1 cell per tick".into());
+                if hex_distance(number(&actor, "x"), number(&actor, "y"), nx, ny) != 1 {
+                    return Err("support unit moves 1 adjacent hex per tick".into());
                 }
                 if let Some(env) = world.entities.values().find(|e| e.kind == "Environment")
                     && (nx < 0 || ny < 0 || nx >= number(env, "width") || ny >= number(env, "height"))
@@ -2232,7 +2228,7 @@ impl Rules for HybridGroundRules {
                     u.properties.insert("x".into(), json!(nx));
                     u.properties.insert("y".into(), json!(ny));
                     u.properties
-                        .insert("bearing".into(), json!(bearing_from_delta(nx - ox, ny - oy, cur_b)));
+                        .insert("bearing".into(), json!(bearing_from_hex_step(ox, oy, nx, ny, cur_b)));
                 }
                 Ok(vec![(
                     "entity.position".into(),
