@@ -3,6 +3,7 @@ pub mod doctrine;
 #[cfg(feature = "rch-live")]
 pub mod geography;
 pub mod hybrid;
+pub mod mcp;
 pub mod mlp;
 #[cfg(feature = "rch-live")]
 pub mod rch;

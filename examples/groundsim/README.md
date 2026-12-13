@@ -53,3 +53,15 @@ cargo run -p groundsim -- --move-delay-ms 1000 --journal /tmp/groundsim-rch.sqli
 Wait for the sender's ready message before starting GroundSim. Sender and exercise journal use new run identifiers. The sender waits for an LXMF delivery receipt before advancing, but receipt is not RCH application acceptance; authorization, remote processing, reconnect and long-running behavior need separate verification. This reference observer acknowledges journal batches before downstream delivery. On failure it stops; it cannot recover a partially processed batch. Marker identities are scoped to the running sender and it does not delete markers on exit. There is no reconnect or historical replay. Only use on an exercise hub.
 
 To reuse existing exercise markers, set `GROUNDSIM_MARKERS_FILE` to a JSON object mapping every unit ID to its existing RCH marker hash, such as `{"blue-0":"0123456789abcdef0123456789abcdef"}`. On initial unit events the sender issues position patches, resetting those markers, then uses the same hashes for moves. Supply a complete, verified mapping for the exercise; missing or duplicate IDs cause an error.
+
+## MCP Server (External LLM Single-Unit Control)
+
+`groundsim_mcp` exposes GroundSim 2.0 over stdio JSON-RPC 2.0 (Model Context Protocol `2024-11-05`) so an external LLM can claim and command individual units (`GroundUnit`, `LogisticsUnit`, or `MedicalUnit`) while the remaining units run autonomous AI and Simlin System Dynamics stocks. Every LLM command flows through `Simulation::tick` and `HybridGroundRules::apply` validation.
+
+Run directly:
+
+```sh
+cargo run --release -p groundsim --bin groundsim_mcp
+```
+
+Tools exposed: `start_session`, `list_units`, `get_unit_state` (including all 6 odd-r hex moves `E|SE|SW|W|NW|NE` and visible enemies/aspect), `claim_unit`, `release_unit`, `command_unit`, `step_simulation`, and `get_battlefield_summary`.
