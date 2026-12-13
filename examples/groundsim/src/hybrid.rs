@@ -4,7 +4,10 @@
 //! Individual unit inventories (`Entity.resources`) and `shield` remain authoritative in ABM;
 //! shared organization stocks remain authoritative in Simlin.
 
-use crate::{GroundRules, load_ground_metamodel, manhattan, number, text};
+use crate::{
+    GroundRules, hex_center, hex_distance, hex_neighbors, load_ground_metamodel, manhattan, number,
+    text,
+};
 use digitalrust_simulation::{
     Action, Behaviour, Entity, Event, Goal, Observation, Publisher, Rules, Scenario, World,
 };
@@ -435,6 +438,18 @@ impl OperationalStrategy {
     }
 }
 
+/// Compute 6-direction hex compass bearing in degrees (30=NE, 90=E, 150=SE, 210=SW, 270=W, 330=NW).
+pub fn bearing_from_hex_step(ax: i64, ay: i64, nx: i64, ny: i64, fallback: i64) -> i64 {
+    if ax == nx && ay == ny {
+        return fallback;
+    }
+    let (x1, y1) = hex_center(ax, ay);
+    let (x2, y2) = hex_center(nx, ny);
+    let deg = (x2 - x1).atan2(-(y2 - y1)).to_degrees().rem_euclid(360.0);
+    let sector = ((deg / 60.0).floor() as i64).rem_euclid(6);
+    sector * 60 + 30
+}
+
 /// Compute cardinal bearing in degrees (0=N, 90=E, 180=S, 270=W) from a delta.
 pub fn bearing_from_delta(dx: i64, dy: i64, fallback: i64) -> i64 {
     if dx == 0 && dy == 0 {
@@ -644,30 +659,16 @@ fn step_toward(
     entities: &[Entity],
     self_id: &str,
 ) -> Option<(i64, i64)> {
-    let dx = (tx - ax).signum();
-    let dy = (ty - ay).signum();
-    let mut candidates = Vec::with_capacity(4);
-    if (tx - ax).abs() >= (ty - ay).abs() {
-        if dx != 0 {
-            candidates.push((ax + dx, ay));
-        }
-        if dy != 0 {
-            candidates.push((ax, ay + dy));
-        }
-    } else {
-        if dy != 0 {
-            candidates.push((ax, ay + dy));
-        }
-        if dx != 0 {
-            candidates.push((ax + dx, ay));
-        }
+    if ax == tx && ay == ty {
+        return None;
     }
-    // Sidestep fallbacks to route around occupied cells.
-    for (nx, ny) in [(ax + 1, ay), (ax - 1, ay), (ax, ay + 1), (ax, ay - 1)] {
-        if !candidates.contains(&(nx, ny)) {
-            candidates.push((nx, ny));
-        }
-    }
+    let mut candidates: Vec<(i64, i64)> = hex_neighbors(ax, ay).into_iter().collect();
+    candidates.sort_by_key(|&(nx, ny)| {
+        (
+            hex_distance(nx, ny, tx, ty),
+            (nx - tx).abs() + (ny - ty).abs(),
+        )
+    });
     candidates.into_iter().find(|&(nx, ny)| {
         nx >= 0
             && ny >= 0
@@ -706,23 +707,18 @@ fn smart_support_step(
 ) -> Option<(i64, i64)> {
     let cur_dist = manhattan(ax, ay, tx, ty) as f64;
     let (threat_weight_mult, eff_threat_radius, range_bonus_mult, escape_dist) = match risk {
-        SupportRiskProfile::LogisticsConservative => (1.15, 4.2, 2.8, 3i64),
-        SupportRiskProfile::MedicCombatRescue => (0.2, 2.5, 4.5, 1i64),
-        SupportRiskProfile::MedicTransit => (0.6, pol.move_threat_radius.max(3.5), 2.8, 2i64),
+        SupportRiskProfile::LogisticsConservative => {
+            (1.15, pol.move_threat_radius.max(1.0), 2.8, 3i64)
+        }
+        SupportRiskProfile::MedicCombatRescue => (0.2, pol.move_threat_radius.max(1.0), 4.5, 1i64),
+        SupportRiskProfile::MedicTransit => (0.6, pol.move_threat_radius.max(1.0), 2.8, 2i64),
     };
-    // Recover previous step direction from current bearing so we penalize 180-degree ping-pong.
+    // Recover current bearing so we penalize 180-degree hex ping-pong.
     let cur_bearing = entities
         .iter()
         .find(|e| e.id == self_id)
         .and_then(|e| e.properties.get("bearing"))
         .and_then(Value::as_i64);
-    let prev_dir: Option<(i64, i64)> = match cur_bearing {
-        Some(0) => Some((0, -1)),
-        Some(90) => Some((1, 0)),
-        Some(180) => Some((0, 1)),
-        Some(270) => Some((-1, 0)),
-        _ => None,
-    };
 
     // Check immediate danger at current cell so we allow reversing when an enemy is right on top of us.
     let min_hostile_now = entities
@@ -734,7 +730,7 @@ fn smart_support_step(
 
     let mut best: Option<(f64, (i64, i64))> = None;
 
-    for (nx, ny) in [(ax + 1, ay), (ax - 1, ay), (ax, ay + 1), (ax, ay - 1)] {
+    for (nx, ny) in hex_neighbors(ax, ay) {
         if nx < 0
             || ny < 0
             || nx >= width
@@ -774,8 +770,10 @@ fn smart_support_step(
         // Anti-oscillation hysteresis: discourage immediate 180-degree reversal
         // unless escaping an enemy inside this role's danger threshold.
         let reverse_pen = if min_hostile_now > escape_dist
-            && prev_dir.is_some_and(|(pdx, pdy)| (nx - ax) == -pdx && (ny - ay) == -pdy)
-        {
+            && cur_bearing.is_some_and(|cb| {
+                let step_b = bearing_from_hex_step(ax, ay, nx, ny, cb);
+                (step_b - cb).rem_euclid(360) == 180
+            }) {
             pol.move_goal_weight * 2.5
         } else {
             0.0
@@ -809,6 +807,8 @@ pub struct HybridGroundBehaviour<B> {
     inner: B,
     red_support: SupportPolicy,
     blue_support: SupportPolicy,
+    default_log_support: Option<SupportPolicy>,
+    default_med_support: Option<SupportPolicy>,
     /// Optional per-unit dedicated support-agent overrides keyed by `entity.id`.
     unit_support_policies: BTreeMap<String, SupportPolicy>,
 }
@@ -818,24 +818,21 @@ impl<B> HybridGroundBehaviour<B> {
         let pol = SupportPolicy::load_default();
         let log_v4 = LogV4Policy::load_default().to_support_policy();
         let med_v4 = MedV4Policy::load_default().to_support_policy();
-        let mut unit_support_policies = BTreeMap::new();
-        for id in ["red-log-1", "red-log-2", "blue-log-1", "blue-log-2"] {
-            unit_support_policies.insert(id.to_owned(), log_v4.clone());
-        }
-        for id in ["red-med-1", "red-med-2", "blue-med-1", "blue-med-2"] {
-            unit_support_policies.insert(id.to_owned(), med_v4.clone());
-        }
         Self {
             inner,
             red_support: pol.clone(),
             blue_support: pol,
-            unit_support_policies,
+            default_log_support: Some(log_v4),
+            default_med_support: Some(med_v4),
+            unit_support_policies: BTreeMap::new(),
         }
     }
 
     pub fn with_support_policies(mut self, red: SupportPolicy, blue: SupportPolicy) -> Self {
         self.red_support = red;
         self.blue_support = blue;
+        self.default_log_support = None;
+        self.default_med_support = None;
         self.unit_support_policies.clear();
         self
     }
@@ -847,6 +844,16 @@ impl<B> HybridGroundBehaviour<B> {
 
     fn support_policy(&self, agent: &Entity, team: &str) -> &SupportPolicy {
         if let Some(p) = self.unit_support_policies.get(&agent.id) {
+            return p;
+        }
+        if agent.kind == "LogisticsUnit"
+            && let Some(p) = &self.default_log_support
+        {
+            return p;
+        }
+        if agent.kind == "MedicalUnit"
+            && let Some(p) = &self.default_med_support
+        {
             return p;
         }
         if team == "red" {
@@ -908,18 +915,26 @@ impl<B: Behaviour> Behaviour for HybridGroundBehaviour<B> {
                 let fuel = agent.resources.get("fuel").copied().unwrap_or(0);
                 let shield = number(agent, "shield");
 
-                // Request medical care when wounded.
-                if shield <= 2 && agent.capabilities.iter().any(|c| c == "request_medical") {
+                // Request medical care when wounded, gated on a live friendly medic and a 3-tick
+                // cooldown so wounded units can still shoot or retreat instead of locking up.
+                let team = text(agent, "team");
+                let has_medic = observation.entities.iter().any(|e| {
+                    e.kind == "MedicalUnit" && is_unit_alive(e) && text(e, "team") == team
+                });
+                if shield <= 2
+                    && has_medic
+                    && observation.tick.is_multiple_of(3)
+                    && agent.capabilities.iter().any(|c| c == "request_medical")
+                {
                     return Some(Action {
                         actor: agent.id.clone(),
                         capability: "request_medical".into(),
-                        payload: json!({ "team": text(agent, "team") }),
+                        payload: json!({ "team": team }),
                     });
                 }
-                // Request resupply when out of ammo or fuel. If already near an intact friendly
-                // SupplyDepot — or if all friendly LogisticsUnits are destroyed — go to the Depot directly!
-                if ammo == 0 || fuel == 0 {
-                    let team = text(agent, "team");
+                // Request resupply or head to the depot when out of ammo (or when out of fuel with
+                // no immediate shot available). Units with fuel == 0 and ammo > 0 can still shoot!
+                if ammo == 0 {
                     let (ax, ay) = (number(agent, "x"), number(agent, "y"));
                     let has_logistics = observation.entities.iter().any(|e| {
                         e.kind == "LogisticsUnit" && is_unit_alive(e) && text(e, "team") == team
@@ -1274,6 +1289,16 @@ impl<B: Behaviour> Behaviour for HybridGroundBehaviour<B> {
                             && e.resources.get("ammo").copied().unwrap_or(0) <= 1
                     })
                     .count();
+                let food_starved = observation
+                    .entities
+                    .iter()
+                    .filter(|e| {
+                        e.kind == "GroundUnit"
+                            && is_unit_alive(e)
+                            && text(e, "team") == team
+                            && e.resources.get("food").copied().unwrap_or(0) <= 1
+                    })
+                    .count();
                 let med_starved = observation.entities.iter().any(|e| {
                     e.kind == "MedicalUnit"
                         && is_unit_alive(e)
@@ -1300,24 +1325,61 @@ impl<B: Behaviour> Behaviour for HybridGroundBehaviour<B> {
                     .get(&format!("{team}_medical_supplies"))
                     .and_then(Value::as_f64)
                     .unwrap_or(50.0);
-                let depot_has_stock =
-                    sd_fuel >= 10.0 || sd_ammo >= 3.0 || sd_food >= 4.0 || sd_med >= 4.0;
+                let sd_svc_avail = agent
+                    .beliefs
+                    .get(&format!("{team}_service_availability"))
+                    .and_then(Value::as_f64)
+                    .unwrap_or(1.0);
+                let can_load_any = sd_svc_avail > 0.01
+                    && ((cargo_ammo < 30 && sd_ammo >= 1.0)
+                        || (cargo_fuel < 100 && sd_fuel >= 1.0)
+                        || (cargo_food < 40 && sd_food >= 1.0)
+                        || (cargo_med < 16 && sd_med >= 1.0));
 
                 let has_combat_cargo = cargo_ammo >= 3 || cargo_fuel >= 10 || cargo_food >= 4;
-                let needs_depot_reload = depot_has_stock
+                let depot_opt = observation.entities.iter().find(|e| {
+                    e.kind == "SupplyDepot"
+                        && text(e, "team") == team
+                        && e.properties.get("destroyed").and_then(Value::as_bool) != Some(true)
+                });
+                // Staggered convoy shuttle (learned from live matches): never send BOTH trucks
+                // back to the SupplyDepot at once while this truck still carries usable cargo.
+                let partner_already_shuttling = depot_opt.is_some_and(|depot| {
+                    let (dx_pos, dy_pos) = (number(depot, "x"), number(depot, "y"));
+                    let my_depot_dist = manhattan(ax, ay, dx_pos, dy_pos);
+                    observation.entities.iter().any(|e| {
+                        if e.kind != "LogisticsUnit"
+                            || e.id == agent.id
+                            || !is_unit_alive(e)
+                            || text(e, "team") != team
+                        {
+                            return false;
+                        }
+                        let p_dist = manhattan(number(e, "x"), number(e, "y"), dx_pos, dy_pos);
+                        let p_food = e.resources.get("food").copied().unwrap_or(0);
+                        let p_cargo = e.resources.get("ammo").copied().unwrap_or(0)
+                            + e.resources.get("fuel").copied().unwrap_or(0)
+                            + p_food
+                            + e.resources.get("medical_supplies").copied().unwrap_or(0);
+                        let partner_reloading =
+                            (p_cargo as f64) <= pol.log_depot_reload_threshold || p_food < 4;
+                        partner_reloading
+                            && p_dist <= my_depot_dist
+                            && (p_cargo < total_cargo
+                                || (p_cargo == total_cargo && e.id < agent.id))
+                    })
+                });
+                let wants_depot_reload = can_load_any
                     && ((total_cargo as f64) <= pol.log_depot_reload_threshold
                         || (cargo_fuel < 10 && fuel_starved >= 2 && sd_fuel >= 10.0)
                         || (cargo_ammo < 3 && ammo_starved >= 2 && sd_ammo >= 3.0)
+                        || (cargo_food < 4 && food_starved >= 3 && sd_food >= 12.0)
                         || (!has_combat_cargo && cargo_med == 0 && med_starved && sd_med >= 4.0)
                         || !has_combat_cargo);
+                let needs_depot_reload =
+                    wants_depot_reload && (!has_combat_cargo || !partner_already_shuttling);
 
-                if needs_depot_reload
-                    && let Some(depot) = observation.entities.iter().find(|e| {
-                        e.kind == "SupplyDepot"
-                            && text(e, "team") == team
-                            && e.properties.get("destroyed").and_then(Value::as_bool) != Some(true)
-                    })
-                {
+                if needs_depot_reload && let Some(depot) = depot_opt {
                     let (dx_pos, dy_pos) = (number(depot, "x"), number(depot, "y"));
                     if manhattan(ax, ay, dx_pos, dy_pos) <= 2 {
                         return Some(Action {
@@ -1412,6 +1474,7 @@ impl<B: Behaviour> Behaviour for HybridGroundBehaviour<B> {
                                 (
                                     if cargo_food > 0 {
                                         (4 - ufd).max(0) as f64 * pol.log_food_urgency
+                                            + if ufd == 0 { pol.log_food_urgency } else { 0.0 }
                                     } else {
                                         -1.0
                                     },
@@ -1449,10 +1512,18 @@ impl<B: Behaviour> Behaviour for HybridGroundBehaviour<B> {
                             0.0
                         };
 
-                        // Immediate in-range delivery: never drive past a starving unit already within
-                        // service_range! Delivering takes zero movement and adds zero extra danger.
+                        // Immediate in-range delivery: only stop to deliver immediately when the
+                        // in-range unit has meaningful urgency (don't waste ticks topping up a
+                        // healthy unit at 9/10 fuel while starving allies wait nearby).
                         let in_range_now = manhattan(ax, ay, ex, ey) <= range;
-                        let score = if in_range_now {
+                        let urgent_need = if e.kind == "MedicalUnit" {
+                            e.resources.get("medical_supplies").copied().unwrap_or(0) <= 4
+                        } else {
+                            e.resources.get("ammo").copied().unwrap_or(0) < 3
+                                || e.resources.get("fuel").copied().unwrap_or(0) <= 7
+                                || e.resources.get("food").copied().unwrap_or(0) < 4
+                        };
+                        let score = if in_range_now && urgent_need {
                             1000.0 + urgency - dist * 0.5
                         } else {
                             urgency
@@ -1521,6 +1592,57 @@ impl<B: Behaviour> Behaviour for HybridGroundBehaviour<B> {
                         });
                     }
                 }
+                // Phase 3: Forward convoy escort — advance with the vanguard from Turn 1 so
+                // convoys stay 4 hexes behind the front line instead of idling at spawn.
+                let mut friendlies: Vec<(i64, i64)> = observation
+                    .entities
+                    .iter()
+                    .filter(|e| {
+                        e.kind == "GroundUnit" && is_unit_alive(e) && text(e, "team") == team
+                    })
+                    .map(|e| (number(e, "x"), number(e, "y")))
+                    .collect();
+                if !friendlies.is_empty() && has_combat_cargo {
+                    if team == "red" {
+                        friendlies.sort_by_key(|(x, _)| -*x);
+                    } else {
+                        friendlies.sort_by_key(|(x, _)| *x);
+                    }
+                    let vanguard = &friendlies[..friendlies.len().min(4)];
+                    let front_x =
+                        vanguard.iter().map(|(x, _)| *x).sum::<i64>() / vanguard.len() as i64;
+                    let front_y =
+                        vanguard.iter().map(|(_, y)| *y).sum::<i64>() / vanguard.len() as i64;
+                    let stage_x = if team == "red" {
+                        (front_x - 6).clamp(2, width - 3)
+                    } else {
+                        (front_x + 6).clamp(2, width - 3)
+                    };
+                    let lane_offset = if agent.id.ends_with("-1") { -4 } else { 4 };
+                    let stage_y = (front_y + lane_offset).clamp(2, height - 3);
+                    if manhattan(ax, ay, stage_x, stage_y) > 2
+                        && let Some((nx, ny)) = smart_support_step(
+                            ax,
+                            ay,
+                            stage_x,
+                            stage_y,
+                            2,
+                            width,
+                            height,
+                            team,
+                            &observation.entities,
+                            &agent.id,
+                            pol,
+                            SupportRiskProfile::LogisticsConservative,
+                        )
+                    {
+                        return Some(Action {
+                            actor: agent.id.clone(),
+                            capability: "move".into(),
+                            payload: json!({ "x": nx, "y": ny }),
+                        });
+                    }
+                }
                 None
             }
             "MedicalUnit" => {
@@ -1580,12 +1702,25 @@ impl<B: Behaviour> Behaviour for HybridGroundBehaviour<B> {
                                 capability: "request_supply".into(),
                                 payload: json!({ "team": team, "resource": "medical_supplies" }),
                             });
-                        } else if let Some(depot) = observation.entities.iter().find(|e| {
-                            e.kind == "SupplyDepot"
-                                && text(e, "team") == team
-                                && e.properties.get("destroyed").and_then(Value::as_bool)
-                                    != Some(true)
-                        }) {
+                        } else if agent
+                            .beliefs
+                            .get(&format!("{team}_medical_supplies"))
+                            .and_then(Value::as_f64)
+                            .unwrap_or(50.0)
+                            >= 1.0
+                            && agent
+                                .beliefs
+                                .get(&format!("{team}_service_availability"))
+                                .and_then(Value::as_f64)
+                                .unwrap_or(1.0)
+                                > 0.01
+                            && let Some(depot) = observation.entities.iter().find(|e| {
+                                e.kind == "SupplyDepot"
+                                    && text(e, "team") == team
+                                    && e.properties.get("destroyed").and_then(Value::as_bool)
+                                        != Some(true)
+                            })
+                        {
                             let (dx_pos, dy_pos) = (number(depot, "x"), number(depot, "y"));
                             if manhattan(ax, ay, dx_pos, dy_pos) <= 2 {
                                 return Some(Action {
@@ -1616,6 +1751,18 @@ impl<B: Behaviour> Behaviour for HybridGroundBehaviour<B> {
                             }
                         }
                     } else if best_log_with_med.is_none()
+                        && agent
+                            .beliefs
+                            .get(&format!("{team}_medical_supplies"))
+                            .and_then(Value::as_f64)
+                            .unwrap_or(50.0)
+                            >= 1.0
+                        && agent
+                            .beliefs
+                            .get(&format!("{team}_service_availability"))
+                            .and_then(Value::as_f64)
+                            .unwrap_or(1.0)
+                            > 0.01
                         && let Some(depot) = observation.entities.iter().find(|e| {
                             e.kind == "SupplyDepot"
                                 && text(e, "team") == team
@@ -1698,16 +1845,28 @@ impl<B: Behaviour> Behaviour for HybridGroundBehaviour<B> {
                             } else {
                                 5
                             };
-                            let missing = (max_sh - number(e, "shield")) as f64;
+                            let cur_sh = number(e, "shield");
+                            let missing = (max_sh - cur_sh) as f64;
+                            // Prioritize stabilizing MOPS (shield 1) / near-death (shield 2) units
+                            // before topping up lightly damaged units.
+                            let critical_bonus = if cur_sh <= 1 {
+                                4.0
+                            } else if cur_sh == 2 {
+                                2.0
+                            } else {
+                                0.0
+                            };
                             let role_mult = if e.kind == "GroundUnit" { 1.0 } else { 0.85 };
                             let partner_closer = partner_meds
                                 .iter()
                                 .any(|&(px, py)| (manhattan(px, py, ex, ey) as f64) + 2.0 < dist);
                             let in_range_now = manhattan(ax, ay, ex, ey) <= range;
                             let score = if in_range_now {
-                                1000.0 + missing * pol.med_wound_urgency * role_mult - dist * 0.5
+                                1000.0
+                                    + (missing + critical_bonus) * pol.med_wound_urgency * role_mult
+                                    - dist * 0.5
                             } else {
-                                missing * pol.med_wound_urgency * role_mult
+                                (missing + critical_bonus) * pol.med_wound_urgency * role_mult
                                     - dist * pol.med_distance_penalty
                                     - if partner_closer {
                                         pol.med_partner_overlap_penalty
@@ -1839,13 +1998,62 @@ impl HybridGroundRules {
     }
 }
 
+impl HybridGroundRules {
+    fn next_u64(state: &mut u64) -> u64 {
+        *state = state.wrapping_add(0x9E37_79B9_7F4A_7C15);
+        let mut z = *state;
+        z = (z ^ (z >> 30)).wrapping_mul(0xBF58_476D_1CE4_E5B9);
+        z = (z ^ (z >> 27)).wrapping_mul(0x94D0_49BB_1331_11EB);
+        z ^ (z >> 31)
+    }
+
+    fn authoritative_service_availability(world: &World, team: &str) -> f64 {
+        world
+            .entities
+            .values()
+            .find(|e| e.kind == "Environment")
+            .and_then(|env| env.beliefs.get(&format!("{team}_service_availability")))
+            .and_then(Value::as_f64)
+            .unwrap_or(1.0)
+    }
+}
+
 impl Rules for HybridGroundRules {
     fn begin_round(
         &mut self,
         world: &mut World,
         seed: u64,
     ) -> Vec<(String, Option<String>, Value)> {
-        let mut events = self.inner.begin_round(world, seed);
+        let mut events = Vec::new();
+
+        // Roll strictly unique 1..=100 initiative values for EVERY alive unit via deterministic
+        // Fisher-Yates shuffle (O(N), guaranteed unique for N <= 100, never loops or falls back
+        // to alphabetical tie-breaking).
+        let alive_ids: Vec<String> = world
+            .entities
+            .values()
+            .filter(|e| is_unit_alive(e))
+            .map(|e| e.id.clone())
+            .collect();
+        let mut rng_state = seed.wrapping_mul(0x9E37_79B9_7F4A_7C15)
+            ^ world.tick.wrapping_mul(0xBF58_476D_1CE4_E5B9);
+        let mut pool: Vec<i64> = (1..=100).collect();
+        for i in (1..pool.len()).rev() {
+            let j = (Self::next_u64(&mut rng_state) as usize) % (i + 1);
+            pool.swap(i, j);
+        }
+
+        for (idx, id) in alive_ids.into_iter().enumerate() {
+            let init = pool[idx % pool.len()];
+            if let Some(e) = world.entities.get_mut(&id) {
+                e.properties.insert("initiative".into(), json!(init));
+            }
+            events.push((
+                "unit.initiative".into(),
+                Some(id),
+                json!({ "initiative": init }),
+            ));
+        }
 
         // Initialize per-round stock reservation ledger from SD values exposed on Environment.
         let mut snap = BTreeMap::new();
@@ -1882,7 +2090,17 @@ impl Rules for HybridGroundRules {
                         // Sustenance shortage degrades wellbeing (shield down to min 1) and raises demand.
                         let shield = number(unit, "shield");
                         if shield > 1 {
-                            unit.properties.insert("shield".into(), json!(shield - 1));
+                            let new_shield = shield - 1;
+                            unit.properties.insert("shield".into(), json!(new_shield));
+                            if new_shield == 1 {
+                                unit.properties
+                                    .insert("operational_status".into(), json!("MOPS"));
+                                events.push((
+                                    "entity.state".into(),
+                                    Some(id.clone()),
+                                    json!({ "operational_status": "MOPS", "shield": new_shield }),
+                                ));
+                            }
                         }
                         events.push((
                             "hybrid.supply_requested".into(),
@@ -1907,6 +2125,9 @@ impl Rules for HybridGroundRules {
             .get(&action.actor)
             .ok_or_else(|| format!("unknown actor {}", action.actor))?
             .clone();
+        if !is_unit_alive(&actor) {
+            return Err("unit is destroyed or invalid".into());
+        }
 
         match (actor.kind.as_str(), action.capability.as_str()) {
             ("GroundUnit", "move") => {
@@ -1924,8 +2145,10 @@ impl Rules for HybridGroundRules {
                     .get("dy")
                     .and_then(Value::as_i64)
                     .unwrap_or(0);
-                let nx = number(&actor, "x") + dx;
-                let ny = number(&actor, "y") + dy;
+                let ox = number(&actor, "x");
+                let oy = number(&actor, "y");
+                let nx = ox + dx;
+                let ny = oy + dy;
                 if world.entities.values().any(|e| {
                     e.id != actor.id
                         && is_unit_alive(e)
@@ -1945,8 +2168,10 @@ impl Rules for HybridGroundRules {
                         .get("bearing")
                         .and_then(Value::as_i64)
                         .unwrap_or_else(|| default_bearing(&team));
-                    u.properties
-                        .insert("bearing".into(), json!(bearing_from_delta(dx, dy, cur_b)));
+                    u.properties.insert(
+                        "bearing".into(),
+                        json!(bearing_from_hex_step(ox, oy, nx, ny, cur_b)),
+                    );
                 }
                 events.push((
                     "hybrid.resource_consumed".into(),
@@ -2048,39 +2273,40 @@ impl Rules for HybridGroundRules {
                     return Ok(events);
                 }
 
-                let mut events = self.inner.apply(world, action.clone(), seed)?;
+                // Apply Rear (+2 dmg, +25% hit) and Flank (+1 dmg, +10% hit) tactical bonuses
+                // directly inside `self.inner.apply` so hit rolls, damage, kill points, MOPS/NOP
+                // state, and MECP events are computed in one unified resolution!
+                let bonus_dmg = aspect.bonus_damage();
+                let bonus_eff = aspect.bonus_effectiveness();
+                let orig_eff = number(&actor, "effectiveness");
+                let orig_dmg = number(&actor, "damage");
+                if (bonus_dmg > 0 || bonus_eff > 0)
+                    && let Some(u) = world.entities.get_mut(&action.actor)
+                {
+                    u.properties.insert(
+                        "effectiveness".into(),
+                        json!((orig_eff + bonus_eff).min(100)),
+                    );
+                    u.properties
+                        .insert("damage".into(), json!(orig_dmg + bonus_dmg));
+                }
+
+                let inner_res = self.inner.apply(world, action.clone(), seed);
+                if (bonus_dmg > 0 || bonus_eff > 0)
+                    && let Some(u) = world.entities.get_mut(&action.actor)
+                {
+                    u.properties.insert("effectiveness".into(), json!(orig_eff));
+                    u.properties.insert("damage".into(), json!(orig_dmg));
+                }
+                let mut events = inner_res?;
                 if let Some(u) = world.entities.get_mut(&action.actor) {
                     u.resources.insert("ammo".into(), ammo - 1);
                 }
 
-                // Apply Rear (+2 dmg, +25% hit) and Flank (+1 dmg, +10% hit) tactical bonuses!
-                let bonus_dmg = aspect.bonus_damage();
                 let was_hit = events.iter().any(|(k, _, p)| {
                     k == "interaction.shot" && p.get("hit").and_then(Value::as_bool) == Some(true)
                 });
-                if bonus_dmg > 0
-                    && was_hit
-                    && let Some(target) = world.entities.get_mut(&target_id)
-                    && is_unit_alive(target)
-                {
-                    let new_shield = (number(target, "shield") - bonus_dmg).max(0);
-                    target.properties.insert("shield".into(), json!(new_shield));
-                    if new_shield == 0 {
-                        target.properties.insert("destroyed".into(), json!(true));
-                        target
-                            .properties
-                            .insert("operational_status".into(), json!("NOP"));
-                        events.push((
-                            "entity.destroyed".into(),
-                            Some(target_id.clone()),
-                            json!({
-                                "x": tx,
-                                "y": ty,
-                                "by": action.actor,
-                                "attack_aspect": aspect.as_str(),
-                            }),
-                        ));
-                    }
+                if bonus_dmg > 0 && was_hit {
                     events.push((
                         "hybrid.tactical_bonus".into(),
                         Some(action.actor.clone()),
@@ -2089,7 +2315,7 @@ impl Rules for HybridGroundRules {
                             "aspect": aspect.as_str(),
                             "target_bearing": target_bearing,
                             "bonus_damage": bonus_dmg,
-                            "bonus_effectiveness": aspect.bonus_effectiveness(),
+                            "bonus_effectiveness": bonus_eff,
                         }),
                     ));
                 }
@@ -2135,6 +2361,10 @@ impl Rules for HybridGroundRules {
                 ) > 2
                 {
                     return Err("GroundUnit must be at the SupplyDepot to replenish".into());
+                }
+                let svc_avail = Self::authoritative_service_availability(world, &team);
+                if svc_avail <= 0.01 {
+                    return Err("depot logistics service unavailable".into());
                 }
                 let mut loaded_events = Vec::new();
                 for (res, target_cap) in [("ammo", 6i64), ("fuel", 16i64), ("food", 6i64)] {
@@ -2185,8 +2415,16 @@ impl Rules for HybridGroundRules {
                     .get("y")
                     .and_then(Value::as_i64)
                     .ok_or_else(|| "missing move y".to_string())?;
-                if manhattan(number(&actor, "x"), number(&actor, "y"), nx, ny) != 1 {
-                    return Err("support unit moves 1 cell per tick".into());
+                if hex_distance(number(&actor, "x"), number(&actor, "y"), nx, ny) != 1 {
+                    return Err("support unit moves 1 adjacent hex per tick".into());
+                }
+                if let Some(env) = world.entities.values().find(|e| e.kind == "Environment")
+                    && (nx < 0
+                        || ny < 0
+                        || nx >= number(env, "width")
+                        || ny >= number(env, "height"))
+                {
+                    return Err("outside map".into());
                 }
                 if world.entities.values().any(|e| {
                     e.id != actor.id
@@ -2211,7 +2449,7 @@ impl Rules for HybridGroundRules {
                     u.properties.insert("y".into(), json!(ny));
                     u.properties.insert(
                         "bearing".into(),
-                        json!(bearing_from_delta(nx - ox, ny - oy, cur_b)),
+                        json!(bearing_from_hex_step(ox, oy, nx, ny, cur_b)),
                     );
                 }
                 Ok(vec![(
@@ -2247,11 +2485,7 @@ impl Rules for HybridGroundRules {
                 {
                     return Err("LogisticsUnit must be at the SupplyDepot to reload".into());
                 }
-                let svc_avail = actor
-                    .beliefs
-                    .get(&format!("{team}_service_availability"))
-                    .and_then(Value::as_f64)
-                    .unwrap_or(1.0);
+                let svc_avail = Self::authoritative_service_availability(world, &team);
                 if svc_avail <= 0.01 {
                     return Err("depot logistics service unavailable".into());
                 }
@@ -2318,6 +2552,10 @@ impl Rules for HybridGroundRules {
                 {
                     return Err("MedicalUnit must be at the SupplyDepot to reload".into());
                 }
+                let svc_avail = Self::authoritative_service_availability(world, &team);
+                if svc_avail <= 0.01 {
+                    return Err("depot medical service unavailable".into());
+                }
                 let cur = actor
                     .resources
                     .get("medical_supplies")
@@ -2357,6 +2595,25 @@ impl Rules for HybridGroundRules {
                     .ok_or_else(|| "missing resource kind".to_string())?
                     .to_owned();
                 let team = text(&actor, "team").to_owned();
+                let service_range = number(&actor, "service_range").max(1);
+                {
+                    let target = world
+                        .entities
+                        .get(&target_id)
+                        .ok_or_else(|| format!("unknown target {target_id}"))?;
+                    if !is_unit_alive(target) || text(target, "team") != team {
+                        return Err("transfer_supply target must be a live friendly unit".into());
+                    }
+                    if manhattan(
+                        number(&actor, "x"),
+                        number(&actor, "y"),
+                        number(target, "x"),
+                        number(target, "y"),
+                    ) > service_range
+                    {
+                        return Err("transfer_supply target outside service_range".into());
+                    }
+                }
 
                 if resource == "pack" {
                     // Combined convoy resupply pack: top up ammo (to 3), fuel (to 10), food (to 4)
@@ -2392,6 +2649,7 @@ impl Rules for HybridGroundRules {
                             if let Some(recipient) = world.entities.get_mut(&target_id) {
                                 *recipient.resources.entry(res.to_owned()).or_insert(0) += granted;
                             }
+                            let completed_services = if events.is_empty() { 1 } else { 0 };
                             events.push((
                                 "hybrid.resource_transferred".into(),
                                 Some(action.actor.clone()),
@@ -2400,7 +2658,7 @@ impl Rules for HybridGroundRules {
                                     "target": target_id,
                                     "resource": res,
                                     "amount": granted,
-                                    "completed_services": 1,
+                                    "completed_services": completed_services,
                                 }),
                             ));
                         }
@@ -2458,6 +2716,7 @@ impl Rules for HybridGroundRules {
                     .ok_or_else(|| "missing medical target".to_string())?
                     .to_owned();
                 let team = text(&actor, "team").to_owned();
+                let service_range = number(&actor, "service_range").max(1);
                 let carried_med = actor
                     .resources
                     .get("medical_supplies")
@@ -2469,6 +2728,24 @@ impl Rules for HybridGroundRules {
                         .entities
                         .get(&target_id)
                         .ok_or_else(|| format!("unknown target {target_id}"))?;
+                    if !is_unit_alive(r) || text(r, "team") != team {
+                        return Err("restore_health target must be a live friendly unit".into());
+                    }
+                    if !matches!(
+                        r.kind.as_str(),
+                        "GroundUnit" | "LogisticsUnit" | "MedicalUnit"
+                    ) {
+                        return Err("restore_health target must be a unit".into());
+                    }
+                    if manhattan(
+                        number(&actor, "x"),
+                        number(&actor, "y"),
+                        number(r, "x"),
+                        number(r, "y"),
+                    ) > service_range
+                    {
+                        return Err("restore_health target outside service_range".into());
+                    }
                     let max_sh = if r.kind == "GroundUnit" {
                         MAX_UNIT_SHIELD
                     } else {
@@ -2487,16 +2764,34 @@ impl Rules for HybridGroundRules {
                         .resources
                         .insert("medical_supplies".into(), carried_med - used);
                 }
-                let recipient = world
-                    .entities
-                    .get_mut(&target_id)
-                    .ok_or_else(|| format!("unknown target {target_id}"))?;
-                let new_shield = (cur_shield + used).min(max_shield);
-                recipient
-                    .properties
-                    .insert("shield".into(), json!(new_shield));
+                let mut events = Vec::new();
+                let new_shield = {
+                    let recipient = world
+                        .entities
+                        .get_mut(&target_id)
+                        .ok_or_else(|| format!("unknown target {target_id}"))?;
+                    let ns = (cur_shield + used).min(max_shield);
+                    recipient.properties.insert("shield".into(), json!(ns));
+                    if ns >= 2
+                        && recipient
+                            .properties
+                            .get("operational_status")
+                            .and_then(Value::as_str)
+                            != Some("OPR")
+                    {
+                        recipient
+                            .properties
+                            .insert("operational_status".into(), json!("OPR"));
+                        events.push((
+                            "entity.state".into(),
+                            Some(target_id.clone()),
+                            json!({ "operational_status": "OPR", "shield": ns }),
+                        ));
+                    }
+                    ns
+                };
 
-                Ok(vec![(
+                events.push((
                     "hybrid.medical_completed".into(),
                     Some(action.actor),
                     json!({
@@ -2506,7 +2801,8 @@ impl Rules for HybridGroundRules {
                         "restored_to": new_shield,
                         "completed_services": 1,
                     }),
-                )])
+                ));
+                Ok(events)
             }
             _ => self.inner.apply(world, action, seed),
         }
@@ -2528,19 +2824,20 @@ impl HybridDomainBridge for GroundHybridBridge {
         sd_state: &BTreeMap<String, f64>,
         delayed_sd_state: &BTreeMap<String, f64>,
     ) {
-        // Authoritative SD stock levels are exposed on Environment (for rules ledger) and support units.
+        // Authoritative SD stock levels are exposed on Environment (for rules ledger).
+        // Support units observe `delayed_sd_state` so information latency (Experiment F)
+        // genuinely affects ABM logistics and medical decisions.
         for entity in world.entities.values_mut() {
-            if matches!(
-                entity.kind.as_str(),
-                "Environment" | "LogisticsUnit" | "MedicalUnit"
-            ) {
+            if entity.kind == "Environment" {
                 for (k, &v) in sd_state {
                     entity.beliefs.insert(k.clone(), json!(v));
                 }
-            }
-            if entity.kind == "Environment" {
                 for (k, &v) in delayed_sd_state {
                     entity.beliefs.insert(format!("delayed_{k}"), json!(v));
+                }
+            } else if matches!(entity.kind.as_str(), "LogisticsUnit" | "MedicalUnit") {
+                for (k, &v) in delayed_sd_state {
+                    entity.beliefs.insert(k.clone(), json!(v));
                 }
             }
         }
@@ -2578,11 +2875,18 @@ impl HybridDomainBridge for GroundHybridBridge {
                     }
                 }
                 "hybrid.resource_transferred" => {
-                    signals.push(AbmSignal {
-                        key: format!("{team}.completed_supply_service"),
-                        value: 1.0,
-                        entity_id: ev.entity_id.clone(),
-                    });
+                    let completed = ev
+                        .payload
+                        .get("completed_services")
+                        .and_then(Value::as_f64)
+                        .unwrap_or(1.0);
+                    if completed > 0.0 {
+                        signals.push(AbmSignal {
+                            key: format!("{team}.completed_supply_service"),
+                            value: completed,
+                            entity_id: ev.entity_id.clone(),
+                        });
+                    }
                 }
                 "hybrid.medical_completed" => {
                     signals.push(AbmSignal {
@@ -2629,8 +2933,13 @@ impl HybridDomainBridge for GroundHybridBridge {
                     "GroundUnit" | "LogisticsUnit" | "MedicalUnit"
                 ) && text(e, "team") == team
                 {
+                    let max_sh = if e.kind == "GroundUnit" {
+                        MAX_UNIT_SHIELD as f64
+                    } else {
+                        5.0
+                    };
                     let ratio = if is_unit_alive(e) {
-                        (number(e, "shield") as f64 / MAX_UNIT_SHIELD as f64).clamp(0.0, 1.0)
+                        (number(e, "shield") as f64 / max_sh).clamp(0.0, 1.0)
                     } else {
                         0.0
                     };
@@ -2744,14 +3053,38 @@ pub fn build_groundsim_hybrid_with_support<B: Behaviour, P: Publisher>(
     )
 }
 
-/// Construct a ready-to-run GroundSim 2.0 `HybridCoordinator` from an external `ExperimentConfig`.
+/// Construct a ready-to-run GroundSim 2.0 `HybridCoordinator` from an external `ExperimentConfig`
+/// using the dedicated **Log V4** and **Med V4** support policies on both sides.
 pub fn build_groundsim_hybrid<B: Behaviour, P: Publisher>(
     config: ExperimentConfig,
     base_behaviour: B,
     publisher: P,
 ) -> Result<GroundHybridCoordinator<B, P>, String> {
-    let pol = SupportPolicy::load_default();
-    build_groundsim_hybrid_with_support(config, base_behaviour, pol.clone(), pol, publisher)
+    let model = load_groundsim_hybrid_metamodel()?;
+    let mut scenario = load_groundsim_hybrid_scenario()?;
+    scenario.id = config.id.clone();
+    scenario.seed = config.seed;
+    scenario.tick_ms = config.tick_ms;
+    scenario.duration_ticks = config.duration_ticks;
+    let _ = apply_seeded_strategies(&mut scenario);
+
+    let engine = Krabmaga::new(model.autonomous(&scenario));
+    let sd = SimlinAdapter::from_xmile(load_groundsim_xmile())?;
+    let bindings = load_groundsim_bindings()?;
+
+    HybridCoordinator::new(
+        &model,
+        scenario,
+        engine,
+        HybridGroundBehaviour::new(base_behaviour),
+        HybridGroundRules::new(),
+        publisher,
+        sd,
+        bindings,
+        config,
+        GroundHybridBridge,
+        groundsim_non_negative_stocks(),
+    )
 }
 
 /// Run a complete GroundSim 2.0 experiment in accelerated mode and return `(Summary, Report, CSV)`.

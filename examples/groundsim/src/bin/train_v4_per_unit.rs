@@ -1,4 +1,4 @@
-//! Per-Unit Evolutionary Survival Trainer — derives `MLP V4` (`mlp4-policy.json`).
+//! Per-Unit Evolutionary Survival Trainer — derives `MLP V5` (`mlp5-policy.json`) from `MLP V4`.
 //!
 //! Every single `GroundUnit` (`red-1..red-10`, `blue-1..blue-10`) is assigned its OWN
 //! dedicated neural network genome (20 distinct agents per battle), and each support unit
@@ -9,7 +9,7 @@
 //! Disruption, Delayed Services) and shuffled unit slots/teams, each individual unit's
 //! survival rate, remaining HP, and battle outcome are tracked. The highest-surviving
 //! battle-tested agents breed the next generation, and the top survivor is validated
-//! head-to-head against V3 and V2 and saved as `examples/groundsim/data/mlp4-policy.json`.
+//! head-to-head against V4, V3, and V2 and saved as `examples/groundsim/data/mlp5-policy.json`.
 
 use std::collections::BTreeMap;
 use std::fs;
@@ -546,9 +546,9 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                 .map(|n| n.get())
                 .unwrap_or(4)
         });
-    let out_path = PathBuf::from(
-        option("--out").unwrap_or_else(|| "examples/groundsim/data/mlp5-policy.json".into()),
-    );
+    let out_path = option("--out")
+        .map(PathBuf::from)
+        .unwrap_or_else(|| PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("data/mlp5-policy.json"));
     let warm_start_path = option("--warm-start");
     let scenarios_arg = option("--scenarios").unwrap_or_else(|| "a,b,c,d".into());
 

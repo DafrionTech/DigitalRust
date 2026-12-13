@@ -3,6 +3,7 @@ pub mod doctrine;
 #[cfg(feature = "rch-live")]
 pub mod geography;
 pub mod hybrid;
+pub mod mcp;
 pub mod mlp;
 #[cfg(feature = "rch-live")]
 pub mod rch;
@@ -130,8 +131,51 @@ fn dist_sq(ax: i64, ay: i64, bx: i64, by: i64) -> i128 {
     let dy = i128::from(ay) - i128::from(by);
     dx * dx + dy * dy
 }
+/// Convert odd-r (pointy-top) offset hex coordinates `(x, y)` to axial `(q, r)`.
+pub fn oddr_to_axial(x: i64, y: i64) -> (i64, i64) {
+    let q = x - ((y - y.rem_euclid(2)) / 2);
+    (q, y)
+}
+
+/// Exact step distance between two cells on an odd-r (pointy-top) hex grid.
+pub fn hex_distance(ax: i64, ay: i64, bx: i64, by: i64) -> i64 {
+    let (q1, r1) = oddr_to_axial(ax, ay);
+    let (q2, r2) = oddr_to_axial(bx, by);
+    let dq = q1 - q2;
+    let dr = r1 - r2;
+    (dq.abs() + (dq + dr).abs() + dr.abs()) / 2
+}
+
+/// The 6 adjacent movement deltas `(dx, dy)` from row `y` on an odd-r (pointy-top) hex grid.
+/// Order: East, South-East, South-West, West, North-West, North-East.
+pub fn hex_dirs(y: i64) -> [(i64, i64); 6] {
+    if y.rem_euclid(2) == 0 {
+        [(1, 0), (0, 1), (-1, 1), (-1, 0), (-1, -1), (0, -1)]
+    } else {
+        [(1, 0), (1, 1), (0, 1), (-1, 0), (0, -1), (1, -1)]
+    }
+}
+
+/// The 6 neighboring coordinates `(nx, ny)` adjacent to `(x, y)` on an odd-r hex grid.
+pub fn hex_neighbors(x: i64, y: i64) -> [(i64, i64); 6] {
+    hex_dirs(y).map(|(dx, dy)| (x + dx, y + dy))
+}
+
+/// True iff `(dx, dy)` is a valid 1-hex step from row `y`.
+pub fn is_valid_hex_step(y: i64, dx: i64, dy: i64) -> bool {
+    hex_dirs(y).contains(&(dx, dy))
+}
+
+/// Continuous 2D center `(cx, cy)` of hex `(x, y)` in unit horizontal hex spacing.
+pub fn hex_center(x: i64, y: i64) -> (f64, f64) {
+    const SQRT3_OVER_2: f64 = 0.866_025_403_784_438_6;
+    let cx = x as f64 + if y.rem_euclid(2) != 0 { 0.5 } else { 0.0 };
+    let cy = y as f64 * SQRT3_OVER_2;
+    (cx, cy)
+}
+
 fn manhattan(ax: i64, ay: i64, bx: i64, by: i64) -> i64 {
-    (ax - bx).abs() + (ay - by).abs()
+    hex_distance(ax, ay, bx, by)
 }
 fn within(a: &Entity, b: &Entity, range: i64) -> bool {
     let r = i128::from(range.max(0));
@@ -209,15 +253,12 @@ fn choose_step(
         .find(|e| e.kind == "Environment")
         .map(|e| (number(e, "width"), number(e, "height")))
         .unwrap_or((10, 10));
-    let x_first = seed
+    let rot = (seed
         .wrapping_add(observation.tick)
         .wrapping_add(agent.id.bytes().map(u64::from).sum::<u64>())
-        .is_multiple_of(2);
-    let dirs: [(i64, i64); 4] = if x_first {
-        [(1, 0), (-1, 0), (0, 1), (0, -1)]
-    } else {
-        [(0, 1), (0, -1), (1, 0), (-1, 0)]
-    };
+        % 6) as usize;
+    let mut dirs = hex_dirs(ay);
+    dirs.rotate_left(rot);
     let mut best: Option<(i64, i64, i64)> = None;
     for (dx, dy) in dirs {
         let (nx, ny) = (ax + dx, ay + dy);
@@ -268,9 +309,9 @@ impl Behaviour for GroundBehaviour {
     }
     fn order(&self, mut agents: Vec<String>, world: &World) -> Vec<String> {
         agents.sort_by(|a, b| {
-            number(&world.entities[b], "initiative")
-                .cmp(&number(&world.entities[a], "initiative"))
-                .then_with(|| a.cmp(b))
+            let ib = world.entities.get(b).map_or(0, |e| number(e, "initiative"));
+            let ia = world.entities.get(a).map_or(0, |e| number(e, "initiative"));
+            ib.cmp(&ia).then_with(|| a.cmp(b))
         });
         agents
     }
@@ -643,8 +684,8 @@ impl Rules for GroundRules {
                     .get("dy")
                     .and_then(Value::as_i64)
                     .ok_or("missing dy")?;
-                if !matches!((dx, dy), (1, 0) | (-1, 0) | (0, 1) | (0, -1)) {
-                    return Err("move must be one cell".into());
+                if !is_valid_hex_step(number(actor, "y"), dx, dy) {
+                    return Err("move must be one adjacent hex".into());
                 }
                 let (x, y) = (number(actor, "x") + dx, number(actor, "y") + dy);
                 let map = world
@@ -785,29 +826,15 @@ impl Rules for GroundRules {
             .map(|e| e.id.clone())
             .collect();
         let mut changes = Vec::new();
-        // Balanced Objective Zone Control: strict majority within ZONE_CONTROL_RADIUS of a GameZone
-        // awards +ZONE_CONTROL_POINTS per tick, capped at 50% of the opposing force's total combat
-        // value so conquering a zone complements—but never replaces—combat effectiveness.
+        // Time-based Objective Zone Control: every turn a faction holds strict numerical majority
+        // of alive units within ZONE_CONTROL_RADIUS of a GameZone, it earns +ZONE_CONTROL_POINTS
+        // continuously with no cap.
         let zones: Vec<(String, i64, i64)> = world
             .entities
             .values()
             .filter(|e| e.kind == "GameZone")
             .map(|z| (z.id.clone(), number(z, "x"), number(z, "y")))
             .collect();
-        let group_sizes: BTreeMap<String, i64> = world
-            .entities
-            .values()
-            .filter(|e| e.kind == "Group")
-            .map(|g| {
-                let n = g
-                    .relationships
-                    .get("subordinates")
-                    .map(|s| s.len() as i64)
-                    .unwrap_or(0);
-                (g.id.clone(), n)
-            })
-            .collect();
-        let total_units: i64 = group_sizes.values().sum();
         for (zone_id, zx, zy) in &zones {
             let mut counts: BTreeMap<String, usize> = BTreeMap::new();
             for unit in world.entities.values().filter(|e| alive(e)) {
@@ -826,53 +853,46 @@ impl Rules for GroundRules {
                 _ => None,
             };
             if let Some(controller) = sole_controller {
-                let own_units = group_sizes.get(&controller).copied().unwrap_or(0);
-                let enemy_units = (total_units - own_units).max(1);
-                // Each enemy unit is worth 3 hits + KILL_BONUS_POINTS (6 pts); zone cap = 50% of that.
-                let zone_cap = (enemy_units * (3 + KILL_BONUS_POINTS)) / 2;
                 let current_zone_pts = world
                     .entities
                     .get(&controller)
                     .and_then(|g| g.beliefs.get("zone_score"))
                     .and_then(Value::as_i64)
                     .unwrap_or(0);
-                if current_zone_pts < zone_cap {
-                    let award = ZONE_CONTROL_POINTS.min(zone_cap - current_zone_pts);
-                    let new_zone_pts = current_zone_pts + award;
-                    let new_total = if let Some(group) = world.entities.get_mut(&controller) {
-                        let total = number(group, "score") + award;
-                        group.properties.insert("score".into(), json!(total));
-                        group
-                            .beliefs
-                            .insert("zone_score".into(), json!(new_zone_pts));
-                        Some(total)
-                    } else {
-                        None
+                let award = ZONE_CONTROL_POINTS;
+                let new_zone_pts = current_zone_pts + award;
+                let new_total = if let Some(group) = world.entities.get_mut(&controller) {
+                    let total = number(group, "score") + award;
+                    group.properties.insert("score".into(), json!(total));
+                    group
+                        .beliefs
+                        .insert("zone_score".into(), json!(new_zone_pts));
+                    Some(total)
+                } else {
+                    None
+                };
+                if let Some(total) = new_total {
+                    changes.push((
+                        "zone.controlled".into(),
+                        Some(controller.clone()),
+                        json!({
+                            "zone": zone_id,
+                            "controller": controller,
+                            "award": award,
+                            "zone_score": new_zone_pts,
+                            "total_score": total
+                        }),
+                    ));
+                    let metric = Metric {
+                        name: format!("{controller}.score"),
+                        value: total,
+                        unit: "points".into(),
                     };
-                    if let Some(total) = new_total {
-                        changes.push((
-                            "zone.controlled".into(),
-                            Some(controller.clone()),
-                            json!({
-                                "zone": zone_id,
-                                "controller": controller,
-                                "award": award,
-                                "zone_score": new_zone_pts,
-                                "zone_cap": zone_cap,
-                                "total_score": total
-                            }),
-                        ));
-                        let metric = Metric {
-                            name: format!("{controller}.score"),
-                            value: total,
-                            unit: "points".into(),
-                        };
-                        changes.push((
-                            "metric.updated".into(),
-                            Some(controller),
-                            serde_json::to_value(metric).unwrap_or(Value::Null),
-                        ));
-                    }
+                    changes.push((
+                        "metric.updated".into(),
+                        Some(controller),
+                        serde_json::to_value(metric).unwrap_or(Value::Null),
+                    ));
                 }
             }
         }

@@ -921,7 +921,16 @@ fn unit_investigates_last_seen_contact_until_memory_decays() {
     let action = GroundBehaviour
         .propose(&red0, &obs2, &scenario.goals, scenario.seed)
         .unwrap();
-    assert_eq!(action.payload, json!({"dx": 0, "dy": 1}));
+    let dx = action.payload["dx"].as_i64().unwrap();
+    let dy = action.payload["dy"].as_i64().unwrap();
+    let (rx, ry) = (
+        red0.properties["x"].as_i64().unwrap(),
+        red0.properties["y"].as_i64().unwrap(),
+    );
+    assert!(groundsim::is_valid_hex_step(ry, dx, dy));
+    assert!(
+        groundsim::hex_distance(rx + dx, ry + dy, 2, 6) < groundsim::hex_distance(rx, ry, 2, 6)
+    );
 
     // After memory decays (tick 10), red-0 returns to advance posture.
     let obs_late = Observation {
@@ -971,7 +980,10 @@ fn isolated_unit_regroups_with_friend_and_shares_radar_contacts() {
     let action = GroundBehaviour
         .propose(&red0, &obs1, &scenario.goals, scenario.seed)
         .unwrap();
-    assert_eq!(action.payload, json!({"dx": 0, "dy": 1}));
+    let dx = action.payload["dx"].as_i64().unwrap();
+    let dy = action.payload["dy"].as_i64().unwrap();
+    assert!(groundsim::is_valid_hex_step(1, dx, dy));
+    assert!(groundsim::hex_distance(1 + dx, 1 + dy, 1, 5) < groundsim::hex_distance(1, 1, 1, 5));
 
     // Once red-0 is at (1, 3) within cohesion distance 2 of red-1 at (1, 5), they form a squad.
     // Place blue-0 at (5, 7): outside red-0's radar (dist^2 = 16+16 = 32 > 25),
@@ -1161,7 +1173,7 @@ fn force_side_hostility_and_operational_status_govern_combat() {
 }
 
 #[test]
-fn objective_zone_control_is_balanced_and_capped_against_combat() {
+fn objective_zone_control_awards_points_every_turn_without_cap() {
     use digitalrust_simulation::{Rules, World};
     use serde_json::json;
 
@@ -1189,8 +1201,7 @@ fn objective_zone_control_is_balanced_and_capped_against_combat() {
     );
     assert_eq!(world.entities["red"].properties["score"], json!(0));
 
-    // Move blue-0 outside zone radius so red-0 holds strict majority: awards +1/tick up to cap.
-    // On 5v5, enemy combat value = 5 * (3 + 3) = 30, so zone cap = 50% = 15 points.
+    // Move blue-0 outside zone radius so red-0 holds strict majority: awards +1 every turn with no cap.
     world
         .entities
         .get_mut("blue-0")
@@ -1202,9 +1213,111 @@ fn objective_zone_control_is_balanced_and_capped_against_combat() {
     }
     assert_eq!(
         world.entities["red"].beliefs["zone_score"],
-        json!(15),
-        "zone control score must be capped at 50% of opposing combat value"
+        json!(25),
+        "zone control score must accumulate +1 every turn without cap"
     );
-    assert_eq!(world.entities["red"].properties["score"], json!(15));
+    assert_eq!(world.entities["red"].properties["score"], json!(25));
     assert_eq!(world.entities["blue"].properties["score"], json!(0));
+}
+
+#[test]
+fn hex_grid_allows_six_directions_and_rejects_non_adjacent_diagonals() {
+    use digitalrust_simulation::{Action, Rules, World};
+    use groundsim::{hex_dirs, hex_distance, hex_neighbors};
+    use serde_json::json;
+
+    // Verify symmetry and unit distance for all 6 neighbors on both even and odd rows.
+    for (x, y) in [(4, 4), (4, 5)] {
+        let nbrs = hex_neighbors(x, y);
+        assert_eq!(nbrs.len(), 6);
+        for (nx, ny) in nbrs {
+            assert_eq!(hex_distance(x, y, nx, ny), 1);
+            assert_eq!(hex_distance(nx, ny, x, y), 1);
+        }
+    }
+
+    let (_, scenario) = fixture("ground");
+    let mut world = World {
+        entities: scenario
+            .entities
+            .into_iter()
+            .map(|e| (e.id.clone(), e))
+            .collect(),
+        goals: vec![],
+        tick: 1,
+    };
+
+    // Even row (4, 4): all 6 hex directions succeed; (+1, +1) and (+1, -1) are NOT adjacent.
+    for (dx, dy) in hex_dirs(4) {
+        let u = world.entities.get_mut("red-0").unwrap();
+        u.properties.insert("x".into(), json!(4));
+        u.properties.insert("y".into(), json!(4));
+        GroundRules
+            .apply(
+                &mut world,
+                Action {
+                    actor: "red-0".into(),
+                    capability: "move".into(),
+                    payload: json!({ "dx": dx, "dy": dy }),
+                },
+                1,
+            )
+            .unwrap_or_else(|e| panic!("even-row hex move ({dx},{dy}) should succeed: {e}"));
+    }
+    for (dx, dy) in [(1, 1), (1, -1)] {
+        let u = world.entities.get_mut("red-0").unwrap();
+        u.properties.insert("x".into(), json!(4));
+        u.properties.insert("y".into(), json!(4));
+        assert!(
+            GroundRules
+                .apply(
+                    &mut world,
+                    Action {
+                        actor: "red-0".into(),
+                        capability: "move".into(),
+                        payload: json!({ "dx": dx, "dy": dy }),
+                    },
+                    1,
+                )
+                .is_err(),
+            "even-row non-adjacent diagonal ({dx},{dy}) must be rejected"
+        );
+    }
+
+    // Odd row (4, 5): all 6 hex directions succeed; (-1, +1) and (-1, -1) are NOT adjacent.
+    for (dx, dy) in hex_dirs(5) {
+        let u = world.entities.get_mut("red-0").unwrap();
+        u.properties.insert("x".into(), json!(4));
+        u.properties.insert("y".into(), json!(5));
+        GroundRules
+            .apply(
+                &mut world,
+                Action {
+                    actor: "red-0".into(),
+                    capability: "move".into(),
+                    payload: json!({ "dx": dx, "dy": dy }),
+                },
+                1,
+            )
+            .unwrap_or_else(|e| panic!("odd-row hex move ({dx},{dy}) should succeed: {e}"));
+    }
+    for (dx, dy) in [(-1, 1), (-1, -1)] {
+        let u = world.entities.get_mut("red-0").unwrap();
+        u.properties.insert("x".into(), json!(4));
+        u.properties.insert("y".into(), json!(5));
+        assert!(
+            GroundRules
+                .apply(
+                    &mut world,
+                    Action {
+                        actor: "red-0".into(),
+                        capability: "move".into(),
+                        payload: json!({ "dx": dx, "dy": dy }),
+                    },
+                    1,
+                )
+                .is_err(),
+            "odd-row non-adjacent diagonal ({dx},{dy}) must be rejected"
+        );
+    }
 }

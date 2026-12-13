@@ -203,28 +203,33 @@ fn eval_suite_parallel(
     for (si, &seed) in seeds.iter().enumerate() {
         let ci = si % cfgs.len();
         let opp = opponents[si % opponents.len()];
-        jobs.push((ci, seed, opp, true));
-        jobs.push((ci, seed, opp, false));
+        jobs.push((jobs.len(), ci, seed, opp, true));
+        jobs.push((jobs.len(), ci, seed, opp, false));
     }
+    let n_jobs = jobs.len();
     let queue = Arc::new(Mutex::new(jobs));
-    let total = Arc::new(Mutex::new(Stats::default()));
+    let results = Arc::new(Mutex::new(vec![Stats::default(); n_jobs]));
     thread::scope(|s| {
         for _ in 0..threads {
             let q = Arc::clone(&queue);
-            let t = Arc::clone(&total);
+            let res = Arc::clone(&results);
             s.spawn(move || {
                 loop {
                     let job = { q.lock().unwrap().pop() };
-                    let Some((ci, seed, opp, as_red)) = job else {
+                    let Some((ji, ci, seed, opp, as_red)) = job else {
                         break;
                     };
                     let st = eval_game(&cfgs[ci], seed, my_doc, opp, as_red, v2, v3);
-                    t.lock().unwrap().add(st);
+                    res.lock().unwrap()[ji] = st;
                 }
             });
         }
     });
-    *total.lock().unwrap()
+    let mut total = Stats::default();
+    for st in results.lock().unwrap().iter().copied() {
+        total.add(st);
+    }
+    total
 }
 
 #[allow(clippy::too_many_arguments)]
@@ -580,7 +585,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         &cfgs, &val_seeds, &init_v3, &v2_arc, gens, pop_pairs, threads, &mut rng,
     )?;
     if v3_after.fitness > v3_before.fitness {
-        let path = PathBuf::from("examples/groundsim/data/mlp3-policy.json");
+        let path = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("data/mlp3-policy.json");
         fs::write(&path, serde_json::to_string_pretty(&best_v3)?)?;
         println!(
             "Saved diverse MLP-v3: {:.1}% -> {:.1}% win rate across 5 strategies",
@@ -594,7 +599,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         &cfgs, &val_seeds, &init_v2, &v3_arc, gens, pop_pairs, threads, &mut rng,
     )?;
     if v2_after.fitness > v2_before.fitness {
-        let path = PathBuf::from("examples/groundsim/data/mlp2-policy.json");
+        let path = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("data/mlp2-policy.json");
         fs::write(&path, serde_json::to_string_pretty(&best_v2)?)?;
         println!(
             "Saved diverse MLP-v2: {:.1}% -> {:.1}% win rate across 5 strategies",

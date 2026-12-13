@@ -668,12 +668,12 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                 .map(|n| n.get())
                 .unwrap_or(4)
         });
-    let log_out = PathBuf::from(
-        option("--log-out").unwrap_or_else(|| "examples/groundsim/data/log-v4-policy.json".into()),
-    );
-    let med_out = PathBuf::from(
-        option("--med-out").unwrap_or_else(|| "examples/groundsim/data/med-v4-policy.json".into()),
-    );
+    let log_out = option("--log-out").map(PathBuf::from).unwrap_or_else(|| {
+        PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("data/log-v4-policy.json")
+    });
+    let med_out = option("--med-out").map(PathBuf::from).unwrap_or_else(|| {
+        PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("data/med-v4-policy.json")
+    });
 
     let v5: Arc<MlpV3Policy> = Arc::new(serde_json::from_str(include_str!(
         "../../data/mlp5-policy.json"

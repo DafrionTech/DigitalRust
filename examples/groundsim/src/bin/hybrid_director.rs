@@ -214,51 +214,74 @@ fn main() -> Result<(), String> {
 
     let mut i = 1;
     while i < args.len() {
-        match args[i].as_str() {
+        let flag = args[i].as_str();
+        match flag {
             "--config" => {
                 i += 1;
-                config_path = args.get(i).map(PathBuf::from);
+                config_path = Some(PathBuf::from(
+                    args.get(i).ok_or("--config requires a file path")?,
+                ));
             }
             "--csv" => {
                 i += 1;
-                csv_out = args.get(i).map(PathBuf::from);
+                csv_out = Some(PathBuf::from(
+                    args.get(i).ok_or("--csv requires a file path")?,
+                ));
             }
             "--json" => {
                 i += 1;
-                json_out = args.get(i).map(PathBuf::from);
+                json_out = Some(PathBuf::from(
+                    args.get(i).ok_or("--json requires a file path")?,
+                ));
             }
             "--broker" => {
                 i += 1;
-                broker_path = args.get(i).map(PathBuf::from);
+                broker_path = Some(PathBuf::from(
+                    args.get(i).ok_or("--broker requires a file path")?,
+                ));
             }
             "--tick-ms" => {
                 i += 1;
-                tick_ms_override = args.get(i).and_then(|s| s.parse().ok());
+                let v = args.get(i).ok_or("--tick-ms requires an integer")?;
+                tick_ms_override = Some(
+                    v.parse::<u64>()
+                        .map_err(|_| format!("invalid --tick-ms value '{v}'"))?,
+                );
             }
             "--duration-ticks" => {
                 i += 1;
-                duration_override = args.get(i).and_then(|s| s.parse().ok());
+                let v = args.get(i).ok_or("--duration-ticks requires an integer")?;
+                duration_override = Some(
+                    v.parse::<u64>()
+                        .map_err(|_| format!("invalid --duration-ticks value '{v}'"))?,
+                );
             }
             "--seed" => {
                 i += 1;
-                seed_override = args.get(i).and_then(|s| s.parse().ok());
+                let v = args.get(i).ok_or("--seed requires an integer")?;
+                seed_override = Some(
+                    v.parse::<u64>()
+                        .map_err(|_| format!("invalid --seed value '{v}'"))?,
+                );
             }
             "--red-ai" => {
                 i += 1;
-                if let Some(s) = args.get(i) {
-                    red_ai_name = s.clone();
-                }
+                red_ai_name = args
+                    .get(i)
+                    .ok_or("--red-ai requires a doctrine name")?
+                    .clone();
             }
             "--blue-ai" => {
                 i += 1;
-                if let Some(s) = args.get(i) {
-                    blue_ai_name = s.clone();
-                }
+                blue_ai_name = args
+                    .get(i)
+                    .ok_or("--blue-ai requires a doctrine name")?
+                    .clone();
             }
             "--realtime" => realtime = true,
             "--interactive" => interactive = true,
             "--stream" => stream = true,
-            _ => {}
+            other => return Err(format!("unknown argument '{other}'")),
         }
         i += 1;
     }

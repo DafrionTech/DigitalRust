@@ -29,7 +29,7 @@ The observer reads from the earliest event still retained, prints events and exi
 `geoposition` is an independent local Fabric journal observer. It interprets a supplied latitude and longitude as the southwest corner of cell (0, 0), projects cell centres to geographic coordinates and writes synthetic `simulation.geographic_position` records to stdout. The spherical local projection is limited to 10 km from the origin; its cells are approximately square on the ground. It is a display aid, not a terrain or navigation model. Start the observer before the simulation and wait for its readiness message, then start a fresh run in another terminal:
 
 ```sh
-cargo run -p groundsim --bin geoposition -- /tmp/groundsim-geo.sqlite geo-run 43.967594 -66.090628 100
+cargo run -p groundsim --features rch-live --bin geoposition -- /tmp/groundsim-geo.sqlite geo-run 43.967594 -66.090628 100
 cargo run -p groundsim -- --journal /tmp/groundsim-geo.sqlite --run-id geo-run
 ```
 
@@ -37,7 +37,7 @@ Use a new journal and run ID for each exercise. The observer fails if it encount
 
 Each unit has game values `radar` and `weapon_range` (Euclidean distances in cells), `shield`, `effectiveness` (0–100 percent), and `damage`. At the beginning of every round each active unit rolls an initiative from 1 to 100; turns run from highest to lowest, with unit ID breaking ties. Rolls are seeded and reproducible. A unit may shoot one visible opposing unit within both its radar and weapon range; a hit subtracts damage from its shield. A unit at zero shield is destroyed and cannot act, including later in the same round. The example defaults are radar 5 cells, weapon range 2 cells, shield 3, effectiveness 60%, and damage 1; edit the scenario JSON to change them. A cell is 100 metres in the example map projection.
 
-On destruction the exercise emits a synthetic `MECP/3/X03` report at the original game location and moves the existing RCH marker 500 km southwest from the exercise origin. X03's RCH meaning is “Gunfire / explosions heard”; severity 3 is Routine. RCH receives the report as a located mission log entry using the shared RCH command encoder. A reported delivery receipt is not proof that RCH accepted or displayed it; the destruction and event path has not yet been tested against the live RCH.
+On destruction the exercise emits a synthetic `MECP/<severity>/X03` report at the original game location (`MECP/0/X03` Mayday for red units, `MECP/2/X03` Safety for blue units, and `MECP/3/X03` Routine for other teams) and moves the existing RCH marker 500 km southwest from the exercise origin. X03's RCH meaning is “Gunfire / explosions heard”. RCH receives the report as a located mission log entry using the shared RCH command encoder. A reported delivery receipt is not proof that RCH accepted or displayed it; the destruction and event path has not yet been tested against the live RCH.
 
 ## RCH marker sender (experimental)
 
@@ -53,3 +53,15 @@ cargo run -p groundsim -- --move-delay-ms 1000 --journal /tmp/groundsim-rch.sqli
 Wait for the sender's ready message before starting GroundSim. Sender and exercise journal use new run identifiers. The sender waits for an LXMF delivery receipt before advancing, but receipt is not RCH application acceptance; authorization, remote processing, reconnect and long-running behavior need separate verification. This reference observer acknowledges journal batches before downstream delivery. On failure it stops; it cannot recover a partially processed batch. Marker identities are scoped to the running sender and it does not delete markers on exit. There is no reconnect or historical replay. Only use on an exercise hub.
 
 To reuse existing exercise markers, set `GROUNDSIM_MARKERS_FILE` to a JSON object mapping every unit ID to its existing RCH marker hash, such as `{"blue-0":"0123456789abcdef0123456789abcdef"}`. On initial unit events the sender issues position patches, resetting those markers, then uses the same hashes for moves. Supply a complete, verified mapping for the exercise; missing or duplicate IDs cause an error.
+
+## MCP Server (External LLM Single-Unit Control)
+
+`groundsim_mcp` exposes GroundSim 2.0 over stdio JSON-RPC 2.0 (Model Context Protocol `2024-11-05`) so an external LLM can claim and command individual units (`GroundUnit`, `LogisticsUnit`, or `MedicalUnit`) while the remaining units run autonomous AI and Simlin System Dynamics stocks. Every LLM command flows through `Simulation::tick` and `HybridGroundRules::apply` validation.
+
+Run directly:
+
+```sh
+cargo run --release -p groundsim --bin groundsim_mcp
+```
+
+Tools exposed: `get_game_skill` (loads the embedded `skills/groundsim-commander/SKILL.md` playbook dynamically; also exposed as MCP resource `groundsim://skills/commander`, prompt `play_groundsim`, and referenced in `initialize.instructions`), `start_session` (supports `controlled_units` or `controlled_factions: ["red", "blue"]`), `list_units`, `get_unit_state` (including all 6 odd-r hex moves `E|SE|SW|W|NW|NE` and visible enemies/aspect), `get_faction_view` (strict fog-of-war view per faction with own units, own SD stocks, and radar-spotted enemies only), `claim_unit`, `release_unit`, `claim_faction`, `release_faction`, `command_unit`, `command_faction` (batch orders with faction ownership enforcement), `step_simulation` (returns per-faction `red_events` and `blue_events`), and `get_battlefield_summary`.

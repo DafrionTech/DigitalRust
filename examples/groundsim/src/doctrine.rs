@@ -2,7 +2,7 @@
 //! FSM, Behaviour Tree, Utility AI, GOAP, BDI (persistent intentions), and offline-trained RL policy.
 use crate::{
     Contact, GroundBehaviour, GroundRules, SQUAD_COHESION_DIST, alive, choose_step, dist_sq,
-    manhattan,
+    hex_dirs, manhattan,
     mlp::{MlpPolicy, MlpV2Policy, MlpV3Policy, mlp_propose, mlp_v2_propose, mlp_v3_propose},
     number, parse_contacts, parse_last_seen, should_retreat, side_id, text,
 };
@@ -314,7 +314,7 @@ fn simple_step_toward(
     let (ax, ay) = (number(agent, "x"), number(agent, "y"));
     let (w, h) = map_bounds(observation);
     let mut best: Option<(i64, i64, i64)> = None;
-    for (dx, dy) in [(1, 0), (-1, 0), (0, 1), (0, -1)] {
+    for (dx, dy) in hex_dirs(ay) {
         let (nx, ny) = (ax + dx, ay + dy);
         if nx < 0 || ny < 0 || nx >= w || ny >= h {
             continue;
@@ -590,6 +590,17 @@ fn utility_propose(
         }
     };
 
+    let max_sh = if my_shield > 3
+        || observation
+            .entities
+            .iter()
+            .filter(|e| e.kind == "GroundUnit")
+            .any(|e| number(e, "shield") > 3)
+    {
+        8
+    } else {
+        3
+    };
     for enemy in &enemies {
         let d2 = dist_sq(ax, ay, enemy.x, enemy.y);
         if d2 > wr_sq {
@@ -600,7 +611,7 @@ fn utility_propose(
         } else {
             0
         };
-        let wound_bonus = w.wound_weight * (3 - enemy.shield.clamp(0, 3));
+        let wound_bonus = w.wound_weight * (max_sh - enemy.shield.clamp(0, max_sh));
         let focus_synergy = if squad_mates
             .iter()
             .any(|a| dist_sq(a.x, a.y, enemy.x, enemy.y) <= wr_sq)
@@ -626,15 +637,12 @@ fn utility_propose(
         );
     }
 
-    let x_first = seed
+    let rot = (seed
         .wrapping_add(observation.tick)
         .wrapping_add(agent.id.bytes().map(u64::from).sum::<u64>())
-        .is_multiple_of(2);
-    let dirs: [(i64, i64); 4] = if x_first {
-        [(1, 0), (-1, 0), (0, 1), (0, -1)]
-    } else {
-        [(0, 1), (0, -1), (1, 0), (-1, 0)]
-    };
+        % 6) as usize;
+    let mut dirs = hex_dirs(ay);
+    dirs.rotate_left(rot);
 
     let primary_enemy = enemies.iter().chain(&shared_enemies).min_by(|a, b| {
         dist_sq(ax, ay, a.x, a.y)
@@ -1354,29 +1362,21 @@ pub fn run_comparison_with_bundle(
             .count() as u64;
         summary.red_survivors += red_alive;
         summary.blue_survivors += blue_alive;
-        let red_total = sim
-            .world
-            .entities
-            .get("red")
-            .map(|e| number(e, "score"))
-            .unwrap_or(0);
-        let blue_total = sim
-            .world
-            .entities
-            .get("blue")
-            .map(|e| number(e, "score"))
-            .unwrap_or(0);
-        let red_zone = sim
-            .world
-            .entities
-            .get("red")
+        let find_group = |team: &str| {
+            sim.world.entities.values().find(|e| {
+                e.kind == "Group"
+                    && (text(e, "team") == team || e.id == team || e.id == format!("group-{team}"))
+            })
+        };
+        let red_group = find_group("red");
+        let blue_group = find_group("blue");
+        let red_total = red_group.map(|e| number(e, "score")).unwrap_or(0);
+        let blue_total = blue_group.map(|e| number(e, "score")).unwrap_or(0);
+        let red_zone = red_group
             .and_then(|e| e.beliefs.get("zone_score"))
             .and_then(Value::as_i64)
             .unwrap_or(0);
-        let blue_zone = sim
-            .world
-            .entities
-            .get("blue")
+        let blue_zone = blue_group
             .and_then(|e| e.beliefs.get("zone_score"))
             .and_then(Value::as_i64)
             .unwrap_or(0);
@@ -1384,16 +1384,14 @@ pub fn run_comparison_with_bundle(
         summary.blue_score += blue_total;
         summary.red_zone_score += red_zone;
         summary.blue_zone_score += blue_zone;
-        let red_won = sim
-            .world
-            .goals
-            .iter()
-            .any(|g| g.id == "red-goal" && g.status == GoalStatus::Achieved);
-        let blue_won = sim
-            .world
-            .goals
-            .iter()
-            .any(|g| g.id == "blue-goal" && g.status == GoalStatus::Achieved);
+        let red_group_id = red_group.map(|e| e.id.as_str()).unwrap_or("red");
+        let blue_group_id = blue_group.map(|e| e.id.as_str()).unwrap_or("blue");
+        let red_won = sim.world.goals.iter().any(|g| {
+            (g.id == "red-goal" || g.owner == red_group_id) && g.status == GoalStatus::Achieved
+        });
+        let blue_won = sim.world.goals.iter().any(|g| {
+            (g.id == "blue-goal" || g.owner == blue_group_id) && g.status == GoalStatus::Achieved
+        });
         match (red_won, blue_won) {
             (true, false) => summary.red_wins += 1,
             (false, true) => summary.blue_wins += 1,
