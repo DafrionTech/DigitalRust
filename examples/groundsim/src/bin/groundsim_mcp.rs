@@ -217,9 +217,8 @@ fn run_stdio_proxy(addr: &str, faction: Option<String>) {
 }
 
 fn run_arena_watcher(addr: &str) {
-    let stream = TcpStream::connect(addr).unwrap_or_else(|e| {
-        panic!("failed to connect to GroundSim MCP arena at {addr}: {e}")
-    });
+    let stream = TcpStream::connect(addr)
+        .unwrap_or_else(|e| panic!("failed to connect to GroundSim MCP arena at {addr}: {e}"));
     let mut tcp_writer = BufWriter::new(stream.try_clone().expect("clone tcp stream"));
     let mut tcp_reader = BufReader::new(stream);
     let stdout = io::stdout();
@@ -325,9 +324,10 @@ fn run_arena_watcher(addr: &str) {
                         .as_i64()
                         .or_else(|| res["medical"].as_i64())
                         .unwrap_or(0);
-                    let bearing = u["bearing"]
-                        .as_i64()
-                        .unwrap_or(if team == "red" { 90 } else { 270 });
+                    let bearing =
+                        u["bearing"]
+                            .as_i64()
+                            .unwrap_or(if team == "red" { 90 } else { 270 });
                     let radar = match kind {
                         "GroundUnit" => 12,
                         "LogisticsUnit" | "MedicalUnit" => 6,
@@ -342,7 +342,8 @@ fn run_arena_watcher(addr: &str) {
                         let id = z["id"].as_str().unwrap_or("zone");
                         let x = z["x"].as_i64().unwrap_or(0);
                         let y = z["y"].as_i64().unwrap_or(0);
-                        ent_line.push_str(&format!("|{id},GameZone,neutral,{x},{y},0,0,0,0,0,0,0,0"));
+                        ent_line
+                            .push_str(&format!("|{id},GameZone,neutral,{x},{y},0,0,0,0,0,0,0,0"));
                     }
                 }
                 if writeln!(out, "{ent_line}").is_err() {
@@ -365,9 +366,8 @@ fn run_arena_watcher(addr: &str) {
                     });
                 let red_svc = (stocks["red_service_availability"].as_f64().unwrap_or(0.0) * 100.0)
                     .round() as i64;
-                let blue_svc =
-                    (stocks["blue_service_availability"].as_f64().unwrap_or(0.0) * 100.0).round()
-                        as i64;
+                let blue_svc = (stocks["blue_service_availability"].as_f64().unwrap_or(0.0) * 100.0)
+                    .round() as i64;
                 let _ = writeln!(
                     out,
                     "RESULT|winner={winner}|red_score={red_score}|blue_score={blue_score}|red_alive={red_alive}|blue_alive={blue_alive}|ticks={tick}|red_svc={red_svc}%|blue_svc={blue_svc}%|violations=0|interventions=0|shortages=None|recoveries=N/A"

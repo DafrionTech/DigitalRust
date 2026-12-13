@@ -1365,9 +1365,7 @@ pub fn run_comparison_with_bundle(
         let find_group = |team: &str| {
             sim.world.entities.values().find(|e| {
                 e.kind == "Group"
-                    && (text(e, "team") == team
-                        || e.id == team
-                        || e.id == format!("group-{team}"))
+                    && (text(e, "team") == team || e.id == team || e.id == format!("group-{team}"))
             })
         };
         let red_group = find_group("red");
@@ -1388,16 +1386,12 @@ pub fn run_comparison_with_bundle(
         summary.blue_zone_score += blue_zone;
         let red_group_id = red_group.map(|e| e.id.as_str()).unwrap_or("red");
         let blue_group_id = blue_group.map(|e| e.id.as_str()).unwrap_or("blue");
-        let red_won = sim
-            .world
-            .goals
-            .iter()
-            .any(|g| (g.id == "red-goal" || g.owner == red_group_id) && g.status == GoalStatus::Achieved);
-        let blue_won = sim
-            .world
-            .goals
-            .iter()
-            .any(|g| (g.id == "blue-goal" || g.owner == blue_group_id) && g.status == GoalStatus::Achieved);
+        let red_won = sim.world.goals.iter().any(|g| {
+            (g.id == "red-goal" || g.owner == red_group_id) && g.status == GoalStatus::Achieved
+        });
+        let blue_won = sim.world.goals.iter().any(|g| {
+            (g.id == "blue-goal" || g.owner == blue_group_id) && g.status == GoalStatus::Achieved
+        });
         match (red_won, blue_won) {
             (true, false) => summary.red_wins += 1,
             (false, true) => summary.blue_wins += 1,

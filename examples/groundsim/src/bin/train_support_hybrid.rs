@@ -155,20 +155,52 @@ fn eval_one(
     };
 
     let counts = pub_sink.0.lock().unwrap();
-    let r_score = summary.final_abm_metrics.get("red_score").copied().unwrap_or(0.0);
-    let b_score = summary.final_abm_metrics.get("blue_score").copied().unwrap_or(0.0);
-    let r_alive = summary.final_abm_metrics.get("red_alive_units").copied().unwrap_or(0.0);
-    let b_alive = summary.final_abm_metrics.get("blue_alive_units").copied().unwrap_or(0.0);
+    let r_score = summary
+        .final_abm_metrics
+        .get("red_score")
+        .copied()
+        .unwrap_or(0.0);
+    let b_score = summary
+        .final_abm_metrics
+        .get("blue_score")
+        .copied()
+        .unwrap_or(0.0);
+    let r_alive = summary
+        .final_abm_metrics
+        .get("red_alive_units")
+        .copied()
+        .unwrap_or(0.0);
+    let b_alive = summary
+        .final_abm_metrics
+        .get("blue_alive_units")
+        .copied()
+        .unwrap_or(0.0);
 
     let (my_s, opp_s, my_a, opp_a, my_tr, opp_tr, my_hl, opp_hl, my_st, opp_st) = if cand_as_red {
         (
-            r_score, b_score, r_alive, b_alive, counts.red_transfers, counts.blue_transfers,
-            counts.red_heals, counts.blue_heals, counts.red_starve_reqs, counts.blue_starve_reqs,
+            r_score,
+            b_score,
+            r_alive,
+            b_alive,
+            counts.red_transfers,
+            counts.blue_transfers,
+            counts.red_heals,
+            counts.blue_heals,
+            counts.red_starve_reqs,
+            counts.blue_starve_reqs,
         )
     } else {
         (
-            b_score, r_score, b_alive, r_alive, counts.blue_transfers, counts.red_transfers,
-            counts.blue_heals, counts.red_heals, counts.blue_starve_reqs, counts.red_starve_reqs,
+            b_score,
+            r_score,
+            b_alive,
+            r_alive,
+            counts.blue_transfers,
+            counts.red_transfers,
+            counts.blue_heals,
+            counts.red_heals,
+            counts.blue_starve_reqs,
+            counts.red_starve_reqs,
         )
     };
 
@@ -212,7 +244,11 @@ fn eval_suite(
     let mut jobs = Vec::new();
     for (si, &seed) in seeds.iter().enumerate() {
         let ci = si % cfgs.len();
-        let doc = if si % 2 == 0 { Doctrine::Mlp3 } else { Doctrine::Mlp2 };
+        let doc = if si % 2 == 0 {
+            Doctrine::Mlp3
+        } else {
+            Doctrine::Mlp2
+        };
         jobs.push((jobs.len(), ci, seed, true, doc));
         jobs.push((jobs.len(), ci, seed, false, doc));
     }
@@ -223,11 +259,15 @@ fn eval_suite(
         for _ in 0..threads {
             let q = Arc::clone(&q);
             let res = Arc::clone(&results);
-            s.spawn(move || loop {
-                let job = { q.lock().unwrap().pop() };
-                let Some((ji, ci, seed, as_red, doc)) = job else { break };
-                let st = eval_one(&cfgs[ci], seed, cand, opponent, as_red, doc, v2, v3);
-                res.lock().unwrap()[ji] = st;
+            s.spawn(move || {
+                loop {
+                    let job = { q.lock().unwrap().pop() };
+                    let Some((ji, ci, seed, as_red, doc)) = job else {
+                        break;
+                    };
+                    let st = eval_one(&cfgs[ci], seed, cand, opponent, as_red, doc, v2, v3);
+                    res.lock().unwrap()[ji] = st;
+                }
             });
         }
     });
@@ -247,7 +287,9 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             .cloned()
     };
     let gens: usize = option("--gens").and_then(|s| s.parse().ok()).unwrap_or(16);
-    let pop_pairs: usize = option("--pop-pairs").and_then(|s| s.parse().ok()).unwrap_or(8);
+    let pop_pairs: usize = option("--pop-pairs")
+        .and_then(|s| s.parse().ok())
+        .unwrap_or(8);
     let out_path = option("--out").map(PathBuf::from).unwrap_or_else(|| {
         PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("data/support-policy.json")
     });
@@ -257,8 +299,12 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         .unwrap_or(4)
         .min(16);
 
-    let v3: Arc<MlpV3Policy> = Arc::new(serde_json::from_str(include_str!("../../data/mlp3-policy.json"))?);
-    let v2: Arc<MlpV2Policy> = Arc::new(serde_json::from_str(include_str!("../../data/mlp2-policy.json"))?);
+    let v3: Arc<MlpV3Policy> = Arc::new(serde_json::from_str(include_str!(
+        "../../data/mlp3-policy.json"
+    ))?);
+    let v2: Arc<MlpV2Policy> = Arc::new(serde_json::from_str(include_str!(
+        "../../data/mlp2-policy.json"
+    ))?);
     let baseline = SupportPolicy::load_default();
 
     let exp_a: ExperimentConfig = serde_json::from_str(include_str!(
@@ -303,12 +349,18 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
 
     for g_idx in 1..=gens {
         let decay = 1.0 - 0.5 * (g_idx as f64 / gens as f64);
-        let gen_seeds = [50 + (g_idx as u64) * 13, 150 + (g_idx as u64) * 17, 250 + (g_idx as u64) * 19];
+        let gen_seeds = [
+            50 + (g_idx as u64) * 13,
+            150 + (g_idx as u64) * 17,
+            250 + (g_idx as u64) * 19,
+        ];
 
         let mut noises = Vec::with_capacity(pop_pairs * 2);
         let mut cands = Vec::with_capacity(pop_pairs * 2);
         for _ in 0..pop_pairs {
-            let eps: Vec<f64> = (0..SupportPolicy::PARAM_COUNT).map(|_| rng.normal()).collect();
+            let eps: Vec<f64> = (0..SupportPolicy::PARAM_COUNT)
+                .map(|_| rng.normal())
+                .collect();
             let plus: Vec<f64> = theta
                 .iter()
                 .enumerate()
@@ -338,17 +390,41 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                 let cfgs_ref = &cfgs;
                 let v2_ref = &v2;
                 let v3_ref = &v3;
-                s.spawn(move || loop {
-                    let idx = { q.lock().unwrap().pop() };
-                    let Some(idx) = idx else { break };
-                    let mut st = Stats::default();
-                    for (si, &seed) in seeds_ref.iter().enumerate() {
-                        let ci = (si + idx) % cfgs_ref.len();
-                        let doc = if (si + idx) % 2 == 0 { Doctrine::Mlp3 } else { Doctrine::Mlp2 };
-                        st.add(eval_one(&cfgs_ref[ci], seed, &cands_ref[idx], base_ref, true, doc, v2_ref, v3_ref));
-                        st.add(eval_one(&cfgs_ref[ci], seed, &cands_ref[idx], base_ref, false, doc, v2_ref, v3_ref));
+                s.spawn(move || {
+                    loop {
+                        let idx = { q.lock().unwrap().pop() };
+                        let Some(idx) = idx else { break };
+                        let mut st = Stats::default();
+                        for (si, &seed) in seeds_ref.iter().enumerate() {
+                            let ci = (si + idx) % cfgs_ref.len();
+                            let doc = if (si + idx) % 2 == 0 {
+                                Doctrine::Mlp3
+                            } else {
+                                Doctrine::Mlp2
+                            };
+                            st.add(eval_one(
+                                &cfgs_ref[ci],
+                                seed,
+                                &cands_ref[idx],
+                                base_ref,
+                                true,
+                                doc,
+                                v2_ref,
+                                v3_ref,
+                            ));
+                            st.add(eval_one(
+                                &cfgs_ref[ci],
+                                seed,
+                                &cands_ref[idx],
+                                base_ref,
+                                false,
+                                doc,
+                                v2_ref,
+                                v3_ref,
+                            ));
+                        }
+                        res.lock().unwrap()[idx] = st;
                     }
-                    res.lock().unwrap()[idx] = st;
                 });
             }
         });
@@ -395,7 +471,10 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             if val.fitness > best_val.fitness {
                 best_val = val;
                 best_theta = theta.clone();
-                println!("  *** New best SupportPolicy! ({:.1}% win rate vs baseline) ***", val.win_rate());
+                println!(
+                    "  *** New best SupportPolicy! ({:.1}% win rate vs baseline) ***",
+                    val.win_rate()
+                );
             }
         }
     }
@@ -414,7 +493,10 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             best_val.heals,
         );
     } else {
-        println!("\nKept existing SupportPolicy ({:.1}%).", base_val.win_rate());
+        println!(
+            "\nKept existing SupportPolicy ({:.1}%).",
+            base_val.win_rate()
+        );
     }
 
     Ok(())

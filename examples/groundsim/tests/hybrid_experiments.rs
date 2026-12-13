@@ -9,9 +9,7 @@
 
 use digitalrust_simulation::{Event, Publisher};
 use digitalrust_simulation_fabric::{Fabric, Observer};
-use digitalrust_simulation_hybrid::{
-    ExperimentConfig, SimlinAdapter, SystemDynamicsEngine,
-};
+use digitalrust_simulation_hybrid::{ExperimentConfig, SimlinAdapter, SystemDynamicsEngine};
 use groundsim::{
     doctrine::{Doctrine, TeamBehaviour},
     hybrid::{
@@ -97,12 +95,14 @@ fn feedback_loop_b1_accumulates_backlog_under_service_delay_and_drains_when_serv
         .unwrap();
 
     for t in 1..=6 {
-        fast.write_input("red_abm_new_supply_requests", 2.0).unwrap();
+        fast.write_input("red_abm_new_supply_requests", 2.0)
+            .unwrap();
         fast.write_input("red_abm_completed_supply_services", 2.0)
             .unwrap();
         fast.advance_to(t as f64).unwrap();
 
-        slow.write_input("red_abm_new_supply_requests", 2.0).unwrap();
+        slow.write_input("red_abm_new_supply_requests", 2.0)
+            .unwrap();
         slow.write_input("red_abm_completed_supply_services", 2.0)
             .unwrap();
         slow.advance_to(t as f64).unwrap();
@@ -202,7 +202,10 @@ fn all_six_experiments_run_deterministically_and_satisfy_systemic_invariants() {
 
     let (sum_e, rep_e, _csv_e) = run(exp_e.clone());
     let (sum_e2, _rep_e2, _csv_e2) = run(exp_e);
-    assert_eq!(sum_e, sum_e2, "Experiment E with scripted interventions must be reproducible");
+    assert_eq!(
+        sum_e, sum_e2,
+        "Experiment E with scripted interventions must be reproducible"
+    );
     assert_eq!(sum_e.total_interventions, 3);
     assert_eq!(rep_e.interventions.len(), 3);
     assert!(
@@ -237,7 +240,11 @@ fn experiment_f_information_delay_lags_behind_authoritative_sd_state() {
             .values()
             .find(|e| e.kind == "Environment")
             .unwrap();
-        let live_fuel = env.beliefs.get("red_fuel").and_then(|v| v.as_f64()).unwrap();
+        let live_fuel = env
+            .beliefs
+            .get("red_fuel")
+            .and_then(|v| v.as_f64())
+            .unwrap();
         let delayed_fuel = env
             .beliefs
             .get("delayed_red_fuel")
@@ -265,7 +272,10 @@ fn experiment_f_information_delay_lags_behind_authoritative_sd_state() {
             }
         }
     }
-    assert!(observed_lag, "expected delayed SD state to differ from live SD state");
+    assert!(
+        observed_lag,
+        "expected delayed SD state to differ from live SD state"
+    );
     assert_eq!(coord.current_info_delay(), 6);
 }
 
@@ -298,8 +308,16 @@ fn hybrid_publishes_synthetic_events_to_isolated_fabric_journal() {
         all_events.extend(batch);
     }
     assert!(all_events.iter().all(|e| e.synthetic_exercise));
-    assert!(all_events.iter().any(|e| e.event_type == "hybrid.sd_snapshot"));
-    assert!(all_events.iter().any(|e| e.event_type == "hybrid.intervention"));
+    assert!(
+        all_events
+            .iter()
+            .any(|e| e.event_type == "hybrid.sd_snapshot")
+    );
+    assert!(
+        all_events
+            .iter()
+            .any(|e| e.event_type == "hybrid.intervention")
+    );
 }
 
 #[test]
@@ -313,7 +331,8 @@ fn existing_neural_mlp_policy_runs_unmodified_under_hybrid_coordinator() {
 
     let behaviour = TeamBehaviour::new(Doctrine::Mlp, Doctrine::Utility)
         .with_mlp_policy(std::sync::Arc::new(mlp));
-    let (summary, _report, _csv) = run_groundsim_experiment(cfg, behaviour, Sink(Vec::new())).unwrap();
+    let (summary, _report, _csv) =
+        run_groundsim_experiment(cfg, behaviour, Sink(Vec::new())).unwrap();
     assert_eq!(summary.conservation_violations, 0);
     assert_eq!(summary.total_ticks, 12);
 }
@@ -365,7 +384,10 @@ fn support_units_can_be_targeted_and_destroyed_by_hostile_ground_units() {
         .expect("GroundUnit must be able to shoot hostile LogisticsUnit");
 
     assert!(events.iter().any(|(k, _, _)| k == "entity.destroyed"));
-    assert_eq!(world.entities["blue-log-1"].properties["destroyed"], json!(true));
+    assert_eq!(
+        world.entities["blue-log-1"].properties["destroyed"],
+        json!(true)
+    );
     assert_eq!(
         world.entities["blue-log-1"].properties["operational_status"],
         json!("NOP")
@@ -390,8 +412,10 @@ fn no_two_alive_units_ever_occupy_the_same_cell() {
         coord.step().unwrap();
         let mut occupied = BTreeSet::new();
         for e in coord.simulation.world.entities.values() {
-            if matches!(e.kind.as_str(), "GroundUnit" | "LogisticsUnit" | "MedicalUnit")
-                && e.properties.get("destroyed").and_then(|v| v.as_bool()) != Some(true)
+            if matches!(
+                e.kind.as_str(),
+                "GroundUnit" | "LogisticsUnit" | "MedicalUnit"
+            ) && e.properties.get("destroyed").and_then(|v| v.as_bool()) != Some(true)
             {
                 let x = e.properties["x"].as_i64().unwrap();
                 let y = e.properties["y"].as_i64().unwrap();
@@ -414,8 +438,14 @@ fn bearing_and_rear_attack_bonus_deal_extra_damage_from_behind() {
 
     // Target facing East (90°): attacker to the West (x-2) is Rear; North (y-2) is Flank; East (x+2) is Front.
     assert_eq!(compute_attack_aspect(8, 10, 10, 10, 90), AttackAspect::Rear);
-    assert_eq!(compute_attack_aspect(10, 8, 10, 10, 90), AttackAspect::Flank);
-    assert_eq!(compute_attack_aspect(12, 10, 10, 10, 90), AttackAspect::Front);
+    assert_eq!(
+        compute_attack_aspect(10, 8, 10, 10, 90),
+        AttackAspect::Flank
+    );
+    assert_eq!(
+        compute_attack_aspect(12, 10, 10, 10, 90),
+        AttackAspect::Front
+    );
 
     let scenario = load_groundsim_hybrid_scenario().unwrap();
     let mut world = digitalrust_simulation::World {
@@ -493,7 +523,12 @@ fn logistics_must_load_at_supply_depot_and_conserves_abm_cargo() {
     rules.begin_round(&mut world, 42);
 
     // 1. Far from red-depot (1,12) -> load_from_depot must fail.
-    world.entities.get_mut("red-log-1").unwrap().properties.insert("x".into(), json!(20));
+    world
+        .entities
+        .get_mut("red-log-1")
+        .unwrap()
+        .properties
+        .insert("x".into(), json!(20));
     let far_err = rules.apply(
         &mut world,
         Action {
@@ -523,7 +558,11 @@ fn logistics_must_load_at_supply_depot_and_conserves_abm_cargo() {
             42,
         )
         .expect("reloading at SupplyDepot succeeds");
-    assert!(load_events.iter().any(|(k, _, _)| k == "hybrid.depot_loaded"));
+    assert!(
+        load_events
+            .iter()
+            .any(|(k, _, _)| k == "hybrid.depot_loaded")
+    );
     let truck_ammo_before = world.entities["red-log-1"].resources["ammo"];
     assert!(truck_ammo_before > 0);
 
@@ -563,8 +602,14 @@ fn logistics_must_load_at_supply_depot_and_conserves_abm_cargo() {
             42,
         )
         .expect("transfer from truck cargo succeeds");
-    assert_eq!(world.entities["red-log-1"].resources["ammo"], truck_ammo_before - 3);
-    assert_eq!(world.entities["red-1"].resources["ammo"], r1_ammo_before + 3);
+    assert_eq!(
+        world.entities["red-log-1"].resources["ammo"],
+        truck_ammo_before - 3
+    );
+    assert_eq!(
+        world.entities["red-1"].resources["ammo"],
+        r1_ammo_before + 3
+    );
 
     // 4. Destroyed SupplyDepot blocks further reloads.
     world
@@ -582,7 +627,10 @@ fn logistics_must_load_at_supply_depot_and_conserves_abm_cargo() {
         },
         42,
     );
-    assert!(destroyed_err.is_err(), "destroyed SupplyDepot must block reloads");
+    assert!(
+        destroyed_err.is_err(),
+        "destroyed SupplyDepot must block reloads"
+    );
 }
 
 #[test]
@@ -606,7 +654,8 @@ fn logistics_resupplies_medic_and_ground_unit_can_self_replenish_at_depot() {
         env.beliefs.insert("red_ammo".into(), json!(40.0));
         env.beliefs.insert("red_fuel".into(), json!(50.0));
         env.beliefs.insert("red_food".into(), json!(45.0));
-        env.beliefs.insert("red_medical_supplies".into(), json!(30.0));
+        env.beliefs
+            .insert("red_medical_supplies".into(), json!(30.0));
     }
 
     let mut rules = HybridGroundRules::new();
@@ -690,7 +739,11 @@ fn all_units_roll_strictly_unique_initiative_each_round() {
             .filter(|(k, _, _)| k == "unit.initiative")
             .collect();
         // All 28 alive units (20 GroundUnits + 4 LogisticsUnits + 4 MedicalUnits) must roll!
-        assert_eq!(init_events.len(), 28, "all 28 units must roll on tick {tick}");
+        assert_eq!(
+            init_events.len(),
+            28,
+            "all 28 units must roll on tick {tick}"
+        );
 
         let mut seen = BTreeSet::new();
         for (_, entity_id, payload) in &init_events {
@@ -703,8 +756,12 @@ fn all_units_roll_strictly_unique_initiative_each_round() {
             );
         }
         // Verify support units also received dynamic 1..=100 rolls (not static 45/40).
-        let rlog_init = world.entities["red-log-1"].properties["initiative"].as_i64().unwrap();
-        let rmed_init = world.entities["red-med-1"].properties["initiative"].as_i64().unwrap();
+        let rlog_init = world.entities["red-log-1"].properties["initiative"]
+            .as_i64()
+            .unwrap();
+        let rmed_init = world.entities["red-med-1"].properties["initiative"]
+            .as_i64()
+            .unwrap();
         assert!((1..=100).contains(&rlog_init));
         assert!((1..=100).contains(&rmed_init));
     }

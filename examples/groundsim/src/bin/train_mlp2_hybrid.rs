@@ -106,12 +106,36 @@ fn eval_one_game(
         return MatchStats::default();
     };
 
-    let r_score = summary.final_abm_metrics.get("red_score").copied().unwrap_or(0.0);
-    let b_score = summary.final_abm_metrics.get("blue_score").copied().unwrap_or(0.0);
-    let r_alive = summary.final_abm_metrics.get("red_alive_units").copied().unwrap_or(0.0);
-    let b_alive = summary.final_abm_metrics.get("blue_alive_units").copied().unwrap_or(0.0);
-    let r_svc = summary.final_sd_values.get("red_service_availability").copied().unwrap_or(0.0);
-    let b_svc = summary.final_sd_values.get("blue_service_availability").copied().unwrap_or(0.0);
+    let r_score = summary
+        .final_abm_metrics
+        .get("red_score")
+        .copied()
+        .unwrap_or(0.0);
+    let b_score = summary
+        .final_abm_metrics
+        .get("blue_score")
+        .copied()
+        .unwrap_or(0.0);
+    let r_alive = summary
+        .final_abm_metrics
+        .get("red_alive_units")
+        .copied()
+        .unwrap_or(0.0);
+    let b_alive = summary
+        .final_abm_metrics
+        .get("blue_alive_units")
+        .copied()
+        .unwrap_or(0.0);
+    let r_svc = summary
+        .final_sd_values
+        .get("red_service_availability")
+        .copied()
+        .unwrap_or(0.0);
+    let b_svc = summary
+        .final_sd_values
+        .get("blue_service_availability")
+        .copied()
+        .unwrap_or(0.0);
 
     let (my_s, opp_s, my_a, opp_a, my_svc, opp_svc) = if v2_as_blue {
         (b_score, r_score, b_alive, r_alive, b_svc, r_svc)
@@ -163,13 +187,15 @@ fn eval_seeds_parallel(
         for _ in 0..threads {
             let q = Arc::clone(&queue);
             let res = Arc::clone(&results);
-            s.spawn(move || loop {
-                let job = { q.lock().unwrap().pop() };
-                let Some((ji, ci, seed, v2_as_blue)) = job else {
-                    break;
-                };
-                let st = eval_one_game(&configs[ci], seed, v2_as_blue, v2, v3);
-                res.lock().unwrap()[ji] = st;
+            s.spawn(move || {
+                loop {
+                    let job = { q.lock().unwrap().pop() };
+                    let Some((ji, ci, seed, v2_as_blue)) = job else {
+                        break;
+                    };
+                    let st = eval_one_game(&configs[ci], seed, v2_as_blue, v2, v3);
+                    res.lock().unwrap()[ji] = st;
+                }
             });
         }
     });
@@ -191,12 +217,16 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     };
 
     let generations: usize = option("--gens").and_then(|s| s.parse().ok()).unwrap_or(24);
-    let pop_pairs: usize = option("--pop-pairs").and_then(|s| s.parse().ok()).unwrap_or(8);
-    let sigma: f64 = option("--sigma").and_then(|s| s.parse().ok()).unwrap_or(0.08);
+    let pop_pairs: usize = option("--pop-pairs")
+        .and_then(|s| s.parse().ok())
+        .unwrap_or(8);
+    let sigma: f64 = option("--sigma")
+        .and_then(|s| s.parse().ok())
+        .unwrap_or(0.08);
     let lr: f64 = option("--lr").and_then(|s| s.parse().ok()).unwrap_or(0.04);
-    let out_path = option("--out").map(PathBuf::from).unwrap_or_else(|| {
-        PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("data/mlp2-policy.json")
-    });
+    let out_path = option("--out")
+        .map(PathBuf::from)
+        .unwrap_or_else(|| PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("data/mlp2-policy.json"));
 
     let threads = thread::available_parallelism()
         .map(|n| n.get())
@@ -206,9 +236,8 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let v3: Arc<MlpV3Policy> = Arc::new(serde_json::from_str(include_str!(
         "../../data/mlp3-policy.json"
     ))?);
-    let baseline_v2: MlpV2Policy = serde_json::from_str(include_str!(
-        "../../data/mlp2-policy.json"
-    ))?;
+    let baseline_v2: MlpV2Policy =
+        serde_json::from_str(include_str!("../../data/mlp2-policy.json"))?;
 
     let exp_a: ExperimentConfig = serde_json::from_str(include_str!(
         "../../data/hybrid/experiments/experiment_a_baseline.json"
@@ -284,16 +313,18 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                 let cands = &candidates;
                 let cfgs = &train_cfgs;
                 let v3_ref = &v3;
-                s.spawn(move || loop {
-                    let idx = { q.lock().unwrap().pop() };
-                    let Some(idx) = idx else { break };
-                    let mut st = MatchStats::default();
-                    for &seed in &gen_seeds {
-                        let ci = (seed as usize + idx / 2) % cfgs.len();
-                        st.add(eval_one_game(&cfgs[ci], seed, true, &cands[idx], v3_ref));
-                        st.add(eval_one_game(&cfgs[ci], seed, false, &cands[idx], v3_ref));
+                s.spawn(move || {
+                    loop {
+                        let idx = { q.lock().unwrap().pop() };
+                        let Some(idx) = idx else { break };
+                        let mut st = MatchStats::default();
+                        for &seed in &gen_seeds {
+                            let ci = (seed as usize + idx / 2) % cfgs.len();
+                            st.add(eval_one_game(&cfgs[ci], seed, true, &cands[idx], v3_ref));
+                            st.add(eval_one_game(&cfgs[ci], seed, false, &cands[idx], v3_ref));
+                        }
+                        res.lock().unwrap()[idx] = st;
                     }
-                    res.lock().unwrap()[idx] = st;
                 });
             }
         });
@@ -350,10 +381,15 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             if val.fitness > best_val.fitness {
                 best_val = val;
                 best_theta = theta.clone();
-                println!("  *** New best MLP-v2 checkpoint! ({:.1}% win rate vs v3) ***", val.win_rate());
+                println!(
+                    "  *** New best MLP-v2 checkpoint! ({:.1}% win rate vs v3) ***",
+                    val.win_rate()
+                );
             }
             if val.win_rate() >= 55.0 && g_idx >= 12 {
-                println!("  *** Competitive parity/advantage (>=55% win rate vs v3) reached! Stopping early. ***");
+                println!(
+                    "  *** Competitive parity/advantage (>=55% win rate vs v3) reached! Stopping early. ***"
+                );
                 break;
             }
         }
