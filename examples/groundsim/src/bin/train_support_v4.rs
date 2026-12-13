@@ -86,7 +86,11 @@ impl Publisher for TrackingPub {
         match event.event_type.as_str() {
             "hybrid.resource_transferred" => {
                 *t.log_deliveries.entry(actor.clone()).or_insert(0) += 1;
-                let amt = event.payload.get("amount").and_then(|v| v.as_u64()).unwrap_or(0);
+                let amt = event
+                    .payload
+                    .get("amount")
+                    .and_then(|v| v.as_u64())
+                    .unwrap_or(0);
                 *t.log_amount.entry(actor.clone()).or_insert(0) += amt;
                 if let Some(target) = event.payload.get("target").and_then(|v| v.as_str()) {
                     t.log_targets
@@ -342,16 +346,32 @@ fn run_support_battle(
     let mut b_sc = 0i64;
     for e in world.entities.values() {
         if e.kind == "GroundUnit" {
-            let team = e.properties.get("team").and_then(|v| v.as_str()).unwrap_or("");
-            let sc = e.properties.get("score").and_then(|v| v.as_i64()).unwrap_or(0);
+            let team = e
+                .properties
+                .get("team")
+                .and_then(|v| v.as_str())
+                .unwrap_or("");
+            let sc = e
+                .properties
+                .get("score")
+                .and_then(|v| v.as_i64())
+                .unwrap_or(0);
             let alive = e.properties.get("destroyed").and_then(|v| v.as_bool()) != Some(true)
-                && e.properties.get("shield").and_then(|v| v.as_i64()).unwrap_or(0) > 0;
+                && e.properties
+                    .get("shield")
+                    .and_then(|v| v.as_i64())
+                    .unwrap_or(0)
+                    > 0;
             if team == "red" {
                 r_sc += sc;
-                if alive { r_alive += 1; }
+                if alive {
+                    r_alive += 1;
+                }
             } else if team == "blue" {
                 b_sc += sc;
-                if alive { b_alive += 1; }
+                if alive {
+                    b_alive += 1;
+                }
             }
         }
     }
@@ -459,16 +479,34 @@ fn eval_vs_baseline(
                     apply_seeded_strategies(&mut scenario);
 
                     let mut unit_sup = BTreeMap::new();
-                    let (r_log, b_log) = if cand_is_red { (cand_log, base_log) } else { (base_log, cand_log) };
-                    let (r_med, b_med) = if cand_is_red { (cand_med, base_med) } else { (base_med, cand_med) };
-                    for id in ["red-log-1", "red-log-2"] { unit_sup.insert(id.to_owned(), r_log.clone()); }
-                    for id in ["blue-log-1", "blue-log-2"] { unit_sup.insert(id.to_owned(), b_log.clone()); }
-                    for id in ["red-med-1", "red-med-2"] { unit_sup.insert(id.to_owned(), r_med.clone()); }
-                    for id in ["blue-med-1", "blue-med-2"] { unit_sup.insert(id.to_owned(), b_med.clone()); }
+                    let (r_log, b_log) = if cand_is_red {
+                        (cand_log, base_log)
+                    } else {
+                        (base_log, cand_log)
+                    };
+                    let (r_med, b_med) = if cand_is_red {
+                        (cand_med, base_med)
+                    } else {
+                        (base_med, cand_med)
+                    };
+                    for id in ["red-log-1", "red-log-2"] {
+                        unit_sup.insert(id.to_owned(), r_log.clone());
+                    }
+                    for id in ["blue-log-1", "blue-log-2"] {
+                        unit_sup.insert(id.to_owned(), b_log.clone());
+                    }
+                    for id in ["red-med-1", "red-med-2"] {
+                        unit_sup.insert(id.to_owned(), r_med.clone());
+                    }
+                    for id in ["blue-med-1", "blue-med-2"] {
+                        unit_sup.insert(id.to_owned(), b_med.clone());
+                    }
 
                     let engine = Krabmaga::new(model.autonomous(&scenario));
-                    let inner = TeamBehaviour::new(Doctrine::Mlp5, Doctrine::Mlp5).with_mlp5_policy(v5.clone());
-                    let behaviour = HybridGroundBehaviour::new(inner).with_unit_support_policies(unit_sup);
+                    let inner = TeamBehaviour::new(Doctrine::Mlp5, Doctrine::Mlp5)
+                        .with_mlp5_policy(v5.clone());
+                    let behaviour =
+                        HybridGroundBehaviour::new(inner).with_unit_support_policies(unit_sup);
                     let sd = SimlinAdapter::from_xmile(load_groundsim_xmile()).expect("xmile");
                     let bindings = load_groundsim_bindings().expect("bindings");
                     let tracker = TrackingPub::default();
@@ -494,16 +532,33 @@ fn eval_vs_baseline(
                     let mut b_sc = 0i64;
                     for e in coord.simulation.world.entities.values() {
                         if e.kind == "GroundUnit" {
-                            let team = e.properties.get("team").and_then(|v| v.as_str()).unwrap_or("");
-                            let sc = e.properties.get("score").and_then(|v| v.as_i64()).unwrap_or(0);
-                            let alive = e.properties.get("destroyed").and_then(|v| v.as_bool()) != Some(true)
-                                && e.properties.get("shield").and_then(|v| v.as_i64()).unwrap_or(0) > 0;
+                            let team = e
+                                .properties
+                                .get("team")
+                                .and_then(|v| v.as_str())
+                                .unwrap_or("");
+                            let sc = e
+                                .properties
+                                .get("score")
+                                .and_then(|v| v.as_i64())
+                                .unwrap_or(0);
+                            let alive = e.properties.get("destroyed").and_then(|v| v.as_bool())
+                                != Some(true)
+                                && e.properties
+                                    .get("shield")
+                                    .and_then(|v| v.as_i64())
+                                    .unwrap_or(0)
+                                    > 0;
                             if team == "red" {
                                 r_sc += sc;
-                                if alive { r_alive += 1; }
+                                if alive {
+                                    r_alive += 1;
+                                }
                             } else if team == "blue" {
                                 b_sc += sc;
-                                if alive { b_alive += 1; }
+                                if alive {
+                                    b_alive += 1;
+                                }
                             }
                         }
                     }
@@ -536,9 +591,13 @@ fn eval_vs_baseline(
                     let (bmu, bmh) = team_med(["blue-med-1", "blue-med-2"]);
 
                     let (ca, oa, cs, os, clu, olu, cld, old, cmu, omu, cmh, omh) = if cand_is_red {
-                        (r_alive, b_alive, r_sc, b_sc, rlu, blu, rld, bld, rmu, bmu, rmh, bmh)
+                        (
+                            r_alive, b_alive, r_sc, b_sc, rlu, blu, rld, bld, rmu, bmu, rmh, bmh,
+                        )
                     } else {
-                        (b_alive, r_alive, b_sc, r_sc, blu, rlu, bld, rld, bmu, rmu, bmh, rmh)
+                        (
+                            b_alive, r_alive, b_sc, r_sc, blu, rlu, bld, rld, bmu, rmu, bmh, rmh,
+                        )
                     };
                     local.games += 1;
                     local.cand_log_uniq += clu;
@@ -596,11 +655,19 @@ fn option(name: &str) -> Option<String> {
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
     let gens: usize = option("--gens").and_then(|s| s.parse().ok()).unwrap_or(200);
-    let battles_per_gen: usize = option("--battles").and_then(|s| s.parse().ok()).unwrap_or(18);
-    let val_every: usize = option("--val-every").and_then(|s| s.parse().ok()).unwrap_or(20);
+    let battles_per_gen: usize = option("--battles")
+        .and_then(|s| s.parse().ok())
+        .unwrap_or(18);
+    let val_every: usize = option("--val-every")
+        .and_then(|s| s.parse().ok())
+        .unwrap_or(20);
     let threads: usize = option("--threads")
         .and_then(|s| s.parse().ok())
-        .unwrap_or_else(|| std::thread::available_parallelism().map(|n| n.get()).unwrap_or(4));
+        .unwrap_or_else(|| {
+            std::thread::available_parallelism()
+                .map(|n| n.get())
+                .unwrap_or(4)
+        });
     let log_out = PathBuf::from(
         option("--log-out").unwrap_or_else(|| "examples/groundsim/data/log-v4-policy.json".into()),
     );
@@ -608,7 +675,9 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         option("--med-out").unwrap_or_else(|| "examples/groundsim/data/med-v4-policy.json".into()),
     );
 
-    let v5: Arc<MlpV3Policy> = Arc::new(serde_json::from_str(include_str!("../../data/mlp5-policy.json"))?);
+    let v5: Arc<MlpV3Policy> = Arc::new(serde_json::from_str(include_str!(
+        "../../data/mlp5-policy.json"
+    ))?);
     let cfgs = load_all_experiments()?;
     let base_log = LogV4Policy::load_default();
     let base_med = MedV4Policy::load_default();
@@ -670,7 +739,8 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             .collect();
 
         // Schedule battles so every Log & Med genome gets balanced slots across Red/Blue and A-F.
-        let mut schedule: Vec<(usize, u64, [usize; 4], [usize; 4])> = Vec::with_capacity(battles_per_gen);
+        let mut schedule: Vec<(usize, u64, [usize; 4], [usize; 4])> =
+            Vec::with_capacity(battles_per_gen);
         let mut log_order: Vec<usize> = (0..POP_SIZE).collect();
         let mut med_order: Vec<usize> = (0..POP_SIZE).collect();
         for b in 0..battles_per_gen {
@@ -679,8 +749,18 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                 rng.shuffle(&mut med_order);
             }
             let off = (b % 3) * 4;
-            let la = [log_order[off], log_order[off + 1], log_order[off + 2], log_order[off + 3]];
-            let ma = [med_order[off], med_order[off + 1], med_order[off + 2], med_order[off + 3]];
+            let la = [
+                log_order[off],
+                log_order[off + 1],
+                log_order[off + 2],
+                log_order[off + 3],
+            ];
+            let ma = [
+                med_order[off],
+                med_order[off + 1],
+                med_order[off + 2],
+                med_order[off + 3],
+            ];
             let cfg_idx = (g * battles_per_gen + b) % cfgs.len();
             let seed = 3000 + (g as u64) * 100 + (b as u64);
             schedule.push((cfg_idx, seed, la, ma));
@@ -713,7 +793,8 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                             cur
                         };
                         let (ci, seed, ref la, ref ma) = schedule[k];
-                        let (rl, rm) = run_support_battle(&cfgs[ci], seed, &v5, log_pols, med_pols, la, ma);
+                        let (rl, rm) =
+                            run_support_battle(&cfgs[ci], seed, &v5, log_pols, med_pols, la, ma);
                         for i in 0..POP_SIZE {
                             ll[i].add(rl[i]);
                             lm[i].add(rm[i]);
@@ -731,8 +812,10 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
 
         let lstats = *gen_log.lock().unwrap();
         let mstats = *gen_med.lock().unwrap();
-        let mut lrank: Vec<(usize, f64)> = (0..POP_SIZE).map(|i| (i, lstats[i].fitness())).collect();
-        let mut mrank: Vec<(usize, f64)> = (0..POP_SIZE).map(|i| (i, mstats[i].fitness())).collect();
+        let mut lrank: Vec<(usize, f64)> =
+            (0..POP_SIZE).map(|i| (i, lstats[i].fitness())).collect();
+        let mut mrank: Vec<(usize, f64)> =
+            (0..POP_SIZE).map(|i| (i, mstats[i].fitness())).collect();
         lrank.sort_by(|a, b| b.1.total_cmp(&a.1));
         mrank.sort_by(|a, b| b.1.total_cmp(&a.1));
 
@@ -809,7 +892,12 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         while next_log.len() < POP_SIZE {
             let p1 = lrank[(rng.next_u64() as usize) % 5].0;
             let p2 = lrank[(rng.next_u64() as usize) % 5].0;
-            next_log.push(cross_mutate_vec(&log_genomes[p1], &log_genomes[p2], sigma, &mut rng));
+            next_log.push(cross_mutate_vec(
+                &log_genomes[p1],
+                &log_genomes[p2],
+                sigma,
+                &mut rng,
+            ));
         }
         log_genomes = next_log;
 
@@ -821,7 +909,12 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         while next_med.len() < POP_SIZE {
             let p1 = mrank[(rng.next_u64() as usize) % 5].0;
             let p2 = mrank[(rng.next_u64() as usize) % 5].0;
-            next_med.push(cross_mutate_vec(&med_genomes[p1], &med_genomes[p2], sigma, &mut rng));
+            next_med.push(cross_mutate_vec(
+                &med_genomes[p1],
+                &med_genomes[p2],
+                sigma,
+                &mut rng,
+            ));
         }
         med_genomes = next_med;
     }

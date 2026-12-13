@@ -40,15 +40,25 @@ impl Publisher for TrackPub {
             "hybrid.resource_transferred" => {
                 *t.log_deliv.entry(actor.clone()).or_insert(0) += 1;
                 if let Some(target) = event.payload.get("target").and_then(|v| v.as_str()) {
-                    t.log_targets.entry(actor.clone()).or_default().insert(target.to_owned());
+                    t.log_targets
+                        .entry(actor.clone())
+                        .or_default()
+                        .insert(target.to_owned());
                 }
             }
             "hybrid.medical_completed" => {
                 *t.med_heals.entry(actor.clone()).or_insert(0) += 1;
-                let hp = event.payload.get("medical_used").and_then(|v| v.as_u64()).unwrap_or(0);
+                let hp = event
+                    .payload
+                    .get("medical_used")
+                    .and_then(|v| v.as_u64())
+                    .unwrap_or(0);
                 *t.med_hp.entry(actor.clone()).or_insert(0) += hp;
                 if let Some(target) = event.payload.get("target").and_then(|v| v.as_str()) {
-                    t.med_targets.entry(actor.clone()).or_default().insert(target.to_owned());
+                    t.med_targets
+                        .entry(actor.clone())
+                        .or_default()
+                        .insert(target.to_owned());
                 }
             }
             _ => {}
@@ -100,22 +110,58 @@ impl BenchStats {
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
     let cfgs: [(&str, ExperimentConfig); 6] = [
-        ("A (Baseline)", serde_json::from_str(include_str!("../../data/hybrid/experiments/experiment_a_baseline.json"))?),
-        ("B (Scarcity)", serde_json::from_str(include_str!("../../data/hybrid/experiments/experiment_b_scarcity.json"))?),
-        ("C (Disruption)", serde_json::from_str(include_str!("../../data/hybrid/experiments/experiment_c_disruption.json"))?),
-        ("D (Delayed Svc)", serde_json::from_str(include_str!("../../data/hybrid/experiments/experiment_d_delayed_services.json"))?),
-        ("E (Intervention)", serde_json::from_str(include_str!("../../data/hybrid/experiments/experiment_e_human_intervention.json"))?),
-        ("F (Delayed Info)", serde_json::from_str(include_str!("../../data/hybrid/experiments/experiment_f_incomplete_info.json"))?),
+        (
+            "A (Baseline)",
+            serde_json::from_str(include_str!(
+                "../../data/hybrid/experiments/experiment_a_baseline.json"
+            ))?,
+        ),
+        (
+            "B (Scarcity)",
+            serde_json::from_str(include_str!(
+                "../../data/hybrid/experiments/experiment_b_scarcity.json"
+            ))?,
+        ),
+        (
+            "C (Disruption)",
+            serde_json::from_str(include_str!(
+                "../../data/hybrid/experiments/experiment_c_disruption.json"
+            ))?,
+        ),
+        (
+            "D (Delayed Svc)",
+            serde_json::from_str(include_str!(
+                "../../data/hybrid/experiments/experiment_d_delayed_services.json"
+            ))?,
+        ),
+        (
+            "E (Intervention)",
+            serde_json::from_str(include_str!(
+                "../../data/hybrid/experiments/experiment_e_human_intervention.json"
+            ))?,
+        ),
+        (
+            "F (Delayed Info)",
+            serde_json::from_str(include_str!(
+                "../../data/hybrid/experiments/experiment_f_incomplete_info.json"
+            ))?,
+        ),
     ];
 
     let use_v5 = std::env::args().any(|a| a == "--v5" || a == "v5");
     let fighter_label = if use_v5 { "V5" } else { "V4" };
     let v4: Arc<MlpV3Policy> = if use_v5 {
-        Arc::new(serde_json::from_str(include_str!("../../data/mlp5-policy.json"))?)
+        Arc::new(serde_json::from_str(include_str!(
+            "../../data/mlp5-policy.json"
+        ))?)
     } else {
-        Arc::new(serde_json::from_str(include_str!("../../data/mlp4-policy.json"))?)
+        Arc::new(serde_json::from_str(include_str!(
+            "../../data/mlp4-policy.json"
+        ))?)
     };
-    let v3: Arc<MlpV3Policy> = Arc::new(serde_json::from_str(include_str!("../../data/mlp3-policy.json"))?);
+    let v3: Arc<MlpV3Policy> = Arc::new(serde_json::from_str(include_str!(
+        "../../data/mlp3-policy.json"
+    ))?);
     let log_v4 = LogV4Policy::load_default().to_support_policy();
     let med_v4 = MedV4Policy::load_default().to_support_policy();
     let legacy_sup = SupportPolicy::load_default();
@@ -129,7 +175,9 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         jobs.push((scen_idx, seed, false));
     }
 
-    let threads = std::thread::available_parallelism().map(|n| n.get()).unwrap_or(4);
+    let threads = std::thread::available_parallelism()
+        .map(|n| n.get())
+        .unwrap_or(4);
     let start = Instant::now();
     let job_idx = Arc::new(Mutex::new(0usize));
     let per_scen = Arc::new(Mutex::new([BenchStats::default(); 6]));
@@ -173,7 +221,11 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                     // Assign individual per-unit V4 neural agents on V4 side, V3 on V3 side.
                     let mut unit_mlps = BTreeMap::new();
                     let mut unit_sup = BTreeMap::new();
-                    let (v4_prefix, v3_prefix) = if v4_is_red { ("red", "blue") } else { ("blue", "red") };
+                    let (v4_prefix, v3_prefix) = if v4_is_red {
+                        ("red", "blue")
+                    } else {
+                        ("blue", "red")
+                    };
                     for i in 1..=10 {
                         unit_mlps.insert(format!("{v4_prefix}-{i}"), v4.clone());
                     }
@@ -188,7 +240,8 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                     let inner = TeamBehaviour::new(Doctrine::Mlp3, Doctrine::Mlp3)
                         .with_mlp3_policy(v3.clone())
                         .with_unit_mlp_policies(unit_mlps);
-                    let behaviour = HybridGroundBehaviour::new(inner).with_unit_support_policies(unit_sup);
+                    let behaviour =
+                        HybridGroundBehaviour::new(inner).with_unit_support_policies(unit_sup);
                     let sd = SimlinAdapter::from_xmile(load_groundsim_xmile()).expect("xmile");
                     let bindings = load_groundsim_bindings().expect("bindings");
                     let tracker = TrackPub::default();
@@ -214,16 +267,33 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                     let mut b_sc = 0i64;
                     for e in coord.simulation.world.entities.values() {
                         if e.kind == "GroundUnit" {
-                            let team = e.properties.get("team").and_then(|v| v.as_str()).unwrap_or("");
-                            let sc = e.properties.get("score").and_then(|v| v.as_i64()).unwrap_or(0);
-                            let alive = e.properties.get("destroyed").and_then(|v| v.as_bool()) != Some(true)
-                                && e.properties.get("shield").and_then(|v| v.as_i64()).unwrap_or(0) > 0;
+                            let team = e
+                                .properties
+                                .get("team")
+                                .and_then(|v| v.as_str())
+                                .unwrap_or("");
+                            let sc = e
+                                .properties
+                                .get("score")
+                                .and_then(|v| v.as_i64())
+                                .unwrap_or(0);
+                            let alive = e.properties.get("destroyed").and_then(|v| v.as_bool())
+                                != Some(true)
+                                && e.properties
+                                    .get("shield")
+                                    .and_then(|v| v.as_i64())
+                                    .unwrap_or(0)
+                                    > 0;
                             if team == "red" {
                                 r_sc += sc;
-                                if alive { r_alive += 1; }
+                                if alive {
+                                    r_alive += 1;
+                                }
                             } else if team == "blue" {
                                 b_sc += sc;
-                                if alive { b_alive += 1; }
+                                if alive {
+                                    b_alive += 1;
+                                }
                             }
                         }
                     }
@@ -249,11 +319,18 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                     let (r_lu, r_ld, r_mh, r_mhp) = team_sup("red");
                     let (b_lu, b_ld, b_mh, b_mhp) = team_sup("blue");
 
-                    let (v4a, v3a, v4s, v3s, v4lu, v3lu, v4ld, v3ld, v4mh, v3mh, v4mhp, v3mhp) = if v4_is_red {
-                        (r_alive, b_alive, r_sc, b_sc, r_lu, b_lu, r_ld, b_ld, r_mh, b_mh, r_mhp, b_mhp)
-                    } else {
-                        (b_alive, r_alive, b_sc, r_sc, b_lu, r_lu, b_ld, r_ld, b_mh, r_mh, b_mhp, r_mhp)
-                    };
+                    let (v4a, v3a, v4s, v3s, v4lu, v3lu, v4ld, v3ld, v4mh, v3mh, v4mhp, v3mhp) =
+                        if v4_is_red {
+                            (
+                                r_alive, b_alive, r_sc, b_sc, r_lu, b_lu, r_ld, b_ld, r_mh, b_mh,
+                                r_mhp, b_mhp,
+                            )
+                        } else {
+                            (
+                                b_alive, r_alive, b_sc, r_sc, b_lu, r_lu, b_ld, r_ld, b_mh, r_mh,
+                                b_mhp, r_mhp,
+                            )
+                        };
 
                     let st = &mut local[si];
                     st.games += 1;

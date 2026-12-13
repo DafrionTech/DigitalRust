@@ -46,8 +46,14 @@ const UNIT_SLOTS: [&str; POP_SIZE] = [
     "blue-10",
 ];
 const SUPPORT_SLOTS: [&str; 8] = [
-    "red-log-1", "red-log-2", "blue-log-1", "blue-log-2",
-    "red-med-1", "red-med-2", "blue-med-1", "blue-med-2",
+    "red-log-1",
+    "red-log-2",
+    "blue-log-1",
+    "blue-log-2",
+    "red-med-1",
+    "red-med-2",
+    "blue-med-1",
+    "blue-med-2",
 ];
 
 #[derive(Clone)]
@@ -188,12 +194,30 @@ impl MatchupStats {
 
 fn load_experiments(filter: &str) -> Result<Vec<ExperimentConfig>, String> {
     let all: [(&str, &str); 6] = [
-        ("a", include_str!("../../data/hybrid/experiments/experiment_a_baseline.json")),
-        ("b", include_str!("../../data/hybrid/experiments/experiment_b_scarcity.json")),
-        ("c", include_str!("../../data/hybrid/experiments/experiment_c_disruption.json")),
-        ("d", include_str!("../../data/hybrid/experiments/experiment_d_delayed_services.json")),
-        ("e", include_str!("../../data/hybrid/experiments/experiment_e_human_intervention.json")),
-        ("f", include_str!("../../data/hybrid/experiments/experiment_f_incomplete_info.json")),
+        (
+            "a",
+            include_str!("../../data/hybrid/experiments/experiment_a_baseline.json"),
+        ),
+        (
+            "b",
+            include_str!("../../data/hybrid/experiments/experiment_b_scarcity.json"),
+        ),
+        (
+            "c",
+            include_str!("../../data/hybrid/experiments/experiment_c_disruption.json"),
+        ),
+        (
+            "d",
+            include_str!("../../data/hybrid/experiments/experiment_d_delayed_services.json"),
+        ),
+        (
+            "e",
+            include_str!("../../data/hybrid/experiments/experiment_e_human_intervention.json"),
+        ),
+        (
+            "f",
+            include_str!("../../data/hybrid/experiments/experiment_f_incomplete_info.json"),
+        ),
     ];
     let wanted: Vec<String> = filter
         .split(',')
@@ -207,7 +231,9 @@ fn load_experiments(filter: &str) -> Result<Vec<ExperimentConfig>, String> {
         }
     }
     if out.is_empty() {
-        return Err(format!("no valid scenarios matched '{filter}' (expected comma-separated a..f)"));
+        return Err(format!(
+            "no valid scenarios matched '{filter}' (expected comma-separated a..f)"
+        ));
     }
     Ok(out)
 }
@@ -242,8 +268,7 @@ fn run_per_unit_battle(
     }
 
     let engine = Krabmaga::new(model.autonomous(&scenario));
-    let inner = TeamBehaviour::new(Doctrine::Mlp3, Doctrine::Mlp3)
-        .with_unit_mlp_policies(unit_map);
+    let inner = TeamBehaviour::new(Doctrine::Mlp3, Doctrine::Mlp3).with_unit_mlp_policies(unit_map);
     let behaviour = HybridGroundBehaviour::new(inner).with_unit_support_policies(sup_map);
     let sd = SimlinAdapter::from_xmile(load_groundsim_xmile()).expect("xmile");
     let bindings = load_groundsim_bindings().expect("bindings");
@@ -270,10 +295,22 @@ fn run_per_unit_battle(
     let mut blue_alive = 0i64;
     for e in world.entities.values() {
         if e.kind == "GroundUnit" {
-            let team = e.properties.get("team").and_then(|v| v.as_str()).unwrap_or("");
-            let sc = e.properties.get("score").and_then(|v| v.as_i64()).unwrap_or(0);
+            let team = e
+                .properties
+                .get("team")
+                .and_then(|v| v.as_str())
+                .unwrap_or("");
+            let sc = e
+                .properties
+                .get("score")
+                .and_then(|v| v.as_i64())
+                .unwrap_or(0);
             let alive = e.properties.get("destroyed").and_then(|v| v.as_bool()) != Some(true)
-                && e.properties.get("shield").and_then(|v| v.as_i64()).unwrap_or(0) > 0;
+                && e.properties
+                    .get("shield")
+                    .and_then(|v| v.as_i64())
+                    .unwrap_or(0)
+                    > 0;
             if team == "red" {
                 red_score += sc;
                 if alive {
@@ -300,16 +337,32 @@ fn run_per_unit_battle(
             .get(*unit_id)
             .map(|e| {
                 let dead = e.properties.get("destroyed").and_then(|v| v.as_bool()) == Some(true);
-                let sh = e.properties.get("shield").and_then(|v| v.as_i64()).unwrap_or(0);
-                let sc = e.properties.get("score").and_then(|v| v.as_i64()).unwrap_or(0);
+                let sh = e
+                    .properties
+                    .get("shield")
+                    .and_then(|v| v.as_i64())
+                    .unwrap_or(0);
+                let sc = e
+                    .properties
+                    .get("score")
+                    .and_then(|v| v.as_i64())
+                    .unwrap_or(0);
                 (!dead && sh > 0, sh, sc)
             })
             .unwrap_or((false, 0, 0));
 
         let (won, draw, sdiff) = if is_red {
-            (red_won, !red_won && !blue_won, (red_score - blue_score) as f64)
+            (
+                red_won,
+                !red_won && !blue_won,
+                (red_score - blue_score) as f64,
+            )
         } else {
-            (blue_won, !red_won && !blue_won, (blue_score - red_score) as f64)
+            (
+                blue_won,
+                !red_won && !blue_won,
+                (blue_score - red_score) as f64,
+            )
         };
 
         let st = &mut out[g];
@@ -397,16 +450,33 @@ fn eval_head_to_head(
                     let mut b_sc = 0i64;
                     for e in coord.simulation.world.entities.values() {
                         if e.kind == "GroundUnit" {
-                            let team = e.properties.get("team").and_then(|v| v.as_str()).unwrap_or("");
-                            let sc = e.properties.get("score").and_then(|v| v.as_i64()).unwrap_or(0);
-                            let alive = e.properties.get("destroyed").and_then(|v| v.as_bool()) != Some(true)
-                                && e.properties.get("shield").and_then(|v| v.as_i64()).unwrap_or(0) > 0;
+                            let team = e
+                                .properties
+                                .get("team")
+                                .and_then(|v| v.as_str())
+                                .unwrap_or("");
+                            let sc = e
+                                .properties
+                                .get("score")
+                                .and_then(|v| v.as_i64())
+                                .unwrap_or(0);
+                            let alive = e.properties.get("destroyed").and_then(|v| v.as_bool())
+                                != Some(true)
+                                && e.properties
+                                    .get("shield")
+                                    .and_then(|v| v.as_i64())
+                                    .unwrap_or(0)
+                                    > 0;
                             if team == "red" {
                                 r_sc += sc;
-                                if alive { r_alive += 1; }
+                                if alive {
+                                    r_alive += 1;
+                                }
                             } else if team == "blue" {
                                 b_sc += sc;
-                                if alive { b_alive += 1; }
+                                if alive {
+                                    b_alive += 1;
+                                }
                             }
                         }
                     }
@@ -463,13 +533,19 @@ fn option(name: &str) -> Option<String> {
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
     let gens: usize = option("--gens").and_then(|s| s.parse().ok()).unwrap_or(14);
-    let battles_per_gen: usize = option("--battles").and_then(|s| s.parse().ok()).unwrap_or(16);
+    let battles_per_gen: usize = option("--battles")
+        .and_then(|s| s.parse().ok())
+        .unwrap_or(16);
     let val_every: usize = option("--val-every")
         .and_then(|s| s.parse().ok())
         .unwrap_or(if gens >= 100 { 25 } else { 2 });
     let threads: usize = option("--threads")
         .and_then(|s| s.parse().ok())
-        .unwrap_or_else(|| std::thread::available_parallelism().map(|n| n.get()).unwrap_or(4));
+        .unwrap_or_else(|| {
+            std::thread::available_parallelism()
+                .map(|n| n.get())
+                .unwrap_or(4)
+        });
     let out_path = PathBuf::from(
         option("--out").unwrap_or_else(|| "examples/groundsim/data/mlp5-policy.json".into()),
     );
@@ -510,8 +586,26 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     );
 
     let seed_arc = Arc::new(seed_policy);
-    let base_v4 = eval_head_to_head(&cfgs, &val_seeds, &seed_arc, Doctrine::Mlp4, &v4_arc, &v3_arc, &v2_arc, threads);
-    let base_v3 = eval_head_to_head(&cfgs, &val_seeds, &seed_arc, Doctrine::Mlp3, &v4_arc, &v3_arc, &v2_arc, threads);
+    let base_v4 = eval_head_to_head(
+        &cfgs,
+        &val_seeds,
+        &seed_arc,
+        Doctrine::Mlp4,
+        &v4_arc,
+        &v3_arc,
+        &v2_arc,
+        threads,
+    );
+    let base_v3 = eval_head_to_head(
+        &cfgs,
+        &val_seeds,
+        &seed_arc,
+        Doctrine::Mlp3,
+        &v4_arc,
+        &v3_arc,
+        &v2_arc,
+        threads,
+    );
     let base_surv = 0.5 * (base_v4.survival_rate() + base_v3.survival_rate());
     let base_win = 0.5 * (base_v4.win_rate() + base_v3.win_rate());
     let base_draw = 0.5
@@ -544,7 +638,8 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
 
         // Build battle schedule with shuffled unit-slot assignments so every agent is tested
         // across Red/Blue, offensive/defensive roles, and all 4 experiment conditions.
-        let mut schedule: Vec<(usize, u64, [usize; POP_SIZE])> = Vec::with_capacity(battles_per_gen);
+        let mut schedule: Vec<(usize, u64, [usize; POP_SIZE])> =
+            Vec::with_capacity(battles_per_gen);
         for b in 0..battles_per_gen {
             let mut perm: [usize; POP_SIZE] = std::array::from_fn(|i| i);
             rng.shuffle(&mut perm);
@@ -576,7 +671,8 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                             cur
                         };
                         let (cfg_idx, seed, ref perm) = schedule[k];
-                        let res = run_per_unit_battle(&cfgs[cfg_idx], seed, pop_arcs, perm, support_pols);
+                        let res =
+                            run_per_unit_battle(&cfgs[cfg_idx], seed, pop_arcs, perm, support_pols);
                         for i in 0..POP_SIZE {
                             local[i].add(res[i]);
                         }
@@ -590,12 +686,14 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         });
 
         let stats = *gen_stats.lock().unwrap();
-        let mut ranked: Vec<(usize, f64)> = (0..POP_SIZE).map(|i| (i, stats[i].fitness())).collect();
+        let mut ranked: Vec<(usize, f64)> =
+            (0..POP_SIZE).map(|i| (i, stats[i].fitness())).collect();
         ranked.sort_by(|a, b| b.1.total_cmp(&a.1));
 
         let top_idx = ranked[0].0;
         let top_st = stats[top_idx];
-        let avg_surv: f64 = stats.iter().map(AgentStats::survival_rate).sum::<f64>() / POP_SIZE as f64;
+        let avg_surv: f64 =
+            stats.iter().map(AgentStats::survival_rate).sum::<f64>() / POP_SIZE as f64;
         if g == 1 || g % 10 == 0 || g % val_every == 0 || g == gens {
             println!(
                 "Gen {g:04}/{gens:04} | Top survivor #{top_idx:02}: surv={:.1}% hp={:.2}/8 win={:.1}% fit={:.1} | Pop avg surv={:.1}% ({:.1}s)",
@@ -611,8 +709,26 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         // Validate top survivor periodically against BOTH V4 and V3, saving live checkpoints.
         if g % val_every == 0 || g == gens {
             let cand_arc = Arc::new(MlpV3Policy::from_flat(&genomes[top_idx])?);
-            let vs_v4 = eval_head_to_head(&cfgs, &val_seeds, &cand_arc, Doctrine::Mlp4, &v4_arc, &v3_arc, &v2_arc, threads);
-            let vs_v3 = eval_head_to_head(&cfgs, &val_seeds, &cand_arc, Doctrine::Mlp3, &v4_arc, &v3_arc, &v2_arc, threads);
+            let vs_v4 = eval_head_to_head(
+                &cfgs,
+                &val_seeds,
+                &cand_arc,
+                Doctrine::Mlp4,
+                &v4_arc,
+                &v3_arc,
+                &v2_arc,
+                threads,
+            );
+            let vs_v3 = eval_head_to_head(
+                &cfgs,
+                &val_seeds,
+                &cand_arc,
+                Doctrine::Mlp3,
+                &v4_arc,
+                &v3_arc,
+                &v2_arc,
+                threads,
+            );
             let combined_surv = 0.5 * (vs_v4.survival_rate() + vs_v3.survival_rate());
             let combined_win = 0.5 * (vs_v4.win_rate() + vs_v3.win_rate());
             let combined_draw = 0.5
@@ -665,8 +781,17 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         while next_gen.len() < POP_SIZE {
             let p1 = ranked[(rng.next_u64() as usize) % 6].0;
             let p2 = ranked[(rng.next_u64() as usize) % 6].0;
-            let sigma = if next_gen.len() < 14 { sigma_base } else { sigma_base * 1.9 };
-            next_gen.push(crossover_and_mutate(&genomes[p1], &genomes[p2], sigma, &mut rng));
+            let sigma = if next_gen.len() < 14 {
+                sigma_base
+            } else {
+                sigma_base * 1.9
+            };
+            next_gen.push(crossover_and_mutate(
+                &genomes[p1],
+                &genomes[p2],
+                sigma,
+                &mut rng,
+            ));
         }
         genomes = next_gen;
     }
@@ -674,9 +799,36 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let final_v5 = MlpV3Policy::from_flat(&best_overall_flat)?;
     let final_v5_arc = Arc::new(final_v5.clone());
     let final_seeds: Vec<u64> = (600..610).collect(); // 20 mirrored games each
-    let vs_v4 = eval_head_to_head(&cfgs, &final_seeds, &final_v5_arc, Doctrine::Mlp4, &v4_arc, &v3_arc, &v2_arc, threads);
-    let vs_v3 = eval_head_to_head(&cfgs, &final_seeds, &final_v5_arc, Doctrine::Mlp3, &v4_arc, &v3_arc, &v2_arc, threads);
-    let vs_v2 = eval_head_to_head(&cfgs, &final_seeds, &final_v5_arc, Doctrine::Mlp2, &v4_arc, &v3_arc, &v2_arc, threads);
+    let vs_v4 = eval_head_to_head(
+        &cfgs,
+        &final_seeds,
+        &final_v5_arc,
+        Doctrine::Mlp4,
+        &v4_arc,
+        &v3_arc,
+        &v2_arc,
+        threads,
+    );
+    let vs_v3 = eval_head_to_head(
+        &cfgs,
+        &final_seeds,
+        &final_v5_arc,
+        Doctrine::Mlp3,
+        &v4_arc,
+        &v3_arc,
+        &v2_arc,
+        threads,
+    );
+    let vs_v2 = eval_head_to_head(
+        &cfgs,
+        &final_seeds,
+        &final_v5_arc,
+        Doctrine::Mlp2,
+        &v4_arc,
+        &v3_arc,
+        &v2_arc,
+        threads,
+    );
 
     println!("\n=== FINAL CHAMPIONSHIP VALIDATION (20 mirrored 50x25 hybrid games each) ===");
     println!(

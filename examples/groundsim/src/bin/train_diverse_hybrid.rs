@@ -111,12 +111,36 @@ fn eval_game(
         return Stats::default();
     };
 
-    let r_score = summary.final_abm_metrics.get("red_score").copied().unwrap_or(0.0);
-    let b_score = summary.final_abm_metrics.get("blue_score").copied().unwrap_or(0.0);
-    let r_alive = summary.final_abm_metrics.get("red_alive_units").copied().unwrap_or(0.0);
-    let b_alive = summary.final_abm_metrics.get("blue_alive_units").copied().unwrap_or(0.0);
-    let r_svc = summary.final_sd_values.get("red_service_availability").copied().unwrap_or(0.0);
-    let b_svc = summary.final_sd_values.get("blue_service_availability").copied().unwrap_or(0.0);
+    let r_score = summary
+        .final_abm_metrics
+        .get("red_score")
+        .copied()
+        .unwrap_or(0.0);
+    let b_score = summary
+        .final_abm_metrics
+        .get("blue_score")
+        .copied()
+        .unwrap_or(0.0);
+    let r_alive = summary
+        .final_abm_metrics
+        .get("red_alive_units")
+        .copied()
+        .unwrap_or(0.0);
+    let b_alive = summary
+        .final_abm_metrics
+        .get("blue_alive_units")
+        .copied()
+        .unwrap_or(0.0);
+    let r_svc = summary
+        .final_sd_values
+        .get("red_service_availability")
+        .copied()
+        .unwrap_or(0.0);
+    let b_svc = summary
+        .final_sd_values
+        .get("blue_service_availability")
+        .copied()
+        .unwrap_or(0.0);
 
     let (my_s, opp_s, my_a, opp_a, my_svc, opp_svc) = if as_red {
         (r_score, b_score, r_alive, b_alive, r_svc, b_svc)
@@ -188,13 +212,15 @@ fn eval_suite_parallel(
         for _ in 0..threads {
             let q = Arc::clone(&queue);
             let t = Arc::clone(&total);
-            s.spawn(move || loop {
-                let job = { q.lock().unwrap().pop() };
-                let Some((ci, seed, opp, as_red)) = job else {
-                    break;
-                };
-                let st = eval_game(&cfgs[ci], seed, my_doc, opp, as_red, v2, v3);
-                t.lock().unwrap().add(st);
+            s.spawn(move || {
+                loop {
+                    let job = { q.lock().unwrap().pop() };
+                    let Some((ci, seed, opp, as_red)) = job else {
+                        break;
+                    };
+                    let st = eval_game(&cfgs[ci], seed, my_doc, opp, as_red, v2, v3);
+                    t.lock().unwrap().add(st);
+                }
             });
         }
     });
@@ -214,7 +240,15 @@ fn train_v3_stage(
 ) -> Result<(MlpV3Policy, Stats, Stats), Box<dyn std::error::Error>> {
     let opponents = [Doctrine::Mlp2, Doctrine::Utility, Doctrine::BehaviourTree];
     let base_arc = Arc::new(init_v3.clone());
-    let base_val = eval_suite_parallel(cfgs, val_seeds, Doctrine::Mlp3, &opponents, v2, &base_arc, threads);
+    let base_val = eval_suite_parallel(
+        cfgs,
+        val_seeds,
+        Doctrine::Mlp3,
+        &opponents,
+        v2,
+        &base_arc,
+        threads,
+    );
     println!(
         "[MLP-v3] Baseline diverse 20-game suite: W={} L={} D={} ({:.1}% win, score {:+.1})",
         base_val.wins,
@@ -241,8 +275,16 @@ fn train_v3_stage(
         let mut cands = Vec::with_capacity(pop_pairs * 2);
         for _ in 0..pop_pairs {
             let eps: Vec<f64> = (0..V3_PARAM_COUNT).map(|_| rng.normal()).collect();
-            let plus: Vec<f32> = theta.iter().zip(&eps).map(|(&w, &e)| (w + cur_sigma * e) as f32).collect();
-            let minus: Vec<f32> = theta.iter().zip(&eps).map(|(&w, &e)| (w - cur_sigma * e) as f32).collect();
+            let plus: Vec<f32> = theta
+                .iter()
+                .zip(&eps)
+                .map(|(&w, &e)| (w + cur_sigma * e) as f32)
+                .collect();
+            let minus: Vec<f32> = theta
+                .iter()
+                .zip(&eps)
+                .map(|(&w, &e)| (w - cur_sigma * e) as f32)
+                .collect();
             cands.push(Arc::new(MlpV3Policy::from_flat(&plus)?));
             cands.push(Arc::new(MlpV3Policy::from_flat(&minus)?));
             noises.push(eps.clone());
@@ -258,16 +300,26 @@ fn train_v3_stage(
                 let res = Arc::clone(&res);
                 let cands = &cands;
                 let seeds_ref = &gen_seeds;
-                s.spawn(move || loop {
-                    let idx = { q.lock().unwrap().pop() };
-                    let Some(idx) = idx else { break };
-                    let mut st = Stats::default();
-                    for (si, &seed) in seeds_ref.iter().enumerate() {
-                        let ci = (si + idx) % cfgs.len();
-                        let opp = opponents[(si + idx) % opponents.len()];
-                        st.add(eval_game(&cfgs[ci], seed, Doctrine::Mlp3, opp, si % 2 == 0, v2, &cands[idx]));
+                s.spawn(move || {
+                    loop {
+                        let idx = { q.lock().unwrap().pop() };
+                        let Some(idx) = idx else { break };
+                        let mut st = Stats::default();
+                        for (si, &seed) in seeds_ref.iter().enumerate() {
+                            let ci = (si + idx) % cfgs.len();
+                            let opp = opponents[(si + idx) % opponents.len()];
+                            st.add(eval_game(
+                                &cfgs[ci],
+                                seed,
+                                Doctrine::Mlp3,
+                                opp,
+                                si % 2 == 0,
+                                v2,
+                                &cands[idx],
+                            ));
+                        }
+                        res.lock().unwrap()[idx] = st;
                     }
-                    res.lock().unwrap()[idx] = st;
                 });
             }
         });
@@ -300,7 +352,15 @@ fn train_v3_stage(
         if g_idx % 4 == 0 || g_idx == gens {
             let p: Vec<f32> = theta.iter().map(|&x| x as f32).collect();
             let pol = Arc::new(MlpV3Policy::from_flat(&p)?);
-            let val = eval_suite_parallel(cfgs, val_seeds, Doctrine::Mlp3, &opponents, v2, &pol, threads);
+            let val = eval_suite_parallel(
+                cfgs,
+                val_seeds,
+                Doctrine::Mlp3,
+                &opponents,
+                v2,
+                &pol,
+                threads,
+            );
             println!(
                 "  [MLP-v3 Gen {:02}/{:02} {:.1}s] diverse val: W={} L={} ({:.1}% win, score {:+.1})",
                 g_idx,
@@ -335,7 +395,15 @@ fn train_v2_stage(
 ) -> Result<(MlpV2Policy, Stats, Stats), Box<dyn std::error::Error>> {
     let opponents = [Doctrine::Mlp3, Doctrine::Utility, Doctrine::BehaviourTree];
     let base_arc = Arc::new(init_v2.clone());
-    let base_val = eval_suite_parallel(cfgs, val_seeds, Doctrine::Mlp2, &opponents, &base_arc, v3, threads);
+    let base_val = eval_suite_parallel(
+        cfgs,
+        val_seeds,
+        Doctrine::Mlp2,
+        &opponents,
+        &base_arc,
+        v3,
+        threads,
+    );
     println!(
         "[MLP-v2] Baseline diverse 20-game suite: W={} L={} D={} ({:.1}% win, score {:+.1})",
         base_val.wins,
@@ -362,8 +430,16 @@ fn train_v2_stage(
         let mut cands = Vec::with_capacity(pop_pairs * 2);
         for _ in 0..pop_pairs {
             let eps: Vec<f64> = (0..V2_PARAM_COUNT).map(|_| rng.normal()).collect();
-            let plus: Vec<f32> = theta.iter().zip(&eps).map(|(&w, &e)| (w + cur_sigma * e) as f32).collect();
-            let minus: Vec<f32> = theta.iter().zip(&eps).map(|(&w, &e)| (w - cur_sigma * e) as f32).collect();
+            let plus: Vec<f32> = theta
+                .iter()
+                .zip(&eps)
+                .map(|(&w, &e)| (w + cur_sigma * e) as f32)
+                .collect();
+            let minus: Vec<f32> = theta
+                .iter()
+                .zip(&eps)
+                .map(|(&w, &e)| (w - cur_sigma * e) as f32)
+                .collect();
             cands.push(Arc::new(MlpV2Policy::from_flat(&plus)?));
             cands.push(Arc::new(MlpV2Policy::from_flat(&minus)?));
             noises.push(eps.clone());
@@ -379,16 +455,26 @@ fn train_v2_stage(
                 let res = Arc::clone(&res);
                 let cands = &cands;
                 let seeds_ref = &gen_seeds;
-                s.spawn(move || loop {
-                    let idx = { q.lock().unwrap().pop() };
-                    let Some(idx) = idx else { break };
-                    let mut st = Stats::default();
-                    for (si, &seed) in seeds_ref.iter().enumerate() {
-                        let ci = (si + idx) % cfgs.len();
-                        let opp = opponents[(si + idx) % opponents.len()];
-                        st.add(eval_game(&cfgs[ci], seed, Doctrine::Mlp2, opp, si % 2 == 0, &cands[idx], v3));
+                s.spawn(move || {
+                    loop {
+                        let idx = { q.lock().unwrap().pop() };
+                        let Some(idx) = idx else { break };
+                        let mut st = Stats::default();
+                        for (si, &seed) in seeds_ref.iter().enumerate() {
+                            let ci = (si + idx) % cfgs.len();
+                            let opp = opponents[(si + idx) % opponents.len()];
+                            st.add(eval_game(
+                                &cfgs[ci],
+                                seed,
+                                Doctrine::Mlp2,
+                                opp,
+                                si % 2 == 0,
+                                &cands[idx],
+                                v3,
+                            ));
+                        }
+                        res.lock().unwrap()[idx] = st;
                     }
-                    res.lock().unwrap()[idx] = st;
                 });
             }
         });
@@ -421,7 +507,15 @@ fn train_v2_stage(
         if g_idx % 4 == 0 || g_idx == gens {
             let p: Vec<f32> = theta.iter().map(|&x| x as f32).collect();
             let pol = Arc::new(MlpV2Policy::from_flat(&p)?);
-            let val = eval_suite_parallel(cfgs, val_seeds, Doctrine::Mlp2, &opponents, &pol, v3, threads);
+            let val = eval_suite_parallel(
+                cfgs,
+                val_seeds,
+                Doctrine::Mlp2,
+                &opponents,
+                &pol,
+                v3,
+                threads,
+            );
             println!(
                 "  [MLP-v2 Gen {:02}/{:02} {:.1}s] diverse val: W={} L={} ({:.1}% win, score {:+.1})",
                 g_idx,
@@ -452,7 +546,9 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             .cloned()
     };
     let gens: usize = option("--gens").and_then(|s| s.parse().ok()).unwrap_or(12);
-    let pop_pairs: usize = option("--pop-pairs").and_then(|s| s.parse().ok()).unwrap_or(8);
+    let pop_pairs: usize = option("--pop-pairs")
+        .and_then(|s| s.parse().ok())
+        .unwrap_or(8);
 
     let threads = thread::available_parallelism()
         .map(|n| n.get())
@@ -475,11 +571,14 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let init_v2: MlpV2Policy = serde_json::from_str(include_str!("../../data/mlp2-policy.json"))?;
     let mut rng = Rng::new(20261212);
 
-    println!("=== Multi-Strategy Diversity Co-Training (5 strategies x 3 regimes x 3 opponents, threads={threads}) ===");
+    println!(
+        "=== Multi-Strategy Diversity Co-Training (5 strategies x 3 regimes x 3 opponents, threads={threads}) ==="
+    );
 
     let v2_arc = Arc::new(init_v2.clone());
-    let (best_v3, v3_before, v3_after) =
-        train_v3_stage(&cfgs, &val_seeds, &init_v3, &v2_arc, gens, pop_pairs, threads, &mut rng)?;
+    let (best_v3, v3_before, v3_after) = train_v3_stage(
+        &cfgs, &val_seeds, &init_v3, &v2_arc, gens, pop_pairs, threads, &mut rng,
+    )?;
     if v3_after.fitness > v3_before.fitness {
         let path = PathBuf::from("examples/groundsim/data/mlp3-policy.json");
         fs::write(&path, serde_json::to_string_pretty(&best_v3)?)?;
@@ -491,8 +590,9 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     }
 
     let v3_arc = Arc::new(best_v3);
-    let (best_v2, v2_before, v2_after) =
-        train_v2_stage(&cfgs, &val_seeds, &init_v2, &v3_arc, gens, pop_pairs, threads, &mut rng)?;
+    let (best_v2, v2_before, v2_after) = train_v2_stage(
+        &cfgs, &val_seeds, &init_v2, &v3_arc, gens, pop_pairs, threads, &mut rng,
+    )?;
     if v2_after.fitness > v2_before.fitness {
         let path = PathBuf::from("examples/groundsim/data/mlp2-policy.json");
         fs::write(&path, serde_json::to_string_pretty(&best_v2)?)?;

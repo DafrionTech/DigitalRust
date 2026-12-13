@@ -107,8 +107,14 @@ fn emit_stream_tick(
         .find(|e| e.kind == "Environment")
         .map(|e| {
             (
-                e.properties.get("width").and_then(Value::as_i64).unwrap_or(50),
-                e.properties.get("height").and_then(Value::as_i64).unwrap_or(25),
+                e.properties
+                    .get("width")
+                    .and_then(Value::as_i64)
+                    .unwrap_or(50),
+                e.properties
+                    .get("height")
+                    .and_then(Value::as_i64)
+                    .unwrap_or(25),
             )
         })
         .unwrap_or((50, 25));
@@ -171,7 +177,19 @@ fn emit_stream_tick(
             let _ = write!(
                 out,
                 "|{},{},{},{},{},{},{},{},{},{},{},{},{}",
-                e.id, e.kind, team, x, y, shield, destroyed as u8, ammo, fuel, food, bearing, radar, med
+                e.id,
+                e.kind,
+                team,
+                x,
+                y,
+                shield,
+                destroyed as u8,
+                ammo,
+                fuel,
+                food,
+                bearing,
+                radar,
+                med
             );
         }
     }
@@ -440,12 +458,38 @@ fn main() -> Result<(), String> {
 
     let summary = coord.summary();
     if stream {
-        let red_score = summary.final_abm_metrics.get("red_score").copied().unwrap_or(0.0);
-        let blue_score = summary.final_abm_metrics.get("blue_score").copied().unwrap_or(0.0);
-        let red_alive = summary.final_abm_metrics.get("red_alive_units").copied().unwrap_or(0.0);
-        let blue_alive = summary.final_abm_metrics.get("blue_alive_units").copied().unwrap_or(0.0);
-        let red_svc = summary.final_sd_values.get("red_service_availability").copied().unwrap_or(0.0) * 100.0;
-        let blue_svc = summary.final_sd_values.get("blue_service_availability").copied().unwrap_or(0.0) * 100.0;
+        let red_score = summary
+            .final_abm_metrics
+            .get("red_score")
+            .copied()
+            .unwrap_or(0.0);
+        let blue_score = summary
+            .final_abm_metrics
+            .get("blue_score")
+            .copied()
+            .unwrap_or(0.0);
+        let red_alive = summary
+            .final_abm_metrics
+            .get("red_alive_units")
+            .copied()
+            .unwrap_or(0.0);
+        let blue_alive = summary
+            .final_abm_metrics
+            .get("blue_alive_units")
+            .copied()
+            .unwrap_or(0.0);
+        let red_svc = summary
+            .final_sd_values
+            .get("red_service_availability")
+            .copied()
+            .unwrap_or(0.0)
+            * 100.0;
+        let blue_svc = summary
+            .final_sd_values
+            .get("blue_service_availability")
+            .copied()
+            .unwrap_or(0.0)
+            * 100.0;
         let winner = if red_score > blue_score {
             "RED WINS"
         } else if blue_score > red_score {
