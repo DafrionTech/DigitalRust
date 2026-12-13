@@ -1,0 +1,325 @@
+<?xml version="1.0" encoding="utf-8"?>
+<xmile version="1.0" xmlns="http://docs.oasis-open.org/xmile/ns/XMILE/v1.0">
+  <header>
+    <name>groundsim_resources</name>
+    <vendor>DigitalRust</vendor>
+    <product version="2.0">GroundSim 2.0 Hybrid SD/ABM Model</product>
+  </header>
+  <sim_specs>
+    <start>0</start>
+    <stop>1000</stop>
+    <dt>1</dt>
+  </sim_specs>
+  <model name="main">
+    <variables>
+      <!-- ==================== RED ORGANIZATION STOCKS ==================== -->
+      <stock name="red_ammo">
+        <doc>Abstract game action credits for Red organization</doc>
+        <eqn>red_init_ammo</eqn>
+        <inflow>red_ammo_replenishment</inflow>
+        <outflow>red_ammo_outflow</outflow>
+        <non_negative/>
+      </stock>
+      <stock name="red_fuel">
+        <doc>Abstract movement credits for Red organization</doc>
+        <eqn>red_init_fuel</eqn>
+        <inflow>red_fuel_replenishment</inflow>
+        <outflow>red_fuel_outflow</outflow>
+        <non_negative/>
+      </stock>
+      <stock name="red_food">
+        <doc>Recurring sustenance resource for Red organization</doc>
+        <eqn>red_init_food</eqn>
+        <inflow>red_food_replenishment</inflow>
+        <outflow>red_food_outflow</outflow>
+        <non_negative/>
+      </stock>
+      <stock name="red_medical_supplies">
+        <doc>Abstract health restoration credits for Red organization</doc>
+        <eqn>red_init_medical_supplies</eqn>
+        <inflow>red_medical_replenishment</inflow>
+        <outflow>red_medical_outflow</outflow>
+        <non_negative/>
+      </stock>
+      <stock name="red_pending_supply_requests">
+        <doc>Accumulated outstanding supply demand for Red organization</doc>
+        <eqn>0</eqn>
+        <inflow>red_supply_request_inflow</inflow>
+        <outflow>red_supply_request_resolution</outflow>
+        <non_negative/>
+      </stock>
+      <stock name="red_pending_medical_requests">
+        <doc>Accumulated outstanding medical service demand for Red organization</doc>
+        <eqn>0</eqn>
+        <inflow>red_medical_request_inflow</inflow>
+        <outflow>red_medical_request_resolution</outflow>
+        <non_negative/>
+      </stock>
+      <!-- Red cumulative consumption accumulators -->
+      <stock name="red_cumulative_ammo_consumed">
+        <eqn>0</eqn>
+        <inflow>red_ammo_outflow</inflow>
+        <non_negative/>
+      </stock>
+      <stock name="red_cumulative_fuel_consumed">
+        <eqn>0</eqn>
+        <inflow>red_fuel_outflow</inflow>
+        <non_negative/>
+      </stock>
+      <stock name="red_cumulative_food_consumed">
+        <eqn>0</eqn>
+        <inflow>red_food_outflow</inflow>
+        <non_negative/>
+      </stock>
+      <stock name="red_cumulative_medical_consumed">
+        <eqn>0</eqn>
+        <inflow>red_medical_outflow</inflow>
+        <non_negative/>
+      </stock>
+
+      <!-- Red Flows (B2: Resource consumption and external replenishment; B1: Service demand and resolution) -->
+      <flow name="red_ammo_replenishment">
+        <eqn>MIN(MAX(0, red_max_ammo - red_ammo), red_ammo_replenish_rate * red_budget_scale * (1 - red_supply_disrupted))</eqn>
+      </flow>
+      <flow name="red_fuel_replenishment">
+        <eqn>MIN(MAX(0, red_max_fuel - red_fuel), red_fuel_replenish_rate * red_budget_scale * (1 - red_supply_disrupted))</eqn>
+      </flow>
+      <flow name="red_food_replenishment">
+        <eqn>MIN(MAX(0, red_max_food - red_food), red_food_replenish_rate * red_budget_scale * (1 - red_supply_disrupted))</eqn>
+      </flow>
+      <flow name="red_medical_replenishment">
+        <eqn>MIN(MAX(0, red_max_medical_supplies - red_medical_supplies), red_medical_replenish_rate * red_budget_scale * (1 - red_supply_disrupted))</eqn>
+      </flow>
+
+      <flow name="red_ammo_outflow">
+        <eqn>MIN(red_ammo, red_abm_ammo_withdrawal)</eqn>
+      </flow>
+      <flow name="red_fuel_outflow">
+        <eqn>MIN(red_fuel, red_abm_fuel_withdrawal)</eqn>
+      </flow>
+      <flow name="red_food_outflow">
+        <eqn>MIN(red_food, red_abm_food_withdrawal)</eqn>
+      </flow>
+      <flow name="red_medical_outflow">
+        <eqn>MIN(red_medical_supplies, red_abm_medical_withdrawal)</eqn>
+      </flow>
+
+      <flow name="red_supply_request_inflow">
+        <eqn>MAX(0, red_abm_new_supply_requests)</eqn>
+      </flow>
+      <flow name="red_supply_request_resolution">
+        <eqn>MIN(red_pending_supply_requests, (red_abm_completed_supply_services / MAX(1, red_supply_service_delay)) * red_service_availability * (IF (red_ammo + red_fuel + red_food) &gt; 0.5 THEN 1 ELSE 0))</eqn>
+      </flow>
+      <flow name="red_medical_request_inflow">
+        <eqn>MAX(0, red_abm_new_medical_requests)</eqn>
+      </flow>
+      <flow name="red_medical_request_resolution">
+        <eqn>MIN(red_pending_medical_requests, (red_abm_completed_medical_services / MAX(1, red_medical_service_delay)) * red_service_availability * (IF red_medical_supplies &gt; 0.5 THEN 1 ELSE 0))</eqn>
+      </flow>
+
+      <!-- Red Auxiliaries (R1: Reinforcing feedback between resources, wellbeing, and service availability) -->
+      <aux name="red_ammo_availability"><eqn>MIN(1, red_ammo / MAX(1, red_max_ammo))</eqn></aux>
+      <aux name="red_fuel_availability"><eqn>MIN(1, red_fuel / MAX(1, red_max_fuel))</eqn></aux>
+      <aux name="red_food_availability"><eqn>MIN(1, red_food / MAX(1, red_max_food))</eqn></aux>
+      <aux name="red_medical_availability"><eqn>MIN(1, red_medical_supplies / MAX(1, red_max_medical_supplies))</eqn></aux>
+      <aux name="red_resource_availability_index">
+        <eqn>(red_ammo_availability + red_fuel_availability + red_food_availability + red_medical_availability) / 4</eqn>
+      </aux>
+      <aux name="red_service_availability">
+        <doc>R1 reinforcing loop: resource availability and ABM participant wellbeing govern support service availability</doc>
+        <eqn>(1 - red_service_disrupted) * MAX(0.05, MIN(1, 0.5 * red_resource_availability_index + 0.5 * red_abm_wellbeing))</eqn>
+      </aux>
+      <aux name="red_desired_replenishment">
+        <eqn>red_ammo_replenish_rate + red_fuel_replenish_rate + red_food_replenish_rate + red_medical_replenish_rate</eqn>
+      </aux>
+      <aux name="red_budget_scale">
+        <eqn>IF red_shared_budget_enabled &gt; 0.5 THEN MIN(1, red_shared_replenishment_budget / MAX(0.001, red_desired_replenishment)) ELSE 1</eqn>
+      </aux>
+
+      <!-- Red External Configuration Constants -->
+      <aux name="red_init_ammo"><eqn>40</eqn></aux>
+      <aux name="red_init_fuel"><eqn>80</eqn></aux>
+      <aux name="red_init_food"><eqn>45</eqn></aux>
+      <aux name="red_init_medical_supplies"><eqn>25</eqn></aux>
+      <aux name="red_max_ammo"><eqn>120</eqn></aux>
+      <aux name="red_max_fuel"><eqn>250</eqn></aux>
+      <aux name="red_max_food"><eqn>120</eqn></aux>
+      <aux name="red_max_medical_supplies"><eqn>80</eqn></aux>
+      <aux name="red_ammo_replenish_rate"><eqn>0.6</eqn></aux>
+      <aux name="red_fuel_replenish_rate"><eqn>1.5</eqn></aux>
+      <aux name="red_food_replenish_rate"><eqn>0.7</eqn></aux>
+      <aux name="red_medical_replenish_rate"><eqn>0.35</eqn></aux>
+      <aux name="red_shared_budget_enabled"><eqn>0</eqn></aux>
+      <aux name="red_shared_replenishment_budget"><eqn>3.2</eqn></aux>
+      <aux name="red_supply_disrupted"><eqn>0</eqn></aux>
+      <aux name="red_service_disrupted"><eqn>0</eqn></aux>
+      <aux name="red_supply_service_delay"><eqn>1</eqn></aux>
+      <aux name="red_medical_service_delay"><eqn>1</eqn></aux>
+
+      <!-- Red ABM-Derived Input Constants (updated each sync cycle) -->
+      <aux name="red_abm_ammo_withdrawal"><eqn>0</eqn></aux>
+      <aux name="red_abm_fuel_withdrawal"><eqn>0</eqn></aux>
+      <aux name="red_abm_food_withdrawal"><eqn>0</eqn></aux>
+      <aux name="red_abm_medical_withdrawal"><eqn>0</eqn></aux>
+      <aux name="red_abm_new_supply_requests"><eqn>0</eqn></aux>
+      <aux name="red_abm_completed_supply_services"><eqn>0</eqn></aux>
+      <aux name="red_abm_new_medical_requests"><eqn>0</eqn></aux>
+      <aux name="red_abm_completed_medical_services"><eqn>0</eqn></aux>
+      <aux name="red_abm_wellbeing"><eqn>1</eqn></aux>
+
+      <!-- ==================== BLUE ORGANIZATION STOCKS ==================== -->
+      <stock name="blue_ammo">
+        <doc>Abstract game action credits for Blue organization</doc>
+        <eqn>blue_init_ammo</eqn>
+        <inflow>blue_ammo_replenishment</inflow>
+        <outflow>blue_ammo_outflow</outflow>
+        <non_negative/>
+      </stock>
+      <stock name="blue_fuel">
+        <doc>Abstract movement credits for Blue organization</doc>
+        <eqn>blue_init_fuel</eqn>
+        <inflow>blue_fuel_replenishment</inflow>
+        <outflow>blue_fuel_outflow</outflow>
+        <non_negative/>
+      </stock>
+      <stock name="blue_food">
+        <doc>Recurring sustenance resource for Blue organization</doc>
+        <eqn>blue_init_food</eqn>
+        <inflow>blue_food_replenishment</inflow>
+        <outflow>blue_food_outflow</outflow>
+        <non_negative/>
+      </stock>
+      <stock name="blue_medical_supplies">
+        <doc>Abstract health restoration credits for Blue organization</doc>
+        <eqn>blue_init_medical_supplies</eqn>
+        <inflow>blue_medical_replenishment</inflow>
+        <outflow>blue_medical_outflow</outflow>
+        <non_negative/>
+      </stock>
+      <stock name="blue_pending_supply_requests">
+        <doc>Accumulated outstanding supply demand for Blue organization</doc>
+        <eqn>0</eqn>
+        <inflow>blue_supply_request_inflow</inflow>
+        <outflow>blue_supply_request_resolution</outflow>
+        <non_negative/>
+      </stock>
+      <stock name="blue_pending_medical_requests">
+        <doc>Accumulated outstanding medical service demand for Blue organization</doc>
+        <eqn>0</eqn>
+        <inflow>blue_medical_request_inflow</inflow>
+        <outflow>blue_medical_request_resolution</outflow>
+        <non_negative/>
+      </stock>
+      <!-- Blue cumulative consumption accumulators -->
+      <stock name="blue_cumulative_ammo_consumed">
+        <eqn>0</eqn>
+        <inflow>blue_ammo_outflow</inflow>
+        <non_negative/>
+      </stock>
+      <stock name="blue_cumulative_fuel_consumed">
+        <eqn>0</eqn>
+        <inflow>blue_fuel_outflow</inflow>
+        <non_negative/>
+      </stock>
+      <stock name="blue_cumulative_food_consumed">
+        <eqn>0</eqn>
+        <inflow>blue_food_outflow</inflow>
+        <non_negative/>
+      </stock>
+      <stock name="blue_cumulative_medical_consumed">
+        <eqn>0</eqn>
+        <inflow>blue_medical_outflow</inflow>
+        <non_negative/>
+      </stock>
+
+      <!-- Blue Flows -->
+      <flow name="blue_ammo_replenishment">
+        <eqn>MIN(MAX(0, blue_max_ammo - blue_ammo), blue_ammo_replenish_rate * blue_budget_scale * (1 - blue_supply_disrupted))</eqn>
+      </flow>
+      <flow name="blue_fuel_replenishment">
+        <eqn>MIN(MAX(0, blue_max_fuel - blue_fuel), blue_fuel_replenish_rate * blue_budget_scale * (1 - blue_supply_disrupted))</eqn>
+      </flow>
+      <flow name="blue_food_replenishment">
+        <eqn>MIN(MAX(0, blue_max_food - blue_food), blue_food_replenish_rate * blue_budget_scale * (1 - blue_supply_disrupted))</eqn>
+      </flow>
+      <flow name="blue_medical_replenishment">
+        <eqn>MIN(MAX(0, blue_max_medical_supplies - blue_medical_supplies), blue_medical_replenish_rate * blue_budget_scale * (1 - blue_supply_disrupted))</eqn>
+      </flow>
+
+      <flow name="blue_ammo_outflow">
+        <eqn>MIN(blue_ammo, blue_abm_ammo_withdrawal)</eqn>
+      </flow>
+      <flow name="blue_fuel_outflow">
+        <eqn>MIN(blue_fuel, blue_abm_fuel_withdrawal)</eqn>
+      </flow>
+      <flow name="blue_food_outflow">
+        <eqn>MIN(blue_food, blue_abm_food_withdrawal)</eqn>
+      </flow>
+      <flow name="blue_medical_outflow">
+        <eqn>MIN(blue_medical_supplies, blue_abm_medical_withdrawal)</eqn>
+      </flow>
+
+      <flow name="blue_supply_request_inflow">
+        <eqn>MAX(0, blue_abm_new_supply_requests)</eqn>
+      </flow>
+      <flow name="blue_supply_request_resolution">
+        <eqn>MIN(blue_pending_supply_requests, (blue_abm_completed_supply_services / MAX(1, blue_supply_service_delay)) * blue_service_availability * (IF (blue_ammo + blue_fuel + blue_food) &gt; 0.5 THEN 1 ELSE 0))</eqn>
+      </flow>
+      <flow name="blue_medical_request_inflow">
+        <eqn>MAX(0, blue_abm_new_medical_requests)</eqn>
+      </flow>
+      <flow name="blue_medical_request_resolution">
+        <eqn>MIN(blue_pending_medical_requests, (blue_abm_completed_medical_services / MAX(1, blue_medical_service_delay)) * blue_service_availability * (IF blue_medical_supplies &gt; 0.5 THEN 1 ELSE 0))</eqn>
+      </flow>
+
+      <!-- Blue Auxiliaries -->
+      <aux name="blue_ammo_availability"><eqn>MIN(1, blue_ammo / MAX(1, blue_max_ammo))</eqn></aux>
+      <aux name="blue_fuel_availability"><eqn>MIN(1, blue_fuel / MAX(1, blue_max_fuel))</eqn></aux>
+      <aux name="blue_food_availability"><eqn>MIN(1, blue_food / MAX(1, blue_max_food))</eqn></aux>
+      <aux name="blue_medical_availability"><eqn>MIN(1, blue_medical_supplies / MAX(1, blue_max_medical_supplies))</eqn></aux>
+      <aux name="blue_resource_availability_index">
+        <eqn>(blue_ammo_availability + blue_fuel_availability + blue_food_availability + blue_medical_availability) / 4</eqn>
+      </aux>
+      <aux name="blue_service_availability">
+        <eqn>(1 - blue_service_disrupted) * MAX(0.05, MIN(1, 0.5 * blue_resource_availability_index + 0.5 * blue_abm_wellbeing))</eqn>
+      </aux>
+      <aux name="blue_desired_replenishment">
+        <eqn>blue_ammo_replenish_rate + blue_fuel_replenish_rate + blue_food_replenish_rate + blue_medical_replenish_rate</eqn>
+      </aux>
+      <aux name="blue_budget_scale">
+        <eqn>IF blue_shared_budget_enabled &gt; 0.5 THEN MIN(1, blue_shared_replenishment_budget / MAX(0.001, blue_desired_replenishment)) ELSE 1</eqn>
+      </aux>
+
+      <!-- Blue External Configuration Constants -->
+      <aux name="blue_init_ammo"><eqn>40</eqn></aux>
+      <aux name="blue_init_fuel"><eqn>80</eqn></aux>
+      <aux name="blue_init_food"><eqn>45</eqn></aux>
+      <aux name="blue_init_medical_supplies"><eqn>25</eqn></aux>
+      <aux name="blue_max_ammo"><eqn>120</eqn></aux>
+      <aux name="blue_max_fuel"><eqn>250</eqn></aux>
+      <aux name="blue_max_food"><eqn>120</eqn></aux>
+      <aux name="blue_max_medical_supplies"><eqn>80</eqn></aux>
+      <aux name="blue_ammo_replenish_rate"><eqn>0.6</eqn></aux>
+      <aux name="blue_fuel_replenish_rate"><eqn>1.5</eqn></aux>
+      <aux name="blue_food_replenish_rate"><eqn>0.7</eqn></aux>
+      <aux name="blue_medical_replenish_rate"><eqn>0.35</eqn></aux>
+      <aux name="blue_shared_budget_enabled"><eqn>0</eqn></aux>
+      <aux name="blue_shared_replenishment_budget"><eqn>3.2</eqn></aux>
+      <aux name="blue_supply_disrupted"><eqn>0</eqn></aux>
+      <aux name="blue_service_disrupted"><eqn>0</eqn></aux>
+      <aux name="blue_supply_service_delay"><eqn>1</eqn></aux>
+      <aux name="blue_medical_service_delay"><eqn>1</eqn></aux>
+
+      <!-- Blue ABM-Derived Input Constants -->
+      <aux name="blue_abm_ammo_withdrawal"><eqn>0</eqn></aux>
+      <aux name="blue_abm_fuel_withdrawal"><eqn>0</eqn></aux>
+      <aux name="blue_abm_food_withdrawal"><eqn>0</eqn></aux>
+      <aux name="blue_abm_medical_withdrawal"><eqn>0</eqn></aux>
+      <aux name="blue_abm_new_supply_requests"><eqn>0</eqn></aux>
+      <aux name="blue_abm_completed_supply_services"><eqn>0</eqn></aux>
+      <aux name="blue_abm_new_medical_requests"><eqn>0</eqn></aux>
+      <aux name="blue_abm_completed_medical_services"><eqn>0</eqn></aux>
+      <aux name="blue_abm_wellbeing"><eqn>1</eqn></aux>
+    </variables>
+  </model>
+</xmile>

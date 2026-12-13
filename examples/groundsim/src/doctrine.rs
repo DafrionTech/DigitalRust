@@ -62,6 +62,8 @@ pub enum Doctrine {
     Mlp,
     Mlp2,
     Mlp3,
+    Mlp4,
+    Mlp5,
 }
 impl Doctrine {
     pub const ALL: [Self; 6] = [
@@ -83,8 +85,10 @@ impl Doctrine {
             "mlp" | "mlp1" => Ok(Self::Mlp),
             "mlp2" | "vanguard" => Ok(Self::Mlp2),
             "mlp3" | "apex" => Ok(Self::Mlp3),
+            "mlp4" | "v4" | "survivor" => Ok(Self::Mlp4),
+            "mlp5" | "v5" => Ok(Self::Mlp5),
             _ => Err(format!(
-                "unknown doctrine '{name}' (expected fsm, bt, utility, goap, bdi, rl, mlp, mlp2, or mlp3)"
+                "unknown doctrine '{name}' (expected fsm, bt, utility, goap, bdi, rl, mlp, mlp2, mlp3, mlp4, or mlp5)"
             )),
         }
     }
@@ -99,6 +103,8 @@ impl Doctrine {
             Self::Mlp => "mlp",
             Self::Mlp2 => "mlp2",
             Self::Mlp3 => "mlp3",
+            Self::Mlp4 => "mlp4",
+            Self::Mlp5 => "mlp5",
         }
     }
 }
@@ -112,6 +118,10 @@ pub struct TeamBehaviour {
     pub mlp_policy: std::sync::Arc<MlpPolicy>,
     pub mlp2_policy: std::sync::Arc<MlpV2Policy>,
     pub mlp3_policy: std::sync::Arc<MlpV3Policy>,
+    pub mlp4_policy: std::sync::Arc<MlpV3Policy>,
+    pub mlp5_policy: std::sync::Arc<MlpV3Policy>,
+    /// Optional per-unit dedicated neural agent overrides keyed by `entity.id`.
+    pub unit_mlp_policies: BTreeMap<String, std::sync::Arc<MlpV3Policy>>,
 }
 impl TeamBehaviour {
     pub fn new(red: Doctrine, blue: Doctrine) -> Self {
@@ -122,6 +132,9 @@ impl TeamBehaviour {
             mlp_policy: std::sync::Arc::new(MlpPolicy::default()),
             mlp2_policy: std::sync::Arc::new(MlpV2Policy::default()),
             mlp3_policy: std::sync::Arc::new(MlpV3Policy::default()),
+            mlp4_policy: std::sync::Arc::new(MlpV3Policy::default()),
+            mlp5_policy: std::sync::Arc::new(MlpV3Policy::default()),
+            unit_mlp_policies: BTreeMap::new(),
         }
     }
     pub fn with_rl_weights(mut self, weights: PolicyWeights) -> Self {
@@ -138,6 +151,21 @@ impl TeamBehaviour {
     }
     pub fn with_mlp3_policy(mut self, policy: std::sync::Arc<MlpV3Policy>) -> Self {
         self.mlp3_policy = policy;
+        self
+    }
+    pub fn with_mlp4_policy(mut self, policy: std::sync::Arc<MlpV3Policy>) -> Self {
+        self.mlp4_policy = policy;
+        self
+    }
+    pub fn with_mlp5_policy(mut self, policy: std::sync::Arc<MlpV3Policy>) -> Self {
+        self.mlp5_policy = policy;
+        self
+    }
+    pub fn with_unit_mlp_policies(
+        mut self,
+        policies: BTreeMap<String, std::sync::Arc<MlpV3Policy>>,
+    ) -> Self {
+        self.unit_mlp_policies = policies;
         self
     }
     fn doctrine_for(&self, agent: &Entity) -> Doctrine {
@@ -179,6 +207,9 @@ impl Behaviour for TeamBehaviour {
         goals: &[Goal],
         seed: u64,
     ) -> Option<Action> {
+        if let Some(unit_pol) = self.unit_mlp_policies.get(&agent.id) {
+            return mlp_v3_propose(agent, observation, goals, seed, unit_pol);
+        }
         match self.doctrine_for(agent) {
             Doctrine::Fsm => fsm_propose(agent, observation, goals, seed),
             Doctrine::BehaviourTree => bt_propose(agent, observation, goals, seed),
@@ -195,6 +226,8 @@ impl Behaviour for TeamBehaviour {
             Doctrine::Mlp => mlp_propose(agent, observation, goals, seed, &self.mlp_policy),
             Doctrine::Mlp2 => mlp_v2_propose(agent, observation, goals, seed, &self.mlp2_policy),
             Doctrine::Mlp3 => mlp_v3_propose(agent, observation, goals, seed, &self.mlp3_policy),
+            Doctrine::Mlp4 => mlp_v3_propose(agent, observation, goals, seed, &self.mlp4_policy),
+            Doctrine::Mlp5 => mlp_v3_propose(agent, observation, goals, seed, &self.mlp5_policy),
         }
     }
 }
@@ -1214,6 +1247,8 @@ pub struct PolicyBundle {
     pub mlp1: std::sync::Arc<MlpPolicy>,
     pub mlp2: std::sync::Arc<MlpV2Policy>,
     pub mlp3: std::sync::Arc<MlpV3Policy>,
+    pub mlp4: std::sync::Arc<MlpV3Policy>,
+    pub mlp5: std::sync::Arc<MlpV3Policy>,
 }
 impl Default for PolicyBundle {
     fn default() -> Self {
@@ -1222,6 +1257,8 @@ impl Default for PolicyBundle {
             mlp1: std::sync::Arc::new(MlpPolicy::default()),
             mlp2: std::sync::Arc::new(MlpV2Policy::default()),
             mlp3: std::sync::Arc::new(MlpV3Policy::default()),
+            mlp4: std::sync::Arc::new(MlpV3Policy::default()),
+            mlp5: std::sync::Arc::new(MlpV3Policy::default()),
         }
     }
 }
@@ -1248,6 +1285,8 @@ pub fn run_comparison_with_all_policies(
             mlp1: mlp_policy,
             mlp2: mlp2_policy,
             mlp3: std::sync::Arc::new(MlpV3Policy::default()),
+            mlp4: std::sync::Arc::new(MlpV3Policy::default()),
+            mlp5: std::sync::Arc::new(MlpV3Policy::default()),
         },
     )
 }
@@ -1290,7 +1329,9 @@ pub fn run_comparison_with_bundle(
             .with_rl_weights(policies.rl_weights)
             .with_mlp_policy(policies.mlp1.clone())
             .with_mlp2_policy(policies.mlp2.clone())
-            .with_mlp3_policy(policies.mlp3.clone());
+            .with_mlp3_policy(policies.mlp3.clone())
+            .with_mlp4_policy(policies.mlp4.clone())
+            .with_mlp5_policy(policies.mlp5.clone());
         let counter = CountingPublisher::default();
         let reader = counter.clone();
         let mut sim = Simulation::new(model, scenario, engine, behaviour, GroundRules, counter)?;

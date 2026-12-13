@@ -497,6 +497,7 @@ fn run_nes_round(
                                 mlp1: mlp1.clone(),
                                 mlp2: mlp2.clone(),
                                 mlp3: Arc::new(pol),
+                                ..PolicyBundle::default()
                             };
                             eval_candidate_dual(
                                 model, scenario, &bundle, gen_seed, flip_sides, cfg.w_v1, cfg.w_v2,
@@ -833,6 +834,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             mlp1: mlp1.clone(),
             mlp2: mlp2.clone(),
             mlp3: pol,
+            ..PolicyBundle::default()
         };
         let st_v1 = eval_matchup(
             &model_25,
@@ -988,6 +990,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         mlp1: mlp1.clone(),
         mlp2: mlp2.clone(),
         mlp3: Arc::new(chosen_policy),
+        ..PolicyBundle::default()
     };
 
     // Phase 3: Final Held-Out Championship Matches (100 mirrored 25v25 games vs v1 and vs v2).

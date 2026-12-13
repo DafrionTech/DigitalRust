@@ -1,0 +1,30 @@
+{
+  "id": "exp-d-delayed-services",
+  "name": "Experiment D — Delayed Services",
+  "description": "Introduce configurable delays in abstract service completion to investigate backlog accumulation and oscillations.",
+  "seed": 45,
+  "duration_ticks": 40,
+  "tick_ms": 1000,
+  "sync_interval_ticks": 1,
+  "initial_inputs": {
+    "red_supply_service_delay": 6.0,
+    "red_medical_service_delay": 6.0,
+    "blue_supply_service_delay": 5.0,
+    "blue_medical_service_delay": 5.0
+  },
+  "disruptions": [],
+  "information_delay_ticks": 0,
+  "scheduled_interventions": [],
+  "monitored_variables": [
+    "red_ammo", "red_fuel", "red_food", "red_medical_supplies",
+    "red_pending_supply_requests", "red_pending_medical_requests",
+    "red_supply_service_delay", "red_service_availability",
+    "blue_ammo", "blue_fuel", "blue_food", "blue_medical_supplies",
+    "blue_pending_supply_requests", "blue_pending_medical_requests",
+    "blue_supply_service_delay", "blue_service_availability"
+  ],
+  "shortage_thresholds": {
+    "red_ammo": 10.0,
+    "red_food": 10.0
+  }
+}

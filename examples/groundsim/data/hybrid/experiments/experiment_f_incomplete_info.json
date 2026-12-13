@@ -1,0 +1,38 @@
+{
+  "id": "exp-f-incomplete-information",
+  "name": "Experiment F — Incomplete Information",
+  "description": "Introduce delayed stock and service observations to investigate information latency effects.",
+  "seed": 47,
+  "duration_ticks": 40,
+  "tick_ms": 1000,
+  "sync_interval_ticks": 1,
+  "initial_inputs": {
+    "red_init_ammo": 14.0,
+    "red_init_fuel": 14.0,
+    "red_init_food": 12.0
+  },
+  "disruptions": [
+    {
+      "id": "delayed-info-supply-cut",
+      "target_variable": "red_supply_disrupted",
+      "start_tick": 6,
+      "end_tick": 16,
+      "override_value": 1.0,
+      "restore_value": 0.0,
+      "description": "Supply disruption observed with 6-tick information delay"
+    }
+  ],
+  "information_delay_ticks": 6,
+  "scheduled_interventions": [],
+  "monitored_variables": [
+    "red_ammo", "red_fuel", "red_food", "red_medical_supplies",
+    "red_pending_supply_requests", "red_pending_medical_requests",
+    "red_service_availability", "red_supply_disrupted",
+    "blue_ammo", "blue_fuel", "blue_food", "blue_medical_supplies",
+    "blue_pending_supply_requests", "blue_pending_medical_requests",
+    "blue_service_availability"
+  ],
+  "shortage_thresholds": {
+    "red_food": 10.0
+  }
+}

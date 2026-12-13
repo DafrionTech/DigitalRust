@@ -1,0 +1,118 @@
+{
+  "id": "groundsim-hybrid-2.0",
+  "seed": 42,
+  "tick_ms": 1000,
+  "duration_ticks": 160,
+  "entities": [
+    {
+      "id": "env",
+      "kind": "Environment",
+      "properties": { "name": "Grid50x25", "width": 50, "height": 25 }
+    },
+    {
+      "id": "side-red",
+      "kind": "ForceSide",
+      "properties": { "name": "Red Organization", "hostility": "HO" },
+      "relationships": { "hostile_to": ["side-blue"] }
+    },
+    {
+      "id": "side-blue",
+      "kind": "ForceSide",
+      "properties": { "name": "Blue Organization", "hostility": "FR" },
+      "relationships": { "hostile_to": ["side-red"] }
+    },
+    {
+      "id": "group-red",
+      "kind": "Group",
+      "properties": { "name": "Red Group", "team": "red", "score": 0 },
+      "relationships": {
+        "subordinates": [
+          "red-1", "red-2", "red-3", "red-4", "red-5",
+          "red-6", "red-7", "red-8", "red-9", "red-10"
+        ]
+      }
+    },
+    {
+      "id": "group-blue",
+      "kind": "Group",
+      "properties": { "name": "Blue Group", "team": "blue", "score": 0 },
+      "relationships": {
+        "subordinates": [
+          "blue-1", "blue-2", "blue-3", "blue-4", "blue-5",
+          "blue-6", "blue-7", "blue-8", "blue-9", "blue-10"
+        ]
+      }
+    },
+    { "id": "zone-north", "kind": "GameZone", "properties": { "name": "North Sector", "x": 25, "y": 6 } },
+    { "id": "zone-center", "kind": "GameZone", "properties": { "name": "Central Sector", "x": 25, "y": 12 } },
+    { "id": "zone-south", "kind": "GameZone", "properties": { "name": "South Sector", "x": 25, "y": 18 } },
+    { "id": "red-depot",  "kind": "SupplyDepot", "properties": { "name": "Red Supply Depot",  "team": "red",  "x": 1,  "y": 12, "shield": 14, "operational_status": "OPR", "destroyed": false }, "relationships": { "side": ["side-red"] } },
+    { "id": "blue-depot", "kind": "SupplyDepot", "properties": { "name": "Blue Supply Depot", "team": "blue", "x": 48, "y": 12, "shield": 14, "operational_status": "OPR", "destroyed": false }, "relationships": { "side": ["side-blue"] } },
+
+    { "id": "red-1",  "kind": "GroundUnit", "properties": { "name": "Red 1",  "echelon": "SQD", "operational_status": "OPR", "team": "red", "x": 8,  "y": 3,  "score": 0, "shield": 8, "radar": 12, "weapon_range": 3, "effectiveness": 65, "damage": 2, "initiative": 50, "destroyed": false }, "relationships": { "side": ["side-red"], "group": ["group-red"] }, "resources": { "ammo": 3, "fuel": 10, "food": 4 }, "capabilities": ["move", "shoot", "request_supply", "request_medical", "load_from_depot"] },
+    { "id": "red-2",  "kind": "GroundUnit", "properties": { "name": "Red 2",  "echelon": "SQD", "operational_status": "OPR", "team": "red", "x": 10, "y": 5,  "score": 0, "shield": 8, "radar": 12, "weapon_range": 3, "effectiveness": 65, "damage": 2, "initiative": 50, "destroyed": false }, "relationships": { "side": ["side-red"], "group": ["group-red"] }, "resources": { "ammo": 3, "fuel": 10, "food": 4 }, "capabilities": ["move", "shoot", "request_supply", "request_medical", "load_from_depot"] },
+    { "id": "red-3",  "kind": "GroundUnit", "properties": { "name": "Red 3",  "echelon": "SQD", "operational_status": "OPR", "team": "red", "x": 11, "y": 7,  "score": 0, "shield": 8, "radar": 12, "weapon_range": 3, "effectiveness": 65, "damage": 2, "initiative": 50, "destroyed": false }, "relationships": { "side": ["side-red"], "group": ["group-red"] }, "resources": { "ammo": 3, "fuel": 10, "food": 4 }, "capabilities": ["move", "shoot", "request_supply", "request_medical", "load_from_depot"] },
+    { "id": "red-4",  "kind": "GroundUnit", "properties": { "name": "Red 4",  "echelon": "SQD", "operational_status": "OPR", "team": "red", "x": 9,  "y": 9,  "score": 0, "shield": 8, "radar": 12, "weapon_range": 3, "effectiveness": 65, "damage": 2, "initiative": 50, "destroyed": false }, "relationships": { "side": ["side-red"], "group": ["group-red"] }, "resources": { "ammo": 3, "fuel": 10, "food": 4 }, "capabilities": ["move", "shoot", "request_supply", "request_medical", "load_from_depot"] },
+    { "id": "red-5",  "kind": "GroundUnit", "properties": { "name": "Red 5",  "echelon": "SQD", "operational_status": "OPR", "team": "red", "x": 12, "y": 11, "score": 0, "shield": 8, "radar": 12, "weapon_range": 3, "effectiveness": 65, "damage": 2, "initiative": 50, "destroyed": false }, "relationships": { "side": ["side-red"], "group": ["group-red"] }, "resources": { "ammo": 3, "fuel": 10, "food": 4 }, "capabilities": ["move", "shoot", "request_supply", "request_medical", "load_from_depot"] },
+    { "id": "red-6",  "kind": "GroundUnit", "properties": { "name": "Red 6",  "echelon": "SQD", "operational_status": "OPR", "team": "red", "x": 12, "y": 13, "score": 0, "shield": 8, "radar": 12, "weapon_range": 3, "effectiveness": 65, "damage": 2, "initiative": 50, "destroyed": false }, "relationships": { "side": ["side-red"], "group": ["group-red"] }, "resources": { "ammo": 3, "fuel": 10, "food": 4 }, "capabilities": ["move", "shoot", "request_supply", "request_medical", "load_from_depot"] },
+    { "id": "red-7",  "kind": "GroundUnit", "properties": { "name": "Red 7",  "echelon": "SQD", "operational_status": "OPR", "team": "red", "x": 9,  "y": 15, "score": 0, "shield": 8, "radar": 12, "weapon_range": 3, "effectiveness": 65, "damage": 2, "initiative": 50, "destroyed": false }, "relationships": { "side": ["side-red"], "group": ["group-red"] }, "resources": { "ammo": 3, "fuel": 10, "food": 4 }, "capabilities": ["move", "shoot", "request_supply", "request_medical", "load_from_depot"] },
+    { "id": "red-8",  "kind": "GroundUnit", "properties": { "name": "Red 8",  "echelon": "SQD", "operational_status": "OPR", "team": "red", "x": 11, "y": 17, "score": 0, "shield": 8, "radar": 12, "weapon_range": 3, "effectiveness": 65, "damage": 2, "initiative": 50, "destroyed": false }, "relationships": { "side": ["side-red"], "group": ["group-red"] }, "resources": { "ammo": 3, "fuel": 10, "food": 4 }, "capabilities": ["move", "shoot", "request_supply", "request_medical", "load_from_depot"] },
+    { "id": "red-9",  "kind": "GroundUnit", "properties": { "name": "Red 9",  "echelon": "SQD", "operational_status": "OPR", "team": "red", "x": 10, "y": 19, "score": 0, "shield": 8, "radar": 12, "weapon_range": 3, "effectiveness": 65, "damage": 2, "initiative": 50, "destroyed": false }, "relationships": { "side": ["side-red"], "group": ["group-red"] }, "resources": { "ammo": 3, "fuel": 10, "food": 4 }, "capabilities": ["move", "shoot", "request_supply", "request_medical", "load_from_depot"] },
+    { "id": "red-10", "kind": "GroundUnit", "properties": { "name": "Red 10", "echelon": "SQD", "operational_status": "OPR", "team": "red", "x": 8,  "y": 21, "score": 0, "shield": 8, "radar": 12, "weapon_range": 3, "effectiveness": 65, "damage": 2, "initiative": 50, "destroyed": false }, "relationships": { "side": ["side-red"], "group": ["group-red"] }, "resources": { "ammo": 3, "fuel": 10, "food": 4 }, "capabilities": ["move", "shoot", "request_supply", "request_medical", "load_from_depot"] },
+    { "id": "red-log-1", "kind": "LogisticsUnit", "properties": { "name": "Red Logistics 1", "echelon": "TEAM", "operational_status": "OPR", "team": "red", "x": 5, "y": 8,  "shield": 5, "service_range": 4, "transfer_capacity": 30, "initiative": 45, "destroyed": false }, "relationships": { "side": ["side-red"], "group": ["group-red"] }, "resources": { "ammo": 30, "fuel": 100, "food": 40, "medical_supplies": 16 }, "capabilities": ["move", "load_from_depot", "transfer_supply"] },
+    { "id": "red-log-2", "kind": "LogisticsUnit", "properties": { "name": "Red Logistics 2", "echelon": "TEAM", "operational_status": "OPR", "team": "red", "x": 5, "y": 16, "shield": 5, "service_range": 4, "transfer_capacity": 30, "initiative": 45, "destroyed": false }, "relationships": { "side": ["side-red"], "group": ["group-red"] }, "resources": { "ammo": 30, "fuel": 100, "food": 40, "medical_supplies": 16 }, "capabilities": ["move", "load_from_depot", "transfer_supply"] },
+    { "id": "red-med-1", "kind": "MedicalUnit",   "properties": { "name": "Red Medical 1",   "echelon": "TEAM", "operational_status": "OPR", "team": "red", "x": 4, "y": 10, "shield": 5, "service_range": 5, "restore_amount": 4,   "initiative": 40, "destroyed": false }, "relationships": { "side": ["side-red"], "group": ["group-red"] }, "resources": { "medical_supplies": 8, "fuel": 40 }, "capabilities": ["move", "request_supply", "load_from_depot", "restore_health"] },
+    { "id": "red-med-2", "kind": "MedicalUnit",   "properties": { "name": "Red Medical 2",   "echelon": "TEAM", "operational_status": "OPR", "team": "red", "x": 4, "y": 14, "shield": 5, "service_range": 5, "restore_amount": 4,   "initiative": 40, "destroyed": false }, "relationships": { "side": ["side-red"], "group": ["group-red"] }, "resources": { "medical_supplies": 8, "fuel": 40 }, "capabilities": ["move", "request_supply", "load_from_depot", "restore_health"] },
+
+    { "id": "blue-1",  "kind": "GroundUnit", "properties": { "name": "Blue 1",  "echelon": "SQD", "operational_status": "OPR", "team": "blue", "x": 41, "y": 3,  "score": 0, "shield": 8, "radar": 12, "weapon_range": 3, "effectiveness": 65, "damage": 2, "initiative": 50, "destroyed": false }, "relationships": { "side": ["side-blue"], "group": ["group-blue"] }, "resources": { "ammo": 3, "fuel": 10, "food": 4 }, "capabilities": ["move", "shoot", "request_supply", "request_medical", "load_from_depot"] },
+    { "id": "blue-2",  "kind": "GroundUnit", "properties": { "name": "Blue 2",  "echelon": "SQD", "operational_status": "OPR", "team": "blue", "x": 39, "y": 5,  "score": 0, "shield": 8, "radar": 12, "weapon_range": 3, "effectiveness": 65, "damage": 2, "initiative": 50, "destroyed": false }, "relationships": { "side": ["side-blue"], "group": ["group-blue"] }, "resources": { "ammo": 3, "fuel": 10, "food": 4 }, "capabilities": ["move", "shoot", "request_supply", "request_medical", "load_from_depot"] },
+    { "id": "blue-3",  "kind": "GroundUnit", "properties": { "name": "Blue 3",  "echelon": "SQD", "operational_status": "OPR", "team": "blue", "x": 38, "y": 7,  "score": 0, "shield": 8, "radar": 12, "weapon_range": 3, "effectiveness": 65, "damage": 2, "initiative": 50, "destroyed": false }, "relationships": { "side": ["side-blue"], "group": ["group-blue"] }, "resources": { "ammo": 3, "fuel": 10, "food": 4 }, "capabilities": ["move", "shoot", "request_supply", "request_medical", "load_from_depot"] },
+    { "id": "blue-4",  "kind": "GroundUnit", "properties": { "name": "Blue 4",  "echelon": "SQD", "operational_status": "OPR", "team": "blue", "x": 40, "y": 9,  "score": 0, "shield": 8, "radar": 12, "weapon_range": 3, "effectiveness": 65, "damage": 2, "initiative": 50, "destroyed": false }, "relationships": { "side": ["side-blue"], "group": ["group-blue"] }, "resources": { "ammo": 3, "fuel": 10, "food": 4 }, "capabilities": ["move", "shoot", "request_supply", "request_medical", "load_from_depot"] },
+    { "id": "blue-5",  "kind": "GroundUnit", "properties": { "name": "Blue 5",  "echelon": "SQD", "operational_status": "OPR", "team": "blue", "x": 37, "y": 11, "score": 0, "shield": 8, "radar": 12, "weapon_range": 3, "effectiveness": 65, "damage": 2, "initiative": 50, "destroyed": false }, "relationships": { "side": ["side-blue"], "group": ["group-blue"] }, "resources": { "ammo": 3, "fuel": 10, "food": 4 }, "capabilities": ["move", "shoot", "request_supply", "request_medical", "load_from_depot"] },
+    { "id": "blue-6",  "kind": "GroundUnit", "properties": { "name": "Blue 6",  "echelon": "SQD", "operational_status": "OPR", "team": "blue", "x": 37, "y": 13, "score": 0, "shield": 8, "radar": 12, "weapon_range": 3, "effectiveness": 65, "damage": 2, "initiative": 50, "destroyed": false }, "relationships": { "side": ["side-blue"], "group": ["group-blue"] }, "resources": { "ammo": 3, "fuel": 10, "food": 4 }, "capabilities": ["move", "shoot", "request_supply", "request_medical", "load_from_depot"] },
+    { "id": "blue-7",  "kind": "GroundUnit", "properties": { "name": "Blue 7",  "echelon": "SQD", "operational_status": "OPR", "team": "blue", "x": 40, "y": 15, "score": 0, "shield": 8, "radar": 12, "weapon_range": 3, "effectiveness": 65, "damage": 2, "initiative": 50, "destroyed": false }, "relationships": { "side": ["side-blue"], "group": ["group-blue"] }, "resources": { "ammo": 3, "fuel": 10, "food": 4 }, "capabilities": ["move", "shoot", "request_supply", "request_medical", "load_from_depot"] },
+    { "id": "blue-8",  "kind": "GroundUnit", "properties": { "name": "Blue 8",  "echelon": "SQD", "operational_status": "OPR", "team": "blue", "x": 38, "y": 17, "score": 0, "shield": 8, "radar": 12, "weapon_range": 3, "effectiveness": 65, "damage": 2, "initiative": 50, "destroyed": false }, "relationships": { "side": ["side-blue"], "group": ["group-blue"] }, "resources": { "ammo": 3, "fuel": 10, "food": 4 }, "capabilities": ["move", "shoot", "request_supply", "request_medical", "load_from_depot"] },
+    { "id": "blue-9",  "kind": "GroundUnit", "properties": { "name": "Blue 9",  "echelon": "SQD", "operational_status": "OPR", "team": "blue", "x": 39, "y": 19, "score": 0, "shield": 8, "radar": 12, "weapon_range": 3, "effectiveness": 65, "damage": 2, "initiative": 50, "destroyed": false }, "relationships": { "side": ["side-blue"], "group": ["group-blue"] }, "resources": { "ammo": 3, "fuel": 10, "food": 4 }, "capabilities": ["move", "shoot", "request_supply", "request_medical", "load_from_depot"] },
+    { "id": "blue-10", "kind": "GroundUnit", "properties": { "name": "Blue 10", "echelon": "SQD", "operational_status": "OPR", "team": "blue", "x": 41, "y": 21, "score": 0, "shield": 8, "radar": 12, "weapon_range": 3, "effectiveness": 65, "damage": 2, "initiative": 50, "destroyed": false }, "relationships": { "side": ["side-blue"], "group": ["group-blue"] }, "resources": { "ammo": 3, "fuel": 10, "food": 4 }, "capabilities": ["move", "shoot", "request_supply", "request_medical", "load_from_depot"] },
+    { "id": "blue-log-1", "kind": "LogisticsUnit", "properties": { "name": "Blue Logistics 1", "echelon": "TEAM", "operational_status": "OPR", "team": "blue", "x": 44, "y": 8,  "shield": 5, "service_range": 4, "transfer_capacity": 30, "initiative": 45, "destroyed": false }, "relationships": { "side": ["side-blue"], "group": ["group-blue"] }, "resources": { "ammo": 30, "fuel": 100, "food": 40, "medical_supplies": 16 }, "capabilities": ["move", "load_from_depot", "transfer_supply"] },
+    { "id": "blue-log-2", "kind": "LogisticsUnit", "properties": { "name": "Blue Logistics 2", "echelon": "TEAM", "operational_status": "OPR", "team": "blue", "x": 44, "y": 16, "shield": 5, "service_range": 4, "transfer_capacity": 30, "initiative": 45, "destroyed": false }, "relationships": { "side": ["side-blue"], "group": ["group-blue"] }, "resources": { "ammo": 30, "fuel": 100, "food": 40, "medical_supplies": 16 }, "capabilities": ["move", "load_from_depot", "transfer_supply"] },
+    { "id": "blue-med-1", "kind": "MedicalUnit",   "properties": { "name": "Blue Medical 1",   "echelon": "TEAM", "operational_status": "OPR", "team": "blue", "x": 45, "y": 10, "shield": 5, "service_range": 5, "restore_amount": 4,   "initiative": 40, "destroyed": false }, "relationships": { "side": ["side-blue"], "group": ["group-blue"] }, "resources": { "medical_supplies": 8, "fuel": 40 }, "capabilities": ["move", "request_supply", "load_from_depot", "restore_health"] },
+    { "id": "blue-med-2", "kind": "MedicalUnit",   "properties": { "name": "Blue Medical 2",   "echelon": "TEAM", "operational_status": "OPR", "team": "blue", "x": 45, "y": 14, "shield": 5, "service_range": 5, "restore_amount": 4,   "initiative": 40, "destroyed": false }, "relationships": { "side": ["side-blue"], "group": ["group-blue"] }, "resources": { "medical_supplies": 8, "fuel": 40 }, "capabilities": ["move", "request_supply", "load_from_depot", "restore_health"] }
+  ],
+  "goals": [
+    { "id": "red-1-goal",  "owner": "red-1",  "priority": 1, "target": { "zone": "zone-north"  }, "success": { "score_at_least": 1000 }, "deadline": null, "progress": 0, "status": "active", "dependencies": [], "subgoals": [] },
+    { "id": "red-2-goal",  "owner": "red-2",  "priority": 1, "target": { "zone": "zone-north"  }, "success": { "score_at_least": 1000 }, "deadline": null, "progress": 0, "status": "active", "dependencies": [], "subgoals": [] },
+    { "id": "red-3-goal",  "owner": "red-3",  "priority": 1, "target": { "zone": "zone-north"  }, "success": { "score_at_least": 1000 }, "deadline": null, "progress": 0, "status": "active", "dependencies": [], "subgoals": [] },
+    { "id": "red-4-goal",  "owner": "red-4",  "priority": 1, "target": { "zone": "zone-center" }, "success": { "score_at_least": 1000 }, "deadline": null, "progress": 0, "status": "active", "dependencies": [], "subgoals": [] },
+    { "id": "red-5-goal",  "owner": "red-5",  "priority": 1, "target": { "zone": "zone-center" }, "success": { "score_at_least": 1000 }, "deadline": null, "progress": 0, "status": "active", "dependencies": [], "subgoals": [] },
+    { "id": "red-6-goal",  "owner": "red-6",  "priority": 1, "target": { "zone": "zone-center" }, "success": { "score_at_least": 1000 }, "deadline": null, "progress": 0, "status": "active", "dependencies": [], "subgoals": [] },
+    { "id": "red-7-goal",  "owner": "red-7",  "priority": 1, "target": { "zone": "zone-center" }, "success": { "score_at_least": 1000 }, "deadline": null, "progress": 0, "status": "active", "dependencies": [], "subgoals": [] },
+    { "id": "red-8-goal",  "owner": "red-8",  "priority": 1, "target": { "zone": "zone-south"  }, "success": { "score_at_least": 1000 }, "deadline": null, "progress": 0, "status": "active", "dependencies": [], "subgoals": [] },
+    { "id": "red-9-goal",  "owner": "red-9",  "priority": 1, "target": { "zone": "zone-south"  }, "success": { "score_at_least": 1000 }, "deadline": null, "progress": 0, "status": "active", "dependencies": [], "subgoals": [] },
+    { "id": "red-10-goal", "owner": "red-10", "priority": 1, "target": { "zone": "zone-south"  }, "success": { "score_at_least": 1000 }, "deadline": null, "progress": 0, "status": "active", "dependencies": [], "subgoals": [] },
+
+    { "id": "blue-1-goal",  "owner": "blue-1",  "priority": 1, "target": { "zone": "zone-north"  }, "success": { "score_at_least": 1000 }, "deadline": null, "progress": 0, "status": "active", "dependencies": [], "subgoals": [] },
+    { "id": "blue-2-goal",  "owner": "blue-2",  "priority": 1, "target": { "zone": "zone-north"  }, "success": { "score_at_least": 1000 }, "deadline": null, "progress": 0, "status": "active", "dependencies": [], "subgoals": [] },
+    { "id": "blue-3-goal",  "owner": "blue-3",  "priority": 1, "target": { "zone": "zone-north"  }, "success": { "score_at_least": 1000 }, "deadline": null, "progress": 0, "status": "active", "dependencies": [], "subgoals": [] },
+    { "id": "blue-4-goal",  "owner": "blue-4",  "priority": 1, "target": { "zone": "zone-center" }, "success": { "score_at_least": 1000 }, "deadline": null, "progress": 0, "status": "active", "dependencies": [], "subgoals": [] },
+    { "id": "blue-5-goal",  "owner": "blue-5",  "priority": 1, "target": { "zone": "zone-center" }, "success": { "score_at_least": 1000 }, "deadline": null, "progress": 0, "status": "active", "dependencies": [], "subgoals": [] },
+    { "id": "blue-6-goal",  "owner": "blue-6",  "priority": 1, "target": { "zone": "zone-center" }, "success": { "score_at_least": 1000 }, "deadline": null, "progress": 0, "status": "active", "dependencies": [], "subgoals": [] },
+    { "id": "blue-7-goal",  "owner": "blue-7",  "priority": 1, "target": { "zone": "zone-center" }, "success": { "score_at_least": 1000 }, "deadline": null, "progress": 0, "status": "active", "dependencies": [], "subgoals": [] },
+    { "id": "blue-8-goal",  "owner": "blue-8",  "priority": 1, "target": { "zone": "zone-south"  }, "success": { "score_at_least": 1000 }, "deadline": null, "progress": 0, "status": "active", "dependencies": [], "subgoals": [] },
+    { "id": "blue-9-goal",  "owner": "blue-9",  "priority": 1, "target": { "zone": "zone-south"  }, "success": { "score_at_least": 1000 }, "deadline": null, "progress": 0, "status": "active", "dependencies": [], "subgoals": [] },
+    { "id": "blue-10-goal", "owner": "blue-10", "priority": 1, "target": { "zone": "zone-south"  }, "success": { "score_at_least": 1000 }, "deadline": null, "progress": 0, "status": "active", "dependencies": [], "subgoals": [] },
+
+    {
+      "id": "goal-red-zone", "owner": "group-red", "priority": 1,
+      "target": { "zone": "zone-center" }, "success": { "score_at_least": 1000 },
+      "deadline": null, "progress": 0, "status": "active", "dependencies": [],
+      "subgoals": ["red-1-goal", "red-2-goal", "red-3-goal", "red-4-goal", "red-5-goal", "red-6-goal", "red-7-goal", "red-8-goal", "red-9-goal", "red-10-goal"]
+    },
+    {
+      "id": "goal-blue-zone", "owner": "group-blue", "priority": 1,
+      "target": { "zone": "zone-center" }, "success": { "score_at_least": 1000 },
+      "deadline": null, "progress": 0, "status": "active", "dependencies": [],
+      "subgoals": ["blue-1-goal", "blue-2-goal", "blue-3-goal", "blue-4-goal", "blue-5-goal", "blue-6-goal", "blue-7-goal", "blue-8-goal", "blue-9-goal", "blue-10-goal"]
+    }
+  ]
+}

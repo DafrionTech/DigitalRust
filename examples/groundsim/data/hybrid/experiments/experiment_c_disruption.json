@@ -1,0 +1,53 @@
+{
+  "id": "exp-c-temporary-disruption",
+  "name": "Experiment C — Temporary Disruption",
+  "description": "Interrupt external replenishment and support service temporarily, then restore to observe degradation and recovery.",
+  "seed": 44,
+  "duration_ticks": 40,
+  "tick_ms": 1000,
+  "sync_interval_ticks": 1,
+  "initial_inputs": {
+    "red_init_ammo": 14.0,
+    "red_init_fuel": 14.0,
+    "red_init_food": 12.0,
+    "red_init_medical_supplies": 10.0,
+    "red_ammo_replenish_rate": 0.8,
+    "red_fuel_replenish_rate": 1.8,
+    "red_food_replenish_rate": 0.9,
+    "red_medical_replenish_rate": 0.4
+  },
+  "disruptions": [
+    {
+      "id": "red-supply-outage",
+      "target_variable": "red_supply_disrupted",
+      "start_tick": 5,
+      "end_tick": 18,
+      "override_value": 1.0,
+      "restore_value": 0.0,
+      "description": "Temporary external supply interruption for Red organization"
+    },
+    {
+      "id": "red-service-outage",
+      "target_variable": "red_service_disrupted",
+      "start_tick": 8,
+      "end_tick": 14,
+      "override_value": 1.0,
+      "restore_value": 0.0,
+      "description": "Temporary support service interruption for Red organization"
+    }
+  ],
+  "information_delay_ticks": 0,
+  "scheduled_interventions": [],
+  "monitored_variables": [
+    "red_ammo", "red_fuel", "red_food", "red_medical_supplies",
+    "red_pending_supply_requests", "red_pending_medical_requests",
+    "red_service_availability", "red_supply_disrupted", "red_service_disrupted",
+    "blue_ammo", "blue_fuel", "blue_food", "blue_medical_supplies",
+    "blue_pending_supply_requests", "blue_pending_medical_requests",
+    "blue_service_availability"
+  ],
+  "shortage_thresholds": {
+    "red_food": 10.0,
+    "red_fuel": 12.0
+  }
+}
