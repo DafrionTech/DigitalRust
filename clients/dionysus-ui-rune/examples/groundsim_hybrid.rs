@@ -1019,13 +1019,287 @@ fn poll(p: &mut Page, now: f64, tx: &mut Tx) -> bool {
     changed
 }
 
-fn bearing_arrow(bearing: i64) -> &'static str {
-    match bearing.rem_euclid(360) {
-        45..=134 => "→",
-        135..=224 => "↓",
-        225..=314 => "←",
-        _ => "↑",
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum NatoKind {
+    GroundUnit,
+    MedicalUnit,
+    Logistics,
+    Facility,
+}
+
+impl NatoKind {
+    fn from_entity_kind(kind: &str) -> Option<Self> {
+        match kind {
+            "GroundUnit" => Some(Self::GroundUnit),
+            "MedicalUnit" => Some(Self::MedicalUnit),
+            "LogisticsUnit" => Some(Self::Logistics),
+            "SupplyDepot" => Some(Self::Facility),
+            _ => None,
+        }
     }
+}
+
+/// Draw a NATO APP-6D / MIL-STD-2525D unit or installation symbol onto `shape`.
+///
+/// - **Friendly (Blue):** Rectangle frame in NATO blue; **Hostile (Red):** 45° diamond in NATO red.
+/// - **Ground Unit (Infantry):** Crossed saltire (`X`).
+/// - **Medical Unit:** Full-frame orthogonal Medical Cross (`+`).
+/// - **Logistics Unit (Supply):** Horizontal supply bar across the lower third.
+/// - **Facility (Supply Depot / Installation):** Solid installation rectangle centered on top of
+///   the frame + horizontal supply bar inside.
+/// - **Direction of Movement (Field Q):** Stem from bottom-center of frame angled along `bearing`
+///   (degrees clockwise from North) with an arrowhead.
+#[allow(clippy::too_many_arguments)]
+fn draw_nato_symbol(
+    mut shape: Shape,
+    cx: f32,
+    cy: f32,
+    size: f32,
+    hostile: bool,
+    kind: NatoKind,
+    bearing: Option<i64>,
+    destroyed: bool,
+    is_light: bool,
+) -> Shape {
+    let (fill_col, ink_col) = if destroyed {
+        if is_light {
+            (
+                Color::p3a(0.76, 0.78, 0.82, 0.72),
+                Color::p3a(0.32, 0.34, 0.38, 0.90),
+            )
+        } else {
+            (
+                Color::p3a(0.28, 0.30, 0.34, 0.70),
+                Color::p3a(0.68, 0.70, 0.74, 0.85),
+            )
+        }
+    } else if hostile {
+        (
+            Color::p3a(0.95, 0.42, 0.42, 0.96),
+            Color::p3a(0.22, 0.03, 0.03, 1.0),
+        )
+    } else {
+        (
+            Color::p3a(0.45, 0.82, 0.98, 0.96),
+            Color::p3a(0.04, 0.14, 0.24, 1.0),
+        )
+    };
+
+    let stroke_w = (size * 0.095).clamp(1.0, 1.8);
+    let hw = size * 0.56;
+    let hh = size * 0.38;
+    let d = size * 0.52;
+
+    // 1. Affiliation Frame (Friendly Rectangle / Hostile Diamond).
+    let frame: Vec<[f32; 2]> = if hostile {
+        vec![[cx, cy - d], [cx + d, cy], [cx, cy + d], [cx - d, cy]]
+    } else {
+        vec![
+            [cx - hw, cy - hh],
+            [cx + hw, cy - hh],
+            [cx + hw, cy + hh],
+            [cx - hw, cy + hh],
+        ]
+    };
+    shape = shape.fill(frame.clone(), fill_col);
+    for i in 0..4 {
+        shape = shape.line(
+            frame[i],
+            frame[(i + 1) % 4],
+            stroke_w,
+            LineCap::Round,
+            ink_col,
+        );
+    }
+
+    // 2. Installation Indicator (solid bar centered on top of frame for SupplyDepot / Facility).
+    if kind == NatoKind::Facility {
+        let top_y = if hostile { cy - d } else { cy - hh };
+        let bw = size * 0.40;
+        let bh = (size * 0.18).max(2.0);
+        let inst = vec![
+            [cx - bw * 0.5, top_y - bh],
+            [cx + bw * 0.5, top_y - bh],
+            [cx + bw * 0.5, top_y],
+            [cx - bw * 0.5, top_y],
+        ];
+        shape = shape.fill(inst, ink_col);
+    }
+
+    // 3. Main Functional Icon inside the frame.
+    let icon_w = (stroke_w * 0.95).max(1.0);
+    match kind {
+        NatoKind::GroundUnit => {
+            // Infantry crossed saltire (X).
+            if hostile {
+                let m = d * 0.5;
+                shape = shape
+                    .line(
+                        [cx - m, cy - m],
+                        [cx + m, cy + m],
+                        icon_w,
+                        LineCap::Butt,
+                        ink_col,
+                    )
+                    .line(
+                        [cx + m, cy - m],
+                        [cx - m, cy + m],
+                        icon_w,
+                        LineCap::Butt,
+                        ink_col,
+                    );
+            } else {
+                shape = shape
+                    .line(
+                        [cx - hw, cy - hh],
+                        [cx + hw, cy + hh],
+                        icon_w,
+                        LineCap::Butt,
+                        ink_col,
+                    )
+                    .line(
+                        [cx + hw, cy - hh],
+                        [cx - hw, cy + hh],
+                        icon_w,
+                        LineCap::Butt,
+                        ink_col,
+                    );
+            }
+        }
+        NatoKind::MedicalUnit => {
+            // Health Service Support full-frame orthogonal Medical Cross (+).
+            let rx = if hostile { d * 0.85 } else { hw };
+            let ry = if hostile { d * 0.85 } else { hh };
+            shape = shape
+                .line(
+                    [cx - rx, cy],
+                    [cx + rx, cy],
+                    icon_w * 1.15,
+                    LineCap::Butt,
+                    ink_col,
+                )
+                .line(
+                    [cx, cy - ry],
+                    [cx, cy + ry],
+                    icon_w * 1.15,
+                    LineCap::Butt,
+                    ink_col,
+                );
+        }
+        NatoKind::Logistics | NatoKind::Facility => {
+            // Supply horizontal bar across lower third of frame.
+            if hostile {
+                let y_bar = cy + d * 0.34;
+                let span = d - d * 0.34;
+                shape = shape.line(
+                    [cx - span, y_bar],
+                    [cx + span, y_bar],
+                    icon_w * 1.1,
+                    LineCap::Butt,
+                    ink_col,
+                );
+            } else {
+                let y_bar = cy + hh * 0.34;
+                shape = shape.line(
+                    [cx - hw, y_bar],
+                    [cx + hw, y_bar],
+                    icon_w * 1.1,
+                    LineCap::Butt,
+                    ink_col,
+                );
+            }
+        }
+    }
+
+    // 4. Destroyed status overlay (bold diagonal X).
+    if destroyed {
+        let s = size * 0.48;
+        shape = shape
+            .line(
+                [cx - s, cy - s],
+                [cx + s, cy + s],
+                stroke_w * 1.1,
+                LineCap::Round,
+                ink_col,
+            )
+            .line(
+                [cx + s, cy - s],
+                [cx - s, cy + s],
+                stroke_w * 1.1,
+                LineCap::Round,
+                ink_col,
+            );
+    }
+
+    // 5. Direction of Movement Indicator (Field Q) for live mobile units.
+    if !destroyed
+        && kind != NatoKind::Facility
+        && let Some(deg) = bearing
+    {
+        let arrow_col = if is_light {
+            Color::p3a(0.08, 0.10, 0.14, 0.92)
+        } else {
+            Color::p3a(0.96, 0.97, 0.99, 0.92)
+        };
+        let bottom_y = if hostile { cy + d } else { cy + hh };
+        let stem_y = bottom_y + size * 0.24;
+        let rad = (deg as f32).to_radians();
+        let ux = rad.sin();
+        let uy = -rad.cos();
+        let len = size * 0.62;
+        let tip = [cx + ux * len, stem_y + uy * len];
+        let head = (size * 0.24).max(2.5);
+        let back_x = tip[0] - ux * head;
+        let back_y = tip[1] - uy * head;
+        let perp_x = -uy * (head * 0.55);
+        let perp_y = ux * (head * 0.55);
+        shape = shape
+            .line(
+                [cx, bottom_y],
+                [cx, stem_y],
+                stroke_w,
+                LineCap::Round,
+                arrow_col,
+            )
+            .line([cx, stem_y], tip, stroke_w, LineCap::Round, arrow_col)
+            .line(
+                tip,
+                [back_x + perp_x, back_y + perp_y],
+                stroke_w,
+                LineCap::Round,
+                arrow_col,
+            )
+            .line(
+                tip,
+                [back_x - perp_x, back_y - perp_y],
+                stroke_w,
+                LineCap::Round,
+                arrow_col,
+            );
+    }
+
+    shape
+}
+
+fn nato_swatch(
+    hostile: bool,
+    kind: NatoKind,
+    bearing: Option<i64>,
+    destroyed: bool,
+    is_light: bool,
+) -> El {
+    let shape = draw_nato_symbol(
+        Shape::new(),
+        14.0,
+        12.0,
+        14.0,
+        hostile,
+        kind,
+        bearing,
+        destroyed,
+        is_light,
+    );
+    canvas(shape).size(28.0, 26.0).a11y_hidden()
 }
 
 fn cell_visible_to(entities: &[EntitySnap], x: i64, y: i64, viewer_team: &str) -> bool {
@@ -1036,20 +1310,6 @@ fn cell_visible_to(entities: &[EntitySnap], x: i64, y: i64, viewer_team: &str) -
             dx * dx + dy * dy <= e.radar * e.radar
         }
     })
-}
-
-fn short_tag(e: &EntitySnap) -> String {
-    if e.destroyed {
-        return "×".into();
-    }
-    match (e.kind.as_str(), e.team.as_str()) {
-        ("GameZone", _) => "Z".into(),
-        ("SupplyDepot", _) => "D".into(),
-        ("LogisticsUnit", _) => "L".into(),
-        ("MedicalUnit", _) => "M".into(),
-        ("GroundUnit", _) => bearing_arrow(e.bearing).into(),
-        _ => e.id.clone(),
-    }
 }
 
 // Command and bar icons: SVG path data on a 24-point grid, stroked 2 wide (the approved mock-up's).
@@ -1363,23 +1623,10 @@ fn stock_gauge_row(
 }
 
 fn tactical_map_view(p: &Page, k: &Skin, is_light: bool) -> El {
-    let red_grd = Color::p3a(0.78, 0.20, 0.20, 0.95);
-    let red_log = Color::p3a(0.86, 0.46, 0.14, 0.95);
-    let red_med = Color::p3a(0.84, 0.24, 0.52, 0.95);
-    let red_dep = Color::p3a(0.95, 0.62, 0.12, 0.98);
-    let blue_grd = Color::p3a(0.16, 0.40, 0.82, 0.95);
-    let blue_log = Color::p3a(0.12, 0.60, 0.64, 0.95);
-    let blue_med = Color::p3a(0.26, 0.58, 0.92, 0.95);
-    let blue_dep = Color::p3a(0.18, 0.78, 0.86, 0.98);
     let zone_fill = if is_light {
         Color::p3a(0.92, 0.72, 0.18, 0.48)
     } else {
         Color::p3a(0.88, 0.68, 0.16, 0.42)
-    };
-    let dead_fill = if is_light {
-        Color::p3a(0.72, 0.74, 0.78, 0.75)
-    } else {
-        Color::p3a(0.32, 0.32, 0.34, 0.55)
     };
     let fog_fill = if is_light {
         Color::p3a(0.78, 0.81, 0.86, 0.92)
@@ -1447,6 +1694,8 @@ fn tactical_map_view(p: &Page, k: &Skin, is_light: bool) -> El {
     let mut hex_shape = Shape::new();
     let mut picked_outline: Option<Vec<[f32; 2]>> = None;
     let mut label_overlays: Vec<El> = Vec::new();
+    // Draw NATO symbols in a second pass on top of hex tiles so Field Q arrows are never clipped.
+    let mut nato_draws: Vec<(f32, f32, bool, NatoKind, Option<i64>, bool)> = Vec::new();
 
     for y in 0..h {
         for x in 0..w {
@@ -1479,46 +1728,37 @@ fn tactical_map_view(p: &Page, k: &Skin, is_light: bool) -> El {
                         .find(|e| e.x == x && e.y == y && e.kind == "GameZone")
                 });
 
-            let (bg, fg, label) = match occupant {
-                Some(e) if e.destroyed => (dead_fill, k.c.text_weak, short_tag(e)),
-                Some(e) if e.kind == "GameZone" => (
-                    if in_sight { zone_fill } else { fog_fill },
-                    k.c.text_strong,
-                    short_tag(e),
-                ),
-                Some(e) if e.team == "red" && e.kind == "SupplyDepot" => {
-                    (red_dep, Color::BLACK, short_tag(e))
-                }
-                Some(e) if e.team == "red" && e.kind == "LogisticsUnit" => {
-                    (red_log, Color::WHITE, short_tag(e))
-                }
-                Some(e) if e.team == "red" && e.kind == "MedicalUnit" => {
-                    (red_med, Color::WHITE, short_tag(e))
-                }
-                Some(e) if e.team == "red" => (red_grd, Color::WHITE, short_tag(e)),
-                Some(e) if e.team == "blue" && e.kind == "SupplyDepot" => {
-                    (blue_dep, Color::BLACK, short_tag(e))
-                }
-                Some(e) if e.team == "blue" && e.kind == "LogisticsUnit" => {
-                    (blue_log, Color::WHITE, short_tag(e))
-                }
-                Some(e) if e.team == "blue" && e.kind == "MedicalUnit" => {
-                    (blue_med, Color::WHITE, short_tag(e))
-                }
-                Some(e) if e.team == "blue" => (blue_grd, Color::WHITE, short_tag(e)),
-                // A faint crosshair through the selected unit helps find it on a large hex grid.
-                _ if in_sight && picked.is_some_and(|(px, py)| px == x || py == y) => {
-                    (k.accent.alpha(0.14), k.c.text_weak, String::new())
-                }
-                _ => (
-                    if in_sight { k.c.layer_01 } else { fog_fill },
-                    k.c.text_weak,
-                    String::new(),
-                ),
-            };
-
             let cx = pad + hex_w * (x as f32 + if y % 2 != 0 { 1.0 } else { 0.5 });
             let cy = pad + hex_r + (y as f32) * row_dy;
+
+            let mut bg = if in_sight {
+                if picked.is_some_and(|(px, py)| px == x || py == y) {
+                    k.accent.alpha(0.14)
+                } else {
+                    k.c.layer_01
+                }
+            } else {
+                fog_fill
+            };
+
+            if let Some(e) = occupant {
+                if e.kind == "GameZone" {
+                    bg = if in_sight { zone_fill } else { fog_fill };
+                    label_overlays.push(
+                        col()
+                            .absolute(cx - hex_w * 0.5, cy - hex_r * 0.55)
+                            .size(hex_w, hex_r * 1.1)
+                            .center()
+                            .child(text("Z").font(k.ty.small).color(k.c.text_strong)),
+                    );
+                } else if let Some(nato_kind) = NatoKind::from_entity_kind(&e.kind) {
+                    let hostile = e.team == "red";
+                    let bearing =
+                        (!e.destroyed && nato_kind != NatoKind::Facility).then_some(e.bearing);
+                    nato_draws.push((cx, cy, hostile, nato_kind, bearing, e.destroyed));
+                }
+            }
+
             let verts = hex_polygon(cx, cy, r_draw);
             hex_shape = hex_shape.fill(verts.clone(), bg);
             for i in 0..6 {
@@ -1534,16 +1774,6 @@ fn tactical_map_view(p: &Page, k: &Skin, is_light: bool) -> El {
             if picked == Some((x, y)) {
                 picked_outline = Some(hex_polygon(cx, cy, r_draw + 0.4));
             }
-
-            if !label.is_empty() {
-                label_overlays.push(
-                    col()
-                        .absolute(cx - hex_w * 0.5, cy - hex_r * 0.55)
-                        .size(hex_w, hex_r * 1.1)
-                        .center()
-                        .child(text(label).font(k.ty.small).color(fg)),
-                );
-            }
         }
     }
 
@@ -1552,6 +1782,13 @@ fn tactical_map_view(p: &Page, k: &Skin, is_light: bool) -> El {
             hex_shape =
                 hex_shape.line(hi[i], hi[(i + 1) % 6], 2.0, LineCap::Round, selected_stroke);
         }
+    }
+
+    let sym_size = (hex_r * 1.18).max(10.0);
+    for (cx, cy, hostile, kind, bearing, destroyed) in nato_draws {
+        hex_shape = draw_nato_symbol(
+            hex_shape, cx, cy, sym_size, hostile, kind, bearing, destroyed, is_light,
+        );
     }
 
     let mut hex_layers = Vec::with_capacity(label_overlays.len() + 1);
@@ -1748,10 +1985,12 @@ fn tactical_map_view(p: &Page, k: &Skin, is_light: bool) -> El {
             .center()
             .child(text(tag.to_owned()).font(k.ty.small).color(fg))
     };
-    let cells = |cs: [(Color, Color, &str); 3]| {
+    let nato_pair = |kind: NatoKind, bearing: Option<i64>| {
         row()
             .gap(2.0)
-            .children(cs.map(|(bg, fg, tag)| cell(bg, fg, tag)))
+            .center_y()
+            .child(nato_swatch(false, kind, bearing, false, is_light))
+            .child(nato_swatch(true, kind, bearing, false, is_light))
     };
     let bars_key = col()
         .w(296.0)
@@ -1775,42 +2014,34 @@ fn tactical_map_view(p: &Page, k: &Skin, is_light: bool) -> El {
     let map_key = col()
         .w(296.0)
         .grow(1.0)
-        .gap(8.0)
+        .gap(6.0)
         .child(key_row(
-            cell(red_grd, Color::WHITE, "↑"),
-            "Red ground unit on the map, arrow is heading",
+            nato_pair(NatoKind::GroundUnit, Some(90)),
+            "Ground unit (Infantry X) + Field Q movement arrow",
         ))
         .child(key_row(
-            cell(blue_grd, Color::WHITE, "←"),
-            "Blue ground unit on the map",
+            nato_pair(NatoKind::MedicalUnit, None),
+            "Medical unit (Health Service Support +)",
         ))
         .child(key_row(
-            cells([
-                (red_dep, Color::BLACK, "D"),
-                (red_log, Color::WHITE, "L"),
-                (red_med, Color::WHITE, "M"),
-            ]),
-            "Red support: D depot, L logistics, M medical",
+            nato_pair(NatoKind::Logistics, None),
+            "Logistics unit (Supply horizontal bar)",
         ))
         .child(key_row(
-            cells([
-                (blue_dep, Color::BLACK, "D"),
-                (blue_log, Color::WHITE, "L"),
-                (blue_med, Color::WHITE, "M"),
-            ]),
-            "Blue support: D depot, L logistics, M medical",
+            nato_pair(NatoKind::Facility, None),
+            "Supply Facility / Depot (Installation top bar + Supply)",
+        ))
+        .child(key_row(
+            nato_swatch(false, NatoKind::GroundUnit, None, true, is_light),
+            "Destroyed unit",
         ))
         .child(key_row(
             cell(zone_fill, k.c.text_strong, "Z"),
             "Objective zone",
         ))
         .child(key_row(
-            cell(dead_fill, k.c.text_weak, "×"),
-            "Destroyed unit",
-        ))
-        .child(key_row(
             cell(fog_fill, k.c.text_weak, ""),
-            "Out of the viewer's sight (fog of war). Rear attacks deal +2 damage.",
+            "Out of sight (fog of war). Rear attacks deal +2 damage.",
         ));
 
     // Two rows sharing column widths: map | Red force | Blue force at the map's height, then
