@@ -150,3 +150,114 @@ fn groundsim_mcp_binary_speaks_stdio_jsonrpc() {
     assert_eq!(lines[0]["result"]["serverInfo"]["name"], "groundsim-mcp");
     assert_eq!(lines[1]["id"], 2);
 }
+
+#[test]
+fn mcp_server_supports_two_factions_with_fog_of_war_and_isolation() {
+    let mut srv = GroundSimMcpServer::new();
+
+    // Start session with BOTH factions under external LLM control.
+    let started = call_tool_ok(
+        &mut srv,
+        1,
+        "start_session",
+        json!({
+            "experiment": "a",
+            "seed": 42,
+            "duration_ticks": 30,
+            "controlled_factions": ["red", "blue"]
+        }),
+    );
+    assert_eq!(started["controlled_units"].as_array().unwrap().len(), 28);
+
+    // Red's fog-of-war view sees only Red's 14 units, only Red's SD stocks, and 0 enemies at tick 0.
+    let red_view = call_tool_ok(&mut srv, 2, "get_faction_view", json!({ "faction": "red" }));
+    assert_eq!(red_view["faction"], "red");
+    assert_eq!(red_view["friendly_units"].as_array().unwrap().len(), 14);
+    assert!(
+        red_view["spotted_enemies"].as_array().unwrap().is_empty(),
+        "fog of war must hide out-of-radar Blue units at tick 0"
+    );
+    let red_stocks = red_view["sd_stocks"].as_object().unwrap();
+    assert!(red_stocks.keys().all(|k| k.starts_with("red_")));
+
+    // Blue's fog-of-war view sees only Blue's 14 units and only Blue's SD stocks.
+    let blue_view = call_tool_ok(
+        &mut srv,
+        3,
+        "get_faction_view",
+        json!({ "faction": "blue" }),
+    );
+    assert_eq!(blue_view["faction"], "blue");
+    assert_eq!(blue_view["friendly_units"].as_array().unwrap().len(), 14);
+    assert!(
+        blue_view["sd_stocks"]
+            .as_object()
+            .unwrap()
+            .keys()
+            .all(|k| k.starts_with("blue_"))
+    );
+
+    // Faction isolation: Red cannot command a Blue unit.
+    let bad_resp = srv
+        .handle_jsonrpc(&json!({
+            "jsonrpc": "2.0",
+            "id": 4,
+            "method": "tools/call",
+            "params": {
+                "name": "command_faction",
+                "arguments": {
+                    "faction": "red",
+                    "orders": [{ "unit_id": "blue-1", "action": "move", "direction": "W" }]
+                }
+            }
+        }))
+        .unwrap();
+    assert_eq!(bad_resp["result"]["isError"], true);
+    assert!(
+        bad_resp["result"]["content"][0]["text"]
+            .as_str()
+            .unwrap()
+            .contains("cannot command unit")
+    );
+
+    // Both factions submit simultaneous orders and step 1 tick.
+    call_tool_ok(
+        &mut srv,
+        5,
+        "command_faction",
+        json!({
+            "faction": "red",
+            "orders": [{ "unit_id": "red-1", "action": "move", "direction": "E" }]
+        }),
+    );
+    call_tool_ok(
+        &mut srv,
+        6,
+        "command_faction",
+        json!({
+            "faction": "blue",
+            "orders": [{ "unit_id": "blue-1", "action": "move", "direction": "W" }]
+        }),
+    );
+    let stepped = call_tool_ok(&mut srv, 7, "step_simulation", json!({ "ticks": 1 }));
+    assert_eq!(stepped["ticks_advanced"], 1);
+    assert!(
+        stepped["red_events"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .any(|e| e["entity_id"] == "red-1" && e["event_type"] == "action.completed")
+    );
+    assert!(
+        stepped["blue_events"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .any(|e| e["entity_id"] == "blue-1" && e["event_type"] == "action.completed")
+    );
+
+    // Release Blue back to autonomous AI.
+    let rel = call_tool_ok(&mut srv, 8, "release_faction", json!({ "faction": "blue" }));
+    assert_eq!(rel["llm_controlled"], false);
+    assert_eq!(rel["released_units"].as_array().unwrap().len(), 14);
+}

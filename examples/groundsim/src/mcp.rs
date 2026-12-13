@@ -264,6 +264,11 @@ impl GroundSimMcpServer {
                             "type": "array",
                             "items": { "type": "string" },
                             "description": "Unit IDs to place under LLM control (e.g. [\"red-1\"])"
+                        },
+                        "controlled_factions": {
+                            "type": "array",
+                            "items": { "type": "string", "enum": ["red", "blue"] },
+                            "description": "Claim entire faction(s) for external LLM control (e.g. [\"red\", \"blue\"] for two LLMs playing against each other)"
                         }
                     }
                 }
@@ -321,6 +326,7 @@ impl GroundSimMcpServer {
                     "required": ["unit_id", "action"],
                     "properties": {
                         "unit_id": { "type": "string" },
+                        "faction": { "type": "string", "enum": ["red", "blue"], "description": "Optional faction guard: rejects the command if unit_id does not belong to this faction" },
                         "action": {
                             "type": "string",
                             "enum": ["move", "shoot", "load_from_depot", "transfer_supply", "restore_health", "request_supply", "request_medical", "hold"]
@@ -336,6 +342,71 @@ impl GroundSimMcpServer {
                         "resource": { "type": "string", "description": "Resource for transfer_supply: pack, ammo, fuel, food, or medical_supplies" },
                         "amount": { "type": "integer", "description": "Amount for non-pack transfer_supply" },
                         "depot": { "type": "string", "description": "Optional depot ID for load_from_depot (auto-detected if omitted)" }
+                    }
+                }
+            },
+            {
+                "name": "get_faction_view",
+                "description": "Get a strict fog-of-war tactical view for one faction (red or blue): own units with 6-direction hex moves, own depot, own Simlin SD stocks, objective zones, and ONLY enemies currently spotted inside friendly radar range.",
+                "inputSchema": {
+                    "type": "object",
+                    "required": ["faction"],
+                    "properties": {
+                        "faction": { "type": "string", "enum": ["red", "blue"] }
+                    }
+                }
+            },
+            {
+                "name": "claim_faction",
+                "description": "Claim all autonomous units (GroundUnit, LogisticsUnit, MedicalUnit) of a faction for external LLM control.",
+                "inputSchema": {
+                    "type": "object",
+                    "required": ["faction"],
+                    "properties": {
+                        "faction": { "type": "string", "enum": ["red", "blue"] }
+                    }
+                }
+            },
+            {
+                "name": "release_faction",
+                "description": "Release all units of a faction back to autonomous AI control.",
+                "inputSchema": {
+                    "type": "object",
+                    "required": ["faction"],
+                    "properties": {
+                        "faction": { "type": "string", "enum": ["red", "blue"] }
+                    }
+                }
+            },
+            {
+                "name": "command_faction",
+                "description": "Queue a batch of next-tick orders for one faction (red or blue). Rejects any order targeting a unit that does not belong to that faction.",
+                "inputSchema": {
+                    "type": "object",
+                    "required": ["faction", "orders"],
+                    "properties": {
+                        "faction": { "type": "string", "enum": ["red", "blue"] },
+                        "orders": {
+                            "type": "array",
+                            "items": {
+                                "type": "object",
+                                "required": ["unit_id", "action"],
+                                "properties": {
+                                    "unit_id": { "type": "string" },
+                                    "action": {
+                                        "type": "string",
+                                        "enum": ["move", "shoot", "load_from_depot", "transfer_supply", "restore_health", "request_supply", "request_medical", "hold"]
+                                    },
+                                    "direction": { "type": "string", "enum": ["E", "SE", "SW", "W", "NW", "NE"] },
+                                    "dx": { "type": "integer" },
+                                    "dy": { "type": "integer" },
+                                    "target": { "type": "string" },
+                                    "resource": { "type": "string" },
+                                    "amount": { "type": "integer" },
+                                    "depot": { "type": "string" }
+                                }
+                            }
+                        }
                     }
                 }
             },
@@ -367,7 +438,11 @@ impl GroundSimMcpServer {
             "get_unit_state" => self.tool_get_unit_state(args),
             "claim_unit" => self.tool_claim_unit(args),
             "release_unit" => self.tool_release_unit(args),
+            "claim_faction" => self.tool_claim_faction(args),
+            "release_faction" => self.tool_release_faction(args),
+            "get_faction_view" => self.tool_get_faction_view(args),
             "command_unit" => self.tool_command_unit(args),
+            "command_faction" => self.tool_command_faction(args),
             "step_simulation" => self.tool_step_simulation(args),
             "get_battlefield_summary" => self.tool_battlefield_summary(),
             other => Err(format!("unknown tool '{other}'")),
@@ -419,6 +494,27 @@ impl GroundSimMcpServer {
         let _ = apply_seeded_strategies(&mut scenario);
 
         let overrides = Arc::new(Mutex::new(OverrideState::default()));
+        if let Some(arr) = args.get("controlled_factions").and_then(Value::as_array) {
+            let mut guard = overrides.lock().expect("override lock poisoned");
+            for v in arr {
+                if let Some(faction) = v.as_str() {
+                    if !matches!(faction, "red" | "blue") {
+                        return Err(format!(
+                            "invalid faction '{faction}'; expected 'red' or 'blue'"
+                        ));
+                    }
+                    for e in &scenario.entities {
+                        if matches!(
+                            e.kind.as_str(),
+                            "GroundUnit" | "LogisticsUnit" | "MedicalUnit"
+                        ) && text(e, "team") == faction
+                        {
+                            guard.controlled.insert(e.id.clone());
+                        }
+                    }
+                }
+            }
+        }
         if let Some(arr) = args.get("controlled_units").and_then(Value::as_array) {
             let mut guard = overrides.lock().expect("override lock poisoned");
             for v in arr {
@@ -719,6 +815,18 @@ impl GroundSimMcpServer {
             .get(unit_id)
             .ok_or_else(|| format!("unknown unit '{unit_id}'"))?;
         let team = text(unit, "team").to_owned();
+        if let Some(expected_faction) = args.get("faction").and_then(Value::as_str) {
+            if !matches!(expected_faction, "red" | "blue") {
+                return Err(format!(
+                    "invalid faction '{expected_faction}'; expected 'red' or 'blue'"
+                ));
+            }
+            if team != expected_faction {
+                return Err(format!(
+                    "faction '{expected_faction}' cannot command unit '{unit_id}' (belongs to '{team}')"
+                ));
+            }
+        }
         let (ax, ay) = (number(unit, "x"), number(unit, "y"));
 
         let queued_action = match action_name {
@@ -831,6 +939,262 @@ impl GroundSimMcpServer {
         }))
     }
 
+    fn parse_faction(args: &Value) -> Result<&str, String> {
+        let faction = args
+            .get("faction")
+            .and_then(Value::as_str)
+            .ok_or("missing required parameter 'faction' ('red' or 'blue')")?;
+        if !matches!(faction, "red" | "blue") {
+            return Err(format!(
+                "invalid faction '{faction}'; expected 'red' or 'blue'"
+            ));
+        }
+        Ok(faction)
+    }
+
+    fn tool_claim_faction(&mut self, args: &Value) -> Result<Value, String> {
+        let faction = Self::parse_faction(args)?.to_owned();
+        let coord = self.coord()?;
+        let ids: Vec<String> = coord
+            .simulation
+            .world
+            .entities
+            .values()
+            .filter(|e| {
+                matches!(
+                    e.kind.as_str(),
+                    "GroundUnit" | "LogisticsUnit" | "MedicalUnit"
+                ) && text(e, "team") == faction
+            })
+            .map(|e| e.id.clone())
+            .collect();
+        let mut guard = self.overrides.lock().expect("override lock poisoned");
+        for id in &ids {
+            guard.controlled.insert(id.clone());
+        }
+        Ok(json!({
+            "faction": faction,
+            "llm_controlled": true,
+            "claimed_units": ids,
+        }))
+    }
+
+    fn tool_release_faction(&mut self, args: &Value) -> Result<Value, String> {
+        let faction = Self::parse_faction(args)?.to_owned();
+        let coord = self.coord()?;
+        let ids: Vec<String> = coord
+            .simulation
+            .world
+            .entities
+            .values()
+            .filter(|e| {
+                matches!(
+                    e.kind.as_str(),
+                    "GroundUnit" | "LogisticsUnit" | "MedicalUnit"
+                ) && text(e, "team") == faction
+            })
+            .map(|e| e.id.clone())
+            .collect();
+        let mut guard = self.overrides.lock().expect("override lock poisoned");
+        for id in &ids {
+            guard.controlled.remove(id);
+            guard.queued.remove(id);
+        }
+        Ok(json!({
+            "faction": faction,
+            "llm_controlled": false,
+            "released_units": ids,
+        }))
+    }
+
+    fn tool_get_faction_view(&self, args: &Value) -> Result<Value, String> {
+        let faction = Self::parse_faction(args)?;
+        let coord = self.coord()?;
+        let world = &coord.simulation.world;
+        let controlled = self
+            .overrides
+            .lock()
+            .expect("override lock poisoned")
+            .controlled
+            .clone();
+        let (width, height) = world
+            .entities
+            .values()
+            .find(|e| e.kind == "Environment")
+            .map(|e| (number(e, "width"), number(e, "height")))
+            .unwrap_or((50, 25));
+
+        let own_group_id = format!("group-{faction}");
+        let own_score = world
+            .entities
+            .get(&own_group_id)
+            .map(|e| number(e, "score"))
+            .unwrap_or(0);
+
+        let sd_stocks = coord
+            .sd
+            .snapshot(&[
+                format!("{faction}_ammo"),
+                format!("{faction}_fuel"),
+                format!("{faction}_food"),
+                format!("{faction}_medical_supplies"),
+                format!("{faction}_service_availability"),
+            ])
+            .unwrap_or_default();
+
+        let alive_friendlies: Vec<&Entity> = world
+            .entities
+            .values()
+            .filter(|e| is_alive(e) && text(e, "team") == faction)
+            .collect();
+
+        let mut friendly_units = Vec::new();
+        let mut friendly_depot = Value::Null;
+        let mut objective_zones = Vec::new();
+
+        for e in world.entities.values() {
+            if e.kind == "GameZone" {
+                objective_zones.push(json!({
+                    "id": e.id,
+                    "x": number(e, "x"),
+                    "y": number(e, "y"),
+                }));
+                continue;
+            }
+            if text(e, "team") != faction {
+                continue;
+            }
+            if e.kind == "SupplyDepot" {
+                friendly_depot = json!({
+                    "id": e.id,
+                    "x": number(e, "x"),
+                    "y": number(e, "y"),
+                    "shield": number(e, "shield"),
+                    "destroyed": e.properties.get("destroyed").and_then(Value::as_bool) == Some(true),
+                });
+                continue;
+            }
+            if !matches!(
+                e.kind.as_str(),
+                "GroundUnit" | "LogisticsUnit" | "MedicalUnit"
+            ) {
+                continue;
+            }
+            let (ax, ay) = (number(e, "x"), number(e, "y"));
+            let hex_moves: Vec<Value> = hex_dirs(ay)
+                .into_iter()
+                .enumerate()
+                .map(|(i, (dx, dy))| {
+                    let (nx, ny) = (ax + dx, ay + dy);
+                    let in_bounds = nx >= 0 && ny >= 0 && nx < width && ny < height;
+                    let occupied_by = world
+                        .entities
+                        .values()
+                        .find(|o| {
+                            o.id != e.id
+                                && is_alive(o)
+                                && number(o, "x") == nx
+                                && number(o, "y") == ny
+                        })
+                        .map(|o| o.id.clone());
+                    json!({
+                        "direction": HEX_DIR_NAMES[i],
+                        "x": nx,
+                        "y": ny,
+                        "passable": in_bounds && occupied_by.is_none(),
+                    })
+                })
+                .collect();
+
+            friendly_units.push(json!({
+                "id": e.id,
+                "kind": e.kind,
+                "alive": is_alive(e),
+                "x": ax,
+                "y": ay,
+                "bearing": e.properties.get("bearing").and_then(Value::as_i64).unwrap_or_else(|| default_bearing(faction)),
+                "shield": number(e, "shield"),
+                "radar": number(e, "radar"),
+                "weapon_range": number(e, "weapon_range"),
+                "resources": e.resources,
+                "capabilities": e.capabilities,
+                "llm_controlled": controlled.contains(&e.id),
+                "hex_moves": hex_moves,
+            }));
+        }
+
+        // Strict fog-of-war: only include hostile entities within radar range of at least one alive friendly unit.
+        let mut spotted_enemies = Vec::new();
+        for enemy in world.entities.values() {
+            if !matches!(
+                enemy.kind.as_str(),
+                "GroundUnit" | "LogisticsUnit" | "MedicalUnit" | "SupplyDepot"
+            ) || text(enemy, "team") == faction
+            {
+                continue;
+            }
+            if enemy.properties.get("destroyed").and_then(Value::as_bool) == Some(true) {
+                continue;
+            }
+            let (ex, ey) = (number(enemy, "x"), number(enemy, "y"));
+            let spotters: Vec<String> = alive_friendlies
+                .iter()
+                .filter(|f| {
+                    let r = number(f, "radar").max(0);
+                    let dx = number(f, "x") - ex;
+                    let dy = number(f, "y") - ey;
+                    dx * dx + dy * dy <= r * r
+                })
+                .map(|f| f.id.clone())
+                .collect();
+            if !spotters.is_empty() {
+                spotted_enemies.push(json!({
+                    "id": enemy.id,
+                    "kind": enemy.kind,
+                    "x": ex,
+                    "y": ey,
+                    "shield": number(enemy, "shield"),
+                    "bearing": enemy.properties.get("bearing").and_then(Value::as_i64).unwrap_or_else(|| default_bearing(text(enemy, "team"))),
+                    "spotted_by": spotters,
+                }));
+            }
+        }
+
+        Ok(json!({
+            "tick": world.tick,
+            "lifecycle": format!("{:?}", coord.lifecycle()),
+            "faction": faction,
+            "score": own_score,
+            "map": { "topology": "odd-r-hex", "width": width, "height": height },
+            "sd_stocks": sd_stocks,
+            "friendly_depot": friendly_depot,
+            "friendly_units": friendly_units,
+            "spotted_enemies": spotted_enemies,
+            "objective_zones": objective_zones,
+        }))
+    }
+
+    fn tool_command_faction(&mut self, args: &Value) -> Result<Value, String> {
+        let faction = Self::parse_faction(args)?.to_owned();
+        let orders = args
+            .get("orders")
+            .and_then(Value::as_array)
+            .ok_or("missing required array 'orders'")?;
+        let mut accepted = Vec::new();
+        for order in orders {
+            let mut scoped = order.clone();
+            if let Some(obj) = scoped.as_object_mut() {
+                obj.insert("faction".into(), json!(faction));
+            }
+            accepted.push(self.tool_command_unit(&scoped)?);
+        }
+        Ok(json!({
+            "faction": faction,
+            "queued_count": accepted.len(),
+            "orders": accepted,
+        }))
+    }
+
     fn tool_step_simulation(&mut self, args: &Value) -> Result<Value, String> {
         let ticks = args
             .get("ticks")
@@ -863,21 +1227,28 @@ impl GroundSimMcpServer {
             .controlled
             .clone();
 
-        let unit_events: Vec<Value> = captured
-            .into_iter()
-            .filter(|ev| {
-                ev.entity_id
-                    .as_ref()
-                    .is_some_and(|id| controlled.contains(id))
-            })
-            .map(|ev| {
-                json!({
+        let mut unit_events = Vec::new();
+        let mut red_events = Vec::new();
+        let mut blue_events = Vec::new();
+        for ev in captured {
+            if let Some(id) = ev.entity_id.as_ref()
+                && controlled.contains(id)
+            {
+                let item = json!({
                     "event_type": ev.event_type,
                     "entity_id": ev.entity_id,
                     "payload": ev.payload,
-                })
-            })
-            .collect();
+                });
+                if let Some(ent) = self.coord()?.simulation.world.entities.get(id) {
+                    match text(ent, "team") {
+                        "red" => red_events.push(item.clone()),
+                        "blue" => blue_events.push(item.clone()),
+                        _ => {}
+                    }
+                }
+                unit_events.push(item);
+            }
+        }
 
         let summary = self.tool_battlefield_summary()?;
         let mut controlled_states = Vec::new();
@@ -891,6 +1262,8 @@ impl GroundSimMcpServer {
             "ticks_advanced": stepped,
             "battlefield": summary,
             "controlled_unit_events": unit_events,
+            "red_events": red_events,
+            "blue_events": blue_events,
             "controlled_units": controlled_states,
         }))
     }
