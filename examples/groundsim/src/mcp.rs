@@ -20,7 +20,8 @@ use digitalrust_simulation_hybrid::{
 use digitalrust_simulation_krabmaga::Krabmaga;
 use serde_json::{Value, json};
 use std::collections::{BTreeMap, BTreeSet};
-use std::sync::{Arc, Mutex};
+use std::sync::{Arc, Condvar, Mutex};
+use std::time::Duration;
 
 /// Direction names matching `crate::hex_dirs(y)` order: E, SE, SW, W, NW, NE.
 const HEX_DIR_NAMES: [&str; 6] = ["E", "SE", "SW", "W", "NW", "NE"];
@@ -164,6 +165,11 @@ pub struct GroundSimMcpServer {
     coordinator: Option<McpCoordinator>,
     overrides: Arc<Mutex<OverrideState>>,
     events: EventBufferPublisher,
+    /// Factions that have called `commit_turn` for the current tick.
+    committed_factions: BTreeSet<String>,
+    /// Last tick's per-faction events cached so both waiting clients receive their own events.
+    last_red_events: Vec<Value>,
+    last_blue_events: Vec<Value>,
 }
 
 impl GroundSimMcpServer {
@@ -173,6 +179,19 @@ impl GroundSimMcpServer {
 
     /// Handle a single JSON-RPC 2.0 request object; returns `None` for notifications.
     pub fn handle_jsonrpc(&mut self, req: &Value) -> Option<Value> {
+        let client_faction = req
+            .get("_client_faction")
+            .and_then(Value::as_str)
+            .map(str::to_owned);
+        self.handle_jsonrpc_for_faction(req, client_faction.as_deref())
+    }
+
+    /// Handle a single JSON-RPC 2.0 request with optional enforced client faction scope (`red` | `blue`).
+    pub fn handle_jsonrpc_for_faction(
+        &mut self,
+        req: &Value,
+        client_faction: Option<&str>,
+    ) -> Option<Value> {
         let id = req.get("id").cloned();
         let method = req.get("method").and_then(Value::as_str).unwrap_or("");
         let params = req.get("params").cloned().unwrap_or_else(|| json!({}));
@@ -184,25 +203,33 @@ impl GroundSimMcpServer {
         let id = id.unwrap_or(Value::Null);
 
         match method {
-            "initialize" => Some(json!({
-                "jsonrpc": "2.0",
-                "id": id,
-                "result": {
-                    "protocolVersion": "2024-11-05",
-                    "capabilities": {
-                        "tools": {},
-                        "resources": {},
-                        "prompts": {}
-                    },
-                    "serverInfo": {
-                        "name": "groundsim-mcp",
-                        "version": env!("CARGO_PKG_VERSION")
-                    },
-                    "instructions": format!(
-                        "Connected to GroundSim 2.0 MCP Server. Before issuing commands, load the GroundSim Commander skill via resource `{COMMANDER_SKILL_URI}`, prompt `play_groundsim`, or tool `get_game_skill`."
-                    )
-                }
-            })),
+            "initialize" => {
+                let role_hint = match client_faction {
+                    Some(f) => format!(
+                        " You are scoped to faction `{f}` (fog of war and command isolation enforced). Call `get_faction_view`, `command_faction`, and `commit_turn` each turn."
+                    ),
+                    None => String::new(),
+                };
+                Some(json!({
+                    "jsonrpc": "2.0",
+                    "id": id,
+                    "result": {
+                        "protocolVersion": "2024-11-05",
+                        "capabilities": {
+                            "tools": {},
+                            "resources": {},
+                            "prompts": {}
+                        },
+                        "serverInfo": {
+                            "name": "groundsim-mcp",
+                            "version": env!("CARGO_PKG_VERSION")
+                        },
+                        "instructions": format!(
+                            "Connected to GroundSim 2.0 MCP Server. Before issuing commands, load the GroundSim Commander skill via resource `{COMMANDER_SKILL_URI}`, prompt `play_groundsim`, or tool `get_game_skill`.{role_hint}"
+                        )
+                    }
+                }))
+            }
             "ping" => Some(json!({
                 "jsonrpc": "2.0",
                 "id": id,
@@ -303,10 +330,22 @@ impl GroundSimMcpServer {
             })),
             "tools/call" => {
                 let name = params.get("name").and_then(Value::as_str).unwrap_or("");
-                let args = params
+                let mut args = params
                     .get("arguments")
                     .cloned()
                     .unwrap_or_else(|| json!({}));
+                if let Some(cf) = client_faction
+                    && let Err(err) = Self::enforce_client_faction(name, &mut args, cf)
+                {
+                    return Some(json!({
+                        "jsonrpc": "2.0",
+                        "id": id,
+                        "result": {
+                            "content": [{ "type": "text", "text": err }],
+                            "isError": true
+                        }
+                    }));
+                }
                 match self.call_tool(name, &args) {
                     Ok(payload) => Some(json!({
                         "jsonrpc": "2.0",
@@ -516,6 +555,16 @@ impl GroundSimMcpServer {
                 }
             },
             {
+                "name": "commit_turn",
+                "description": "Signal that your faction has finished submitting orders for the current tick. In dual-LLM arena mode, waits until the opposing faction also commits, then advances the simulation by 1 tick and returns your faction's events and updated fog-of-war view.",
+                "inputSchema": {
+                    "type": "object",
+                    "properties": {
+                        "faction": { "type": "string", "enum": ["red", "blue"] }
+                    }
+                }
+            },
+            {
                 "name": "step_simulation",
                 "description": "Advance the hybrid simulation by N ticks (default 1), executing queued LLM unit commands alongside autonomous AI and System Dynamics stocks.",
                 "inputSchema": {
@@ -553,6 +602,7 @@ impl GroundSimMcpServer {
             "get_faction_view" => self.tool_get_faction_view(args),
             "command_unit" => self.tool_command_unit(args),
             "command_faction" => self.tool_command_faction(args),
+            "commit_turn" => self.tool_commit_turn(args),
             "step_simulation" => self.tool_step_simulation(args),
             "get_battlefield_summary" => self.tool_battlefield_summary(),
             other => Err(format!("unknown tool '{other}'")),
@@ -680,6 +730,9 @@ impl GroundSimMcpServer {
         self.coordinator = Some(coord);
         self.overrides = overrides;
         self.events = events;
+        self.committed_factions.clear();
+        self.last_red_events.clear();
+        self.last_blue_events.clear();
 
         Ok(json!({
             "status": "started",
@@ -1426,5 +1479,311 @@ impl GroundSimMcpServer {
             "blue_ground_alive": blue_alive,
             "sd_stocks": sd_snapshot,
         }))
+    }
+
+    fn enforce_client_faction(
+        tool_name: &str,
+        args: &mut Value,
+        client_faction: &str,
+    ) -> Result<(), String> {
+        match tool_name {
+            "get_game_skill" => Ok(()),
+            "get_faction_view" | "claim_faction" | "release_faction" | "command_faction"
+            | "commit_turn" => {
+                if let Some(req_f) = args.get("faction").and_then(Value::as_str)
+                    && req_f != client_faction
+                {
+                    return Err(format!(
+                        "client is locked to faction '{client_faction}' and cannot access '{req_f}'"
+                    ));
+                }
+                if let Some(map) = args.as_object_mut() {
+                    map.insert("faction".into(), json!(client_faction));
+                }
+                Ok(())
+            }
+            "command_unit" => {
+                if let Some(map) = args.as_object_mut() {
+                    map.insert("faction".into(), json!(client_faction));
+                }
+                Ok(())
+            }
+            "list_units" => {
+                if let Some(req_t) = args.get("team").and_then(Value::as_str)
+                    && req_t != client_faction
+                {
+                    return Err(format!(
+                        "fog of war: faction '{client_faction}' cannot list '{req_t}' units; use get_faction_view"
+                    ));
+                }
+                if let Some(map) = args.as_object_mut() {
+                    map.insert("team".into(), json!(client_faction));
+                }
+                Ok(())
+            }
+            "get_unit_state" | "claim_unit" | "release_unit" => {
+                let uid = args.get("unit_id").and_then(Value::as_str).unwrap_or("");
+                if !uid.starts_with(&format!("{client_faction}-")) {
+                    return Err(format!(
+                        "fog of war: faction '{client_faction}' cannot access unit '{uid}'"
+                    ));
+                }
+                Ok(())
+            }
+            "get_battlefield_summary" | "start_session" | "step_simulation" => Err(format!(
+                "tool '{tool_name}' is reserved for the arena host; faction '{client_faction}' should use get_faction_view, command_faction, and commit_turn"
+            )),
+            _ => Ok(()),
+        }
+    }
+
+    fn required_commit_factions(&self) -> BTreeSet<String> {
+        let mut req = BTreeSet::new();
+        let Ok(coord) = self.coord() else {
+            return req;
+        };
+        let controlled = self
+            .overrides
+            .lock()
+            .expect("override lock poisoned")
+            .controlled
+            .clone();
+        for id in &controlled {
+            if let Some(e) = coord.simulation.world.entities.get(id)
+                && is_alive(e)
+            {
+                let team = text(e, "team");
+                if matches!(team, "red" | "blue") {
+                    req.insert(team.to_owned());
+                }
+            }
+        }
+        req
+    }
+
+    fn tool_commit_turn(&mut self, args: &Value) -> Result<Value, String> {
+        let faction = Self::parse_faction(args)?.to_owned();
+        let current_tick = self.coord()?.simulation.world.tick;
+        self.committed_factions.insert(faction.clone());
+
+        let needed = self.required_commit_factions();
+        let all_ready = needed.is_empty() || needed.is_subset(&self.committed_factions);
+        if all_ready {
+            self.committed_factions.clear();
+            let stepped = self.tool_step_simulation(&json!({ "ticks": 1 }))?;
+            self.last_red_events = stepped["red_events"]
+                .as_array()
+                .cloned()
+                .unwrap_or_default();
+            self.last_blue_events = stepped["blue_events"]
+                .as_array()
+                .cloned()
+                .unwrap_or_default();
+            let view = self.tool_get_faction_view(&json!({ "faction": faction }))?;
+            let evs = if faction == "red" {
+                self.last_red_events.clone()
+            } else {
+                self.last_blue_events.clone()
+            };
+            Ok(json!({
+                "status": "tick_advanced",
+                "previous_tick": current_tick,
+                "tick": view["tick"],
+                "faction_events": evs,
+                "faction_view": view,
+            }))
+        } else {
+            Ok(json!({
+                "status": "waiting_for_opponent",
+                "tick": current_tick,
+                "committed": self.committed_factions.iter().cloned().collect::<Vec<_>>(),
+            }))
+        }
+    }
+
+    pub fn current_tick(&self) -> Option<u64> {
+        self.coordinator.as_ref().map(|c| c.simulation.world.tick)
+    }
+
+    pub fn last_events_for(&self, faction: &str) -> Vec<Value> {
+        if faction == "red" {
+            self.last_red_events.clone()
+        } else {
+            self.last_blue_events.clone()
+        }
+    }
+}
+
+/// Thread-safe shared arena wrapper that coordinates two concurrent MCP clients (Red and Blue)
+/// against one GroundSim 2.0 session using a `Condvar` turn barrier on `commit_turn`.
+#[derive(Clone, Default)]
+pub struct SharedArena {
+    inner: Arc<(Mutex<GroundSimMcpServer>, Condvar)>,
+}
+
+impl SharedArena {
+    pub fn new() -> Self {
+        Self::default()
+    }
+
+    pub fn start_dual_match(
+        &self,
+        experiment: &str,
+        seed: u64,
+        duration_ticks: u64,
+    ) -> Result<Value, String> {
+        let (lock, cv) = &*self.inner;
+        let mut srv = lock.lock().expect("arena lock poisoned");
+        let res = srv.call_tool(
+            "start_session",
+            &json!({
+                "experiment": experiment,
+                "seed": seed,
+                "duration_ticks": duration_ticks,
+                "controlled_factions": ["red", "blue"],
+            }),
+        );
+        cv.notify_all();
+        res
+    }
+
+    /// Handle a JSON-RPC 2.0 request from a client, blocking cleanly on `commit_turn` until
+    /// both factions commit (or `turn_timeout` elapses).
+    pub fn handle_request(&self, req: &Value, turn_timeout: Duration) -> Option<Value> {
+        let client_faction = req
+            .get("_client_faction")
+            .and_then(Value::as_str)
+            .map(str::to_owned);
+        let method = req.get("method").and_then(Value::as_str).unwrap_or("");
+        let tool_name = req
+            .get("params")
+            .and_then(|p| p.get("name"))
+            .and_then(Value::as_str)
+            .unwrap_or("");
+
+        let (lock, cv) = &*self.inner;
+        let mut srv = lock.lock().expect("arena lock poisoned");
+
+        // Special blocking barrier path for `commit_turn` so two concurrent LLMs stay synchronized.
+        if method == "tools/call" && tool_name == "commit_turn" {
+            let id = req.get("id").cloned().unwrap_or(Value::Null);
+            let mut args = req
+                .get("params")
+                .and_then(|p| p.get("arguments"))
+                .cloned()
+                .unwrap_or_else(|| json!({}));
+            if let Some(cf) = client_faction.as_deref()
+                && let Err(err) =
+                    GroundSimMcpServer::enforce_client_faction("commit_turn", &mut args, cf)
+            {
+                return Some(json!({
+                    "jsonrpc": "2.0",
+                    "id": id,
+                    "result": { "content": [{ "type": "text", "text": err }], "isError": true }
+                }));
+            }
+            let faction = match args.get("faction").and_then(Value::as_str) {
+                Some(f @ ("red" | "blue")) => f.to_owned(),
+                _ => {
+                    return Some(json!({
+                        "jsonrpc": "2.0",
+                        "id": id,
+                        "result": { "content": [{ "type": "text", "text": "missing faction ('red' or 'blue')" }], "isError": true }
+                    }));
+                }
+            };
+            let start_tick = match srv.current_tick() {
+                Some(t) => t,
+                None => {
+                    return Some(json!({
+                        "jsonrpc": "2.0",
+                        "id": id,
+                        "result": { "content": [{ "type": "text", "text": "no active match yet; wait for host to start the simulation" }], "isError": true }
+                    }));
+                }
+            };
+
+            let first = srv.tool_commit_turn(&json!({ "faction": faction }));
+            match first {
+                Ok(val) if val["status"] == "tick_advanced" => {
+                    cv.notify_all();
+                    return Some(json!({
+                        "jsonrpc": "2.0",
+                        "id": id,
+                        "result": {
+                            "content": [{
+                                "type": "text",
+                                "text": serde_json::to_string_pretty(&val).unwrap_or_else(|_| val.to_string())
+                            }],
+                            "isError": false
+                        }
+                    }));
+                }
+                Ok(_) => {
+                    // Wait until the opponent commits and advances `current_tick`, or timeout.
+                    let deadline = std::time::Instant::now() + turn_timeout;
+                    while srv.current_tick() == Some(start_tick) {
+                        let now = std::time::Instant::now();
+                        if now >= deadline {
+                            let timeout_val = json!({
+                                "status": "waiting_timeout",
+                                "tick": start_tick,
+                                "message": "Timed out waiting for opponent to commit turn; call commit_turn again when ready."
+                            });
+                            return Some(json!({
+                                "jsonrpc": "2.0",
+                                "id": id,
+                                "result": {
+                                    "content": [{
+                                        "type": "text",
+                                        "text": serde_json::to_string_pretty(&timeout_val).unwrap_or_else(|_| timeout_val.to_string())
+                                    }],
+                                    "isError": false
+                                }
+                            }));
+                        }
+                        let (guard, _) = cv
+                            .wait_timeout(srv, deadline - now)
+                            .expect("arena condvar poisoned");
+                        srv = guard;
+                    }
+                    let view = srv
+                        .tool_get_faction_view(&json!({ "faction": faction }))
+                        .unwrap_or_else(|e| json!({ "error": e }));
+                    let evs = srv.last_events_for(&faction);
+                    let payload = json!({
+                        "status": "tick_advanced",
+                        "previous_tick": start_tick,
+                        "tick": view["tick"],
+                        "faction_events": evs,
+                        "faction_view": view,
+                    });
+                    return Some(json!({
+                        "jsonrpc": "2.0",
+                        "id": id,
+                        "result": {
+                            "content": [{
+                                "type": "text",
+                                "text": serde_json::to_string_pretty(&payload).unwrap_or_else(|_| payload.to_string())
+                            }],
+                            "isError": false
+                        }
+                    }));
+                }
+                Err(err) => {
+                    return Some(json!({
+                        "jsonrpc": "2.0",
+                        "id": id,
+                        "result": { "content": [{ "type": "text", "text": err }], "isError": true }
+                    }));
+                }
+            }
+        }
+
+        let resp = srv.handle_jsonrpc_for_faction(req, client_faction.as_deref());
+        if method == "tools/call" && matches!(tool_name, "start_session" | "step_simulation") {
+            cv.notify_all();
+        }
+        resp
     }
 }

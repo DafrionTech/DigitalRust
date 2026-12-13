@@ -328,3 +328,144 @@ fn mcp_server_serves_commander_skill_via_initialize_resource_prompt_and_tool() {
             .contains("GroundSim 2.0")
     );
 }
+
+#[test]
+fn shared_arena_synchronizes_two_concurrent_faction_clients_with_fog_of_war() {
+    use groundsim::mcp::SharedArena;
+    use std::thread;
+    use std::time::Duration;
+
+    let arena = SharedArena::new();
+    arena.start_dual_match("a", 42, 30).unwrap();
+
+    // Red cannot peek at Blue's view or global summary when scoped to `_client_faction: "red"`.
+    let peek_err = arena
+        .handle_request(
+            &json!({
+                "jsonrpc": "2.0",
+                "id": 1,
+                "_client_faction": "red",
+                "method": "tools/call",
+                "params": { "name": "get_faction_view", "arguments": { "faction": "blue" } }
+            }),
+            Duration::from_secs(5),
+        )
+        .unwrap();
+    assert_eq!(peek_err["result"]["isError"], true);
+
+    let summary_err = arena
+        .handle_request(
+            &json!({
+                "jsonrpc": "2.0",
+                "id": 2,
+                "_client_faction": "red",
+                "method": "tools/call",
+                "params": { "name": "get_battlefield_summary", "arguments": {} }
+            }),
+            Duration::from_secs(5),
+        )
+        .unwrap();
+    assert_eq!(summary_err["result"]["isError"], true);
+
+    // Spawn two concurrent threads: Red (Sonnet) and Blue (Terra) submitting orders & committing turn.
+    let arena_red = arena.clone();
+    let red_handle = thread::spawn(move || {
+        let cmd = arena_red
+            .handle_request(
+                &json!({
+                    "jsonrpc": "2.0",
+                    "id": 10,
+                    "_client_faction": "red",
+                    "method": "tools/call",
+                    "params": {
+                        "name": "command_faction",
+                        "arguments": {
+                            "orders": [{ "unit_id": "red-1", "action": "move", "direction": "E" }]
+                        }
+                    }
+                }),
+                Duration::from_secs(5),
+            )
+            .unwrap();
+        assert_eq!(cmd["result"]["isError"], false);
+
+        let commit = arena_red
+            .handle_request(
+                &json!({
+                    "jsonrpc": "2.0",
+                    "id": 11,
+                    "_client_faction": "red",
+                    "method": "tools/call",
+                    "params": { "name": "commit_turn", "arguments": {} }
+                }),
+                Duration::from_secs(5),
+            )
+            .unwrap();
+        assert_eq!(commit["result"]["isError"], false);
+        serde_json::from_str::<Value>(commit["result"]["content"][0]["text"].as_str().unwrap())
+            .unwrap()
+    });
+
+    let arena_blue = arena.clone();
+    let blue_handle = thread::spawn(move || {
+        // Small delay so Red enters the Condvar wait barrier first.
+        thread::sleep(Duration::from_millis(40));
+        let cmd = arena_blue
+            .handle_request(
+                &json!({
+                    "jsonrpc": "2.0",
+                    "id": 20,
+                    "_client_faction": "blue",
+                    "method": "tools/call",
+                    "params": {
+                        "name": "command_faction",
+                        "arguments": {
+                            "orders": [{ "unit_id": "blue-1", "action": "move", "direction": "W" }]
+                        }
+                    }
+                }),
+                Duration::from_secs(5),
+            )
+            .unwrap();
+        assert_eq!(cmd["result"]["isError"], false);
+
+        let commit = arena_blue
+            .handle_request(
+                &json!({
+                    "jsonrpc": "2.0",
+                    "id": 21,
+                    "_client_faction": "blue",
+                    "method": "tools/call",
+                    "params": { "name": "commit_turn", "arguments": {} }
+                }),
+                Duration::from_secs(5),
+            )
+            .unwrap();
+        assert_eq!(commit["result"]["isError"], false);
+        serde_json::from_str::<Value>(commit["result"]["content"][0]["text"].as_str().unwrap())
+            .unwrap()
+    });
+
+    let red_res = red_handle.join().unwrap();
+    let blue_res = blue_handle.join().unwrap();
+    assert_eq!(red_res["status"], "tick_advanced");
+    assert_eq!(red_res["tick"], 1);
+    assert_eq!(blue_res["status"], "tick_advanced");
+    assert_eq!(blue_res["tick"], 1);
+    assert_eq!(red_res["faction_view"]["faction"], "red");
+    assert_eq!(blue_res["faction_view"]["faction"], "blue");
+    assert!(
+        red_res["faction_events"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .any(|e| e["entity_id"] == "red-1" && e["event_type"] == "action.completed")
+    );
+    assert!(
+        blue_res["faction_events"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .any(|e| e["entity_id"] == "blue-1" && e["event_type"] == "action.completed")
+    );
+}
