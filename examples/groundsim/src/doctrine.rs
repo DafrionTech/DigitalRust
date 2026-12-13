@@ -590,6 +590,17 @@ fn utility_propose(
         }
     };
 
+    let max_sh = if my_shield > 3
+        || observation
+            .entities
+            .iter()
+            .filter(|e| e.kind == "GroundUnit")
+            .any(|e| number(e, "shield") > 3)
+    {
+        8
+    } else {
+        3
+    };
     for enemy in &enemies {
         let d2 = dist_sq(ax, ay, enemy.x, enemy.y);
         if d2 > wr_sq {
@@ -600,7 +611,7 @@ fn utility_propose(
         } else {
             0
         };
-        let wound_bonus = w.wound_weight * (3 - enemy.shield.clamp(0, 3));
+        let wound_bonus = w.wound_weight * (max_sh - enemy.shield.clamp(0, max_sh));
         let focus_synergy = if squad_mates
             .iter()
             .any(|a| dist_sq(a.x, a.y, enemy.x, enemy.y) <= wr_sq)
@@ -1354,29 +1365,23 @@ pub fn run_comparison_with_bundle(
             .count() as u64;
         summary.red_survivors += red_alive;
         summary.blue_survivors += blue_alive;
-        let red_total = sim
-            .world
-            .entities
-            .get("red")
-            .map(|e| number(e, "score"))
-            .unwrap_or(0);
-        let blue_total = sim
-            .world
-            .entities
-            .get("blue")
-            .map(|e| number(e, "score"))
-            .unwrap_or(0);
-        let red_zone = sim
-            .world
-            .entities
-            .get("red")
+        let find_group = |team: &str| {
+            sim.world.entities.values().find(|e| {
+                e.kind == "Group"
+                    && (text(e, "team") == team
+                        || e.id == team
+                        || e.id == format!("group-{team}"))
+            })
+        };
+        let red_group = find_group("red");
+        let blue_group = find_group("blue");
+        let red_total = red_group.map(|e| number(e, "score")).unwrap_or(0);
+        let blue_total = blue_group.map(|e| number(e, "score")).unwrap_or(0);
+        let red_zone = red_group
             .and_then(|e| e.beliefs.get("zone_score"))
             .and_then(Value::as_i64)
             .unwrap_or(0);
-        let blue_zone = sim
-            .world
-            .entities
-            .get("blue")
+        let blue_zone = blue_group
             .and_then(|e| e.beliefs.get("zone_score"))
             .and_then(Value::as_i64)
             .unwrap_or(0);
@@ -1384,16 +1389,18 @@ pub fn run_comparison_with_bundle(
         summary.blue_score += blue_total;
         summary.red_zone_score += red_zone;
         summary.blue_zone_score += blue_zone;
+        let red_group_id = red_group.map(|e| e.id.as_str()).unwrap_or("red");
+        let blue_group_id = blue_group.map(|e| e.id.as_str()).unwrap_or("blue");
         let red_won = sim
             .world
             .goals
             .iter()
-            .any(|g| g.id == "red-goal" && g.status == GoalStatus::Achieved);
+            .any(|g| (g.id == "red-goal" || g.owner == red_group_id) && g.status == GoalStatus::Achieved);
         let blue_won = sim
             .world
             .goals
             .iter()
-            .any(|g| g.id == "blue-goal" && g.status == GoalStatus::Achieved);
+            .any(|g| (g.id == "blue-goal" || g.owner == blue_group_id) && g.status == GoalStatus::Achieved);
         match (red_won, blue_won) {
             (true, false) => summary.red_wins += 1,
             (false, true) => summary.blue_wins += 1,

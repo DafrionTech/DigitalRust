@@ -137,7 +137,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let args: Vec<String> = env::args().skip(1).collect();
     if args.iter().any(|a| a == "--help") {
         println!(
-            "groundsim [--daf] [--fast] [--console-only] [--red-ai fsm|bt|utility|goap|bdi|rl|mlp|mlp2|mlp3] [--blue-ai fsm|bt|utility|goap|bdi|rl|mlp|mlp2|mlp3] [--mlp-weights FILE] [--mlp2-weights FILE] [--mlp3-weights FILE] [--compare N] [--tick-ms MS] [--time-scale FACTOR] [--move-delay-ms MS] [--model FILE] [--scenario FILE] [--journal FILE] [--run-id ID]\nCommands on stdin: pause, resume, stop"
+            "groundsim [--daf] [--fast] [--console-only] [--red-ai fsm|bt|utility|goap|bdi|rl|mlp|mlp2|mlp3|mlp4|mlp5] [--blue-ai fsm|bt|utility|goap|bdi|rl|mlp|mlp2|mlp3|mlp4|mlp5] [--mlp-weights FILE] [--mlp2-weights FILE] [--mlp3-weights FILE] [--mlp4-weights FILE] [--mlp5-weights FILE] [--compare N] [--tick-ms MS] [--time-scale FACTOR] [--move-delay-ms MS] [--model FILE] [--scenario FILE] [--journal FILE] [--run-id ID]\nCommands on stdin: pause, resume, stop"
         );
         return Ok(());
     }
@@ -165,6 +165,8 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         "--mlp-weights",
         "--mlp2-weights",
         "--mlp3-weights",
+        "--mlp4-weights",
+        "--mlp5-weights",
         "--compare",
     ];
     for (i, arg) in args.iter().enumerate() {
@@ -213,6 +215,9 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         .map(|v| v.parse::<u64>())
         .transpose()
         .map_err(|_| "--compare must be a positive integer")?;
+    if compare_seeds == Some(0) {
+        return Err("--compare must be greater than 0".into());
+    }
     let daf = args.iter().any(|a| a == "--daf");
     let prefix = if daf { "daf" } else { "ground" };
     let model: Metamodel = match option("--model")? {
@@ -257,6 +262,26 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     } else {
         Arc::new(MlpV3Policy::default())
     };
+    let mlp4_policy = if red_ai == Doctrine::Mlp4 || blue_ai == Doctrine::Mlp4 {
+        let path = option("--mlp4-weights")?
+            .unwrap_or_else(|| format!("{}/data/mlp4-policy.json", env!("CARGO_MANIFEST_DIR")));
+        let raw = fs::read_to_string(&path).map_err(|e| {
+            format!("failed to read MLP-v4 weights at '{path}': {e}")
+        })?;
+        Arc::new(serde_json::from_str::<MlpV3Policy>(&raw)?)
+    } else {
+        Arc::new(MlpV3Policy::default())
+    };
+    let mlp5_policy = if red_ai == Doctrine::Mlp5 || blue_ai == Doctrine::Mlp5 {
+        let path = option("--mlp5-weights")?
+            .unwrap_or_else(|| format!("{}/data/mlp5-policy.json", env!("CARGO_MANIFEST_DIR")));
+        let raw = fs::read_to_string(&path).map_err(|e| {
+            format!("failed to read MLP-v5 weights at '{path}': {e}")
+        })?;
+        Arc::new(serde_json::from_str::<MlpV3Policy>(&raw)?)
+    } else {
+        Arc::new(MlpV3Policy::default())
+    };
     if let Some(seeds) = compare_seeds {
         if daf {
             return Err("--compare is only supported for GroundSim scenarios".into());
@@ -272,7 +297,8 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                 mlp1: mlp_policy,
                 mlp2: mlp2_policy,
                 mlp3: mlp3_policy,
-                ..PolicyBundle::default()
+                mlp4: mlp4_policy,
+                mlp5: mlp5_policy,
             },
         )?;
         let n = s.seeds as f64;
@@ -352,7 +378,9 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                 TeamBehaviour::new(red_ai, blue_ai)
                     .with_mlp_policy(mlp_policy)
                     .with_mlp2_policy(mlp2_policy)
-                    .with_mlp3_policy(mlp3_policy),
+                    .with_mlp3_policy(mlp3_policy)
+                    .with_mlp4_policy(mlp4_policy)
+                    .with_mlp5_policy(mlp5_policy),
                 GroundRules,
                 publisher,
             )?,

@@ -253,18 +253,19 @@ fn train_rl_policy(model: &Metamodel, base_scenario: &Scenario) -> Result<Policy
         let candidates: Vec<PolicyWeights> = (0..4u64)
             .map(|k| mutate_weights(best, generation * 100 + k + 7))
             .collect();
-        let results: Mutex<Vec<(i64, PolicyWeights)>> = Mutex::new(Vec::new());
+        let results: Mutex<Vec<Option<(i64, PolicyWeights)>>> =
+            Mutex::new(vec![None; candidates.len()]);
         thread::scope(|s| {
-            for cand in candidates {
+            for (idx, cand) in candidates.into_iter().enumerate() {
                 let results = &results;
                 s.spawn(move || {
                     if let Ok(fit) = eval(cand) {
-                        results.lock().unwrap().push((fit, cand));
+                        results.lock().unwrap()[idx] = Some((fit, cand));
                     }
                 });
             }
         });
-        for (fit, cand) in results.into_inner().unwrap() {
+        for (fit, cand) in results.into_inner().unwrap().into_iter().flatten() {
             if fit > best_fit {
                 best_fit = fit;
                 best = cand;

@@ -226,22 +226,46 @@ fn experiment_f_information_delay_lags_behind_authoritative_sd_state() {
     )
     .unwrap();
     coord.start().unwrap();
-    for _ in 0..10 {
+    let mut live_fuel_history = Vec::new();
+    let mut observed_lag = false;
+    for tick in 1..=20 {
         coord.step().unwrap();
+        let env = coord
+            .simulation
+            .world
+            .entities
+            .values()
+            .find(|e| e.kind == "Environment")
+            .unwrap();
+        let live_fuel = env.beliefs.get("red_fuel").and_then(|v| v.as_f64()).unwrap();
+        let delayed_fuel = env
+            .beliefs
+            .get("delayed_red_fuel")
+            .and_then(|v| v.as_f64())
+            .unwrap();
+        // Support units must observe the delayed SD value, not the instantaneous value.
+        let log_fuel = coord.simulation.world.entities["red-log-1"]
+            .beliefs
+            .get("red_fuel")
+            .and_then(|v| v.as_f64())
+            .unwrap();
+        assert!(
+            (log_fuel - delayed_fuel).abs() < 1e-6,
+            "tick {tick}: LogisticsUnit must observe delayed_red_fuel ({delayed_fuel}), got {log_fuel}"
+        );
+        live_fuel_history.push(live_fuel);
+        if live_fuel_history.len() > 6 {
+            let expected_delayed = live_fuel_history[live_fuel_history.len() - 7];
+            assert!(
+                (delayed_fuel - expected_delayed).abs() < 1e-6,
+                "tick {tick}: delayed_red_fuel ({delayed_fuel}) should match live value 6 ticks earlier ({expected_delayed})"
+            );
+            if (live_fuel - delayed_fuel).abs() > 1e-6 {
+                observed_lag = true;
+            }
+        }
     }
-    let env = coord
-        .simulation
-        .world
-        .entities
-        .values()
-        .find(|e| e.kind == "Environment")
-        .unwrap();
-    let live_disrupted = env.beliefs.get("red_service_availability").and_then(|v| v.as_f64());
-    let delayed_disrupted = env
-        .beliefs
-        .get("delayed_red_service_availability")
-        .and_then(|v| v.as_f64());
-    assert!(live_disrupted.is_some() && delayed_disrupted.is_some());
+    assert!(observed_lag, "expected delayed SD state to differ from live SD state");
     assert_eq!(coord.current_info_delay(), 6);
 }
 
@@ -503,7 +527,30 @@ fn logistics_must_load_at_supply_depot_and_conserves_abm_cargo() {
     let truck_ammo_before = world.entities["red-log-1"].resources["ammo"];
     assert!(truck_ammo_before > 0);
 
-    // 3. Transfer from truck to red-1 conserves exact integer cargo (-amt from truck, +amt to red-1).
+    // 3. Out-of-range transfer must be rejected; in-range transfer from truck to red-1
+    // conserves exact integer cargo (-amt from truck, +amt to red-1).
+    let out_of_range_err = rules.apply(
+        &mut world,
+        Action {
+            actor: "red-log-1".into(),
+            capability: "transfer_supply".into(),
+            payload: json!({ "target": "red-1", "team": "red", "resource": "ammo", "amount": 3 }),
+        },
+        42,
+    );
+    assert!(
+        out_of_range_err.is_err(),
+        "transfer_supply must reject out-of-range targets"
+    );
+    let (r1x, r1y) = (
+        world.entities["red-1"].properties["x"].as_i64().unwrap(),
+        world.entities["red-1"].properties["y"].as_i64().unwrap(),
+    );
+    {
+        let truck = world.entities.get_mut("red-log-1").unwrap();
+        truck.properties.insert("x".into(), json!(r1x + 1));
+        truck.properties.insert("y".into(), json!(r1y));
+    }
     let r1_ammo_before = world.entities["red-1"].resources["ammo"];
     rules
         .apply(
@@ -615,4 +662,50 @@ fn logistics_resupplies_medic_and_ground_unit_can_self_replenish_at_depot() {
         .expect("GroundUnit can self-replenish at SupplyDepot");
     assert!(events.iter().any(|(k, _, _)| k == "hybrid.depot_loaded"));
     assert!(world.entities["red-1"].resources["ammo"] >= 6);
+}
+
+#[test]
+fn all_units_roll_strictly_unique_initiative_each_round() {
+    use digitalrust_simulation::Rules;
+    use groundsim::hybrid::{HybridGroundRules, load_groundsim_hybrid_scenario};
+    use std::collections::BTreeSet;
+
+    let scenario = load_groundsim_hybrid_scenario().unwrap();
+    let mut world = digitalrust_simulation::World {
+        entities: scenario
+            .entities
+            .into_iter()
+            .map(|e| (e.id.clone(), e))
+            .collect(),
+        goals: scenario.goals,
+        tick: 0,
+    };
+
+    let mut rules = HybridGroundRules::new();
+    for tick in 1..=25 {
+        world.tick = tick;
+        let events = rules.begin_round(&mut world, 42);
+        let init_events: Vec<_> = events
+            .iter()
+            .filter(|(k, _, _)| k == "unit.initiative")
+            .collect();
+        // All 28 alive units (20 GroundUnits + 4 LogisticsUnits + 4 MedicalUnits) must roll!
+        assert_eq!(init_events.len(), 28, "all 28 units must roll on tick {tick}");
+
+        let mut seen = BTreeSet::new();
+        for (_, entity_id, payload) in &init_events {
+            let roll = payload["initiative"].as_i64().unwrap();
+            assert!((1..=100).contains(&roll), "roll {roll} out of 1..=100");
+            assert!(
+                seen.insert(roll),
+                "duplicate initiative roll {roll} for {:?} on tick {tick}",
+                entity_id
+            );
+        }
+        // Verify support units also received dynamic 1..=100 rolls (not static 45/40).
+        let rlog_init = world.entities["red-log-1"].properties["initiative"].as_i64().unwrap();
+        let rmed_init = world.entities["red-med-1"].properties["initiative"].as_i64().unwrap();
+        assert!((1..=100).contains(&rlog_init));
+        assert!((1..=100).contains(&rmed_init));
+    }
 }

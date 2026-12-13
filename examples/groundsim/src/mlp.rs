@@ -12,11 +12,49 @@ pub const HIDDEN_DIM: usize = 16;
 pub const PARAM_COUNT: usize = INPUT_DIM * HIDDEN_DIM + HIDDEN_DIM + HIDDEN_DIM + 1;
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
+#[serde(try_from = "RawMlpPolicy")]
 pub struct MlpPolicy {
     pub w1: Vec<f32>, // HIDDEN_DIM * INPUT_DIM
     pub b1: Vec<f32>, // HIDDEN_DIM
     pub w2: Vec<f32>, // HIDDEN_DIM
     pub b2: f32,
+}
+
+#[derive(Deserialize)]
+struct RawMlpPolicy {
+    w1: Vec<f32>,
+    b1: Vec<f32>,
+    w2: Vec<f32>,
+    b2: f32,
+}
+
+impl TryFrom<RawMlpPolicy> for MlpPolicy {
+    type Error = String;
+    fn try_from(raw: RawMlpPolicy) -> Result<Self, Self::Error> {
+        let pol = Self {
+            w1: raw.w1,
+            b1: raw.b1,
+            w2: raw.w2,
+            b2: raw.b2,
+        };
+        pol.validate()?;
+        Ok(pol)
+    }
+}
+
+fn max_shield_scale(agent: &Entity, observation: &Observation) -> i64 {
+    let obs_max = observation
+        .entities
+        .iter()
+        .filter(|e| e.kind == "GroundUnit")
+        .map(|e| number(e, "shield"))
+        .max()
+        .unwrap_or(3);
+    if number(agent, "shield") > 3 || obs_max > 3 {
+        8
+    } else {
+        3
+    }
 }
 
 impl Default for MlpPolicy {
@@ -71,6 +109,29 @@ impl MlpPolicy {
         })
     }
 
+    pub fn validate(&self) -> Result<(), String> {
+        if self.w1.len() != HIDDEN_DIM * INPUT_DIM {
+            return Err(format!(
+                "MlpPolicy.w1 length {} != expected {}",
+                self.w1.len(),
+                HIDDEN_DIM * INPUT_DIM
+            ));
+        }
+        if self.b1.len() != HIDDEN_DIM {
+            return Err(format!(
+                "MlpPolicy.b1 length {} != expected {HIDDEN_DIM}",
+                self.b1.len()
+            ));
+        }
+        if self.w2.len() != HIDDEN_DIM {
+            return Err(format!(
+                "MlpPolicy.w2 length {} != expected {HIDDEN_DIM}",
+                self.w2.len()
+            ));
+        }
+        Ok(())
+    }
+
     #[inline]
     pub fn score(&self, x: &[f32; INPUT_DIM]) -> f32 {
         let mut out = self.b2;
@@ -122,7 +183,9 @@ pub fn mlp_propose(
         .collect();
     let last_seen = parse_last_seen(agent.beliefs.get("last_seen"));
 
-    let my_shield_norm = (my_shield as f32 / 3.0).clamp(0.0, 1.0);
+    let max_sh = max_shield_scale(agent, observation);
+    let max_sh_f = max_sh as f32;
+    let my_shield_norm = (my_shield as f32 / max_sh_f).clamp(0.0, 1.0);
     let has_healthier_ally = if allies.iter().any(|a| a.shield > my_shield) {
         1.0
     } else {
@@ -194,7 +257,7 @@ pub fn mlp_propose(
             continue;
         }
         let is_lethal = if enemy.shield <= my_damage { 1.0 } else { 0.0 };
-        let wound = (3 - enemy.shield.clamp(0, 3)) as f32 / 3.0;
+        let wound = (max_sh - enemy.shield.clamp(0, max_sh)) as f32 / max_sh_f;
         let focus = if squad_mates
             .iter()
             .any(|a| dist_sq(a.x, a.y, enemy.x, enemy.y) <= wr_sq)
@@ -336,6 +399,7 @@ pub const V2_PARAM_COUNT: usize = V2_H1_DIM * V2_INPUT_DIM
 /// Deeper pure-Rust 2-hidden-layer residual MLP (`16 -> 20 -> 12 -> 1` + linear skip `16 -> 1`).
 /// Adds local force-ratio, tick urgency, target HP ratio, and squad density features (~609 f32 params).
 #[derive(Clone, Debug, Serialize, Deserialize)]
+#[serde(try_from = "RawMlpV2Policy")]
 pub struct MlpV2Policy {
     pub w1: Vec<f32>,     // V2_H1_DIM * V2_INPUT_DIM
     pub b1: Vec<f32>,     // V2_H1_DIM
@@ -344,6 +408,34 @@ pub struct MlpV2Policy {
     pub w3: Vec<f32>,     // V2_H2_DIM
     pub w_skip: Vec<f32>, // V2_INPUT_DIM (direct linear residual path)
     pub b3: f32,
+}
+
+#[derive(Deserialize)]
+struct RawMlpV2Policy {
+    w1: Vec<f32>,
+    b1: Vec<f32>,
+    w2: Vec<f32>,
+    b2: Vec<f32>,
+    w3: Vec<f32>,
+    w_skip: Vec<f32>,
+    b3: f32,
+}
+
+impl TryFrom<RawMlpV2Policy> for MlpV2Policy {
+    type Error = String;
+    fn try_from(raw: RawMlpV2Policy) -> Result<Self, Self::Error> {
+        let pol = Self {
+            w1: raw.w1,
+            b1: raw.b1,
+            w2: raw.w2,
+            b2: raw.b2,
+            w3: raw.w3,
+            w_skip: raw.w_skip,
+            b3: raw.b3,
+        };
+        pol.validate()?;
+        Ok(pol)
+    }
 }
 
 impl Default for MlpV2Policy {
@@ -418,6 +510,19 @@ impl MlpV2Policy {
         })
     }
 
+    pub fn validate(&self) -> Result<(), String> {
+        if self.w1.len() != V2_H1_DIM * V2_INPUT_DIM
+            || self.b1.len() != V2_H1_DIM
+            || self.w2.len() != V2_H2_DIM * V2_H1_DIM
+            || self.b2.len() != V2_H2_DIM
+            || self.w3.len() != V2_H2_DIM
+            || self.w_skip.len() != V2_INPUT_DIM
+        {
+            return Err("MlpV2Policy parameter vector length mismatch".into());
+        }
+        Ok(())
+    }
+
     #[inline]
     pub fn score(&self, x: &[f32; V2_INPUT_DIM]) -> f32 {
         let mut h1 = [0.0f32; V2_H1_DIM];
@@ -481,7 +586,9 @@ pub fn mlp_v2_propose(
         .collect();
     let last_seen = parse_last_seen(agent.beliefs.get("last_seen"));
 
-    let my_shield_norm = (my_shield as f32 / 3.0).clamp(0.0, 1.0);
+    let max_sh = max_shield_scale(agent, observation);
+    let max_sh_f = max_sh as f32;
+    let my_shield_norm = (my_shield as f32 / max_sh_f).clamp(0.0, 1.0);
     let has_healthier_ally = if allies.iter().any(|a| a.shield > my_shield) {
         1.0
     } else {
@@ -557,7 +664,7 @@ pub fn mlp_v2_propose(
             continue;
         }
         let is_lethal = if enemy.shield <= my_damage { 1.0 } else { 0.0 };
-        let wound = (3 - enemy.shield.clamp(0, 3)) as f32 / 3.0;
+        let wound = (max_sh - enemy.shield.clamp(0, max_sh)) as f32 / max_sh_f;
         let focus = if squad_mates
             .iter()
             .any(|a| dist_sq(a.x, a.y, enemy.x, enemy.y) <= wr_sq)
@@ -566,7 +673,7 @@ pub fn mlp_v2_propose(
         } else {
             0.0
         };
-        let target_hp = (enemy.shield.clamp(0, 3) as f32) / 3.0;
+        let target_hp = (enemy.shield.clamp(0, max_sh) as f32) / max_sh_f;
         let features = [
             1.0,
             is_lethal,
@@ -611,7 +718,7 @@ pub fn mlp_v2_propose(
         nx >= 0 && ny >= 0 && nx < width && ny < height && !occupied.contains(&(nx, ny))
     });
     let primary_enemy_hp = primary_enemy
-        .map(|e| (e.shield.clamp(0, 3) as f32) / 3.0)
+        .map(|e| (e.shield.clamp(0, max_sh) as f32) / max_sh_f)
         .unwrap_or(1.0);
 
     for (dx, dy) in dirs {
@@ -718,6 +825,7 @@ pub const V3_PARAM_COUNT: usize = V3_SHOOT_PARAMS + V3_MOVE_PARAMS;
 /// Dual-head pure-Rust residual MLP (`858 f32` params, ~14 KB JSON) with separate
 /// shoot and move scorers plus encirclement, corner-pinning, and coordinated-breach features.
 #[derive(Clone, Debug, Serialize, Deserialize)]
+#[serde(try_from = "RawMlpV3Policy")]
 pub struct MlpV3Policy {
     // Dedicated Shoot Head: 12 -> 16 -> 1 + skip
     pub s_w1: Vec<f32>,
@@ -733,6 +841,44 @@ pub struct MlpV3Policy {
     pub m_w3: Vec<f32>,
     pub m_skip: Vec<f32>,
     pub m_b3: f32,
+}
+
+#[derive(Deserialize)]
+struct RawMlpV3Policy {
+    s_w1: Vec<f32>,
+    s_b1: Vec<f32>,
+    s_w2: Vec<f32>,
+    s_skip: Vec<f32>,
+    s_b2: f32,
+    m_w1: Vec<f32>,
+    m_b1: Vec<f32>,
+    m_w2: Vec<f32>,
+    m_b2: Vec<f32>,
+    m_w3: Vec<f32>,
+    m_skip: Vec<f32>,
+    m_b3: f32,
+}
+
+impl TryFrom<RawMlpV3Policy> for MlpV3Policy {
+    type Error = String;
+    fn try_from(raw: RawMlpV3Policy) -> Result<Self, Self::Error> {
+        let pol = Self {
+            s_w1: raw.s_w1,
+            s_b1: raw.s_b1,
+            s_w2: raw.s_w2,
+            s_skip: raw.s_skip,
+            s_b2: raw.s_b2,
+            m_w1: raw.m_w1,
+            m_b1: raw.m_b1,
+            m_w2: raw.m_w2,
+            m_b2: raw.m_b2,
+            m_w3: raw.m_w3,
+            m_skip: raw.m_skip,
+            m_b3: raw.m_b3,
+        };
+        pol.validate()?;
+        Ok(pol)
+    }
 }
 
 impl Default for MlpV3Policy {
@@ -833,6 +979,24 @@ impl MlpV3Policy {
     }
 
     #[inline]
+    pub fn validate(&self) -> Result<(), String> {
+        if self.s_w1.len() != V3_SHOOT_H * V3_SHOOT_IN
+            || self.s_b1.len() != V3_SHOOT_H
+            || self.s_w2.len() != V3_SHOOT_H
+            || self.s_skip.len() != V3_SHOOT_IN
+            || self.m_w1.len() != V3_MOVE_H1 * V3_MOVE_IN
+            || self.m_b1.len() != V3_MOVE_H1
+            || self.m_w2.len() != V3_MOVE_H2 * V3_MOVE_H1
+            || self.m_b2.len() != V3_MOVE_H2
+            || self.m_w3.len() != V3_MOVE_H2
+            || self.m_skip.len() != V3_MOVE_IN
+        {
+            return Err("MlpV3Policy parameter vector length mismatch".into());
+        }
+        Ok(())
+    }
+
+    #[inline]
     pub fn score_shoot(&self, x: &[f32; V3_SHOOT_IN]) -> f32 {
         let mut out = self.s_b2;
         for (i, &xi) in x.iter().enumerate() {
@@ -928,7 +1092,9 @@ pub fn mlp_v3_propose(
         .and_then(|z| Some((z.get("x")?.as_i64()?, z.get("y")?.as_i64()?)));
 
     // 8 shared tactical context features
-    let my_shield_norm = (my_shield as f32 / 3.0).clamp(0.0, 1.0);
+    let max_sh = max_shield_scale(agent, observation);
+    let max_sh_f = max_sh as f32;
+    let my_shield_norm = (my_shield as f32 / max_sh_f).clamp(0.0, 1.0);
     let has_healthier_ally = if allies.iter().any(|a| a.shield > my_shield) {
         1.0
     } else {
@@ -999,7 +1165,7 @@ pub fn mlp_v3_propose(
             continue;
         }
         let is_lethal = if enemy.shield <= my_damage { 1.0 } else { 0.0 };
-        let wound = (3 - enemy.shield.clamp(0, 3)) as f32 / 3.0;
+        let wound = (max_sh - enemy.shield.clamp(0, max_sh)) as f32 / max_sh_f;
         let allies_in_range = allies
             .iter()
             .filter(|a| dist_sq(a.x, a.y, enemy.x, enemy.y) <= wr_sq)

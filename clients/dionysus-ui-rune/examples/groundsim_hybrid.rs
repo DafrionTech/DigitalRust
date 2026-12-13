@@ -548,6 +548,7 @@ fn causal_loop_figure() -> Figure {
 
 enum StreamMsg {
     Line(String),
+    Stderr(String),
     Closed,
 }
 
@@ -567,6 +568,7 @@ impl LiveSession {
 impl Drop for LiveSession {
     fn drop(&mut self) {
         let _ = self.child.kill();
+        let _ = self.child.wait();
     }
 }
 
@@ -593,6 +595,8 @@ struct Page {
     seed: u64,
     red_ai_idx: usize,
     blue_ai_idx: usize,
+    active_red_ai_idx: usize,
+    active_blue_ai_idx: usize,
     fog_mode: FogMode,
     fast_mode: bool,
     supply_cut: bool,
@@ -631,6 +635,8 @@ impl Page {
             seed: 42,
             red_ai_idx: 0,  // MLP v5
             blue_ai_idx: 1, // MLP v4
+            active_red_ai_idx: 0,
+            active_blue_ai_idx: 1,
             fog_mode: FogMode::Omniscient,
             fast_mode: false,
             supply_cut: false,
@@ -658,23 +664,45 @@ impl Page {
         self.refresh_chart();
     }
 
+    fn resolve_director_binary(&self) -> Option<PathBuf> {
+        if let Ok(exe) = std::env::current_exe() {
+            // Example binaries live in target/<profile>/examples/<name>;
+            // workspace binaries live one level up in target/<profile>/<name>.
+            if let Some(dir) = exe.parent() {
+                let sibling = dir.join("hybrid_director");
+                if sibling.is_file() {
+                    return Some(sibling);
+                }
+                if let Some(profile_dir) = dir.parent() {
+                    let in_profile = profile_dir.join("hybrid_director");
+                    if in_profile.is_file() {
+                        return Some(in_profile);
+                    }
+                }
+            }
+        }
+        None
+    }
+
     fn start_experiment(&mut self) {
         self.session = None;
         let (name, rel_cfg) = EXPERIMENTS[self.exp_idx];
         let cfg_path = self.repo_root.join(rel_cfg);
-        let bin_path = self.repo_root.join("target/debug/hybrid_director");
         let csv_out = format!("/tmp/r3akt-simmanager-exp-{}.csv", self.exp_idx);
         let json_out = format!("/tmp/r3akt-simmanager-exp-{}.json", self.exp_idx);
 
         self.dataset = HybridDataset::empty(name);
         self.dataset.sim_state = "starting".into();
+        self.active_red_ai_idx = self.red_ai_idx;
+        self.active_blue_ai_idx = self.blue_ai_idx;
+        self.result_open = false;
         self.supply_cut = false;
         self.service_cut = false;
         self.food_rate = 4.0;
         self.fuel_rate = 5.0;
 
-        let mut cmd = if bin_path.is_file() {
-            Command::new(&bin_path)
+        let mut cmd = if let Some(bin_path) = self.resolve_director_binary() {
+            Command::new(bin_path)
         } else {
             let mut c = Command::new("cargo");
             c.current_dir(&self.repo_root).args([
@@ -706,7 +734,7 @@ impl Page {
             .arg(&json_out)
             .stdin(Stdio::piped())
             .stdout(Stdio::piped())
-            .stderr(Stdio::null());
+            .stderr(Stdio::piped());
         if !self.fast_mode {
             cmd.arg("--realtime").arg("--tick-ms").arg("450");
         } else {
@@ -717,7 +745,18 @@ impl Page {
             Ok(mut child) => {
                 let stdin = child.stdin.take().expect("piped stdin");
                 let stdout = child.stdout.take().expect("piped stdout");
+                let stderr = child.stderr.take().expect("piped stderr");
                 let (tx, rx) = mpsc::channel();
+                let tx_err = tx.clone();
+                thread::spawn(move || {
+                    let reader = BufReader::new(stderr);
+                    for line in reader.lines().map_while(Result::ok) {
+                        if !line.trim().is_empty() && tx_err.send(StreamMsg::Stderr(line)).is_err()
+                        {
+                            break;
+                        }
+                    }
+                });
                 thread::spawn(move || {
                     let reader = BufReader::new(stdout);
                     for line in reader.lines().map_while(Result::ok) {
@@ -774,6 +813,11 @@ impl Page {
                     StreamMsg::Closed => {
                         closed = true;
                         break;
+                    }
+                    StreamMsg::Stderr(err_line) => {
+                        updated = true;
+                        let truncated: String = err_line.chars().take(180).collect();
+                        self.status_banner = format!("hybrid_director: {truncated}");
                     }
                     StreamMsg::Line(line) => {
                         updated = true;
@@ -917,8 +961,16 @@ impl Page {
         }
         if closed {
             self.session = None;
-            if self.dataset.sim_state == "running" {
-                self.dataset.sim_state = "completed".into();
+            match self.dataset.sim_state.as_str() {
+                "running" => self.dataset.sim_state = "completed".into(),
+                "stopping" => self.dataset.sim_state = "stopped".into(),
+                "starting" => {
+                    self.dataset.sim_state = "error".into();
+                    if self.status_banner.starts_with("Running ") {
+                        self.status_banner = "hybrid_director exited before starting.".into();
+                    }
+                }
+                _ => {}
             }
         }
         if updated && self.tab >= 1 {
@@ -1446,14 +1498,14 @@ fn tactical_map_view(p: &Page, k: &Skin) -> El {
                     true,
                     format!(
                         "Red: {}, {}",
-                        AI_DOCTRINES[p.red_ai_idx].0, p.dataset.red_strat
+                        AI_DOCTRINES[p.active_red_ai_idx].0, p.dataset.red_strat
                     ),
                 ))
                 .child(side_line(
                     false,
                     format!(
                         "Blue: {}, {}",
-                        AI_DOCTRINES[p.blue_ai_idx].0, p.dataset.blue_strat
+                        AI_DOCTRINES[p.active_blue_ai_idx].0, p.dataset.blue_strat
                     ),
                 )),
         )
@@ -1848,9 +1900,8 @@ fn view(p: &Page, cx: &mut Cx<Page>) -> El {
         command("Stop".into(), I_STOP, None, String::new(), false, k)
             .disabled(!live)
             .on_press(|s: &mut Page| {
-                s.send_cmd("stop", "Stop simulation");
-                s.session = None;
-                s.dataset.sim_state = "stopped".into();
+                s.send_cmd("stop", "Stopping simulation…");
+                s.dataset.sim_state = "stopping".into();
             })
             .build(k)
             .px(9.0),
@@ -1921,6 +1972,7 @@ fn view(p: &Page, cx: &mut Cx<Page>) -> El {
             p.supply_cut,
             k,
         )
+        .disabled(!live)
         .on_press(|s: &mut Page| {
             s.supply_cut = !s.supply_cut;
             let flag = if s.supply_cut { 1 } else { 0 };
@@ -1939,6 +1991,7 @@ fn view(p: &Page, cx: &mut Cx<Page>) -> El {
             p.service_cut,
             k,
         )
+        .disabled(!live)
         .on_press(|s: &mut Page| {
             s.service_cut = !s.service_cut;
             let flag = if s.service_cut { 1 } else { 0 };
@@ -1950,6 +2003,7 @@ fn view(p: &Page, cx: &mut Cx<Page>) -> El {
         .build(k)
         .px(9.0),
         command("Food + 2".into(), RES[2].1, None, "+2".into(), false, k)
+            .disabled(!live)
             .on_press(|s: &mut Page| {
                 s.food_rate += 2.0;
                 let r = s.food_rate;
@@ -1961,6 +2015,7 @@ fn view(p: &Page, cx: &mut Cx<Page>) -> El {
             .build(k)
             .px(9.0),
         command("Fuel + 2".into(), RES[1].1, None, "+2".into(), false, k)
+            .disabled(!live)
             .on_press(|s: &mut Page| {
                 s.fuel_rate += 2.0;
                 let r = s.fuel_rate;
@@ -1980,6 +2035,7 @@ fn view(p: &Page, cx: &mut Cx<Page>) -> El {
             false,
             k,
         )
+        .disabled(!live)
         .on_press(|s: &mut Page| {
             let next = match s.dataset.info_delay {
                 0 => 3,

@@ -213,24 +213,29 @@ fn eval_suite(
     for (si, &seed) in seeds.iter().enumerate() {
         let ci = si % cfgs.len();
         let doc = if si % 2 == 0 { Doctrine::Mlp3 } else { Doctrine::Mlp2 };
-        jobs.push((ci, seed, true, doc));
-        jobs.push((ci, seed, false, doc));
+        jobs.push((jobs.len(), ci, seed, true, doc));
+        jobs.push((jobs.len(), ci, seed, false, doc));
     }
+    let n_jobs = jobs.len();
     let q = Arc::new(Mutex::new(jobs));
-    let total = Arc::new(Mutex::new(Stats::default()));
+    let results = Arc::new(Mutex::new(vec![Stats::default(); n_jobs]));
     thread::scope(|s| {
         for _ in 0..threads {
             let q = Arc::clone(&q);
-            let total = Arc::clone(&total);
+            let res = Arc::clone(&results);
             s.spawn(move || loop {
                 let job = { q.lock().unwrap().pop() };
-                let Some((ci, seed, as_red, doc)) = job else { break };
+                let Some((ji, ci, seed, as_red, doc)) = job else { break };
                 let st = eval_one(&cfgs[ci], seed, cand, opponent, as_red, doc, v2, v3);
-                total.lock().unwrap().add(st);
+                res.lock().unwrap()[ji] = st;
             });
         }
     });
-    *total.lock().unwrap()
+    let mut total = Stats::default();
+    for st in results.lock().unwrap().iter().copied() {
+        total.add(st);
+    }
+    total
 }
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
@@ -243,9 +248,9 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     };
     let gens: usize = option("--gens").and_then(|s| s.parse().ok()).unwrap_or(16);
     let pop_pairs: usize = option("--pop-pairs").and_then(|s| s.parse().ok()).unwrap_or(8);
-    let out_path = PathBuf::from(
-        option("--out").unwrap_or_else(|| "examples/groundsim/data/support-policy.json".into()),
-    );
+    let out_path = option("--out").map(PathBuf::from).unwrap_or_else(|| {
+        PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("data/support-policy.json")
+    });
 
     let threads = thread::available_parallelism()
         .map(|n| n.get())

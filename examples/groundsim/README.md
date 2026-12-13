@@ -29,7 +29,7 @@ The observer reads from the earliest event still retained, prints events and exi
 `geoposition` is an independent local Fabric journal observer. It interprets a supplied latitude and longitude as the southwest corner of cell (0, 0), projects cell centres to geographic coordinates and writes synthetic `simulation.geographic_position` records to stdout. The spherical local projection is limited to 10 km from the origin; its cells are approximately square on the ground. It is a display aid, not a terrain or navigation model. Start the observer before the simulation and wait for its readiness message, then start a fresh run in another terminal:
 
 ```sh
-cargo run -p groundsim --bin geoposition -- /tmp/groundsim-geo.sqlite geo-run 43.967594 -66.090628 100
+cargo run -p groundsim --features rch-live --bin geoposition -- /tmp/groundsim-geo.sqlite geo-run 43.967594 -66.090628 100
 cargo run -p groundsim -- --journal /tmp/groundsim-geo.sqlite --run-id geo-run
 ```
 
@@ -37,7 +37,7 @@ Use a new journal and run ID for each exercise. The observer fails if it encount
 
 Each unit has game values `radar` and `weapon_range` (Euclidean distances in cells), `shield`, `effectiveness` (0–100 percent), and `damage`. At the beginning of every round each active unit rolls an initiative from 1 to 100; turns run from highest to lowest, with unit ID breaking ties. Rolls are seeded and reproducible. A unit may shoot one visible opposing unit within both its radar and weapon range; a hit subtracts damage from its shield. A unit at zero shield is destroyed and cannot act, including later in the same round. The example defaults are radar 5 cells, weapon range 2 cells, shield 3, effectiveness 60%, and damage 1; edit the scenario JSON to change them. A cell is 100 metres in the example map projection.
 
-On destruction the exercise emits a synthetic `MECP/3/X03` report at the original game location and moves the existing RCH marker 500 km southwest from the exercise origin. X03's RCH meaning is “Gunfire / explosions heard”; severity 3 is Routine. RCH receives the report as a located mission log entry using the shared RCH command encoder. A reported delivery receipt is not proof that RCH accepted or displayed it; the destruction and event path has not yet been tested against the live RCH.
+On destruction the exercise emits a synthetic `MECP/<severity>/X03` report at the original game location (`MECP/0/X03` Mayday for red units, `MECP/2/X03` Safety for blue units, and `MECP/3/X03` Routine for other teams) and moves the existing RCH marker 500 km southwest from the exercise origin. X03's RCH meaning is “Gunfire / explosions heard”. RCH receives the report as a located mission log entry using the shared RCH command encoder. A reported delivery receipt is not proof that RCH accepted or displayed it; the destruction and event path has not yet been tested against the live RCH.
 
 ## RCH marker sender (experimental)
 

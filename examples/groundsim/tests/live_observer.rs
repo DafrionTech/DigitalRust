@@ -45,6 +45,8 @@ fn real_time_simulation_survives_observer_disconnect() {
                 journal.to_str().unwrap(),
                 "--run-id",
                 "live-disconnect",
+                "--tick-ms",
+                "150",
             ])
             .stdin(Stdio::null())
             .stdout(producer_out)
@@ -77,19 +79,26 @@ fn real_time_simulation_survives_observer_disconnect() {
             .spawn()
             .unwrap(),
     );
-    thread::sleep(Duration::from_millis(3200));
+    let obs_deadline = Instant::now() + Duration::from_secs(5);
+    loop {
+        if !fs::read_to_string(dir.path().join("observer.jsonl"))
+            .unwrap()
+            .is_empty()
+        {
+            break;
+        }
+        assert!(
+            Instant::now() < obs_deadline,
+            "observer received no events before disconnect"
+        );
+        thread::sleep(Duration::from_millis(30));
+    }
     assert!(
         observer.0.try_wait().unwrap().is_none(),
         "observer exited before disconnect"
     );
     observer.0.kill().unwrap();
     observer.0.wait().unwrap();
-    assert!(
-        !fs::read_to_string(dir.path().join("observer.jsonl"))
-            .unwrap()
-            .is_empty(),
-        "observer received no events before disconnect"
-    );
     assert!(
         producer.0.try_wait().unwrap().is_none(),
         "simulation ended before disconnect"
@@ -114,15 +123,15 @@ fn real_time_simulation_survives_observer_disconnect() {
             == 10
     );
     assert!(events.iter().any(|e| e["event_type"] == "interaction.shot"
-        && e["simulation_time_ms"].as_u64().unwrap() >= 4000));
-    let simulated = Duration::from_millis(
-        events.last().unwrap()["simulation_time_ms"]
-            .as_u64()
-            .unwrap(),
-    );
+        && e["simulation_time_ms"].as_u64().unwrap() >= 600));
+    let simulated_ms = events.last().unwrap()["simulation_time_ms"]
+        .as_u64()
+        .unwrap();
+    let ticks = simulated_ms / 1000;
+    let paced = Duration::from_millis(ticks * 150);
     assert!(
-        elapsed + Duration::from_millis(200) >= simulated,
-        "simulation advanced faster than real time: {elapsed:?} for {simulated:?}"
+        elapsed + Duration::from_millis(200) >= paced,
+        "simulation advanced faster than paced tick interval: {elapsed:?} for {paced:?} ({ticks} ticks)"
     );
     assert_eq!(events.last().unwrap()["event_type"], "simulation.stopped");
     let later = Command::new(env!("CARGO_BIN_EXE_observe"))

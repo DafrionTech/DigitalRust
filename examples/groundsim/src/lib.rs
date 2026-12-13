@@ -268,9 +268,9 @@ impl Behaviour for GroundBehaviour {
     }
     fn order(&self, mut agents: Vec<String>, world: &World) -> Vec<String> {
         agents.sort_by(|a, b| {
-            number(&world.entities[b], "initiative")
-                .cmp(&number(&world.entities[a], "initiative"))
-                .then_with(|| a.cmp(b))
+            let ib = world.entities.get(b).map_or(0, |e| number(e, "initiative"));
+            let ia = world.entities.get(a).map_or(0, |e| number(e, "initiative"));
+            ib.cmp(&ia).then_with(|| a.cmp(b))
         });
         agents
     }

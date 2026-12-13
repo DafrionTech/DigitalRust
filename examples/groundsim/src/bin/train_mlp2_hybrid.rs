@@ -151,29 +151,34 @@ fn eval_seeds_parallel(
     let mut jobs = Vec::new();
     for &seed in seeds {
         for (ci, _) in configs.iter().enumerate() {
-            jobs.push((ci, seed, true));
-            jobs.push((ci, seed, false));
+            jobs.push((jobs.len(), ci, seed, true));
+            jobs.push((jobs.len(), ci, seed, false));
         }
     }
+    let n_jobs = jobs.len();
     let queue = Arc::new(Mutex::new(jobs));
-    let total = Arc::new(Mutex::new(MatchStats::default()));
+    let results = Arc::new(Mutex::new(vec![MatchStats::default(); n_jobs]));
 
     thread::scope(|s| {
         for _ in 0..threads {
             let q = Arc::clone(&queue);
-            let t = Arc::clone(&total);
+            let res = Arc::clone(&results);
             s.spawn(move || loop {
                 let job = { q.lock().unwrap().pop() };
-                let Some((ci, seed, v2_as_blue)) = job else {
+                let Some((ji, ci, seed, v2_as_blue)) = job else {
                     break;
                 };
                 let st = eval_one_game(&configs[ci], seed, v2_as_blue, v2, v3);
-                t.lock().unwrap().add(st);
+                res.lock().unwrap()[ji] = st;
             });
         }
     });
 
-    *total.lock().unwrap()
+    let mut total = MatchStats::default();
+    for st in results.lock().unwrap().iter().copied() {
+        total.add(st);
+    }
+    total
 }
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
@@ -189,9 +194,9 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let pop_pairs: usize = option("--pop-pairs").and_then(|s| s.parse().ok()).unwrap_or(8);
     let sigma: f64 = option("--sigma").and_then(|s| s.parse().ok()).unwrap_or(0.08);
     let lr: f64 = option("--lr").and_then(|s| s.parse().ok()).unwrap_or(0.04);
-    let out_path = PathBuf::from(
-        option("--out").unwrap_or_else(|| "examples/groundsim/data/mlp2-policy.json".into()),
-    );
+    let out_path = option("--out").map(PathBuf::from).unwrap_or_else(|| {
+        PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("data/mlp2-policy.json")
+    });
 
     let threads = thread::available_parallelism()
         .map(|n| n.get())
@@ -284,7 +289,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                     let Some(idx) = idx else { break };
                     let mut st = MatchStats::default();
                     for &seed in &gen_seeds {
-                        let ci = (seed as usize + idx) % cfgs.len();
+                        let ci = (seed as usize + idx / 2) % cfgs.len();
                         st.add(eval_one_game(&cfgs[ci], seed, true, &cands[idx], v3_ref));
                         st.add(eval_one_game(&cfgs[ci], seed, false, &cands[idx], v3_ref));
                     }
