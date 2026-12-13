@@ -75,6 +75,193 @@ impl SupportPolicy {
     pub fn load_default() -> Self {
         serde_json::from_str(include_str!("../data/support-policy.json")).unwrap_or_default()
     }
+}
+
+/// Dedicated trainable agent for `LogisticsUnit` (**Log V4**, 12 parameters, saved to
+/// `examples/groundsim/data/log-v4-policy.json`). Optimized for maximum units served and
+/// deliveries rather than passive survival.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct LogV4Policy {
+    pub ammo_urgency: f64,
+    pub fuel_urgency: f64,
+    pub food_urgency: f64,
+    pub medic_resupply_bonus: f64,
+    pub distance_penalty: f64,
+    pub target_threat_penalty: f64,
+    pub partner_overlap_penalty: f64,
+    pub depot_reload_threshold: f64,
+    pub move_goal_weight: f64,
+    pub move_threat_avoid_weight: f64,
+    pub move_threat_radius: f64,
+    pub move_ally_cover_weight: f64,
+}
+
+impl Default for LogV4Policy {
+    fn default() -> Self {
+        let s = SupportPolicy::default();
+        Self {
+            ammo_urgency: s.log_ammo_urgency,
+            fuel_urgency: s.log_fuel_urgency,
+            food_urgency: s.log_food_urgency,
+            medic_resupply_bonus: s.log_medic_resupply_bonus,
+            distance_penalty: s.log_distance_penalty,
+            target_threat_penalty: s.log_target_threat_penalty,
+            partner_overlap_penalty: s.log_partner_overlap_penalty,
+            depot_reload_threshold: s.log_depot_reload_threshold,
+            move_goal_weight: s.move_goal_weight,
+            move_threat_avoid_weight: s.move_threat_avoid_weight,
+            move_threat_radius: s.move_threat_radius,
+            move_ally_cover_weight: s.move_ally_cover_weight,
+        }
+    }
+}
+
+impl LogV4Policy {
+    pub const PARAM_COUNT: usize = 12;
+
+    pub fn load_default() -> Self {
+        serde_json::from_str(include_str!("../data/log-v4-policy.json")).unwrap_or_default()
+    }
+
+    pub fn to_flat(&self) -> Vec<f64> {
+        vec![
+            self.ammo_urgency,
+            self.fuel_urgency,
+            self.food_urgency,
+            self.medic_resupply_bonus,
+            self.distance_penalty,
+            self.target_threat_penalty,
+            self.partner_overlap_penalty,
+            self.depot_reload_threshold,
+            self.move_goal_weight,
+            self.move_threat_avoid_weight,
+            self.move_threat_radius,
+            self.move_ally_cover_weight,
+        ]
+    }
+
+    pub fn from_flat(v: &[f64]) -> Result<Self, String> {
+        if v.len() != Self::PARAM_COUNT {
+            return Err(format!("expected {} LogV4Policy params, got {}", Self::PARAM_COUNT, v.len()));
+        }
+        Ok(Self {
+            ammo_urgency: v[0].clamp(0.5, 45.0),
+            fuel_urgency: v[1].clamp(0.5, 45.0),
+            food_urgency: v[2].clamp(0.5, 35.0),
+            medic_resupply_bonus: v[3].clamp(0.0, 60.0),
+            distance_penalty: v[4].clamp(0.1, 10.0),
+            target_threat_penalty: v[5].clamp(0.0, 25.0),
+            partner_overlap_penalty: v[6].clamp(0.0, 90.0),
+            depot_reload_threshold: v[7].clamp(6.0, 60.0),
+            move_goal_weight: v[8].clamp(0.5, 30.0),
+            move_threat_avoid_weight: v[9].clamp(0.0, 30.0),
+            move_threat_radius: v[10].clamp(1.5, 7.0),
+            move_ally_cover_weight: v[11].clamp(0.0, 10.0),
+        })
+    }
+
+    pub fn to_support_policy(&self) -> SupportPolicy {
+        SupportPolicy {
+            log_ammo_urgency: self.ammo_urgency,
+            log_fuel_urgency: self.fuel_urgency,
+            log_food_urgency: self.food_urgency,
+            log_medic_resupply_bonus: self.medic_resupply_bonus,
+            log_distance_penalty: self.distance_penalty,
+            log_target_threat_penalty: self.target_threat_penalty,
+            log_partner_overlap_penalty: self.partner_overlap_penalty,
+            log_depot_reload_threshold: self.depot_reload_threshold,
+            move_goal_weight: self.move_goal_weight,
+            move_threat_avoid_weight: self.move_threat_avoid_weight,
+            move_threat_radius: self.move_threat_radius,
+            move_ally_cover_weight: self.move_ally_cover_weight,
+            ..SupportPolicy::default()
+        }
+    }
+}
+
+/// Dedicated trainable agent for `MedicalUnit` (**Med V4**, 8 parameters, saved to
+/// `examples/groundsim/data/med-v4-policy.json`). Optimized for maximum wounded units healed
+/// and total HP restored, willing to sacrifice itself under fire to save allies.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct MedV4Policy {
+    pub wound_urgency: f64,
+    pub distance_penalty: f64,
+    pub partner_overlap_penalty: f64,
+    pub vanguard_trail: f64,
+    pub move_goal_weight: f64,
+    pub move_threat_avoid_weight: f64,
+    pub move_threat_radius: f64,
+    pub move_ally_cover_weight: f64,
+}
+
+impl Default for MedV4Policy {
+    fn default() -> Self {
+        let s = SupportPolicy::default();
+        Self {
+            wound_urgency: s.med_wound_urgency,
+            distance_penalty: s.med_distance_penalty,
+            partner_overlap_penalty: s.med_partner_overlap_penalty,
+            vanguard_trail: s.med_vanguard_trail,
+            move_goal_weight: s.move_goal_weight,
+            move_threat_avoid_weight: 4.0,
+            move_threat_radius: 3.0,
+            move_ally_cover_weight: s.move_ally_cover_weight,
+        }
+    }
+}
+
+impl MedV4Policy {
+    pub const PARAM_COUNT: usize = 8;
+
+    pub fn load_default() -> Self {
+        serde_json::from_str(include_str!("../data/med-v4-policy.json")).unwrap_or_default()
+    }
+
+    pub fn to_flat(&self) -> Vec<f64> {
+        vec![
+            self.wound_urgency,
+            self.distance_penalty,
+            self.partner_overlap_penalty,
+            self.vanguard_trail,
+            self.move_goal_weight,
+            self.move_threat_avoid_weight,
+            self.move_threat_radius,
+            self.move_ally_cover_weight,
+        ]
+    }
+
+    pub fn from_flat(v: &[f64]) -> Result<Self, String> {
+        if v.len() != Self::PARAM_COUNT {
+            return Err(format!("expected {} MedV4Policy params, got {}", Self::PARAM_COUNT, v.len()));
+        }
+        Ok(Self {
+            wound_urgency: v[0].clamp(1.0, 50.0),
+            distance_penalty: v[1].clamp(0.1, 10.0),
+            partner_overlap_penalty: v[2].clamp(0.0, 90.0),
+            vanguard_trail: v[3].clamp(0.5, 6.0),
+            move_goal_weight: v[4].clamp(0.5, 30.0),
+            move_threat_avoid_weight: v[5].clamp(0.0, 20.0),
+            move_threat_radius: v[6].clamp(1.0, 6.0),
+            move_ally_cover_weight: v[7].clamp(0.0, 10.0),
+        })
+    }
+
+    pub fn to_support_policy(&self) -> SupportPolicy {
+        SupportPolicy {
+            med_wound_urgency: self.wound_urgency,
+            med_distance_penalty: self.distance_penalty,
+            med_partner_overlap_penalty: self.partner_overlap_penalty,
+            med_vanguard_trail: self.vanguard_trail,
+            move_goal_weight: self.move_goal_weight,
+            move_threat_avoid_weight: self.move_threat_avoid_weight,
+            move_threat_radius: self.move_threat_radius,
+            move_ally_cover_weight: self.move_ally_cover_weight,
+            ..SupportPolicy::default()
+        }
+    }
+}
+
+impl SupportPolicy {
 
     pub fn to_flat(&self) -> Vec<f64> {
         vec![
@@ -490,10 +677,10 @@ fn smart_support_step(
     let cur_dist = manhattan(ax, ay, tx, ty) as f64;
     let (threat_weight_mult, eff_threat_radius, range_bonus_mult, escape_dist) = match risk {
         SupportRiskProfile::LogisticsConservative => (
-            1.6,
-            (pol.move_threat_radius + 1.5).max(5.5),
-            2.2,
-            4i64,
+            1.15,
+            4.2,
+            2.8,
+            3i64,
         ),
         SupportRiskProfile::MedicCombatRescue => (
             0.2,
@@ -607,25 +794,49 @@ pub struct HybridGroundBehaviour<B> {
     inner: B,
     red_support: SupportPolicy,
     blue_support: SupportPolicy,
+    /// Optional per-unit dedicated support-agent overrides keyed by `entity.id`.
+    unit_support_policies: BTreeMap<String, SupportPolicy>,
 }
 
 impl<B> HybridGroundBehaviour<B> {
     pub fn new(inner: B) -> Self {
         let pol = SupportPolicy::load_default();
+        let log_v4 = LogV4Policy::load_default().to_support_policy();
+        let med_v4 = MedV4Policy::load_default().to_support_policy();
+        let mut unit_support_policies = BTreeMap::new();
+        for id in ["red-log-1", "red-log-2", "blue-log-1", "blue-log-2"] {
+            unit_support_policies.insert(id.to_owned(), log_v4.clone());
+        }
+        for id in ["red-med-1", "red-med-2", "blue-med-1", "blue-med-2"] {
+            unit_support_policies.insert(id.to_owned(), med_v4.clone());
+        }
         Self {
             inner,
             red_support: pol.clone(),
             blue_support: pol,
+            unit_support_policies,
         }
     }
 
     pub fn with_support_policies(mut self, red: SupportPolicy, blue: SupportPolicy) -> Self {
         self.red_support = red;
         self.blue_support = blue;
+        self.unit_support_policies.clear();
         self
     }
 
-    fn support_policy(&self, team: &str) -> &SupportPolicy {
+    pub fn with_unit_support_policies(
+        mut self,
+        policies: BTreeMap<String, SupportPolicy>,
+    ) -> Self {
+        self.unit_support_policies = policies;
+        self
+    }
+
+    fn support_policy(&self, agent: &Entity, team: &str) -> &SupportPolicy {
+        if let Some(p) = self.unit_support_policies.get(&agent.id) {
+            return p;
+        }
         if team == "red" {
             &self.red_support
         } else {
@@ -1003,7 +1214,7 @@ impl<B: Behaviour> Behaviour for HybridGroundBehaviour<B> {
             }
             "LogisticsUnit" => {
                 let team = text(agent, "team");
-                let pol = self.support_policy(team);
+                let pol = self.support_policy(agent, team);
                 let (ax, ay) = (number(agent, "x"), number(agent, "y"));
                 let range = number(agent, "service_range").max(1);
                 let cap = number(agent, "transfer_capacity").max(1);
@@ -1051,12 +1262,13 @@ impl<B: Behaviour> Behaviour for HybridGroundBehaviour<B> {
                 let sd_med = agent.beliefs.get(&format!("{team}_medical_supplies")).and_then(Value::as_f64).unwrap_or(50.0);
                 let depot_has_stock = sd_fuel >= 10.0 || sd_ammo >= 3.0 || sd_food >= 4.0 || sd_med >= 4.0;
 
+                let has_combat_cargo = cargo_ammo >= 3 || cargo_fuel >= 10 || cargo_food >= 4;
                 let needs_depot_reload = depot_has_stock
                     && ((total_cargo as f64) <= pol.log_depot_reload_threshold
                         || (cargo_fuel < 10 && fuel_starved >= 2 && sd_fuel >= 10.0)
                         || (cargo_ammo < 3 && ammo_starved >= 2 && sd_ammo >= 3.0)
-                        || (cargo_med == 0 && med_starved && sd_med >= 4.0)
-                        || (cargo_ammo < 3 && cargo_fuel < 10 && cargo_food < 4));
+                        || (!has_combat_cargo && cargo_med == 0 && med_starved && sd_med >= 4.0)
+                        || !has_combat_cargo);
 
                 if needs_depot_reload
                     && let Some(depot) = observation.entities.iter().find(|e| {
@@ -1178,10 +1390,17 @@ impl<B: Behaviour> Behaviour for HybridGroundBehaviour<B> {
                             0.0
                         };
 
-                        let score = urgency
-                            - dist * pol.log_distance_penalty
-                            - near_threats * pol.log_target_threat_penalty
-                            - overlap_pen;
+                        // Immediate in-range delivery: never drive past a starving unit already within
+                        // service_range! Delivering takes zero movement and adds zero extra danger.
+                        let in_range_now = manhattan(ax, ay, ex, ey) <= range;
+                        let score = if in_range_now {
+                            1000.0 + urgency - dist * 0.5
+                        } else {
+                            urgency
+                                - dist * pol.log_distance_penalty
+                                - near_threats * pol.log_target_threat_penalty
+                                - overlap_pen
+                        };
                         Some((score, e, res_name, avail))
                     })
                     .max_by(|a, b| a.0.total_cmp(&b.0));
@@ -1247,7 +1466,7 @@ impl<B: Behaviour> Behaviour for HybridGroundBehaviour<B> {
             }
             "MedicalUnit" => {
                 let team = text(agent, "team");
-                let pol = self.support_policy(team);
+                let pol = self.support_policy(agent, team);
                 let (ax, ay) = (number(agent, "x"), number(agent, "y"));
                 let range = number(agent, "service_range").max(1);
                 let med_cargo = agent.resources.get("medical_supplies").copied().unwrap_or(0);
@@ -1408,9 +1627,14 @@ impl<B: Behaviour> Behaviour for HybridGroundBehaviour<B> {
                             let partner_closer = partner_meds
                                 .iter()
                                 .any(|&(px, py)| (manhattan(px, py, ex, ey) as f64) + 2.0 < dist);
-                            let score = missing * pol.med_wound_urgency * role_mult
-                                - dist * pol.med_distance_penalty
-                                - if partner_closer { pol.med_partner_overlap_penalty } else { 0.0 };
+                            let in_range_now = manhattan(ax, ay, ex, ey) <= range;
+                            let score = if in_range_now {
+                                1000.0 + missing * pol.med_wound_urgency * role_mult - dist * 0.5
+                            } else {
+                                missing * pol.med_wound_urgency * role_mult
+                                    - dist * pol.med_distance_penalty
+                                    - if partner_closer { pol.med_partner_overlap_penalty } else { 0.0 }
+                            };
                             (score, e)
                         })
                         .max_by(|a, b| a.0.total_cmp(&b.0))

@@ -282,10 +282,20 @@ fn main() -> Result<(), String> {
         serde_json::from_str(include_str!("../../data/mlp3-policy.json"))
             .map_err(|e| format!("invalid mlp3-policy.json: {e}"))?,
     );
+    let mlp4: Arc<MlpV3Policy> = Arc::new(
+        serde_json::from_str(include_str!("../../data/mlp4-policy.json"))
+            .map_err(|e| format!("invalid mlp4-policy.json: {e}"))?,
+    );
+    let mlp5: Arc<MlpV3Policy> = Arc::new(
+        serde_json::from_str(include_str!("../../data/mlp5-policy.json"))
+            .map_err(|e| format!("invalid mlp5-policy.json: {e}"))?,
+    );
     let behaviour = TeamBehaviour::new(red_doc, blue_doc)
         .with_mlp_policy(mlp1)
         .with_mlp2_policy(mlp2)
-        .with_mlp3_policy(mlp3);
+        .with_mlp3_policy(mlp3)
+        .with_mlp4_policy(mlp4)
+        .with_mlp5_policy(mlp5);
     let red_strat_label = OperationalStrategy::from_seed(config.seed, 1).label();
     let blue_strat_label = OperationalStrategy::from_seed(config.seed, 2).label();
     let mut coord = build_groundsim_hybrid(config, behaviour, output)?;

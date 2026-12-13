@@ -272,6 +272,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                 mlp1: mlp_policy,
                 mlp2: mlp2_policy,
                 mlp3: mlp3_policy,
+                ..PolicyBundle::default()
             },
         )?;
         let n = s.seeds as f64;
