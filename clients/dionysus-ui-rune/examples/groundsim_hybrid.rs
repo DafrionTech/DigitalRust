@@ -17,7 +17,7 @@
 //!   cargo run --manifest-path clients/dionysus-ui-rune/Cargo.toml --example groundsim_hybrid
 //!   cargo run --manifest-path clients/dionysus-ui-rune/Cargo.toml --example groundsim_hybrid -- --csv /tmp/groundsim-e.csv --svg-dir /tmp/groundsim-svgs
 
-use dionysus_theme::Look;
+use dionysus_theme::{Appearance, Look, ThemeId};
 use dionysus_ui_rune::architecture_view::{self, ArchitectureView, HasArchitectureView};
 use dionysus_ui_rune::render::Skin;
 use dionysus_visualization::architecture::{Figure, Notation};
@@ -610,7 +610,7 @@ struct Page {
     selected_unit: Option<String>,
     dataset: HybridDataset,
     arch: ArchitectureView,
-    look: Look,
+    theme: Option<Appearance>,
     session: Option<LiveSession>,
 }
 
@@ -648,9 +648,28 @@ impl Page {
             selected_unit: None,
             dataset,
             arch,
-            look: Look::default(),
+            theme: None,
             session: None,
         }
+    }
+
+    /// The Dafrion look for the chosen theme, or for the OS when following the system.
+    fn look(&self, system_dark: bool) -> Look {
+        let sys = if system_dark {
+            Appearance::Dark
+        } else {
+            Appearance::Light
+        };
+        Look::new(ThemeId::Dafrion, self.theme.unwrap_or(sys))
+    }
+
+    /// System, then light, then dark, then back to the system.
+    fn cycle_theme(&mut self) {
+        self.theme = match self.theme {
+            None => Some(Appearance::Light),
+            Some(Appearance::Light) => Some(Appearance::Dark),
+            Some(_) => None,
+        };
     }
 
     fn refresh_chart(&mut self) {
@@ -1050,6 +1069,9 @@ const I_FOG: &str =
 const I_SEED: &str = "M4 9h16M4 15h16M10 3 8 21M16 3l-2 18";
 const I_EXPORT: &str = "M12 3v12M7 10l5 5 5-5M5 21h14";
 const I_SHIELD: &str = "M12 3 5 6v6c0 4.5 3 7.5 7 9 4-1.5 7-4.5 7-9V6Z";
+const I_THEME_AUTO: &str = "M12 3a9 9 0 1 0 0 18a9 9 0 1 0 0-18ZM12 3v18";
+const I_THEME_SUN: &str = "M12 8a4 4 0 1 0 0 8a4 4 0 1 0 0-8ZM12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41";
+const I_THEME_MOON: &str = "M21 12.79A9 9 0 1 1 11.21 3a7 7 0 0 0 9.79 9.79Z";
 
 /// The four resources (ammo, fuel, food, med): name, icon and bar colour, the same on unit cards,
 /// the depot stocks and the key.
@@ -1340,7 +1362,7 @@ fn stock_gauge_row(
         )
 }
 
-fn tactical_map_view(p: &Page, k: &Skin) -> El {
+fn tactical_map_view(p: &Page, k: &Skin, is_light: bool) -> El {
     let red_grd = Color::p3a(0.78, 0.20, 0.20, 0.95);
     let red_log = Color::p3a(0.86, 0.46, 0.14, 0.95);
     let red_med = Color::p3a(0.84, 0.24, 0.52, 0.95);
@@ -1349,9 +1371,26 @@ fn tactical_map_view(p: &Page, k: &Skin) -> El {
     let blue_log = Color::p3a(0.12, 0.60, 0.64, 0.95);
     let blue_med = Color::p3a(0.26, 0.58, 0.92, 0.95);
     let blue_dep = Color::p3a(0.18, 0.78, 0.86, 0.98);
-    let zone_fill = Color::p3a(0.88, 0.68, 0.16, 0.42);
-    let dead_fill = Color::p3a(0.32, 0.32, 0.34, 0.55);
-    let fog_fill = Color::p3a(0.08, 0.09, 0.12, 0.96);
+    let zone_fill = if is_light {
+        Color::p3a(0.92, 0.72, 0.18, 0.48)
+    } else {
+        Color::p3a(0.88, 0.68, 0.16, 0.42)
+    };
+    let dead_fill = if is_light {
+        Color::p3a(0.72, 0.74, 0.78, 0.75)
+    } else {
+        Color::p3a(0.32, 0.32, 0.34, 0.55)
+    };
+    let fog_fill = if is_light {
+        Color::p3a(0.78, 0.81, 0.86, 0.92)
+    } else {
+        Color::p3a(0.08, 0.09, 0.12, 0.96)
+    };
+    let selected_stroke = if is_light {
+        Color::p3a(0.08, 0.10, 0.14, 0.95)
+    } else {
+        Color::WHITE
+    };
 
     let viewer_team = match p.fog_mode {
         FogMode::Omniscient => None,
@@ -1377,7 +1416,11 @@ fn tactical_map_view(p: &Page, k: &Skin) -> El {
     let map_w = pad * 2.0 + hex_w * (w as f32 + 0.5);
     let map_h = pad * 2.0 + hex_r * 2.0 + row_dy * (h.saturating_sub(1) as f32);
     let r_draw = (hex_r - 0.65).max(2.0);
-    let hex_border = k.c.border_base.alpha(0.35);
+    let hex_border = if is_light {
+        k.c.border_base.alpha(0.55)
+    } else {
+        k.c.border_base.alpha(0.35)
+    };
 
     // The selected unit and its cell, unless the fog view hides it.
     let picked_entity = p
@@ -1506,7 +1549,8 @@ fn tactical_map_view(p: &Page, k: &Skin) -> El {
 
     if let Some(hi) = picked_outline {
         for i in 0..6 {
-            hex_shape = hex_shape.line(hi[i], hi[(i + 1) % 6], 2.0, LineCap::Round, Color::WHITE);
+            hex_shape =
+                hex_shape.line(hi[i], hi[(i + 1) % 6], 2.0, LineCap::Round, selected_stroke);
         }
     }
 
@@ -1810,11 +1854,17 @@ fn tactical_map_view(p: &Page, k: &Skin) -> El {
 }
 
 fn view(p: &Page, cx: &mut Cx<Page>) -> El {
-    let mut look = p.look;
+    let mut look = p.look(cx.system_dark());
     look.motion.reduced |= cx.system_reduced_motion();
+    let is_light = look.appearance == Appearance::Light;
     let k = &Skin::new(look);
     let live = p.session.is_some();
     let paused = p.dataset.sim_state == "paused";
+    let (theme_icon, theme_help) = match p.theme {
+        None => (I_THEME_AUTO, "Theme: follows OS. Press for light"),
+        Some(Appearance::Light) => (I_THEME_SUN, "Theme: light. Press for dark"),
+        Some(_) => (I_THEME_MOON, "Theme: dark. Press to follow OS"),
+    };
 
     // Header: title, tick and seed, the result pop-up's reopener and the run state.
     let state = &p.dataset.sim_state;
@@ -1875,6 +1925,12 @@ fn view(p: &Page, cx: &mut Cx<Page>) -> El {
                 .on_press(|s: &mut Page| s.result_open = true)
                 .build(k)
         }))
+        .child(
+            command(theme_help.into(), theme_icon, None, String::new(), false, k)
+                .on_press(|s: &mut Page| s.cycle_theme())
+                .build(k)
+                .px(7.0),
+        )
         .child(
             row()
                 .h(22.0)
@@ -2230,7 +2286,7 @@ fn view(p: &Page, cx: &mut Cx<Page>) -> El {
         .child(col().w_full().h(1.0).fill(k.c.border_base));
 
     let body = if p.tab == 0 {
-        tactical_map_view(p, k)
+        tactical_map_view(p, k, is_light)
             .grow(1.0)
             .shrink()
             .min_h(0.0)
