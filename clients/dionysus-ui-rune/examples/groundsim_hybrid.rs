@@ -25,7 +25,7 @@ use dionysus_visualization::charts::{Chart, Series, bar, line_chart};
 use dionysus_visualization::flow::{Arrow, Flow, Step, StepKind, flow};
 use rune::{
     AppSpec, Color, Cx, El, KeyEvent, LineCap, LiveRegion, ScrollSpec, Shape, TextStyle, Tx,
-    canvas, col, row, text,
+    canvas, canvas_with, col, row, text,
 };
 use rune_kit::{Button, ButtonVariant, ControlSize, Dialog};
 use std::collections::BTreeMap;
@@ -260,9 +260,13 @@ impl HybridDataset {
         let mut series = Vec::new();
         for (key, label, focal) in [
             ("sd.red_ammo", "Red Ammo", true),
+            ("sd.blue_ammo", "Blue Ammo", false),
             ("sd.red_fuel", "Red Fuel", false),
+            ("sd.blue_fuel", "Blue Fuel", false),
             ("sd.red_food", "Red Food", false),
+            ("sd.blue_food", "Blue Food", false),
             ("sd.red_medical_supplies", "Red Medical", false),
+            ("sd.blue_medical_supplies", "Blue Medical", false),
         ] {
             if let Some(vals) = self.columns.get(key)
                 && !idx.is_empty()
@@ -673,7 +677,7 @@ impl Page {
     }
 
     fn refresh_chart(&mut self) {
-        if self.tab >= 1 {
+        if self.tab >= 3 {
             self.arch = ArchitectureView::new(Self::figure_for(&self.dataset, self.tab), SIZE);
         }
     }
@@ -2138,6 +2142,455 @@ fn tactical_map_view(p: &Page, k: &Skin, is_light: bool) -> El {
         )
 }
 
+fn timeseries_view(p: &Page, k: &Skin) -> El {
+    let ds = &p.dataset;
+    let red_col = Color::p3a(0.86, 0.22, 0.22, 1.0);
+    let red_area = Color::p3a(0.86, 0.22, 0.22, 0.10);
+    let blue_col = Color::p3a(0.16, 0.48, 0.90, 1.0);
+    let blue_area = Color::p3a(0.16, 0.48, 0.90, 0.10);
+    let grid_col = k.c.border_muted;
+    let axis_col = k.c.border_base;
+
+    let chart_card = |title: &str, icon_d: &str, red_key: &str, blue_key: &str| {
+        let red_vals: Vec<f64> = ds.columns.get(red_key).cloned().unwrap_or_default();
+        let blue_vals: Vec<f64> = ds.columns.get(blue_key).cloned().unwrap_or_default();
+        let red_now = red_vals.last().copied().unwrap_or(0.0);
+        let blue_now = blue_vals.last().copied().unwrap_or(0.0);
+        let max_v = red_vals
+            .iter()
+            .chain(blue_vals.iter())
+            .copied()
+            .fold(1.0_f64, f64::max);
+        // Round Y-axis ceiling to a clean tick multiple.
+        let nice_max = if max_v <= 10.0 {
+            10.0
+        } else if max_v <= 50.0 {
+            (max_v / 10.0).ceil() * 10.0
+        } else {
+            (max_v / 25.0).ceil() * 25.0
+        };
+        let first_tick = ds.ticks.first().cloned().unwrap_or_else(|| "t0".into());
+        let mid_tick = if ds.ticks.len() >= 3 {
+            ds.ticks[ds.ticks.len() / 2].clone()
+        } else {
+            String::new()
+        };
+        let last_tick = ds.ticks.last().cloned().unwrap_or_else(|| "t0".into());
+
+        let plot = canvas_with(move |[w, h], _scale| {
+            let mut sh = Shape::new();
+            if w < 12.0 || h < 12.0 {
+                return sh;
+            }
+            let pad_l = 8.0;
+            let pad_r = 10.0;
+            let pad_t = 10.0;
+            let pad_b = 10.0;
+            let pw = (w - pad_l - pad_r).max(1.0);
+            let ph = (h - pad_t - pad_b).max(1.0);
+
+            // Horizontal gridlines at 0%, 25%, 50%, 75%, 100%.
+            for step in 0..=4 {
+                let frac = step as f32 / 4.0;
+                let y = pad_t + ph * (1.0 - frac);
+                let col = if step == 0 { axis_col } else { grid_col };
+                sh = sh.line([pad_l, y], [pad_l + pw, y], 1.0, LineCap::Butt, col);
+            }
+            // Left Y-axis line.
+            sh = sh.line(
+                [pad_l, pad_t],
+                [pad_l, pad_t + ph],
+                1.0,
+                LineCap::Butt,
+                axis_col,
+            );
+
+            let n = red_vals.len().max(blue_vals.len());
+            if n == 0 {
+                return sh;
+            }
+
+            let draw_series = |mut s: Shape, vals: &[f64], line_c: Color, fill_c: Color| -> Shape {
+                if vals.is_empty() {
+                    return s;
+                }
+                let denom = (n.saturating_sub(1)).max(1) as f32;
+                let mut pts: Vec<[f32; 2]> = Vec::with_capacity(vals.len());
+                for (i, &v) in vals.iter().enumerate() {
+                    let x = pad_l + (i as f32 / denom) * pw;
+                    let norm = (v / nice_max).clamp(0.0, 1.0) as f32;
+                    let y = pad_t + ph * (1.0 - norm);
+                    pts.push([x, y]);
+                }
+                // Subtle translucent fill under the curve (trapezoids per segment).
+                let base_y = pad_t + ph;
+                for seg in pts.windows(2) {
+                    s = s.fill(
+                        vec![seg[0], seg[1], [seg[1][0], base_y], [seg[0][0], base_y]],
+                        fill_c,
+                    );
+                }
+                for seg in pts.windows(2) {
+                    s = s.line(seg[0], seg[1], 2.5, LineCap::Round, line_c);
+                }
+                // Endpoint dot marker.
+                if let Some(&[ex, ey]) = pts.last() {
+                    let r = 4.0;
+                    s = s.fill(
+                        vec![[ex, ey - r], [ex + r, ey], [ex, ey + r], [ex - r, ey]],
+                        line_c,
+                    );
+                }
+                s
+            };
+
+            sh = draw_series(sh, &blue_vals, blue_col, blue_area);
+            sh = draw_series(sh, &red_vals, red_col, red_area);
+            sh
+        })
+        .w_full()
+        .grow(1.0)
+        .min_h(0.0);
+
+        let y_axis = col()
+            .h_full()
+            .w(38.0)
+            .justify_between()
+            .py(6.0)
+            .child(
+                text(format!("{nice_max:.0}"))
+                    .font(k.ty.mono)
+                    .color(k.c.text_weak),
+            )
+            .child(
+                text(format!("{:.0}", nice_max * 0.5))
+                    .font(k.ty.mono)
+                    .color(k.c.text_weak),
+            )
+            .child(text("0").font(k.ty.mono).color(k.c.text_weak));
+
+        let x_axis = row()
+            .w_full()
+            .pl(42.0)
+            .pr(8.0)
+            .justify_between()
+            .child(text(first_tick).font(k.ty.mono).color(k.c.text_weak))
+            .child(text(mid_tick).font(k.ty.mono).color(k.c.text_weak))
+            .child(text(last_tick).font(k.ty.mono).color(k.c.text_weak));
+
+        panel(k)
+            .grow(1.0)
+            .shrink()
+            .h_full()
+            .min_w(0.0)
+            .min_h(0.0)
+            .gap(6.0)
+            .child(
+                row()
+                    .w_full()
+                    .center_y()
+                    .gap(8.0)
+                    .child(icon(icon_d, 15.0, k.c.text_weak))
+                    .child(
+                        text(title.to_owned())
+                            .font(TextStyle::new(14.0, 600.0))
+                            .color(k.c.text_strong),
+                    )
+                    .child(col().grow(1.0))
+                    .child(side_mark(true))
+                    .child(
+                        text(format!("Red {red_now:.1}"))
+                            .font(k.ty.mono)
+                            .color(red_col),
+                    )
+                    .child(col().w(8.0))
+                    .child(side_mark(false))
+                    .child(
+                        text(format!("Blue {blue_now:.1}"))
+                            .font(k.ty.mono)
+                            .color(blue_col),
+                    ),
+            )
+            .child(
+                row()
+                    .w_full()
+                    .grow(1.0)
+                    .min_h(0.0)
+                    .gap(4.0)
+                    .child(y_axis)
+                    .child(plot),
+            )
+            .child(x_axis)
+    };
+
+    col()
+        .w_full()
+        .h_full()
+        .gap(k.s(10.0))
+        .child(
+            row()
+                .w_full()
+                .center_y()
+                .gap(12.0)
+                .child(
+                    text(format!("{} · Resource Stocks Over Time (Red vs Blue)", ds.title))
+                        .font(TextStyle::new(14.0, 600.0))
+                        .color(k.c.text_strong),
+                )
+                .child(col().grow(1.0))
+                .child(col().size(18.0, 3.0).radius(1.5).fill(red_col))
+                .child(text("Red faction").font(k.ty.small_medium).color(red_col))
+                .child(col().w(8.0))
+                .child(col().size(18.0, 3.0).radius(1.5).fill(blue_col))
+                .child(text("Blue faction").font(k.ty.small_medium).color(blue_col)),
+        )
+        .child(
+            row()
+                .w_full()
+                .grow(1.0)
+                .min_h(0.0)
+                .gap(k.s(10.0))
+                .child(chart_card("Ammo", RES[0].1, "sd.red_ammo", "sd.blue_ammo"))
+                .child(chart_card("Fuel", RES[1].1, "sd.red_fuel", "sd.blue_fuel")),
+        )
+        .child(
+            row()
+                .w_full()
+                .grow(1.0)
+                .min_h(0.0)
+                .gap(k.s(10.0))
+                .child(chart_card("Food", RES[2].1, "sd.red_food", "sd.blue_food"))
+                .child(chart_card(
+                    "Medical Supplies",
+                    RES[3].1,
+                    "sd.red_medical_supplies",
+                    "sd.blue_medical_supplies",
+                )),
+        )
+}
+
+fn stocks_backlogs_view(p: &Page, k: &Skin) -> El {
+    let ds = &p.dataset;
+    let red_col = Color::p3a(0.86, 0.22, 0.22, 0.95);
+    let blue_col = Color::p3a(0.16, 0.48, 0.90, 0.95);
+
+    let items: [(&str, &str, f64, f64); 6] = [
+        (
+            "Ammo",
+            RES[0].1,
+            ds.last_val("sd.red_ammo"),
+            ds.last_val("sd.blue_ammo"),
+        ),
+        (
+            "Fuel",
+            RES[1].1,
+            ds.last_val("sd.red_fuel"),
+            ds.last_val("sd.blue_fuel"),
+        ),
+        (
+            "Food",
+            RES[2].1,
+            ds.last_val("sd.red_food"),
+            ds.last_val("sd.blue_food"),
+        ),
+        (
+            "Medical",
+            RES[3].1,
+            ds.last_val("sd.red_medical_supplies"),
+            ds.last_val("sd.blue_medical_supplies"),
+        ),
+        (
+            "Supply Backlog",
+            I_SUPPLY,
+            ds.last_val("sd.red_pending_supply_requests"),
+            ds.last_val("sd.blue_pending_supply_requests"),
+        ),
+        (
+            "Medical Backlog",
+            I_SERVICE,
+            ds.last_val("sd.red_pending_medical_requests"),
+            ds.last_val("sd.blue_pending_medical_requests"),
+        ),
+    ];
+
+    let raw_max = items
+        .iter()
+        .flat_map(|&(_, _, r, b)| [r, b])
+        .fold(1.0_f64, f64::max);
+    let nice_max = if raw_max <= 10.0 {
+        10.0
+    } else if raw_max <= 50.0 {
+        (raw_max / 10.0).ceil() * 10.0
+    } else {
+        (raw_max / 25.0).ceil() * 25.0
+    };
+
+    let grid_bg = canvas_with({
+        let grid_c = k.c.border_muted;
+        let axis_c = k.c.border_base;
+        move |[w, h], _| {
+            let mut sh = Shape::new();
+            for step in 0..=4 {
+                let y = h * (1.0 - step as f32 / 4.0);
+                let col = if step == 0 { axis_c } else { grid_c };
+                sh = sh.line([0.0, y], [w, y], 1.0, LineCap::Butt, col);
+            }
+            sh
+        }
+    })
+    .w_full()
+    .h_full()
+    .absolute(0.0, 0.0);
+
+    let y_axis = col()
+        .h_full()
+        .w(46.0)
+        .justify_between()
+        .pb(46.0)
+        .child(
+            text(format!("{nice_max:.0}"))
+                .font(k.ty.mono)
+                .color(k.c.text_weak),
+        )
+        .child(
+            text(format!("{:.0}", nice_max * 0.75))
+                .font(k.ty.mono)
+                .color(k.c.text_weak),
+        )
+        .child(
+            text(format!("{:.0}", nice_max * 0.5))
+                .font(k.ty.mono)
+                .color(k.c.text_weak),
+        )
+        .child(
+            text(format!("{:.0}", nice_max * 0.25))
+                .font(k.ty.mono)
+                .color(k.c.text_weak),
+        )
+        .child(text("0").font(k.ty.mono).color(k.c.text_weak));
+
+    let bar_column = |val: f64, color: Color| {
+        let frac = (val / nice_max).clamp(0.0, 1.0) as f32;
+        let bar_h_frac = if val > 0.0 { frac.max(0.02) } else { 0.0 };
+        col()
+            .grow(1.0)
+            .h_full()
+            .items_center()
+            .justify_end()
+            .gap(4.0)
+            .child(
+                text(format!("{val:.0}"))
+                    .font(TextStyle::new(12.0, 600.0))
+                    .color(color),
+            )
+            .child(
+                col()
+                    .w_full()
+                    .max_w(64.0)
+                    .h_frac(bar_h_frac)
+                    .radius(5.0)
+                    .fill(color),
+            )
+    };
+
+    let categories = row()
+        .w_full()
+        .h_full()
+        .gap(k.s(18.0))
+        .px(k.s(12.0))
+        .children(items.into_iter().map(|(label, icon_d, r_val, b_val)| {
+            col()
+                .grow(1.0)
+                .h_full()
+                .gap(8.0)
+                .child(
+                    row()
+                        .w_full()
+                        .grow(1.0)
+                        .min_h(0.0)
+                        .gap(8.0)
+                        .items_end()
+                        .justify_center()
+                        .child(bar_column(r_val, red_col))
+                        .child(bar_column(b_val, blue_col)),
+                )
+                .child(
+                    col()
+                        .w_full()
+                        .h(38.0)
+                        .items_center()
+                        .justify_center()
+                        .gap(2.0)
+                        .child(
+                            row()
+                                .gap(5.0)
+                                .center_y()
+                                .child(icon(icon_d, 14.0, k.c.text_weak))
+                                .child(
+                                    text(label.to_owned())
+                                        .font(k.ty.small_medium)
+                                        .color(k.c.text_strong),
+                                ),
+                        )
+                        .child(
+                            row()
+                                .gap(6.0)
+                                .center_y()
+                                .child(text(format!("{r_val:.0}")).font(k.ty.mono).color(red_col))
+                                .child(text("/").font(k.ty.small).color(k.c.text_weak))
+                                .child(text(format!("{b_val:.0}")).font(k.ty.mono).color(blue_col)),
+                        ),
+                )
+        }));
+
+    panel(k)
+        .w_full()
+        .h_full()
+        .gap(k.s(12.0))
+        .child(
+            row()
+                .w_full()
+                .center_y()
+                .gap(12.0)
+                .child(
+                    text(format!(
+                        "{} · Current Stocks & Service Backlogs (Red vs Blue)",
+                        ds.title
+                    ))
+                    .font(TextStyle::new(15.0, 600.0))
+                    .color(k.c.text_strong),
+                )
+                .child(col().grow(1.0))
+                .child(col().size(14.0, 14.0).radius(3.0).fill(red_col))
+                .child(text("Red Org").font(k.ty.small_medium).color(red_col))
+                .child(col().w(10.0))
+                .child(col().size(14.0, 14.0).radius(3.0).fill(blue_col))
+                .child(text("Blue Org").font(k.ty.small_medium).color(blue_col)),
+        )
+        .child(
+            row()
+                .w_full()
+                .grow(1.0)
+                .min_h(0.0)
+                .gap(8.0)
+                .child(y_axis)
+                .child(
+                    col()
+                        .grow(1.0)
+                        .h_full()
+                        .min_h(0.0)
+                        .child(
+                            col()
+                                .w_full()
+                                .grow(1.0)
+                                .min_h(0.0)
+                                .child(grid_bg)
+                                .child(categories),
+                        ),
+                ),
+        )
+}
+
 fn view(p: &Page, cx: &mut Cx<Page>) -> El {
     let mut look = p.look(cx.system_dark());
     look.motion.reduced |= cx.system_reduced_motion();
@@ -2589,6 +3042,10 @@ fn view(p: &Page, cx: &mut Cx<Page>) -> El {
             .scroll(ScrollSpec {
                 stick_bottom: false,
             })
+    } else if p.tab == 1 {
+        timeseries_view(p, k).grow(1.0).shrink().min_h(0.0)
+    } else if p.tab == 2 {
+        stocks_backlogs_view(p, k).grow(1.0).shrink().min_h(0.0)
     } else {
         architecture_view::main::<Page>(&p.arch, k, TABS[p.tab].to_owned())
     };
@@ -2617,31 +3074,73 @@ fn view(p: &Page, cx: &mut Cx<Page>) -> El {
         let warn_amber = Color::p3a(0.90, 0.62, 0.14, 1.0);
         let danger_red = Color::p3a(0.86, 0.24, 0.24, 1.0);
 
+        let hbar = |bar_w: f32, bar_h: f32, ratio: f32, fill: Color, value_text: String| {
+            let clamped = ratio.clamp(0.0, 1.0);
+            let fill_w = (bar_w * clamped).round();
+            let over_fill = clamped >= 0.58;
+            let crosses_mid = clamped > 0.28 && clamped < 0.58;
+            let label_el = if over_fill {
+                text(value_text)
+                    .font(TextStyle::new(12.0, 600.0))
+                    .color(Color::p3a(1.0, 1.0, 1.0, 0.98))
+            } else if crosses_mid {
+                row()
+                    .px(6.0)
+                    .py(1.0)
+                    .radius(4.0)
+                    .fill(k.c.layer_02)
+                    .child(
+                        text(value_text)
+                            .font(TextStyle::new(12.0, 600.0))
+                            .color(k.c.text_strong),
+                    )
+            } else {
+                text(value_text)
+                    .font(TextStyle::new(12.0, 600.0))
+                    .color(k.c.text_strong)
+            };
+            col()
+                .size(bar_w, bar_h)
+                .radius(5.0)
+                .fill(k.c.layer_01)
+                .border(1.0, k.c.border_muted)
+                .children((fill_w >= 2.0).then(|| {
+                    col()
+                        .absolute(0.0, 0.0)
+                        .size(fill_w, bar_h)
+                        .radius(5.0)
+                        .fill(fill)
+                }))
+                .child(
+                    row()
+                        .absolute(0.0, 0.0)
+                        .size(bar_w, bar_h)
+                        .center()
+                        .child(label_el),
+                )
+        };
+
         let bar_row = |mark: Option<bool>,
                        res_icon: Option<&str>,
                        label: String,
+                       label_w: f32,
+                       bar_w: f32,
                        value_text: String,
                        ratio: f32,
                        fill: Color| {
             row()
                 .w_full()
-                .gap(6.0)
+                .gap(8.0)
                 .center_y()
                 .children(mark.map(side_mark))
                 .children(res_icon.map(|d| icon(d, 13.0, k.c.text_weak)))
-                .child(text(label).font(k.ty.small).color(k.c.text_strong).w(66.0))
-                .child(col().grow(1.0).child(progress_bar(
-                    ratio.clamp(0.0, 1.0),
-                    7.0,
-                    fill,
-                    k.c.layer_01,
-                )))
                 .child(
-                    text(value_text)
-                        .font(k.ty.mono)
+                    text(label)
+                        .font(k.ty.small_medium)
                         .color(k.c.text_strong)
-                        .w(44.0),
+                        .w(label_w),
                 )
+                .child(hbar(bar_w, 24.0, ratio, fill, value_text))
         };
 
         struct ParsedMetric {
@@ -2656,6 +3155,7 @@ fn view(p: &Page, cx: &mut Cx<Page>) -> El {
             let trimmed = raw.trim();
             if trimmed.is_empty()
                 || trimmed.eq_ignore_ascii_case("none")
+                || trimmed.eq_ignore_ascii_case("n/a")
                 || trimmed == "-"
                 || trimmed == "—"
             {
@@ -2665,7 +3165,10 @@ fn view(p: &Page, cx: &mut Cx<Page>) -> El {
                 .split(',')
                 .filter_map(|part| {
                     let p = part.trim();
-                    if p.is_empty() {
+                    if p.is_empty()
+                        || p.eq_ignore_ascii_case("none")
+                        || p.eq_ignore_ascii_case("n/a")
+                    {
                         return None;
                     }
                     let (key, val) = p.split_once(':').unwrap_or((p, ""));
@@ -2724,14 +3227,13 @@ fn view(p: &Page, cx: &mut Cx<Page>) -> El {
                 .collect()
         };
 
-        let tile = |title: &str, min_w: f32, rows: Vec<El>| {
+        let tile = |title: &str, card_w: f32, rows: Vec<El>| {
             col()
-                .w(min_w)
-                .grow(1.0)
-                .gap(7.0)
-                .px(12.0)
-                .py(10.0)
-                .radius(6.0)
+                .w(card_w)
+                .gap(8.0)
+                .px(14.0)
+                .py(12.0)
+                .radius(8.0)
                 .fill(k.c.layer_02)
                 .border(1.0, k.c.border_muted)
                 .child(k.overline(title, k.c.text_weak))
@@ -2784,7 +3286,7 @@ fn view(p: &Page, cx: &mut Cx<Page>) -> El {
                     let vtxt = m
                         .ticks
                         .map_or_else(|| m.raw_val.clone(), |t| format!("{t}t"));
-                    bar_row(m.is_red, m.icon_d, m.label, vtxt, ratio, m.color)
+                    bar_row(m.is_red, m.icon_d, m.label, 58.0, 184.0, vtxt, ratio, m.color)
                 })
                 .collect()
         };
@@ -2814,11 +3316,11 @@ fn view(p: &Page, cx: &mut Cx<Page>) -> El {
                     };
                     let fill = if unrec { danger_red } else { ok_green };
                     let vtxt = if unrec {
-                        "None".to_owned()
+                        "Unrecovered".to_owned()
                     } else {
                         format!("{}t", m.ticks.unwrap_or(0))
                     };
-                    bar_row(m.is_red, m.icon_d, m.label, vtxt, ratio, fill)
+                    bar_row(m.is_red, m.icon_d, m.label, 58.0, 184.0, vtxt, ratio, fill)
                 })
                 .collect()
         };
@@ -2838,102 +3340,130 @@ fn view(p: &Page, cx: &mut Cx<Page>) -> El {
                 .child(text(value).font(k.ty.mono).color(k.c.text_strong))
         };
 
-        let tiles = row()
+        let card_w = 314.0;
+        let main_bar_w = 224.0;
+        let tiles = col()
             .w_full()
-            .flex_wrap()
-            .gap(8.0)
-            .child(tile(
-                "Score",
-                180.0,
-                vec![
-                    bar_row(
-                        Some(true),
-                        None,
-                        "Red".into(),
-                        res.red_score.clone(),
-                        red_score_n as f32 / max_score,
-                        red_bar,
-                    ),
-                    bar_row(
-                        Some(false),
-                        None,
-                        "Blue".into(),
-                        res.blue_score.clone(),
-                        blue_score_n as f32 / max_score,
-                        blue_bar,
-                    ),
-                ],
-            ))
-            .child(tile(
-                "Units alive",
-                180.0,
-                vec![
-                    bar_row(
-                        Some(true),
-                        None,
-                        "Red".into(),
-                        format!("{red_alive_n}/10"),
-                        red_alive_n as f32 / max_alive,
-                        red_bar,
-                    ),
-                    bar_row(
-                        Some(false),
-                        None,
-                        "Blue".into(),
-                        format!("{blue_alive_n}/10"),
-                        blue_alive_n as f32 / max_alive,
-                        blue_bar,
-                    ),
-                ],
-            ))
-            .child(tile(
-                "Service availability",
-                180.0,
-                vec![
-                    bar_row(
-                        Some(true),
-                        None,
-                        "Red".into(),
-                        format!("{red_svc_n}%"),
-                        red_svc_n as f32 / 100.0,
-                        svc_color(red_svc_n),
-                    ),
-                    bar_row(
-                        Some(false),
-                        None,
-                        "Blue".into(),
-                        format!("{blue_svc_n}%"),
-                        blue_svc_n as f32 / 100.0,
-                        svc_color(blue_svc_n),
-                    ),
-                ],
-            ))
-            .child(tile("Shortages", 280.0, shortage_rows))
-            .child(tile("Recovery time", 280.0, recovery_rows))
-            .child(tile(
-                "Integrity checks",
-                280.0,
-                vec![
-                    check_row(
-                        k.accent,
-                        "Director interventions",
-                        res.interventions.clone(),
-                    ),
-                    check_row(
-                        if violations_n == 0 {
-                            ok_green
-                        } else {
-                            danger_red
-                        },
-                        "Stock conservation",
-                        if violations_n == 0 {
-                            "OK (0)".into()
-                        } else {
-                            format!("{violations_n} err")
-                        },
-                    ),
-                ],
-            ));
+            .gap(10.0)
+            .child(
+                row()
+                    .w_full()
+                    .gap(10.0)
+                    .child(tile(
+                        "Score",
+                        card_w,
+                        vec![
+                            bar_row(
+                                Some(true),
+                                None,
+                                "Red".into(),
+                                36.0,
+                                main_bar_w,
+                                res.red_score.clone(),
+                                red_score_n as f32 / max_score,
+                                red_bar,
+                            ),
+                            bar_row(
+                                Some(false),
+                                None,
+                                "Blue".into(),
+                                36.0,
+                                main_bar_w,
+                                res.blue_score.clone(),
+                                blue_score_n as f32 / max_score,
+                                blue_bar,
+                            ),
+                        ],
+                    ))
+                    .child(tile(
+                        "Units alive",
+                        card_w,
+                        vec![
+                            bar_row(
+                                Some(true),
+                                None,
+                                "Red".into(),
+                                36.0,
+                                main_bar_w,
+                                format!("{red_alive_n} / 10"),
+                                red_alive_n as f32 / max_alive,
+                                red_bar,
+                            ),
+                            bar_row(
+                                Some(false),
+                                None,
+                                "Blue".into(),
+                                36.0,
+                                main_bar_w,
+                                format!("{blue_alive_n} / 10"),
+                                blue_alive_n as f32 / max_alive,
+                                blue_bar,
+                            ),
+                        ],
+                    )),
+            )
+            .child(
+                row()
+                    .w_full()
+                    .gap(10.0)
+                    .child(tile(
+                        "Service availability",
+                        card_w,
+                        vec![
+                            bar_row(
+                                Some(true),
+                                None,
+                                "Red".into(),
+                                36.0,
+                                main_bar_w,
+                                format!("{red_svc_n}%"),
+                                red_svc_n as f32 / 100.0,
+                                svc_color(red_svc_n),
+                            ),
+                            bar_row(
+                                Some(false),
+                                None,
+                                "Blue".into(),
+                                36.0,
+                                main_bar_w,
+                                format!("{blue_svc_n}%"),
+                                blue_svc_n as f32 / 100.0,
+                                svc_color(blue_svc_n),
+                            ),
+                        ],
+                    ))
+                    .child(tile(
+                        "Integrity checks",
+                        card_w,
+                        vec![
+                            check_row(
+                                k.accent,
+                                "Director interventions",
+                                res.interventions.clone(),
+                            ),
+                            check_row(
+                                if violations_n == 0 {
+                                    ok_green
+                                } else {
+                                    danger_red
+                                },
+                                "Stock conservation",
+                                if violations_n == 0 {
+                                    "OK (0)".into()
+                                } else {
+                                    format!("{violations_n} err")
+                                },
+                            ),
+                        ],
+                    )),
+            )
+            .child(
+                row()
+                    .w_full()
+                    .gap(10.0)
+                    .child(tile("Shortages", card_w, shortage_rows))
+                    .child(tile("Recovery time", card_w, recovery_rows)),
+            );
         let actions = row()
             .w_full()
             .gap(k.s(8.0))
@@ -2966,7 +3496,7 @@ fn view(p: &Page, cx: &mut Cx<Page>) -> El {
             ))
             .open(p.result_open)
             .fit()
-            .width(640.0)
+            .width(680.0)
             .on_close(|s: &mut Page| s.result_open = false)
             .child(
                 col()
