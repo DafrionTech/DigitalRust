@@ -1279,6 +1279,7 @@ impl GroundSimMcpServer {
                 "shield": number(e, "shield"),
                 "radar": number(e, "radar"),
                 "weapon_range": number(e, "weapon_range"),
+                "service_range": number(e, "service_range"),
                 "resources": e.resources,
                 "capabilities": e.capabilities,
                 "llm_controlled": controlled.contains(&e.id),
@@ -1334,6 +1335,7 @@ impl GroundSimMcpServer {
             "friendly_units": friendly_units,
             "spotted_enemies": spotted_enemies,
             "objective_zones": objective_zones,
+            "match_result": self.match_result(),
         }))
     }
 
@@ -1379,6 +1381,23 @@ impl GroundSimMcpServer {
             }
             coord.step()?;
             stepped += 1;
+            let world = &coord.simulation.world;
+            if world.tick > 0 {
+                let red_alive = world
+                    .entities
+                    .values()
+                    .filter(|e| e.kind == "GroundUnit" && is_alive(e) && text(e, "team") == "red")
+                    .count();
+                let blue_alive = world
+                    .entities
+                    .values()
+                    .filter(|e| e.kind == "GroundUnit" && is_alive(e) && text(e, "team") == "blue")
+                    .count();
+                if red_alive == 0 || blue_alive == 0 {
+                    let _ = coord.simulation.stop();
+                    break;
+                }
+            }
         }
 
         let captured: Vec<Event> =
@@ -1424,10 +1443,67 @@ impl GroundSimMcpServer {
         Ok(json!({
             "ticks_advanced": stepped,
             "battlefield": summary,
+            "match_result": self.match_result(),
             "controlled_unit_events": unit_events,
             "red_events": red_events,
             "blue_events": blue_events,
             "controlled_units": controlled_states,
+        }))
+    }
+
+    fn is_stopped(&self) -> bool {
+        self.coordinator
+            .as_ref()
+            .is_some_and(|c| c.lifecycle() == Lifecycle::Stopped)
+    }
+
+    fn match_result(&self) -> Option<Value> {
+        let coord = self.coordinator.as_ref()?;
+        if coord.lifecycle() != Lifecycle::Stopped {
+            return None;
+        }
+        let world = &coord.simulation.world;
+        let red_score = world
+            .entities
+            .get("group-red")
+            .map(|e| number(e, "score"))
+            .unwrap_or(0);
+        let blue_score = world
+            .entities
+            .get("group-blue")
+            .map(|e| number(e, "score"))
+            .unwrap_or(0);
+        let red_alive = world
+            .entities
+            .values()
+            .filter(|e| e.kind == "GroundUnit" && is_alive(e) && text(e, "team") == "red")
+            .count();
+        let blue_alive = world
+            .entities
+            .values()
+            .filter(|e| e.kind == "GroundUnit" && is_alive(e) && text(e, "team") == "blue")
+            .count();
+        let (winner, reason) = if red_alive == 0 && blue_alive == 0 {
+            ("draw", "mutual_elimination")
+        } else if blue_alive == 0 {
+            ("red", "blue_eliminated")
+        } else if red_alive == 0 {
+            ("blue", "red_eliminated")
+        } else if red_score > blue_score {
+            ("red", "time_limit")
+        } else if blue_score > red_score {
+            ("blue", "time_limit")
+        } else {
+            ("draw", "time_limit")
+        };
+        Some(json!({
+            "winner": winner,
+            "reason": reason,
+            "tick": world.tick,
+            "red_score": red_score,
+            "blue_score": blue_score,
+            "red_ground_alive": red_alive,
+            "blue_ground_alive": blue_alive,
         }))
     }
 
@@ -1470,6 +1546,19 @@ impl GroundSimMcpServer {
             ])
             .unwrap_or_default();
 
+        let zones: Vec<Value> = world
+            .entities
+            .values()
+            .filter(|e| e.kind == "GameZone")
+            .map(|e| {
+                json!({
+                    "id": e.id,
+                    "x": number(e, "x"),
+                    "y": number(e, "y"),
+                })
+            })
+            .collect();
+
         Ok(json!({
             "tick": world.tick,
             "lifecycle": format!("{:?}", coord.lifecycle()),
@@ -1478,6 +1567,8 @@ impl GroundSimMcpServer {
             "red_ground_alive": red_alive,
             "blue_ground_alive": blue_alive,
             "sd_stocks": sd_snapshot,
+            "zones": zones,
+            "match_result": self.match_result(),
         }))
     }
 
@@ -1563,6 +1654,17 @@ impl GroundSimMcpServer {
 
     fn tool_commit_turn(&mut self, args: &Value) -> Result<Value, String> {
         let faction = Self::parse_faction(args)?.to_owned();
+        if self.is_stopped() {
+            let view = self.tool_get_faction_view(&json!({ "faction": faction }))?;
+            let evs = self.last_events_for(&faction);
+            return Ok(json!({
+                "status": "match_finished",
+                "tick": view["tick"],
+                "match_result": self.match_result(),
+                "faction_events": evs,
+                "faction_view": view,
+            }));
+        }
         let current_tick = self.coord()?.simulation.world.tick;
         self.committed_factions.insert(faction.clone());
 
@@ -1585,10 +1687,17 @@ impl GroundSimMcpServer {
             } else {
                 self.last_blue_events.clone()
             };
+            let match_result = self.match_result();
+            let status = if match_result.is_some() {
+                "match_finished"
+            } else {
+                "tick_advanced"
+            };
             Ok(json!({
-                "status": "tick_advanced",
+                "status": status,
                 "previous_tick": current_tick,
                 "tick": view["tick"],
+                "match_result": match_result,
                 "faction_events": evs,
                 "faction_view": view,
             }))
@@ -1705,7 +1814,9 @@ impl SharedArena {
 
             let first = srv.tool_commit_turn(&json!({ "faction": faction }));
             match first {
-                Ok(val) if val["status"] == "tick_advanced" => {
+                Ok(val)
+                    if val["status"] == "tick_advanced" || val["status"] == "match_finished" =>
+                {
                     cv.notify_all();
                     return Some(json!({
                         "jsonrpc": "2.0",
@@ -1720,9 +1831,9 @@ impl SharedArena {
                     }));
                 }
                 Ok(_) => {
-                    // Wait until the opponent commits and advances `current_tick`, or timeout.
+                    // Wait until the opponent commits and advances `current_tick`, or match stops, or timeout.
                     let deadline = std::time::Instant::now() + turn_timeout;
-                    while srv.current_tick() == Some(start_tick) {
+                    while srv.current_tick() == Some(start_tick) && !srv.is_stopped() {
                         let now = std::time::Instant::now();
                         if now >= deadline {
                             let timeout_val = json!({
@@ -1751,10 +1862,17 @@ impl SharedArena {
                         .tool_get_faction_view(&json!({ "faction": faction }))
                         .unwrap_or_else(|e| json!({ "error": e }));
                     let evs = srv.last_events_for(&faction);
+                    let match_result = srv.match_result();
+                    let status = if match_result.is_some() {
+                        "match_finished"
+                    } else {
+                        "tick_advanced"
+                    };
                     let payload = json!({
-                        "status": "tick_advanced",
+                        "status": status,
                         "previous_tick": start_tick,
                         "tick": view["tick"],
+                        "match_result": match_result,
                         "faction_events": evs,
                         "faction_view": view,
                     });

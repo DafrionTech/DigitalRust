@@ -1173,7 +1173,7 @@ fn force_side_hostility_and_operational_status_govern_combat() {
 }
 
 #[test]
-fn objective_zone_control_is_balanced_and_capped_against_combat() {
+fn objective_zone_control_awards_points_every_turn_without_cap() {
     use digitalrust_simulation::{Rules, World};
     use serde_json::json;
 
@@ -1201,8 +1201,7 @@ fn objective_zone_control_is_balanced_and_capped_against_combat() {
     );
     assert_eq!(world.entities["red"].properties["score"], json!(0));
 
-    // Move blue-0 outside zone radius so red-0 holds strict majority: awards +1/tick up to cap.
-    // On 5v5, enemy combat value = 5 * (3 + 3) = 30, so zone cap = 50% = 15 points.
+    // Move blue-0 outside zone radius so red-0 holds strict majority: awards +1 every turn with no cap.
     world
         .entities
         .get_mut("blue-0")
@@ -1214,10 +1213,10 @@ fn objective_zone_control_is_balanced_and_capped_against_combat() {
     }
     assert_eq!(
         world.entities["red"].beliefs["zone_score"],
-        json!(15),
-        "zone control score must be capped at 50% of opposing combat value"
+        json!(25),
+        "zone control score must accumulate +1 every turn without cap"
     );
-    assert_eq!(world.entities["red"].properties["score"], json!(15));
+    assert_eq!(world.entities["red"].properties["score"], json!(25));
     assert_eq!(world.entities["blue"].properties["score"], json!(0));
 }
 

@@ -469,3 +469,125 @@ fn shared_arena_synchronizes_two_concurrent_faction_clients_with_fog_of_war() {
             .any(|e| e["entity_id"] == "blue-1" && e["event_type"] == "action.completed")
     );
 }
+
+#[test]
+fn shared_arena_reports_match_result_and_service_range_on_finish() {
+    use groundsim::mcp::SharedArena;
+    use std::thread;
+    use std::time::Duration;
+
+    let arena = SharedArena::new();
+    arena
+        .start_dual_match("e", 42, 2)
+        .expect("start 2-tick dual match");
+
+    // Verify `service_range` is exposed on LogisticsUnit in faction view and `zones` in summary.
+    let red_view_resp = arena
+        .handle_request(
+            &json!({
+                "jsonrpc": "2.0",
+                "id": 1,
+                "_client_faction": "red",
+                "method": "tools/call",
+                "params": { "name": "get_faction_view", "arguments": {} }
+            }),
+            Duration::from_secs(5),
+        )
+        .unwrap();
+    let red_view: Value =
+        serde_json::from_str(red_view_resp["result"]["content"][0]["text"].as_str().unwrap())
+            .unwrap();
+    assert!(red_view["match_result"].is_null());
+    let log_unit = red_view["friendly_units"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|u| u["kind"] == "LogisticsUnit")
+        .expect("red logistics unit");
+    assert!(log_unit["service_range"].as_i64().unwrap_or(0) >= 1);
+
+    let summary_resp = arena
+        .handle_request(
+            &json!({
+                "jsonrpc": "2.0",
+                "id": 2,
+                "method": "tools/call",
+                "params": { "name": "get_battlefield_summary", "arguments": {} }
+            }),
+            Duration::from_secs(5),
+        )
+        .unwrap();
+    let summary: Value =
+        serde_json::from_str(summary_resp["result"]["content"][0]["text"].as_str().unwrap())
+            .unwrap();
+    assert!(!summary["zones"].as_array().unwrap().is_empty());
+
+    // Advance 2 ticks via synchronized commit_turn until the match ends.
+    let mut last_red = Value::Null;
+    let mut last_blue = Value::Null;
+    for turn in 0..2 {
+        let a_r = arena.clone();
+        let a_b = arena.clone();
+        let hr = thread::spawn(move || {
+            let r = a_r
+                .handle_request(
+                    &json!({
+                        "jsonrpc": "2.0",
+                        "id": 100 + turn,
+                        "_client_faction": "red",
+                        "method": "tools/call",
+                        "params": { "name": "commit_turn", "arguments": {} }
+                    }),
+                    Duration::from_secs(5),
+                )
+                .unwrap();
+            serde_json::from_str::<Value>(r["result"]["content"][0]["text"].as_str().unwrap())
+                .unwrap()
+        });
+        let hb = thread::spawn(move || {
+            thread::sleep(Duration::from_millis(20));
+            let r = a_b
+                .handle_request(
+                    &json!({
+                        "jsonrpc": "2.0",
+                        "id": 200 + turn,
+                        "_client_faction": "blue",
+                        "method": "tools/call",
+                        "params": { "name": "commit_turn", "arguments": {} }
+                    }),
+                    Duration::from_secs(5),
+                )
+                .unwrap();
+            serde_json::from_str::<Value>(r["result"]["content"][0]["text"].as_str().unwrap())
+                .unwrap()
+        });
+        last_red = hr.join().unwrap();
+        last_blue = hb.join().unwrap();
+    }
+
+    assert_eq!(last_red["status"], "match_finished");
+    assert_eq!(last_blue["status"], "match_finished");
+    assert_eq!(last_red["match_result"]["reason"], "time_limit");
+    assert_eq!(last_blue["match_result"]["reason"], "time_limit");
+    assert!(last_red["match_result"]["winner"].is_string());
+    assert!(last_blue["match_result"]["red_score"].is_i64());
+    assert!(last_blue["match_result"]["blue_score"].is_i64());
+
+    // Calling commit_turn after match end returns match_finished immediately (never hangs).
+    let post_resp = arena
+        .handle_request(
+            &json!({
+                "jsonrpc": "2.0",
+                "id": 300,
+                "_client_faction": "blue",
+                "method": "tools/call",
+                "params": { "name": "commit_turn", "arguments": {} }
+            }),
+            Duration::from_secs(2),
+        )
+        .unwrap();
+    let post_val: Value =
+        serde_json::from_str(post_resp["result"]["content"][0]["text"].as_str().unwrap()).unwrap();
+    assert_eq!(post_val["status"], "match_finished");
+    assert!(post_val["match_result"].is_object());
+}

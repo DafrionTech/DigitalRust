@@ -1261,6 +1261,16 @@ impl<B: Behaviour> Behaviour for HybridGroundBehaviour<B> {
                             && e.resources.get("ammo").copied().unwrap_or(0) <= 1
                     })
                     .count();
+                let food_starved = observation
+                    .entities
+                    .iter()
+                    .filter(|e| {
+                        e.kind == "GroundUnit"
+                            && is_unit_alive(e)
+                            && text(e, "team") == team
+                            && e.resources.get("food").copied().unwrap_or(0) <= 1
+                    })
+                    .count();
                 let med_starved = observation
                     .entities
                     .iter()
@@ -1286,20 +1296,48 @@ impl<B: Behaviour> Behaviour for HybridGroundBehaviour<B> {
                         || (cargo_med < 16 && sd_med >= 1.0));
 
                 let has_combat_cargo = cargo_ammo >= 3 || cargo_fuel >= 10 || cargo_food >= 4;
-                let needs_depot_reload = can_load_any
+                let depot_opt = observation.entities.iter().find(|e| {
+                    e.kind == "SupplyDepot"
+                        && text(e, "team") == team
+                        && e.properties.get("destroyed").and_then(Value::as_bool) != Some(true)
+                });
+                // Staggered convoy shuttle (learned from live matches): never send BOTH trucks
+                // back to the SupplyDepot at once while this truck still carries usable cargo.
+                let partner_already_shuttling = depot_opt.is_some_and(|depot| {
+                    let (dx_pos, dy_pos) = (number(depot, "x"), number(depot, "y"));
+                    let my_depot_dist = manhattan(ax, ay, dx_pos, dy_pos);
+                    observation.entities.iter().any(|e| {
+                        if e.kind != "LogisticsUnit"
+                            || e.id == agent.id
+                            || !is_unit_alive(e)
+                            || text(e, "team") != team
+                        {
+                            return false;
+                        }
+                        let p_dist = manhattan(number(e, "x"), number(e, "y"), dx_pos, dy_pos);
+                        let p_food = e.resources.get("food").copied().unwrap_or(0);
+                        let p_cargo = e.resources.get("ammo").copied().unwrap_or(0)
+                            + e.resources.get("fuel").copied().unwrap_or(0)
+                            + p_food
+                            + e.resources.get("medical_supplies").copied().unwrap_or(0);
+                        let partner_reloading =
+                            (p_cargo as f64) <= pol.log_depot_reload_threshold || p_food < 4;
+                        partner_reloading
+                            && p_dist <= my_depot_dist
+                            && (p_cargo < total_cargo || (p_cargo == total_cargo && e.id < agent.id))
+                    })
+                });
+                let wants_depot_reload = can_load_any
                     && ((total_cargo as f64) <= pol.log_depot_reload_threshold
                         || (cargo_fuel < 10 && fuel_starved >= 2 && sd_fuel >= 10.0)
                         || (cargo_ammo < 3 && ammo_starved >= 2 && sd_ammo >= 3.0)
+                        || (cargo_food < 4 && food_starved >= 3 && sd_food >= 12.0)
                         || (!has_combat_cargo && cargo_med == 0 && med_starved && sd_med >= 4.0)
                         || !has_combat_cargo);
+                let needs_depot_reload =
+                    wants_depot_reload && (!has_combat_cargo || !partner_already_shuttling);
 
-                if needs_depot_reload
-                    && let Some(depot) = observation.entities.iter().find(|e| {
-                        e.kind == "SupplyDepot"
-                            && text(e, "team") == team
-                            && e.properties.get("destroyed").and_then(Value::as_bool) != Some(true)
-                    })
-                {
+                if needs_depot_reload && let Some(depot) = depot_opt {
                     let (dx_pos, dy_pos) = (number(depot, "x"), number(depot, "y"));
                     if manhattan(ax, ay, dx_pos, dy_pos) <= 2 {
                         return Some(Action {
@@ -1378,7 +1416,16 @@ impl<B: Behaviour> Behaviour for HybridGroundBehaviour<B> {
                                     cargo_fuel,
                                 ),
                                 (
-                                    if cargo_food > 0 { (4 - ufd).max(0) as f64 * pol.log_food_urgency } else { -1.0 },
+                                    if cargo_food > 0 {
+                                        (4 - ufd).max(0) as f64 * pol.log_food_urgency
+                                            + if ufd == 0 {
+                                                pol.log_food_urgency
+                                            } else {
+                                                0.0
+                                            }
+                                    } else {
+                                        -1.0
+                                    },
                                     "food",
                                     cargo_food,
                                 ),
@@ -1413,10 +1460,18 @@ impl<B: Behaviour> Behaviour for HybridGroundBehaviour<B> {
                             0.0
                         };
 
-                        // Immediate in-range delivery: never drive past a starving unit already within
-                        // service_range! Delivering takes zero movement and adds zero extra danger.
+                        // Immediate in-range delivery: only stop to deliver immediately when the
+                        // in-range unit has meaningful urgency (don't waste ticks topping up a
+                        // healthy unit at 9/10 fuel while starving allies wait nearby).
                         let in_range_now = manhattan(ax, ay, ex, ey) <= range;
-                        let score = if in_range_now {
+                        let urgent_need = if e.kind == "MedicalUnit" {
+                            e.resources.get("medical_supplies").copied().unwrap_or(0) <= 4
+                        } else {
+                            e.resources.get("ammo").copied().unwrap_or(0) < 3
+                                || e.resources.get("fuel").copied().unwrap_or(0) <= 7
+                                || e.resources.get("food").copied().unwrap_or(0) < 4
+                        };
+                        let score = if in_range_now && urgent_need {
                             1000.0 + urgency - dist * 0.5
                         } else {
                             urgency
@@ -1478,6 +1533,53 @@ impl<B: Behaviour> Behaviour for HybridGroundBehaviour<B> {
                         pol,
                         SupportRiskProfile::LogisticsConservative,
                     ) {
+                        return Some(Action {
+                            actor: agent.id.clone(),
+                            capability: "move".into(),
+                            payload: json!({ "x": nx, "y": ny }),
+                        });
+                    }
+                }
+                // Phase 3: Forward convoy escort — advance with the vanguard from Turn 1 so
+                // convoys stay 4 hexes behind the front line instead of idling at spawn.
+                let mut friendlies: Vec<(i64, i64)> = observation
+                    .entities
+                    .iter()
+                    .filter(|e| e.kind == "GroundUnit" && is_unit_alive(e) && text(e, "team") == team)
+                    .map(|e| (number(e, "x"), number(e, "y")))
+                    .collect();
+                if !friendlies.is_empty() && has_combat_cargo {
+                    if team == "red" {
+                        friendlies.sort_by_key(|(x, _)| -*x);
+                    } else {
+                        friendlies.sort_by_key(|(x, _)| *x);
+                    }
+                    let vanguard = &friendlies[..friendlies.len().min(4)];
+                    let front_x = vanguard.iter().map(|(x, _)| *x).sum::<i64>() / vanguard.len() as i64;
+                    let front_y = vanguard.iter().map(|(_, y)| *y).sum::<i64>() / vanguard.len() as i64;
+                    let stage_x = if team == "red" {
+                        (front_x - 6).clamp(2, width - 3)
+                    } else {
+                        (front_x + 6).clamp(2, width - 3)
+                    };
+                    let lane_offset = if agent.id.ends_with("-1") { -4 } else { 4 };
+                    let stage_y = (front_y + lane_offset).clamp(2, height - 3);
+                    if manhattan(ax, ay, stage_x, stage_y) > 2
+                        && let Some((nx, ny)) = smart_support_step(
+                            ax,
+                            ay,
+                            stage_x,
+                            stage_y,
+                            2,
+                            width,
+                            height,
+                            team,
+                            &observation.entities,
+                            &agent.id,
+                            pol,
+                            SupportRiskProfile::LogisticsConservative,
+                        )
+                    {
                         return Some(Action {
                             actor: agent.id.clone(),
                             capability: "move".into(),
@@ -1671,16 +1773,26 @@ impl<B: Behaviour> Behaviour for HybridGroundBehaviour<B> {
                             let (ex, ey) = (number(e, "x"), number(e, "y"));
                             let dist = manhattan(ax, ay, ex, ey) as f64;
                             let max_sh = if e.kind == "GroundUnit" { MAX_UNIT_SHIELD } else { 5 };
-                            let missing = (max_sh - number(e, "shield")) as f64;
+                            let cur_sh = number(e, "shield");
+                            let missing = (max_sh - cur_sh) as f64;
+                            // Prioritize stabilizing MOPS (shield 1) / near-death (shield 2) units
+                            // before topping up lightly damaged units.
+                            let critical_bonus = if cur_sh <= 1 {
+                                4.0
+                            } else if cur_sh == 2 {
+                                2.0
+                            } else {
+                                0.0
+                            };
                             let role_mult = if e.kind == "GroundUnit" { 1.0 } else { 0.85 };
                             let partner_closer = partner_meds
                                 .iter()
                                 .any(|&(px, py)| (manhattan(px, py, ex, ey) as f64) + 2.0 < dist);
                             let in_range_now = manhattan(ax, ay, ex, ey) <= range;
                             let score = if in_range_now {
-                                1000.0 + missing * pol.med_wound_urgency * role_mult - dist * 0.5
+                                1000.0 + (missing + critical_bonus) * pol.med_wound_urgency * role_mult - dist * 0.5
                             } else {
-                                missing * pol.med_wound_urgency * role_mult
+                                (missing + critical_bonus) * pol.med_wound_urgency * role_mult
                                     - dist * pol.med_distance_penalty
                                     - if partner_closer { pol.med_partner_overlap_penalty } else { 0.0 }
                             };

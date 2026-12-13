@@ -826,29 +826,15 @@ impl Rules for GroundRules {
             .map(|e| e.id.clone())
             .collect();
         let mut changes = Vec::new();
-        // Balanced Objective Zone Control: strict majority within ZONE_CONTROL_RADIUS of a GameZone
-        // awards +ZONE_CONTROL_POINTS per tick, capped at 50% of the opposing force's total combat
-        // value so conquering a zone complements—but never replaces—combat effectiveness.
+        // Time-based Objective Zone Control: every turn a faction holds strict numerical majority
+        // of alive units within ZONE_CONTROL_RADIUS of a GameZone, it earns +ZONE_CONTROL_POINTS
+        // continuously with no cap.
         let zones: Vec<(String, i64, i64)> = world
             .entities
             .values()
             .filter(|e| e.kind == "GameZone")
             .map(|z| (z.id.clone(), number(z, "x"), number(z, "y")))
             .collect();
-        let group_sizes: BTreeMap<String, i64> = world
-            .entities
-            .values()
-            .filter(|e| e.kind == "Group")
-            .map(|g| {
-                let n = g
-                    .relationships
-                    .get("subordinates")
-                    .map(|s| s.len() as i64)
-                    .unwrap_or(0);
-                (g.id.clone(), n)
-            })
-            .collect();
-        let total_units: i64 = group_sizes.values().sum();
         for (zone_id, zx, zy) in &zones {
             let mut counts: BTreeMap<String, usize> = BTreeMap::new();
             for unit in world.entities.values().filter(|e| alive(e)) {
@@ -867,53 +853,46 @@ impl Rules for GroundRules {
                 _ => None,
             };
             if let Some(controller) = sole_controller {
-                let own_units = group_sizes.get(&controller).copied().unwrap_or(0);
-                let enemy_units = (total_units - own_units).max(1);
-                // Each enemy unit is worth 3 hits + KILL_BONUS_POINTS (6 pts); zone cap = 50% of that.
-                let zone_cap = (enemy_units * (3 + KILL_BONUS_POINTS)) / 2;
                 let current_zone_pts = world
                     .entities
                     .get(&controller)
                     .and_then(|g| g.beliefs.get("zone_score"))
                     .and_then(Value::as_i64)
                     .unwrap_or(0);
-                if current_zone_pts < zone_cap {
-                    let award = ZONE_CONTROL_POINTS.min(zone_cap - current_zone_pts);
-                    let new_zone_pts = current_zone_pts + award;
-                    let new_total = if let Some(group) = world.entities.get_mut(&controller) {
-                        let total = number(group, "score") + award;
-                        group.properties.insert("score".into(), json!(total));
-                        group
-                            .beliefs
-                            .insert("zone_score".into(), json!(new_zone_pts));
-                        Some(total)
-                    } else {
-                        None
+                let award = ZONE_CONTROL_POINTS;
+                let new_zone_pts = current_zone_pts + award;
+                let new_total = if let Some(group) = world.entities.get_mut(&controller) {
+                    let total = number(group, "score") + award;
+                    group.properties.insert("score".into(), json!(total));
+                    group
+                        .beliefs
+                        .insert("zone_score".into(), json!(new_zone_pts));
+                    Some(total)
+                } else {
+                    None
+                };
+                if let Some(total) = new_total {
+                    changes.push((
+                        "zone.controlled".into(),
+                        Some(controller.clone()),
+                        json!({
+                            "zone": zone_id,
+                            "controller": controller,
+                            "award": award,
+                            "zone_score": new_zone_pts,
+                            "total_score": total
+                        }),
+                    ));
+                    let metric = Metric {
+                        name: format!("{controller}.score"),
+                        value: total,
+                        unit: "points".into(),
                     };
-                    if let Some(total) = new_total {
-                        changes.push((
-                            "zone.controlled".into(),
-                            Some(controller.clone()),
-                            json!({
-                                "zone": zone_id,
-                                "controller": controller,
-                                "award": award,
-                                "zone_score": new_zone_pts,
-                                "zone_cap": zone_cap,
-                                "total_score": total
-                            }),
-                        ));
-                        let metric = Metric {
-                            name: format!("{controller}.score"),
-                            value: total,
-                            unit: "points".into(),
-                        };
-                        changes.push((
-                            "metric.updated".into(),
-                            Some(controller),
-                            serde_json::to_value(metric).unwrap_or(Value::Null),
-                        ));
-                    }
+                    changes.push((
+                        "metric.updated".into(),
+                        Some(controller),
+                        serde_json::to_value(metric).unwrap_or(Value::Null),
+                    ));
                 }
             }
         }

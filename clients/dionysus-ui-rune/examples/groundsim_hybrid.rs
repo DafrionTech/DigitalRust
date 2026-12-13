@@ -683,6 +683,79 @@ impl Page {
         self.refresh_chart();
     }
 
+    fn resolve_mcp_binary(&self) -> Option<PathBuf> {
+        for rel in ["target/release/groundsim_mcp", "target/debug/groundsim_mcp"] {
+            let p = self.repo_root.join(rel);
+            if p.is_file() {
+                return Some(p);
+            }
+        }
+        None
+    }
+
+    fn connect_arena(&mut self, addr: &str) {
+        self.session = None;
+        self.dataset = HybridDataset::empty(&format!("Live MCP Arena ({addr})"));
+        self.dataset.sim_state = "running".into();
+        self.result_open = false;
+        self.supply_cut = false;
+        self.service_cut = false;
+
+        let mut cmd = if let Some(bin_path) = self.resolve_mcp_binary() {
+            Command::new(bin_path)
+        } else {
+            let mut c = Command::new("cargo");
+            c.current_dir(&self.repo_root).args([
+                "run",
+                "-q",
+                "-p",
+                "groundsim",
+                "--bin",
+                "groundsim_mcp",
+                "--",
+            ]);
+            c
+        };
+        cmd.arg("--watch")
+            .arg(addr)
+            .stdin(Stdio::piped())
+            .stdout(Stdio::piped())
+            .stderr(Stdio::piped());
+
+        match cmd.spawn() {
+            Ok(mut child) => {
+                let stdin = child.stdin.take().expect("piped stdin");
+                let stdout = child.stdout.take().expect("piped stdout");
+                let stderr = child.stderr.take().expect("piped stderr");
+                let (tx, rx) = mpsc::channel();
+                let tx_err = tx.clone();
+                thread::spawn(move || {
+                    let reader = BufReader::new(stderr);
+                    for line in reader.lines().map_while(Result::ok) {
+                        if !line.trim().is_empty() && tx_err.send(StreamMsg::Stderr(line)).is_err() {
+                            break;
+                        }
+                    }
+                });
+                thread::spawn(move || {
+                    let reader = BufReader::new(stdout);
+                    for line in reader.lines().map_while(Result::ok) {
+                        if tx.send(StreamMsg::Line(line)).is_err() {
+                            break;
+                        }
+                    }
+                    let _ = tx.send(StreamMsg::Closed);
+                });
+                self.session = Some(LiveSession { child, stdin, rx });
+                self.status_banner = format!("Spectating live MCP Arena at {addr} (Sonnet vs Terra)");
+            }
+            Err(e) => {
+                self.status_banner = format!("Failed to attach arena watcher: {e}");
+                self.dataset.sim_state = "error".into();
+            }
+        }
+    }
+
     fn resolve_director_binary(&self) -> Option<PathBuf> {
         if let Ok(exe) = std::env::current_exe() {
             // Example binaries live in target/<profile>/examples/<name>;
@@ -2199,6 +2272,17 @@ fn view(p: &Page, cx: &mut Cx<Page>) -> El {
             .build(k)
             .px(9.0),
         command(
+            "Watch live MCP Arena (127.0.0.1:7878)".into(),
+            "",
+            None,
+            "Arena".into(),
+            p.dataset.title.starts_with("Live MCP Arena"),
+            k,
+        )
+        .on_press(|s: &mut Page| s.connect_arena("127.0.0.1:7878"))
+        .build(k)
+        .px(9.0),
+        command(
             if paused { "Resume" } else { "Pause" }.into(),
             if paused { I_START } else { I_PAUSE },
             None,
@@ -2921,6 +3005,14 @@ fn load_initial_dataset() -> Option<HybridDataset> {
 }
 
 fn init() -> Page {
+    let args = rune::extra_args();
+    if let Some(i) = args.iter().position(|a| a == "--arena")
+        && let Some(addr) = args.get(i + 1)
+    {
+        let mut p = Page::new(HybridDataset::empty("Live MCP Arena"));
+        p.connect_arena(addr);
+        return p;
+    }
     if let Some(ds) = load_initial_dataset() {
         let mut p = Page::new(ds);
         p.tab = 1; // Show Time Series when opened directly on a saved CSV
