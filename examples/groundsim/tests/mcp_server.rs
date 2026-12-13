@@ -261,3 +261,70 @@ fn mcp_server_supports_two_factions_with_fog_of_war_and_isolation() {
     assert_eq!(rel["llm_controlled"], false);
     assert_eq!(rel["released_units"].as_array().unwrap().len(), 14);
 }
+
+#[test]
+fn mcp_server_serves_commander_skill_via_initialize_resource_prompt_and_tool() {
+    let mut srv = GroundSimMcpServer::new();
+
+    // 1. initialize returns capabilities for tools/resources/prompts + onboarding instructions.
+    let init = srv
+        .handle_jsonrpc(&json!({ "jsonrpc": "2.0", "id": 1, "method": "initialize", "params": {} }))
+        .unwrap();
+    assert!(init["result"]["capabilities"]["resources"].is_object());
+    assert!(init["result"]["capabilities"]["prompts"].is_object());
+    assert!(
+        init["result"]["instructions"]
+            .as_str()
+            .unwrap()
+            .contains("groundsim://skills/commander")
+    );
+
+    // 2. resources/list & resources/read return the full SKILL.md markdown.
+    let rlist = srv
+        .handle_jsonrpc(&json!({ "jsonrpc": "2.0", "id": 2, "method": "resources/list" }))
+        .unwrap();
+    assert_eq!(
+        rlist["result"]["resources"][0]["uri"],
+        "groundsim://skills/commander"
+    );
+    let rread = srv
+        .handle_jsonrpc(&json!({
+            "jsonrpc": "2.0",
+            "id": 3,
+            "method": "resources/read",
+            "params": { "uri": "groundsim://skills/commander" }
+        }))
+        .unwrap();
+    let md = rread["result"]["contents"][0]["text"].as_str().unwrap();
+    assert!(md.contains("name: groundsim-commander"));
+    assert!(md.contains("odd-r pointy-top hex grid"));
+
+    // 3. prompts/list & prompts/get return the skill with faction assignment.
+    let plist = srv
+        .handle_jsonrpc(&json!({ "jsonrpc": "2.0", "id": 4, "method": "prompts/list" }))
+        .unwrap();
+    assert_eq!(plist["result"]["prompts"][0]["name"], "play_groundsim");
+    let pget = srv
+        .handle_jsonrpc(&json!({
+            "jsonrpc": "2.0",
+            "id": 5,
+            "method": "prompts/get",
+            "params": { "name": "play_groundsim", "arguments": { "faction": "red" } }
+        }))
+        .unwrap();
+    let prompt_text = pget["result"]["messages"][0]["content"]["text"]
+        .as_str()
+        .unwrap();
+    assert!(prompt_text.contains("GroundSim 2.0"));
+    assert!(prompt_text.contains("command faction **red**"));
+
+    // 4. get_game_skill tool returns the same skill dynamically for tool-only MCP clients.
+    let tool_skill = call_tool_ok(&mut srv, 6, "get_game_skill", json!({}));
+    assert_eq!(tool_skill["name"], "groundsim-commander");
+    assert!(
+        tool_skill["markdown"]
+            .as_str()
+            .unwrap()
+            .contains("GroundSim 2.0")
+    );
+}

@@ -25,6 +25,12 @@ use std::sync::{Arc, Mutex};
 /// Direction names matching `crate::hex_dirs(y)` order: E, SE, SW, W, NW, NE.
 const HEX_DIR_NAMES: [&str; 6] = ["E", "SE", "SW", "W", "NW", "NE"];
 
+/// URI of the embedded GroundSim Commander skill resource.
+pub const COMMANDER_SKILL_URI: &str = "groundsim://skills/commander";
+
+/// Embedded GroundSim Commander skill (`SKILL.md`) served dynamically on MCP connect.
+pub const COMMANDER_SKILL_MD: &str = include_str!("../skills/groundsim-commander/SKILL.md");
+
 #[derive(Default)]
 struct OverrideState {
     /// Units currently controlled by the external LLM (rather than autonomous AI).
@@ -184,12 +190,17 @@ impl GroundSimMcpServer {
                 "result": {
                     "protocolVersion": "2024-11-05",
                     "capabilities": {
-                        "tools": {}
+                        "tools": {},
+                        "resources": {},
+                        "prompts": {}
                     },
                     "serverInfo": {
                         "name": "groundsim-mcp",
                         "version": env!("CARGO_PKG_VERSION")
-                    }
+                    },
+                    "instructions": format!(
+                        "Connected to GroundSim 2.0 MCP Server. Before issuing commands, load the GroundSim Commander skill via resource `{COMMANDER_SKILL_URI}`, prompt `play_groundsim`, or tool `get_game_skill`."
+                    )
                 }
             })),
             "ping" => Some(json!({
@@ -197,6 +208,92 @@ impl GroundSimMcpServer {
                 "id": id,
                 "result": {}
             })),
+            "resources/list" => Some(json!({
+                "jsonrpc": "2.0",
+                "id": id,
+                "result": {
+                    "resources": [{
+                        "uri": COMMANDER_SKILL_URI,
+                        "name": "groundsim-commander",
+                        "description": "Tactical playbook and rules skill explaining how to play GroundSim 2.0 on the hexagonal grid.",
+                        "mimeType": "text/markdown"
+                    }]
+                }
+            })),
+            "resources/read" => {
+                let uri = params.get("uri").and_then(Value::as_str).unwrap_or("");
+                if uri == COMMANDER_SKILL_URI {
+                    Some(json!({
+                        "jsonrpc": "2.0",
+                        "id": id,
+                        "result": {
+                            "contents": [{
+                                "uri": COMMANDER_SKILL_URI,
+                                "mimeType": "text/markdown",
+                                "text": COMMANDER_SKILL_MD
+                            }]
+                        }
+                    }))
+                } else {
+                    Some(json!({
+                        "jsonrpc": "2.0",
+                        "id": id,
+                        "error": {
+                            "code": -32602,
+                            "message": format!("Unknown resource URI: {uri}")
+                        }
+                    }))
+                }
+            }
+            "prompts/list" => Some(json!({
+                "jsonrpc": "2.0",
+                "id": id,
+                "result": {
+                    "prompts": [{
+                        "name": "play_groundsim",
+                        "description": "Load the GroundSim 2.0 Commander skill and tactical rules for playing as Red, Blue, or a single unit.",
+                        "arguments": [{
+                            "name": "faction",
+                            "description": "Optional faction assignment: 'red' or 'blue'",
+                            "required": false
+                        }]
+                    }]
+                }
+            })),
+            "prompts/get" => {
+                let name = params.get("name").and_then(Value::as_str).unwrap_or("");
+                if name == "play_groundsim" {
+                    let faction_note = params
+                        .get("arguments")
+                        .and_then(|a| a.get("faction"))
+                        .and_then(Value::as_str)
+                        .map(|f| format!("\n\nYou are assigned to command faction **{f}**. Call `get_faction_view` with `faction: \"{f}\"` each tick and issue orders via `command_faction`."))
+                        .unwrap_or_default();
+                    Some(json!({
+                        "jsonrpc": "2.0",
+                        "id": id,
+                        "result": {
+                            "description": "GroundSim 2.0 Commander Skill",
+                            "messages": [{
+                                "role": "user",
+                                "content": {
+                                    "type": "text",
+                                    "text": format!("{COMMANDER_SKILL_MD}{faction_note}")
+                                }
+                            }]
+                        }
+                    }))
+                } else {
+                    Some(json!({
+                        "jsonrpc": "2.0",
+                        "id": id,
+                        "error": {
+                            "code": -32602,
+                            "message": format!("Unknown prompt: {name}")
+                        }
+                    }))
+                }
+            }
             "tools/list" => Some(json!({
                 "jsonrpc": "2.0",
                 "id": id,
@@ -249,6 +346,14 @@ impl GroundSimMcpServer {
 
     pub fn tool_definitions() -> Value {
         json!([
+            {
+                "name": "get_game_skill",
+                "description": "Dynamically load the GroundSim 2.0 Commander skill (SKILL.md) explaining the hexagonal grid, 6-direction movement, unit roles, combat flank/rear bonuses, Simlin logistics, and turn loop.",
+                "inputSchema": {
+                    "type": "object",
+                    "properties": {}
+                }
+            },
             {
                 "name": "start_session",
                 "description": "Start or reset a GroundSim 2.0 hybrid hexagonal-grid simulation and optionally claim one or more units for external LLM control.",
@@ -433,6 +538,11 @@ impl GroundSimMcpServer {
 
     pub fn call_tool(&mut self, name: &str, args: &Value) -> Result<Value, String> {
         match name {
+            "get_game_skill" => Ok(json!({
+                "name": "groundsim-commander",
+                "uri": COMMANDER_SKILL_URI,
+                "markdown": COMMANDER_SKILL_MD,
+            })),
             "start_session" => self.tool_start_session(args),
             "list_units" => self.tool_list_units(args),
             "get_unit_state" => self.tool_get_unit_state(args),
