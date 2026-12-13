@@ -24,8 +24,8 @@ use dionysus_visualization::architecture::{Figure, Notation};
 use dionysus_visualization::charts::{Chart, Series, bar, line_chart};
 use dionysus_visualization::flow::{Arrow, Flow, Step, StepKind, flow};
 use rune::{
-    AppSpec, Color, Cx, El, KeyEvent, LineCap, LiveRegion, ScrollSpec, Shape, TextStyle, Tx,
-    canvas, canvas_with, col, row, text,
+    AppSpec, Color, Cx, El, KeyEvent, LineCap, ScrollSpec, Shape, TextStyle, Tx, canvas,
+    canvas_with, col, row, text,
 };
 use rune_kit::{Button, ButtonVariant, ControlSize, Dialog};
 use std::collections::BTreeMap;
@@ -38,7 +38,7 @@ use std::thread;
 
 const SIZE: (f32, f32) = (960.0, 520.0);
 
-const EXPERIMENTS: [(&str, &str); 6] = [
+const EXPERIMENTS: [(&str, &str); 7] = [
     (
         "Exp A: Baseline",
         "examples/groundsim/data/hybrid/experiments/experiment_a_baseline.json",
@@ -62,6 +62,10 @@ const EXPERIMENTS: [(&str, &str); 6] = [
     (
         "Exp F: Info Delay",
         "examples/groundsim/data/hybrid/experiments/experiment_f_incomplete_info.json",
+    ),
+    (
+        "Exp I: 2.1 Armored + Aerial",
+        "examples/groundsim/data/hybrid/experiments/experiment_i_symmetric_mixed.json",
     ),
 ];
 
@@ -123,6 +127,10 @@ struct EntitySnap {
     med: i64,
     bearing: i64,
     radar: i64,
+    /// Sent by the director for 2.1 kinds only; 0 = not sent (legacy kinds use fixed scales).
+    max_shield: i64,
+    ammo_cap: i64,
+    fuel_cap: i64,
 }
 
 #[derive(Clone, Debug)]
@@ -610,6 +618,8 @@ struct Page {
     status_banner: String,
     /// The scenario result pop-up is showing (it opens when a result arrives).
     result_open: bool,
+    /// The tactical map's key (legend) is showing; hidden by default to give the map room.
+    key_open: bool,
     /// The entity id whose card was pressed: highlighted on the map, kept across updates.
     selected_unit: Option<String>,
     dataset: HybridDataset,
@@ -649,6 +659,7 @@ impl Page {
             fuel_rate: 5.0,
             status_banner: "Select an experiment and click Start to run live.".into(),
             result_open: false,
+            key_open: false,
             selected_unit: None,
             dataset,
             arch,
@@ -736,7 +747,8 @@ impl Page {
                 thread::spawn(move || {
                     let reader = BufReader::new(stderr);
                     for line in reader.lines().map_while(Result::ok) {
-                        if !line.trim().is_empty() && tx_err.send(StreamMsg::Stderr(line)).is_err() {
+                        if !line.trim().is_empty() && tx_err.send(StreamMsg::Stderr(line)).is_err()
+                        {
                             break;
                         }
                     }
@@ -751,7 +763,8 @@ impl Page {
                     let _ = tx.send(StreamMsg::Closed);
                 });
                 self.session = Some(LiveSession { child, stdin, rx });
-                self.status_banner = format!("Spectating live MCP Arena at {addr} (Sonnet vs Terra)");
+                self.status_banner =
+                    format!("Spectating live MCP Arena at {addr} (Sonnet vs Terra)");
             }
             Err(e) => {
                 self.status_banner = format!("Failed to attach arena watcher: {e}");
@@ -1046,6 +1059,18 @@ impl Page {
                                             .unwrap_or(def_b),
                                         radar: f.get(11).and_then(|s| s.parse().ok()).unwrap_or(5),
                                         med: f.get(12).and_then(|s| s.parse().ok()).unwrap_or(0),
+                                        max_shield: f
+                                            .get(13)
+                                            .and_then(|s| s.parse().ok())
+                                            .unwrap_or(0),
+                                        ammo_cap: f
+                                            .get(14)
+                                            .and_then(|s| s.parse().ok())
+                                            .unwrap_or(0),
+                                        fuel_cap: f
+                                            .get(15)
+                                            .and_then(|s| s.parse().ok())
+                                            .unwrap_or(0),
                                     });
                                 }
                             }
@@ -1102,6 +1127,8 @@ enum NatoKind {
     MedicalUnit,
     Logistics,
     Facility,
+    Armored,
+    Aerial,
 }
 
 impl NatoKind {
@@ -1111,6 +1138,8 @@ impl NatoKind {
             "MedicalUnit" => Some(Self::MedicalUnit),
             "LogisticsUnit" => Some(Self::Logistics),
             "SupplyDepot" => Some(Self::Facility),
+            "ArmoredUnit" => Some(Self::Armored),
+            "AerialUnit" => Some(Self::Aerial),
             _ => None,
         }
     }
@@ -1124,6 +1153,8 @@ impl NatoKind {
 /// - **Logistics Unit (Supply):** Horizontal supply bar across the lower third.
 /// - **Facility (Supply Depot / Installation):** Solid installation rectangle centered on top of
 ///   the frame + horizontal supply bar inside.
+/// - **Armored Unit:** Armour track oval.
+/// - **Aerial Unit:** Wing chevron with a fuselage line (information-only piece).
 /// - **Direction of Movement (Field Q):** Stem from bottom-center of frame angled along `bearing`
 ///   (degrees clockwise from North) with an arrowhead.
 #[allow(clippy::too_many_arguments)]
@@ -1286,6 +1317,47 @@ fn draw_nato_symbol(
                 );
             }
         }
+        NatoKind::Armored => {
+            // Armour track: an oval drawn as a 16-segment polyline.
+            let (rx, ry) = if hostile {
+                (d * 0.55, d * 0.30)
+            } else {
+                (hw * 0.70, hh * 0.55)
+            };
+            let pt = |i: usize| {
+                let a = i as f32 * std::f32::consts::TAU / 16.0;
+                [cx + rx * a.cos(), cy + ry * a.sin()]
+            };
+            for i in 0..16 {
+                shape = shape.line(pt(i), pt(i + 1), icon_w, LineCap::Round, ink_col);
+            }
+        }
+        NatoKind::Aerial => {
+            // Wing chevron (^) over a short fuselage line.
+            let m = if hostile { d * 0.5 } else { hh * 0.8 };
+            shape = shape
+                .line(
+                    [cx - m, cy + m * 0.4],
+                    [cx, cy - m * 0.4],
+                    icon_w,
+                    LineCap::Round,
+                    ink_col,
+                )
+                .line(
+                    [cx, cy - m * 0.4],
+                    [cx + m, cy + m * 0.4],
+                    icon_w,
+                    LineCap::Round,
+                    ink_col,
+                )
+                .line(
+                    [cx, cy - m * 0.8],
+                    [cx, cy + m * 0.8],
+                    icon_w,
+                    LineCap::Round,
+                    ink_col,
+                );
+        }
     }
 
     // 4. Direction of Movement Indicator (Field Q) for live mobile units.
@@ -1386,6 +1458,7 @@ const I_FOG: &str =
     "M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12ZM9 12a3 3 0 1 0 6 0a3 3 0 1 0-6 0Z";
 const I_SEED: &str = "M4 9h16M4 15h16M10 3 8 21M16 3l-2 18";
 const I_EXPORT: &str = "M12 3v12M7 10l5 5 5-5M5 21h14";
+const I_KEY: &str = "M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01";
 const I_SHIELD: &str = "M12 3 5 6v6c0 4.5 3 7.5 7 9 4-1.5 7-4.5 7-9V6Z";
 const I_THEME_AUTO: &str = "M12 3a9 9 0 1 0 0 18a9 9 0 1 0 0-18ZM12 3v18";
 const I_THEME_SUN: &str = "M12 8a4 4 0 1 0 0 8a4 4 0 1 0 0-8ZM12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41";
@@ -1505,22 +1578,31 @@ fn unit_card(e: &EntitySnap, selected: bool, k: &Skin) -> El {
         match e.kind.as_str() {
             "LogisticsUnit" => Color::p3a(0.84, 0.44, 0.14, 0.95),
             "MedicalUnit" => Color::p3a(0.84, 0.24, 0.52, 0.95),
+            "ArmoredUnit" => Color::p3a(0.52, 0.10, 0.12, 0.95),
+            "AerialUnit" => Color::p3a(0.70, 0.36, 0.62, 0.95),
             _ => Color::p3a(0.78, 0.20, 0.20, 0.95),
         }
     } else {
         match e.kind.as_str() {
             "LogisticsUnit" => Color::p3a(0.12, 0.60, 0.64, 0.95),
             "MedicalUnit" => Color::p3a(0.26, 0.58, 0.92, 0.95),
+            "ArmoredUnit" => Color::p3a(0.08, 0.20, 0.52, 0.95),
+            "AerialUnit" => Color::p3a(0.36, 0.44, 0.80, 0.95),
             _ => Color::p3a(0.16, 0.40, 0.82, 0.95),
         }
     };
 
+    let shield_max = if e.max_shield > 0 {
+        e.max_shield
+    } else if e.kind == "SupplyDepot" {
+        14
+    } else {
+        8
+    };
     let shield_ratio = if e.destroyed {
         0.0
-    } else if e.kind == "SupplyDepot" {
-        (e.shield as f32 / 14.0).clamp(0.0, 1.0)
     } else {
-        (e.shield as f32 / 8.0).clamp(0.0, 1.0)
+        (e.shield as f32 / shield_max as f32).clamp(0.0, 1.0)
     };
     let shield_color = if shield_ratio > 0.6 {
         Color::p3a(0.22, 0.74, 0.38, 1.0)
@@ -1537,6 +1619,8 @@ fn unit_card(e: &EntitySnap, selected: bool, k: &Skin) -> El {
             .replace("blue-", "B")
             .replace("log-", "L")
             .replace("med-", "M")
+            .replace("armor-", "A")
+            .replace("air-", "F")
             .replace("depot", "DEP");
 
     let badge = col()
@@ -1550,27 +1634,40 @@ fn unit_card(e: &EntitySnap, selected: bool, k: &Skin) -> El {
                 .color(Color::WHITE),
         );
 
+    // (resource index, value, capacity) per bar.
     let (a_max, f_max, fd_max) = match e.kind.as_str() {
-        "LogisticsUnit" => (30.0, 100.0, 40.0),
-        _ => (3.0, 10.0, 4.0),
+        "LogisticsUnit" => (30, 100, 40),
+        _ => (3, 10, 4),
     };
-    let ammo = (0, e.ammo as f32 / a_max);
-    let fuel = (1, e.fuel as f32 / f_max);
-    let food = (2, e.food as f32 / fd_max);
+    let ammo = (0, e.ammo, a_max);
+    let fuel = (1, e.fuel, f_max);
+    let food = (2, e.food, fd_max);
+    // 2.1 kinds: one bar per resource the director says the piece can carry (aircraft: fuel only).
+    let declared: Vec<(usize, i64, i64)> = [(0, e.ammo, e.ammo_cap), (1, e.fuel, e.fuel_cap)]
+        .into_iter()
+        .filter(|(_, _, cap)| *cap > 0)
+        .collect();
     let resources = match e.kind.as_str() {
+        _ if !declared.is_empty() => declared,
         "SupplyDepot" => vec![],
-        "MedicalUnit" => vec![(3, e.med as f32 / 8.0)],
-        "LogisticsUnit" => vec![ammo, fuel, food, (3, e.med as f32 / 16.0)],
+        "MedicalUnit" => vec![(3, e.med, 8)],
+        "LogisticsUnit" => vec![ammo, fuel, food, (3, e.med, 16)],
         _ => vec![ammo, fuel, food],
     };
-    let bar = |name: &str, d: &str, ratio: f32, colour: Color| {
+    // A bar with its value as text at its right, e.g. "2/3".
+    let bar = |name: &str, d: &str, ratio: f32, colour: Color, value: String| {
         row()
             .w_full()
             .gap(6.0)
             .center_y()
-            .help(name.to_owned())
+            .help(format!("{name} {value}"))
             .child(icon(d, 13.0, k.c.text_weak))
-            .child(progress_bar(ratio, 7.0, colour, track))
+            .child(progress_bar(ratio, 8.0, colour, track))
+            .child(
+                col()
+                    .w(38.0)
+                    .child(text(value).font(k.ty.small).color(k.c.text_weak)),
+            )
     };
     let (word, word_colour) = if e.destroyed {
         ("Destroyed", k.c.text_weak)
@@ -1580,10 +1677,10 @@ fn unit_card(e: &EntitySnap, selected: bool, k: &Skin) -> El {
         ("", k.c.text_weak)
     };
 
-    // Sized by its force panel's grid: a third of the width, a fifth of the height.
+    // Sized by its force panel's grid: half the width, an eighth of the height.
     col()
         .gap(3.0)
-        .padding(7.0)
+        .padding(6.0)
         .radius(6.0)
         .fill(if e.destroyed {
             Color::TRANSPARENT
@@ -1627,57 +1724,18 @@ fn unit_card(e: &EntitySnap, selected: bool, k: &Skin) -> El {
                 .child(col().grow(1.0))
                 .child(text(word).font(k.ty.small_medium).color(word_colour)),
         )
-        .child(bar("Shield", I_SHIELD, shield_ratio, shield_color))
-        .children(resources.into_iter().map(|(i, ratio)| {
+        .child(bar(
+            "Shield",
+            I_SHIELD,
+            shield_ratio,
+            shield_color,
+            format!("{}/{shield_max}", e.shield),
+        ))
+        .children(resources.into_iter().map(|(i, v, max)| {
             let (name, d, c) = RES[i];
-            bar(name, d, ratio.clamp(0.0, 1.0), rgb(c))
+            let ratio = (v as f32 / max as f32).clamp(0.0, 1.0);
+            bar(name, d, ratio, rgb(c), format!("{v}/{max}"))
         }))
-}
-
-/// One row of a side's depot stocks table: `name` (led by its icon `d`, if any), then the
-/// value `v` and a bar full at `max`.
-fn stock_gauge_row(
-    d: &str,
-    name: &str,
-    v: f64,
-    max: f64,
-    unit: &str,
-    color: Color,
-    k: &Skin,
-) -> El {
-    row()
-        .center_y()
-        .child(
-            row()
-                .w(72.0)
-                .gap(6.0)
-                .center_y()
-                .children((!d.is_empty()).then(|| icon(d, 13.0, k.c.text_weak)))
-                .child(
-                    text(name.to_owned())
-                        .font(k.ty.small)
-                        .color(k.c.text_strong),
-                ),
-        )
-        .child(
-            row()
-                .w(112.0)
-                .gap(6.0)
-                .center_y()
-                .child(
-                    col().w(34.0).child(
-                        text(format!("{v:.0}{unit}"))
-                            .font(k.ty.small)
-                            .color(k.c.text_strong),
-                    ),
-                )
-                .child(progress_bar(
-                    (v / max).clamp(0.0, 1.0) as f32,
-                    6.0,
-                    color,
-                    k.c.layer_02,
-                )),
-        )
 }
 
 fn tactical_map_view(p: &Page, k: &Skin, is_light: bool) -> El {
@@ -1708,13 +1766,11 @@ fn tactical_map_view(p: &Page, k: &Skin, is_light: bool) -> El {
 
     let w = p.dataset.grid_w;
     let h = p.dataset.grid_h;
-    let hex_r: f32 = if w >= 40 {
-        10.5
-    } else if w > 15 {
-        14.5
-    } else {
-        24.0
-    };
+    // The largest cell that fits the board in about 1320 × 850 points: at a 1920 × 1080 window
+    // that leaves each force panel about 260 points, with some slack so the row never wraps.
+    let hex_r: f32 = (838.0 / (2.0 + 1.5 * h.saturating_sub(1) as f32))
+        .min(1310.0 / (SQRT3 * (w as f32 + 0.5)))
+        .clamp(8.0, 32.0);
     let hex_w = SQRT3 * hex_r;
     let row_dy = 1.5 * hex_r;
     let pad = 6.0f32;
@@ -1859,13 +1915,7 @@ fn tactical_map_view(p: &Page, k: &Skin, is_light: bool) -> El {
     hex_layers.extend(label_overlays);
     let hex_board = col().size(map_w, map_h).children(hex_layers);
 
-    let side_line = |red: bool, words: String| {
-        row()
-            .gap(6.0)
-            .center_y()
-            .child(side_mark(red))
-            .child(text(words).font(k.ty.small).color(k.c.text_weak))
-    };
+    let key_label = if p.key_open { "Hide key" } else { "Show key" };
     let map_panel = col()
         .radius(6.0)
         .fill(k.surface)
@@ -1873,107 +1923,53 @@ fn tactical_map_view(p: &Page, k: &Skin, is_light: bool) -> El {
         .child(
             row()
                 .w_full()
-                .flex_wrap()
                 .gap(k.s(16.0))
                 .center_y()
                 .px(14.0)
-                .py(10.0)
+                .py(6.0)
                 .fill(k.c.layer_02)
                 .child(
                     text(format!("Hex Battlefield · {w} × {h}"))
                         .font(k.ty.body_medium)
                         .color(k.c.text_strong),
                 )
-                .child(side_line(
-                    true,
-                    format!(
-                        "Red: {}, {}",
-                        AI_DOCTRINES[p.active_red_ai_idx].0, p.dataset.red_strat
-                    ),
-                ))
-                .child(side_line(
-                    false,
-                    format!(
-                        "Blue: {}, {}",
-                        AI_DOCTRINES[p.active_blue_ai_idx].0, p.dataset.blue_strat
-                    ),
-                )),
+                .child(col().grow(1.0))
+                .child(
+                    command(key_label.into(), I_KEY, None, String::new(), p.key_open, k)
+                        .control_size(ControlSize::Small)
+                        .on_press(|s: &mut Page| s.key_open = !s.key_open)
+                        .build(k)
+                        .px(5.0),
+                ),
         )
-        .child(col().padding(k.s(8.0)).child(hex_board));
+        .child(col().padding(4.0).child(hex_board));
 
     let d = &p.dataset;
-    // One depot stocks panel per side, set under that side's force.
-    let stocks_panel = |side: &str| {
-        let mut rows: Vec<El> = RES
-            .iter()
-            .map(|(name, icon_d, c)| {
-                let key = name.to_lowercase();
-                let key = if key == "med" {
+    // A side's depot stocks on one line: icon and value per resource.
+    let stocks_line = |side: &str| {
+        row()
+            .w_full()
+            .flex_wrap()
+            .gap(k.s(10.0))
+            .center_y()
+            .children(RES.iter().map(|(name, icon_d, c)| {
+                let key = if *name == "Med" {
                     "medical_supplies".to_owned()
                 } else {
-                    key
+                    name.to_lowercase()
                 };
-                let max = match *name {
-                    "Fuel" => 250.0,
-                    "Med" => 80.0,
-                    _ => 120.0,
-                };
-                stock_gauge_row(
-                    icon_d,
-                    name,
-                    d.last_val(&format!("sd.{side}_{key}")),
-                    max,
-                    "",
-                    rgb(*c),
-                    k,
-                )
-            })
-            .collect();
-        rows.push(stock_gauge_row(
-            "",
-            "Service",
-            d.last_val(&format!("sd.{side}_service_availability")) * 100.0,
-            100.0,
-            "%",
-            k.accent,
-            k,
-        ));
-        rows.push(
-            row()
-                .help("Pending supply / medical requests")
-                .child(
-                    col()
-                        .w(72.0)
-                        .child(text("Q").font(k.ty.small).color(k.c.text_strong)),
-                )
-                .child(
-                    text(format!(
-                        "{:.0} / {:.0}",
-                        d.last_val(&format!("sd.{side}_pending_supply_requests")),
-                        d.last_val(&format!("sd.{side}_pending_medical_requests"))
-                    ))
-                    .font(k.ty.small)
-                    .color(k.c.text_strong),
-                ),
-        );
-        let red = side == "red";
-        panel(k)
-            .gap(6.0)
-            .child(
+                let v = d.last_val(&format!("sd.{side}_{key}"));
                 row()
-                    .gap(6.0)
+                    .gap(4.0)
                     .center_y()
-                    .child(side_mark(red))
-                    .child(k.overline(
-                        if red {
-                            "Red depot stocks"
-                        } else {
-                            "Blue depot stocks"
-                        },
-                        k.c.text_weak,
-                    )),
-            )
-            .children(rows)
+                    .help(format!("Depot {name}: {v:.0}"))
+                    .child(icon(icon_d, 13.0, rgb(*c)))
+                    .child(
+                        text(format!("{v:.0}"))
+                            .font(k.ty.small)
+                            .color(k.c.text_strong),
+                    )
+            }))
     };
 
     let force = |team: &str, other: &str, title: &str| {
@@ -1999,13 +1995,14 @@ fn tactical_map_view(p: &Page, k: &Skin, is_light: bool) -> El {
                         k.c.text_weak,
                     )),
             )
+            .child(stocks_line(team))
             .child(
                 col()
                     .w_full()
                     .grow(1.0)
                     .gap(6.0)
-                    .children(shown.chunks(3).map(|line| {
-                        // Three equal columns; a short last row keeps the same card width.
+                    .children(shown.chunks(2).map(|line| {
+                        // Two equal columns; a short last row keeps the same card width.
                         row()
                             .w_full()
                             .grow(1.0)
@@ -2016,7 +2013,7 @@ fn tactical_map_view(p: &Page, k: &Skin, is_light: bool) -> El {
                                     .w(0.0)
                                     .grow(1.0)
                             }))
-                            .children((line.len()..3).map(|_| col().w(0.0).grow(1.0)))
+                            .children((line.len()..2).map(|_| col().w(0.0).grow(1.0)))
                     })),
             )
     };
@@ -2086,6 +2083,14 @@ fn tactical_map_view(p: &Page, k: &Skin, is_light: bool) -> El {
             "Logistics unit (Supply horizontal bar)",
         ))
         .child(key_row(
+            nato_pair(NatoKind::Armored, Some(90)),
+            "Armored unit (track oval)",
+        ))
+        .child(key_row(
+            nato_pair(NatoKind::Aerial, Some(90)),
+            "Aerial unit (wing chevron; information only, flies over cells)",
+        ))
+        .child(key_row(
             nato_pair(NatoKind::Facility, None),
             "Supply Facility / Depot (Installation top bar + Supply)",
         ))
@@ -2102,44 +2107,26 @@ fn tactical_map_view(p: &Page, k: &Skin, is_light: bool) -> El {
             "Out of sight (fog of war). Rear attacks deal +2 damage.",
         ));
 
-    // Two rows sharing column widths: map | Red force | Blue force at the map's height, then
-    // Key | Red stocks | Blue stocks. Both wrap at the same width when the window is narrow.
-    let map_w = map_w + 2.0 * k.s(8.0) + 2.0;
-    col()
+    // One row: map (and its key, when open) | Red force | Blue force. It wraps when the window
+    // is narrow.
+    let map_w = map_w + 2.0 * 4.0 + 2.0;
+    let map_panel = map_panel.children(p.key_open.then(|| {
+        row()
+            .w_full()
+            .gap(k.s(24.0))
+            .items_start()
+            .padding(k.s(12.0))
+            .child(bars_key)
+            .child(map_key)
+    }));
+    row()
         .w_full()
+        .flex_wrap()
         .gap(k.s(16.0))
-        .child(
-            row()
-                .w_full()
-                .flex_wrap()
-                .gap(k.s(16.0))
-                .items_stretch()
-                .child(map_panel.w(map_w))
-                .child(force("red", "blue", "Red").w(280.0).grow(1.0))
-                .child(force("blue", "red", "Blue").w(280.0).grow(1.0)),
-        )
-        .child(
-            row()
-                .w_full()
-                .flex_wrap()
-                .gap(k.s(16.0))
-                .items_start()
-                .child(
-                    panel(k)
-                        .w(map_w)
-                        .child(k.overline("Key", k.c.text_weak))
-                        .child(
-                            row()
-                                .w_full()
-                                .gap(k.s(24.0))
-                                .items_start()
-                                .child(bars_key)
-                                .child(map_key),
-                        ),
-                )
-                .child(stocks_panel("red").w(280.0).grow(1.0))
-                .child(stocks_panel("blue").w(280.0).grow(1.0)),
-        )
+        .items_stretch()
+        .child(map_panel.w(map_w))
+        .child(force("red", "blue", "Red").w(250.0).grow(1.0))
+        .child(force("blue", "red", "Blue").w(250.0).grow(1.0))
 }
 
 fn timeseries_view(p: &Page, k: &Skin) -> El {
@@ -2333,9 +2320,12 @@ fn timeseries_view(p: &Page, k: &Skin) -> El {
                 .center_y()
                 .gap(12.0)
                 .child(
-                    text(format!("{} · Resource Stocks Over Time (Red vs Blue)", ds.title))
-                        .font(TextStyle::new(14.0, 600.0))
-                        .color(k.c.text_strong),
+                    text(format!(
+                        "{} · Resource Stocks Over Time (Red vs Blue)",
+                        ds.title
+                    ))
+                    .font(TextStyle::new(14.0, 600.0))
+                    .color(k.c.text_strong),
                 )
                 .child(col().grow(1.0))
                 .child(col().size(18.0, 3.0).radius(1.5).fill(red_col))
@@ -2575,18 +2565,14 @@ fn stocks_backlogs_view(p: &Page, k: &Skin) -> El {
                 .gap(8.0)
                 .child(y_axis)
                 .child(
-                    col()
-                        .grow(1.0)
-                        .h_full()
-                        .min_h(0.0)
-                        .child(
-                            col()
-                                .w_full()
-                                .grow(1.0)
-                                .min_h(0.0)
-                                .child(grid_bg)
-                                .child(categories),
-                        ),
+                    col().grow(1.0).h_full().min_h(0.0).child(
+                        col()
+                            .w_full()
+                            .grow(1.0)
+                            .min_h(0.0)
+                            .child(grid_bg)
+                            .child(categories),
+                    ),
                 ),
         )
 }
@@ -2616,76 +2602,19 @@ fn view(p: &Page, cx: &mut Cx<Page>) -> El {
     let (chip_bg, chip_fg) = tone.map_or((k.c.layer_02, k.c.text_weak), |t| (t.bg, t.fg));
     let word = state.replace('-', " ");
     let word = word.get(..1).unwrap_or_default().to_uppercase() + word.get(1..).unwrap_or_default();
-    let header = row()
-        .w_full()
-        .gap(k.s(12.0))
+    // The run state; its tooltip and accessible name carry the latest status message.
+    let chip = row()
+        .h(22.0)
+        .px(10.0)
+        .radius(11.0)
         .center_y()
-        .child(
-            text("R3AKT SimManager")
-                .font(TextStyle::new(16.0, 600.0))
-                .color(k.c.text_strong)
-                .role("heading"),
-        )
-        .child(text("GroundSim 2.0").font(k.ty.small).color(k.c.text_weak))
-        .child(
-            text(p.status_banner.clone())
-                .font(k.ty.small)
-                .color(k.c.text_weak)
-                .live_region(LiveRegion::Polite),
-        )
-        .child(col().grow(1.0))
-        .child(side_mark(true))
-        .child(
-            text(format!(
-                "Red {:.0} : Blue {:.0}",
-                p.dataset.last_val("abm.red_score"),
-                p.dataset.last_val("abm.blue_score")
-            ))
-            .font(k.ty.mono)
-            .color(k.c.text_strong),
-        )
-        .child(side_mark(false))
-        .child(
-            text(format!(
-                "SD t={:.0} · Interventions {} · Tick {} / {} · seed {}",
-                p.dataset.sd_time,
-                p.dataset.interventions_total,
-                p.dataset.current_tick,
-                p.duration_ticks,
-                p.seed
-            ))
-            .font(k.ty.mono)
-            .color(k.c.text_weak),
-        )
-        .children(p.dataset.result.as_ref().map(|_| {
-            Button::new("Show result")
-                .variant(ButtonVariant::Ghost)
-                .on_press(|s: &mut Page| s.result_open = true)
-                .build(k)
-        }))
-        .child(
-            command(theme_help.into(), theme_icon, None, String::new(), false, k)
-                .on_press(|s: &mut Page| s.cycle_theme())
-                .build(k)
-                .px(7.0),
-        )
-        .child(
-            row()
-                .h(22.0)
-                .px(10.0)
-                .radius(11.0)
-                .center_y()
-                .fill(chip_bg)
-                .child(text(word).font(k.ty.small_medium).color(chip_fg)),
-        );
+        .fill(chip_bg)
+        .role("status")
+        .label(format!("{word}. {}", p.status_banner))
+        .help(p.status_banner.clone())
+        .child(text(word).font(k.ty.small_medium).color(chip_fg));
 
-    // Commands: one panel, three labelled groups of compact icon buttons.
-    let group = |title: String, items: Vec<El>| {
-        col()
-            .gap(k.s(6.0))
-            .child(k.overline(&title, k.c.text_weak))
-            .child(row().gap(4.0).center_y().children(items))
-    };
+    // Commands: three groups of compact icon buttons, set in the header row.
     let sep = || col().size(1.0, 24.0).fill(k.c.border_base);
     let ai_short = |i: usize| {
         AI_DOCTRINES[i]
@@ -2695,12 +2624,18 @@ fn view(p: &Page, cx: &mut Cx<Page>) -> El {
             .to_owned()
     };
 
-    let experiments = EXPERIMENTS
+    let current = EXPERIMENTS[p.exp_idx].0;
+    let experiments: Vec<El> = EXPERIMENTS
         .iter()
         .enumerate()
         .map(|(i, (label, _))| {
-            let letter = ((b'A' + i as u8) as char).to_string();
-            command((*label).to_owned(), "", None, letter, i == p.exp_idx, k)
+            let letter = label.get(4..5).unwrap_or("?").to_owned();
+            let name = if i == p.exp_idx {
+                format!("{label} (current)")
+            } else {
+                format!("{label} (current: {current})")
+            };
+            command(name, "", None, letter, i == p.exp_idx, k)
                 .on_press(move |s: &mut Page| {
                     s.exp_idx = i;
                     s.seed = 42 + (i as u64);
@@ -2987,50 +2922,151 @@ fn view(p: &Page, cx: &mut Cx<Page>) -> El {
         .px(9.0),
     ];
 
-    let experiment = EXPERIMENTS[p.exp_idx]
-        .0
-        .trim_start_matches("Exp ")
-        .replace(':', "");
-    let commands = panel(k).w_full().child(
-        row()
-            .w_full()
-            .flex_wrap()
-            .gap(k.s(24.0))
-            .items_start()
-            .child(group(format!("Experiment · {experiment}"), experiments))
-            .child(group("Run".into(), run))
-            .child(group("Director".into(), director)),
-    );
+    // Header: title, the commands, the result pop-up's reopener, the theme and the run state.
+    let divider = || row().px(k.s(6.0)).child(sep());
+    let header = row()
+        .w_full()
+        .flex_wrap()
+        .gap(4.0)
+        .center_y()
+        .child(
+            text("R3AKT SimManager")
+                .font(TextStyle::new(16.0, 600.0))
+                .color(k.c.text_strong)
+                .role("heading"),
+        )
+        .child(divider())
+        .children(experiments)
+        .child(divider())
+        .children(run)
+        .child(divider())
+        .children(director)
+        .child(col().grow(1.0))
+        .children(p.dataset.result.as_ref().map(|_| {
+            Button::new("Show result")
+                .variant(ButtonVariant::Ghost)
+                .on_press(|s: &mut Page| s.result_open = true)
+                .build(k)
+        }))
+        .child(
+            command(theme_help.into(), theme_icon, None, String::new(), false, k)
+                .on_press(|s: &mut Page| s.cycle_theme())
+                .build(k)
+                .px(7.0),
+        )
+        .child(chip);
 
-    // Tabs: quiet, underlined when current.
+    // Scoreboard, on every tab: each side's score, AI and strategy and units alive, then time.
+    let d = &p.dataset;
+    let side_score = |red: bool| {
+        let (team, name, ai, strat) = if red {
+            ("red", "Red", p.active_red_ai_idx, &d.red_strat)
+        } else {
+            ("blue", "Blue", p.active_blue_ai_idx, &d.blue_strat)
+        };
+        let units = d
+            .entities
+            .iter()
+            .filter(|e| e.team == team && e.kind != "GameZone");
+        let total = units.clone().count();
+        let alive = units.filter(|e| !e.destroyed).count();
+        row()
+            .gap(8.0)
+            .center_y()
+            .child(side_mark(red))
+            .child(text(name).font(k.ty.body_medium).color(k.c.text_strong))
+            .child(
+                text(format!("{:.0}", d.last_val(&format!("abm.{team}_score"))))
+                    .font(TextStyle::new(24.0, 700.0))
+                    .color(k.c.text_strong),
+            )
+            .child(
+                col()
+                    .child(
+                        text(format!("{} · {strat}", AI_DOCTRINES[ai].0))
+                            .font(k.ty.small)
+                            .color(k.c.text_strong),
+                    )
+                    .child(
+                        text(format!("{alive}/{total} alive"))
+                            .font(k.ty.small)
+                            .color(k.c.text_weak),
+                    ),
+            )
+    };
+    let scoreboard = row()
+        .gap(k.s(16.0))
+        .center_y()
+        .child(side_score(true))
+        .child(text("vs").font(k.ty.small).color(k.c.text_weak))
+        .child(side_score(false))
+        .child(col().size(1.0, 32.0).fill(k.c.border_base))
+        .child(
+            col()
+                .gap(2.0)
+                .child(
+                    row()
+                        .gap(8.0)
+                        .center_y()
+                        .child(
+                            text(format!("Tick {}/{}", d.current_tick, p.duration_ticks))
+                                .font(k.ty.body_medium)
+                                .color(k.c.text_strong),
+                        )
+                        .child(row().w(90.0).child(progress_bar(
+                            d.current_tick as f32 / p.duration_ticks.max(1) as f32,
+                            6.0,
+                            k.accent,
+                            k.c.layer_02,
+                        ))),
+                )
+                .child(
+                    text(format!(
+                        "SD t={:.0} · Interventions {} · seed {}",
+                        d.sd_time, d.interventions_total, p.seed
+                    ))
+                    .font(k.ty.small)
+                    .color(k.c.text_weak),
+                ),
+        );
+
+    // Tabs: quiet, underlined when current; the scoreboard at their right.
     let tabs = col()
         .w_full()
         .child(
             row()
-                .gap(k.s(20.0))
-                .role("tablist")
-                .label("R3AKT SimManager Views")
-                .children(TABS.iter().enumerate().map(|(i, label)| {
-                    let current = i == p.tab;
-                    col()
-                        .child(
-                            Button::new(*label)
-                                .variant(if current {
-                                    ButtonVariant::Ghost
+                .w_full()
+                .flex_wrap()
+                .center_y()
+                .child(
+                    row()
+                        .gap(k.s(20.0))
+                        .role("tablist")
+                        .label("R3AKT SimManager Views")
+                        .children(TABS.iter().enumerate().map(|(i, label)| {
+                            let current = i == p.tab;
+                            col()
+                                .child(
+                                    Button::new(*label)
+                                        .variant(if current {
+                                            ButtonVariant::Ghost
+                                        } else {
+                                            ButtonVariant::GhostMuted
+                                        })
+                                        .control_size(ControlSize::ExtraLarge)
+                                        .on_press(move |s: &mut Page| s.select_tab(i))
+                                        .build(k)
+                                        .px(4.0),
+                                )
+                                .child(col().w_full().h(2.0).fill(if current {
+                                    k.accent
                                 } else {
-                                    ButtonVariant::GhostMuted
-                                })
-                                .control_size(ControlSize::ExtraLarge)
-                                .on_press(move |s: &mut Page| s.select_tab(i))
-                                .build(k)
-                                .px(4.0),
-                        )
-                        .child(col().w_full().h(2.0).fill(if current {
-                            k.accent
-                        } else {
-                            Color::TRANSPARENT
-                        }))
-                })),
+                                    Color::TRANSPARENT
+                                }))
+                        })),
+                )
+                .child(col().grow(1.0))
+                .child(scoreboard),
         )
         .child(col().w_full().h(1.0).fill(k.c.border_base));
 
@@ -3057,7 +3093,6 @@ fn view(p: &Page, cx: &mut Cx<Page>) -> El {
         .padding(k.s(14.0))
         .gap(k.s(12.0))
         .child(header)
-        .child(commands)
         .child(tabs)
         .child(body);
 
@@ -3084,16 +3119,11 @@ fn view(p: &Page, cx: &mut Cx<Page>) -> El {
                     .font(TextStyle::new(12.0, 600.0))
                     .color(Color::p3a(1.0, 1.0, 1.0, 0.98))
             } else if crosses_mid {
-                row()
-                    .px(6.0)
-                    .py(1.0)
-                    .radius(4.0)
-                    .fill(k.c.layer_02)
-                    .child(
-                        text(value_text)
-                            .font(TextStyle::new(12.0, 600.0))
-                            .color(k.c.text_strong),
-                    )
+                row().px(6.0).py(1.0).radius(4.0).fill(k.c.layer_02).child(
+                    text(value_text)
+                        .font(TextStyle::new(12.0, 600.0))
+                        .color(k.c.text_strong),
+                )
             } else {
                 text(value_text)
                     .font(TextStyle::new(12.0, 600.0))
@@ -3286,7 +3316,9 @@ fn view(p: &Page, cx: &mut Cx<Page>) -> El {
                     let vtxt = m
                         .ticks
                         .map_or_else(|| m.raw_val.clone(), |t| format!("{t}t"));
-                    bar_row(m.is_red, m.icon_d, m.label, 58.0, 184.0, vtxt, ratio, m.color)
+                    bar_row(
+                        m.is_red, m.icon_d, m.label, 58.0, 184.0, vtxt, ratio, m.color,
+                    )
                 })
                 .collect()
         };
