@@ -831,6 +831,16 @@ impl Page {
         };
         cmd.arg("--config")
             .arg(&cfg_path)
+            // Every game is played with the 2.1 pieces: the armor scenario scaled to the
+            // 60×43 board, with 10 ground units, 1 tank and 1 drone per side.
+            .args([
+                "--scenario",
+                "armor",
+                "--board",
+                "60x43",
+                "--lineup",
+                "10,1,1",
+            ])
             .arg("--duration-ticks")
             .arg(self.duration_ticks.to_string())
             .arg("--seed")
@@ -3586,7 +3596,7 @@ fn init() -> Page {
         p
     } else {
         let mut p = Page::new(HybridDataset::empty("R3AKT SimManager"));
-        p.start_experiment(); // Auto-start Experiment E live so the user sees it immediately!
+        p.start_experiment(); // Auto-start the default experiment live so the user sees it immediately!
         p
     }
 }

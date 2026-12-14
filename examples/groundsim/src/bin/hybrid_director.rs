@@ -19,7 +19,7 @@ use digitalrust_simulation_hybrid::{HumanIntervention, InterventionCommand, Syst
 use groundsim::{
     doctrine::parse_agent,
     experiment::{
-        build_experiment_with, load_experiment, trained_team_behaviour, with_kind_agents,
+        BoardSize, build_experiment_with, load_experiment, trained_team_behaviour, with_kind_agents,
     },
     hybrid::{HybridGroundBehaviour, OperationalStrategy},
     kinds,
@@ -212,6 +212,8 @@ fn main() -> Result<(), String> {
     let args: Vec<String> = env::args().collect();
     let mut experiment = String::from("a");
     let mut scenario_override: Option<String> = None;
+    let mut board_override: Option<BoardSize> = None;
+    let mut lineup_override: Option<[usize; 3]> = None;
     let mut csv_out: Option<PathBuf> = None;
     let mut json_out: Option<PathBuf> = None;
     let mut broker_path: Option<PathBuf> = None;
@@ -244,6 +246,31 @@ fn main() -> Result<(), String> {
                         .ok_or("--scenario requires hybrid, armor, armor-n or a file path")?
                         .clone(),
                 );
+            }
+            "--board" => {
+                i += 1;
+                let (w, h) = args
+                    .get(i)
+                    .and_then(|v| v.split_once('x'))
+                    .and_then(|(w, h)| Some((w.parse().ok()?, h.parse().ok()?)))
+                    .ok_or("--board requires WIDTHxHEIGHT, for example 60x43")?;
+                board_override = Some(BoardSize {
+                    width: w,
+                    height: h,
+                });
+            }
+            "--lineup" => {
+                i += 1;
+                let n: Vec<usize> = args
+                    .get(i)
+                    .map(|v| v.split(',').filter_map(|n| n.parse().ok()).collect())
+                    .unwrap_or_default();
+                if n.len() != 3 {
+                    return Err(
+                        "--lineup requires GROUND,TANKS,DRONES per side, for example 10,1,1".into(),
+                    );
+                }
+                lineup_override = Some([n[0], n[1], n[2]]);
             }
             "--csv" => {
                 i += 1;
@@ -312,6 +339,21 @@ fn main() -> Result<(), String> {
     let (mut config, mut ext) = load_experiment(&experiment)?;
     if scenario_override.is_some() {
         ext.scenario = scenario_override;
+    }
+    if board_override.is_some() {
+        ext.board = board_override;
+    }
+    if let Some(n) = lineup_override {
+        let side: std::collections::BTreeMap<String, usize> =
+            ["GroundUnit", "ArmoredUnit", "AerialUnit"]
+                .iter()
+                .zip(n)
+                .map(|(k, n)| (k.to_string(), n))
+                .collect();
+        ext.composition = [("red", side.clone()), ("blue", side)]
+            .into_iter()
+            .map(|(t, s)| (t.to_string(), s))
+            .collect();
     }
     if let Some(d) = duration_override {
         config.duration_ticks = d.clamp(1, 1000);
