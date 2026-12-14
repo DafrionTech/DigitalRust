@@ -36,3 +36,11 @@ GROUNDSIM_BLESS=1 cargo test -p groundsim --test legacy_baseline
 ```
 
 This overwrites the fixture. Record the reason and the approving owner in the PR.
+
+## Re-recorded on 2026-12-13 for the 60×43 board
+
+The owner resized the legacy scenario `ground-hybrid-scenario.json` from 50×25 to 60×43 (grid, zones, depots and start positions) and decided to keep that as the default. Experiments A–F therefore play on the larger board, and the fixture was re-recorded with `GROUNDSIM_BLESS=1`. The non-hybrid ground run is unaffected.
+
+Before re-recording, the 50×25 scenario from `b580ea0` was swapped back in and the test passed against the original fixture with the current code. So the resize is the only difference from `b580ea0`; the 2.1 code did not change the 50×25 game. After re-recording, a plain run reproduced the new fixture.
+
+From this point the fixture guards the 60×43 game against later changes. It no longer compares against `b580ea0`. The networks `mlp` to `mlp5` were trained on 50×25 and now play A–F on a board they were not trained on.
