@@ -1,6 +1,7 @@
 //! GroundSim 2.0 Exercise Director CLI & live simulation host for R3AKT SimManager.
 //!
-//! Runs any external experiment configuration (A-F) with live human interventions over stdin,
+//! Runs any experiment configuration (A-N, `--experiment <name>` or `--config <file.json>`) with
+//! live human interventions over stdin,
 //! optional Fabric publication, CSV/JSON export, and optional `--stream` live telemetry for Rune.
 //!
 //! Supported stdin commands while running:
@@ -14,20 +15,20 @@
 
 use digitalrust_simulation::{Event, Lifecycle, Publisher, World};
 use digitalrust_simulation_fabric::Fabric;
-use digitalrust_simulation_hybrid::{
-    ExperimentConfig, HumanIntervention, InterventionCommand, SystemDynamicsEngine,
-};
+use digitalrust_simulation_hybrid::{HumanIntervention, InterventionCommand, SystemDynamicsEngine};
 use groundsim::{
-    doctrine::{Doctrine, TeamBehaviour},
-    hybrid::{OperationalStrategy, build_groundsim_hybrid},
-    mlp::{MlpPolicy, MlpV2Policy, MlpV3Policy},
+    doctrine::parse_agent,
+    experiment::{build_experiment_with, load_experiment, trained_team_behaviour, with_kind_agents},
+    hybrid::{HybridGroundBehaviour, OperationalStrategy},
+    kinds,
+    result::match_result,
 };
 use serde_json::Value;
 use std::{
     env, fs,
     io::{self, BufRead, Write},
     path::PathBuf,
-    sync::{Arc, mpsc},
+    sync::mpsc,
     thread,
     time::{Duration, Instant},
 };
@@ -111,7 +112,7 @@ fn emit_stream_tick(
                 e.properties.get("height").and_then(Value::as_i64).unwrap_or(25),
             )
         })
-        .unwrap_or((50, 25));
+        .unwrap_or((60, 43));
 
     // Frame 1: scalar SD & ABM metrics
     let _ = write!(
@@ -130,13 +131,10 @@ fn emit_stream_tick(
     }
     let _ = writeln!(out);
 
-    // Frame 2: spatial entities (GroundUnit, LogisticsUnit, MedicalUnit, GameZone)
+    // Frame 2: spatial entities (game pieces, SupplyDepot, GameZone)
     let _ = write!(out, "ENTITIES");
     for e in world.entities.values() {
-        if matches!(
-            e.kind.as_str(),
-            "GroundUnit" | "LogisticsUnit" | "MedicalUnit" | "SupplyDepot" | "GameZone"
-        ) {
+        if kinds::is_unit_kind(&e.kind) || matches!(e.kind.as_str(), "SupplyDepot" | "GameZone") {
             let x = e.properties.get("x").and_then(Value::as_i64).unwrap_or(0);
             let y = e.properties.get("y").and_then(Value::as_i64).unwrap_or(0);
             let team = e
@@ -173,6 +171,11 @@ fn emit_stream_tick(
                 "|{},{},{},{},{},{},{},{},{},{},{},{},{}",
                 e.id, e.kind, team, x, y, shield, destroyed as u8, ammo, fuel, food, bearing, radar, med
             );
+            // 2.1 kinds append max shield and declared capacities (0 = cannot carry); legacy lines are unchanged.
+            if kinds::uses_declared_capacity(e) {
+                let cap = |r: &str| kinds::capacity(e, r).unwrap_or(0);
+                let _ = write!(out, ",{},{},{}", kinds::max_shield(e), cap("ammo"), cap("fuel"));
+            }
         }
     }
     let _ = writeln!(out);
@@ -181,7 +184,8 @@ fn emit_stream_tick(
 
 fn main() -> Result<(), String> {
     let args: Vec<String> = env::args().collect();
-    let mut config_path: Option<PathBuf> = None;
+    let mut experiment = String::from("a");
+    let mut scenario_override: Option<String> = None;
     let mut csv_out: Option<PathBuf> = None;
     let mut json_out: Option<PathBuf> = None;
     let mut broker_path: Option<PathBuf> = None;
@@ -198,11 +202,20 @@ fn main() -> Result<(), String> {
     while i < args.len() {
         let flag = args[i].as_str();
         match flag {
-            "--config" => {
+            "--config" | "--experiment" => {
                 i += 1;
-                config_path = Some(PathBuf::from(
-                    args.get(i).ok_or("--config requires a file path")?,
-                ));
+                experiment = args
+                    .get(i)
+                    .ok_or("--config/--experiment requires a .json path or an experiment name (a-o)")?
+                    .clone();
+            }
+            "--scenario" => {
+                i += 1;
+                scenario_override = Some(
+                    args.get(i)
+                        .ok_or("--scenario requires hybrid, armor, armor-n or a file path")?
+                        .clone(),
+                );
             }
             "--csv" => {
                 i += 1;
@@ -268,16 +281,10 @@ fn main() -> Result<(), String> {
         i += 1;
     }
 
-    let mut config: ExperimentConfig = if let Some(path) = config_path {
-        let raw = fs::read_to_string(&path)
-            .map_err(|e| format!("failed to read {}: {e}", path.display()))?;
-        serde_json::from_str(&raw).map_err(|e| format!("invalid experiment config: {e}"))?
-    } else {
-        serde_json::from_str(include_str!(
-            "../../data/hybrid/experiments/experiment_a_baseline.json"
-        ))
-        .map_err(|e| format!("invalid default experiment config: {e}"))?
-    };
+    let (mut config, mut ext) = load_experiment(&experiment)?;
+    if scenario_override.is_some() {
+        ext.scenario = scenario_override;
+    }
     if let Some(d) = duration_override {
         config.duration_ticks = d.clamp(1, 1000);
     }
@@ -291,37 +298,17 @@ fn main() -> Result<(), String> {
         Output::Silent
     };
 
-    let red_doc = Doctrine::parse(&red_ai_name)?;
-    let blue_doc = Doctrine::parse(&blue_ai_name)?;
-    let mlp1: Arc<MlpPolicy> = Arc::new(
-        serde_json::from_str(include_str!("../../data/mlp-policy.json"))
-            .map_err(|e| format!("invalid mlp-policy.json: {e}"))?,
+    // Same agent names as bench_hybrid and MCP: a doctrine, optionally with `+kinds`.
+    let (red_ai, red_kinds) = parse_agent(&red_ai_name)?;
+    let (blue_ai, blue_kinds) = parse_agent(&blue_ai_name)?;
+    let behaviour = with_kind_agents(
+        HybridGroundBehaviour::new(trained_team_behaviour(red_ai, blue_ai)?),
+        red_kinds,
+        blue_kinds,
     );
-    let mlp2: Arc<MlpV2Policy> = Arc::new(
-        serde_json::from_str(include_str!("../../data/mlp2-policy.json"))
-            .map_err(|e| format!("invalid mlp2-policy.json: {e}"))?,
-    );
-    let mlp3: Arc<MlpV3Policy> = Arc::new(
-        serde_json::from_str(include_str!("../../data/mlp3-policy.json"))
-            .map_err(|e| format!("invalid mlp3-policy.json: {e}"))?,
-    );
-    let mlp4: Arc<MlpV3Policy> = Arc::new(
-        serde_json::from_str(include_str!("../../data/mlp4-policy.json"))
-            .map_err(|e| format!("invalid mlp4-policy.json: {e}"))?,
-    );
-    let mlp5: Arc<MlpV3Policy> = Arc::new(
-        serde_json::from_str(include_str!("../../data/mlp5-policy.json"))
-            .map_err(|e| format!("invalid mlp5-policy.json: {e}"))?,
-    );
-    let behaviour = TeamBehaviour::new(red_doc, blue_doc)
-        .with_mlp_policy(mlp1)
-        .with_mlp2_policy(mlp2)
-        .with_mlp3_policy(mlp3)
-        .with_mlp4_policy(mlp4)
-        .with_mlp5_policy(mlp5);
     let red_strat_label = OperationalStrategy::from_seed(config.seed, 1).label();
     let blue_strat_label = OperationalStrategy::from_seed(config.seed, 2).label();
-    let mut coord = build_groundsim_hybrid(config, behaviour, output)?;
+    let mut coord = build_experiment_with(config, &ext, behaviour, output)?;
     coord.start()?;
 
     if stream && let Some(first) = coord.recorder.rows().last() {
@@ -469,7 +456,18 @@ fn main() -> Result<(), String> {
         let blue_alive = summary.final_abm_metrics.get("blue_alive_units").copied().unwrap_or(0.0);
         let red_svc = summary.final_sd_values.get("red_service_availability").copied().unwrap_or(0.0) * 100.0;
         let blue_svc = summary.final_sd_values.get("blue_service_availability").copied().unwrap_or(0.0) * 100.0;
-        let winner = if red_score > blue_score {
+        // Experiments that name a scoring rule (2.1) use the shared result; legacy runs keep the old rule.
+        let scored = ext.scoring.map(|rule| {
+            let r = match_result(&coord.simulation.world, coord.config.duration_ticks, rule);
+            match r.winner.as_str() {
+                "red" => "RED WINS",
+                "blue" => "BLUE WINS",
+                _ => "DRAW",
+            }
+        });
+        let winner = if let Some(w) = scored {
+            w
+        } else if red_score > blue_score {
             "RED WINS"
         } else if blue_score > red_score {
             "BLUE WINS"

@@ -1,0 +1,626 @@
+{
+  "ground-seed-42": {
+    "event_count": 940,
+    "event_digest": "7e99d4eaa71aef24",
+    "ground_unit_score_and_alive_by_team": {
+      "blue": [
+        30,
+        5
+      ],
+      "red": [
+        7,
+        0
+      ]
+    },
+    "ticks": 19,
+    "world_digest": "f841d27a0a2c3945"
+  },
+  "hybrid-a-bt-vs-utility": {
+    "conservation_violations": 0,
+    "csv_digest": "cd0297541ad6838e",
+    "event_count": 5981,
+    "event_digest": "f4463572564a74f0",
+    "final_abm_metrics": {
+      "blue_abm_ammo": 7.0,
+      "blue_abm_food": 9.0,
+      "blue_abm_fuel": 21.0,
+      "blue_alive_units": 5.0,
+      "blue_score": 35.0,
+      "blue_wellbeing": 0.325,
+      "red_abm_ammo": 8.0,
+      "red_abm_food": 15.0,
+      "red_abm_fuel": 45.0,
+      "red_alive_units": 8.0,
+      "red_score": 93.0,
+      "red_wellbeing": 0.625
+    },
+    "final_sd_values": {
+      "blue_ammo": 64.00000000000006,
+      "blue_cumulative_ammo_consumed": 0.0,
+      "blue_food": 73.00000000000011,
+      "blue_fuel": 140.0,
+      "blue_medical_supplies": 39.00000000000006,
+      "blue_pending_medical_requests": 1.2268363095238088,
+      "blue_pending_supply_requests": 152.8169508928571,
+      "blue_service_availability": 0.4611458333333336,
+      "red_ammo": 64.00000000000006,
+      "red_cumulative_ammo_consumed": 0.0,
+      "red_food": 73.00000000000011,
+      "red_fuel": 140.0,
+      "red_medical_supplies": 39.00000000000006,
+      "red_pending_medical_requests": 0.3789776785714283,
+      "red_pending_supply_requests": 108.36243675595239,
+      "red_service_availability": 0.6040029761904764
+    },
+    "ground_unit_score_and_alive_by_team": {
+      "blue": [
+        33,
+        5
+      ],
+      "red": [
+        48,
+        8
+      ]
+    },
+    "seed": 42,
+    "ticks": 40,
+    "world_digest": "3f8513c7f1834985"
+  },
+  "hybrid-a-mlp3-vs-mlp4": {
+    "conservation_violations": 0,
+    "csv_digest": "b53ac86ac8cc93fb",
+    "event_count": 6046,
+    "event_digest": "d5ba8a3e86e9c23f",
+    "final_abm_metrics": {
+      "blue_abm_ammo": 9.0,
+      "blue_abm_food": 16.0,
+      "blue_abm_fuel": 46.0,
+      "blue_alive_units": 5.0,
+      "blue_score": 28.0,
+      "blue_wellbeing": 0.3625,
+      "red_abm_ammo": 7.0,
+      "red_abm_food": 11.0,
+      "red_abm_fuel": 35.0,
+      "red_alive_units": 8.0,
+      "red_score": 93.0,
+      "red_wellbeing": 0.6375
+    },
+    "final_sd_values": {
+      "blue_ammo": 64.00000000000006,
+      "blue_cumulative_ammo_consumed": 0.0,
+      "blue_food": 73.00000000000011,
+      "blue_fuel": 140.0,
+      "blue_medical_supplies": 39.00000000000006,
+      "blue_pending_medical_requests": 1.0,
+      "blue_pending_supply_requests": 164.0088601190476,
+      "blue_service_availability": 0.5459672619047622,
+      "red_ammo": 64.00000000000006,
+      "red_cumulative_ammo_consumed": 0.0,
+      "red_food": 73.00000000000011,
+      "red_fuel": 140.0,
+      "red_medical_supplies": 39.00000000000006,
+      "red_pending_medical_requests": 0.0,
+      "red_pending_supply_requests": 132.11339211309524,
+      "red_service_availability": 0.6441815476190479
+    },
+    "ground_unit_score_and_alive_by_team": {
+      "blue": [
+        28,
+        5
+      ],
+      "red": [
+        43,
+        8
+      ]
+    },
+    "seed": 42,
+    "ticks": 40,
+    "world_digest": "a120630651812af8"
+  },
+  "hybrid-b-bt-vs-utility": {
+    "conservation_violations": 0,
+    "csv_digest": "97ea38aa5c31ede9",
+    "event_count": 6259,
+    "event_digest": "51a4743025dc55e3",
+    "final_abm_metrics": {
+      "blue_abm_ammo": 9.0,
+      "blue_abm_food": 11.0,
+      "blue_abm_fuel": 56.0,
+      "blue_alive_units": 7.0,
+      "blue_score": 92.0,
+      "blue_wellbeing": 0.4375,
+      "red_abm_ammo": 10.0,
+      "red_abm_food": 11.0,
+      "red_abm_fuel": 28.0,
+      "red_alive_units": 4.0,
+      "red_score": 63.0,
+      "red_wellbeing": 0.2625
+    },
+    "final_sd_values": {
+      "blue_ammo": 18.666666666666682,
+      "blue_budget_scale": 0.6666666666666666,
+      "blue_food": 16.66666666666669,
+      "blue_fuel": 29.33333333333337,
+      "blue_medical_supplies": 11.333333333333327,
+      "blue_pending_medical_requests": 1.0,
+      "blue_pending_supply_requests": 123.14035634920637,
+      "blue_service_availability": 0.3682876984126985,
+      "red_ammo": 18.666666666666682,
+      "red_budget_scale": 0.6666666666666666,
+      "red_food": 16.66666666666669,
+      "red_fuel": 29.33333333333337,
+      "red_medical_supplies": 11.333333333333327,
+      "red_pending_medical_requests": 7.0,
+      "red_pending_supply_requests": 174.67999285714285,
+      "red_service_availability": 0.3057876984126985
+    },
+    "ground_unit_score_and_alive_by_team": {
+      "blue": [
+        51,
+        7
+      ],
+      "red": [
+        43,
+        4
+      ]
+    },
+    "seed": 43,
+    "ticks": 40,
+    "world_digest": "6e2e9bb3572b7af1"
+  },
+  "hybrid-b-mlp3-vs-mlp4": {
+    "conservation_violations": 0,
+    "csv_digest": "68d70aacf0eb648b",
+    "event_count": 6170,
+    "event_digest": "fe606b0da16a2a13",
+    "final_abm_metrics": {
+      "blue_abm_ammo": 6.0,
+      "blue_abm_food": 22.0,
+      "blue_abm_fuel": 65.0,
+      "blue_alive_units": 7.0,
+      "blue_score": 46.0,
+      "blue_wellbeing": 0.3875,
+      "red_abm_ammo": 7.0,
+      "red_abm_food": 10.0,
+      "red_abm_fuel": 30.0,
+      "red_alive_units": 6.0,
+      "red_score": 94.0,
+      "red_wellbeing": 0.3
+    },
+    "final_sd_values": {
+      "blue_ammo": 18.666666666666682,
+      "blue_budget_scale": 0.6666666666666666,
+      "blue_food": 16.66666666666669,
+      "blue_fuel": 29.33333333333337,
+      "blue_medical_supplies": 11.333333333333327,
+      "blue_pending_medical_requests": 1.0,
+      "blue_pending_supply_requests": 159.81735634920634,
+      "blue_service_availability": 0.3147162698412699,
+      "red_ammo": 18.666666666666682,
+      "red_budget_scale": 0.6666666666666666,
+      "red_food": 16.66666666666669,
+      "red_fuel": 29.33333333333337,
+      "red_medical_supplies": 11.333333333333327,
+      "red_pending_medical_requests": 1.2383579365079365,
+      "red_pending_supply_requests": 138.8744095238095,
+      "red_service_availability": 0.3191805555555556
+    },
+    "ground_unit_score_and_alive_by_team": {
+      "blue": [
+        46,
+        7
+      ],
+      "red": [
+        43,
+        6
+      ]
+    },
+    "seed": 43,
+    "ticks": 40,
+    "world_digest": "bae084c74a58517d"
+  },
+  "hybrid-c-bt-vs-utility": {
+    "conservation_violations": 0,
+    "csv_digest": "4c9dc43aa49aee5c",
+    "event_count": 6151,
+    "event_digest": "ce28f57828723aea",
+    "final_abm_metrics": {
+      "blue_abm_ammo": 8.0,
+      "blue_abm_food": 16.0,
+      "blue_abm_fuel": 57.0,
+      "blue_alive_units": 7.0,
+      "blue_score": 69.0,
+      "blue_wellbeing": 0.5625,
+      "red_abm_ammo": 3.0,
+      "red_abm_food": 6.0,
+      "red_abm_fuel": 30.0,
+      "red_alive_units": 5.0,
+      "red_score": 60.0,
+      "red_wellbeing": 0.35
+    },
+    "final_sd_values": {
+      "blue_ammo": 64.00000000000006,
+      "blue_food": 73.00000000000011,
+      "blue_fuel": 140.0,
+      "blue_medical_supplies": 39.00000000000006,
+      "blue_pending_medical_requests": 0.0,
+      "blue_pending_supply_requests": 156.42386086309523,
+      "blue_service_availability": 0.6173958333333336,
+      "red_ammo": 34.800000000000004,
+      "red_food": 35.39999999999997,
+      "red_fuel": 60.79999999999996,
+      "red_medical_supplies": 20.399999999999988,
+      "red_pending_medical_requests": 2.0,
+      "red_pending_supply_requests": 169.32568928571428,
+      "red_service_availability": 0.40325714285714276,
+      "red_service_disrupted": 0.0,
+      "red_supply_disrupted": 0.0
+    },
+    "ground_unit_score_and_alive_by_team": {
+      "blue": [
+        47,
+        7
+      ],
+      "red": [
+        35,
+        5
+      ]
+    },
+    "seed": 44,
+    "ticks": 40,
+    "world_digest": "0479e4ea0683c8e2"
+  },
+  "hybrid-c-mlp3-vs-mlp4": {
+    "conservation_violations": 0,
+    "csv_digest": "bd5710de55e3701b",
+    "event_count": 6324,
+    "event_digest": "1fffbefcb97672fe",
+    "final_abm_metrics": {
+      "blue_abm_ammo": 11.0,
+      "blue_abm_food": 18.0,
+      "blue_abm_fuel": 55.0,
+      "blue_alive_units": 7.0,
+      "blue_score": 101.0,
+      "blue_wellbeing": 0.3625,
+      "red_abm_ammo": 7.0,
+      "red_abm_food": 11.0,
+      "red_abm_fuel": 39.0,
+      "red_alive_units": 4.0,
+      "red_score": 45.0,
+      "red_wellbeing": 0.2375
+    },
+    "final_sd_values": {
+      "blue_ammo": 64.00000000000006,
+      "blue_food": 73.00000000000011,
+      "blue_fuel": 140.0,
+      "blue_medical_supplies": 39.00000000000006,
+      "blue_pending_medical_requests": 1.0,
+      "blue_pending_supply_requests": 135.66121056547618,
+      "blue_service_availability": 0.5459672619047622,
+      "red_ammo": 34.800000000000004,
+      "red_food": 35.39999999999997,
+      "red_fuel": 60.79999999999996,
+      "red_medical_supplies": 20.399999999999988,
+      "red_pending_medical_requests": 5.0,
+      "red_pending_supply_requests": 137.8013773809524,
+      "red_service_availability": 0.36307857142857136,
+      "red_service_disrupted": 0.0,
+      "red_supply_disrupted": 0.0
+    },
+    "ground_unit_score_and_alive_by_team": {
+      "blue": [
+        59,
+        7
+      ],
+      "red": [
+        45,
+        4
+      ]
+    },
+    "seed": 44,
+    "ticks": 40,
+    "world_digest": "0381718f1ec91bb6"
+  },
+  "hybrid-d-bt-vs-utility": {
+    "conservation_violations": 0,
+    "csv_digest": "84db689412e5fe83",
+    "event_count": 6174,
+    "event_digest": "8816d7ef58fe0f7d",
+    "final_abm_metrics": {
+      "blue_abm_ammo": 13.0,
+      "blue_abm_food": 16.0,
+      "blue_abm_fuel": 55.0,
+      "blue_alive_units": 7.0,
+      "blue_score": 74.0,
+      "blue_wellbeing": 0.5375,
+      "red_abm_ammo": 3.0,
+      "red_abm_food": 7.0,
+      "red_abm_fuel": 28.0,
+      "red_alive_units": 4.0,
+      "red_score": 60.0,
+      "red_wellbeing": 0.3625
+    },
+    "final_sd_values": {
+      "blue_ammo": 64.00000000000006,
+      "blue_food": 73.00000000000011,
+      "blue_fuel": 140.0,
+      "blue_medical_supplies": 39.00000000000006,
+      "blue_pending_medical_requests": 3.0,
+      "blue_pending_supply_requests": 139.10673898809526,
+      "blue_service_availability": 0.6084672619047622,
+      "blue_supply_service_delay": 5.0,
+      "red_ammo": 64.00000000000006,
+      "red_food": 73.00000000000011,
+      "red_fuel": 140.0,
+      "red_medical_supplies": 39.00000000000006,
+      "red_pending_medical_requests": 2.0,
+      "red_pending_supply_requests": 150.53554985119047,
+      "red_service_availability": 0.5459672619047622,
+      "red_supply_service_delay": 6.0
+    },
+    "ground_unit_score_and_alive_by_team": {
+      "blue": [
+        53,
+        7
+      ],
+      "red": [
+        37,
+        4
+      ]
+    },
+    "seed": 45,
+    "ticks": 40,
+    "world_digest": "65a73a08fc6e5740"
+  },
+  "hybrid-d-mlp3-vs-mlp4": {
+    "conservation_violations": 0,
+    "csv_digest": "d644365c104dddf8",
+    "event_count": 6262,
+    "event_digest": "18e3bb0717aea4df",
+    "final_abm_metrics": {
+      "blue_abm_ammo": 7.0,
+      "blue_abm_food": 10.0,
+      "blue_abm_fuel": 30.0,
+      "blue_alive_units": 5.0,
+      "blue_score": 68.0,
+      "blue_wellbeing": 0.2625,
+      "red_abm_ammo": 3.0,
+      "red_abm_food": 5.0,
+      "red_abm_fuel": 17.0,
+      "red_alive_units": 3.0,
+      "red_score": 109.0,
+      "red_wellbeing": 0.1875
+    },
+    "final_sd_values": {
+      "blue_ammo": 64.00000000000006,
+      "blue_food": 73.00000000000011,
+      "blue_fuel": 140.0,
+      "blue_medical_supplies": 39.00000000000006,
+      "blue_pending_medical_requests": 5.0,
+      "blue_pending_supply_requests": 148.37166354166666,
+      "blue_service_availability": 0.5102529761904764,
+      "blue_supply_service_delay": 5.0,
+      "red_ammo": 64.00000000000006,
+      "red_food": 73.00000000000011,
+      "red_fuel": 140.0,
+      "red_medical_supplies": 39.00000000000006,
+      "red_pending_medical_requests": 3.794411830357143,
+      "red_pending_supply_requests": 119.10433246527779,
+      "red_service_availability": 0.4834672619047622,
+      "red_supply_service_delay": 6.0
+    },
+    "ground_unit_score_and_alive_by_team": {
+      "blue": [
+        67,
+        5
+      ],
+      "red": [
+        53,
+        3
+      ]
+    },
+    "seed": 45,
+    "ticks": 40,
+    "world_digest": "4ddd273670848192"
+  },
+  "hybrid-e-bt-vs-utility": {
+    "conservation_violations": 0,
+    "csv_digest": "cdb63fe1c783a55a",
+    "event_count": 6262,
+    "event_digest": "1079d73cfa0e3db4",
+    "final_abm_metrics": {
+      "blue_abm_ammo": 9.0,
+      "blue_abm_food": 11.0,
+      "blue_abm_fuel": 56.0,
+      "blue_alive_units": 7.0,
+      "blue_score": 92.0,
+      "blue_wellbeing": 0.4375,
+      "red_abm_ammo": 10.0,
+      "red_abm_food": 11.0,
+      "red_abm_fuel": 28.0,
+      "red_alive_units": 4.0,
+      "red_score": 63.0,
+      "red_wellbeing": 0.2625
+    },
+    "final_sd_values": {
+      "blue_ammo": 64.00000000000006,
+      "blue_food": 73.00000000000011,
+      "blue_fuel": 140.0,
+      "blue_medical_supplies": 39.00000000000006,
+      "blue_pending_medical_requests": 1.0,
+      "blue_pending_supply_requests": 116.41617336309523,
+      "blue_service_availability": 0.5727529761904764,
+      "red_ammo": 22.799999999999986,
+      "red_food": 67.2,
+      "red_fuel": 97.0,
+      "red_medical_supplies": 13.399999999999984,
+      "red_pending_medical_requests": 7.0,
+      "red_pending_supply_requests": 172.88746785714287,
+      "red_service_availability": 0.39979464285714283,
+      "red_shared_replenishment_budget": 6.0
+    },
+    "ground_unit_score_and_alive_by_team": {
+      "blue": [
+        51,
+        7
+      ],
+      "red": [
+        43,
+        4
+      ]
+    },
+    "seed": 43,
+    "ticks": 40,
+    "world_digest": "56695d917ec5225b"
+  },
+  "hybrid-e-mlp3-vs-mlp4": {
+    "conservation_violations": 0,
+    "csv_digest": "22f8c508f38206f5",
+    "event_count": 6173,
+    "event_digest": "260e7a5835c80219",
+    "final_abm_metrics": {
+      "blue_abm_ammo": 6.0,
+      "blue_abm_food": 22.0,
+      "blue_abm_fuel": 65.0,
+      "blue_alive_units": 7.0,
+      "blue_score": 46.0,
+      "blue_wellbeing": 0.3875,
+      "red_abm_ammo": 7.0,
+      "red_abm_food": 10.0,
+      "red_abm_fuel": 30.0,
+      "red_alive_units": 6.0,
+      "red_score": 94.0,
+      "red_wellbeing": 0.3
+    },
+    "final_sd_values": {
+      "blue_ammo": 64.00000000000006,
+      "blue_food": 73.00000000000011,
+      "blue_fuel": 140.0,
+      "blue_medical_supplies": 39.00000000000006,
+      "blue_pending_medical_requests": 1.0,
+      "blue_pending_supply_requests": 152.34013169642859,
+      "blue_service_availability": 0.5191815476190479,
+      "red_ammo": 22.799999999999986,
+      "red_food": 67.2,
+      "red_fuel": 97.0,
+      "red_medical_supplies": 13.399999999999984,
+      "red_pending_medical_requests": 1.0700357142857144,
+      "red_pending_supply_requests": 137.0568678571429,
+      "red_service_availability": 0.41318749999999993,
+      "red_shared_replenishment_budget": 6.0
+    },
+    "ground_unit_score_and_alive_by_team": {
+      "blue": [
+        46,
+        7
+      ],
+      "red": [
+        43,
+        6
+      ]
+    },
+    "seed": 43,
+    "ticks": 40,
+    "world_digest": "656691c549ade255"
+  },
+  "hybrid-f-bt-vs-utility": {
+    "conservation_violations": 0,
+    "csv_digest": "4262edf62e54c7d8",
+    "event_count": 6080,
+    "event_digest": "067567f5683bb59a",
+    "final_abm_metrics": {
+      "blue_abm_ammo": 9.0,
+      "blue_abm_food": 10.0,
+      "blue_abm_fuel": 33.0,
+      "blue_alive_units": 6.0,
+      "blue_score": 35.0,
+      "blue_wellbeing": 0.4,
+      "red_abm_ammo": 4.0,
+      "red_abm_food": 6.0,
+      "red_abm_fuel": 36.0,
+      "red_alive_units": 9.0,
+      "red_score": 71.0,
+      "red_wellbeing": 0.7375
+    },
+    "final_sd_values": {
+      "blue_ammo": 64.00000000000006,
+      "blue_food": 73.00000000000011,
+      "blue_fuel": 140.0,
+      "blue_medical_supplies": 39.00000000000006,
+      "blue_pending_medical_requests": 0.0,
+      "blue_pending_supply_requests": 177.76784523809525,
+      "blue_service_availability": 0.5236458333333336,
+      "red_ammo": 31.400000000000034,
+      "red_food": 32.29999999999998,
+      "red_fuel": 57.5,
+      "red_medical_supplies": 35.15000000000004,
+      "red_pending_medical_requests": 0.0,
+      "red_pending_supply_requests": 151.4305007440476,
+      "red_service_availability": 0.5562760416666668,
+      "red_supply_disrupted": 0.0
+    },
+    "ground_unit_score_and_alive_by_team": {
+      "blue": [
+        22,
+        6
+      ],
+      "red": [
+        43,
+        9
+      ]
+    },
+    "seed": 47,
+    "ticks": 40,
+    "world_digest": "0d7925493d73c885"
+  },
+  "hybrid-f-mlp3-vs-mlp4": {
+    "conservation_violations": 0,
+    "csv_digest": "7b14acb04a59a96a",
+    "event_count": 6225,
+    "event_digest": "2a39961419e11c7e",
+    "final_abm_metrics": {
+      "blue_abm_ammo": 13.0,
+      "blue_abm_food": 15.0,
+      "blue_abm_fuel": 38.0,
+      "blue_alive_units": 6.0,
+      "blue_score": 45.0,
+      "blue_wellbeing": 0.3875,
+      "red_abm_ammo": 5.0,
+      "red_abm_food": 8.0,
+      "red_abm_fuel": 33.0,
+      "red_alive_units": 6.0,
+      "red_score": 93.0,
+      "red_wellbeing": 0.4375
+    },
+    "final_sd_values": {
+      "blue_ammo": 64.00000000000006,
+      "blue_food": 73.00000000000011,
+      "blue_fuel": 140.0,
+      "blue_medical_supplies": 39.00000000000006,
+      "blue_pending_medical_requests": 5.0,
+      "blue_pending_supply_requests": 156.81229613095238,
+      "blue_service_availability": 0.5548958333333336,
+      "red_ammo": 31.400000000000034,
+      "red_food": 32.29999999999998,
+      "red_fuel": 57.5,
+      "red_medical_supplies": 35.15000000000004,
+      "red_pending_medical_requests": 4.0,
+      "red_pending_supply_requests": 141.12923437499998,
+      "red_service_availability": 0.43484747023809533,
+      "red_supply_disrupted": 0.0
+    },
+    "ground_unit_score_and_alive_by_team": {
+      "blue": [
+        45,
+        6
+      ],
+      "red": [
+        40,
+        6
+      ]
+    },
+    "seed": 47,
+    "ticks": 40,
+    "world_digest": "5fdc00e568221148"
+  }
+}

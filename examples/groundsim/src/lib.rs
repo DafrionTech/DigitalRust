@@ -1,9 +1,16 @@
 //! Reference-domain behaviour and rules; none of these types are used by the simulation library.
+pub mod bench;
 pub mod doctrine;
+pub mod experiment;
 #[cfg(feature = "rch-live")]
 pub mod geography;
 pub mod hybrid;
+pub mod kind_agents;
+pub mod kinds;
+pub mod llm_double;
 pub mod mcp;
+pub mod observation;
+pub mod result;
 pub mod mlp;
 #[cfg(feature = "rch-live")]
 pub mod rch;
@@ -108,13 +115,7 @@ fn is_hostile_with<'a>(
     }
     text(a, "team") != text(b, "team")
 }
-fn alive(e: &Entity) -> bool {
-    matches!(
-        e.kind.as_str(),
-        "GroundUnit" | "LogisticsUnit" | "MedicalUnit"
-    ) && !matches!(text(e, "operational_status"), "NOP" | "TNOPS")
-        && e.properties.get("destroyed").and_then(Value::as_bool) != Some(true)
-}
+use kinds::alive;
 const CONTACT_MEMORY_TICKS: u64 = 4;
 const SQUAD_COHESION_DIST: i64 = 2;
 
@@ -177,7 +178,7 @@ pub fn hex_center(x: i64, y: i64) -> (f64, f64) {
 fn manhattan(ax: i64, ay: i64, bx: i64, by: i64) -> i64 {
     hex_distance(ax, ay, bx, by)
 }
-fn within(a: &Entity, b: &Entity, range: i64) -> bool {
+pub(crate) fn within(a: &Entity, b: &Entity, range: i64) -> bool {
     let r = i128::from(range.max(0));
     dist_sq(
         number(a, "x"),
@@ -822,7 +823,7 @@ impl Rules for GroundRules {
         let non_operational: Vec<String> = world
             .entities
             .values()
-            .filter(|e| e.kind == "GroundUnit" && !alive(e))
+            .filter(|e| kinds::combatant(e) && !alive(e))
             .map(|e| e.id.clone())
             .collect();
         let mut changes = Vec::new();
@@ -837,7 +838,7 @@ impl Rules for GroundRules {
             .collect();
         for (zone_id, zx, zy) in &zones {
             let mut counts: BTreeMap<String, usize> = BTreeMap::new();
-            for unit in world.entities.values().filter(|e| alive(e)) {
+            for unit in world.entities.values().filter(|e| kinds::scores(e)) {
                 if manhattan(number(unit, "x"), number(unit, "y"), *zx, *zy) <= ZONE_CONTROL_RADIUS
                     && let Some(group_id) =
                         unit.relationships.get("group").and_then(|ids| ids.first())
@@ -899,7 +900,7 @@ impl Rules for GroundRules {
         let active_sides: std::collections::BTreeSet<String> = world
             .entities
             .values()
-            .filter(|e| alive(e))
+            .filter(|e| kinds::scores(e))
             .map(|e| {
                 side_id(e)
                     .map(str::to_owned)

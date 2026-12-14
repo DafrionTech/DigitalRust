@@ -65,3 +65,16 @@ cargo run --release -p groundsim --bin groundsim_mcp
 ```
 
 Tools exposed: `get_game_skill` (loads the embedded `skills/groundsim-commander/SKILL.md` playbook dynamically; also exposed as MCP resource `groundsim://skills/commander`, prompt `play_groundsim`, and referenced in `initialize.instructions`), `start_session` (supports `controlled_units` or `controlled_factions: ["red", "blue"]`), `list_units`, `get_unit_state` (including all 6 odd-r hex moves `E|SE|SW|W|NW|NE` and visible enemies/aspect), `get_faction_view` (strict fog-of-war view per faction with own units, own SD stocks, and radar-spotted enemies only), `claim_unit`, `release_unit`, `claim_faction`, `release_faction`, `command_unit`, `command_faction` (batch orders with faction ownership enforcement), `step_simulation` (returns per-faction `red_events` and `blue_events`), and `get_battlefield_summary`.
+
+### GroundSim 2.1 pieces and session options
+
+All values are fictional game parameters. Experiments g–n (scenarios `armor` and `armor-n`) add two pieces; [the 2.1 rules](../../docs/simulation/groundsim-2.1/game-rules.md) and `data/hybrid/ground-armor-layer.json` are authoritative.
+
+- `ArmoredUnit`: shield 14, armor 1, radar 6, weapon range 4, damage 4, at most 4 ammo and 40 fuel, no food. It moves 1 hex every 2 ticks for 2 fuel and cannot be healed. MCP orders apply on the tick after the view, so order a move when `(view tick + 1) % 2 == 0`.
+- `AerialUnit`: information only (no attack, transfer or healing). Shield 2, evasion 25, radar 20, 12 fuel, no food. It moves 1–5 hexes per order for 1 fuel, given as absolute `x`/`y` on `command_unit` or `command_faction` orders. It does not occupy a cell, does not count for zones or for keeping a match running, and shares its sightings.
+
+`start_session` also accepts `scenario` (`hybrid`, `armor`, `armor-n`), `observation_mode` (`legacy`, `local`, `shared`, `perfect`, `delayed:N`, or per side `red=shared,blue=local`), `composition` (per side, kind → piece count) and `scoring` (`authoritative`, `legacy-mcp`, `legacy-bench`, `legacy-director`). Faction views and unit states report `observation_mode`, and each unit carries a `piece` object with its declared 2.1 rules (`null` for pre-2.1 kinds).
+
+`red_ai` and `blue_ai` (and `bench_hybrid --red-agent/--blue-agent`) also accept the retrained networks `mlp-21`..`mlp5-21` whose files exist, and the suffix `+kinds` (for example `mlp5-21+kinds`) for kind-specific ArmoredUnit and AerialUnit agents; see [agents and training](../../docs/simulation/groundsim-2.1/agents-and-training.md).
+
+`hybrid_director` (the SimManager spectator's backend) takes `--experiment <a..n>` or `--config <file.json>`, and `--scenario <name>`. For 2.1 pieces its `ENTITIES` records end with max shield, ammo capacity and fuel capacity.

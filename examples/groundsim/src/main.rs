@@ -211,6 +211,9 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         .map(|v| Doctrine::parse(&v))
         .transpose()?
         .unwrap_or(Doctrine::BehaviourTree);
+    if red_ai.is_v21() || blue_ai.is_v21() {
+        return Err("the retrained *-21 networks are only available in bench_hybrid and the MCP server".into());
+    }
     let compare_seeds: Option<u64> = option("--compare")?
         .map(|v| v.parse::<u64>())
         .transpose()
