@@ -18,7 +18,9 @@ use digitalrust_simulation_fabric::Fabric;
 use digitalrust_simulation_hybrid::{HumanIntervention, InterventionCommand, SystemDynamicsEngine};
 use groundsim::{
     doctrine::parse_agent,
-    experiment::{build_experiment_with, load_experiment, trained_team_behaviour, with_kind_agents},
+    experiment::{
+        build_experiment_with, load_experiment, trained_team_behaviour, with_kind_agents,
+    },
     hybrid::{HybridGroundBehaviour, OperationalStrategy},
     kinds,
     result::match_result,
@@ -108,8 +110,14 @@ fn emit_stream_tick(
         .find(|e| e.kind == "Environment")
         .map(|e| {
             (
-                e.properties.get("width").and_then(Value::as_i64).unwrap_or(50),
-                e.properties.get("height").and_then(Value::as_i64).unwrap_or(25),
+                e.properties
+                    .get("width")
+                    .and_then(Value::as_i64)
+                    .unwrap_or(50),
+                e.properties
+                    .get("height")
+                    .and_then(Value::as_i64)
+                    .unwrap_or(25),
             )
         })
         .unwrap_or((60, 43));
@@ -169,12 +177,30 @@ fn emit_stream_tick(
             let _ = write!(
                 out,
                 "|{},{},{},{},{},{},{},{},{},{},{},{},{}",
-                e.id, e.kind, team, x, y, shield, destroyed as u8, ammo, fuel, food, bearing, radar, med
+                e.id,
+                e.kind,
+                team,
+                x,
+                y,
+                shield,
+                destroyed as u8,
+                ammo,
+                fuel,
+                food,
+                bearing,
+                radar,
+                med
             );
             // 2.1 kinds append max shield and declared capacities (0 = cannot carry); legacy lines are unchanged.
             if kinds::uses_declared_capacity(e) {
                 let cap = |r: &str| kinds::capacity(e, r).unwrap_or(0);
-                let _ = write!(out, ",{},{},{}", kinds::max_shield(e), cap("ammo"), cap("fuel"));
+                let _ = write!(
+                    out,
+                    ",{},{},{}",
+                    kinds::max_shield(e),
+                    cap("ammo"),
+                    cap("fuel")
+                );
             }
         }
     }
@@ -206,7 +232,9 @@ fn main() -> Result<(), String> {
                 i += 1;
                 experiment = args
                     .get(i)
-                    .ok_or("--config/--experiment requires a .json path or an experiment name (a-o)")?
+                    .ok_or(
+                        "--config/--experiment requires a .json path or an experiment name (a-o)",
+                    )?
                     .clone();
             }
             "--scenario" => {
@@ -450,12 +478,38 @@ fn main() -> Result<(), String> {
 
     let summary = coord.summary();
     if stream {
-        let red_score = summary.final_abm_metrics.get("red_score").copied().unwrap_or(0.0);
-        let blue_score = summary.final_abm_metrics.get("blue_score").copied().unwrap_or(0.0);
-        let red_alive = summary.final_abm_metrics.get("red_alive_units").copied().unwrap_or(0.0);
-        let blue_alive = summary.final_abm_metrics.get("blue_alive_units").copied().unwrap_or(0.0);
-        let red_svc = summary.final_sd_values.get("red_service_availability").copied().unwrap_or(0.0) * 100.0;
-        let blue_svc = summary.final_sd_values.get("blue_service_availability").copied().unwrap_or(0.0) * 100.0;
+        let red_score = summary
+            .final_abm_metrics
+            .get("red_score")
+            .copied()
+            .unwrap_or(0.0);
+        let blue_score = summary
+            .final_abm_metrics
+            .get("blue_score")
+            .copied()
+            .unwrap_or(0.0);
+        let red_alive = summary
+            .final_abm_metrics
+            .get("red_alive_units")
+            .copied()
+            .unwrap_or(0.0);
+        let blue_alive = summary
+            .final_abm_metrics
+            .get("blue_alive_units")
+            .copied()
+            .unwrap_or(0.0);
+        let red_svc = summary
+            .final_sd_values
+            .get("red_service_availability")
+            .copied()
+            .unwrap_or(0.0)
+            * 100.0;
+        let blue_svc = summary
+            .final_sd_values
+            .get("blue_service_availability")
+            .copied()
+            .unwrap_or(0.0)
+            * 100.0;
         // Experiments that name a scoring rule (2.1) use the shared result; legacy runs keep the old rule.
         let scored = ext.scoring.map(|rule| {
             let r = match_result(&coord.simulation.world, coord.config.duration_ticks, rule);

@@ -494,9 +494,12 @@ fn shared_arena_reports_match_result_and_service_range_on_finish() {
             Duration::from_secs(5),
         )
         .unwrap();
-    let red_view: Value =
-        serde_json::from_str(red_view_resp["result"]["content"][0]["text"].as_str().unwrap())
-            .unwrap();
+    let red_view: Value = serde_json::from_str(
+        red_view_resp["result"]["content"][0]["text"]
+            .as_str()
+            .unwrap(),
+    )
+    .unwrap();
     assert!(red_view["match_result"].is_null());
     let log_unit = red_view["friendly_units"]
         .as_array()
@@ -517,9 +520,12 @@ fn shared_arena_reports_match_result_and_service_range_on_finish() {
             Duration::from_secs(5),
         )
         .unwrap();
-    let summary: Value =
-        serde_json::from_str(summary_resp["result"]["content"][0]["text"].as_str().unwrap())
-            .unwrap();
+    let summary: Value = serde_json::from_str(
+        summary_resp["result"]["content"][0]["text"]
+            .as_str()
+            .unwrap(),
+    )
+    .unwrap();
     assert!(!summary["zones"].as_array().unwrap().is_empty());
 
     // Advance 2 ticks via synchronized commit_turn until the match ends.

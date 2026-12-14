@@ -50,13 +50,20 @@ pub fn commander_orders(view: &Value) -> Vec<Value> {
         .iter()
         .filter(|s| s["kind"] != "SupplyDepot")
         .collect();
-    let zones: Vec<(i64, i64)> = view["objective_zones"].as_array().unwrap_or(&empty).iter().map(pos).collect();
+    let zones: Vec<(i64, i64)> = view["objective_zones"]
+        .as_array()
+        .unwrap_or(&empty)
+        .iter()
+        .map(pos)
+        .collect();
     let depot = (!view["friendly_depot"].is_null() && view["friendly_depot"]["destroyed"] != true)
         .then(|| pos(&view["friendly_depot"]));
     let res = |u: &Value, r: &str| u["resources"][r].as_i64().unwrap_or(0);
     let needy = |u: &Value| {
         matches!(u["kind"].as_str(), Some("GroundUnit" | "ArmoredUnit"))
-            && (res(u, "ammo") == 0 || res(u, "fuel") <= 2 || (u["kind"] == "GroundUnit" && res(u, "food") == 0))
+            && (res(u, "ammo") == 0
+                || res(u, "fuel") <= 2
+                || (u["kind"] == "GroundUnit" && res(u, "food") == 0))
     };
 
     let mut orders = Vec::new();
@@ -72,7 +79,10 @@ pub fn commander_orders(view: &Value) -> Vec<Value> {
                     .iter()
                     .filter(|s| s["current"] != false && euclid_sq(here, pos(s)) <= range * range)
                     .min_by_key(|s| (int(s, "shield"), s["id"].as_str().unwrap_or("").to_owned()));
-                let interval = unit["piece"]["move_interval_ticks"].as_u64().unwrap_or(1).max(1);
+                let interval = unit["piece"]["move_interval_ticks"]
+                    .as_u64()
+                    .unwrap_or(1)
+                    .max(1);
                 if let (Some(t), true) = (target, res(unit, "ammo") > 0) {
                     Some(json!({ "unit_id": id, "action": "shoot", "target": t["id"] }))
                 } else if res(unit, "ammo") == 0 && near_depot {
@@ -88,14 +98,17 @@ pub fn commander_orders(view: &Value) -> Vec<Value> {
                         .map(|u| pos(u))
                         .min_by_key(|p| (hex_distance(here.0, here.1, p.0, p.1), *p))
                         .or(depot);
-                    supply.filter(|g| hex_distance(here.0, here.1, g.0, g.1) > 1).and_then(|g| step(unit, g))
+                    supply
+                        .filter(|g| hex_distance(here.0, here.1, g.0, g.1) > 1)
+                        .and_then(|g| step(unit, g))
                 } else {
                     let goal = sightings
                         .iter()
                         .map(|s| pos(s))
                         .min_by_key(|p| (hex_distance(here.0, here.1, p.0, p.1), *p))
                         .or_else(|| (!zones.is_empty()).then(|| zones[index % zones.len()]));
-                    goal.filter(|g| hex_distance(here.0, here.1, g.0, g.1) > 1).and_then(|g| step(unit, g))
+                    goal.filter(|g| hex_distance(here.0, here.1, g.0, g.1) > 1)
+                        .and_then(|g| step(unit, g))
                 }
             }
             "AerialUnit" => {
@@ -111,31 +124,47 @@ pub fn commander_orders(view: &Value) -> Vec<Value> {
                         _ => zones[(tick as usize / 6 + index) % zones.len()],
                     };
                     // |dx| + |dy| <= 5 never exceeds 5 hexes on the offset grid.
-                    let (dx, dy) = ((goal.0 - here.0).clamp(-3, 3), (goal.1 - here.1).clamp(-2, 2));
+                    let (dx, dy) = (
+                        (goal.0 - here.0).clamp(-3, 3),
+                        (goal.1 - here.1).clamp(-2, 2),
+                    );
                     ((dx, dy) != (0, 0))
                         .then(|| json!({ "unit_id": id, "action": "move", "x": here.0 + dx, "y": here.1 + dy }))
                 }
             }
             "LogisticsUnit" => {
                 let cargo = res(unit, "ammo") + res(unit, "fuel") + res(unit, "food");
-                let customer = units
-                    .iter()
-                    .filter(|u| needy(u))
-                    .min_by_key(|u| (hex_distance(here.0, here.1, int(u, "x"), int(u, "y")), u["id"].as_str().unwrap_or("").to_owned()));
+                let customer = units.iter().filter(|u| needy(u)).min_by_key(|u| {
+                    (
+                        hex_distance(here.0, here.1, int(u, "x"), int(u, "y")),
+                        u["id"].as_str().unwrap_or("").to_owned(),
+                    )
+                });
                 match (cargo, customer, depot) {
-                    (0, _, Some(_)) if near_depot => Some(json!({ "unit_id": id, "action": "load_from_depot" })),
+                    (0, _, Some(_)) if near_depot => {
+                        Some(json!({ "unit_id": id, "action": "load_from_depot" }))
+                    }
                     (0, _, Some(d)) => step(unit, d),
-                    (_, Some(c), _) if hex_distance(here.0, here.1, int(c, "x"), int(c, "y")) <= int(unit, "service_range") => {
-                        Some(json!({ "unit_id": id, "action": "transfer_supply", "target": c["id"], "resource": "pack" }))
+                    (_, Some(c), _)
+                        if hex_distance(here.0, here.1, int(c, "x"), int(c, "y"))
+                            <= int(unit, "service_range") =>
+                    {
+                        Some(
+                            json!({ "unit_id": id, "action": "transfer_supply", "target": c["id"], "resource": "pack" }),
+                        )
                     }
                     (_, Some(c), _) => step(unit, pos(c)),
                     // Nobody needs anything yet: stay within reach of the nearest shooter.
                     _ => units
                         .iter()
-                        .filter(|u| matches!(u["kind"].as_str(), Some("GroundUnit" | "ArmoredUnit")))
+                        .filter(|u| {
+                            matches!(u["kind"].as_str(), Some("GroundUnit" | "ArmoredUnit"))
+                        })
                         .map(|u| pos(u))
                         .min_by_key(|p| (hex_distance(here.0, here.1, p.0, p.1), *p))
-                        .filter(|p| hex_distance(here.0, here.1, p.0, p.1) > int(unit, "service_range"))
+                        .filter(|p| {
+                            hex_distance(here.0, here.1, p.0, p.1) > int(unit, "service_range")
+                        })
                         .and_then(|p| step(unit, p)),
                 }
             }
@@ -147,10 +176,19 @@ pub fn commander_orders(view: &Value) -> Vec<Value> {
                 match patient {
                     Some(p) if res(unit, "medical_supplies") == 0 => {
                         let _ = p;
-                        if near_depot { Some(json!({ "unit_id": id, "action": "load_from_depot" })) } else { depot.and_then(|d| step(unit, d)) }
+                        if near_depot {
+                            Some(json!({ "unit_id": id, "action": "load_from_depot" }))
+                        } else {
+                            depot.and_then(|d| step(unit, d))
+                        }
                     }
-                    Some(p) if hex_distance(here.0, here.1, int(p, "x"), int(p, "y")) <= int(unit, "service_range") => {
-                        Some(json!({ "unit_id": id, "action": "restore_health", "target": p["id"] }))
+                    Some(p)
+                        if hex_distance(here.0, here.1, int(p, "x"), int(p, "y"))
+                            <= int(unit, "service_range") =>
+                    {
+                        Some(
+                            json!({ "unit_id": id, "action": "restore_health", "target": p["id"] }),
+                        )
                     }
                     Some(p) => step(unit, pos(p)),
                     None => None,

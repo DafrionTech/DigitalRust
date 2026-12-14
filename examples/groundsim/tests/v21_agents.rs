@@ -307,9 +307,18 @@ fn kinds_match_runs_with_no_illegal_tank_or_drone_action() {
     );
 }
 
-fn lineup(ground: usize, tanks: usize, drones: usize) -> std::collections::BTreeMap<String, std::collections::BTreeMap<String, usize>> {
-    let side: std::collections::BTreeMap<String, usize> =
-        [("GroundUnit", ground), ("ArmoredUnit", tanks), ("AerialUnit", drones)].map(|(k, n)| (k.to_owned(), n)).into();
+fn lineup(
+    ground: usize,
+    tanks: usize,
+    drones: usize,
+) -> std::collections::BTreeMap<String, std::collections::BTreeMap<String, usize>> {
+    let side: std::collections::BTreeMap<String, usize> = [
+        ("GroundUnit", ground),
+        ("ArmoredUnit", tanks),
+        ("AerialUnit", drones),
+    ]
+    .map(|(k, n)| (k.to_owned(), n))
+    .into();
     [("red".to_owned(), side.clone()), ("blue".to_owned(), side)].into()
 }
 
@@ -323,9 +332,18 @@ fn scaled_board_is_mirror_fair_in_bounds_unique_and_fields_the_requested_lineup(
         let b = scenario_board(&s).unwrap();
         assert_eq!((b.width, b.height), (w, h));
         let at = |id: &str| xy(s.entities.iter().find(|e| e.id == id).unwrap());
-        let placed: Vec<&Entity> = s.entities.iter().filter(|e| e.properties.contains_key("x")).collect();
+        let placed: Vec<&Entity> = s
+            .entities
+            .iter()
+            .filter(|e| e.properties.contains_key("x"))
+            .collect();
         let mut cells: Vec<(i64, i64)> = placed.iter().map(|e| xy(e)).collect();
-        assert!(cells.iter().all(|&(x, y)| (0..w).contains(&x) && (0..h).contains(&y)), "{w}x{h} in bounds");
+        assert!(
+            cells
+                .iter()
+                .all(|&(x, y)| (0..w).contains(&x) && (0..h).contains(&y)),
+            "{w}x{h} in bounds"
+        );
         cells.sort();
         cells.dedup();
         assert_eq!(cells.len(), placed.len(), "{w}x{h}: positions unique");
@@ -336,12 +354,26 @@ fn scaled_board_is_mirror_fair_in_bounds_unique_and_fields_the_requested_lineup(
         }
         // Zones spread over the extra rows, mirrored top/bottom like the original.
         let (n, c, so) = (at("zone-north"), at("zone-center"), at("zone-south"));
-        assert!(n.1 < c.1 && c.1 < so.1 && so.1 - n.1 >= (h - 1) / 2 - 1, "{w}x{h}: zones {n:?} {c:?} {so:?}");
+        assert!(
+            n.1 < c.1 && c.1 < so.1 && so.1 - n.1 >= (h - 1) / 2 - 1,
+            "{w}x{h}: zones {n:?} {c:?} {so:?}"
+        );
         assert_eq!(n.1, h - 1 - so.1);
         for team in ["red", "blue"] {
-            let count = |kind: &str| s.entities.iter().filter(|e| e.kind == kind && e.properties["team"] == team).count();
+            let count = |kind: &str| {
+                s.entities
+                    .iter()
+                    .filter(|e| e.kind == kind && e.properties["team"] == team)
+                    .count()
+            };
             assert_eq!(
-                [count("GroundUnit"), count("ArmoredUnit"), count("AerialUnit"), count("LogisticsUnit"), count("MedicalUnit")],
+                [
+                    count("GroundUnit"),
+                    count("ArmoredUnit"),
+                    count("AerialUnit"),
+                    count("LogisticsUnit"),
+                    count("MedicalUnit")
+                ],
                 [10, 2, 1, 2, 2]
             );
         }
@@ -352,11 +384,36 @@ fn scaled_board_is_mirror_fair_in_bounds_unique_and_fields_the_requested_lineup(
 
 #[test]
 fn absent_board_leaves_every_2_1_experiment_unchanged() {
-    use groundsim::experiment::{BoardSize, board_duration, load_experiment_arms, prepare_scenario};
-    let base = BoardSize { width: 50, height: 25 };
+    use groundsim::experiment::{
+        BoardSize, board_duration, load_experiment_arms, prepare_scenario,
+    };
+    let base = BoardSize {
+        width: 50,
+        height: 25,
+    };
     assert_eq!(board_duration(80, base, base), 80);
-    assert_eq!(board_duration(80, base, BoardSize { width: 60, height: 43 }), 110);
-    assert_eq!(board_duration(80, base, BoardSize { width: 70, height: 51 }), 130);
+    assert_eq!(
+        board_duration(
+            80,
+            base,
+            BoardSize {
+                width: 60,
+                height: 43
+            }
+        ),
+        110
+    );
+    assert_eq!(
+        board_duration(
+            80,
+            base,
+            BoardSize {
+                width: 70,
+                height: 51
+            }
+        ),
+        130
+    );
     for exp in ["g", "h", "i", "j", "k", "l", "m", "n"] {
         for (arm, config, ext) in load_experiment_arms(exp).unwrap() {
             assert_eq!(ext.board, None, "{exp}/{arm}");
@@ -370,16 +427,30 @@ fn absent_board_leaves_every_2_1_experiment_unchanged() {
             old.tick_ms = config.tick_ms;
             old.duration_ticks = config.duration_ticks;
             let _ = groundsim::hybrid::apply_seeded_strategies(&mut old);
-            assert_eq!(serde_json::to_value(&plain).unwrap(), serde_json::to_value(&old).unwrap(), "{exp}/{arm}");
+            assert_eq!(
+                serde_json::to_value(&plain).unwrap(),
+                serde_json::to_value(&old).unwrap(),
+                "{exp}/{arm}"
+            );
             // Naming the scenario's own board changes nothing either.
             let mut same = ext.clone();
             same.board = Some(base);
             let (_, scaled) = prepare_scenario(&config, &same).unwrap();
-            assert_eq!(serde_json::to_value(&scaled).unwrap(), serde_json::to_value(&plain).unwrap(), "{exp}/{arm}");
+            assert_eq!(
+                serde_json::to_value(&scaled).unwrap(),
+                serde_json::to_value(&plain).unwrap(),
+                "{exp}/{arm}"
+            );
         }
     }
     let (_, config, ext) = load_experiment_arms("o").unwrap().remove(0);
-    assert_eq!(ext.board, Some(BoardSize { width: 70, height: 51 }));
+    assert_eq!(
+        ext.board,
+        Some(BoardSize {
+            width: 70,
+            height: 51
+        })
+    );
     assert_eq!(config.duration_ticks, 130);
 }
 
@@ -388,25 +459,47 @@ fn largest_lineup_plays_a_full_kinds_match_on_the_target_board() {
     use groundsim::experiment::{BoardSize, load_experiment_arms};
     let (_, mut config, mut ext) = load_experiment_arms("i").unwrap().remove(0);
     ext.composition = lineup(10, 2, 1);
-    ext.board = Some(BoardSize { width: 60, height: 43 });
+    ext.board = Some(BoardSize {
+        width: 60,
+        height: 43,
+    });
     config.duration_ticks = 110;
     config.seed = 1000;
     let mut server = GroundSimMcpServer::new();
     server.enable_event_journal();
     server
-        .start_experiment(config, &ext, &json!({"red_ai": "utility+kinds", "blue_ai": "mlp5-21+kinds"}))
+        .start_experiment(
+            config,
+            &ext,
+            &json!({"red_ai": "utility+kinds", "blue_ai": "mlp5-21+kinds"}),
+        )
         .unwrap();
-    assert_eq!(server.world().unwrap().entities["env"].properties["height"], 43);
+    assert_eq!(
+        server.world().unwrap().entities["env"].properties["height"],
+        43
+    );
     while server.result().is_none() {
-        server.call_tool("step_simulation", &json!({"ticks": 1})).unwrap();
+        server
+            .call_tool("step_simulation", &json!({"ticks": 1}))
+            .unwrap();
     }
-    assert_eq!(server.experiment_summary().unwrap().conservation_violations, 0);
+    assert_eq!(
+        server.experiment_summary().unwrap().conservation_violations,
+        0
+    );
     let events = server.take_event_journal();
     let world = server.world().unwrap();
-    let kind = |id: &Option<String>| id.as_ref().map(|id| world.entities[id].kind.clone()).unwrap_or_default();
+    let kind = |id: &Option<String>| {
+        id.as_ref()
+            .map(|id| world.entities[id].kind.clone())
+            .unwrap_or_default()
+    };
     let rejected: Vec<_> = events
         .iter()
-        .filter(|e| e.event_type == "action.rejected" && matches!(kind(&e.entity_id).as_str(), "ArmoredUnit" | "AerialUnit"))
+        .filter(|e| {
+            e.event_type == "action.rejected"
+                && matches!(kind(&e.entity_id).as_str(), "ArmoredUnit" | "AerialUnit")
+        })
         .map(|e| e.payload.clone())
         .collect();
     assert!(rejected.is_empty(), "{rejected:?}");
@@ -415,7 +508,9 @@ fn largest_lineup_plays_a_full_kinds_match_on_the_target_board() {
             assert!(
                 events.iter().any(|e| e.event_type == "entity.position"
                     && kind(&e.entity_id) == k
-                    && e.entity_id.as_deref().is_some_and(|id| id.starts_with(team))),
+                    && e.entity_id
+                        .as_deref()
+                        .is_some_and(|id| id.starts_with(team))),
                 "{team}{k} acts"
             );
         }

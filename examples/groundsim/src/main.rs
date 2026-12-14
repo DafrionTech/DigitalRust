@@ -212,7 +212,10 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         .transpose()?
         .unwrap_or(Doctrine::BehaviourTree);
     if red_ai.is_v21() || blue_ai.is_v21() {
-        return Err("the retrained *-21 networks are only available in bench_hybrid and the MCP server".into());
+        return Err(
+            "the retrained *-21 networks are only available in bench_hybrid and the MCP server"
+                .into(),
+        );
     }
     let compare_seeds: Option<u64> = option("--compare")?
         .map(|v| v.parse::<u64>())
@@ -268,9 +271,8 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let mlp4_policy = if red_ai == Doctrine::Mlp4 || blue_ai == Doctrine::Mlp4 {
         let path = option("--mlp4-weights")?
             .unwrap_or_else(|| format!("{}/data/mlp4-policy.json", env!("CARGO_MANIFEST_DIR")));
-        let raw = fs::read_to_string(&path).map_err(|e| {
-            format!("failed to read MLP-v4 weights at '{path}': {e}")
-        })?;
+        let raw = fs::read_to_string(&path)
+            .map_err(|e| format!("failed to read MLP-v4 weights at '{path}': {e}"))?;
         Arc::new(serde_json::from_str::<MlpV3Policy>(&raw)?)
     } else {
         Arc::new(MlpV3Policy::default())
@@ -278,9 +280,8 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let mlp5_policy = if red_ai == Doctrine::Mlp5 || blue_ai == Doctrine::Mlp5 {
         let path = option("--mlp5-weights")?
             .unwrap_or_else(|| format!("{}/data/mlp5-policy.json", env!("CARGO_MANIFEST_DIR")));
-        let raw = fs::read_to_string(&path).map_err(|e| {
-            format!("failed to read MLP-v5 weights at '{path}': {e}")
-        })?;
+        let raw = fs::read_to_string(&path)
+            .map_err(|e| format!("failed to read MLP-v5 weights at '{path}': {e}"))?;
         Arc::new(serde_json::from_str::<MlpV3Policy>(&raw)?)
     } else {
         Arc::new(MlpV3Policy::default())

@@ -145,7 +145,11 @@ impl LogV4Policy {
 
     pub fn from_flat(v: &[f64]) -> Result<Self, String> {
         if v.len() != Self::PARAM_COUNT {
-            return Err(format!("expected {} LogV4Policy params, got {}", Self::PARAM_COUNT, v.len()));
+            return Err(format!(
+                "expected {} LogV4Policy params, got {}",
+                Self::PARAM_COUNT,
+                v.len()
+            ));
         }
         Ok(Self {
             ammo_urgency: v[0].clamp(0.5, 45.0),
@@ -235,7 +239,11 @@ impl MedV4Policy {
 
     pub fn from_flat(v: &[f64]) -> Result<Self, String> {
         if v.len() != Self::PARAM_COUNT {
-            return Err(format!("expected {} MedV4Policy params, got {}", Self::PARAM_COUNT, v.len()));
+            return Err(format!(
+                "expected {} MedV4Policy params, got {}",
+                Self::PARAM_COUNT,
+                v.len()
+            ));
         }
         Ok(Self {
             wound_urgency: v[0].clamp(1.0, 50.0),
@@ -265,7 +273,6 @@ impl MedV4Policy {
 }
 
 impl SupportPolicy {
-
     pub fn to_flat(&self) -> Vec<f64> {
         vec![
             self.log_ammo_urgency,
@@ -289,7 +296,11 @@ impl SupportPolicy {
 
     pub fn from_flat(v: &[f64]) -> Result<Self, String> {
         if v.len() != Self::PARAM_COUNT {
-            return Err(format!("expected {} SupportPolicy params, got {}", Self::PARAM_COUNT, v.len()));
+            return Err(format!(
+                "expected {} SupportPolicy params, got {}",
+                Self::PARAM_COUNT,
+                v.len()
+            ));
         }
         Ok(Self {
             log_ammo_urgency: v[0].clamp(0.5, 40.0),
@@ -338,7 +349,8 @@ impl OperationalStrategy {
     ];
 
     pub fn from_seed(seed: u64, team_salt: u64) -> Self {
-        let mut x = seed.wrapping_mul(0x9e3779b97f4a7c15) ^ team_salt.wrapping_mul(0xbf58476d1ce4e5b9);
+        let mut x =
+            seed.wrapping_mul(0x9e3779b97f4a7c15) ^ team_salt.wrapping_mul(0xbf58476d1ce4e5b9);
         x ^= x >> 30;
         x = x.wrapping_mul(0x94d049bb133111eb);
         x ^= x >> 31;
@@ -493,7 +505,13 @@ impl AttackAspect {
 
 /// Determine whether an attacker at `(ax, ay)` strikes a target at `(tx, ty)` facing `target_bearing`
 /// from the Front, Flank, or Rear.
-pub fn compute_attack_aspect(ax: i64, ay: i64, tx: i64, ty: i64, target_bearing: i64) -> AttackAspect {
+pub fn compute_attack_aspect(
+    ax: i64,
+    ay: i64,
+    tx: i64,
+    ty: i64,
+    target_bearing: i64,
+) -> AttackAspect {
     let vx = (ax - tx) as f64;
     let vy = (ay - ty) as f64;
     let len = vx.hypot(vy);
@@ -516,7 +534,9 @@ pub fn compute_attack_aspect(ax: i64, ay: i64, tx: i64, ty: i64, target_bearing:
 }
 
 /// Apply seeded operational strategies, tactical roles, and initial bearings to Red and Blue units.
-pub fn apply_seeded_strategies(scenario: &mut Scenario) -> (OperationalStrategy, OperationalStrategy) {
+pub fn apply_seeded_strategies(
+    scenario: &mut Scenario,
+) -> (OperationalStrategy, OperationalStrategy) {
     let red_strat = OperationalStrategy::from_seed(scenario.seed, 1);
     let blue_strat = OperationalStrategy::from_seed(scenario.seed, 2);
     for entity in &mut scenario.entities {
@@ -527,9 +547,17 @@ pub fn apply_seeded_strategies(scenario: &mut Scenario) -> (OperationalStrategy,
                 .entry("bearing".into())
                 .or_insert_with(|| json!(default_bearing(&team)));
             if entity.kind == "GroundUnit" {
-                let role = if let Some(n) = entity.id.strip_prefix("red-").and_then(|s| s.parse::<usize>().ok()) {
+                let role = if let Some(n) = entity
+                    .id
+                    .strip_prefix("red-")
+                    .and_then(|s| s.parse::<usize>().ok())
+                {
                     red_strat.unit_role(n)
-                } else if let Some(n) = entity.id.strip_prefix("blue-").and_then(|s| s.parse::<usize>().ok()) {
+                } else if let Some(n) = entity
+                    .id
+                    .strip_prefix("blue-")
+                    .and_then(|s| s.parse::<usize>().ok())
+                {
                     blue_strat.unit_role(n)
                 } else {
                     "front"
@@ -615,10 +643,7 @@ use crate::observation::{self, ObservationMode, ObservationPolicy};
 
 fn cell_occupied_by_alive(entities: &[Entity], x: i64, y: i64, ignore_id: &str) -> bool {
     entities.iter().any(|e| {
-        e.id != ignore_id
-            && kinds::occupies(e)
-            && number(e, "x") == x
-            && number(e, "y") == y
+        e.id != ignore_id && kinds::occupies(e) && number(e, "x") == x && number(e, "y") == y
     })
 }
 
@@ -681,24 +706,11 @@ fn smart_support_step(
 ) -> Option<(i64, i64)> {
     let cur_dist = manhattan(ax, ay, tx, ty) as f64;
     let (threat_weight_mult, eff_threat_radius, range_bonus_mult, escape_dist) = match risk {
-        SupportRiskProfile::LogisticsConservative => (
-            1.15,
-            pol.move_threat_radius.max(1.0),
-            2.8,
-            3i64,
-        ),
-        SupportRiskProfile::MedicCombatRescue => (
-            0.2,
-            pol.move_threat_radius.max(1.0),
-            4.5,
-            1i64,
-        ),
-        SupportRiskProfile::MedicTransit => (
-            0.6,
-            pol.move_threat_radius.max(1.0),
-            2.8,
-            2i64,
-        ),
+        SupportRiskProfile::LogisticsConservative => {
+            (1.15, pol.move_threat_radius.max(1.0), 2.8, 3i64)
+        }
+        SupportRiskProfile::MedicCombatRescue => (0.2, pol.move_threat_radius.max(1.0), 4.5, 1i64),
+        SupportRiskProfile::MedicTransit => (0.6, pol.move_threat_radius.max(1.0), 2.8, 2i64),
     };
     // Recover current bearing so we penalize 180-degree hex ping-pong.
     let cur_bearing = entities
@@ -760,8 +772,7 @@ fn smart_support_step(
             && cur_bearing.is_some_and(|cb| {
                 let step_b = bearing_from_hex_step(ax, ay, nx, ny, cb);
                 (step_b - cb).rem_euclid(360) == 180
-            })
-        {
+            }) {
             pol.move_goal_weight * 2.5
         } else {
             0.0
@@ -835,25 +846,41 @@ impl<B> HybridGroundBehaviour<B> {
     }
 
     /// Opt in to the kind-specific `ArmoredUnit` agent per side (`None` = existing path).
-    pub fn with_armor_policies(mut self, red: Option<ArmorPolicy>, blue: Option<ArmorPolicy>) -> Self {
+    pub fn with_armor_policies(
+        mut self,
+        red: Option<ArmorPolicy>,
+        blue: Option<ArmorPolicy>,
+    ) -> Self {
         self.red_armor = red;
         self.blue_armor = blue;
         self
     }
 
     /// Opt in to the kind-specific `AerialUnit` agent per side (`None` = scripted player).
-    pub fn with_aerial_policies(mut self, red: Option<AerialPolicy>, blue: Option<AerialPolicy>) -> Self {
+    pub fn with_aerial_policies(
+        mut self,
+        red: Option<AerialPolicy>,
+        blue: Option<AerialPolicy>,
+    ) -> Self {
         self.red_aerial = red;
         self.blue_aerial = blue;
         self
     }
 
     fn aerial_for(&self, team: &str) -> Option<&AerialPolicy> {
-        if team == "blue" { self.blue_aerial.as_ref() } else { self.red_aerial.as_ref() }
+        if team == "blue" {
+            self.blue_aerial.as_ref()
+        } else {
+            self.red_aerial.as_ref()
+        }
     }
 
     fn armor_for(&self, team: &str) -> Option<&ArmorPolicy> {
-        if team == "blue" { self.blue_armor.as_ref() } else { self.red_armor.as_ref() }
+        if team == "blue" {
+            self.blue_armor.as_ref()
+        } else {
+            self.red_armor.as_ref()
+        }
     }
 
     pub fn with_support_policies(mut self, red: SupportPolicy, blue: SupportPolicy) -> Self {
@@ -865,10 +892,7 @@ impl<B> HybridGroundBehaviour<B> {
         self
     }
 
-    pub fn with_unit_support_policies(
-        mut self,
-        policies: BTreeMap<String, SupportPolicy>,
-    ) -> Self {
+    pub fn with_unit_support_policies(mut self, policies: BTreeMap<String, SupportPolicy>) -> Self {
         self.unit_support_policies = policies;
         self
     }
@@ -924,7 +948,10 @@ impl<B: Behaviour> Behaviour for HybridGroundBehaviour<B> {
             if mode == ObservationMode::Legacy {
                 return kind_agents::aerial_remember(agent, observation);
             }
-            return kind_agents::aerial_remember(agent, &observation::restrict(observation, agent, mode).0);
+            return kind_agents::aerial_remember(
+                agent,
+                &observation::restrict(observation, agent, mode).0,
+            );
         }
         if !kinds::combatant(agent) {
             return agent.beliefs.clone();
@@ -939,7 +966,11 @@ impl<B: Behaviour> Behaviour for HybridGroundBehaviour<B> {
         let own: Vec<String> = beliefs
             .get("visible_enemies")
             .and_then(Value::as_array)
-            .map(|a| a.iter().filter_map(|c| c["id"].as_str().map(str::to_owned)).collect())
+            .map(|a| {
+                a.iter()
+                    .filter_map(|c| c["id"].as_str().map(str::to_owned))
+                    .collect()
+            })
             .unwrap_or_default();
         let shared: Vec<&observation::Sighting> = seen
             .iter()
@@ -947,17 +978,26 @@ impl<B: Behaviour> Behaviour for HybridGroundBehaviour<B> {
             .collect();
         if let Some(Value::Object(last_seen)) = beliefs.get_mut("last_seen") {
             for s in &shared {
-                last_seen.insert(s.id.clone(), json!({"x":s.x,"y":s.y,"shield":s.shield,"tick":s.seen_tick}));
+                last_seen.insert(
+                    s.id.clone(),
+                    json!({"x":s.x,"y":s.y,"shield":s.shield,"tick":s.seen_tick}),
+                );
             }
         }
         if !shared.is_empty()
-            && matches!(beliefs.get("posture").and_then(Value::as_str), Some("investigate" | "advance"))
+            && matches!(
+                beliefs.get("posture").and_then(Value::as_str),
+                Some("investigate" | "advance")
+            )
         {
             beliefs.insert("posture".into(), json!("intercept"));
         }
         beliefs.insert(
             "shared_enemies".into(),
-            shared.iter().map(|s| json!({"id":s.id,"x":s.x,"y":s.y,"shield":s.shield})).collect(),
+            shared
+                .iter()
+                .map(|s| json!({"id":s.id,"x":s.x,"y":s.y,"shield":s.shield}))
+                .collect(),
         );
         beliefs.insert("observation_mode".into(), json!(mode.label()));
         beliefs
@@ -1078,9 +1118,16 @@ pub fn propose_aerial(agent: &Entity, observation: &Observation) -> Option<Actio
         .min_by(|a, b| a.0.cmp(&b.0).then_with(|| a.1.id.cmp(&b.1.id)));
     if let Some((_, e)) = threat {
         let (ex, ey) = (number(e, "x"), number(e, "y"));
-        return fly((2 * ax - ex).clamp(0, width - 1), (2 * ay - ey).clamp(0, height - 1));
+        return fly(
+            (2 * ax - ex).clamp(0, width - 1),
+            (2 * ay - ey).clamp(0, height - 1),
+        );
     }
-    let mut zones: Vec<&Entity> = observation.entities.iter().filter(|e| e.kind == "GameZone").collect();
+    let mut zones: Vec<&Entity> = observation
+        .entities
+        .iter()
+        .filter(|e| e.kind == "GameZone")
+        .collect();
     zones.sort_by(|a, b| a.id.cmp(&b.id));
     if zones.is_empty() {
         return None;
@@ -1201,13 +1248,11 @@ impl<B: Behaviour> HybridGroundBehaviour<B> {
                     .entities
                     .iter()
                     .filter(|e| {
-                        is_unit_alive(e)
-                            && text(e, "team") != team
-                            && {
-                                let dx = number(e, "x") - ax;
-                                let dy = number(e, "y") - ay;
-                                dx * dx + dy * dy <= radar * radar
-                            }
+                        is_unit_alive(e) && text(e, "team") != team && {
+                            let dx = number(e, "x") - ax;
+                            let dy = number(e, "y") - ay;
+                            dx * dx + dy * dy <= radar * radar
+                        }
                     })
                     .collect();
 
@@ -1241,7 +1286,12 @@ impl<B: Behaviour> HybridGroundBehaviour<B> {
                     let target_opt = spotted_supports
                         .iter()
                         .copied()
-                        .min_by_key(|e| (manhattan(ax, ay, number(e, "x"), number(e, "y")), e.id.clone()))
+                        .min_by_key(|e| {
+                            (
+                                manhattan(ax, ay, number(e, "x"), number(e, "y")),
+                                e.id.clone(),
+                            )
+                        })
                         .or(spotted_depot);
                     if let Some(target) = target_opt {
                         let (tx, ty) = (number(target, "x"), number(target, "y"));
@@ -1283,7 +1333,11 @@ impl<B: Behaviour> HybridGroundBehaviour<B> {
                 {
                     let edge_y = if role == "flank_north" { 1 } else { height - 2 };
                     let deep_x = if team == "red" { width - 6 } else { 5 };
-                    let reached_deep = if team == "red" { ax >= deep_x - 2 } else { ax <= deep_x + 2 };
+                    let reached_deep = if team == "red" {
+                        ax >= deep_x - 2
+                    } else {
+                        ax <= deep_x + 2
+                    };
                     let (wx, wy) = if !reached_deep {
                         // First reach the flank corridor, then advance deep behind enemy lines.
                         if (ay - edge_y).abs() > 2 {
@@ -1339,9 +1393,10 @@ impl<B: Behaviour> HybridGroundBehaviour<B> {
                 // 5. Endgame sweep & pincer surround: once all hostile combat GroundUnits are
                 // eliminated, coordinate surviving GroundUnits to flank, cut off, and destroy
                 // remaining hostile LogisticsUnit / MedicalUnit entities instead of idling at zones.
-                let enemy_combatants_left = observation.entities.iter().any(|e| {
-                    kinds::combatant(e) && is_unit_alive(e) && text(e, "team") != team
-                });
+                let enemy_combatants_left = observation
+                    .entities
+                    .iter()
+                    .any(|e| kinds::combatant(e) && is_unit_alive(e) && text(e, "team") != team);
                 if !enemy_combatants_left {
                     let (ax, ay) = (number(agent, "x"), number(agent, "y"));
                     let w_range = number(agent, "weapon_range").max(1);
@@ -1355,7 +1410,10 @@ impl<B: Behaviour> HybridGroundBehaviour<B> {
                         })
                         .collect();
                     enemy_supports.sort_by_key(|e| {
-                        (manhattan(ax, ay, number(e, "x"), number(e, "y")), e.id.clone())
+                        (
+                            manhattan(ax, ay, number(e, "x"), number(e, "y")),
+                            e.id.clone(),
+                        )
                     });
 
                     if let Some(target) = enemy_supports.first() {
@@ -1445,7 +1503,11 @@ impl<B: Behaviour> HybridGroundBehaviour<B> {
                 let cargo_ammo = agent.resources.get("ammo").copied().unwrap_or(0);
                 let cargo_fuel = agent.resources.get("fuel").copied().unwrap_or(0);
                 let cargo_food = agent.resources.get("food").copied().unwrap_or(0);
-                let cargo_med = agent.resources.get("medical_supplies").copied().unwrap_or(0);
+                let cargo_med = agent
+                    .resources
+                    .get("medical_supplies")
+                    .copied()
+                    .unwrap_or(0);
                 let total_cargo = cargo_ammo + cargo_fuel + cargo_food + cargo_med;
 
                 // Phase 1: If total cargo is low OR a critically needed resource (fuel/ammo/food/med)
@@ -1481,19 +1543,32 @@ impl<B: Behaviour> HybridGroundBehaviour<B> {
                             && e.resources.get("food").copied().unwrap_or(0) <= 1
                     })
                     .count();
-                let med_starved = observation
-                    .entities
-                    .iter()
-                    .any(|e| {
-                        e.kind == "MedicalUnit"
-                            && is_unit_alive(e)
-                            && text(e, "team") == team
-                            && e.resources.get("medical_supplies").copied().unwrap_or(0) <= 2
-                    });
-                let sd_fuel = agent.beliefs.get(&format!("{team}_fuel")).and_then(Value::as_f64).unwrap_or(100.0);
-                let sd_ammo = agent.beliefs.get(&format!("{team}_ammo")).and_then(Value::as_f64).unwrap_or(100.0);
-                let sd_food = agent.beliefs.get(&format!("{team}_food")).and_then(Value::as_f64).unwrap_or(100.0);
-                let sd_med = agent.beliefs.get(&format!("{team}_medical_supplies")).and_then(Value::as_f64).unwrap_or(50.0);
+                let med_starved = observation.entities.iter().any(|e| {
+                    e.kind == "MedicalUnit"
+                        && is_unit_alive(e)
+                        && text(e, "team") == team
+                        && e.resources.get("medical_supplies").copied().unwrap_or(0) <= 2
+                });
+                let sd_fuel = agent
+                    .beliefs
+                    .get(&format!("{team}_fuel"))
+                    .and_then(Value::as_f64)
+                    .unwrap_or(100.0);
+                let sd_ammo = agent
+                    .beliefs
+                    .get(&format!("{team}_ammo"))
+                    .and_then(Value::as_f64)
+                    .unwrap_or(100.0);
+                let sd_food = agent
+                    .beliefs
+                    .get(&format!("{team}_food"))
+                    .and_then(Value::as_f64)
+                    .unwrap_or(100.0);
+                let sd_med = agent
+                    .beliefs
+                    .get(&format!("{team}_medical_supplies"))
+                    .and_then(Value::as_f64)
+                    .unwrap_or(50.0);
                 let sd_svc_avail = agent
                     .beliefs
                     .get(&format!("{team}_service_availability"))
@@ -1534,7 +1609,8 @@ impl<B: Behaviour> HybridGroundBehaviour<B> {
                             (p_cargo as f64) <= pol.log_depot_reload_threshold || p_food < 4;
                         partner_reloading
                             && p_dist <= my_depot_dist
-                            && (p_cargo < total_cargo || (p_cargo == total_cargo && e.id < agent.id))
+                            && (p_cargo < total_cargo
+                                || (p_cargo == total_cargo && e.id < agent.id))
                     })
                 });
                 let wants_depot_reload = can_load_any
@@ -1597,8 +1673,10 @@ impl<B: Behaviour> HybridGroundBehaviour<B> {
                     .entities
                     .iter()
                     .filter(|e| {
-                        matches!(e.kind.as_str(), "GroundUnit" | "MedicalUnit" | "ArmoredUnit")
-                            && is_unit_alive(e)
+                        matches!(
+                            e.kind.as_str(),
+                            "GroundUnit" | "MedicalUnit" | "ArmoredUnit"
+                        ) && is_unit_alive(e)
                             && text(e, "team") == team
                     })
                     .filter_map(|e| {
@@ -1609,30 +1687,40 @@ impl<B: Behaviour> HybridGroundBehaviour<B> {
                             if m > 4 || cargo_med <= 0 {
                                 return None;
                             }
-                            ((5 - m) as f64 * pol.log_medic_resupply_bonus, "medical_supplies", cargo_med)
+                            (
+                                (5 - m) as f64 * pol.log_medic_resupply_bonus,
+                                "medical_supplies",
+                                cargo_med,
+                            )
                         } else {
                             let ua = e.resources.get("ammo").copied().unwrap_or(0);
                             let uf = e.resources.get("fuel").copied().unwrap_or(0);
                             let ufd = e.resources.get("food").copied().unwrap_or(0);
                             let mut opts = [
                                 (
-                                    if cargo_ammo > 0 { (3 - ua).max(0) as f64 * pol.log_ammo_urgency + if ua == 0 { pol.log_ammo_urgency } else { 0.0 } } else { -1.0 },
+                                    if cargo_ammo > 0 {
+                                        (3 - ua).max(0) as f64 * pol.log_ammo_urgency
+                                            + if ua == 0 { pol.log_ammo_urgency } else { 0.0 }
+                                    } else {
+                                        -1.0
+                                    },
                                     "ammo",
                                     cargo_ammo,
                                 ),
                                 (
-                                    if cargo_fuel > 0 { (10 - uf).max(0) as f64 * (pol.log_fuel_urgency * 0.35) + if uf <= 2 { pol.log_fuel_urgency } else { 0.0 } } else { -1.0 },
+                                    if cargo_fuel > 0 {
+                                        (10 - uf).max(0) as f64 * (pol.log_fuel_urgency * 0.35)
+                                            + if uf <= 2 { pol.log_fuel_urgency } else { 0.0 }
+                                    } else {
+                                        -1.0
+                                    },
                                     "fuel",
                                     cargo_fuel,
                                 ),
                                 (
                                     if cargo_food > 0 && e.kind != "ArmoredUnit" {
                                         (4 - ufd).max(0) as f64 * pol.log_food_urgency
-                                            + if ufd == 0 {
-                                                pol.log_food_urgency
-                                            } else {
-                                                0.0
-                                            }
+                                            + if ufd == 0 { pol.log_food_urgency } else { 0.0 }
                                     } else {
                                         -1.0
                                     },
@@ -1755,7 +1843,9 @@ impl<B: Behaviour> HybridGroundBehaviour<B> {
                 let mut friendlies: Vec<(i64, i64)> = observation
                     .entities
                     .iter()
-                    .filter(|e| e.kind == "GroundUnit" && is_unit_alive(e) && text(e, "team") == team)
+                    .filter(|e| {
+                        e.kind == "GroundUnit" && is_unit_alive(e) && text(e, "team") == team
+                    })
                     .map(|e| (number(e, "x"), number(e, "y")))
                     .collect();
                 if !friendlies.is_empty() && has_combat_cargo {
@@ -1765,8 +1855,10 @@ impl<B: Behaviour> HybridGroundBehaviour<B> {
                         friendlies.sort_by_key(|(x, _)| *x);
                     }
                     let vanguard = &friendlies[..friendlies.len().min(4)];
-                    let front_x = vanguard.iter().map(|(x, _)| *x).sum::<i64>() / vanguard.len() as i64;
-                    let front_y = vanguard.iter().map(|(_, y)| *y).sum::<i64>() / vanguard.len() as i64;
+                    let front_x =
+                        vanguard.iter().map(|(x, _)| *x).sum::<i64>() / vanguard.len() as i64;
+                    let front_y =
+                        vanguard.iter().map(|(_, y)| *y).sum::<i64>() / vanguard.len() as i64;
                     let stage_x = if team == "red" {
                         (front_x - 6).clamp(2, width - 3)
                     } else {
@@ -1804,7 +1896,11 @@ impl<B: Behaviour> HybridGroundBehaviour<B> {
                 let pol = self.support_policy(agent, team);
                 let (ax, ay) = (number(agent, "x"), number(agent, "y"));
                 let range = number(agent, "service_range").max(1);
-                let med_cargo = agent.resources.get("medical_supplies").copied().unwrap_or(0);
+                let med_cargo = agent
+                    .resources
+                    .get("medical_supplies")
+                    .copied()
+                    .unwrap_or(0);
 
                 // Phase 1: Medics rely on LogisticsUnits for medical_supplies resupply.
                 // When medkit is empty (0), actively rendezvous with the nearest friendly LogisticsUnit
@@ -1916,7 +2012,8 @@ impl<B: Behaviour> HybridGroundBehaviour<B> {
                         && let Some(depot) = observation.entities.iter().find(|e| {
                             e.kind == "SupplyDepot"
                                 && text(e, "team") == team
-                                && e.properties.get("destroyed").and_then(Value::as_bool) != Some(true)
+                                && e.properties.get("destroyed").and_then(Value::as_bool)
+                                    != Some(true)
                         })
                     {
                         let (dx_pos, dy_pos) = (number(depot, "x"), number(depot, "y"));
@@ -1971,18 +2068,29 @@ impl<B: Behaviour> HybridGroundBehaviour<B> {
                         .iter()
                         .filter(|e| {
                             e.id != agent.id
-                                && matches!(e.kind.as_str(), "GroundUnit" | "LogisticsUnit" | "MedicalUnit")
+                                && matches!(
+                                    e.kind.as_str(),
+                                    "GroundUnit" | "LogisticsUnit" | "MedicalUnit"
+                                )
                                 && is_unit_alive(e)
                                 && text(e, "team") == team
                                 && {
-                                    let max_sh = if e.kind == "GroundUnit" { MAX_UNIT_SHIELD } else { 5 };
+                                    let max_sh = if e.kind == "GroundUnit" {
+                                        MAX_UNIT_SHIELD
+                                    } else {
+                                        5
+                                    };
                                     number(e, "shield") < max_sh
                                 }
                         })
                         .map(|e| {
                             let (ex, ey) = (number(e, "x"), number(e, "y"));
                             let dist = manhattan(ax, ay, ex, ey) as f64;
-                            let max_sh = if e.kind == "GroundUnit" { MAX_UNIT_SHIELD } else { 5 };
+                            let max_sh = if e.kind == "GroundUnit" {
+                                MAX_UNIT_SHIELD
+                            } else {
+                                5
+                            };
                             let cur_sh = number(e, "shield");
                             let missing = (max_sh - cur_sh) as f64;
                             // Prioritize stabilizing MOPS (shield 1) / near-death (shield 2) units
@@ -2000,11 +2108,17 @@ impl<B: Behaviour> HybridGroundBehaviour<B> {
                                 .any(|&(px, py)| (manhattan(px, py, ex, ey) as f64) + 2.0 < dist);
                             let in_range_now = manhattan(ax, ay, ex, ey) <= range;
                             let score = if in_range_now {
-                                1000.0 + (missing + critical_bonus) * pol.med_wound_urgency * role_mult - dist * 0.5
+                                1000.0
+                                    + (missing + critical_bonus) * pol.med_wound_urgency * role_mult
+                                    - dist * 0.5
                             } else {
                                 (missing + critical_bonus) * pol.med_wound_urgency * role_mult
                                     - dist * pol.med_distance_penalty
-                                    - if partner_closer { pol.med_partner_overlap_penalty } else { 0.0 }
+                                    - if partner_closer {
+                                        pol.med_partner_overlap_penalty
+                                    } else {
+                                        0.0
+                                    }
                             };
                             (score, e)
                         })
@@ -2043,7 +2157,9 @@ impl<B: Behaviour> HybridGroundBehaviour<B> {
                 let mut friendlies: Vec<(i64, i64)> = observation
                     .entities
                     .iter()
-                    .filter(|e| e.kind == "GroundUnit" && is_unit_alive(e) && text(e, "team") == team)
+                    .filter(|e| {
+                        e.kind == "GroundUnit" && is_unit_alive(e) && text(e, "team") == team
+                    })
                     .map(|e| (number(e, "x"), number(e, "y")))
                     .collect();
                 if !friendlies.is_empty() {
@@ -2053,8 +2169,10 @@ impl<B: Behaviour> HybridGroundBehaviour<B> {
                         friendlies.sort_by_key(|(x, _)| *x);
                     }
                     let vanguard = &friendlies[..friendlies.len().min(4)];
-                    let front_x = vanguard.iter().map(|(x, _)| *x).sum::<i64>() / vanguard.len() as i64;
-                    let front_y = vanguard.iter().map(|(_, y)| *y).sum::<i64>() / vanguard.len() as i64;
+                    let front_x =
+                        vanguard.iter().map(|(x, _)| *x).sum::<i64>() / vanguard.len() as i64;
+                    let front_y =
+                        vanguard.iter().map(|(_, y)| *y).sum::<i64>() / vanguard.len() as i64;
                     let trail = pol.med_vanguard_trail.round() as i64;
                     let trail_x = if team == "red" {
                         (front_x - trail).max(0)
@@ -2171,8 +2289,7 @@ impl Rules for HybridGroundRules {
             .filter(|e| is_unit_alive(e))
             .map(|e| e.id.clone())
             .collect();
-        let mut rng_state = seed
-            .wrapping_mul(0x9E37_79B9_7F4A_7C15)
+        let mut rng_state = seed.wrapping_mul(0x9E37_79B9_7F4A_7C15)
             ^ world.tick.wrapping_mul(0xBF58_476D_1CE4_E5B9);
         let mut pool: Vec<i64> = (1..=100).collect();
         for i in (1..pool.len()).rev() {
@@ -2272,7 +2389,10 @@ impl Rules for HybridGroundRules {
                 let fuel = actor.resources.get("fuel").copied().unwrap_or(0);
                 // GroundUnit: 1 fuel, every tick. ArmoredUnit: declared cost and cadence.
                 let (cost, interval) = if actor.kind == "ArmoredUnit" {
-                    (number(&actor, "fuel_per_hex").max(0), number(&actor, "move_interval_ticks").max(1))
+                    (
+                        number(&actor, "fuel_per_hex").max(0),
+                        number(&actor, "move_interval_ticks").max(1),
+                    )
                 } else {
                     (1, 1)
                 };
@@ -2282,8 +2402,16 @@ impl Rules for HybridGroundRules {
                 if fuel < cost {
                     return Err("insufficient fuel for movement".into());
                 }
-                let dx = action.payload.get("dx").and_then(Value::as_i64).unwrap_or(0);
-                let dy = action.payload.get("dy").and_then(Value::as_i64).unwrap_or(0);
+                let dx = action
+                    .payload
+                    .get("dx")
+                    .and_then(Value::as_i64)
+                    .unwrap_or(0);
+                let dy = action
+                    .payload
+                    .get("dy")
+                    .and_then(Value::as_i64)
+                    .unwrap_or(0);
                 let ox = number(&actor, "x");
                 let oy = number(&actor, "y");
                 let nx = ox + dx;
@@ -2294,7 +2422,9 @@ impl Rules for HybridGroundRules {
                         && number(e, "x") == nx
                         && number(e, "y") == ny
                 }) {
-                    return Err(format!("cell ({nx}, {ny}) is already occupied by another unit"));
+                    return Err(format!(
+                        "cell ({nx}, {ny}) is already occupied by another unit"
+                    ));
                 }
                 let team = text(&actor, "team").to_owned();
                 let mut events = self.inner.apply(world, action.clone(), seed)?;
@@ -2305,8 +2435,10 @@ impl Rules for HybridGroundRules {
                         .get("bearing")
                         .and_then(Value::as_i64)
                         .unwrap_or_else(|| default_bearing(&team));
-                    u.properties
-                        .insert("bearing".into(), json!(bearing_from_hex_step(ox, oy, nx, ny, cur_b)));
+                    u.properties.insert(
+                        "bearing".into(),
+                        json!(bearing_from_hex_step(ox, oy, nx, ny, cur_b)),
+                    );
                 }
                 events.push((
                     "hybrid.resource_consumed".into(),
@@ -2316,8 +2448,16 @@ impl Rules for HybridGroundRules {
                 Ok(events)
             }
             ("AerialUnit", "move") => {
-                let nx = action.payload.get("x").and_then(Value::as_i64).ok_or("missing move x")?;
-                let ny = action.payload.get("y").and_then(Value::as_i64).ok_or("missing move y")?;
+                let nx = action
+                    .payload
+                    .get("x")
+                    .and_then(Value::as_i64)
+                    .ok_or("missing move x")?;
+                let ny = action
+                    .payload
+                    .get("y")
+                    .and_then(Value::as_i64)
+                    .ok_or("missing move y")?;
                 let (ox, oy) = (number(&actor, "x"), number(&actor, "y"));
                 let reach = number(&actor, "max_move_hexes").max(1);
                 let dist = hex_distance(ox, oy, nx, ny);
@@ -2325,7 +2465,10 @@ impl Rules for HybridGroundRules {
                     return Err(format!("AerialUnit moves 1 to {reach} hexes per order"));
                 }
                 if let Some(env) = world.entities.values().find(|e| e.kind == "Environment")
-                    && (nx < 0 || ny < 0 || nx >= number(env, "width") || ny >= number(env, "height"))
+                    && (nx < 0
+                        || ny < 0
+                        || nx >= number(env, "width")
+                        || ny >= number(env, "height"))
                 {
                     return Err("outside map".into());
                 }
@@ -2339,11 +2482,17 @@ impl Rules for HybridGroundRules {
                     u.resources.insert("fuel".into(), fuel - cost);
                     u.properties.insert("x".into(), json!(nx));
                     u.properties.insert("y".into(), json!(ny));
-                    u.properties
-                        .insert("bearing".into(), json!(bearing_from_delta(nx - ox, ny - oy, default_bearing(&team))));
+                    u.properties.insert(
+                        "bearing".into(),
+                        json!(bearing_from_delta(nx - ox, ny - oy, default_bearing(&team))),
+                    );
                 }
                 Ok(vec![
-                    ("entity.position".into(), Some(action.actor.clone()), json!({ "x": nx, "y": ny })),
+                    (
+                        "entity.position".into(),
+                        Some(action.actor.clone()),
+                        json!({ "x": nx, "y": ny }),
+                    ),
                     (
                         "hybrid.resource_consumed".into(),
                         Some(action.actor),
@@ -2366,19 +2515,20 @@ impl Rules for HybridGroundRules {
 
                 // Compute bearing & rear/flank attack aspect BEFORE executing the shot.
                 let (ax, ay) = (number(&actor, "x"), number(&actor, "y"));
-                let (tx, ty, target_bearing, aspect) = if let Some(target) = world.entities.get(&target_id) {
-                    let tx = number(target, "x");
-                    let ty = number(target, "y");
-                    let t_team = text(target, "team");
-                    let tb = target
-                        .properties
-                        .get("bearing")
-                        .and_then(Value::as_i64)
-                        .unwrap_or_else(|| default_bearing(t_team));
-                    (tx, ty, tb, compute_attack_aspect(ax, ay, tx, ty, tb))
-                } else {
-                    (ax, ay, 0, AttackAspect::Front)
-                };
+                let (tx, ty, target_bearing, aspect) =
+                    if let Some(target) = world.entities.get(&target_id) {
+                        let tx = number(target, "x");
+                        let ty = number(target, "y");
+                        let t_team = text(target, "team");
+                        let tb = target
+                            .properties
+                            .get("bearing")
+                            .and_then(Value::as_i64)
+                            .unwrap_or_else(|| default_bearing(t_team));
+                        (tx, ty, tb, compute_attack_aspect(ax, ay, tx, ty, tb))
+                    } else {
+                        (ax, ay, 0, AttackAspect::Front)
+                    };
 
                 // Turn attacker to face target.
                 if let Some(u) = world.entities.get_mut(&action.actor) {
@@ -2452,27 +2602,27 @@ impl Rules for HybridGroundRules {
                 let orig_dmg = number(&actor, "damage");
                 // GroundSim 2.1 defensive properties (absent = 0 = no effect, no extra roll):
                 // evasion lowers the hit chance, armor lowers damage after the aspect bonus (floor 1).
-                let (armor, evasion) = world
-                    .entities
-                    .get(&target_id)
-                    .map_or((0, 0), |t| (number(t, "armor").clamp(0, 10), number(t, "evasion").clamp(0, 90)));
+                let (armor, evasion) = world.entities.get(&target_id).map_or((0, 0), |t| {
+                    (
+                        number(t, "armor").clamp(0, 10),
+                        number(t, "evasion").clamp(0, 90),
+                    )
+                });
                 let adjusted = bonus_dmg > 0 || bonus_eff > 0 || armor > 0 || evasion > 0;
-                if adjusted
-                    && let Some(u) = world.entities.get_mut(&action.actor)
-                {
+                if adjusted && let Some(u) = world.entities.get_mut(&action.actor) {
                     let dmg = orig_dmg + bonus_dmg;
                     u.properties.insert(
                         "effectiveness".into(),
                         json!(((orig_eff + bonus_eff).min(100) - evasion).max(0)),
                     );
-                    u.properties
-                        .insert("damage".into(), json!(if armor > 0 { (dmg - armor).max(1) } else { dmg }));
+                    u.properties.insert(
+                        "damage".into(),
+                        json!(if armor > 0 { (dmg - armor).max(1) } else { dmg }),
+                    );
                 }
 
                 let inner_res = self.inner.apply(world, action.clone(), seed);
-                if adjusted
-                    && let Some(u) = world.entities.get_mut(&action.actor)
-                {
+                if adjusted && let Some(u) = world.entities.get_mut(&action.actor) {
                     u.properties.insert("effectiveness".into(), json!(orig_eff));
                     u.properties.insert("damage".into(), json!(orig_dmg));
                 }
@@ -2538,8 +2688,17 @@ impl Rules for HybridGroundRules {
                 {
                     return Err("friendly SupplyDepot is destroyed or unavailable".into());
                 }
-                if manhattan(number(&actor, "x"), number(&actor, "y"), number(depot, "x"), number(depot, "y")) > 2 {
-                    return Err(format!("{} must be at the SupplyDepot to replenish", actor.kind));
+                if manhattan(
+                    number(&actor, "x"),
+                    number(&actor, "y"),
+                    number(depot, "x"),
+                    number(depot, "y"),
+                ) > 2
+                {
+                    return Err(format!(
+                        "{} must be at the SupplyDepot to replenish",
+                        actor.kind
+                    ));
                 }
                 let svc_avail = Self::authoritative_service_availability(world, &team);
                 if svc_avail <= 0.01 {
@@ -2547,19 +2706,23 @@ impl Rules for HybridGroundRules {
                 }
                 let mut loaded_events = Vec::new();
                 // 2.1 kinds load only what they declare a capacity for; GroundUnit keeps 6/16/6.
-                let caps = ["ammo", "fuel", "food"].into_iter().zip([6i64, 16, 6]).filter_map(|(res, legacy)| {
-                    if kinds::uses_declared_capacity(&actor) {
-                        kinds::capacity(&actor, res).map(|cap| (res, cap))
-                    } else {
-                        Some((res, legacy))
-                    }
-                });
+                let caps = ["ammo", "fuel", "food"]
+                    .into_iter()
+                    .zip([6i64, 16, 6])
+                    .filter_map(|(res, legacy)| {
+                        if kinds::uses_declared_capacity(&actor) {
+                            kinds::capacity(&actor, res).map(|cap| (res, cap))
+                        } else {
+                            Some((res, legacy))
+                        }
+                    });
                 for (res, target_cap) in caps {
                     let cur = actor.resources.get(res).copied().unwrap_or(0);
                     let need = (target_cap - cur).max(0);
                     if need > 0 {
                         let stock_key = Self::sd_stock_key(&team, res);
-                        let granted = self.round_ledger.reserve(&stock_key, need as f64).floor() as i64;
+                        let granted =
+                            self.round_ledger.reserve(&stock_key, need as f64).floor() as i64;
                         if granted > 0 {
                             if let Some(u) = world.entities.get_mut(&action.actor) {
                                 *u.resources.entry(res.to_owned()).or_insert(0) += granted;
@@ -2605,7 +2768,10 @@ impl Rules for HybridGroundRules {
                     return Err("support unit moves 1 adjacent hex per tick".into());
                 }
                 if let Some(env) = world.entities.values().find(|e| e.kind == "Environment")
-                    && (nx < 0 || ny < 0 || nx >= number(env, "width") || ny >= number(env, "height"))
+                    && (nx < 0
+                        || ny < 0
+                        || nx >= number(env, "width")
+                        || ny >= number(env, "height"))
                 {
                     return Err("outside map".into());
                 }
@@ -2615,7 +2781,9 @@ impl Rules for HybridGroundRules {
                         && number(e, "x") == nx
                         && number(e, "y") == ny
                 }) {
-                    return Err(format!("cell ({nx}, {ny}) is already occupied by another unit"));
+                    return Err(format!(
+                        "cell ({nx}, {ny}) is already occupied by another unit"
+                    ));
                 }
                 if let Some(u) = world.entities.get_mut(&action.actor) {
                     let ox = number(u, "x");
@@ -2628,8 +2796,10 @@ impl Rules for HybridGroundRules {
                         .unwrap_or_else(|| default_bearing(&team));
                     u.properties.insert("x".into(), json!(nx));
                     u.properties.insert("y".into(), json!(ny));
-                    u.properties
-                        .insert("bearing".into(), json!(bearing_from_hex_step(ox, oy, nx, ny, cur_b)));
+                    u.properties.insert(
+                        "bearing".into(),
+                        json!(bearing_from_hex_step(ox, oy, nx, ny, cur_b)),
+                    );
                 }
                 Ok(vec![(
                     "entity.position".into(),
@@ -2655,7 +2825,13 @@ impl Rules for HybridGroundRules {
                 {
                     return Err("friendly SupplyDepot is destroyed or unavailable".into());
                 }
-                if manhattan(number(&actor, "x"), number(&actor, "y"), number(depot, "x"), number(depot, "y")) > 2 {
+                if manhattan(
+                    number(&actor, "x"),
+                    number(&actor, "y"),
+                    number(depot, "x"),
+                    number(depot, "y"),
+                ) > 2
+                {
                     return Err("LogisticsUnit must be at the SupplyDepot to reload".into());
                 }
                 let svc_avail = Self::authoritative_service_availability(world, &team);
@@ -2716,14 +2892,24 @@ impl Rules for HybridGroundRules {
                 {
                     return Err("friendly SupplyDepot is destroyed or unavailable".into());
                 }
-                if manhattan(number(&actor, "x"), number(&actor, "y"), number(depot, "x"), number(depot, "y")) > 2 {
+                if manhattan(
+                    number(&actor, "x"),
+                    number(&actor, "y"),
+                    number(depot, "x"),
+                    number(depot, "y"),
+                ) > 2
+                {
                     return Err("MedicalUnit must be at the SupplyDepot to reload".into());
                 }
                 let svc_avail = Self::authoritative_service_availability(world, &team);
                 if svc_avail <= 0.01 {
                     return Err("depot medical service unavailable".into());
                 }
-                let cur = actor.resources.get("medical_supplies").copied().unwrap_or(0);
+                let cur = actor
+                    .resources
+                    .get("medical_supplies")
+                    .copied()
+                    .unwrap_or(0);
                 let need = (10 - cur).max(0);
                 let stock_key = Self::sd_stock_key(&team, "medical_supplies");
                 let granted = self.round_ledger.reserve(&stock_key, need as f64).floor() as i64;
@@ -2793,14 +2979,20 @@ impl Rules for HybridGroundRules {
                         )
                     };
                     let mut events = Vec::new();
-                    let declared = world.entities.get(&target_id).filter(|t| kinds::uses_declared_capacity(t)).cloned();
+                    let declared = world
+                        .entities
+                        .get(&target_id)
+                        .filter(|t| kinds::uses_declared_capacity(t))
+                        .cloned();
                     for (res, cur_val, cap_val) in [
                         ("ammo", cur_a, 3i64),
                         ("fuel", cur_f, 10i64),
                         ("food", cur_fd, 4i64),
                     ] {
                         // 2.1 kinds are topped up to their declared capacity and take nothing else.
-                        let cap_val = declared.as_ref().map_or(cap_val, |t| kinds::capacity(t, res).unwrap_or(0));
+                        let cap_val = declared
+                            .as_ref()
+                            .map_or(cap_val, |t| kinds::capacity(t, res).unwrap_or(0));
                         let need = (cap_val - cur_val).max(0);
                         let carried = world
                             .entities
@@ -2830,7 +3022,10 @@ impl Rules for HybridGroundRules {
                         }
                     }
                     if events.is_empty() {
-                        return Err("LogisticsUnit has no needed cargo for target — return to SupplyDepot".into());
+                        return Err(
+                            "LogisticsUnit has no needed cargo for target — return to SupplyDepot"
+                                .into(),
+                        );
                     }
                     return Ok(events);
                 }
@@ -2845,7 +3040,11 @@ impl Rules for HybridGroundRules {
                 let mut granted = requested.min(carried);
                 // 2.1 kinds only receive resources they declare a capacity for, up to that capacity.
                 // Legacy kinds keep the pre-2.1 behaviour (no compatibility check, no cap).
-                if let Some(t) = world.entities.get(&target_id).filter(|t| kinds::uses_declared_capacity(t)) {
+                if let Some(t) = world
+                    .entities
+                    .get(&target_id)
+                    .filter(|t| kinds::uses_declared_capacity(t))
+                {
                     let Some(cap) = kinds::capacity(t, &resource) else {
                         return Err(format!("{} cannot receive {resource}", t.kind));
                     };
@@ -2856,7 +3055,9 @@ impl Rules for HybridGroundRules {
                     granted = granted.min(room);
                 }
                 if granted <= 0 {
-                    return Err(format!("LogisticsUnit has no carried {resource} — return to SupplyDepot"));
+                    return Err(format!(
+                        "LogisticsUnit has no carried {resource} — return to SupplyDepot"
+                    ));
                 }
 
                 // Exact ABM-to-ABM physical conservation: -granted from truck, +granted to target.
@@ -2890,7 +3091,11 @@ impl Rules for HybridGroundRules {
                     .to_owned();
                 let team = text(&actor, "team").to_owned();
                 let service_range = number(&actor, "service_range").max(1);
-                let carried_med = actor.resources.get("medical_supplies").copied().unwrap_or(0);
+                let carried_med = actor
+                    .resources
+                    .get("medical_supplies")
+                    .copied()
+                    .unwrap_or(0);
                 let restore = number(&actor, "restore_amount").max(1);
                 let (cur_shield, max_shield) = {
                     let r = world
@@ -2900,7 +3105,10 @@ impl Rules for HybridGroundRules {
                     if !is_unit_alive(r) || text(r, "team") != team {
                         return Err("restore_health target must be a live friendly unit".into());
                     }
-                    if !matches!(r.kind.as_str(), "GroundUnit" | "LogisticsUnit" | "MedicalUnit") {
+                    if !matches!(
+                        r.kind.as_str(),
+                        "GroundUnit" | "LogisticsUnit" | "MedicalUnit"
+                    ) {
                         return Err("restore_health target must be a unit".into());
                     }
                     if manhattan(
@@ -2912,7 +3120,11 @@ impl Rules for HybridGroundRules {
                     {
                         return Err("restore_health target outside service_range".into());
                     }
-                    let max_sh = if r.kind == "GroundUnit" { MAX_UNIT_SHIELD } else { 5 };
+                    let max_sh = if r.kind == "GroundUnit" {
+                        MAX_UNIT_SHIELD
+                    } else {
+                        5
+                    };
                     (number(r, "shield"), max_sh)
                 };
                 let missing = (max_shield - cur_shield).max(0);
@@ -3173,7 +3385,10 @@ impl HybridDomainBridge for GroundHybridBridge {
                 let live: Vec<&&Entity> = pieces.iter().filter(|e| is_unit_alive(e)).collect();
                 metrics.insert(format!("{team}_alive_{label}"), live.len() as f64);
                 for res in ["ammo", "fuel"] {
-                    let held: i64 = live.iter().map(|e| e.resources.get(res).copied().unwrap_or(0)).sum();
+                    let held: i64 = live
+                        .iter()
+                        .map(|e| e.resources.get(res).copied().unwrap_or(0))
+                        .sum();
                     metrics.insert(format!("{team}_abm_{label}_{res}"), held as f64);
                 }
             }

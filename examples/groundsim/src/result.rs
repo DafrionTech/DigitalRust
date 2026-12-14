@@ -63,9 +63,17 @@ pub struct MatchResult {
 
 fn side(world: &World, team: &str) -> SideResult {
     let mut out = SideResult::default();
-    if let Some(group) = world.entities.values().find(|e| e.kind == "Group" && text(e, "team") == team) {
+    if let Some(group) = world
+        .entities
+        .values()
+        .find(|e| e.kind == "Group" && text(e, "team") == team)
+    {
         out.total_points = number(group, "score");
-        out.objective_points = group.beliefs.get("zone_score").and_then(Value::as_i64).unwrap_or(0);
+        out.objective_points = group
+            .beliefs
+            .get("zone_score")
+            .and_then(Value::as_i64)
+            .unwrap_or(0);
         out.interaction_points = out.total_points - out.objective_points;
     }
     for e in world.entities.values().filter(|e| text(e, "team") == team) {
@@ -92,7 +100,8 @@ fn eliminated(s: &SideResult, rule: ScoringRule) -> bool {
 
 /// Whether the match is decided before the time limit under `rule`.
 pub fn decided_early(world: &World, rule: ScoringRule) -> bool {
-    world.tick > 0 && (eliminated(&side(world, "red"), rule) || eliminated(&side(world, "blue"), rule))
+    world.tick > 0
+        && (eliminated(&side(world, "red"), rule) || eliminated(&side(world, "blue"), rule))
 }
 
 fn by(a: i64, b: i64) -> Option<&'static str> {
@@ -107,7 +116,11 @@ fn by(a: i64, b: i64) -> Option<&'static str> {
 pub fn match_result(world: &World, duration_ticks: u64, rule: ScoringRule) -> MatchResult {
     let (red, blue) = (side(world, "red"), side(world, "blue"));
     let (red_out, blue_out) = (eliminated(&red, rule), eliminated(&blue, rule));
-    let timed = if world.tick >= duration_ticks { "time_limit" } else { "stopped" };
+    let timed = if world.tick >= duration_ticks {
+        "time_limit"
+    } else {
+        "stopped"
+    };
     let (winner, reason) = match (red_out, blue_out) {
         (true, true) => ("draw", "mutual_elimination"),
         (false, true) => ("red", "blue_eliminated"),
@@ -115,14 +128,31 @@ pub fn match_result(world: &World, duration_ticks: u64, rule: ScoringRule) -> Ma
         (false, false) => {
             let (ra, ba) = (red.ground_alive as i64, blue.ground_alive as i64);
             let winner = match rule {
-                ScoringRule::Authoritative => by(red.total_points, blue.total_points)
-                    .or_else(|| by(red.eligible_survivors as i64, blue.eligible_survivors as i64)),
+                ScoringRule::Authoritative => {
+                    by(red.total_points, blue.total_points).or_else(|| {
+                        by(
+                            red.eligible_survivors as i64,
+                            blue.eligible_survivors as i64,
+                        )
+                    })
+                }
                 ScoringRule::LegacyMcp => by(red.total_points, blue.total_points),
-                ScoringRule::LegacyDirector => by(red.total_points, blue.total_points).or_else(|| by(ra, ba)),
-                ScoringRule::LegacyBench => by(ra, ba).or_else(|| by(red.ground_unit_score, blue.ground_unit_score)),
+                ScoringRule::LegacyDirector => {
+                    by(red.total_points, blue.total_points).or_else(|| by(ra, ba))
+                }
+                ScoringRule::LegacyBench => {
+                    by(ra, ba).or_else(|| by(red.ground_unit_score, blue.ground_unit_score))
+                }
             };
             // The pre-2.1 MCP result always said "time_limit" here.
-            (winner.unwrap_or("draw"), if rule == ScoringRule::LegacyMcp { "time_limit" } else { timed })
+            (
+                winner.unwrap_or("draw"),
+                if rule == ScoringRule::LegacyMcp {
+                    "time_limit"
+                } else {
+                    timed
+                },
+            )
         }
     };
     MatchResult {

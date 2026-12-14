@@ -8,8 +8,13 @@ use digitalrust_simulation::Entity;
 use serde_json::Value;
 
 /// Kinds that are game pieces (can be alive, commanded and targeted).
-pub const UNIT_KINDS: [&str; 5] =
-    ["GroundUnit", "LogisticsUnit", "MedicalUnit", "ArmoredUnit", "AerialUnit"];
+pub const UNIT_KINDS: [&str; 5] = [
+    "GroundUnit",
+    "LogisticsUnit",
+    "MedicalUnit",
+    "ArmoredUnit",
+    "AerialUnit",
+];
 
 pub fn is_unit_kind(kind: &str) -> bool {
     UNIT_KINDS.contains(&kind)
@@ -23,7 +28,9 @@ fn int(e: &Entity, key: &str) -> Option<i64> {
 pub fn alive(e: &Entity) -> bool {
     is_unit_kind(&e.kind)
         && !matches!(
-            e.properties.get("operational_status").and_then(Value::as_str),
+            e.properties
+                .get("operational_status")
+                .and_then(Value::as_str),
             Some("NOP" | "TNOPS")
         )
         && e.properties.get("destroyed").and_then(Value::as_bool) != Some(true)

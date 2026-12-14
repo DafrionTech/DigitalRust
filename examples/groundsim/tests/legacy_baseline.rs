@@ -19,7 +19,10 @@ use groundsim::{
 };
 use serde_json::{Value, json};
 
-const FIXTURE: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/tests/fixtures/legacy_baseline.json");
+const FIXTURE: &str = concat!(
+    env!("CARGO_MANIFEST_DIR"),
+    "/tests/fixtures/legacy_baseline.json"
+);
 
 fn fnv(hash: &mut u64, bytes: &[u8]) {
     for b in bytes {
@@ -35,7 +38,10 @@ struct Digest(Arc<Mutex<(u64, u64)>>);
 impl Publisher for Digest {
     fn publish(&mut self, event: &Event) -> Result<(), String> {
         let mut state = self.0.lock().unwrap();
-        fnv(&mut state.0, serde_json::to_string(event).unwrap().as_bytes());
+        fnv(
+            &mut state.0,
+            serde_json::to_string(event).unwrap().as_bytes(),
+        );
         state.1 += 1;
         Ok(())
     }
@@ -47,14 +53,29 @@ fn hex(hash: u64) -> String {
 
 fn world_record(entities: &BTreeMap<String, digitalrust_simulation::Entity>) -> Value {
     let mut world = FNV_SEED;
-    fnv(&mut world, serde_json::to_string(entities).unwrap().as_bytes());
+    fnv(
+        &mut world,
+        serde_json::to_string(entities).unwrap().as_bytes(),
+    );
     let mut teams: BTreeMap<String, (i64, i64)> = BTreeMap::new();
     for e in entities.values().filter(|e| e.kind == "GroundUnit") {
-        let team = e.properties.get("team").and_then(Value::as_str).unwrap_or("?");
+        let team = e
+            .properties
+            .get("team")
+            .and_then(Value::as_str)
+            .unwrap_or("?");
         let entry = teams.entry(team.to_owned()).or_default();
-        entry.0 += e.properties.get("score").and_then(Value::as_i64).unwrap_or(0);
+        entry.0 += e
+            .properties
+            .get("score")
+            .and_then(Value::as_i64)
+            .unwrap_or(0);
         let alive = e.properties.get("destroyed").and_then(Value::as_bool) != Some(true)
-            && e.properties.get("shield").and_then(Value::as_i64).unwrap_or(0) > 0;
+            && e.properties
+                .get("shield")
+                .and_then(Value::as_i64)
+                .unwrap_or(0)
+                > 0;
         entry.1 += i64::from(alive);
     }
     json!({
@@ -95,9 +116,15 @@ fn ground_run(seed: u64) -> Value {
     scenario.duration_ticks = 30;
     let digest = Digest(Arc::new(Mutex::new((FNV_SEED, 0))));
     let engine = Krabmaga::new(model.autonomous(&scenario));
-    let mut sim =
-        Simulation::new(&model, scenario, engine, GroundBehaviour, GroundRules, digest.clone())
-            .unwrap();
+    let mut sim = Simulation::new(
+        &model,
+        scenario,
+        engine,
+        GroundBehaviour,
+        GroundRules,
+        digest.clone(),
+    )
+    .unwrap();
     sim.start().unwrap();
     while sim.lifecycle == Lifecycle::Running {
         sim.tick().unwrap();
@@ -112,12 +139,30 @@ fn ground_run(seed: u64) -> Value {
 
 fn capture() -> BTreeMap<String, Value> {
     let experiments = [
-        ("a", include_str!("../data/hybrid/experiments/experiment_a_baseline.json")),
-        ("b", include_str!("../data/hybrid/experiments/experiment_b_scarcity.json")),
-        ("c", include_str!("../data/hybrid/experiments/experiment_c_disruption.json")),
-        ("d", include_str!("../data/hybrid/experiments/experiment_d_delayed_services.json")),
-        ("e", include_str!("../data/hybrid/experiments/experiment_e_human_intervention.json")),
-        ("f", include_str!("../data/hybrid/experiments/experiment_f_incomplete_info.json")),
+        (
+            "a",
+            include_str!("../data/hybrid/experiments/experiment_a_baseline.json"),
+        ),
+        (
+            "b",
+            include_str!("../data/hybrid/experiments/experiment_b_scarcity.json"),
+        ),
+        (
+            "c",
+            include_str!("../data/hybrid/experiments/experiment_c_disruption.json"),
+        ),
+        (
+            "d",
+            include_str!("../data/hybrid/experiments/experiment_d_delayed_services.json"),
+        ),
+        (
+            "e",
+            include_str!("../data/hybrid/experiments/experiment_e_human_intervention.json"),
+        ),
+        (
+            "f",
+            include_str!("../data/hybrid/experiments/experiment_f_incomplete_info.json"),
+        ),
     ];
     let pairings = [
         (Doctrine::BehaviourTree, Doctrine::Utility),
@@ -141,7 +186,11 @@ fn legacy_scenarios_match_the_recorded_baseline() {
     let actual = capture();
     if std::env::var_os("GROUNDSIM_BLESS").is_some() {
         std::fs::create_dir_all(std::path::Path::new(FIXTURE).parent().unwrap()).unwrap();
-        std::fs::write(FIXTURE, serde_json::to_string_pretty(&actual).unwrap() + "\n").unwrap();
+        std::fs::write(
+            FIXTURE,
+            serde_json::to_string_pretty(&actual).unwrap() + "\n",
+        )
+        .unwrap();
         return;
     }
     let expected: BTreeMap<String, Value> =
@@ -153,7 +202,11 @@ fn legacy_scenarios_match_the_recorded_baseline() {
     );
     for (key, want) in &expected {
         // Round-trip so f64 values compare as they are stored in the fixture.
-        let got: Value = serde_json::from_str(&serde_json::to_string(&actual[key]).unwrap()).unwrap();
-        assert_eq!(want, &got, "legacy run {key} diverged from the b580ea0 baseline");
+        let got: Value =
+            serde_json::from_str(&serde_json::to_string(&actual[key]).unwrap()).unwrap();
+        assert_eq!(
+            want, &got,
+            "legacy run {key} diverged from the b580ea0 baseline"
+        );
     }
 }

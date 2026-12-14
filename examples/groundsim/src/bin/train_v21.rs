@@ -22,8 +22,8 @@ use digitalrust_simulation_hybrid::ExperimentConfig;
 use groundsim::{
     doctrine::{Doctrine, TeamBehaviour},
     experiment::{
-        BoardSize, GroundExperimentExt, board_duration, build_experiment_with, load_experiment_arms,
-        trained_team_behaviour, v21_file_stem,
+        BoardSize, GroundExperimentExt, board_duration, build_experiment_with,
+        load_experiment_arms, trained_team_behaviour, v21_file_stem,
     },
     hybrid::HybridGroundBehaviour,
     kind_agents::{AerialPolicy, ArmorPolicy},
@@ -171,7 +171,13 @@ fn training_jobs(seeds: std::ops::Range<u64>, lineups: usize) -> Vec<Job> {
                 lineup: (h % lineups as u64) as usize,
                 opponent: ((h / (4 * lineups as u64)) % 2) as usize,
             };
-            [job, Job { mirrored: true, ..job }]
+            [
+                job,
+                Job {
+                    mirrored: true,
+                    ..job
+                },
+            ]
         })
         .collect()
 }
@@ -181,16 +187,25 @@ fn training_jobs(seeds: std::ops::Range<u64>, lineups: usize) -> Vec<Job> {
 fn validation_jobs() -> Vec<Job> {
     VALIDATION_SEEDS
         .flat_map(|seed| {
-            TRAIN_BOARDS.iter().enumerate().flat_map(move |(k, &board)| {
-                let job = Job {
-                    seed,
-                    mirrored: false,
-                    board,
-                    lineup: ((seed as usize) + k) % LINEUPS.len(),
-                    opponent: ((seed as usize) + k) % 2,
-                };
-                [job, Job { mirrored: true, ..job }]
-            })
+            TRAIN_BOARDS
+                .iter()
+                .enumerate()
+                .flat_map(move |(k, &board)| {
+                    let job = Job {
+                        seed,
+                        mirrored: false,
+                        board,
+                        lineup: ((seed as usize) + k) % LINEUPS.len(),
+                        opponent: ((seed as usize) + k) % 2,
+                    };
+                    [
+                        job,
+                        Job {
+                            mirrored: true,
+                            ..job
+                        },
+                    ]
+                })
         })
         .collect()
 }
@@ -399,14 +414,26 @@ fn val_json(v: &Validation) -> Value {
 
 /// Overall and 60x43-only scores of one set of validation games.
 fn val_both(games: &[(f64, f64)], jobs: &[Job]) -> (Validation, Validation) {
-    (validation(games, jobs, None), validation(games, jobs, Some(TARGET_BOARD)))
+    (
+        validation(games, jobs, None),
+        validation(games, jobs, Some(TARGET_BOARD)),
+    )
 }
 
 fn val_line(label: &str, (all, target): &(Validation, Validation)) -> String {
     format!(
         "{label}: win score {:.3} ({}W-{}L-{}D of {}) points diff {:+.2} | 60x43 only {:.3} ({}W-{}L-{}D of {})",
-        all.win_score, all.wins, all.losses, all.draws, all.wins + all.losses + all.draws, all.points_diff,
-        target.win_score, target.wins, target.losses, target.draws, target.wins + target.losses + target.draws
+        all.win_score,
+        all.wins,
+        all.losses,
+        all.draws,
+        all.wins + all.losses + all.draws,
+        all.points_diff,
+        target.win_score,
+        target.wins,
+        target.losses,
+        target.draws,
+        target.wins + target.losses + target.draws
     )
 }
 
@@ -460,10 +487,11 @@ fn main() -> Result<(), String> {
         .ok_or("experiment I has no arms")?;
     let mut compositions = Vec::new();
     for (g, t, a) in LINEUPS {
-        let side: BTreeMap<String, usize> = [("GroundUnit", g), ("ArmoredUnit", t), ("AerialUnit", a)]
-            .into_iter()
-            .map(|(k, n)| (k.to_owned(), n))
-            .collect();
+        let side: BTreeMap<String, usize> =
+            [("GroundUnit", g), ("ArmoredUnit", t), ("AerialUnit", a)]
+                .into_iter()
+                .map(|(k, n)| (k.to_owned(), n))
+                .collect();
         let mut ext = i_ext.clone();
         ext.composition = [("red".to_owned(), side.clone()), ("blue".to_owned(), side)].into();
         compositions.push((format!("{g}G+{t}T+{a}D"), i_config.clone(), ext));
@@ -501,11 +529,15 @@ fn main() -> Result<(), String> {
     let round1_theta: Option<Vec<f64>> = match target {
         Target::Mlp => read_json::<MlpPolicy>(&out).map(|p| flat(p.to_flat())),
         Target::Mlp2 => read_json::<MlpV2Policy>(&out).map(|p| flat(p.to_flat())),
-        Target::Mlp3 | Target::Mlp4 | Target::Mlp5 => read_json::<MlpV3Policy>(&out).map(|p| flat(p.to_flat())),
+        Target::Mlp3 | Target::Mlp4 | Target::Mlp5 => {
+            read_json::<MlpV3Policy>(&out).map(|p| flat(p.to_flat()))
+        }
         Target::Armor => read_json::<ArmorPolicy>(&out).map(|p| p.to_flat()),
         Target::Aerial => read_json::<AerialPolicy>(&out).map(|p| p.to_flat()),
     };
-    let start_theta = round1_theta.clone().unwrap_or_else(|| original_theta.clone());
+    let start_theta = round1_theta
+        .clone()
+        .unwrap_or_else(|| original_theta.clone());
     // Kind weights live on very different scales: search in units of each starting weight.
     let scale: Vec<f64> = start_theta
         .iter()
@@ -532,14 +564,22 @@ fn main() -> Result<(), String> {
         } else {
             target.doctrines().0.as_str()
         },
-        if round1_theta.is_some() { "round-1 file" } else { "original weights" },
+        if round1_theta.is_some() {
+            "round-1 file"
+        } else {
+            "original weights"
+        },
     );
     let mut first_thetas = vec![original_theta.clone()];
     first_thetas.extend(round1_theta.clone());
     let first = play_all(&setup, &first_thetas, &val_jobs, threads)?;
     let original_val = val_both(&first[0], &val_jobs);
     let round1_val = first.get(1).map(|g| val_both(g, &val_jobs));
-    println!("{} [{:.1}s]", val_line("original weights on validation", &original_val), started.elapsed().as_secs_f64());
+    println!(
+        "{} [{:.1}s]",
+        val_line("original weights on validation", &original_val),
+        started.elapsed().as_secs_f64()
+    );
     if let Some(r1) = &round1_val {
         println!("{}", val_line("round-1 file on validation", r1));
     }
@@ -613,7 +653,10 @@ fn main() -> Result<(), String> {
             started.elapsed().as_secs_f64()
         );
         if g % 4 == 0 || g == generations {
-            let val = val_both(&play_all(&setup, &[to_theta(&z)], &val_jobs, threads)?[0], &val_jobs);
+            let val = val_both(
+                &play_all(&setup, &[to_theta(&z)], &val_jobs, threads)?[0],
+                &val_jobs,
+            );
             let improved = val.0.win_score > best.1.0.win_score;
             println!(
                 "  {}{}",
@@ -637,12 +680,16 @@ fn main() -> Result<(), String> {
     let saved = best.2 > 0 && best.1.0.win_score > original_val.0.win_score;
     let log_dir = data.join("hybrid/training");
     std::fs::create_dir_all(&log_dir).map_err(|e| e.to_string())?;
-    let stem = out.file_stem().map(|f| f.to_string_lossy().into_owned()).unwrap_or_default();
+    let stem = out
+        .file_stem()
+        .map(|f| f.to_string_lossy().into_owned())
+        .unwrap_or_default();
     // Keep round-1 evidence once: the first round-2 run moves the round-1 file and log aside.
     let keep_round1 = |from: &PathBuf, name: String| -> Result<(), String> {
         let to = log_dir.join(name);
         if from.exists() && !to.exists() {
-            std::fs::rename(from, &to).map_err(|e| format!("cannot move {} to {}: {e}", from.display(), to.display()))?;
+            std::fs::rename(from, &to)
+                .map_err(|e| format!("cannot move {} to {}: {e}", from.display(), to.display()))?;
             println!("kept round-1 evidence as {}", to.display());
         }
         Ok(())
@@ -680,7 +727,10 @@ fn main() -> Result<(), String> {
     }
 
     let log_path = log_dir.join(format!("{}-v21-training.json", target.name()));
-    keep_round1(&log_path, format!("{}-v21-training-round1.json", target.name()))?;
+    keep_round1(
+        &log_path,
+        format!("{}-v21-training-round1.json", target.name()),
+    )?;
     let log = json!({
         "schema": "groundsim-2.1-training-log/2",
         "round": 2,

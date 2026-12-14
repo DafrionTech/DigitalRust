@@ -9,11 +9,11 @@ pub mod kind_agents;
 pub mod kinds;
 pub mod llm_double;
 pub mod mcp;
-pub mod observation;
-pub mod result;
 pub mod mlp;
+pub mod observation;
 #[cfg(feature = "rch-live")]
 pub mod rch;
+pub mod result;
 
 use digitalrust_simulation::{
     Action, Behaviour, Entity, Goal, GoalStatus, Metamodel, Metric, Observation, Rules, World,

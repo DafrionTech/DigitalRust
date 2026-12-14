@@ -5,7 +5,9 @@
 //! validation as autonomous AI behaviours.
 
 use crate::doctrine::{TeamBehaviour, parse_agent};
-use crate::experiment::{load_experiment, prepare_scenario, kind_agent_weights, trained_team_behaviour, with_kind_agents};
+use crate::experiment::{
+    kind_agent_weights, load_experiment, prepare_scenario, trained_team_behaviour, with_kind_agents,
+};
 use crate::hybrid::{
     GroundHybridBridge, HybridGroundBehaviour, HybridGroundRules, compute_attack_aspect,
     default_bearing, groundsim_non_negative_stocks, load_groundsim_bindings, load_groundsim_xmile,
@@ -97,7 +99,10 @@ impl Publisher for EventBufferPublisher {
             .push(event.clone());
         // Optional full-match journal for the headless benchmark (never drained by tool calls).
         if let Some(journal) = &self.1 {
-            journal.lock().expect("event journal lock poisoned").push(event.clone());
+            journal
+                .lock()
+                .expect("event journal lock poisoned")
+                .push(event.clone());
         }
         Ok(())
     }
@@ -113,7 +118,8 @@ type McpCoordinator = HybridCoordinator<
 >;
 
 fn is_alive(e: &Entity) -> bool {
-    crate::kinds::is_unit_kind(&e.kind) && e.properties.get("destroyed").and_then(Value::as_bool) != Some(true)
+    crate::kinds::is_unit_kind(&e.kind)
+        && e.properties.get("destroyed").and_then(Value::as_bool) != Some(true)
         && number(e, "shield") > 0
 }
 
@@ -123,10 +129,21 @@ fn piece_rules(e: &Entity) -> Value {
         return Value::Null;
     }
     let keys = [
-        "armor", "evasion", "max_shield", "move_interval_ticks", "fuel_per_hex", "max_move_hexes",
-        "fuel_per_move", "ammo_capacity", "fuel_capacity", "shares_sightings",
+        "armor",
+        "evasion",
+        "max_shield",
+        "move_interval_ticks",
+        "fuel_per_hex",
+        "max_move_hexes",
+        "fuel_per_move",
+        "ammo_capacity",
+        "fuel_capacity",
+        "shares_sightings",
     ];
-    keys.iter().filter_map(|k| e.properties.get(*k).map(|v| ((*k).to_owned(), v.clone()))).collect::<serde_json::Map<_, _>>().into()
+    keys.iter()
+        .filter_map(|k| e.properties.get(*k).map(|v| ((*k).to_owned(), v.clone())))
+        .collect::<serde_json::Map<_, _>>()
+        .into()
 }
 
 fn dir_name_to_delta(y: i64, dir: &str) -> Result<(i64, i64), String> {
@@ -166,7 +183,10 @@ pub struct GroundSimMcpServer {
 
 impl GroundSimMcpServer {
     pub fn new() -> Self {
-        Self { scoring: ScoringRule::LegacyMcp, ..Self::default() }
+        Self {
+            scoring: ScoringRule::LegacyMcp,
+            ..Self::default()
+        }
     }
 
     /// Keep every event of subsequent sessions for in-process consumers (headless benchmark).
@@ -191,7 +211,11 @@ impl GroundSimMcpServer {
     pub fn result(&self) -> Option<result::MatchResult> {
         let coord = self.coordinator.as_ref()?;
         (coord.lifecycle() == Lifecycle::Stopped).then(|| {
-            result::match_result(&coord.simulation.world, coord.config.duration_ticks, self.scoring)
+            result::match_result(
+                &coord.simulation.world,
+                coord.config.duration_ticks,
+                self.scoring,
+            )
         })
     }
 
@@ -675,7 +699,8 @@ impl GroundSimMcpServer {
             ext.observation = ObservationPolicy::parse(mode)?;
         }
         if let Some(comp) = args.get("composition") {
-            ext.composition = serde_json::from_value(comp.clone()).map_err(|e| format!("invalid composition: {e}"))?;
+            ext.composition = serde_json::from_value(comp.clone())
+                .map_err(|e| format!("invalid composition: {e}"))?;
         }
         if let Some(rule) = args.get("scoring").and_then(Value::as_str) {
             ext.scoring = Some(ScoringRule::parse(rule)?);
@@ -695,8 +720,16 @@ impl GroundSimMcpServer {
         args: &Value,
     ) -> Result<Value, String> {
         let scoring = ext.scoring.unwrap_or(ScoringRule::LegacyMcp);
-        let (red_ai, red_kinds) = parse_agent(args.get("red_ai").and_then(Value::as_str).unwrap_or("utility"))?;
-        let (blue_ai, blue_kinds) = parse_agent(args.get("blue_ai").and_then(Value::as_str).unwrap_or("utility"))?;
+        let (red_ai, red_kinds) = parse_agent(
+            args.get("red_ai")
+                .and_then(Value::as_str)
+                .unwrap_or("utility"),
+        )?;
+        let (blue_ai, blue_kinds) = parse_agent(
+            args.get("blue_ai")
+                .and_then(Value::as_str)
+                .unwrap_or("utility"),
+        )?;
 
         let (model, scenario) = prepare_scenario(&config, ext)?;
 
@@ -711,8 +744,7 @@ impl GroundSimMcpServer {
                         ));
                     }
                     for e in &scenario.entities {
-                        if (crate::kinds::is_unit_kind(&e.kind)) && text(e, "team") == faction
-                        {
+                        if (crate::kinds::is_unit_kind(&e.kind)) && text(e, "team") == faction {
                             guard.controlled.insert(e.id.clone());
                         }
                     }
@@ -791,7 +823,8 @@ impl GroundSimMcpServer {
         });
         // Additive key, only in sessions that opted in to the 2.1 kind agents.
         if red_kinds || blue_kinds {
-            started["kind_agents"] = json!({ "red": red_kinds, "blue": blue_kinds, "weights": kind_agent_weights() });
+            started["kind_agents"] =
+                json!({ "red": red_kinds, "blue": blue_kinds, "weights": kind_agent_weights() });
         }
         Ok(started)
     }
@@ -1067,9 +1100,10 @@ impl GroundSimMcpServer {
             "move" => {
                 let (dx, dy) = if let Some(dir) = args.get("direction").and_then(Value::as_str) {
                     dir_name_to_delta(ay, dir)?
-                } else if let (Some(x), Some(y)) =
-                    (args.get("x").and_then(Value::as_i64), args.get("y").and_then(Value::as_i64))
-                {
+                } else if let (Some(x), Some(y)) = (
+                    args.get("x").and_then(Value::as_i64),
+                    args.get("y").and_then(Value::as_i64),
+                ) {
                     // Absolute destination: how an AerialUnit flies up to its max_move_hexes.
                     (x - ax, y - ay)
                 } else {
@@ -1198,9 +1232,7 @@ impl GroundSimMcpServer {
             .world
             .entities
             .values()
-            .filter(|e| {
-                (crate::kinds::is_unit_kind(&e.kind)) && text(e, "team") == faction
-            })
+            .filter(|e| (crate::kinds::is_unit_kind(&e.kind)) && text(e, "team") == faction)
             .map(|e| e.id.clone())
             .collect();
         let mut guard = self.overrides.lock().expect("override lock poisoned");
@@ -1222,9 +1254,7 @@ impl GroundSimMcpServer {
             .world
             .entities
             .values()
-            .filter(|e| {
-                (crate::kinds::is_unit_kind(&e.kind)) && text(e, "team") == faction
-            })
+            .filter(|e| (crate::kinds::is_unit_kind(&e.kind)) && text(e, "team") == faction)
             .map(|e| e.id.clone())
             .collect();
         let mut guard = self.overrides.lock().expect("override lock poisoned");
@@ -1368,8 +1398,13 @@ impl GroundSimMcpServer {
                 .map(|s| json!(s))
                 .collect();
         }
-        for enemy in world.entities.values().filter(|_| mode == ObservationMode::Legacy) {
-            if !(crate::kinds::is_unit_kind(&enemy.kind) || enemy.kind == "SupplyDepot") || text(enemy, "team") == faction
+        for enemy in world
+            .entities
+            .values()
+            .filter(|_| mode == ObservationMode::Legacy)
+        {
+            if !(crate::kinds::is_unit_kind(&enemy.kind) || enemy.kind == "SupplyDepot")
+                || text(enemy, "team") == faction
             {
                 continue;
             }

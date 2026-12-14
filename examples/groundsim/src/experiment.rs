@@ -65,16 +65,23 @@ pub struct BoardSize {
 pub fn experiment_json(name: &str) -> Result<Cow<'static, str>, String> {
     macro_rules! exp {
         ($file:literal) => {
-            Ok(Cow::Borrowed(include_str!(concat!("../data/hybrid/experiments/", $file))))
+            Ok(Cow::Borrowed(include_str!(concat!(
+                "../data/hybrid/experiments/",
+                $file
+            ))))
         };
     }
     match name.to_ascii_lowercase().as_str() {
         "a" | "baseline" | "exp_a" => exp!("experiment_a_baseline.json"),
         "b" | "scarcity" | "exp_b" => exp!("experiment_b_scarcity.json"),
         "c" | "disruption" | "exp_c" => exp!("experiment_c_disruption.json"),
-        "d" | "delayed" | "delayed_services" | "exp_d" => exp!("experiment_d_delayed_services.json"),
+        "d" | "delayed" | "delayed_services" | "exp_d" => {
+            exp!("experiment_d_delayed_services.json")
+        }
         "e" | "human" | "intervention" | "exp_e" => exp!("experiment_e_human_intervention.json"),
-        "f" | "incomplete" | "incomplete_info" | "exp_f" => exp!("experiment_f_incomplete_info.json"),
+        "f" | "incomplete" | "incomplete_info" | "exp_f" => {
+            exp!("experiment_f_incomplete_info.json")
+        }
         "g" => exp!("experiment_g_mixed_composition.json"),
         "h" => exp!("experiment_h_information_pieces.json"),
         "i" => exp!("experiment_i_symmetric_mixed.json"),
@@ -96,19 +103,29 @@ pub fn experiment_json(name: &str) -> Result<Cow<'static, str>, String> {
 /// Parse both halves of an experiment file.
 pub fn load_experiment(name: &str) -> Result<(ExperimentConfig, GroundExperimentExt), String> {
     let raw = experiment_json(name)?;
-    let mut config = serde_json::from_str(&raw).map_err(|e| format!("invalid experiment config: {e}"))?;
-    let ext = serde_json::from_str(&raw).map_err(|e| format!("invalid GroundSim experiment settings: {e}"))?;
+    let mut config =
+        serde_json::from_str(&raw).map_err(|e| format!("invalid experiment config: {e}"))?;
+    let ext = serde_json::from_str(&raw)
+        .map_err(|e| format!("invalid GroundSim experiment settings: {e}"))?;
     apply_board_duration(&mut config, &ext)?;
     Ok((config, ext))
 }
 
 /// Every arm of an experiment: each entry of the file's `arms` array is a JSON object whose fields
 /// replace the experiment's top-level fields. A file without arms yields one arm named `default`.
-pub fn load_experiment_arms(name: &str) -> Result<Vec<(String, ExperimentConfig, GroundExperimentExt)>, String> {
-    let raw: Value = serde_json::from_str(&experiment_json(name)?).map_err(|e| format!("invalid experiment JSON: {e}"))?;
-    let arms = raw.get("arms").and_then(Value::as_array).cloned().unwrap_or_default();
+pub fn load_experiment_arms(
+    name: &str,
+) -> Result<Vec<(String, ExperimentConfig, GroundExperimentExt)>, String> {
+    let raw: Value = serde_json::from_str(&experiment_json(name)?)
+        .map_err(|e| format!("invalid experiment JSON: {e}"))?;
+    let arms = raw
+        .get("arms")
+        .and_then(Value::as_array)
+        .cloned()
+        .unwrap_or_default();
     let parse = |label: &str, doc: Value| -> Result<_, String> {
-        let mut config = serde_json::from_value(doc.clone()).map_err(|e| format!("arm '{label}': {e}"))?;
+        let mut config =
+            serde_json::from_value(doc.clone()).map_err(|e| format!("arm '{label}': {e}"))?;
         let ext = serde_json::from_value(doc).map_err(|e| format!("arm '{label}': {e}"))?;
         apply_board_duration(&mut config, &ext)?;
         Ok((label.to_owned(), config, ext))
@@ -122,7 +139,10 @@ pub fn load_experiment_arms(name: &str) -> Result<Vec<(String, ExperimentConfig,
             for (key, value) in arm.as_object().ok_or("experiment arm must be an object")? {
                 doc[key] = value.clone();
             }
-            parse(arm["name"].as_str().ok_or("experiment arm needs a name")?, doc)
+            parse(
+                arm["name"].as_str().ok_or("experiment arm needs a name")?,
+                doc,
+            )
         })
         .collect()
 }
@@ -131,9 +151,16 @@ pub fn load_experiment_arms(name: &str) -> Result<Vec<(String, ExperimentConfig,
 pub fn load_scenario(name: &str) -> Result<Scenario, String> {
     let raw: Cow<'static, str> = match name {
         "hybrid" => return load_groundsim_hybrid_scenario(),
-        "armor" => Cow::Borrowed(include_str!("../data/hybrid/ground-hybrid-armor-scenario.json")),
-        "armor-n" => Cow::Borrowed(include_str!("../data/hybrid/ground-hybrid-armor-scenario-n.json")),
-        path => Cow::Owned(std::fs::read_to_string(path).map_err(|e| format!("cannot read scenario '{path}': {e}"))?),
+        "armor" => Cow::Borrowed(include_str!(
+            "../data/hybrid/ground-hybrid-armor-scenario.json"
+        )),
+        "armor-n" => Cow::Borrowed(include_str!(
+            "../data/hybrid/ground-hybrid-armor-scenario-n.json"
+        )),
+        path => Cow::Owned(
+            std::fs::read_to_string(path)
+                .map_err(|e| format!("cannot read scenario '{path}': {e}"))?,
+        ),
     };
     serde_json::from_str(&raw).map_err(|e| format!("invalid scenario '{name}': {e}"))
 }
@@ -142,11 +169,16 @@ pub fn load_scenario(name: &str) -> Result<Scenario, String> {
 /// 2.1 kind. Scenarios without them validate against exactly the pre-2.1 metamodel.
 pub fn load_metamodel_for(scenario: &Scenario) -> Result<Metamodel, String> {
     let base = load_groundsim_hybrid_metamodel()?;
-    let mut model = if !scenario.entities.iter().any(|e| matches!(e.kind.as_str(), "ArmoredUnit" | "AerialUnit")) {
+    let mut model = if !scenario
+        .entities
+        .iter()
+        .any(|e| matches!(e.kind.as_str(), "ArmoredUnit" | "AerialUnit"))
+    {
         base
     } else {
-        let layer: Metamodel = serde_json::from_str(include_str!("../data/hybrid/ground-armor-layer.json"))
-            .map_err(|e| format!("invalid GroundSim 2.1 piece layer: {e}"))?;
+        let layer: Metamodel =
+            serde_json::from_str(include_str!("../data/hybrid/ground-armor-layer.json"))
+                .map_err(|e| format!("invalid GroundSim 2.1 piece layer: {e}"))?;
         Metamodel::compose(&[&base, &layer])?
     };
     // Position bounds are written for the stock boards; raise them (never lower) to fit a scaled
@@ -154,7 +186,11 @@ pub fn load_metamodel_for(scenario: &Scenario) -> Result<Metamodel, String> {
     if let Some(b) = scenario_board(scenario) {
         for ty in model.types.values_mut() {
             for (axis, size) in [("x", b.width), ("y", b.height)] {
-                if let Some(max) = ty.constraints.get_mut(axis).and_then(|c| c.maximum.as_mut()) {
+                if let Some(max) = ty
+                    .constraints
+                    .get_mut(axis)
+                    .and_then(|c| c.maximum.as_mut())
+                {
                     *max = (*max).max(size - 1);
                 }
             }
@@ -164,7 +200,10 @@ pub fn load_metamodel_for(scenario: &Scenario) -> Result<Metamodel, String> {
 }
 
 fn ordinal(id: &str) -> u64 {
-    id.rsplit('-').next().and_then(|n| n.parse().ok()).unwrap_or(u64::MAX)
+    id.rsplit('-')
+        .next()
+        .and_then(|n| n.parse().ok())
+        .unwrap_or(u64::MAX)
 }
 
 /// Field only the requested number of pieces per side and kind, removing the rest together with
@@ -182,15 +221,22 @@ pub fn apply_composition(
                 .filter(|e| &e.kind == kind && text(e, "team") == team)
                 .collect();
             if ids.len() < *count {
-                return Err(format!("scenario has {} {kind} for {team}, composition asks for {count}", ids.len()));
+                return Err(format!(
+                    "scenario has {} {kind} for {team}, composition asks for {count}",
+                    ids.len()
+                ));
             }
             ids.sort_by_key(|e| (ordinal(&e.id), e.id.clone()));
             removed.extend(ids[*count..].iter().map(|e| e.id.clone()));
         }
     }
     scenario.entities.retain(|e| !removed.contains(&e.id));
-    let dropped_goals: Vec<String> =
-        scenario.goals.iter().filter(|g| removed.contains(&g.owner)).map(|g| g.id.clone()).collect();
+    let dropped_goals: Vec<String> = scenario
+        .goals
+        .iter()
+        .filter(|g| removed.contains(&g.owner))
+        .map(|g| g.id.clone())
+        .collect();
     scenario.goals.retain(|g| !removed.contains(&g.owner));
     for g in &mut scenario.goals {
         g.subgoals.retain(|id| !dropped_goals.contains(id));
@@ -210,18 +256,27 @@ pub fn scenario_board(scenario: &Scenario) -> Option<BoardSize> {
         .entities
         .iter()
         .find(|e| e.kind == "Environment")
-        .map(|e| BoardSize { width: crate::number(e, "width"), height: crate::number(e, "height") })
+        .map(|e| BoardSize {
+            width: crate::number(e, "width"),
+            height: crate::number(e, "height"),
+        })
 }
 
 /// Time limit on a scaled board: the file's limit times the growth of `width + height` (the
 /// board's Manhattan diameter, i.e. how far pieces must travel to make contact), rounded up.
 pub fn board_duration(base_ticks: u64, from: BoardSize, to: BoardSize) -> u64 {
-    let (a, b) = ((from.width + from.height).max(1) as u64, (to.width + to.height).max(1) as u64);
+    let (a, b) = (
+        (from.width + from.height).max(1) as u64,
+        (to.width + to.height).max(1) as u64,
+    );
     (base_ticks * b).div_ceil(a)
 }
 
 /// With `board` set, replace the file's time limit by `board_duration` of it.
-fn apply_board_duration(config: &mut ExperimentConfig, ext: &GroundExperimentExt) -> Result<(), String> {
+fn apply_board_duration(
+    config: &mut ExperimentConfig,
+    ext: &GroundExperimentExt,
+) -> Result<(), String> {
     if let Some(to) = ext.board {
         let scenario = load_scenario(ext.scenario.as_deref().unwrap_or("hybrid"))?;
         let from = scenario_board(&scenario).ok_or("scenario has no Environment board size")?;
@@ -257,15 +312,25 @@ pub fn scale_board(scenario: &mut Scenario, width: i64, height: i64) -> Result<(
         if e.kind == "Environment" {
             e.properties.insert("width".into(), width.into());
             e.properties.insert("height".into(), height.into());
-            e.properties.insert("name".into(), format!("Grid{width}x{height}").into());
+            e.properties
+                .insert("name".into(), format!("Grid{width}x{height}").into());
             continue;
         }
-        let (Some(x), Some(y)) = (e.properties.get("x").and_then(Value::as_i64), e.properties.get("y").and_then(Value::as_i64)) else {
+        let (Some(x), Some(y)) = (
+            e.properties.get("x").and_then(Value::as_i64),
+            e.properties.get("y").and_then(Value::as_i64),
+        ) else {
             continue;
         };
-        let (nx, ny) = (scale_axis(x, from.width, width), scale_axis(y, from.height, height));
+        let (nx, ny) = (
+            scale_axis(x, from.width, width),
+            scale_axis(y, from.height, height),
+        );
         if !seen.insert((nx, ny)) {
-            return Err(format!("board {width}x{height}: '{}' would share cell ({nx}, {ny})", e.id));
+            return Err(format!(
+                "board {width}x{height}: '{}' would share cell ({nx}, {ny})",
+                e.id
+            ));
         }
         e.properties.insert("x".into(), nx.into());
         e.properties.insert("y".into(), ny.into());
@@ -274,15 +339,24 @@ pub fn scale_board(scenario: &mut Scenario, width: i64, height: i64) -> Result<(
 }
 
 /// Total reporting cost of the pieces `team` fields (kinds without a listed cost count as 0).
-pub fn fielded_cost<'a>(entities: impl Iterator<Item = &'a Entity>, team: &str, costs: &BTreeMap<String, f64>) -> f64 {
-    entities.filter(|e| text(e, "team") == team).filter_map(|e| costs.get(&e.kind)).sum()
+pub fn fielded_cost<'a>(
+    entities: impl Iterator<Item = &'a Entity>,
+    team: &str,
+    costs: &BTreeMap<String, f64>,
+) -> f64 {
+    entities
+        .filter(|e| text(e, "team") == team)
+        .filter_map(|e| costs.get(&e.kind))
+        .sum()
 }
 
 /// `TeamBehaviour` with every trained policy file loaded (the plain constructor uses untrained
 /// seeded networks for the neural doctrines).
 pub fn trained_team_behaviour(red: Doctrine, blue: Doctrine) -> Result<TeamBehaviour, String> {
     fn load<T: serde::de::DeserializeOwned>(raw: &str) -> Result<Arc<T>, String> {
-        serde_json::from_str(raw).map(Arc::new).map_err(|e| format!("invalid policy file: {e}"))
+        serde_json::from_str(raw)
+            .map(Arc::new)
+            .map_err(|e| format!("invalid policy file: {e}"))
     }
     let mut behaviour = TeamBehaviour::new(red, blue)
         .with_mlp_policy(load(include_str!("../data/mlp-policy.json"))?)
@@ -333,7 +407,11 @@ pub fn kind_agent_weights() -> Value {
 }
 
 /// Turn on the kind-specific agents for the sides that asked for them (`+kinds`).
-pub fn with_kind_agents<B>(behaviour: HybridGroundBehaviour<B>, red_kinds: bool, blue_kinds: bool) -> HybridGroundBehaviour<B> {
+pub fn with_kind_agents<B>(
+    behaviour: HybridGroundBehaviour<B>,
+    red_kinds: bool,
+    blue_kinds: bool,
+) -> HybridGroundBehaviour<B> {
     let armor = |on: bool| on.then(|| ArmorPolicy::for_agent().0);
     let aerial = |on: bool| on.then(|| AerialPolicy::for_agent().0);
     behaviour
@@ -342,7 +420,10 @@ pub fn with_kind_agents<B>(behaviour: HybridGroundBehaviour<B>, red_kinds: bool,
 }
 
 /// Scenario and metamodel for an experiment, ready for a coordinator.
-pub fn prepare_scenario(config: &ExperimentConfig, ext: &GroundExperimentExt) -> Result<(Metamodel, Scenario), String> {
+pub fn prepare_scenario(
+    config: &ExperimentConfig,
+    ext: &GroundExperimentExt,
+) -> Result<(Metamodel, Scenario), String> {
     let mut scenario = load_scenario(ext.scenario.as_deref().unwrap_or("hybrid"))?;
     apply_composition(&mut scenario, &ext.composition)?;
     if let Some(b) = ext.board {
@@ -365,7 +446,12 @@ pub fn build_experiment<B: Behaviour, P: Publisher>(
     base_behaviour: B,
     publisher: P,
 ) -> Result<GroundHybridCoordinator<B, P>, String> {
-    build_experiment_with(config, ext, HybridGroundBehaviour::new(base_behaviour), publisher)
+    build_experiment_with(
+        config,
+        ext,
+        HybridGroundBehaviour::new(base_behaviour),
+        publisher,
+    )
 }
 
 /// `build_experiment` with an already configured hybrid behaviour (kind agents, trainers).
@@ -393,7 +479,10 @@ pub fn build_experiment_with<B: Behaviour, P: Publisher>(
 }
 
 /// Resources held by `team`'s pieces, per resource (conservation checks and the scorecard).
-pub fn held_resources<'a>(entities: impl Iterator<Item = &'a Entity>, team: &str) -> BTreeMap<String, i64> {
+pub fn held_resources<'a>(
+    entities: impl Iterator<Item = &'a Entity>,
+    team: &str,
+) -> BTreeMap<String, i64> {
     let mut out = BTreeMap::new();
     for e in entities.filter(|e| text(e, "team") == team) {
         for (res, amount) in &e.resources {

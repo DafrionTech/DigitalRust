@@ -44,15 +44,25 @@ impl Publisher for TrackPub {
             "hybrid.resource_transferred" => {
                 *t.log_deliv.entry(actor.clone()).or_insert(0) += 1;
                 if let Some(target) = event.payload.get("target").and_then(|v| v.as_str()) {
-                    t.log_targets.entry(actor.clone()).or_default().insert(target.to_owned());
+                    t.log_targets
+                        .entry(actor.clone())
+                        .or_default()
+                        .insert(target.to_owned());
                 }
             }
             "hybrid.medical_completed" => {
                 *t.med_heals.entry(actor.clone()).or_insert(0) += 1;
-                let hp = event.payload.get("medical_used").and_then(|v| v.as_u64()).unwrap_or(0);
+                let hp = event
+                    .payload
+                    .get("medical_used")
+                    .and_then(|v| v.as_u64())
+                    .unwrap_or(0);
                 *t.med_hp.entry(actor.clone()).or_insert(0) += hp;
                 if let Some(target) = event.payload.get("target").and_then(|v| v.as_str()) {
-                    t.med_targets.entry(actor.clone()).or_default().insert(target.to_owned());
+                    t.med_targets
+                        .entry(actor.clone())
+                        .or_default()
+                        .insert(target.to_owned());
                 }
             }
             _ => {}
@@ -109,22 +119,58 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     }
     let failed_games = std::sync::atomic::AtomicU64::new(0);
     let cfgs: [(&str, ExperimentConfig); 6] = [
-        ("A (Baseline)", serde_json::from_str(include_str!("../../data/hybrid/experiments/experiment_a_baseline.json"))?),
-        ("B (Scarcity)", serde_json::from_str(include_str!("../../data/hybrid/experiments/experiment_b_scarcity.json"))?),
-        ("C (Disruption)", serde_json::from_str(include_str!("../../data/hybrid/experiments/experiment_c_disruption.json"))?),
-        ("D (Delayed Svc)", serde_json::from_str(include_str!("../../data/hybrid/experiments/experiment_d_delayed_services.json"))?),
-        ("E (Intervention)", serde_json::from_str(include_str!("../../data/hybrid/experiments/experiment_e_human_intervention.json"))?),
-        ("F (Delayed Info)", serde_json::from_str(include_str!("../../data/hybrid/experiments/experiment_f_incomplete_info.json"))?),
+        (
+            "A (Baseline)",
+            serde_json::from_str(include_str!(
+                "../../data/hybrid/experiments/experiment_a_baseline.json"
+            ))?,
+        ),
+        (
+            "B (Scarcity)",
+            serde_json::from_str(include_str!(
+                "../../data/hybrid/experiments/experiment_b_scarcity.json"
+            ))?,
+        ),
+        (
+            "C (Disruption)",
+            serde_json::from_str(include_str!(
+                "../../data/hybrid/experiments/experiment_c_disruption.json"
+            ))?,
+        ),
+        (
+            "D (Delayed Svc)",
+            serde_json::from_str(include_str!(
+                "../../data/hybrid/experiments/experiment_d_delayed_services.json"
+            ))?,
+        ),
+        (
+            "E (Intervention)",
+            serde_json::from_str(include_str!(
+                "../../data/hybrid/experiments/experiment_e_human_intervention.json"
+            ))?,
+        ),
+        (
+            "F (Delayed Info)",
+            serde_json::from_str(include_str!(
+                "../../data/hybrid/experiments/experiment_f_incomplete_info.json"
+            ))?,
+        ),
     ];
 
     let use_v5 = std::env::args().any(|a| a == "--v5" || a == "v5");
     let fighter_label = if use_v5 { "V5" } else { "V4" };
     let v4: Arc<MlpV3Policy> = if use_v5 {
-        Arc::new(serde_json::from_str(include_str!("../../data/mlp5-policy.json"))?)
+        Arc::new(serde_json::from_str(include_str!(
+            "../../data/mlp5-policy.json"
+        ))?)
     } else {
-        Arc::new(serde_json::from_str(include_str!("../../data/mlp4-policy.json"))?)
+        Arc::new(serde_json::from_str(include_str!(
+            "../../data/mlp4-policy.json"
+        ))?)
     };
-    let v3: Arc<MlpV3Policy> = Arc::new(serde_json::from_str(include_str!("../../data/mlp3-policy.json"))?);
+    let v3: Arc<MlpV3Policy> = Arc::new(serde_json::from_str(include_str!(
+        "../../data/mlp3-policy.json"
+    ))?);
     let log_v4 = LogV4Policy::load_default().to_support_policy();
     let med_v4 = MedV4Policy::load_default().to_support_policy();
     let legacy_sup = SupportPolicy::load_default();
@@ -138,7 +184,9 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         jobs.push((scen_idx, seed, false));
     }
 
-    let threads = std::thread::available_parallelism().map(|n| n.get()).unwrap_or(4);
+    let threads = std::thread::available_parallelism()
+        .map(|n| n.get())
+        .unwrap_or(4);
     let start = Instant::now();
     let job_idx = Arc::new(Mutex::new(0usize));
     let per_scen = Arc::new(Mutex::new([BenchStats::default(); 6]));
@@ -183,7 +231,11 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                     // Assign individual per-unit V4 neural agents on V4 side, V3 on V3 side.
                     let mut unit_mlps = BTreeMap::new();
                     let mut unit_sup = BTreeMap::new();
-                    let (v4_prefix, v3_prefix) = if v4_is_red { ("red", "blue") } else { ("blue", "red") };
+                    let (v4_prefix, v3_prefix) = if v4_is_red {
+                        ("red", "blue")
+                    } else {
+                        ("blue", "red")
+                    };
                     for i in 1..=10 {
                         unit_mlps.insert(format!("{v4_prefix}-{i}"), v4.clone());
                     }
@@ -198,7 +250,8 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                     let inner = TeamBehaviour::new(Doctrine::Mlp3, Doctrine::Mlp3)
                         .with_mlp3_policy(v3.clone())
                         .with_unit_mlp_policies(unit_mlps);
-                    let behaviour = HybridGroundBehaviour::new(inner).with_unit_support_policies(unit_sup);
+                    let behaviour =
+                        HybridGroundBehaviour::new(inner).with_unit_support_policies(unit_sup);
                     let sd = SimlinAdapter::from_xmile(load_groundsim_xmile()).expect("xmile");
                     let bindings = load_groundsim_bindings().expect("bindings");
                     let tracker = TrackPub::default();
@@ -228,16 +281,33 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                     let mut b_sc = 0i64;
                     for e in coord.simulation.world.entities.values() {
                         if e.kind == "GroundUnit" {
-                            let team = e.properties.get("team").and_then(|v| v.as_str()).unwrap_or("");
-                            let sc = e.properties.get("score").and_then(|v| v.as_i64()).unwrap_or(0);
-                            let alive = e.properties.get("destroyed").and_then(|v| v.as_bool()) != Some(true)
-                                && e.properties.get("shield").and_then(|v| v.as_i64()).unwrap_or(0) > 0;
+                            let team = e
+                                .properties
+                                .get("team")
+                                .and_then(|v| v.as_str())
+                                .unwrap_or("");
+                            let sc = e
+                                .properties
+                                .get("score")
+                                .and_then(|v| v.as_i64())
+                                .unwrap_or(0);
+                            let alive = e.properties.get("destroyed").and_then(|v| v.as_bool())
+                                != Some(true)
+                                && e.properties
+                                    .get("shield")
+                                    .and_then(|v| v.as_i64())
+                                    .unwrap_or(0)
+                                    > 0;
                             if team == "red" {
                                 r_sc += sc;
-                                if alive { r_alive += 1; }
+                                if alive {
+                                    r_alive += 1;
+                                }
                             } else if team == "blue" {
                                 b_sc += sc;
-                                if alive { b_alive += 1; }
+                                if alive {
+                                    b_alive += 1;
+                                }
                             }
                         }
                     }
@@ -263,11 +333,18 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                     let (r_lu, r_ld, r_mh, r_mhp) = team_sup("red");
                     let (b_lu, b_ld, b_mh, b_mhp) = team_sup("blue");
 
-                    let (v4a, v3a, v4s, v3s, v4lu, v3lu, v4ld, v3ld, v4mh, v3mh, v4mhp, v3mhp) = if v4_is_red {
-                        (r_alive, b_alive, r_sc, b_sc, r_lu, b_lu, r_ld, b_ld, r_mh, b_mh, r_mhp, b_mhp)
-                    } else {
-                        (b_alive, r_alive, b_sc, r_sc, b_lu, r_lu, b_ld, r_ld, b_mh, r_mh, b_mhp, r_mhp)
-                    };
+                    let (v4a, v3a, v4s, v3s, v4lu, v3lu, v4ld, v3ld, v4mh, v3mh, v4mhp, v3mhp) =
+                        if v4_is_red {
+                            (
+                                r_alive, b_alive, r_sc, b_sc, r_lu, b_lu, r_ld, b_ld, r_mh, b_mh,
+                                r_mhp, b_mhp,
+                            )
+                        } else {
+                            (
+                                b_alive, r_alive, b_sc, r_sc, b_lu, r_lu, b_ld, r_ld, b_mh, r_mh,
+                                b_mhp, r_mhp,
+                            )
+                        };
 
                     let st = &mut local[si];
                     st.games += 1;
@@ -393,8 +470,18 @@ fn experiment_main(args: &[String]) -> Result<(), String> {
         return Ok(());
     }
     const FLAGS: [&str; 12] = [
-        "--experiment", "--arm", "--scenario", "--seeds", "--seed-start", "--red-agent", "--blue-agent",
-        "--observation-mode", "--duration-ticks", "--scoring", "--threads", "--output",
+        "--experiment",
+        "--arm",
+        "--scenario",
+        "--seeds",
+        "--seed-start",
+        "--red-agent",
+        "--blue-agent",
+        "--observation-mode",
+        "--duration-ticks",
+        "--scoring",
+        "--threads",
+        "--output",
     ];
     let mut i = 0;
     while i < args.len() {
@@ -404,15 +491,29 @@ fn experiment_main(args: &[String]) -> Result<(), String> {
             other => return Err(format!("unknown or incomplete argument '{other}'\n{USAGE}")),
         }
     }
-    let option = |flag: &str| args.iter().position(|a| a == flag).and_then(|i| args.get(i + 1)).cloned();
+    let option = |flag: &str| {
+        args.iter()
+            .position(|a| a == flag)
+            .and_then(|i| args.get(i + 1))
+            .cloned()
+    };
     let number = |flag: &str| -> Result<Option<u64>, String> {
-        option(flag).map(|v| v.parse().map_err(|_| format!("{flag} needs a non-negative integer, got '{v}'"))).transpose()
+        option(flag)
+            .map(|v| {
+                v.parse()
+                    .map_err(|_| format!("{flag} needs a non-negative integer, got '{v}'"))
+            })
+            .transpose()
     };
     let experiment = option("--experiment").ok_or("--experiment is required")?;
     let mirror = args.iter().any(|a| a == "--mirror");
     let seeds = number("--seeds")?.unwrap_or(10);
     let threads = number("--threads")?.map_or_else(
-        || std::thread::available_parallelism().map_or(4, |n| n.get()).min(8),
+        || {
+            std::thread::available_parallelism()
+                .map_or(4, |n| n.get())
+                .min(8)
+        },
         |n| (n as usize).max(1),
     );
     for flag in ["--red-agent", "--blue-agent"] {
@@ -434,12 +535,24 @@ fn experiment_main(args: &[String]) -> Result<(), String> {
     let mut manifest_arms = Vec::new();
     let mut uses_kinds = false;
     for (arm, mut config, mut ext) in arms {
-        if let Some(v) = option("--scenario") { ext.scenario = Some(v); }
-        if let Some(v) = option("--red-agent") { ext.red_agent = Some(v); }
-        if let Some(v) = option("--blue-agent") { ext.blue_agent = Some(v); }
-        if let Some(v) = option("--observation-mode") { ext.observation = groundsim::observation::ObservationPolicy::parse(&v)?; }
-        if let Some(v) = option("--scoring") { ext.scoring = Some(groundsim::result::ScoringRule::parse(&v)?); }
-        if let Some(v) = number("--duration-ticks")? { config.duration_ticks = v; }
+        if let Some(v) = option("--scenario") {
+            ext.scenario = Some(v);
+        }
+        if let Some(v) = option("--red-agent") {
+            ext.red_agent = Some(v);
+        }
+        if let Some(v) = option("--blue-agent") {
+            ext.blue_agent = Some(v);
+        }
+        if let Some(v) = option("--observation-mode") {
+            ext.observation = groundsim::observation::ObservationPolicy::parse(&v)?;
+        }
+        if let Some(v) = option("--scoring") {
+            ext.scoring = Some(groundsim::result::ScoringRule::parse(&v)?);
+        }
+        if let Some(v) = number("--duration-ticks")? {
+            config.duration_ticks = v;
+        }
         let seed_start = number("--seed-start")?.unwrap_or(config.seed);
         // Fail fast on an unknown agent or a retrained network whose file was not produced.
         for agent in [&ext.red_agent, &ext.blue_agent].into_iter().flatten() {
@@ -454,8 +567,19 @@ fn experiment_main(args: &[String]) -> Result<(), String> {
             "duration_ticks": config.duration_ticks, "settings": ext,
         }));
         for seed in seed_start..seed_start + seeds {
-            for mirrored in if mirror { vec![false, true] } else { vec![false] } {
-                jobs.push(GameSpec { experiment: experiment.clone(), arm: arm.clone(), config: config.clone(), ext: ext.clone(), seed, mirrored });
+            for mirrored in if mirror {
+                vec![false, true]
+            } else {
+                vec![false]
+            } {
+                jobs.push(GameSpec {
+                    experiment: experiment.clone(),
+                    arm: arm.clone(),
+                    config: config.clone(),
+                    ext: ext.clone(),
+                    seed,
+                    mirrored,
+                });
             }
         }
     }
@@ -465,19 +589,21 @@ fn experiment_main(args: &[String]) -> Result<(), String> {
     let done: Mutex<Vec<(usize, Result<Value, String>)>> = Mutex::new(Vec::new());
     std::thread::scope(|scope| {
         for _ in 0..threads.min(jobs.len()) {
-            scope.spawn(|| loop {
-                let k = {
-                    let mut idx = next.lock().unwrap();
-                    if *idx >= jobs.len() {
-                        break;
-                    }
-                    *idx += 1;
-                    *idx - 1
-                };
-                // A panicking game is a failed game, not a crashed tournament.
-                let outcome = std::panic::catch_unwind(|| run_game(&jobs[k]))
-                    .unwrap_or_else(|_| Err("simulation panicked".into()));
-                done.lock().unwrap().push((k, outcome));
+            scope.spawn(|| {
+                loop {
+                    let k = {
+                        let mut idx = next.lock().unwrap();
+                        if *idx >= jobs.len() {
+                            break;
+                        }
+                        *idx += 1;
+                        *idx - 1
+                    };
+                    // A panicking game is a failed game, not a crashed tournament.
+                    let outcome = std::panic::catch_unwind(|| run_game(&jobs[k]))
+                        .unwrap_or_else(|_| Err("simulation panicked".into()));
+                    done.lock().unwrap().push((k, outcome));
+                }
             });
         }
     });
@@ -486,7 +612,11 @@ fn experiment_main(args: &[String]) -> Result<(), String> {
 
     let mut report_arms = Vec::new();
     let mut failed_total = 0;
-    println!("=== GroundSim 2.1 experiment '{experiment}': {} games, {threads} threads, {:.1}s ===", jobs.len(), start.elapsed().as_secs_f64());
+    println!(
+        "=== GroundSim 2.1 experiment '{experiment}': {} games, {threads} threads, {:.1}s ===",
+        jobs.len(),
+        start.elapsed().as_secs_f64()
+    );
     for arm in &manifest_arms {
         let name = arm["arm"].as_str().unwrap_or_default();
         let (mut games, mut failed) = (Vec::new(), Vec::new());
@@ -506,22 +636,37 @@ fn experiment_main(args: &[String]) -> Result<(), String> {
             agents["red_agent"].as_str().unwrap_or("utility"),
             agents["blue_agent"].as_str().unwrap_or("utility"),
             agents["observation"].as_str().unwrap_or("legacy"),
-            summary["completed_games"], summary["failed_games"], s["wins"], s["losses"], s["draws"],
+            summary["completed_games"],
+            summary["failed_games"],
+            s["wins"],
+            s["losses"],
+            s["draws"],
             p["win_score_mean"].as_f64().unwrap_or(f64::NAN),
             p["win_score_bootstrap_95"][0].as_f64().unwrap_or(f64::NAN),
             p["win_score_bootstrap_95"][1].as_f64().unwrap_or(f64::NAN),
             p["points_diff_mean"].as_f64().unwrap_or(f64::NAN),
-            p["points_diff_bootstrap_95"][0].as_f64().unwrap_or(f64::NAN),
-            p["points_diff_bootstrap_95"][1].as_f64().unwrap_or(f64::NAN),
-            summary["side_assignment"]["red_wins"], summary["side_assignment"]["blue_wins"], summary["side_assignment"]["draws"],
+            p["points_diff_bootstrap_95"][0]
+                .as_f64()
+                .unwrap_or(f64::NAN),
+            p["points_diff_bootstrap_95"][1]
+                .as_f64()
+                .unwrap_or(f64::NAN),
+            summary["side_assignment"]["red_wins"],
+            summary["side_assignment"]["blue_wins"],
+            summary["side_assignment"]["draws"],
         );
         for f in &failed {
-            println!("    FAILED seed {} mirrored {}: {}", f["seed"], f["mirrored"], f["error"]);
+            println!(
+                "    FAILED seed {} mirrored {}: {}",
+                f["seed"], f["mirrored"], f["error"]
+            );
         }
         report_arms.push(json!({ "arm": name, "manifest": arm, "summary": summary, "failed": failed, "games": games }));
     }
     if failed_total > 0 {
-        println!("  {failed_total} failed games are listed above and excluded from every statistic");
+        println!(
+            "  {failed_total} failed games are listed above and excluded from every statistic"
+        );
     }
     const SKIP: [&str; 2] = ["--output", "--threads"];
     let report = json!({
@@ -551,8 +696,12 @@ fn experiment_main(args: &[String]) -> Result<(), String> {
         "timing": { "wall_seconds": start.elapsed().as_secs_f64(), "threads": threads },
     });
     if let Some(path) = option("--output") {
-        if let Some(dir) = std::path::Path::new(&path).parent().filter(|d| !d.as_os_str().is_empty()) {
-            std::fs::create_dir_all(dir).map_err(|e| format!("cannot create {}: {e}", dir.display()))?;
+        if let Some(dir) = std::path::Path::new(&path)
+            .parent()
+            .filter(|d| !d.as_os_str().is_empty())
+        {
+            std::fs::create_dir_all(dir)
+                .map_err(|e| format!("cannot create {}: {e}", dir.display()))?;
         }
         let text = serde_json::to_string_pretty(&report).map_err(|e| e.to_string())?;
         std::fs::write(&path, text + "\n").map_err(|e| format!("cannot write {path}: {e}"))?;

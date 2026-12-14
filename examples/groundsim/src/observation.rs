@@ -68,11 +68,16 @@ impl ObservationPolicy {
     pub fn parse(raw: &str) -> Result<Self, String> {
         if !raw.contains('=') {
             let mode = ObservationMode::parse(raw)?;
-            return Ok(Self { red: mode, blue: mode });
+            return Ok(Self {
+                red: mode,
+                blue: mode,
+            });
         }
         let mut policy = Self::default();
         for part in raw.split(',') {
-            let (side, mode) = part.split_once('=').ok_or_else(|| format!("bad observation policy '{raw}'"))?;
+            let (side, mode) = part
+                .split_once('=')
+                .ok_or_else(|| format!("bad observation policy '{raw}'"))?;
             match side.trim() {
                 "red" => policy.red = ObservationMode::parse(mode)?,
                 "blue" => policy.blue = ObservationMode::parse(mode)?,
@@ -90,12 +95,21 @@ impl ObservationPolicy {
     fn max_delay(&self) -> Option<u64> {
         [self.red, self.blue]
             .into_iter()
-            .filter_map(|m| if let ObservationMode::Delayed(n) = m { Some(n) } else { None })
+            .filter_map(|m| {
+                if let ObservationMode::Delayed(n) = m {
+                    Some(n)
+                } else {
+                    None
+                }
+            })
             .max()
     }
     /// Same policy with the sides exchanged (mirrored benchmark games).
     pub fn swapped(&self) -> Self {
-        Self { red: self.blue, blue: self.red }
+        Self {
+            red: self.blue,
+            blue: self.red,
+        }
     }
 }
 impl TryFrom<String> for ObservationPolicy {
@@ -106,7 +120,11 @@ impl TryFrom<String> for ObservationPolicy {
 }
 impl From<ObservationPolicy> for String {
     fn from(p: ObservationPolicy) -> String {
-        if p.red == p.blue { p.red.label() } else { format!("red={},blue={}", p.red.label(), p.blue.label()) }
+        if p.red == p.blue {
+            p.red.label()
+        } else {
+            format!("red={},blue={}", p.red.label(), p.blue.label())
+        }
     }
 }
 
@@ -131,10 +149,17 @@ fn is_hostile_piece(e: &Entity, team: &str) -> bool {
         return false;
     }
     kinds::alive(e)
-        || (e.kind == "SupplyDepot" && e.properties.get("destroyed").and_then(Value::as_bool) != Some(true))
+        || (e.kind == "SupplyDepot"
+            && e.properties.get("destroyed").and_then(Value::as_bool) != Some(true))
 }
 
-fn current_picture(entities: &[Entity], team: &str, spotters: &[&Entity], perfect: bool, tick: u64) -> Vec<Sighting> {
+fn current_picture(
+    entities: &[Entity],
+    team: &str,
+    spotters: &[&Entity],
+    perfect: bool,
+    tick: u64,
+) -> Vec<Sighting> {
     let mut out: Vec<Sighting> = entities
         .iter()
         .filter(|e| is_hostile_piece(e, team))
@@ -166,13 +191,23 @@ fn current_picture(entities: &[Entity], team: &str, spotters: &[&Entity], perfec
 /// `viewer` is the observing piece; `None` asks for the side-level picture (a commander who
 /// fuses every friendly report, for whom `Local` and `Shared` are the same thing).
 /// `Legacy` returns the shared picture so callers that reach here in legacy mode stay sane.
-pub fn picture(entities: &[Entity], team: &str, viewer: Option<&Entity>, mode: ObservationMode, tick: u64) -> Vec<Sighting> {
-    let friends: Vec<&Entity> =
-        entities.iter().filter(|e| kinds::alive(e) && text(e, "team") == team).collect();
+pub fn picture(
+    entities: &[Entity],
+    team: &str,
+    viewer: Option<&Entity>,
+    mode: ObservationMode,
+    tick: u64,
+) -> Vec<Sighting> {
+    let friends: Vec<&Entity> = entities
+        .iter()
+        .filter(|e| kinds::alive(e) && text(e, "team") == team)
+        .collect();
     let own: Vec<&Entity> = viewer.into_iter().collect();
     match mode {
         ObservationMode::Perfect => current_picture(entities, team, &friends, true, tick),
-        ObservationMode::Shared | ObservationMode::Legacy => current_picture(entities, team, &friends, false, tick),
+        ObservationMode::Shared | ObservationMode::Legacy => {
+            current_picture(entities, team, &friends, false, tick)
+        }
         ObservationMode::Local => match viewer {
             None => current_picture(entities, team, &friends, false, tick),
             Some(v) => {
@@ -180,7 +215,11 @@ pub fn picture(entities: &[Entity], team: &str, viewer: Option<&Entity>, mode: O
                     .iter()
                     .copied()
                     .filter(|f| {
-                        f.id == v.id || f.properties.get("shares_sightings").and_then(Value::as_bool) == Some(true)
+                        f.id == v.id
+                            || f.properties
+                                .get("shares_sightings")
+                                .and_then(Value::as_bool)
+                                == Some(true)
                     })
                     .collect();
                 current_picture(entities, team, &spotters, false, tick)
@@ -195,11 +234,14 @@ pub fn picture(entities: &[Entity], team: &str, viewer: Option<&Entity>, mode: O
                 .and_then(|h| h.get(team))
                 .and_then(Value::as_array)
                 .and_then(|rows| {
-                    rows.iter().rev().find(|row| row["tick"].as_u64().is_some_and(|t| t + n <= tick))
+                    rows.iter()
+                        .rev()
+                        .find(|row| row["tick"].as_u64().is_some_and(|t| t + n <= tick))
                 });
             if let Some(row) = snapshot {
                 let seen_tick = row["tick"].as_u64().unwrap_or(0);
-                let old: Vec<Sighting> = serde_json::from_value(row["sightings"].clone()).unwrap_or_default();
+                let old: Vec<Sighting> =
+                    serde_json::from_value(row["sightings"].clone()).unwrap_or_default();
                 for mut s in old {
                     // A piece destroyed since the snapshot is still reported: the player cannot know.
                     if !out.iter().any(|c| c.id == s.id) {
@@ -219,11 +261,23 @@ pub fn picture(entities: &[Entity], team: &str, viewer: Option<&Entity>, mode: O
 /// Rules-side bookkeeping for `Delayed`: append this tick's shared picture per delayed team to
 /// the Environment and keep only what the longest delay needs. No-op for other policies.
 pub fn record_history(world: &mut digitalrust_simulation::World, policy: &ObservationPolicy) {
-    let Some(keep) = policy.max_delay() else { return };
+    let Some(keep) = policy.max_delay() else {
+        return;
+    };
     let entities: Vec<Entity> = world.entities.values().cloned().collect();
     let tick = world.tick;
-    let Some(env) = world.entities.values_mut().find(|e| e.kind == "Environment") else { return };
-    let mut history = env.beliefs.get(HISTORY_BELIEF).cloned().unwrap_or_else(|| json!({}));
+    let Some(env) = world
+        .entities
+        .values_mut()
+        .find(|e| e.kind == "Environment")
+    else {
+        return;
+    };
+    let mut history = env
+        .beliefs
+        .get(HISTORY_BELIEF)
+        .cloned()
+        .unwrap_or_else(|| json!({}));
     for team in ["red", "blue"] {
         if !matches!(policy.for_team(team), ObservationMode::Delayed(_)) {
             continue;
@@ -244,24 +298,42 @@ pub fn record_history(world: &mut digitalrust_simulation::World, policy: &Observ
 /// of the entity list, so they can never be seen or shot as present; they reach the player only
 /// through the returned sightings (last-seen positions), as `current:false` does over MCP.
 /// Friendly and neutral entities are kept; the Environment loses the rules-side sighting history.
-pub fn restrict(observation: &Observation, viewer: &Entity, mode: ObservationMode) -> (Observation, Vec<Sighting>) {
+pub fn restrict(
+    observation: &Observation,
+    viewer: &Entity,
+    mode: ObservationMode,
+) -> (Observation, Vec<Sighting>) {
     let team = text(viewer, "team");
-    let seen = picture(&observation.entities, team, Some(viewer), mode, observation.tick);
+    let seen = picture(
+        &observation.entities,
+        team,
+        Some(viewer),
+        mode,
+        observation.tick,
+    );
     let entities = observation
         .entities
         .iter()
         .filter_map(|e| {
-            if !is_hostile_piece(e, team) && !(kinds::is_unit_kind(&e.kind) && !text(e, "team").is_empty() && text(e, "team") != team) {
+            if !is_hostile_piece(e, team)
+                && !(kinds::is_unit_kind(&e.kind)
+                    && !text(e, "team").is_empty()
+                    && text(e, "team") != team)
+            {
                 let mut kept = e.clone();
                 kept.beliefs.remove(HISTORY_BELIEF);
                 return Some(kept);
             }
             let s = seen.iter().find(|s| s.id == e.id && s.current)?;
-            let mut properties: std::collections::BTreeMap<String, Value> =
-                [("team", json!(text(e, "team"))), ("x", json!(s.x)), ("y", json!(s.y)), ("shield", json!(s.shield))]
-                    .into_iter()
-                    .map(|(k, v)| (k.to_owned(), v))
-                    .collect();
+            let mut properties: std::collections::BTreeMap<String, Value> = [
+                ("team", json!(text(e, "team"))),
+                ("x", json!(s.x)),
+                ("y", json!(s.y)),
+                ("shield", json!(s.shield)),
+            ]
+            .into_iter()
+            .map(|(k, v)| (k.to_owned(), v))
+            .collect();
             if let Some(range) = e.properties.get("weapon_range") {
                 properties.insert("weapon_range".into(), range.clone());
             }
@@ -269,7 +341,12 @@ pub fn restrict(observation: &Observation, viewer: &Entity, mode: ObservationMod
                 id: s.id.clone(),
                 kind: s.kind.clone(),
                 properties,
-                relationships: e.relationships.get("side").map(|v| ("side".to_owned(), v.clone())).into_iter().collect(),
+                relationships: e
+                    .relationships
+                    .get("side")
+                    .map(|v| ("side".to_owned(), v.clone()))
+                    .into_iter()
+                    .collect(),
                 resources: Default::default(),
                 capabilities: Vec::new(),
                 beliefs: Default::default(),
@@ -277,5 +354,12 @@ pub fn restrict(observation: &Observation, viewer: &Entity, mode: ObservationMod
             })
         })
         .collect();
-    (Observation { entities, tick: observation.tick, co_located: observation.co_located.clone() }, seen)
+    (
+        Observation {
+            entities,
+            tick: observation.tick,
+            co_located: observation.co_located.clone(),
+        },
+        seen,
+    )
 }
