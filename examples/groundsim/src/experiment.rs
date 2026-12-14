@@ -273,7 +273,7 @@ pub fn board_duration(base_ticks: u64, from: BoardSize, to: BoardSize) -> u64 {
 }
 
 /// With `board` set, replace the file's time limit by `board_duration` of it.
-fn apply_board_duration(
+pub fn apply_board_duration(
     config: &mut ExperimentConfig,
     ext: &GroundExperimentExt,
 ) -> Result<(), String> {
@@ -395,7 +395,8 @@ pub fn v21_policy_json(d: Doctrine) -> Option<&'static str> {
         Doctrine::Mlp21 => Some(include_str!("../data/mlp-v21-policy.json")),
         Doctrine::Mlp2V21 => Some(include_str!("../data/mlp2-v21-policy.json")),
         Doctrine::Mlp3V21 => Some(include_str!("../data/mlp3-v21-policy.json")),
-        // mlp4: the training run did not pass its validation gate, no file was produced.
+        // mlp4: produced by round 2 (round 1 did not pass its gate).
+        Doctrine::Mlp4V21 => Some(include_str!("../data/mlp4-v21-policy.json")),
         Doctrine::Mlp5V21 => Some(include_str!("../data/mlp5-v21-policy.json")),
         _ => None,
     }

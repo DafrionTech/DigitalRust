@@ -91,7 +91,7 @@
       }
     },
     "note": "Side A is red in the unmirrored game; the mirrored game swaps agents, observation modes and compositions. Point costs are provisional reporting values (legacy kinds assumed 1.0).",
-    "trained_agents": "Retrained agents (mlp-21, mlp2-21, mlp3-21, mlp5-21, and the +kinds tank/drone agents) were trained by train_v21 on seeds 60000+ with the compositions of experiment G (arm armor_vs_ground) and experiment I, and gated on seeds 70000-70011; G and I arms with them are in-distribution, N is the held-out check. Training logs: examples/groundsim/data/hybrid/training/."
+    "trained_agents": "Arms with -21 or +kinds agents use the round-2 files in examples/groundsim/data/. Round 2 of train_v21 trained on seeds 60000+ over boards 50x25, 50x35, 60x43 and line-ups 8G+1T+1D, 10G+1T+1D, 10G+2T+1D (plus experiment G armor_vs_ground for non-drone targets, which the validation gate does not play) and gated on seeds 70000-70011 mirrored over the same boards and the three symmetric line-ups. mlp2-21 and the drone agent did not pass the round-2 gate and keep their round-1 weights; mlp4-21 exists only from round 2. Round 1 (50x25 only, G armor_vs_ground and I control) is kept as *-round1.json. N (layout) and O (board) are the held-out checks. Training logs: examples/groundsim/data/hybrid/training/."
   },
   "arms": [
     {

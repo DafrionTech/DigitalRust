@@ -1,0 +1,135 @@
+{
+  "command": "train_v21 --target mlp3 --pop-pairs 5 --gens 28",
+  "compositions": [
+    "exp-g-mixed-composition / armor_vs_ground",
+    "exp-i-symmetric-mixed / control"
+  ],
+  "frozen_ground_doctrine": "mlp3",
+  "gate": "save only if the best validation win score (draw = 0.5) is strictly greater than the starting weights' on the same 24 games",
+  "generations_run": 28,
+  "hyperparameters": {
+    "games_per_candidate": 8,
+    "lr": 0.04,
+    "max_generations": 28,
+    "patience_validations": 3,
+    "population": 10,
+    "seeds_per_generation": 4,
+    "sigma": 0.08,
+    "validate_every": 4
+  },
+  "opponent_pool": "rotated per seed: frozen old self (networks) / frozen ground doctrine without kind agents (armor, aerial), and utility",
+  "output_file": "mlp3-v21-policy.json",
+  "partner_kind_weights": "none: tank via the ground-unit wrapper, drone via the scripted player",
+  "saved": true,
+  "schema": "groundsim-2.1-training-log/1",
+  "starting_weights": "data/mlp3-policy.json",
+  "target": "mlp3",
+  "timing": {
+    "threads": 12,
+    "wall_seconds": 557.014402735
+  },
+  "training_seeds": {
+    "first": 60000,
+    "last": 60111,
+    "mirrored": true
+  },
+  "validation_baseline": {
+    "draws": 0,
+    "losses": 11,
+    "points_diff_mean": 2.6666666666666665,
+    "win_score": 0.5416666666666666,
+    "wins": 13
+  },
+  "validation_best": {
+    "draws": 0,
+    "losses": 9,
+    "points_diff_mean": 16.75,
+    "win_score": 0.625,
+    "wins": 15
+  },
+  "validation_history": [
+    {
+      "generation": 4,
+      "new_best": false,
+      "validation": {
+        "draws": 0,
+        "losses": 15,
+        "points_diff_mean": -16.833333333333332,
+        "win_score": 0.375,
+        "wins": 9
+      }
+    },
+    {
+      "generation": 8,
+      "new_best": false,
+      "validation": {
+        "draws": 0,
+        "losses": 11,
+        "points_diff_mean": 14.625,
+        "win_score": 0.5416666666666666,
+        "wins": 13
+      }
+    },
+    {
+      "generation": 12,
+      "new_best": true,
+      "validation": {
+        "draws": 0,
+        "losses": 10,
+        "points_diff_mean": 19.416666666666668,
+        "win_score": 0.5833333333333334,
+        "wins": 14
+      }
+    },
+    {
+      "generation": 16,
+      "new_best": true,
+      "validation": {
+        "draws": 0,
+        "losses": 9,
+        "points_diff_mean": 16.75,
+        "win_score": 0.625,
+        "wins": 15
+      }
+    },
+    {
+      "generation": 20,
+      "new_best": false,
+      "validation": {
+        "draws": 0,
+        "losses": 9,
+        "points_diff_mean": 7.708333333333333,
+        "win_score": 0.625,
+        "wins": 15
+      }
+    },
+    {
+      "generation": 24,
+      "new_best": false,
+      "validation": {
+        "draws": 0,
+        "losses": 9,
+        "points_diff_mean": 20.083333333333332,
+        "win_score": 0.625,
+        "wins": 15
+      }
+    },
+    {
+      "generation": 28,
+      "new_best": false,
+      "validation": {
+        "draws": 0,
+        "losses": 12,
+        "points_diff_mean": 13.125,
+        "win_score": 0.5,
+        "wins": 12
+      }
+    }
+  ],
+  "validation_seeds": {
+    "first": 70000,
+    "games": 24,
+    "last": 70011,
+    "mirrored": true
+  }
+}

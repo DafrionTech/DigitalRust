@@ -44,14 +44,14 @@ cargo run --release -p groundsim --bin bench_hybrid -- \
   --experiment n --seeds 200 --seed-start 50000 --mirror --output results/n-evaluation.json
 ```
 
-Experiment O (held-out 70×51 board), development seeds only — the only O run made here:
+Experiment O (held-out 70×51 board), development seeds:
 
 ```sh
 cargo run --release -p groundsim --bin bench_hybrid -- \
   --experiment o --seeds 10 --seed-start 1000 --mirror --output results/o-validation.json
 ```
 
-Its primary evaluation would use `--seeds 200 --seed-start 40000 --mirror`; it was not run here. A board size can also be set in any experiment file with `"board": {"width": 60, "height": 43}` (top level or per arm); the time limit then follows `board_duration` ([experimental-design.md](experimental-design.md#board-size-board)).
+Its primary evaluation is in the round-2 script below. A board size can also be set in any experiment file with `"board": {"width": 60, "height": 43}` (top level or per arm); the time limit then follows `board_duration` ([experimental-design.md](experimental-design.md#board-size-board)).
 
 Round-2 retraining, networks before kind agents (the kind agents freeze the then-current `mlp5-21`):
 
@@ -63,6 +63,40 @@ done
 ```
 
 The spectator's director accepts the same agent names, `+kinds` and boards, for example `hybrid_director --experiment o --red-ai mlp5-21+kinds --blue-ai mlp5 --seed 7 --stream`.
+
+## Evaluation scripts
+
+The two scripts that produced [experimental-results.md](experimental-results.md), as run on 2026-12-13 from `target/groundsim-2.1/` (not versioned, so copied here). Build first with `cargo build --release -p groundsim --bin bench_hybrid`. Outputs go to `docs/simulation/groundsim-2.1/results/`, which is git-ignored.
+
+Round 1 (every arm of I, J, G, H, K, L, M, N; round-1 model files — to reproduce now, copy the four round-1 policy files `data/hybrid/training/{armor-policy,mlp-v21-policy,mlp3-v21-policy,mlp5-v21-policy}-round1.json` over `examples/groundsim/data/<same name without -round1>.json` and rebuild, since the files are embedded; `mlp4-v21-policy.json` is used by no evaluated arm):
+
+```sh
+for e in i j g h k l m; do
+  ./target/release/bench_hybrid --experiment $e --seeds 200 --seed-start 40000 --mirror --threads 12 --output docs/simulation/groundsim-2.1/results/eval-$e.json || echo "RUN FAILED $e"
+done
+./target/release/bench_hybrid --experiment n --seeds 200 --seed-start 50000 --mirror --threads 12 --output docs/simulation/groundsim-2.1/results/eval-n.json || echo "RUN FAILED n"
+```
+
+Round 2 (only the arms with trained agents, plus every arm of O; current model files):
+
+```sh
+./target/release/bench_hybrid --experiment i --arm mlp5_21_vs_mlp5 --seeds 200 --seed-start 40000 --mirror --threads 12 --output docs/simulation/groundsim-2.1/results/round2/eval-i-mlp5_21_vs_mlp5.json || echo 'RUN FAILED i mlp5_21_vs_mlp5'
+./target/release/bench_hybrid --experiment i --arm mlp5_21_vs_utility --seeds 200 --seed-start 40000 --mirror --threads 12 --output docs/simulation/groundsim-2.1/results/round2/eval-i-mlp5_21_vs_utility.json || echo 'RUN FAILED i mlp5_21_vs_utility'
+./target/release/bench_hybrid --experiment i --arm mlp5_21_kinds_vs_mlp5_21 --seeds 200 --seed-start 40000 --mirror --threads 12 --output docs/simulation/groundsim-2.1/results/round2/eval-i-mlp5_21_kinds_vs_mlp5_21.json || echo 'RUN FAILED i mlp5_21_kinds_vs_mlp5_21'
+./target/release/bench_hybrid --experiment g --arm mlp5_21_vs_mlp5 --seeds 200 --seed-start 40000 --mirror --threads 12 --output docs/simulation/groundsim-2.1/results/round2/eval-g-mlp5_21_vs_mlp5.json || echo 'RUN FAILED g mlp5_21_vs_mlp5'
+./target/release/bench_hybrid --experiment g --arm mlp5_21_vs_utility --seeds 200 --seed-start 40000 --mirror --threads 12 --output docs/simulation/groundsim-2.1/results/round2/eval-g-mlp5_21_vs_utility.json || echo 'RUN FAILED g mlp5_21_vs_utility'
+./target/release/bench_hybrid --experiment g --arm mlp5_21_kinds_vs_mlp5_21 --seeds 200 --seed-start 40000 --mirror --threads 12 --output docs/simulation/groundsim-2.1/results/round2/eval-g-mlp5_21_kinds_vs_mlp5_21.json || echo 'RUN FAILED g mlp5_21_kinds_vs_mlp5_21'
+./target/release/bench_hybrid --experiment h --arm utility_kinds_vs_utility --seeds 200 --seed-start 40000 --mirror --threads 12 --output docs/simulation/groundsim-2.1/results/round2/eval-h-utility_kinds_vs_utility.json || echo 'RUN FAILED h utility_kinds_vs_utility'
+./target/release/bench_hybrid --experiment m --arm neural_mlp5_21_vs_scripted_utility --seeds 200 --seed-start 40000 --mirror --threads 12 --output docs/simulation/groundsim-2.1/results/round2/eval-m-neural_mlp5_21_vs_scripted_utility.json || echo 'RUN FAILED m neural_mlp5_21_vs_scripted_utility'
+./target/release/bench_hybrid --experiment n --arm mlp5_21_kinds_vs_mlp5 --seeds 200 --seed-start 50000 --mirror --threads 12 --output docs/simulation/groundsim-2.1/results/round2/eval-n-mlp5_21_kinds_vs_mlp5.json || echo 'RUN FAILED n mlp5_21_kinds_vs_mlp5'
+./target/release/bench_hybrid --experiment o --arm control --seeds 200 --seed-start 40000 --mirror --threads 12 --output docs/simulation/groundsim-2.1/results/round2/eval-o-control.json || echo 'RUN FAILED o control'
+./target/release/bench_hybrid --experiment o --arm mlp5_21_vs_mlp5 --seeds 200 --seed-start 40000 --mirror --threads 12 --output docs/simulation/groundsim-2.1/results/round2/eval-o-mlp5_21_vs_mlp5.json || echo 'RUN FAILED o mlp5_21_vs_mlp5'
+./target/release/bench_hybrid --experiment o --arm mlp5_21_vs_utility --seeds 200 --seed-start 40000 --mirror --threads 12 --output docs/simulation/groundsim-2.1/results/round2/eval-o-mlp5_21_vs_utility.json || echo 'RUN FAILED o mlp5_21_vs_utility'
+./target/release/bench_hybrid --experiment o --arm mlp5_21_kinds_vs_mlp5_21 --seeds 200 --seed-start 40000 --mirror --threads 12 --output docs/simulation/groundsim-2.1/results/round2/eval-o-mlp5_21_kinds_vs_mlp5_21.json || echo 'RUN FAILED o mlp5_21_kinds_vs_mlp5_21'
+./target/release/bench_hybrid --experiment o --arm utility_kinds_vs_utility --seeds 200 --seed-start 40000 --mirror --threads 12 --output docs/simulation/groundsim-2.1/results/round2/eval-o-utility_kinds_vs_utility.json || echo 'RUN FAILED o utility_kinds_vs_utility'
+```
+
+Results do not depend on `--threads`; `timing` does.
 
 Always pass `--seed-start`: the default is the file's `seed`, which is 1000 for G–M and the held-out 50000 for N. The `results/` path is an example; where result files are kept is not determined.
 
@@ -76,7 +110,7 @@ cargo test -p groundsim --test v21_bench
 cargo test -p groundsim --test v21_agents
 ```
 
-`legacy_baseline` digests experiments A–F through `data/hybrid/ground-hybrid-scenario.json`; it fails whenever that file changes (see [limitations.md](limitations.md#experiments)).
+`legacy_baseline` digests experiments A–F through `data/hybrid/ground-hybrid-scenario.json`; it fails whenever that file changes (re-recorded for the 60×43 legacy board in `d0b4a0b`).
 
 ## Training seeds
 

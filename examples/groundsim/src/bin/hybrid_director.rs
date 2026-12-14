@@ -19,7 +19,8 @@ use digitalrust_simulation_hybrid::{HumanIntervention, InterventionCommand, Syst
 use groundsim::{
     doctrine::parse_agent,
     experiment::{
-        BoardSize, build_experiment_with, load_experiment, trained_team_behaviour, with_kind_agents,
+        BoardSize, apply_board_duration, build_experiment_with, experiment_json, load_experiment,
+        trained_team_behaviour, with_kind_agents,
     },
     hybrid::{HybridGroundBehaviour, OperationalStrategy},
     kinds,
@@ -342,6 +343,15 @@ fn main() -> Result<(), String> {
     }
     if board_override.is_some() {
         ext.board = board_override;
+        if duration_override.is_none() {
+            // Same rule as an experiment file's `board`: scale the file's own time limit.
+            config.duration_ticks = serde_json::from_str::<
+                digitalrust_simulation_hybrid::ExperimentConfig,
+            >(&experiment_json(&experiment)?)
+            .map_err(|e| format!("invalid experiment config: {e}"))?
+            .duration_ticks;
+            apply_board_duration(&mut config, &ext)?;
+        }
     }
     if let Some(n) = lineup_override {
         let side: std::collections::BTreeMap<String, usize> =
