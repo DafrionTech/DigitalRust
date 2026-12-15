@@ -740,7 +740,7 @@ fn label(message: impl Into<String>, skin: &Skin) -> El {
 }
 
 fn title(message: impl Into<String>, skin: &Skin) -> El {
-    dionysus_ui_rune::render::heading(&message.into(), skin)
+    dionysus_ui_rune::render::heading(message.into(), skin)
 }
 
 fn action(label: impl Into<String>, callback: impl Fn(&mut Page) + 'static, skin: &Skin) -> El {
