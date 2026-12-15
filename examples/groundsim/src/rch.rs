@@ -599,8 +599,9 @@ pub fn is_hex32(s: &str) -> bool {
 
 /// The delivery path: the Fabric SDK client in the sender binary, a fake in tests.
 pub trait Transport {
-    /// Hand a message to the transport; returns a handle for [`Self::poll`].
-    fn send(&mut self, message: &MarkerMessage, attempt: u32) -> Result<String, String>;
+    /// Hand a message to the transport; returns a handle for [`Self::poll`], or `None` when the
+    /// outcome is unknown (timeout or broken connection: it may have been sent). `Err` is fatal.
+    fn send(&mut self, message: &MarkerMessage, attempt: u32) -> Result<Option<String>, String>;
     /// `Some(true)` delivered, `Some(false)` definitively failed, `None` still pending.
     fn poll(&mut self, handle: &str) -> Result<Option<bool>, String>;
 }
@@ -696,7 +697,7 @@ impl Outbox {
     }
 
     /// Collect receipts, schedule retries and send ready heads. Fails closed after
-    /// `max_attempts` for one message or on a transport error.
+    /// `max_attempts` for one message or on a fatal transport error.
     pub fn pump(
         &mut self,
         transport: &mut dyn Transport,
@@ -730,13 +731,7 @@ impl Outbox {
                 // A definitive failure means the hub did not get it; a timeout stays ambiguous.
                 on(Delivery::Failed, &head.message)?;
             }
-            if head.attempt >= self.max_attempts {
-                return Err(format!(
-                    "marker {} failed delivery after {} attempts; batch left unacknowledged",
-                    head.message.marker_id, head.attempt
-                ));
-            }
-            head.retry_at = now_ms + self.retry_delay_ms;
+            schedule_retry(head, self.max_attempts, now_ms + self.retry_delay_ms)?;
         }
         self.queues.retain(|_, q| !q.is_empty());
         let in_flight = self
@@ -770,12 +765,27 @@ impl Outbox {
                 self.stats.retries += 1;
             }
             on(Delivery::Sending, &head.message)?;
-            let handle = transport.send(&head.message, head.attempt)?;
-            head.in_flight = Some((handle, now_ms));
+            match transport.send(&head.message, head.attempt)? {
+                Some(handle) => head.in_flight = Some((handle, now_ms)),
+                // Unknown outcome with nothing to poll: resolved like a receipt timeout.
+                None => schedule_retry(head, self.max_attempts, now_ms + self.retry_delay_ms)?,
+            }
             self.last_send_ms = Some(now_ms);
         }
         Ok(())
     }
+}
+
+/// Resend the same message (same marker and command ID) later, or fail closed when exhausted.
+fn schedule_retry(head: &mut Slot, max_attempts: u32, retry_at: u64) -> Result<(), String> {
+    if head.attempt >= max_attempts {
+        return Err(format!(
+            "marker {} failed delivery after {} attempts; batch left unacknowledged",
+            head.message.marker_id, head.attempt
+        ));
+    }
+    head.retry_at = retry_at;
+    Ok(())
 }
 
 /// A journal of committed simulation events read with explicit acknowledgement.

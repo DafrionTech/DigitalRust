@@ -139,6 +139,12 @@ enum Fate {
     LoseReceipt,
     /// Neither hub nor receipt.
     Drop,
+    /// The send call times out (outcome unknown, no handle) but the hub got it.
+    TimeoutDelivered,
+    /// The send call times out and the hub never got it.
+    TimeoutLost,
+    /// The daemon rejects the request (invalid or unauthorized): fatal.
+    Reject,
 }
 
 type Plan = Box<dyn FnMut(&MarkerMessage, u32) -> (Fate, u64)>;
@@ -150,6 +156,8 @@ struct Fake {
     pending: BTreeMap<String, (u64, Fate)>,
     hub: Rc<RefCell<Vec<Arrival>>>,
     sends: u64,
+    /// Every send call: (marker ID, command ID, kind, attempt).
+    log: Vec<(String, String, groundsim::rch::MessageKind, u32)>,
 }
 impl Fake {
     fn new(clock: Rc<Cell<u64>>, plan: Plan) -> Self {
@@ -159,20 +167,35 @@ impl Fake {
             pending: BTreeMap::new(),
             hub: Rc::default(),
             sends: 0,
+            log: Vec::new(),
         }
     }
 }
 impl Transport for Fake {
-    fn send(&mut self, m: &MarkerMessage, attempt: u32) -> Result<String, String> {
+    fn send(&mut self, m: &MarkerMessage, attempt: u32) -> Result<Option<String>, String> {
         let (fate, delay) = (self.plan)(m, attempt);
+        self.log
+            .push((m.marker_id.clone(), m.command_id.clone(), m.kind, attempt));
+        if fate == Fate::Reject {
+            return Err(
+                "Fabric daemon rejected a marker send (Validation SDK_VALIDATION_INVALID_ARGUMENT)"
+                    .into(),
+            );
+        }
         let ready = self.clock.get() + delay;
-        if matches!(fate, Fate::Deliver | Fate::LoseReceipt) {
+        if matches!(
+            fate,
+            Fate::Deliver | Fate::LoseReceipt | Fate::TimeoutDelivered
+        ) {
             self.hub.borrow_mut().extend(decode(m, ready));
+        }
+        if matches!(fate, Fate::TimeoutDelivered | Fate::TimeoutLost) {
+            return Ok(None);
         }
         self.sends += 1;
         let handle = format!("h{}", self.sends);
         self.pending.insert(handle.clone(), (ready, fate));
-        Ok(handle)
+        Ok(Some(handle))
     }
     fn poll(&mut self, handle: &str) -> Result<Option<bool>, String> {
         let (ready, fate) = self.pending[handle];
@@ -180,7 +203,7 @@ impl Transport for Fake {
             _ if self.clock.get() < ready => None,
             Fate::Deliver => Some(true),
             Fate::Fail => Some(false),
-            Fate::LoseReceipt | Fate::Drop => None,
+            _ => None,
         })
     }
 }
@@ -611,6 +634,154 @@ fn failed_create_is_retried_before_the_same_markers_move() {
     let hub = transport.hub.borrow();
     assert_per_marker_order(&hub);
     assert_hub_matches_world(&rec, &hub, &p);
+}
+
+/// Command IDs sent per (marker, kind=create), across all attempts.
+fn create_commands(t: &Fake) -> BTreeMap<String, std::collections::BTreeSet<String>> {
+    let mut out: BTreeMap<String, std::collections::BTreeSet<String>> = BTreeMap::new();
+    for (marker, command, kind, _) in &t.log {
+        if *kind == groundsim::rch::MessageKind::Create {
+            out.entry(marker.clone())
+                .or_default()
+                .insert(command.clone());
+        }
+    }
+    out
+}
+
+#[test]
+fn send_timeout_that_was_delivered_is_resolved_without_a_new_marker() {
+    let rec = record(Case::ExperimentI);
+    let dir = tempfile::tempdir().unwrap();
+    let clock = Rc::new(Cell::new(0));
+    let mut p = mapped(dir.path(), rec.grid, false).unwrap();
+    let mut outbox = Outbox::new(0);
+    let mut n = 0u64;
+    // Every third first attempt times out at the daemon but reached the hub (live run, move 5).
+    let mut transport = Fake::new(
+        clock.clone(),
+        Box::new(move |_, attempt| {
+            n += 1;
+            let fate = if attempt == 1 && n.is_multiple_of(3) {
+                Fate::TimeoutDelivered
+            } else {
+                Fate::Deliver
+            };
+            (fate, 5)
+        }),
+    );
+    let mut lines = Vec::new();
+    let (result, journal) = run(
+        &rec,
+        450,
+        &mut p,
+        &mut outbox,
+        &mut transport,
+        &clock,
+        &mut || Control::Run,
+        &mut lines,
+    );
+    let stopped = result.unwrap();
+    assert_eq!(stopped["reason"], "terminal");
+    assert_eq!(stopped["unsent"], 0);
+    assert_eq!(journal.acked, rec.events.len());
+    assert!(outbox.stats.retries > 0);
+    let creates = create_commands(&transport);
+    assert_eq!(creates.len(), rec.units, "no create under a new marker ID");
+    assert!(
+        creates.values().all(|c| c.len() == 1),
+        "resends reuse the command ID"
+    );
+    let hub = transport.hub.borrow();
+    let distinct: std::collections::BTreeSet<_> = hub.iter().map(|a| a.marker.clone()).collect();
+    assert_eq!(distinct.len(), rec.units);
+    assert_per_marker_order(&hub);
+    assert_hub_matches_world(&rec, &hub, &p);
+    let entries = p.mapping().unwrap().entries();
+    assert!(entries.values().all(|e| e.state == MarkerState::Confirmed));
+}
+
+#[test]
+fn send_timeout_that_was_lost_is_resent_with_the_same_command_id() {
+    let rec = record(Case::ExperimentI);
+    let dir = tempfile::tempdir().unwrap();
+    let clock = Rc::new(Cell::new(0));
+    let mut p = mapped(dir.path(), rec.grid, false).unwrap();
+    let mut outbox = Outbox::new(0);
+    let mut transport = Fake::new(
+        clock.clone(),
+        Box::new(|_, attempt| {
+            (
+                if attempt == 1 {
+                    Fate::TimeoutLost
+                } else {
+                    Fate::Deliver
+                },
+                5,
+            )
+        }),
+    );
+    let mut lines = Vec::new();
+    let (result, journal) = run(
+        &rec,
+        450,
+        &mut p,
+        &mut outbox,
+        &mut transport,
+        &clock,
+        &mut || Control::Run,
+        &mut lines,
+    );
+    assert_eq!(result.unwrap()["unsent"], 0);
+    assert_eq!(journal.acked, rec.events.len());
+    // Each message: attempt 1 (lost) then attempt 2 with the same command ID.
+    let mut attempts: BTreeMap<&str, Vec<u32>> = BTreeMap::new();
+    for (_, command, _, attempt) in &transport.log {
+        attempts.entry(command).or_default().push(*attempt);
+    }
+    assert!(attempts.values().all(|a| a == &[1, 2]), "{attempts:?}");
+    let hub = transport.hub.borrow();
+    let created = hub
+        .iter()
+        .filter(|a| a.command == "mission.marker.create")
+        .count();
+    assert_eq!(created, rec.units, "lost sends produce no duplicate");
+    assert_per_marker_order(&hub);
+    assert_hub_matches_world(&rec, &hub, &p);
+}
+
+#[test]
+fn daemon_rejection_fails_closed_and_exhausted_timeouts_fail_clearly() {
+    let rec = record(Case::ExperimentI);
+    for (fate, expected) in [
+        (Fate::Reject, "rejected a marker send"),
+        (Fate::TimeoutLost, "failed delivery after 3 attempts"),
+    ] {
+        let dir = tempfile::tempdir().unwrap();
+        let clock = Rc::new(Cell::new(0));
+        let mut p = mapped(dir.path(), rec.grid, false).unwrap();
+        let mut outbox = Outbox::new(0);
+        let mut transport = Fake::new(clock.clone(), Box::new(move |_, _| (fate, 5)));
+        let mut lines = Vec::new();
+        let (result, journal) = run(
+            &rec,
+            450,
+            &mut p,
+            &mut outbox,
+            &mut transport,
+            &clock,
+            &mut || Control::Run,
+            &mut lines,
+        );
+        let err = result.unwrap_err();
+        assert!(err.contains(expected), "{err}");
+        assert_eq!(journal.acked, 0, "nothing acknowledged");
+        assert!(transport.hub.borrow().is_empty());
+        drop(p);
+        // An unknown create outcome (sent, never confirmed) refuses silent reuse.
+        let reuse = mapped(dir.path(), rec.grid, true).err().unwrap();
+        assert!(reuse.contains("unknown outcome"), "{reuse}");
+    }
 }
 
 #[test]

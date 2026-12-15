@@ -13,8 +13,8 @@ use groundsim::{
     },
 };
 use lxmf_sdk::{
-    Client, DeliveryState, LxmfSdk, LxmfSdkIdentity, MessageId, SdkConfig, SendRequest,
-    StartRequest, ZmqPipelineBackendClient, ZmqPipelineBackendConfig,
+    Client, DeliveryState, LxmfSdk, LxmfSdkIdentity, MessageId, SdkConfig, SdkError, SendRequest,
+    StartRequest, ZmqPipelineBackendClient, ZmqPipelineBackendConfig, ZmqRecoveryDecision,
 };
 use serde_json::{Value, json};
 use std::{
@@ -45,32 +45,67 @@ fn main() -> ExitCode {
     }
 }
 
+/// Short scrubbed error kind (category and machine code only, never the message or payload).
+fn kind(error: &SdkError) -> String {
+    let code: String = error
+        .machine_code
+        .chars()
+        .filter(|c| c.is_ascii_alphanumeric() || *c == '_')
+        .take(64)
+        .collect();
+    format!("{:?} {code}", error.category)
+}
+
+/// Timeout, transport or busy: the daemon may or may not have queued the request.
+fn outcome_unknown(error: &SdkError) -> bool {
+    matches!(
+        ZmqRecoveryDecision::for_error(error, false),
+        ZmqRecoveryDecision::ReconcileOperation | ZmqRecoveryDecision::StorageBackpressure
+    )
+}
+
 struct Sdk {
     client: Client<ZmqPipelineBackendClient>,
     source: String,
     destination: String,
 }
 impl Transport for Sdk {
-    fn send(&mut self, message: &MarkerMessage, attempt: u32) -> Result<String, String> {
+    fn send(&mut self, message: &MarkerMessage, attempt: u32) -> Result<Option<String>, String> {
         let payload = json!({"content":"SIMULATED GroundSim marker", "fields":{"_lxmf_fields_msgpack_b64":STANDARD.encode(&message.fields)}});
+        // Per-attempt key: the daemon ignores it, and the SDK's in-process cache would answer a
+        // resend under a stable key with the earlier (possibly failed) message ID.
         let request = SendRequest::new(self.source.clone(), self.destination.clone(), payload)
             .with_correlation_id(message.command_id.clone())
             .with_idempotency_key(format!("{}-a{attempt}", message.command_id))
             .with_delivery_method("direct")
             .with_ttl_ms(60_000)
             .with_try_propagation_on_fail(false);
-        let id = self
-            .client
-            .send(request)
-            .map_err(|_| "Fabric daemon rejected a marker send")?;
-        eprintln!("queued marker {} as message {}", message.marker_id, id.0);
-        Ok(id.0)
+        match self.client.send(request) {
+            Ok(id) => {
+                eprintln!("queued marker {} as message {}", message.marker_id, id.0);
+                Ok(Some(id.0))
+            }
+            Err(e) if outcome_unknown(&e) => {
+                eprintln!(
+                    "marker {} send attempt {attempt} outcome unknown ({}); will resend",
+                    message.marker_id,
+                    kind(&e)
+                );
+                Ok(None)
+            }
+            Err(e) => Err(format!(
+                "Fabric daemon rejected a marker send ({})",
+                kind(&e)
+            )),
+        }
     }
     fn poll(&mut self, handle: &str) -> Result<Option<bool>, String> {
-        let status = self
-            .client
-            .status(MessageId(handle.to_owned()))
-            .map_err(|_| "Fabric daemon status query failed")?;
+        let status = match self.client.status(MessageId(handle.to_owned())) {
+            Ok(status) => status,
+            // Still pending; the outbox receipt timeout bounds the wait.
+            Err(e) if outcome_unknown(&e) => None,
+            Err(e) => return Err(format!("Fabric daemon status query failed ({})", kind(&e))),
+        };
         Ok(status
             .filter(|s| s.terminal)
             .map(|s| s.state == DeliveryState::Delivered))
@@ -175,8 +210,11 @@ fn run() -> Result<ExitCode, String> {
         };
         projection.use_mapping(MarkerMapping::open(path, scope, reuse)?);
     }
+    let mut config = ZmqPipelineBackendConfig::local(&args[3]);
+    // The 5 s SDK default was exceeded by a slow but successful live send.
+    config.request_timeout = std::time::Duration::from_secs(15);
     let client = Client::new(
-        ZmqPipelineBackendClient::new(ZmqPipelineBackendConfig::local(&args[3]))
+        ZmqPipelineBackendClient::new(config)
             .map_err(|_| "cannot configure the local Fabric daemon connection")?,
     );
     client

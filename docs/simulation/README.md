@@ -34,9 +34,9 @@ A separate real-time GroundSim run with the default one-second tick lasted 10.48
 
 On 2026-12-11 a registered exercise-only sender published one real-time GroundSim run through a local Fabric daemon over Reticulum TCP to an exercise RCH. The sender observed delivery receipts and the daemon received RCH marker events for 10 creations and 49 position updates. The map rendering was not independently inspected. This is one live TCP exercise, not radio/mesh, disconnect recovery or operational qualification. A later combat run produced six synthetic X03 log-entry confirmations and six 500 km marker-move confirmations. The user reported that map updates were not visible promptly; inspected RCH web-map source refreshes markers every 60 seconds, but the deployed UI version was not established. These are local and live exercise observations, not production qualification.
 
-## Operator flags for SimManager map sharing (proposed, offline-tested only)
+## Operator flags for SimManager map sharing (proposed)
 
-Proposed under ADR-027 (owner review pending). Nothing below has been run against a Fabric daemon, an RCH hub or a map; only offline tests with a fake transport exist. Requires the optional `rch-live` feature. A transport `Delivered` receipt is counted as `transport_delivered`; it does not prove that RCH accepted the marker or that the map shows it.
+Proposed under ADR-027 (owner review pending). On 15 December 2026 one live run against the staging RCH hub created 32 markers and sent 109 position patches, all accepted by the hub, and all 32 markers were seen on the WebMap; that run ended early when a slow daemon reply was treated as fatal (fixed since). Everything else is offline-tested with a fake transport only. Requires the optional `rch-live` feature. A transport `Delivered` receipt is counted as `transport_delivered`; it does not prove that RCH accepted the marker or that the map shows it.
 
 `hybrid_director --broker JOURNAL --broker-scope ID` publishes to scope `synthetic-exercise:ID` instead of the default `synthetic-exercise:<config.id>`. `ID` must be 1–100 ASCII letters, digits, `.`, `_` or `-`; `--broker-scope` requires `--broker` and is rejected in batch mode. If publishing fails during a run, the director disables the broker output, warns on stderr and, with `--stream`, writes `BROKER|{"status":"disabled","error":"…","first_unpublished_sequence":N}`; the simulation continues and later events are not published.
 
@@ -58,7 +58,9 @@ Stdout carries one JSON object per line; stderr is diagnostics only:
 - `{"status":"progress","pending":n,"queued":n,"transport_delivered":n,"coalesced":n,"retries":n,"last_sequence":n,"last_delivered_sim_time_ms":n|null,"oldest_pending_ms":n,"stale":n}`
 - `{"status":"stale","entity":"…","marker":"…","reason":"destroyed"|"inactive","sim_time_ms":n}`
 - `{"status":"stopped","reason":"terminal"|"drained"|"drain_timeout"|"cancelled","unsent":n,"last_sequence":n,"transport_delivered":n,"last_delivered_sim_time_ms":n|null}`; exit 0 when nothing is unsent and it was not cancelled, otherwise exit 3.
-- `{"status":"failed","error":"…"}`; exit 1. Errors name no key material.
+- `{"status":"failed","error":"…"}`; exit 1. Errors name no key material; daemon errors carry only the SDK error category and code.
+
+A daemon timeout, transport error or busy reply on a send leaves its outcome unknown: the sender does not exit, keeps the marker's create state `sent`, and resends the same message (same marker and command ID, per-marker order kept) within the three attempts, so the hub may receive it twice; a status query failing that way counts as still pending. Only a daemon rejection (for example invalid or unauthorized) or exhausted attempts fail the run, without acknowledging the batch. The SDK request timeout is 15 s (SDK default 5 s; one live send took 5.4 s). The idempotency key is per attempt: the daemon ignores it and the SDK deduplicates only in-process after a successful reply.
 
 `pending` and `oldest_pending_ms` count only the sender's outbox; events not yet fetched wait in the journal, so supervisors should compare `last_delivered_sim_time_ms` with the director's simulated time to show lag. Offline measurement with a fake transport (experiment I, four in flight): with 50 ms receipt latency, mean/max lag 114/350 ms at 450 ms ticks and 3.6/6.2 s at 60 ms ticks; with 250 ms latency, 14/22 s and 24/48 s. These are model numbers, not live measurements.
 
