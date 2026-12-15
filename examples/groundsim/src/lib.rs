@@ -2,6 +2,7 @@
 pub mod bench;
 pub mod doctrine;
 pub mod experiment;
+pub mod experiment_manager;
 #[cfg(feature = "rch-live")]
 pub mod geography;
 pub mod hybrid;

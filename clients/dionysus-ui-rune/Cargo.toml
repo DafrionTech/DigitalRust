@@ -65,5 +65,7 @@ features = ["pure"]
 blake3 = { version = "1.8", features = ["pure"] }
 
 [dev-dependencies]
+digitalrust-simulation-hybrid = { path = "../../crates/digitalrust-simulation-hybrid" }
+serde_json = { version = "1", features = ["float_roundtrip"] }
 # Decodes screenshots for the regression check (tests/visual.rs); already in Rune's tree.
 png = "0.18"

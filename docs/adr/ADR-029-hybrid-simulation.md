@@ -51,6 +51,8 @@ To experiment with autonomous agents operating under finite shared resources, in
 - Owner approved ADR-029, `crates/digitalrust-simulation-hybrid`, `simlin-engine` rev `40ae5e95`, and Rune visualization on 2026-12-12.
 - Verification evidence (unit, integration, conservation, determinism, 6 experiments, legacy regression, and crate isolation checks) will be recorded in `docs/simulation/hybrid-applicability.md` upon completion.
 
+Initial Experiment Manager characterization reproduced a lost withdrawal pulse with one-tick bindings and a two-tick SD interval. A separate one-tick fixture balanced SD stock plus participant holdings and observed feedback after replenishment resumed. A one-tick GroundSim fixture also balanced all four resource categories against entity holdings, capacity-bounded replenishment, and recorded consumption at every boundary. GroundSim accounting for other scenario variants remains open. [Reproduction and batch limits](../simulation/experiment-manager-plan.md#engine-qualification-and-admission)
+
 ## Change history
 
 - 2026-12-12: Owner approved adoption of ADR-029 (`digitalrust-simulation-hybrid`, `simlin-engine` rev `40ae5e95`, Rune visualization).

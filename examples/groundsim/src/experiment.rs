@@ -181,6 +181,11 @@ pub fn load_metamodel_for(scenario: &Scenario) -> Result<Metamodel, String> {
                 .map_err(|e| format!("invalid GroundSim 2.1 piece layer: {e}"))?;
         Metamodel::compose(&[&base, &layer])?
     };
+    fit_board_bounds(&mut model, scenario);
+    Ok(model)
+}
+
+pub(crate) fn fit_board_bounds(model: &mut Metamodel, scenario: &Scenario) {
     // Position bounds are written for the stock boards; raise them (never lower) to fit a scaled
     // board (`scale_board`). On the scenario's own board this changes nothing.
     if let Some(b) = scenario_board(scenario) {
@@ -196,7 +201,6 @@ pub fn load_metamodel_for(scenario: &Scenario) -> Result<Metamodel, String> {
             }
         }
     }
-    Ok(model)
 }
 
 fn ordinal(id: &str) -> u64 {

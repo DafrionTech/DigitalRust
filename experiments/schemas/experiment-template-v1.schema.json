@@ -1,0 +1,216 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "DigitalRust experiment template version 1",
+  "description": "Version 1 file format under ADR-030. The runtime also validates semantics, compatibility and permitted destinations.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema_version", "id", "version", "name", "description", "category", "domain", "model_references", "base_config", "parameters", "variables", "measurements", "hypothesis"],
+  "properties": {
+    "schema_version": { "const": "digitalrust.experiment-template/1" },
+    "id": { "$ref": "#/$defs/id" },
+    "version": { "type": "string", "pattern": "^(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)$" },
+    "name": { "$ref": "#/$defs/text" },
+    "description": { "$ref": "#/$defs/text" },
+    "category": { "$ref": "#/$defs/id" },
+    "domain": { "$ref": "#/$defs/id" },
+    "model_references": { "$ref": "#/$defs/modelReferences" },
+    "base_config": { "$ref": "#/$defs/text", "description": "Relative artifact path to an existing ExperimentConfig JSON document." },
+    "parameters": { "type": "array", "items": { "$ref": "#/$defs/parameter" } },
+    "constraints": { "type": "array", "items": { "$ref": "#/$defs/comparison" } },
+    "permitted_interventions": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "set_inputs": { "type": "array", "uniqueItems": true, "items": { "$ref": "#/$defs/id" } },
+        "disruption_inputs": { "type": "array", "uniqueItems": true, "items": { "$ref": "#/$defs/id" } },
+        "max_information_delay_ticks": { "type": "integer", "minimum": 0 }
+      }
+    },
+    "variables": { "type": "array", "items": { "$ref": "#/$defs/variable" } },
+    "measurements": { "type": "array", "minItems": 1, "items": { "$ref": "#/$defs/measurement" } },
+    "hypothesis": { "$ref": "#/$defs/hypothesis" }
+  },
+  "$defs": {
+    "text": { "type": "string", "minLength": 1 },
+    "id": { "type": "string", "pattern": "^[A-Za-z][A-Za-z0-9_.-]*$" },
+    "scalar": { "type": ["number", "boolean", "string"] },
+    "modelReferences": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["metamodel_id", "metamodel_layers", "scenario", "sd_model", "bindings"],
+      "properties": {
+        "metamodel_id": { "$ref": "#/$defs/id" },
+        "metamodel_layers": { "type": "array", "minItems": 1, "items": { "$ref": "#/$defs/text" } },
+        "scenario": { "$ref": "#/$defs/text" },
+        "sd_model": { "$ref": "#/$defs/text" },
+        "bindings": { "$ref": "#/$defs/text" }
+      }
+    },
+    "parameter": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "label", "type", "required", "bindings"],
+      "properties": {
+        "id": { "$ref": "#/$defs/id" },
+        "semantic_id": { "$ref": "#/$defs/text" },
+        "label": { "$ref": "#/$defs/text" },
+        "type": { "enum": ["integer", "decimal", "boolean", "string", "enum"] },
+        "required": { "type": "boolean" },
+        "default": { "$ref": "#/$defs/scalar" },
+        "minimum": { "type": "number" },
+        "maximum": { "type": "number" },
+        "unit": { "$ref": "#/$defs/text" },
+        "choices": { "type": "array", "minItems": 1, "uniqueItems": true, "items": { "$ref": "#/$defs/text" } },
+        "bindings": { "type": "array", "items": { "$ref": "#/$defs/binding" } }
+      },
+      "allOf": [
+        {
+          "if": { "properties": { "type": { "const": "integer" } } },
+          "then": { "properties": { "default": { "type": "integer" }, "minimum": { "type": "integer" }, "maximum": { "type": "integer" } } }
+        },
+        {
+          "if": { "properties": { "type": { "const": "decimal" } } },
+          "then": { "properties": { "default": { "type": "number" } } }
+        },
+        {
+          "if": { "properties": { "type": { "const": "boolean" } } },
+          "then": { "properties": { "default": { "type": "boolean" } } }
+        },
+        {
+          "if": { "properties": { "type": { "const": "enum" } } },
+          "then": { "required": ["choices"] },
+          "else": { "not": { "required": ["choices"] } }
+        },
+        {
+          "if": { "properties": { "type": { "enum": ["boolean", "string", "enum"] } } },
+          "then": { "not": { "anyOf": [{ "required": ["minimum"] }, { "required": ["maximum"] }] } }
+        },
+        {
+          "if": { "properties": { "type": { "enum": ["string", "enum"] } } },
+          "then": { "properties": { "default": { "type": "string" } } }
+        }
+      ]
+    },
+    "binding": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["target"],
+      "properties": {
+        "target": { "$ref": "#/$defs/target" },
+        "when": { "$ref": "#/$defs/comparison" },
+        "use_base_at_default": { "type": "boolean", "default": false },
+        "mapping": {
+          "description": "Optional finite mapping from a string choice to a typed value.",
+          "type": "object",
+          "minProperties": 1,
+          "additionalProperties": { "$ref": "#/$defs/scalar" }
+        }
+      }
+    },
+    "target": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["kind", "field"],
+      "properties": {
+        "kind": { "enum": ["config", "xmile_input", "disruption", "intervention"] },
+        "field": { "$ref": "#/$defs/id" },
+        "entry_id": { "$ref": "#/$defs/id" }
+      },
+      "allOf": [
+        {
+          "if": { "properties": { "kind": { "const": "config" } } },
+          "then": { "properties": { "field": { "enum": ["seed", "duration_ticks", "tick_ms", "sync_interval_ticks", "information_delay_ticks", "observations_available"] } } }
+        },
+        {
+          "if": { "properties": { "kind": { "const": "disruption" } } },
+          "then": { "properties": { "field": { "enum": ["start_tick", "end_tick", "duration_ticks", "target_variable", "override_value", "restore_value"] } } }
+        },
+        {
+          "if": { "properties": { "kind": { "const": "intervention" } } },
+          "then": { "properties": { "field": { "enum": ["tick", "variable", "value", "enabled"] } } }
+        },
+        {
+          "if": { "properties": { "kind": { "enum": ["disruption", "intervention"] } } },
+          "then": { "required": ["entry_id"] },
+          "else": { "not": { "required": ["entry_id"] } }
+        }
+      ]
+    },
+    "variable": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "role", "reference"],
+      "properties": {
+        "id": { "$ref": "#/$defs/id" },
+        "role": { "enum": ["independent", "dependent", "controlled"] },
+        "reference": { "$ref": "#/$defs/id" },
+        "semantic_id": { "$ref": "#/$defs/text" }
+      }
+    },
+    "measurement": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "source", "unit", "aggregation"],
+      "properties": {
+        "id": { "$ref": "#/$defs/id" },
+        "semantic_id": { "$ref": "#/$defs/text" },
+        "source": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["kind", "key"],
+          "properties": {
+            "kind": { "enum": ["sd", "abm", "summary"] },
+            "key": { "$ref": "#/$defs/id" }
+          }
+        },
+        "unit": { "$ref": "#/$defs/text" },
+        "aggregation": { "enum": ["minimum", "maximum", "mean", "median", "standard_deviation", "percentile", "threshold_violations", "duration_below", "duration_above", "recovery_time", "cumulative", "area_under_curve", "final"] },
+        "start_tick": { "type": "integer", "minimum": 0, "default": 0 },
+        "threshold": { "type": "number" },
+        "percentile": { "type": "number", "minimum": 0, "maximum": 100 }
+      },
+      "allOf": [
+        {
+          "if": { "properties": { "aggregation": { "const": "percentile" } } },
+          "then": { "required": ["percentile"] },
+          "else": { "not": { "required": ["percentile"] } }
+        },
+        {
+          "if": { "properties": { "aggregation": { "enum": ["threshold_violations", "duration_below", "duration_above", "recovery_time"] } } },
+          "then": { "required": ["threshold"] },
+          "else": { "not": { "required": ["threshold"] } }
+        }
+      ]
+    },
+    "hypothesis": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["description", "condition"],
+      "properties": {
+        "description": { "$ref": "#/$defs/text" },
+        "condition": { "$ref": "#/$defs/comparison" }
+      }
+    },
+    "comparison": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["operator", "left", "right"],
+      "properties": {
+        "operator": { "enum": ["eq", "ne", "lt", "lte", "gt", "gte"] },
+        "left": { "$ref": "#/$defs/operand" },
+        "right": { "$ref": "#/$defs/operand" }
+      }
+    },
+    "operand": {
+      "oneOf": [
+        { "$ref": "#/$defs/scalar" },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["reference"],
+          "properties": { "reference": { "$ref": "#/$defs/id" } }
+        }
+      ]
+    }
+  }
+}

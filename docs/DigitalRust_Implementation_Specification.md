@@ -263,3 +263,7 @@ Each pilot stays small enough to remove on its own. Linking the crate is not ado
 ## Simulation proof of concept (ADR-027)
 
 The standalone, metamodel-driven simulation proof of concept and its adopted engine and Fabric boundaries are described in [simulation/README.md](simulation/README.md). This addition is partial and does not change adopted Aphrodites or DAF contracts. krABMaga spatial and lifecycle load qualification and live Fabric transport qualification remain open.
+
+### Experiment Manager (ADR-030)
+
+The Experiment Manager design adds versioned experiment definitions, bounded local execution, immutable provenance and report-based analysis to the existing hybrid simulation architecture. The hybrid crate owns reusable experiment semantics. GroundSim and future Dafrion hosts own their domain adapters, execution runtime and storage. The owner approved the architecture on 2026-12-14. Implementation evidence is tracked in the decision register. [ADR-030](adr/ADR-030-experiment-manager.md)
