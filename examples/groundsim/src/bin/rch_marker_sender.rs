@@ -8,8 +8,9 @@ use digitalrust_simulation_fabric::{Observer, validate_run_id};
 use groundsim::{
     geography::{GeoGrid, Grid, HexGrid},
     rch::{
-        Control, MappingScope, MarkerMapping, MarkerMessage, MarkerProjection, ObserverJournal,
-        Outbox, SenderOptions, SystemClock, Transport, is_hex32, run_sender,
+        Control, Maintenance, MappingScope, MarkerMapping, MarkerMessage, MarkerProjection,
+        ObserverJournal, Outbox, SenderOptions, SystemClock, Transport, is_hex32, run_maintenance,
+        run_sender,
     },
 };
 use lxmf_sdk::{
@@ -27,7 +28,8 @@ use std::{
     time::Instant,
 };
 
-const USAGE: &str = "usage: rch_marker_sender [--pace-ms MS] [--broker-scope ID] [--hex odd-r:WxH --mapping FILE [--reuse-mapping]] [--preview|--check] [--drain-timeout-ms MS] [--progress-ms MS] [--stdin-control] JOURNAL RUN_ID LAT LON CELL_METRES ZMQ_ENDPOINT SOURCE RCH_DESTINATION (omit RUN_ID with --broker-scope)";
+const USAGE: &str = "usage: rch_marker_sender [--pace-ms MS] [--broker-scope ID] [--hex odd-r:WxH --mapping FILE [--reuse-mapping]] [--preview|--check] [--drain-timeout-ms MS] [--progress-ms MS] [--stdin-control] JOURNAL RUN_ID LAT LON CELL_METRES ZMQ_ENDPOINT SOURCE RCH_DESTINATION (omit RUN_ID with --broker-scope)
+   or: rch_marker_sender (--clear|--recreate) --mapping FILE [--pace-ms MS] [--progress-ms MS] [--stdin-control] ZMQ_ENDPOINT SOURCE RCH_DESTINATION";
 
 fn status(line: Value) {
     let mut out = io::stdout().lock();
@@ -123,12 +125,97 @@ fn millis(raw: &str, flag: &str) -> Result<u64, String> {
         .map_err(|_| format!("{flag} must be a non-negative integer"))
 }
 
+/// Start the SDK against the local daemon and import the identity, which must match `source`.
+fn connect(endpoint: &str, source: &str) -> Result<Client<ZmqPipelineBackendClient>, String> {
+    let mut config = ZmqPipelineBackendConfig::local(endpoint);
+    // The 5 s SDK default was exceeded by a slow but successful live send.
+    config.request_timeout = std::time::Duration::from_secs(15);
+    let client = Client::new(
+        ZmqPipelineBackendClient::new(config)
+            .map_err(|_| "cannot configure the local Fabric daemon connection")?,
+    );
+    client
+        .start(
+            StartRequest::new(SdkConfig::desktop_local_default()).with_requested_capabilities([
+                "sdk.capability.identity_multi",
+                "sdk.capability.identity_import_export",
+            ]),
+        )
+        .map_err(|_| "local Fabric daemon is not reachable")?;
+    let identity_file = env::var("GROUNDSIM_IDENTITY_FILE").map_err(
+        |_| "GROUNDSIM_IDENTITY_FILE must point to the registered Fabric private identity",
+    )?;
+    let key = std::fs::read(identity_file).map_err(|_| "cannot read Fabric identity file")?;
+    let identity = client
+        .identity_import(lxmf_sdk::domain::IdentityImportRequest {
+            bundle_base64: STANDARD.encode(key),
+            passphrase: None,
+            display_name: Some("GroundSim Exercise".into()),
+            capabilities: Vec::new(),
+            metadata: Default::default(),
+            extensions: Default::default(),
+        })
+        .map_err(|_| "Fabric identity import failed")?;
+    if identity
+        .delivery_destination
+        .as_deref()
+        .map(str::to_ascii_lowercase)
+        .as_deref()
+        != Some(source)
+    {
+        return Err("the identity file does not match SOURCE".into());
+    }
+    Ok(client)
+}
+
+/// Supervisor requests: with `--stdin-control`, a `stop` line drains and EOF cancels.
+fn controls(stdin_control: bool) -> impl FnMut() -> Control {
+    let (tx, rx) = mpsc::channel();
+    if stdin_control {
+        thread::spawn(move || {
+            for line in io::stdin().lock().lines() {
+                match line.as_deref().map(str::trim) {
+                    Ok("stop") => {
+                        if tx.send(Control::Drain).is_err() {
+                            return;
+                        }
+                    }
+                    Ok(_) => {}
+                    Err(_) => break,
+                }
+            }
+            let _ = tx.send(Control::Cancel);
+        });
+    }
+    let mut requested = Control::Run;
+    move || {
+        while let Ok(next) = rx.try_recv() {
+            if requested != Control::Cancel {
+                requested = next;
+            }
+        }
+        requested
+    }
+}
+
+/// Emit the final line: exit 0 when everything was sent, 3 when something was not.
+fn finish(stopped: Value) -> ExitCode {
+    let clean = stopped["unsent"] == 0 && stopped["reason"] != "cancelled";
+    status(stopped);
+    if clean {
+        ExitCode::SUCCESS
+    } else {
+        ExitCode::from(3)
+    }
+}
+
 fn run() -> Result<ExitCode, String> {
     let raw: Vec<String> = env::args().skip(1).collect();
     let mut args = Vec::new();
     let (mut pace_ms, mut drain_timeout_ms, mut progress_ms) = (0, 30_000, 1_000);
     let (mut scope, mut hex, mut mapping_path) = (None, None, None);
     let (mut reuse, mut preview, mut check, mut stdin_control) = (false, false, false, false);
+    let mut maintenance = None;
     let mut i = 0;
     while i < raw.len() {
         let flag = raw[i].as_str();
@@ -150,9 +237,45 @@ fn run() -> Result<ExitCode, String> {
             "--preview" => preview = true,
             "--check" => check = true,
             "--stdin-control" => stdin_control = true,
+            "--clear" | "--recreate" if maintenance.is_some() => return Err(USAGE.into()),
+            "--clear" => maintenance = Some(Maintenance::Clear),
+            "--recreate" => maintenance = Some(Maintenance::Recreate),
             _ => args.push(raw[i].clone()),
         }
         i += 1;
+    }
+    if let Some(mode) = maintenance {
+        // Only the mapping's own markers; no journal, grid or broker scope.
+        if args.len() != 3 || preview || check || reuse || hex.is_some() || scope.is_some() {
+            return Err(USAGE.into());
+        }
+        let path = mapping_path.ok_or("--clear and --recreate need --mapping")?;
+        let source = args[1].to_ascii_lowercase();
+        let destination = args[2].to_ascii_lowercase();
+        if !is_hex32(&source) || !is_hex32(&destination) {
+            return Err("SOURCE and RCH_DESTINATION must be 32 hex characters".into());
+        }
+        let mut mapping = MarkerMapping::load(path, &destination, &source)?;
+        let client = connect(&args[0], &source)?;
+        let stopped = run_maintenance(
+            &mut mapping,
+            mode,
+            &mut Outbox::new(pace_ms),
+            &mut Sdk {
+                client,
+                source,
+                destination,
+            },
+            &mut SystemClock(Instant::now()),
+            SenderOptions {
+                drain_timeout_ms,
+                progress_ms,
+                poll_ms: 50,
+            },
+            &mut controls(stdin_control),
+            &mut status,
+        )?;
+        return Ok(finish(stopped));
     }
     if args.len() != 8 - usize::from(scope.is_some()) || (preview && check) {
         return Err(USAGE.into());
@@ -210,44 +333,7 @@ fn run() -> Result<ExitCode, String> {
         };
         projection.use_mapping(MarkerMapping::open(path, scope, reuse)?);
     }
-    let mut config = ZmqPipelineBackendConfig::local(&args[3]);
-    // The 5 s SDK default was exceeded by a slow but successful live send.
-    config.request_timeout = std::time::Duration::from_secs(15);
-    let client = Client::new(
-        ZmqPipelineBackendClient::new(config)
-            .map_err(|_| "cannot configure the local Fabric daemon connection")?,
-    );
-    client
-        .start(
-            StartRequest::new(SdkConfig::desktop_local_default()).with_requested_capabilities([
-                "sdk.capability.identity_multi",
-                "sdk.capability.identity_import_export",
-            ]),
-        )
-        .map_err(|_| "local Fabric daemon is not reachable")?;
-    let identity_file = env::var("GROUNDSIM_IDENTITY_FILE").map_err(
-        |_| "GROUNDSIM_IDENTITY_FILE must point to the registered Fabric private identity",
-    )?;
-    let key = std::fs::read(identity_file).map_err(|_| "cannot read Fabric identity file")?;
-    let identity = client
-        .identity_import(lxmf_sdk::domain::IdentityImportRequest {
-            bundle_base64: STANDARD.encode(key),
-            passphrase: None,
-            display_name: Some("GroundSim Exercise".into()),
-            capabilities: Vec::new(),
-            metadata: Default::default(),
-            extensions: Default::default(),
-        })
-        .map_err(|_| "Fabric identity import failed")?;
-    if identity
-        .delivery_destination
-        .as_deref()
-        .map(str::to_ascii_lowercase)
-        .as_deref()
-        != Some(source.as_str())
-    {
-        return Err("the identity file does not match SOURCE".into());
-    }
+    let client = connect(&args[3], &source)?;
     let grid_name = if hex.is_some() { "hex-odd-r" } else { "square" };
     if check {
         // Daemon reachable and identity matches; no journal opened and no marker written.
@@ -255,32 +341,7 @@ fn run() -> Result<ExitCode, String> {
         return Ok(ExitCode::SUCCESS);
     }
     let observer = Observer::open(&journal, &scope, &format!("rch-{}", std::process::id()))?;
-    let (tx, rx) = mpsc::channel();
-    if stdin_control {
-        thread::spawn(move || {
-            for line in io::stdin().lock().lines() {
-                match line.as_deref().map(str::trim) {
-                    Ok("stop") => {
-                        if tx.send(Control::Drain).is_err() {
-                            return;
-                        }
-                    }
-                    Ok(_) => {}
-                    Err(_) => break,
-                }
-            }
-            let _ = tx.send(Control::Cancel);
-        });
-    }
-    let mut requested = Control::Run;
-    let mut control = || {
-        while let Ok(next) = rx.try_recv() {
-            if requested != Control::Cancel {
-                requested = next;
-            }
-        }
-        requested
-    };
+    let mut control = controls(stdin_control);
     status(json!({
         "status": "ready",
         "scope": scope,
@@ -307,11 +368,5 @@ fn run() -> Result<ExitCode, String> {
         &mut control,
         &mut status,
     )?;
-    let clean = stopped["unsent"] == 0 && stopped["reason"] != "cancelled";
-    status(stopped);
-    Ok(if clean {
-        ExitCode::SUCCESS
-    } else {
-        ExitCode::from(3)
-    })
+    Ok(finish(stopped))
 }

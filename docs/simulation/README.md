@@ -62,6 +62,43 @@ Stdout carries one JSON object per line; stderr is diagnostics only:
 
 A daemon timeout, transport error or busy reply on a send leaves its outcome unknown: the sender does not exit, keeps the marker's create state `sent`, and resends the same message (same marker and command ID, per-marker order kept) within the three attempts, so the hub may receive it twice; a status query failing that way counts as still pending. Only a daemon rejection (for example invalid or unauthorized) or exhausted attempts fail the run, without acknowledging the batch. The SDK request timeout is 15 s (SDK default 5 s; one live send took 5.4 s). The idempotency key is per attempt: the daemon ignores it and the SDK deduplicates only in-process after a successful reply.
 
+#### Clearing and recreating a run's markers (proposed, offline-tested only)
+
+`rch_marker_sender (--clear|--recreate) --mapping FILE [--pace-ms MS] [--progress-ms MS] [--stdin-control] ZMQ_ENDPOINT SOURCE RCH_DESTINATION` works only on the markers listed in that mapping, never on anyone else's. No journal, grid or broker scope; the mapping's hub and sender must match `RCH_DESTINATION` and `SOURCE` (the mapping's exercise is not checked), and `GROUNDSIM_IDENTITY_FILE` is required as for a run.
+
+- Every mapping entry now also stores the marker's create arguments (`record`: name, marker type, symbol, category, notes) with its last transport-delivered position, updated on each delivered create or move. Mappings written earlier load unchanged; their entries have no `record`.
+- `--clear` sends `mission.marker.delete` (args `object_destination_hash`; event `mission.marker.deleted`, encoded with the shared `marker_wire` codec, so no standard field 3 stream) for every `sent` or `confirmed` entry; a delivered delete sets the entry to `planned`.
+- `--recreate` sends `mission.marker.create` with the same marker ID and the stored record for every `planned` entry; it is `sent` while in flight and `confirmed` when delivered.
+- Both modes skip and count entries without a `record`, so a marker is never deleted unless it can be recreated. Sending uses the run's outbox: paced, the same marker and command ID on an unknown outcome, at most three attempts; a daemon rejection or exhausted attempts fail closed (`failed`, exit 1). A `stop` line or end of input (with `--stdin-control`) ends at once.
+- Status lines: `{"status":"ready","mode":"clear"|"recreate","markers":n,"skipped":["entity",…]}`, `{"status":"progress","mode":…,"pending":n,"transport_delivered":n,"retries":n,"oldest_pending_ms":n}`, `{"status":"stopped","mode":…,"reason":"done"|"cancelled","unsent":n,"transport_delivered":n,"skipped":n}`; exit 0 when nothing is unsent and it was not cancelled, otherwise 3.
+- Deletion fan-out: RCH sends `mission.marker.deleted` on to REM clients only and records `standard_marker_delete_unsupported` for standard LXMF recipients (Sideband and other clients that only read the field 3 stream), because that stream has no tombstone. Those clients keep showing a cleared marker until they drop it themselves; the RCH WebMap and REM apply the delete.
+- Live check, 15 December 2026 at 82113f3 against the staging RCH hub: `--recreate` of the 34 run-3 markers (deleted earlier through the WebMap) sent 34 creates, all transport-delivered, and the hub's marker registry listed all 34 again under their original IDs at the stored positions; `--clear` then sent 34 deletes, all transport-delivered, and the registry dropped exactly those 34 while the 16 markers of other users stayed. Not verified: REM and Sideband-style clients, and the Rune buttons by click-through (the same sender modes were run from the command line).
+
+Backfilling an older mapping: entries without `record` are skipped. A hub snapshot that lists `[object_destination_hash, name, marker_type, symbol, category, lat, lon]` rows (as in a saved `hub-markers.json`) can supply them. Back up the mapping first, then, in that folder:
+
+```sh
+cp -p mapping.json mapping.json.bak
+python3 - mapping.json hub-markers.json <<'EOF'
+import json, os, sys
+mapping_path, hub_path = sys.argv[1:3]
+mapping, hub = json.load(open(mapping_path)), json.load(open(hub_path))
+rows = {row[0]: row for row in hub["markers"]}
+keys = ["name", "marker_type", "symbol", "category", "lat", "lon"]
+for entry in mapping["markers"].values():
+    row = rows.get(entry["marker"])
+    if row:
+        entry["record"] = dict(zip(keys, row[1:]), notes=hub.get("notes"))
+    else:
+        print("no hub row for", entry["marker"])
+tmp = mapping_path + ".tmp"
+with os.fdopen(os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600), "w") as f:
+    json.dump(mapping, f, indent=2)
+os.replace(tmp, mapping_path)
+EOF
+```
+
+`notes` must match what the run sent (`Synthetic GroundSim exercise`); a recreate only restores what the snapshot recorded.
+
 `pending` and `oldest_pending_ms` count only the sender's outbox; events not yet fetched wait in the journal, so supervisors should compare `last_delivered_sim_time_ms` with the director's simulated time to show lag. Offline measurement with a fake transport (experiment I, four in flight): with 50 ms receipt latency, mean/max lag 114/350 ms at 450 ms ticks and 3.6/6.2 s at 60 ms ticks; with 250 ms latency, 14/22 s and 24/48 s. These are model numbers, not live measurements.
 
 ### SimManager "R3AKT map" control (Rune, proposed, offline-tested only)
@@ -74,4 +111,5 @@ The Live Simulation header shows a Map chip (`Map: Off` by default); pressing it
 - Pacing: a shared run plays one game tick (move) per set move time (default 60 s) of wall time so the Fabric hub is not flooded; the speed control is disabled and reads "Map sharing: 1 move per <move time> s". The sender waits at least the set gap (default 1.5 s) between messages, so at the defaults the initial creates and a full move of every unit spread over one tick. If 34 markers × gap exceeds the move time, the dialog warns that markers will lag (not blocking). Offline runs keep 450 ms or 60 ms ticks. Pause and stop take effect within about 100 ms; they do not wait for the next tick. On failure the app offers Retry or Run offline before any game starts.
 - The chip shows Connecting, Ready, Sharing, Behind (oldest unsent marker older than one move), Failed or Stopped, with pending markers, last transport-delivered tick (`last_delivered_sim_time_ms / tick_ms`), stale pieces, unsent count at stop, and a director `BROKER|` gap as "gap from event N" (a recorded gap, not an error). Transport-delivered is not hub or map confirmation.
 - Stop sharing sends `stop` (drain, up to one move time, plus 5 s before the sender is killed); pressing it again cancels. The game continues. When the game ends the sender is asked to drain and is reaped. Closing the app closes the sender's stdin, waits briefly, then kills and reaps both children. There is no automatic restart. If the first `TICK` board differs from the armed board, sharing is cancelled.
+- Clear map markers and Recreate markers run the sender's `--clear` or `--recreate` on the last run's mapping in its private folder, with the dialog's hub, source, daemon endpoint, identity and message gap. They are enabled only when no sharing is armed or running, no preview or check is running, and that mapping exists; the folder is remembered for the app session only, so after restarting the app use the command line. Clear asks for confirmation first. The result (transport-delivered, unsent and skipped counts, or the error) appears under the buttons as for Preview grid and Test connection; the wait is bounded by about 2 × 34 × gap + 120 s.
 - Arena, validation, batch, sweeps, comparison, reproduction and replay never share. The run receipt is unchanged and does not record the broker scope; the scope is shown in the control.
