@@ -2,7 +2,7 @@
 
 ## Source baseline
 
-Upstream `main` at `52fac887` includes the GroundSim hybrid merge (#199) and the first audit merge (#200). Later GroundSim 2.1 work on `fix/simulation-groundsim-audit` at `5c6ebfd7` and the SimManager work at `40513f7` are additional integration inputs. They include experiments G–O, seeded and mirrored arm selection, legacy digest tests, additional scenario options, and newer live Director controls. Preserve their consumers and coordinate final Rune changes with the live viewer branch. Use the original A–F JSON files as the migration oracle. The later viewer's armor scenario, board, and line-up overrides belong to its live preset. Persist them explicitly whenever a user selects that preset.
+Upstream `main` at `40ad9b0` includes the hybrid merge (#199), audit changes (#200 and #202), and SimManager UI (#203). The combined application keeps the original A–F JSON configurations as regression fixtures. The 2.1 preset and experiment I use a frozen 60×43 scenario and fourth metamodel layer. The benchmark retains its own G–O presets, seeded arms and mirrored execution.
 
 | Existing component | Reuse |
 |---|---|
@@ -113,4 +113,4 @@ cargo test --locked -p digitalrust-simulation-hybrid \
 - All six templates loaded from disk, resolved to the original A–F configs, and ran to their default durations through the existing coordinator. The loader also discovered a new test template without a rebuild and rejected an out-of-range override.
 - A scripted Rune session configured Baseline to four ticks, ran it using the live Director, and archived its report. The same local director reproduced the report digest. A distinct-seed batch completed three runs. A declarative two-axis sweep previewed six runs, rejected a five-run cap, and executed six runs. Two saved definitions completed a controlled comparison with identical starting conditions. Cancelling a running batch wrote cancelled receipts for both running and queued work.
 - The civilian desk example ran with no GroundSim dependency. Earlier and later restoration produced simulated peak backlogs of 3 and 7 requests in a paired comparison.
-- Verification applies to the local merged-baseline reference implementation. The later GroundSim 2.1 experiment/launcher branch remains a separate integration input, and wider-window conservation remains open. The work does not establish real-world predictive validity or field qualification.
+- The combined reference includes the 2.1 launcher, floating panels, Help and Director targets. Wider-window conservation remains open. These checks do not establish real-world predictive validity or field qualification.

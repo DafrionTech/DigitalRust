@@ -1,9 +1,9 @@
 //! GroundSim's local adapter for the reusable Experiment Manager.
 
 use crate::{
-    doctrine::{Doctrine, TeamBehaviour},
+    doctrine::{Doctrine, TeamBehaviour, parse_agent},
+    experiment::{trained_team_behaviour, v21_policy_json, with_kind_agents},
     hybrid::{GroundHybridCoordinator, build_groundsim_loaded},
-    mlp::{MlpPolicy, MlpV2Policy, MlpV3Policy},
 };
 use digitalrust_simulation::{Event, Lifecycle, Publisher};
 use digitalrust_simulation_hybrid::{
@@ -47,61 +47,77 @@ pub struct Providers {
 }
 
 impl Providers {
-    pub fn behaviour(&self) -> Result<TeamBehaviour, String> {
-        Ok(
-            TeamBehaviour::new(Doctrine::parse(&self.red)?, Doctrine::parse(&self.blue)?)
-                .with_mlp_policy(Arc::new(decode::<MlpPolicy>(include_bytes!(
-                    "../data/mlp-policy.json"
-                ))?))
-                .with_mlp2_policy(Arc::new(decode::<MlpV2Policy>(include_bytes!(
-                    "../data/mlp2-policy.json"
-                ))?))
-                .with_mlp3_policy(Arc::new(decode::<MlpV3Policy>(include_bytes!(
-                    "../data/mlp3-policy.json"
-                ))?))
-                .with_mlp4_policy(Arc::new(decode::<MlpV3Policy>(include_bytes!(
-                    "../data/mlp4-policy.json"
-                ))?))
-                .with_mlp5_policy(Arc::new(decode::<MlpV3Policy>(include_bytes!(
-                    "../data/mlp5-policy.json"
-                ))?)),
-        )
+    pub fn behaviour(&self) -> Result<crate::hybrid::HybridGroundBehaviour<TeamBehaviour>, String> {
+        let (red, r) = parse_agent(&self.red)?;
+        let (blue, b) = parse_agent(&self.blue)?;
+        Ok(with_kind_agents(
+            crate::hybrid::HybridGroundBehaviour::new(trained_team_behaviour(red, blue)?),
+            r,
+            b,
+        ))
     }
 
     pub fn runtime(&self) -> Result<RuntimeIdentity, String> {
         let executable = std::env::current_exe().map_err(|error| error.to_string())?;
         let digest = sha256(&fs::read(executable).map_err(|error| error.to_string())?);
-        let decision_providers = [("red", &self.red), ("blue", &self.blue)]
-            .into_iter()
-            .map(|(side, name)| {
-                let doctrine = Doctrine::parse(name)?;
-                let weight_bytes: Option<&[u8]> = match doctrine {
-                    Doctrine::Mlp => Some(include_bytes!("../data/mlp-policy.json")),
-                    Doctrine::Mlp2 => Some(include_bytes!("../data/mlp2-policy.json")),
-                    Doctrine::Mlp3 => Some(include_bytes!("../data/mlp3-policy.json")),
-                    Doctrine::Mlp4 => Some(include_bytes!("../data/mlp4-policy.json")),
-                    Doctrine::Mlp5 => Some(include_bytes!("../data/mlp5-policy.json")),
-                    _ => None,
-                };
-                Ok(DecisionProvider {
-                    id: format!("groundsim.{side}.{}", doctrine.as_str()),
-                    version: env!("CARGO_PKG_VERSION").into(),
-                    weight_sha256: weight_bytes.map(sha256),
+        let mut decision_providers: Vec<DecisionProvider> =
+            [("red", &self.red), ("blue", &self.blue)]
+                .into_iter()
+                .map(|(side, name)| {
+                    let (doctrine, kinds) = parse_agent(name)?;
+                    let weight_bytes: Option<&[u8]> = match doctrine {
+                        Doctrine::Mlp => Some(include_bytes!("../data/mlp-policy.json")),
+                        Doctrine::Mlp2 => Some(include_bytes!("../data/mlp2-policy.json")),
+                        Doctrine::Mlp3 => Some(include_bytes!("../data/mlp3-policy.json")),
+                        Doctrine::Mlp4 => Some(include_bytes!("../data/mlp4-policy.json")),
+                        Doctrine::Mlp5 => Some(include_bytes!("../data/mlp5-policy.json")),
+                        _ => v21_policy_json(doctrine).map(str::as_bytes),
+                    };
+                    Ok(DecisionProvider {
+                        id: format!(
+                            "groundsim.{side}.{}{}",
+                            doctrine.as_str(),
+                            if kinds { "+kinds" } else { "" }
+                        ),
+                        version: env!("CARGO_PKG_VERSION").into(),
+                        weight_sha256: weight_bytes.map(sha256),
+                    })
                 })
-            })
-            .chain([
-                Ok(DecisionProvider {
-                    id: "groundsim.log-v4".into(),
+                .chain([
+                    Ok(DecisionProvider {
+                        id: "groundsim.log-v4".into(),
+                        version: env!("CARGO_PKG_VERSION").into(),
+                        weight_sha256: Some(sha256(include_bytes!("../data/log-v4-policy.json"))),
+                    }),
+                    Ok(DecisionProvider {
+                        id: "groundsim.med-v4".into(),
+                        version: env!("CARGO_PKG_VERSION").into(),
+                        weight_sha256: Some(sha256(include_bytes!("../data/med-v4-policy.json"))),
+                    }),
+                ])
+                .collect::<Result<_, String>>()?;
+        if parse_agent(&self.red)?.1 || parse_agent(&self.blue)?.1 {
+            let sources = crate::experiment::kind_agent_weights();
+            for (kind, bytes) in [
+                (
+                    "armor",
+                    include_bytes!("../data/armor-policy.json").as_slice(),
+                ),
+                (
+                    "aerial",
+                    include_bytes!("../data/aerial-policy.json").as_slice(),
+                ),
+            ] {
+                decision_providers.push(DecisionProvider {
+                    id: format!(
+                        "groundsim.{kind}.{}",
+                        sources[kind].as_str().unwrap_or("unknown")
+                    ),
                     version: env!("CARGO_PKG_VERSION").into(),
-                    weight_sha256: Some(sha256(include_bytes!("../data/log-v4-policy.json"))),
-                }),
-                Ok(DecisionProvider {
-                    id: "groundsim.med-v4".into(),
-                    version: env!("CARGO_PKG_VERSION").into(),
-                    weight_sha256: Some(sha256(include_bytes!("../data/med-v4-policy.json"))),
-                }),
-            ])
-            .collect::<Result<_, String>>()?;
+                    weight_sha256: (sources[kind] == "trained").then(|| sha256(bytes)),
+                });
+            }
+        }
         let revision = env!("DIGITALRUST_SOURCE_REVISION");
         if revision.starts_with("unavailable") {
             return Err("DigitalRust build source revision is unavailable".into());
@@ -116,7 +132,27 @@ impl Providers {
 }
 
 pub fn prepare(root: &Path, path: &Path, values: &Parameters) -> Result<ExperimentRun, String> {
-    let template = ExperimentTemplate::from_json(&read(path)?)?;
+    prepare_profile(root, path, values, false)
+}
+
+pub fn prepare_profile(
+    root: &Path,
+    path: &Path,
+    values: &Parameters,
+    simmanager: bool,
+) -> Result<ExperimentRun, String> {
+    let mut template = ExperimentTemplate::from_json(&read(path)?)?;
+    if simmanager {
+        let refs = &mut template.model_references;
+        if refs.scenario != "examples/groundsim/data/hybrid/ground-hybrid-scenario.json" {
+            return Err("SimManager 2.1 requires the standard hybrid scenario".into());
+        }
+        refs.scenario = "examples/groundsim/data/hybrid/simmanager-21.json".into();
+        refs.metamodel_layers
+            .push("examples/groundsim/data/hybrid/ground-armor-layer.json".into());
+        template.id.push_str("-simmanager21");
+        template.name.push_str(" · SimManager 2.1");
+    }
     if template.domain != DOMAIN {
         return Err(format!(
             "GroundSim cannot execute domain '{}'",
@@ -138,6 +174,14 @@ impl Publisher for Silent {
     fn publish(&mut self, _: &Event) -> Result<(), String> {
         Ok(())
     }
+}
+
+pub fn settings(run: &ExperimentRun) -> Result<crate::experiment::GroundExperimentExt, String> {
+    decode(
+        run.artifacts
+            .get("base_config")
+            .ok_or("missing base configuration")?,
+    )
 }
 
 pub fn coordinator<P: Publisher>(
@@ -173,8 +217,13 @@ pub fn coordinator<P: Publisher>(
             }
         }
     }
-    let mut coordinator =
-        build_groundsim_loaded(config, models, providers.behaviour()?, publisher)?;
+    let mut coordinator = build_groundsim_loaded(
+        config,
+        models,
+        providers.behaviour()?,
+        settings(run)?.observation,
+        publisher,
+    )?;
     coordinator.set_observation_availability(run.definition.observations_available);
     if let Some(records) = &run.replay {
         coordinator.load_intervention_replay(records)?;

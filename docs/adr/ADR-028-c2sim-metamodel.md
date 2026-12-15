@@ -40,3 +40,17 @@
 ## Change history
 
 - 2026-12-11: Owner approved ADR-028 capabilities, 3-layer profile, and `operational_status` + `destroyed` compatibility strategy; implemented and verified with unit/integration tests and Clippy.
+- 2026-12-13: Proposed amendment below (GroundSim 2.1 opt-in piece layer); owner approval pending. The adopted decision above is unchanged.
+
+## Proposed amendment: GroundSim 2.1 opt-in piece layer (owner review pending)
+
+- Date: 2026-12-13. Last reviewed revision: `fix/simulation-groundsim-audit` working tree on `b580ea0`, uncommitted.
+- Decision status: **Proposed**. Implementation status: Implemented locally, not verified.
+
+**Decision.** Add an optional fourth, game-only layer `examples/groundsim/data/hybrid/ground-armor-layer.json` (id `digitalrust.examples.groundsim`, version `2.1.0`) declaring `ArmoredUnit` and `AerialUnit` as `extends: MilitaryUnit` with descriptor properties and integer bounds (for example `armor` 0–10, `evasion` 0–90, `move_interval_ticks` 1–20, `max_move_hexes` 1–20, `{resource}_capacity`). `groundsim::experiment::load_metamodel_for` composes it onto the hybrid metamodel with the existing `Metamodel::compose`, and only when a scenario fields one of the two kinds, so scenarios without them validate against exactly the pre-2.1 metamodel. For a scenario stretched to a larger board (`board` field, added 2026-12-13, Proposed), `load_metamodel_for` raises — never lowers — the composed metamodel's `x`/`y` maximum bounds to the scenario's `Environment` size; the layer files are unchanged and on the stock board nothing changes. No change to `digitalrust-simulation`, the Core or SMX layers, or the schema capabilities; no new dependency.
+
+**Alternatives.** (1) Add the kinds to layer 3 `ground-metamodel.json`: rejected, it would change the metamodel every A–F scenario validates against. (2) Reuse `GroundUnit` with extra optional properties: rejected, the kinds differ in capabilities, lifecycle and resource set. (3) Keep three layers and leave the kinds out: not possible for the requested pieces.
+
+**Consequences and gaps.** This departs from the adopted "three-layer" wording by adding an opt-in game layer above layer 3; it needs owner approval. The two types have `semantic_uri` only on `x`/`y`, no type-level URI, and are not in `docs/simulation/c2sim-uri-mapping.json`. The layer reuses the layer-3 id with a new version. All values are fictional game parameters; no C2SIM conformance is claimed.
+
+**Evidence.** Tests `examples/groundsim/tests/v21_rules.rs` (`every_scenario_and_experiment_validates_against_its_metamodel`, `out_of_range_defensive_properties_are_rejected_by_the_metamodel`); the A–F digest baseline (`tests/legacy_baseline.rs`) was reported passing after every edit of this change. No pinned CI run yet. Evidence, not certification. Details: [GroundSim 2.1](../simulation/groundsim-2.1/README.md).

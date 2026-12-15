@@ -1,6 +1,7 @@
 //! GroundSim 2.0 Exercise Director CLI & live simulation host for R3AKT SimManager.
 //!
-//! Runs any external experiment configuration (A-F) with live human interventions over stdin,
+//! Runs any experiment configuration (A-N, `--experiment <name>` or `--config <file.json>`) with
+//! live human interventions over stdin,
 //! optional Fabric publication, CSV/JSON export, and optional `--stream` live telemetry for Rune.
 //!
 //! Supported stdin commands while running:
@@ -15,7 +16,7 @@
 use digitalrust_simulation::{Event, Lifecycle, Publisher, World};
 use digitalrust_simulation_fabric::Fabric;
 use digitalrust_simulation_hybrid::{
-    ExperimentConfig, HumanIntervention, InterventionCommand, SystemDynamicsEngine,
+    HumanIntervention, InterventionCommand, SystemDynamicsEngine,
     runs::{
         ExecutionMode, ExecutionState, ExperimentBatch, ResourceLimits, RunProgress, prepare_runs,
         sha256, validate_batch,
@@ -23,11 +24,16 @@ use digitalrust_simulation_hybrid::{
     templates::Parameters,
 };
 use groundsim::{
+    experiment::{
+        BoardSize, apply_board_duration, build_experiment_with, experiment_json, load_experiment,
+    },
     experiment_manager::{
         self as manager, FileRunStore, Providers, ResourceObservations, RunPublisher, decode,
-        encode, load_definition, new_id, prepare, read, save_definition,
+        encode, load_definition, new_id, prepare_profile, read, save_definition,
     },
-    hybrid::{OperationalStrategy, build_groundsim_hybrid},
+    hybrid::OperationalStrategy,
+    kinds,
+    result::match_result,
 };
 use serde_json::Value;
 use std::{
@@ -124,7 +130,7 @@ fn emit_stream_tick(
                     .unwrap_or(25),
             )
         })
-        .unwrap_or((50, 25));
+        .unwrap_or((60, 43));
 
     // Frame 1: scalar SD & ABM metrics
     let _ = write!(
@@ -143,13 +149,10 @@ fn emit_stream_tick(
     }
     let _ = writeln!(out);
 
-    // Frame 2: spatial entities (GroundUnit, LogisticsUnit, MedicalUnit, GameZone)
+    // Frame 2: spatial entities (game pieces, SupplyDepot, GameZone)
     let _ = write!(out, "ENTITIES");
     for e in world.entities.values() {
-        if matches!(
-            e.kind.as_str(),
-            "GroundUnit" | "LogisticsUnit" | "MedicalUnit" | "SupplyDepot" | "GameZone"
-        ) {
+        if kinds::is_unit_kind(&e.kind) || matches!(e.kind.as_str(), "SupplyDepot" | "GameZone") {
             let x = e.properties.get("x").and_then(Value::as_i64).unwrap_or(0);
             let y = e.properties.get("y").and_then(Value::as_i64).unwrap_or(0);
             let team = e
@@ -198,6 +201,17 @@ fn emit_stream_tick(
                 radar,
                 med
             );
+            // 2.1 kinds append max shield and declared capacities (0 = cannot carry); legacy lines are unchanged.
+            if kinds::uses_declared_capacity(e) {
+                let cap = |r: &str| kinds::capacity(e, r).unwrap_or(0);
+                let _ = write!(
+                    out,
+                    ",{},{},{}",
+                    kinds::max_shield(e),
+                    cap("ammo"),
+                    cap("fuel")
+                );
+            }
         }
     }
     let _ = writeln!(out);
@@ -206,6 +220,7 @@ fn emit_stream_tick(
 
 fn main() -> Result<(), String> {
     let args: Vec<String> = env::args().collect();
+    let mut simmanager = false;
     let mut template_path = None;
     let mut definition_path = None;
     let mut save_definition_path = None;
@@ -220,7 +235,10 @@ fn main() -> Result<(), String> {
     let mut preview = false;
     let mut export_schedule = None;
     let mut import_schedule = None;
-    let mut config_path: Option<PathBuf> = None;
+    let mut experiment = None;
+    let mut scenario_override: Option<String> = None;
+    let mut board_override: Option<BoardSize> = None;
+    let mut lineup_override: Option<[usize; 3]> = None;
     let mut csv_out: Option<PathBuf> = None;
     let mut json_out: Option<PathBuf> = None;
     let mut broker_path: Option<PathBuf> = None;
@@ -280,13 +298,50 @@ fn main() -> Result<(), String> {
                     _ => unreachable!(),
                 }
             }
+            "--simmanager-21" => simmanager = true,
             "--validate-template" => validate_only = true,
             "--batch-preview" => preview = true,
-            "--config" => {
+            "--config" | "--experiment" => {
                 i += 1;
-                config_path = Some(PathBuf::from(
-                    args.get(i).ok_or("--config requires a file path")?,
-                ));
+                experiment = Some(args
+                    .get(i)
+                    .ok_or(
+                        "--config/--experiment requires a .json path or an experiment name (a-o)",
+                    )?
+                    .clone());
+            }
+            "--scenario" => {
+                i += 1;
+                scenario_override = Some(
+                    args.get(i)
+                        .ok_or("--scenario requires hybrid, armor, armor-n or a file path")?
+                        .clone(),
+                );
+            }
+            "--board" => {
+                i += 1;
+                let (w, h) = args
+                    .get(i)
+                    .and_then(|v| v.split_once('x'))
+                    .and_then(|(w, h)| Some((w.parse().ok()?, h.parse().ok()?)))
+                    .ok_or("--board requires WIDTHxHEIGHT, for example 60x43")?;
+                board_override = Some(BoardSize {
+                    width: w,
+                    height: h,
+                });
+            }
+            "--lineup" => {
+                i += 1;
+                let n: Vec<usize> = args
+                    .get(i)
+                    .map(|v| v.split(',').filter_map(|n| n.parse().ok()).collect())
+                    .unwrap_or_default();
+                if n.len() != 3 {
+                    return Err(
+                        "--lineup requires GROUND,TANKS,DRONES per side, for example 10,1,1".into(),
+                    );
+                }
+                lineup_override = Some([n[0], n[1], n[2]]);
             }
             "--csv" => {
                 i += 1;
@@ -357,7 +412,7 @@ fn main() -> Result<(), String> {
         blue: blue_ai_name,
     };
     let selected_count = [
-        config_path.as_ref(),
+        experiment.as_ref().map(PathBuf::from).as_ref(),
         template_path.as_ref(),
         definition_path.as_ref(),
         reproduce_path.as_ref(),
@@ -368,12 +423,12 @@ fn main() -> Result<(), String> {
     if selected_count > 1 {
         return Err("choose one of --config, --template, --definition or --reproduce".into());
     }
-    if !values.is_empty() && template_path.is_none() {
+    if (simmanager || !values.is_empty()) && template_path.is_none() {
         return Err("parameter overrides require a template".into());
     }
     let mut prior = None;
     let mut run = if let Some(path) = &template_path {
-        Some(prepare(&library_root, path, &values)?)
+        Some(prepare_profile(&library_root, path, &values, simmanager)?)
     } else if let Some(path) = &definition_path {
         Some(load_definition(path)?)
     } else if let Some(path) = &reproduce_path {
@@ -561,23 +616,48 @@ fn main() -> Result<(), String> {
         };
     }
 
-    let config = if let Some(run) = &run {
-        run.definition.config.clone()
+    let (config, ext) = if let Some(run) = &run {
+        if scenario_override.is_some() || board_override.is_some() || lineup_override.is_some() {
+            return Err("managed runs require scenario settings in the template".into());
+        }
+        (run.definition.config.clone(), manager::settings(run)?)
     } else {
-        let mut config: ExperimentConfig = if let Some(path) = config_path {
-            decode(&read(&path)?)?
-        } else {
-            decode(include_bytes!(
-                "../../data/hybrid/experiments/experiment_a_baseline.json"
-            ))?
-        };
-        if let Some(duration) = duration_override {
-            config.duration_ticks = duration.clamp(1, 1000);
+        let experiment = experiment.unwrap_or_else(|| "a".to_owned());
+        let (mut config, mut ext) = load_experiment(&experiment)?;
+        if scenario_override.is_some() {
+            ext.scenario = scenario_override;
+        }
+        if board_override.is_some() {
+            ext.board = board_override;
+            if duration_override.is_none() {
+                // Same rule as an experiment file's `board`: scale the file's own time limit.
+                config.duration_ticks = serde_json::from_str::<
+                    digitalrust_simulation_hybrid::ExperimentConfig,
+                >(&experiment_json(&experiment)?)
+                .map_err(|e| format!("invalid experiment config: {e}"))?
+                .duration_ticks;
+                apply_board_duration(&mut config, &ext)?;
+            }
+        }
+        if let Some(n) = lineup_override {
+            let side: std::collections::BTreeMap<String, usize> =
+                ["GroundUnit", "ArmoredUnit", "AerialUnit"]
+                    .iter()
+                    .zip(n)
+                    .map(|(k, n)| (k.to_string(), n))
+                    .collect();
+            ext.composition = [("red", side.clone()), ("blue", side)]
+                .into_iter()
+                .map(|(t, s)| (t.to_string(), s))
+                .collect();
+        }
+        if let Some(d) = duration_override {
+            config.duration_ticks = d.clamp(1, 1000);
         }
         if let Some(seed) = seed_override {
             config.seed = seed;
         }
-        config
+        (config, ext)
     };
     let output = if let Some(path) = broker_path {
         Output::Fabric(Box::new(Fabric::open(path, config.id.clone(), false)?))
@@ -606,7 +686,7 @@ fn main() -> Result<(), String> {
         let mut coord = if let Some(run) = &run {
             manager::coordinator(run, &providers, output, false)?
         } else {
-            build_groundsim_hybrid(config, providers.behaviour()?, output)?
+            build_experiment_with(config, &ext, providers.behaviour()?, output)?
         };
         coord.start()?;
 
@@ -825,7 +905,18 @@ fn main() -> Result<(), String> {
                 .copied()
                 .unwrap_or(0.0)
                 * 100.0;
-            let winner = if red_score > blue_score {
+            // Experiments that name a scoring rule (2.1) use the shared result; legacy runs keep the old rule.
+            let scored = ext.scoring.map(|rule| {
+                let r = match_result(&coord.simulation.world, coord.config.duration_ticks, rule);
+                match r.winner.as_str() {
+                    "red" => "RED WINS",
+                    "blue" => "BLUE WINS",
+                    _ => "DRAW",
+                }
+            });
+            let winner = if let Some(w) = scored {
+                w
+            } else if red_score > blue_score {
                 "RED WINS"
             } else if blue_score > red_score {
                 "BLUE WINS"

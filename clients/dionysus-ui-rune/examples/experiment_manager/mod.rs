@@ -141,6 +141,7 @@ pub struct Manager {
     workers: TextEdit,
     schedule_path: TextEdit,
     mode: u8,
+    simmanager: bool,
     loaded_definition: Option<PathBuf>,
     pub job: Option<LiveSession>,
     progress: BTreeMap<String, RunProgress>,
@@ -186,6 +187,7 @@ impl Manager {
             workers: edit("2"),
             schedule_path: TextEdit::default(),
             mode: 0,
+            simmanager: true,
             loaded_definition: None,
             job: None,
             progress: BTreeMap::new(),
@@ -319,6 +321,15 @@ impl Manager {
         Ok(values)
     }
 
+    fn standard_scenario(&self) -> bool {
+        self.loaded_definition.is_none()
+            && self.current().is_some_and(|(_, t)| {
+                t.domain == "groundsim"
+                    && t.model_references.scenario
+                        == "examples/groundsim/data/hybrid/ground-hybrid-scenario.json"
+            })
+    }
+
     pub fn arguments(&self, command: &mut Command) -> Result<(), String> {
         command
             .arg("--library-root")
@@ -330,6 +341,9 @@ impl Manager {
         } else {
             let (path, _) = self.current().ok_or("Select a template.")?;
             let values = self.validate_local()?;
+            if self.simmanager && self.standard_scenario() {
+                command.arg("--simmanager-21");
+            }
             command
                 .arg("--template")
                 .arg(path)
@@ -879,6 +893,19 @@ fn designer(manager: &Manager, skin: &Skin) -> El {
     let body = col()
         .gap(10.0)
         .child(title(&template.name, skin))
+        .child(
+            Button::new(if !manager.standard_scenario() {
+                "Scenario from definition"
+            } else if manager.simmanager {
+                "Board · SimManager 2.1 (60×43)"
+            } else {
+                "Board · Original template"
+            })
+            .disabled(!manager.standard_scenario())
+            .on_press(|p: &mut Page| p.manager.simmanager = !p.manager.simmanager)
+            .build(skin)
+            .key("board-profile"),
+        )
         .child(label(&template.hypothesis.description, skin))
         .child(
             row()

@@ -9,14 +9,22 @@ cargo run --locked --manifest-path clients/dionysus-ui-rune/Cargo.toml --example
 
 ## Design and execute
 
-1. Open **Template Library** and choose **Configure experiment**. The six templates default to the original A–F JSON settings. Select a runtime version from the library. Use **Refresh templates** to discover a new file without rebuilding.
+1. Open **Template Library** and choose **Configure experiment**. The library includes A–F and the 2.1 mixed scenario I. Select a runtime version from the library. Use **Refresh templates** to discover a new file without rebuilding.
 2. In **Experiment Designer**, edit parameter values, inspect measurements, and validate. You can save the resolved definition to a new file or import an earlier saved definition. To publish revised defaults, choose a new version of the same ID. Use a new ID to duplicate the template.
 3. Choose **Start live** to use the existing map, time series, stock-and-flow and causal diagrams, and Director controls. Or open **Execution Monitor** and choose single, repeated, sweep or comparative execution. Repeated runs take distinct seeds. Each sweep axis accepts discrete values or a start, end and step. Add axes to explore several parameters together. The client displays the run count before enqueue. The monitor lets you set the worker count. Comparative execution accepts saved definitions with compatible measures and the same initial model, scenario, inputs and seed.
 4. In **Results Explorer**, select a run to inspect its report, hypothesis outcome and intervention history. Save accepted interventions as a schedule, then supply that schedule in the Designer. **Experiment Comparison** pairs compatible runs, overlays observations at matching elapsed times and shows changed parameter values, inputs and artifact hashes.
 
 The template library is under `experiments/templates`. Set `R3AKT_TEMPLATE_DIR` to use an additional library directory in the Rune app. Template artifact paths resolve from the repository root. Templates are declarative and use the [v1 schema](schemas/experiment-template-v1.schema.json). Saved definitions embed the resolved model bytes and are independent of revisions to the library. The Rune publisher uses a new file for each version and refuses overwrites.
 
+## GroundSim 2.1
+
+The Designer opens A–F on **SimManager 2.1 (60×43)**, matching the live board in PR #203. Use the board button to switch to **Original template** for the original A–F scenarios. Experiment I uses the 2.1 board with shared observation and authoritative scoring. The 2.1 fixture in `examples/groundsim/data/hybrid/simmanager-21.json` was produced from the existing armor scenario using `apply_composition` with the upstream 10/1/1 roster on both sides, then `scale_board` to 60×43. Definitions freeze the selected scenario, metamodel layers and duration. Imported definitions and replay always use their archived settings.
+
+The live view includes the floating side panels, full-page diagrams, Help, and Red, Blue or Both Director targets. The application opens in the library and waits for **Start live**. For the original command-line experiments A–O, use `hybrid_director --experiment <letter>`. Mirrored arms stay in `bench_hybrid`.
+
 ## Command line
+
+Add `--simmanager-21` when starting a standard A–F template to match the Designer’s 2.1 preset. Omitting the flag keeps the original template scenario.
 
 Run the Baseline template with one parameter overridden:
 

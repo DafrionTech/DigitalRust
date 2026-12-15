@@ -45,11 +45,11 @@ fn paths(output: &str) -> Vec<&str> {
 }
 
 #[test]
-fn all_six_external_templates_preserve_original_default_configs() {
+fn external_templates_preserve_original_default_configs() {
     let root = root();
     let library = TemplateLibrary::discover(&root.join("experiments/templates")).unwrap();
     assert!(library.errors.is_empty(), "{:?}", library.errors);
-    assert_eq!(library.templates.len(), 6);
+    assert_eq!(library.templates.len(), 7);
     for (path, template) in library.templates {
         let original: ExperimentConfig =
             serde_json::from_slice(&fs::read(root.join(template.base_config)).unwrap()).unwrap();
@@ -259,5 +259,57 @@ fn sweep_counts_products_and_bounds_intervals() {
     assert_ne!(
         HypothesisOutcome::Supported,
         HypothesisOutcome::Inconclusive
+    );
+}
+
+#[test]
+fn simmanager_profile_archives_and_replays_the_scaled_board() {
+    let root = root();
+    let temp = tempfile::tempdir().unwrap();
+    let store = temp.path().to_str().unwrap();
+    let output = success(run_director(
+        &root,
+        &[
+            "--template",
+            "experiments/templates/experiment_a_baseline.json",
+            "--simmanager-21",
+            "--parameters",
+            r#"{"duration_ticks":3}"#,
+            "--stream",
+            "--run-store",
+            store,
+            "--red-ai",
+            "mlp5-21+kinds",
+        ],
+    ));
+    let first = output.lines().next().unwrap();
+    assert!(first.contains("grid_w=60|grid_h=43"));
+    for side in ["red", "blue"] {
+        for (metric, count) in [("units", 10), ("armored", 1), ("aerial", 1)] {
+            assert!(first.contains(&format!("abm.{side}_alive_{metric}={count}.000")));
+        }
+    }
+    let path = paths(&output)[0];
+    let replay = success(run_director(
+        &root,
+        &["--reproduce", path, "--run-store", store],
+    ));
+    let read = |file: &str| {
+        serde_json::from_slice::<ArchivedRun>(&fs::read(file).unwrap())
+            .unwrap()
+            .manifest
+    };
+    let original = read(path);
+    assert!(original.definition.template.id.ends_with("-simmanager21"));
+    assert!(
+        original
+            .runtime
+            .decision_providers
+            .iter()
+            .any(|p| p.id.contains("mlp5-21+kinds") && p.weight_sha256.is_some())
+    );
+    assert_eq!(
+        original.report_sha256,
+        read(paths(&replay)[0]).report_sha256
     );
 }

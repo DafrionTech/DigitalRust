@@ -289,7 +289,7 @@ fn run_arena_watcher(addr: &str) {
             let state_word = if finished { "completed" } else { "running" };
 
             let mut tick_line = format!(
-                "TICK|tick={tick}|sd_time={tick:.1}|grid_w=50|grid_h=25|state={state_word}|red_strat=Sonnet (Red LLM)|blue_strat=Terra (Blue LLM)|abm.red_score={red_score}|abm.blue_score={blue_score}|abm.red_ground_alive={red_alive}|abm.blue_ground_alive={blue_alive}"
+                "TICK|tick={tick}|sd_time={tick:.1}|grid_w=60|grid_h=43|state={state_word}|red_strat=Sonnet (Red LLM)|blue_strat=Terra (Blue LLM)|abm.red_score={red_score}|abm.blue_score={blue_score}|abm.red_ground_alive={red_alive}|abm.blue_ground_alive={blue_alive}"
             );
             if let Some(obj) = stocks.as_object() {
                 for (k, v) in obj {

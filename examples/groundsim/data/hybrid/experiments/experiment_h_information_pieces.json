@@ -1,0 +1,135 @@
+{
+  "id": "exp-h-information-pieces",
+  "name": "Experiment H — Information-producing pieces",
+  "description": "Side A adds AerialUnits to an otherwise identical force.",
+  "seed": 1000,
+  "duration_ticks": 80,
+  "tick_ms": 1000,
+  "sync_interval_ticks": 1,
+  "initial_inputs": {
+    "red_ammo_replenish_rate": 0.6,
+    "red_fuel_replenish_rate": 1.5,
+    "red_food_replenish_rate": 0.7,
+    "red_medical_replenish_rate": 0.35,
+    "blue_ammo_replenish_rate": 0.6,
+    "blue_fuel_replenish_rate": 1.5,
+    "blue_food_replenish_rate": 0.7,
+    "blue_medical_replenish_rate": 0.35
+  },
+  "disruptions": [],
+  "information_delay_ticks": 0,
+  "scheduled_interventions": [],
+  "monitored_variables": [
+    "red_ammo",
+    "red_fuel",
+    "red_food",
+    "red_medical_supplies",
+    "red_pending_supply_requests",
+    "red_pending_medical_requests",
+    "red_service_availability",
+    "red_cumulative_ammo_consumed",
+    "blue_ammo",
+    "blue_fuel",
+    "blue_food",
+    "blue_medical_supplies",
+    "blue_pending_supply_requests",
+    "blue_pending_medical_requests",
+    "blue_service_availability",
+    "blue_cumulative_ammo_consumed"
+  ],
+  "shortage_thresholds": {
+    "red_ammo": 10.0,
+    "red_fuel": 10.0,
+    "red_food": 10.0,
+    "blue_ammo": 10.0
+  },
+  "scenario": "armor",
+  "observation": "shared",
+  "scoring": "authoritative",
+  "red_agent": "utility",
+  "blue_agent": "utility",
+  "composition": {
+    "red": {
+      "GroundUnit": 8,
+      "ArmoredUnit": 0,
+      "AerialUnit": 2
+    },
+    "blue": {
+      "GroundUnit": 8,
+      "ArmoredUnit": 0,
+      "AerialUnit": 0
+    }
+  },
+  "point_costs": {
+    "GroundUnit": 1.0,
+    "LogisticsUnit": 1.0,
+    "MedicalUnit": 1.0,
+    "ArmoredUnit": 3.0,
+    "AerialUnit": 0.75
+  },
+  "research": {
+    "question": "What is the measurable value of additional information?",
+    "variable": "presence of AerialUnits on side A",
+    "confounds": [
+      "UNEQUAL STARTING COST in arm 'aerial_added': side A 13.5 vs side B 12.0 (point_cost, including 4.0 of support pieces per side).",
+      "Arm 'cost_adjusted' removes one GroundUnit from side A (11.75 vs 12.0): fewer shooters.",
+      "apply_composition keeps the lowest-numbered pieces of a kind, so a side fielding fewer pieces also changes where it stands (its starting positions), not only how many pieces it has."
+    ],
+    "seed_sets": {
+      "development": {
+        "seed_start": 1000,
+        "seeds": 10
+      },
+      "exploration": {
+        "seed_start": 20000,
+        "seeds": 50
+      },
+      "evaluation": {
+        "seed_start": 40000,
+        "seeds": 200
+      }
+    },
+    "note": "Side A is red in the unmirrored game; the mirrored game swaps agents, observation modes and compositions. Point costs are provisional reporting values (legacy kinds assumed 1.0).",
+    "trained_agents": "Arms with -21 or +kinds agents use the round-2 files in examples/groundsim/data/. Round 2 of train_v21 trained on seeds 60000+ over boards 50x25, 50x35, 60x43 and line-ups 8G+1T+1D, 10G+1T+1D, 10G+2T+1D (plus experiment G armor_vs_ground for non-drone targets, which the validation gate does not play) and gated on seeds 70000-70011 mirrored over the same boards and the three symmetric line-ups. mlp2-21 and the drone agent did not pass the round-2 gate and keep their round-1 weights; mlp4-21 exists only from round 2. Round 1 (50x25 only, G armor_vs_ground and I control) is kept as *-round1.json. N (layout) and O (board) are the held-out checks. Training logs: examples/groundsim/data/hybrid/training/."
+  },
+  "arms": [
+    {
+      "name": "control",
+      "composition": {
+        "red": {
+          "GroundUnit": 8,
+          "ArmoredUnit": 0,
+          "AerialUnit": 0
+        },
+        "blue": {
+          "GroundUnit": 8,
+          "ArmoredUnit": 0,
+          "AerialUnit": 0
+        }
+      }
+    },
+    {
+      "name": "aerial_added"
+    },
+    {
+      "name": "cost_adjusted",
+      "composition": {
+        "red": {
+          "GroundUnit": 7,
+          "ArmoredUnit": 0,
+          "AerialUnit": 1
+        },
+        "blue": {
+          "GroundUnit": 8,
+          "ArmoredUnit": 0,
+          "AerialUnit": 0
+        }
+      }
+    },
+    {
+      "name": "utility_kinds_vs_utility",
+      "red_agent": "utility+kinds",
+      "blue_agent": "utility"
+    }
+  ]
+}

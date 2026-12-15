@@ -2,3 +2,5 @@
 /adapters/seaorm-sqlite/target/
 
 /experiments/local/
+# Generated GroundSim 2.1 eval outputs (large; regenerate locally)
+docs/simulation/groundsim-2.1/results/
