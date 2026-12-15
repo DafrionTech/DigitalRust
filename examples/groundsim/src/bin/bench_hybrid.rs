@@ -1,5 +1,9 @@
 //! 100-game mirrored hybrid benchmark comparing Team V4 (per-unit V4 + Log V4 + Med V4)
 //! against Team V3 (V3 + legacy SupportPolicy) across all 6 scenarios (A-F).
+//!
+//! GroundSim 2.1: with `--experiment` it becomes the configurable experiment runner instead
+//! (see `experiment_main` and `docs/simulation/groundsim-2.1/reproducibility.md`). Without that
+//! flag the pre-2.1 benchmark above runs unchanged.
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::sync::{Arc, Mutex};
@@ -109,6 +113,11 @@ impl BenchStats {
 }
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
+    let args: Vec<String> = std::env::args().skip(1).collect();
+    if args.iter().any(|a| a == "--experiment" || a == "--help") {
+        return experiment_main(&args).map_err(Into::into);
+    }
+    let failed_games = std::sync::atomic::AtomicU64::new(0);
     let cfgs: [(&str, ExperimentConfig); 6] = [
         (
             "A (Baseline)",
@@ -193,6 +202,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             let log_v4 = &log_v4;
             let med_v4 = &med_v4;
             let legacy_sup = &legacy_sup;
+            let failed_games = &failed_games;
             s.spawn(move || {
                 let mut local = [BenchStats::default(); 6];
                 loop {
@@ -259,7 +269,11 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                         groundsim_non_negative_stocks(),
                     )
                     .expect("coord");
-                    let _ = coord.run_accelerated();
+                    if coord.run_accelerated().is_err() {
+                        // A failed simulation is not a game: report it, never score it.
+                        failed_games.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+                        continue;
+                    }
 
                     let mut r_alive = 0u64;
                     let mut b_alive = 0u64;
@@ -421,5 +435,277 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         tot.v4_med_hp as f64 / n,
         tot.v3_med_hp as f64 / n
     );
+    let failed = failed_games.load(std::sync::atomic::Ordering::Relaxed);
+    if failed > 0 {
+        println!("  FAILED: {failed} simulations failed and are excluded from every figure above");
+    }
+    Ok(())
+}
+
+const USAGE: &str = "\
+bench_hybrid --experiment <a..n | file.json> [options]   GroundSim 2.1 experiment runner
+  --arm <name>              run one arm of the experiment (default: every arm)
+  --scenario <name|file>    hybrid | armor | armor-n | scenario file (default: from the experiment)
+  --seeds <N>               number of seeds (default: 10)
+  --seed-start <S>          first seed (default: the experiment's seed)
+  --mirror                  also play every seed with the sides exchanged
+  --red-agent <agent>       side A agent: a doctrine (fsm bt utility goap bdi rl mlp mlp2 mlp3 mlp4 mlp5,
+                            retrained mlp-21 mlp2-21 mlp3-21 mlp4-21 mlp5-21) or llm-double;
+                            append +kinds for the kind-specific tank and drone agents
+  --blue-agent <agent>      side B agent
+  --observation-mode <m>    legacy | local | shared | perfect | delayed:N | red=M,blue=M
+  --duration-ticks <N>      time limit in ticks
+  --scoring <rule>          authoritative (default) | legacy-bench | legacy-mcp | legacy-director
+  --threads <N>             worker threads (default: available cores, at most 8)
+  --output <file.json>      write the machine-readable result
+Without --experiment the pre-2.1 100-game V4/V5-vs-V3 benchmark runs (optional --v5).";
+
+/// GroundSim 2.1 configurable experiment runner. Flags override the experiment file for every arm.
+fn experiment_main(args: &[String]) -> Result<(), String> {
+    use groundsim::bench::{GameSpec, run_game, summarize};
+    use serde_json::{Value, json};
+
+    if args.iter().any(|a| a == "--help") {
+        println!("{USAGE}");
+        return Ok(());
+    }
+    const FLAGS: [&str; 12] = [
+        "--experiment",
+        "--arm",
+        "--scenario",
+        "--seeds",
+        "--seed-start",
+        "--red-agent",
+        "--blue-agent",
+        "--observation-mode",
+        "--duration-ticks",
+        "--scoring",
+        "--threads",
+        "--output",
+    ];
+    let mut i = 0;
+    while i < args.len() {
+        match args[i].as_str() {
+            "--mirror" => i += 1,
+            flag if FLAGS.contains(&flag) && i + 1 < args.len() => i += 2,
+            other => return Err(format!("unknown or incomplete argument '{other}'\n{USAGE}")),
+        }
+    }
+    let option = |flag: &str| {
+        args.iter()
+            .position(|a| a == flag)
+            .and_then(|i| args.get(i + 1))
+            .cloned()
+    };
+    let number = |flag: &str| -> Result<Option<u64>, String> {
+        option(flag)
+            .map(|v| {
+                v.parse()
+                    .map_err(|_| format!("{flag} needs a non-negative integer, got '{v}'"))
+            })
+            .transpose()
+    };
+    let experiment = option("--experiment").ok_or("--experiment is required")?;
+    let mirror = args.iter().any(|a| a == "--mirror");
+    let seeds = number("--seeds")?.unwrap_or(10);
+    let threads = number("--threads")?.map_or_else(
+        || {
+            std::thread::available_parallelism()
+                .map_or(4, |n| n.get())
+                .min(8)
+        },
+        |n| (n as usize).max(1),
+    );
+    for flag in ["--red-agent", "--blue-agent"] {
+        if let Some(agent) = option(flag)
+            && agent != groundsim::bench::LLM_DOUBLE
+        {
+            groundsim::doctrine::parse_agent(&agent)?;
+        }
+    }
+
+    let mut arms = groundsim::experiment::load_experiment_arms(&experiment)?;
+    if let Some(only) = option("--arm") {
+        arms.retain(|(name, _, _)| *name == only);
+        if arms.is_empty() {
+            return Err(format!("experiment '{experiment}' has no arm '{only}'"));
+        }
+    }
+    let mut jobs = Vec::new();
+    let mut manifest_arms = Vec::new();
+    let mut uses_kinds = false;
+    for (arm, mut config, mut ext) in arms {
+        if let Some(v) = option("--scenario") {
+            ext.scenario = Some(v);
+        }
+        if let Some(v) = option("--red-agent") {
+            ext.red_agent = Some(v);
+        }
+        if let Some(v) = option("--blue-agent") {
+            ext.blue_agent = Some(v);
+        }
+        if let Some(v) = option("--observation-mode") {
+            ext.observation = groundsim::observation::ObservationPolicy::parse(&v)?;
+        }
+        if let Some(v) = option("--scoring") {
+            ext.scoring = Some(groundsim::result::ScoringRule::parse(&v)?);
+        }
+        if let Some(v) = number("--duration-ticks")? {
+            config.duration_ticks = v;
+        }
+        let seed_start = number("--seed-start")?.unwrap_or(config.seed);
+        // Fail fast on an unknown agent or a retrained network whose file was not produced.
+        for agent in [&ext.red_agent, &ext.blue_agent].into_iter().flatten() {
+            if agent != groundsim::bench::LLM_DOUBLE {
+                let (d, kinds) = groundsim::doctrine::parse_agent(agent)?;
+                groundsim::experiment::trained_team_behaviour(d, d)?;
+                uses_kinds |= kinds;
+            }
+        }
+        manifest_arms.push(json!({
+            "arm": arm, "experiment_id": config.id, "seed_start": seed_start, "seeds": seeds, "mirror": mirror,
+            "duration_ticks": config.duration_ticks, "settings": ext,
+        }));
+        for seed in seed_start..seed_start + seeds {
+            for mirrored in if mirror {
+                vec![false, true]
+            } else {
+                vec![false]
+            } {
+                jobs.push(GameSpec {
+                    experiment: experiment.clone(),
+                    arm: arm.clone(),
+                    config: config.clone(),
+                    ext: ext.clone(),
+                    seed,
+                    mirrored,
+                });
+            }
+        }
+    }
+
+    let start = Instant::now();
+    let next = Mutex::new(0usize);
+    let done: Mutex<Vec<(usize, Result<Value, String>)>> = Mutex::new(Vec::new());
+    std::thread::scope(|scope| {
+        for _ in 0..threads.min(jobs.len()) {
+            scope.spawn(|| {
+                loop {
+                    let k = {
+                        let mut idx = next.lock().unwrap();
+                        if *idx >= jobs.len() {
+                            break;
+                        }
+                        *idx += 1;
+                        *idx - 1
+                    };
+                    // A panicking game is a failed game, not a crashed tournament.
+                    let outcome = std::panic::catch_unwind(|| run_game(&jobs[k]))
+                        .unwrap_or_else(|_| Err("simulation panicked".into()));
+                    done.lock().unwrap().push((k, outcome));
+                }
+            });
+        }
+    });
+    let mut done = done.into_inner().unwrap();
+    done.sort_by_key(|(k, _)| *k);
+
+    let mut report_arms = Vec::new();
+    let mut failed_total = 0;
+    println!(
+        "=== GroundSim 2.1 experiment '{experiment}': {} games, {threads} threads, {:.1}s ===",
+        jobs.len(),
+        start.elapsed().as_secs_f64()
+    );
+    for arm in &manifest_arms {
+        let name = arm["arm"].as_str().unwrap_or_default();
+        let (mut games, mut failed) = (Vec::new(), Vec::new());
+        for (k, outcome) in done.iter().filter(|(k, _)| jobs[*k].arm == name) {
+            match outcome {
+                Ok(game) => games.push(game.clone()),
+                Err(error) => failed.push(json!({ "arm": name, "seed": jobs[*k].seed, "mirrored": jobs[*k].mirrored, "status": "failed", "error": error })),
+            }
+        }
+        let summary = summarize(&games, failed.len());
+        failed_total += failed.len();
+        let s = &summary["side_a"];
+        let p = &summary["paired_by_seed"];
+        let agents = &arm["settings"];
+        println!(
+            "  {name:<32} A={} B={} obs={} | {}g {}f | A {}W-{}L-{}D | win score (draw=0.5) {:.3} seed bootstrap [{:.3}, {:.3}] | points diff {:+.2} [{:+.2}, {:+.2}] | red/blue/draw {}/{}/{}",
+            agents["red_agent"].as_str().unwrap_or("utility"),
+            agents["blue_agent"].as_str().unwrap_or("utility"),
+            agents["observation"].as_str().unwrap_or("legacy"),
+            summary["completed_games"],
+            summary["failed_games"],
+            s["wins"],
+            s["losses"],
+            s["draws"],
+            p["win_score_mean"].as_f64().unwrap_or(f64::NAN),
+            p["win_score_bootstrap_95"][0].as_f64().unwrap_or(f64::NAN),
+            p["win_score_bootstrap_95"][1].as_f64().unwrap_or(f64::NAN),
+            p["points_diff_mean"].as_f64().unwrap_or(f64::NAN),
+            p["points_diff_bootstrap_95"][0]
+                .as_f64()
+                .unwrap_or(f64::NAN),
+            p["points_diff_bootstrap_95"][1]
+                .as_f64()
+                .unwrap_or(f64::NAN),
+            summary["side_assignment"]["red_wins"],
+            summary["side_assignment"]["blue_wins"],
+            summary["side_assignment"]["draws"],
+        );
+        for f in &failed {
+            println!(
+                "    FAILED seed {} mirrored {}: {}",
+                f["seed"], f["mirrored"], f["error"]
+            );
+        }
+        report_arms.push(json!({ "arm": name, "manifest": arm, "summary": summary, "failed": failed, "games": games }));
+    }
+    if failed_total > 0 {
+        println!(
+            "  {failed_total} failed games are listed above and excluded from every statistic"
+        );
+    }
+    const SKIP: [&str; 2] = ["--output", "--threads"];
+    let report = json!({
+        "schema": "groundsim-2.1-experiment-result/1",
+        "manifest": {
+            "experiment": experiment,
+            // The output path and thread count are left out so the same manifest always produces
+            // the same document.
+            "command": args
+                .iter()
+                .enumerate()
+                .filter(|(i, a)| !SKIP.contains(&a.as_str()) && (*i == 0 || !SKIP.contains(&args[i - 1].as_str())))
+                .map(|(_, a)| a.as_str())
+                .collect::<Vec<_>>()
+                .join(" "),
+            "groundsim_version": env!("CARGO_PKG_VERSION"),
+            "external_inference": "none (local deterministic agents only)",
+            // Which tank/drone weights the `+kinds` agents played with (reference or trained).
+            "kind_agent_weights": if uses_kinds {
+                groundsim::experiment::kind_agent_weights()
+            } else {
+                Value::Null
+            },
+            "arms": manifest_arms,
+        },
+        "arms": report_arms,
+        "timing": { "wall_seconds": start.elapsed().as_secs_f64(), "threads": threads },
+    });
+    if let Some(path) = option("--output") {
+        if let Some(dir) = std::path::Path::new(&path)
+            .parent()
+            .filter(|d| !d.as_os_str().is_empty())
+        {
+            std::fs::create_dir_all(dir)
+                .map_err(|e| format!("cannot create {}: {e}", dir.display()))?;
+        }
+        let text = serde_json::to_string_pretty(&report).map_err(|e| e.to_string())?;
+        std::fs::write(&path, text + "\n").map_err(|e| format!("cannot write {path}: {e}"))?;
+        println!("  wrote {path}");
+    }
     Ok(())
 }

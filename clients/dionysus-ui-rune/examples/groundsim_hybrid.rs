@@ -69,7 +69,7 @@ const EXPERIMENTS: [(&str, &str); 7] = [
     ),
 ];
 
-const AI_DOCTRINES: [(&str, &str); 8] = [
+const AI_DOCTRINES: [(&str, &str); 11] = [
     ("MLP v5", "mlp5"),
     ("MLP v4", "mlp4"),
     ("MLP v3", "mlp3"),
@@ -78,6 +78,10 @@ const AI_DOCTRINES: [(&str, &str); 8] = [
     ("Utility", "utility"),
     ("BT", "bt"),
     ("GOAP", "goap"),
+    // GroundSim 2.1: retrained network, and with the tank and drone policies ("+K").
+    ("MLP v5·21", "mlp5-21"),
+    ("MLP v5·21+K", "mlp5-21+kinds"),
+    ("Utility+K", "utility+kinds"),
 ];
 
 const TABS: [&str; 5] = [
@@ -181,8 +185,8 @@ impl HybridDataset {
             sd_time: 0.0,
             info_delay: 0,
             sim_state: "ready".into(),
-            grid_w: 50,
-            grid_h: 25,
+            grid_w: 60,
+            grid_h: 43,
             red_strat: "Balanced Front".into(),
             blue_strat: "Balanced Front".into(),
             result: None,
@@ -827,6 +831,16 @@ impl Page {
         };
         cmd.arg("--config")
             .arg(&cfg_path)
+            // Every game is played with the 2.1 pieces: the armor scenario scaled to the
+            // 60×43 board, with 10 ground units, 1 tank and 1 drone per side.
+            .args([
+                "--scenario",
+                "armor",
+                "--board",
+                "60x43",
+                "--lineup",
+                "10,1,1",
+            ])
             .arg("--duration-ticks")
             .arg(self.duration_ticks.to_string())
             .arg("--seed")
@@ -985,12 +999,12 @@ impl Page {
                                         }
                                         "grid_w" => {
                                             if let Ok(w) = v.parse::<i64>() {
-                                                self.dataset.grid_w = w.clamp(5, 60);
+                                                self.dataset.grid_w = w.clamp(5, 80);
                                             }
                                         }
                                         "grid_h" => {
                                             if let Ok(h) = v.parse::<i64>() {
-                                                self.dataset.grid_h = h.clamp(5, 60);
+                                                self.dataset.grid_h = h.clamp(5, 80);
                                             }
                                         }
                                         "red_strat" => self.dataset.red_strat = v.to_owned(),
@@ -3582,7 +3596,7 @@ fn init() -> Page {
         p
     } else {
         let mut p = Page::new(HybridDataset::empty("R3AKT SimManager"));
-        p.start_experiment(); // Auto-start Experiment E live so the user sees it immediately!
+        p.start_experiment(); // Auto-start the default experiment live so the user sees it immediately!
         p
     }
 }

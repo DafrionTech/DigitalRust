@@ -4,19 +4,21 @@
 //! the exact same `Simulation::tick` capability checks, `HybridGroundRules::apply`, and metamodel
 //! validation as autonomous AI behaviours.
 
-use crate::doctrine::{Doctrine, TeamBehaviour};
-use crate::hybrid::{
-    GroundHybridBridge, HybridGroundBehaviour, HybridGroundRules, apply_seeded_strategies,
-    compute_attack_aspect, default_bearing, groundsim_non_negative_stocks, load_groundsim_bindings,
-    load_groundsim_hybrid_metamodel, load_groundsim_hybrid_scenario, load_groundsim_xmile,
+use crate::doctrine::{TeamBehaviour, parse_agent};
+use crate::experiment::{
+    kind_agent_weights, load_experiment, prepare_scenario, trained_team_behaviour, with_kind_agents,
 };
+use crate::hybrid::{
+    GroundHybridBridge, HybridGroundBehaviour, HybridGroundRules, compute_attack_aspect,
+    default_bearing, groundsim_non_negative_stocks, load_groundsim_bindings, load_groundsim_xmile,
+};
+use crate::observation::{self, ObservationMode, ObservationPolicy};
+use crate::result::{self, ScoringRule};
 use crate::{hex_dirs, hex_distance, number, text};
 use digitalrust_simulation::{
     Action, Behaviour, Entity, Event, Goal, Lifecycle, Observation, Publisher, World,
 };
-use digitalrust_simulation_hybrid::{
-    ExperimentConfig, HybridCoordinator, SimlinAdapter, SystemDynamicsEngine,
-};
+use digitalrust_simulation_hybrid::{HybridCoordinator, SimlinAdapter, SystemDynamicsEngine};
 use digitalrust_simulation_krabmaga::Krabmaga;
 use serde_json::{Value, json};
 use std::collections::{BTreeMap, BTreeSet};
@@ -87,7 +89,7 @@ impl<B: Behaviour> Behaviour for UnitOverrideBehaviour<B> {
 }
 
 #[derive(Clone, Default)]
-struct EventBufferPublisher(Arc<Mutex<Vec<Event>>>);
+struct EventBufferPublisher(Arc<Mutex<Vec<Event>>>, Option<Arc<Mutex<Vec<Event>>>>);
 
 impl Publisher for EventBufferPublisher {
     fn publish(&mut self, event: &Event) -> Result<(), String> {
@@ -95,6 +97,13 @@ impl Publisher for EventBufferPublisher {
             .lock()
             .expect("event buffer lock poisoned")
             .push(event.clone());
+        // Optional full-match journal for the headless benchmark (never drained by tool calls).
+        if let Some(journal) = &self.1 {
+            journal
+                .lock()
+                .expect("event journal lock poisoned")
+                .push(event.clone());
+        }
         Ok(())
     }
 }
@@ -109,37 +118,32 @@ type McpCoordinator = HybridCoordinator<
 >;
 
 fn is_alive(e: &Entity) -> bool {
-    matches!(
-        e.kind.as_str(),
-        "GroundUnit" | "LogisticsUnit" | "MedicalUnit"
-    ) && e.properties.get("destroyed").and_then(Value::as_bool) != Some(true)
+    crate::kinds::is_unit_kind(&e.kind)
+        && e.properties.get("destroyed").and_then(Value::as_bool) != Some(true)
         && number(e, "shield") > 0
 }
 
-fn experiment_json(name: &str) -> Result<&'static str, String> {
-    match name.to_ascii_lowercase().as_str() {
-        "a" | "baseline" | "exp_a" => Ok(include_str!(
-            "../data/hybrid/experiments/experiment_a_baseline.json"
-        )),
-        "b" | "scarcity" | "exp_b" => Ok(include_str!(
-            "../data/hybrid/experiments/experiment_b_scarcity.json"
-        )),
-        "c" | "disruption" | "exp_c" => Ok(include_str!(
-            "../data/hybrid/experiments/experiment_c_disruption.json"
-        )),
-        "d" | "delayed" | "delayed_services" | "exp_d" => Ok(include_str!(
-            "../data/hybrid/experiments/experiment_d_delayed_services.json"
-        )),
-        "e" | "human" | "intervention" | "exp_e" => Ok(include_str!(
-            "../data/hybrid/experiments/experiment_e_human_intervention.json"
-        )),
-        "f" | "incomplete" | "incomplete_info" | "exp_f" => Ok(include_str!(
-            "../data/hybrid/experiments/experiment_f_incomplete_info.json"
-        )),
-        other => Err(format!(
-            "unknown experiment '{other}'; expected one of a, b, c, d, e, f"
-        )),
+/// Declared GroundSim 2.1 piece rules a player needs to plan (null for pre-2.1 kinds).
+fn piece_rules(e: &Entity) -> Value {
+    if !crate::kinds::uses_declared_capacity(e) {
+        return Value::Null;
     }
+    let keys = [
+        "armor",
+        "evasion",
+        "max_shield",
+        "move_interval_ticks",
+        "fuel_per_hex",
+        "max_move_hexes",
+        "fuel_per_move",
+        "ammo_capacity",
+        "fuel_capacity",
+        "shares_sightings",
+    ];
+    keys.iter()
+        .filter_map(|k| e.properties.get(*k).map(|v| ((*k).to_owned(), v.clone())))
+        .collect::<serde_json::Map<_, _>>()
+        .into()
 }
 
 fn dir_name_to_delta(y: i64, dir: &str) -> Result<(i64, i64), String> {
@@ -170,11 +174,54 @@ pub struct GroundSimMcpServer {
     /// Last tick's per-faction events cached so both waiting clients receive their own events.
     last_red_events: Vec<Value>,
     last_blue_events: Vec<Value>,
+    /// Result rule for this session (`LegacyMcp` unless the experiment or caller asks otherwise).
+    scoring: ScoringRule,
+    /// GroundSim 2.1 observation policy for this session (`Legacy` = pre-2.1 views).
+    observation: ObservationPolicy,
+    journal: Option<Arc<Mutex<Vec<Event>>>>,
 }
 
 impl GroundSimMcpServer {
     pub fn new() -> Self {
-        Self::default()
+        Self {
+            scoring: ScoringRule::LegacyMcp,
+            ..Self::default()
+        }
+    }
+
+    /// Keep every event of subsequent sessions for in-process consumers (headless benchmark).
+    pub fn enable_event_journal(&mut self) {
+        self.journal = Some(Arc::default());
+    }
+
+    /// Events journalled since the last call.
+    pub fn take_event_journal(&mut self) -> Vec<Event> {
+        self.journal
+            .as_ref()
+            .map(|j| std::mem::take(&mut *j.lock().expect("event journal lock poisoned")))
+            .unwrap_or_default()
+    }
+
+    /// Read-only world of the running session (spectators, benchmark scorecard, tests).
+    pub fn world(&self) -> Option<&World> {
+        self.coordinator.as_ref().map(|c| &c.simulation.world)
+    }
+
+    /// The authoritative result of the current session once it has stopped.
+    pub fn result(&self) -> Option<result::MatchResult> {
+        let coord = self.coordinator.as_ref()?;
+        (coord.lifecycle() == Lifecycle::Stopped).then(|| {
+            result::match_result(
+                &coord.simulation.world,
+                coord.config.duration_ticks,
+                self.scoring,
+            )
+        })
+    }
+
+    /// Conservation violations counted by the hybrid coordinator for the current session.
+    pub fn experiment_summary(&self) -> Option<digitalrust_simulation_hybrid::ExperimentSummary> {
+        self.coordinator.as_ref().map(|c| c.summary())
     }
 
     /// Handle a single JSON-RPC 2.0 request object; returns `None` for notifications.
@@ -399,11 +446,19 @@ impl GroundSimMcpServer {
                 "inputSchema": {
                     "type": "object",
                     "properties": {
-                        "experiment": { "type": "string", "description": "Experiment preset: a, b, c, d, e, or f (default: a)" },
+                        "experiment": { "type": "string", "description": "Experiment preset: a..f (GroundSim 2.0) or g..n (GroundSim 2.1 heterogeneous pieces); default: a" },
+                        "scenario": { "type": "string", "description": "Optional scenario override: hybrid (default), armor, armor-n" },
+                        "observation_mode": { "type": "string", "description": "Optional GroundSim 2.1 observation policy: legacy (default), local, shared, perfect, delayed:N, or red=MODE,blue=MODE" },
+                        "scoring": { "type": "string", "description": "Optional result rule: legacy-mcp (default for a..f), authoritative (default for g..n)" },
+                        "composition": {
+                            "type": "object",
+                            "description": "Optional GroundSim 2.1 pieces fielded per side and kind, e.g. {\"red\": {\"ArmoredUnit\": 1}}; a side keeps its lowest-numbered pieces of that kind",
+                            "additionalProperties": { "type": "object", "additionalProperties": { "type": "integer", "minimum": 0 } }
+                        },
                         "seed": { "type": "integer", "description": "Deterministic simulation seed (optional)" },
                         "duration_ticks": { "type": "integer", "description": "Total ticks to allow (1..=1000, optional)" },
-                        "red_ai": { "type": "string", "description": "AI doctrine for uncontrolled Red units (default: utility)" },
-                        "blue_ai": { "type": "string", "description": "AI doctrine for uncontrolled Blue units (default: utility)" },
+                        "red_ai": { "type": "string", "description": "AI doctrine for uncontrolled Red units (default: utility); append +kinds for the GroundSim 2.1 tank and drone agents" },
+                        "blue_ai": { "type": "string", "description": "AI doctrine for uncontrolled Blue units (default: utility); append +kinds for the GroundSim 2.1 tank and drone agents" },
                         "controlled_units": {
                             "type": "array",
                             "items": { "type": "string" },
@@ -424,7 +479,7 @@ impl GroundSimMcpServer {
                     "type": "object",
                     "properties": {
                         "team": { "type": "string", "enum": ["red", "blue"] },
-                        "kind": { "type": "string", "enum": ["GroundUnit", "LogisticsUnit", "MedicalUnit", "SupplyDepot"] },
+                        "kind": { "type": "string", "enum": ["GroundUnit", "LogisticsUnit", "MedicalUnit", "ArmoredUnit", "AerialUnit", "SupplyDepot"] },
                         "alive_only": { "type": "boolean" }
                     }
                 }
@@ -482,6 +537,8 @@ impl GroundSimMcpServer {
                         },
                         "dx": { "type": "integer", "description": "Optional raw hex delta x for action='move'" },
                         "dy": { "type": "integer", "description": "Optional raw hex delta y for action='move'" },
+                        "x": { "type": "integer", "description": "Absolute destination x for action='move' (AerialUnit: up to max_move_hexes away)" },
+                        "y": { "type": "integer", "description": "Absolute destination y for action='move'" },
                         "target": { "type": "string", "description": "Target entity ID for shoot, transfer_supply, or restore_health" },
                         "resource": { "type": "string", "description": "Resource for transfer_supply: pack, ammo, fuel, food, or medical_supplies" },
                         "amount": { "type": "integer", "description": "Amount for non-pack transfer_supply" },
@@ -544,6 +601,8 @@ impl GroundSimMcpServer {
                                     "direction": { "type": "string", "enum": ["E", "SE", "SW", "W", "NW", "NE"] },
                                     "dx": { "type": "integer" },
                                     "dy": { "type": "integer" },
+                                    "x": { "type": "integer" },
+                                    "y": { "type": "integer" },
                                     "target": { "type": "string" },
                                     "resource": { "type": "string" },
                                     "amount": { "type": "integer" },
@@ -626,32 +685,53 @@ impl GroundSimMcpServer {
             .get("experiment")
             .and_then(Value::as_str)
             .unwrap_or("a");
-        let mut config: ExperimentConfig = serde_json::from_str(experiment_json(exp_name)?)
-            .map_err(|e| format!("invalid experiment config: {e}"))?;
+        let (mut config, mut ext) = load_experiment(exp_name)?;
         if let Some(seed) = args.get("seed").and_then(Value::as_u64) {
             config.seed = seed;
         }
         if let Some(dur) = args.get("duration_ticks").and_then(Value::as_u64) {
             config.duration_ticks = dur.clamp(1, 1000);
         }
-        let red_ai = Doctrine::parse(
+        if let Some(scenario) = args.get("scenario").and_then(Value::as_str) {
+            ext.scenario = Some(scenario.to_owned());
+        }
+        if let Some(mode) = args.get("observation_mode").and_then(Value::as_str) {
+            ext.observation = ObservationPolicy::parse(mode)?;
+        }
+        if let Some(comp) = args.get("composition") {
+            ext.composition = serde_json::from_value(comp.clone())
+                .map_err(|e| format!("invalid composition: {e}"))?;
+        }
+        if let Some(rule) = args.get("scoring").and_then(Value::as_str) {
+            ext.scoring = Some(ScoringRule::parse(rule)?);
+        }
+        let mut started = self.start_experiment(config, &ext, args)?;
+        started["experiment"] = json!(exp_name);
+        Ok(started)
+    }
+
+    /// Start a session from an already resolved experiment (the headless benchmark's entry point;
+    /// `start_session` resolves its arguments and ends up here). `args` carries the player setup:
+    /// `red_ai`, `blue_ai`, `controlled_factions`, `controlled_units`.
+    pub fn start_experiment(
+        &mut self,
+        config: digitalrust_simulation_hybrid::ExperimentConfig,
+        ext: &crate::experiment::GroundExperimentExt,
+        args: &Value,
+    ) -> Result<Value, String> {
+        let scoring = ext.scoring.unwrap_or(ScoringRule::LegacyMcp);
+        let (red_ai, red_kinds) = parse_agent(
             args.get("red_ai")
                 .and_then(Value::as_str)
                 .unwrap_or("utility"),
         )?;
-        let blue_ai = Doctrine::parse(
+        let (blue_ai, blue_kinds) = parse_agent(
             args.get("blue_ai")
                 .and_then(Value::as_str)
                 .unwrap_or("utility"),
         )?;
 
-        let model = load_groundsim_hybrid_metamodel()?;
-        let mut scenario = load_groundsim_hybrid_scenario()?;
-        scenario.id = config.id.clone();
-        scenario.seed = config.seed;
-        scenario.tick_ms = config.tick_ms;
-        scenario.duration_ticks = config.duration_ticks;
-        let _ = apply_seeded_strategies(&mut scenario);
+        let (model, scenario) = prepare_scenario(&config, ext)?;
 
         let overrides = Arc::new(Mutex::new(OverrideState::default()));
         if let Some(arr) = args.get("controlled_factions").and_then(Value::as_array) {
@@ -664,11 +744,7 @@ impl GroundSimMcpServer {
                         ));
                     }
                     for e in &scenario.entities {
-                        if matches!(
-                            e.kind.as_str(),
-                            "GroundUnit" | "LogisticsUnit" | "MedicalUnit"
-                        ) && text(e, "team") == faction
-                        {
+                        if (crate::kinds::is_unit_kind(&e.kind)) && text(e, "team") == faction {
                             guard.controlled.insert(e.id.clone());
                         }
                     }
@@ -687,20 +763,23 @@ impl GroundSimMcpServer {
             }
         }
 
-        let events = EventBufferPublisher::default();
+        let events = EventBufferPublisher(Arc::default(), self.journal.clone());
         let engine = Krabmaga::new(model.autonomous(&scenario));
         let sd = SimlinAdapter::from_xmile(load_groundsim_xmile())?;
         let bindings = load_groundsim_bindings()?;
-        let base = TeamBehaviour::new(red_ai, blue_ai);
-        let behaviour =
-            UnitOverrideBehaviour::new(HybridGroundBehaviour::new(base), Arc::clone(&overrides));
+        let base = trained_team_behaviour(red_ai, blue_ai)?;
+        let hybrid = with_kind_agents(HybridGroundBehaviour::new(base), red_kinds, blue_kinds);
+        let behaviour = UnitOverrideBehaviour::new(
+            hybrid.with_observation(ext.observation),
+            Arc::clone(&overrides),
+        );
 
         let mut coord = HybridCoordinator::new(
             &model,
             scenario,
             engine,
             behaviour,
-            HybridGroundRules::new(),
+            HybridGroundRules::new().with_observation(ext.observation),
             events.clone(),
             sd,
             bindings,
@@ -725,22 +804,29 @@ impl GroundSimMcpServer {
             .values()
             .find(|e| e.kind == "Environment")
             .map(|e| (number(e, "width"), number(e, "height")))
-            .unwrap_or((50, 25));
+            .unwrap_or((60, 43));
 
         self.coordinator = Some(coord);
         self.overrides = overrides;
         self.events = events;
+        self.scoring = scoring;
+        self.observation = ext.observation;
         self.committed_factions.clear();
         self.last_red_events.clear();
         self.last_blue_events.clear();
 
-        Ok(json!({
+        let mut started = json!({
             "status": "started",
-            "experiment": exp_name,
             "tick": 0,
             "map": { "topology": "odd-r-hex", "width": width, "height": height },
             "controlled_units": controlled,
-        }))
+        });
+        // Additive key, only in sessions that opted in to the 2.1 kind agents.
+        if red_kinds || blue_kinds {
+            started["kind_agents"] =
+                json!({ "red": red_kinds, "blue": blue_kinds, "weights": kind_agent_weights() });
+        }
+        Ok(started)
     }
 
     fn tool_list_units(&self, args: &Value) -> Result<Value, String> {
@@ -760,10 +846,7 @@ impl GroundSimMcpServer {
 
         let mut units = Vec::new();
         for e in coord.simulation.world.entities.values() {
-            if !matches!(
-                e.kind.as_str(),
-                "GroundUnit" | "LogisticsUnit" | "MedicalUnit" | "SupplyDepot"
-            ) {
+            if !(crate::kinds::is_unit_kind(&e.kind) || e.kind == "SupplyDepot") {
                 continue;
             }
             if let Some(t) = team_filter
@@ -819,7 +902,7 @@ impl GroundSimMcpServer {
             .values()
             .find(|e| e.kind == "Environment")
             .map(|e| (number(e, "width"), number(e, "height")))
-            .unwrap_or((50, 25));
+            .unwrap_or((60, 43));
 
         let hex_moves: Vec<Value> = hex_dirs(ay)
             .into_iter()
@@ -833,6 +916,7 @@ impl GroundSimMcpServer {
                     .find(|e| {
                         e.id != unit.id
                             && is_alive(e)
+                            && e.kind != "AerialUnit"
                             && number(e, "x") == nx
                             && number(e, "y") == ny
                     })
@@ -851,7 +935,21 @@ impl GroundSimMcpServer {
 
         let radar = number(unit, "radar").max(0);
         let w_range = number(unit, "weapon_range").max(0);
+        let mode = self.observation.for_team(team);
         let mut visible_enemies = Vec::new();
+        if mode != ObservationMode::Legacy {
+            // GroundSim 2.1 contract: the same picture a native agent of this piece receives.
+            let entities: Vec<Entity> = world.entities.values().cloned().collect();
+            for s in observation::picture(&entities, team, Some(unit), mode, world.tick) {
+                let d2 = (ax - s.x) * (ax - s.x) + (ay - s.y) * (ay - s.y);
+                visible_enemies.push(json!({
+                    "id": s.id, "kind": s.kind, "x": s.x, "y": s.y,
+                    "hex_distance": hex_distance(ax, ay, s.x, s.y),
+                    "in_weapon_range": s.current && d2 <= w_range * w_range,
+                    "shield": s.shield, "age": s.age, "current": s.current, "spotted_by": s.spotted_by,
+                }));
+            }
+        }
         let mut nearby_allies = Vec::new();
         let mut friendly_depot = Value::Null;
 
@@ -876,7 +974,7 @@ impl GroundSimMcpServer {
             let hdist = hex_distance(ax, ay, ox, oy);
             let d2 = (ax - ox) * (ax - ox) + (ay - oy) * (ay - oy);
             if text(other, "team") != team {
-                if d2 <= radar * radar {
+                if d2 <= radar * radar && mode == ObservationMode::Legacy {
                     let ob = other
                         .properties
                         .get("bearing")
@@ -914,7 +1012,7 @@ impl GroundSimMcpServer {
             .controlled
             .contains(unit_id);
 
-        Ok(json!({
+        let mut out = json!({
             "tick": world.tick,
             "id": unit.id,
             "kind": unit.kind,
@@ -934,7 +1032,12 @@ impl GroundSimMcpServer {
             "visible_enemies": visible_enemies,
             "nearby_allies": nearby_allies,
             "friendly_depot": friendly_depot,
-        }))
+        });
+        if self.is_v21() {
+            out["observation_mode"] = json!(mode.label());
+            out["piece"] = piece_rules(unit);
+        }
+        Ok(out)
     }
 
     fn tool_claim_unit(&mut self, args: &Value) -> Result<Value, String> {
@@ -997,6 +1100,12 @@ impl GroundSimMcpServer {
             "move" => {
                 let (dx, dy) = if let Some(dir) = args.get("direction").and_then(Value::as_str) {
                     dir_name_to_delta(ay, dir)?
+                } else if let (Some(x), Some(y)) = (
+                    args.get("x").and_then(Value::as_i64),
+                    args.get("y").and_then(Value::as_i64),
+                ) {
+                    // Absolute destination: how an AerialUnit flies up to its max_move_hexes.
+                    (x - ax, y - ay)
                 } else {
                     let dx = args.get("dx").and_then(Value::as_i64).ok_or(
                         "action='move' requires 'direction' (E|SE|SW|W|NW|NE) or 'dx'+'dy'",
@@ -1006,7 +1115,7 @@ impl GroundSimMcpServer {
                     )?;
                     (dx, dy)
                 };
-                let payload = if unit.kind == "GroundUnit" {
+                let payload = if matches!(unit.kind.as_str(), "GroundUnit" | "ArmoredUnit") {
                     json!({ "dx": dx, "dy": dy })
                 } else {
                     json!({ "x": ax + dx, "y": ay + dy })
@@ -1123,12 +1232,7 @@ impl GroundSimMcpServer {
             .world
             .entities
             .values()
-            .filter(|e| {
-                matches!(
-                    e.kind.as_str(),
-                    "GroundUnit" | "LogisticsUnit" | "MedicalUnit"
-                ) && text(e, "team") == faction
-            })
+            .filter(|e| (crate::kinds::is_unit_kind(&e.kind)) && text(e, "team") == faction)
             .map(|e| e.id.clone())
             .collect();
         let mut guard = self.overrides.lock().expect("override lock poisoned");
@@ -1150,12 +1254,7 @@ impl GroundSimMcpServer {
             .world
             .entities
             .values()
-            .filter(|e| {
-                matches!(
-                    e.kind.as_str(),
-                    "GroundUnit" | "LogisticsUnit" | "MedicalUnit"
-                ) && text(e, "team") == faction
-            })
+            .filter(|e| (crate::kinds::is_unit_kind(&e.kind)) && text(e, "team") == faction)
             .map(|e| e.id.clone())
             .collect();
         let mut guard = self.overrides.lock().expect("override lock poisoned");
@@ -1185,7 +1284,7 @@ impl GroundSimMcpServer {
             .values()
             .find(|e| e.kind == "Environment")
             .map(|e| (number(e, "width"), number(e, "height")))
-            .unwrap_or((50, 25));
+            .unwrap_or((60, 43));
 
         let own_group_id = format!("group-{faction}");
         let own_score = world
@@ -1237,10 +1336,7 @@ impl GroundSimMcpServer {
                 });
                 continue;
             }
-            if !matches!(
-                e.kind.as_str(),
-                "GroundUnit" | "LogisticsUnit" | "MedicalUnit"
-            ) {
+            if !(crate::kinds::is_unit_kind(&e.kind)) {
                 continue;
             }
             let (ax, ay) = (number(e, "x"), number(e, "y"));
@@ -1256,6 +1352,7 @@ impl GroundSimMcpServer {
                         .find(|o| {
                             o.id != e.id
                                 && is_alive(o)
+                                && o.kind != "AerialUnit"
                                 && number(o, "x") == nx
                                 && number(o, "y") == ny
                         })
@@ -1285,15 +1382,29 @@ impl GroundSimMcpServer {
                 "llm_controlled": controlled.contains(&e.id),
                 "hex_moves": hex_moves,
             }));
+            if self.is_v21() {
+                friendly_units.last_mut().expect("just pushed")["piece"] = piece_rules(e);
+            }
         }
 
         // Strict fog-of-war: only include hostile entities within radar range of at least one alive friendly unit.
         let mut spotted_enemies = Vec::new();
-        for enemy in world.entities.values() {
-            if !matches!(
-                enemy.kind.as_str(),
-                "GroundUnit" | "LogisticsUnit" | "MedicalUnit" | "SupplyDepot"
-            ) || text(enemy, "team") == faction
+        let mode = self.observation.for_team(faction);
+        if mode != ObservationMode::Legacy {
+            // GroundSim 2.1 contract: side-level picture from the shared observation function.
+            let entities: Vec<Entity> = world.entities.values().cloned().collect();
+            spotted_enemies = observation::picture(&entities, faction, None, mode, world.tick)
+                .into_iter()
+                .map(|s| json!(s))
+                .collect();
+        }
+        for enemy in world
+            .entities
+            .values()
+            .filter(|_| mode == ObservationMode::Legacy)
+        {
+            if !(crate::kinds::is_unit_kind(&enemy.kind) || enemy.kind == "SupplyDepot")
+                || text(enemy, "team") == faction
             {
                 continue;
             }
@@ -1324,7 +1435,7 @@ impl GroundSimMcpServer {
             }
         }
 
-        Ok(json!({
+        let mut out = json!({
             "tick": world.tick,
             "lifecycle": format!("{:?}", coord.lifecycle()),
             "faction": faction,
@@ -1336,7 +1447,11 @@ impl GroundSimMcpServer {
             "spotted_enemies": spotted_enemies,
             "objective_zones": objective_zones,
             "match_result": self.match_result(),
-        }))
+        });
+        if self.is_v21() {
+            out["observation_mode"] = json!(mode.label());
+        }
+        Ok(out)
     }
 
     fn tool_command_faction(&mut self, args: &Value) -> Result<Value, String> {
@@ -1374,6 +1489,7 @@ impl GroundSimMcpServer {
             .clear();
 
         let mut stepped = 0u64;
+        let scoring = self.scoring;
         for _ in 0..ticks {
             let coord = self.coord_mut()?;
             if coord.lifecycle() == Lifecycle::Stopped {
@@ -1382,21 +1498,9 @@ impl GroundSimMcpServer {
             coord.step()?;
             stepped += 1;
             let world = &coord.simulation.world;
-            if world.tick > 0 {
-                let red_alive = world
-                    .entities
-                    .values()
-                    .filter(|e| e.kind == "GroundUnit" && is_alive(e) && text(e, "team") == "red")
-                    .count();
-                let blue_alive = world
-                    .entities
-                    .values()
-                    .filter(|e| e.kind == "GroundUnit" && is_alive(e) && text(e, "team") == "blue")
-                    .count();
-                if red_alive == 0 || blue_alive == 0 {
-                    let _ = coord.simulation.stop();
-                    break;
-                }
+            if result::decided_early(world, scoring) {
+                let _ = coord.simulation.stop();
+                break;
             }
         }
 
@@ -1457,54 +1561,30 @@ impl GroundSimMcpServer {
             .is_some_and(|c| c.lifecycle() == Lifecycle::Stopped)
     }
 
+    /// Whether this session opted into GroundSim 2.1 (replies then carry the 2.1 keys; a legacy
+    /// session's replies keep the pre-2.1 wire shape exactly).
+    fn is_v21(&self) -> bool {
+        self.scoring != ScoringRule::LegacyMcp || !self.observation.is_legacy()
+    }
+
     fn match_result(&self) -> Option<Value> {
-        let coord = self.coordinator.as_ref()?;
-        if coord.lifecycle() != Lifecycle::Stopped {
-            return None;
+        let r = self.result()?;
+        // Pre-2.1 wire shape; 2.1 sessions add the rule, the observation policy and the full result.
+        let mut out = json!({
+            "winner": r.winner,
+            "reason": r.reason,
+            "tick": r.tick,
+            "red_score": r.red.total_points,
+            "blue_score": r.blue.total_points,
+            "red_ground_alive": r.red.ground_alive,
+            "blue_ground_alive": r.blue.ground_alive,
+        });
+        if self.is_v21() {
+            out["scoring"] = json!(self.scoring);
+            out["observation"] = json!(self.observation);
+            out["detail"] = json!(r);
         }
-        let world = &coord.simulation.world;
-        let red_score = world
-            .entities
-            .get("group-red")
-            .map(|e| number(e, "score"))
-            .unwrap_or(0);
-        let blue_score = world
-            .entities
-            .get("group-blue")
-            .map(|e| number(e, "score"))
-            .unwrap_or(0);
-        let red_alive = world
-            .entities
-            .values()
-            .filter(|e| e.kind == "GroundUnit" && is_alive(e) && text(e, "team") == "red")
-            .count();
-        let blue_alive = world
-            .entities
-            .values()
-            .filter(|e| e.kind == "GroundUnit" && is_alive(e) && text(e, "team") == "blue")
-            .count();
-        let (winner, reason) = if red_alive == 0 && blue_alive == 0 {
-            ("draw", "mutual_elimination")
-        } else if blue_alive == 0 {
-            ("red", "blue_eliminated")
-        } else if red_alive == 0 {
-            ("blue", "red_eliminated")
-        } else if red_score > blue_score {
-            ("red", "time_limit")
-        } else if blue_score > red_score {
-            ("blue", "time_limit")
-        } else {
-            ("draw", "time_limit")
-        };
-        Some(json!({
-            "winner": winner,
-            "reason": reason,
-            "tick": world.tick,
-            "red_score": red_score,
-            "blue_score": blue_score,
-            "red_ground_alive": red_alive,
-            "blue_ground_alive": blue_alive,
-        }))
+        Some(out)
     }
 
     fn tool_battlefield_summary(&self) -> Result<Value, String> {

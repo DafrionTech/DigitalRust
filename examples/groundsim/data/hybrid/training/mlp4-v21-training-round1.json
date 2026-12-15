@@ -1,0 +1,91 @@
+{
+  "command": "train_v21 --target mlp4 --pop-pairs 5 --gens 28",
+  "compositions": [
+    "exp-g-mixed-composition / armor_vs_ground",
+    "exp-i-symmetric-mixed / control"
+  ],
+  "frozen_ground_doctrine": "mlp4",
+  "gate": "save only if the best validation win score (draw = 0.5) is strictly greater than the starting weights' on the same 24 games",
+  "generations_run": 12,
+  "hyperparameters": {
+    "games_per_candidate": 8,
+    "lr": 0.04,
+    "max_generations": 28,
+    "patience_validations": 3,
+    "population": 10,
+    "seeds_per_generation": 4,
+    "sigma": 0.08,
+    "validate_every": 4
+  },
+  "opponent_pool": "rotated per seed: frozen old self (networks) / frozen ground doctrine without kind agents (armor, aerial), and utility",
+  "output_file": "mlp4-v21-policy.json",
+  "partner_kind_weights": "none: tank via the ground-unit wrapper, drone via the scripted player",
+  "saved": false,
+  "schema": "groundsim-2.1-training-log/1",
+  "starting_weights": "data/mlp4-policy.json",
+  "target": "mlp4",
+  "timing": {
+    "threads": 12,
+    "wall_seconds": 238.145897723
+  },
+  "training_seeds": {
+    "first": 60000,
+    "last": 60047,
+    "mirrored": true
+  },
+  "validation_baseline": {
+    "draws": 0,
+    "losses": 9,
+    "points_diff_mean": 14.791666666666666,
+    "win_score": 0.625,
+    "wins": 15
+  },
+  "validation_best": {
+    "draws": 0,
+    "losses": 9,
+    "points_diff_mean": 14.791666666666666,
+    "win_score": 0.625,
+    "wins": 15
+  },
+  "validation_history": [
+    {
+      "generation": 4,
+      "new_best": false,
+      "validation": {
+        "draws": 0,
+        "losses": 11,
+        "points_diff_mean": 3.2916666666666665,
+        "win_score": 0.5416666666666666,
+        "wins": 13
+      }
+    },
+    {
+      "generation": 8,
+      "new_best": false,
+      "validation": {
+        "draws": 0,
+        "losses": 10,
+        "points_diff_mean": 0.5833333333333334,
+        "win_score": 0.5833333333333334,
+        "wins": 14
+      }
+    },
+    {
+      "generation": 12,
+      "new_best": false,
+      "validation": {
+        "draws": 0,
+        "losses": 10,
+        "points_diff_mean": 12.208333333333334,
+        "win_score": 0.5833333333333334,
+        "wins": 14
+      }
+    }
+  ],
+  "validation_seeds": {
+    "first": 70000,
+    "games": 24,
+    "last": 70011,
+    "mirrored": true
+  }
+}

@@ -540,11 +540,19 @@ fn logistics_must_load_at_supply_depot_and_conserves_abm_cargo() {
     );
     assert!(far_err.is_err(), "cannot reload far from SupplyDepot");
 
-    // 2. Adjacent to red-depot (2,12) -> load_from_depot succeeds and fills truck cargo.
+    // 2. Adjacent to red-depot -> load_from_depot succeeds and fills truck cargo.
     {
+        let (dx, dy) = (
+            world.entities["red-depot"].properties["x"]
+                .as_i64()
+                .unwrap(),
+            world.entities["red-depot"].properties["y"]
+                .as_i64()
+                .unwrap(),
+        );
         let truck = world.entities.get_mut("red-log-1").unwrap();
-        truck.properties.insert("x".into(), json!(2));
-        truck.properties.insert("y".into(), json!(12));
+        truck.properties.insert("x".into(), json!(dx + 1));
+        truck.properties.insert("y".into(), json!(dy));
         truck.resources.insert("ammo".into(), 0);
     }
     let load_events = rules
@@ -693,9 +701,17 @@ fn logistics_resupplies_medic_and_ground_unit_can_self_replenish_at_depot() {
 
     // 2. A GroundUnit can also go directly to its SupplyDepot and self-replenish if required.
     {
+        let (dx, dy) = (
+            world.entities["red-depot"].properties["x"]
+                .as_i64()
+                .unwrap(),
+            world.entities["red-depot"].properties["y"]
+                .as_i64()
+                .unwrap(),
+        );
         let r1 = world.entities.get_mut("red-1").unwrap();
-        r1.properties.insert("x".into(), json!(2));
-        r1.properties.insert("y".into(), json!(12));
+        r1.properties.insert("x".into(), json!(dx + 1));
+        r1.properties.insert("y".into(), json!(dy));
         r1.resources.insert("ammo".into(), 0);
     }
     let events = rules

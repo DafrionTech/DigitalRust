@@ -64,6 +64,12 @@ pub enum Doctrine {
     Mlp3,
     Mlp4,
     Mlp5,
+    /// GroundSim 2.1 retrained networks (same architectures as `Mlp`..`Mlp5`, own weight files).
+    Mlp21,
+    Mlp2V21,
+    Mlp3V21,
+    Mlp4V21,
+    Mlp5V21,
 }
 impl Doctrine {
     pub const ALL: [Self; 6] = [
@@ -87,8 +93,13 @@ impl Doctrine {
             "mlp3" | "apex" => Ok(Self::Mlp3),
             "mlp4" | "v4" | "survivor" => Ok(Self::Mlp4),
             "mlp5" | "v5" => Ok(Self::Mlp5),
+            "mlp-21" => Ok(Self::Mlp21),
+            "mlp2-21" => Ok(Self::Mlp2V21),
+            "mlp3-21" => Ok(Self::Mlp3V21),
+            "mlp4-21" => Ok(Self::Mlp4V21),
+            "mlp5-21" => Ok(Self::Mlp5V21),
             _ => Err(format!(
-                "unknown doctrine '{name}' (expected fsm, bt, utility, goap, bdi, rl, mlp, mlp2, mlp3, mlp4, or mlp5)"
+                "unknown doctrine '{name}' (expected fsm, bt, utility, goap, bdi, rl, mlp, mlp2, mlp3, mlp4, mlp5, mlp-21, mlp2-21, mlp3-21, mlp4-21, or mlp5-21)"
             )),
         }
     }
@@ -105,7 +116,28 @@ impl Doctrine {
             Self::Mlp3 => "mlp3",
             Self::Mlp4 => "mlp4",
             Self::Mlp5 => "mlp5",
+            Self::Mlp21 => "mlp-21",
+            Self::Mlp2V21 => "mlp2-21",
+            Self::Mlp3V21 => "mlp3-21",
+            Self::Mlp4V21 => "mlp4-21",
+            Self::Mlp5V21 => "mlp5-21",
         }
+    }
+    /// GroundSim 2.1 retrained network (weights only in the hybrid benchmark and MCP paths).
+    pub fn is_v21(self) -> bool {
+        matches!(
+            self,
+            Self::Mlp21 | Self::Mlp2V21 | Self::Mlp3V21 | Self::Mlp4V21 | Self::Mlp5V21
+        )
+    }
+}
+
+/// Parse a benchmark / MCP agent name: a doctrine, optionally with the `+kinds` suffix that turns
+/// on the kind-specific `ArmoredUnit` and `AerialUnit` agents for that side.
+pub fn parse_agent(name: &str) -> Result<(Doctrine, bool), String> {
+    match name.trim().strip_suffix("+kinds") {
+        Some(base) => Ok((Doctrine::parse(base)?, true)),
+        None => Ok((Doctrine::parse(name)?, false)),
     }
 }
 
@@ -120,6 +152,11 @@ pub struct TeamBehaviour {
     pub mlp3_policy: std::sync::Arc<MlpV3Policy>,
     pub mlp4_policy: std::sync::Arc<MlpV3Policy>,
     pub mlp5_policy: std::sync::Arc<MlpV3Policy>,
+    pub mlp_v21_policy: std::sync::Arc<MlpPolicy>,
+    pub mlp2_v21_policy: std::sync::Arc<MlpV2Policy>,
+    pub mlp3_v21_policy: std::sync::Arc<MlpV3Policy>,
+    pub mlp4_v21_policy: std::sync::Arc<MlpV3Policy>,
+    pub mlp5_v21_policy: std::sync::Arc<MlpV3Policy>,
     /// Optional per-unit dedicated neural agent overrides keyed by `entity.id`.
     pub unit_mlp_policies: BTreeMap<String, std::sync::Arc<MlpV3Policy>>,
 }
@@ -134,6 +171,11 @@ impl TeamBehaviour {
             mlp3_policy: std::sync::Arc::new(MlpV3Policy::default()),
             mlp4_policy: std::sync::Arc::new(MlpV3Policy::default()),
             mlp5_policy: std::sync::Arc::new(MlpV3Policy::default()),
+            mlp_v21_policy: std::sync::Arc::new(MlpPolicy::default()),
+            mlp2_v21_policy: std::sync::Arc::new(MlpV2Policy::default()),
+            mlp3_v21_policy: std::sync::Arc::new(MlpV3Policy::default()),
+            mlp4_v21_policy: std::sync::Arc::new(MlpV3Policy::default()),
+            mlp5_v21_policy: std::sync::Arc::new(MlpV3Policy::default()),
             unit_mlp_policies: BTreeMap::new(),
         }
     }
@@ -228,6 +270,19 @@ impl Behaviour for TeamBehaviour {
             Doctrine::Mlp3 => mlp_v3_propose(agent, observation, goals, seed, &self.mlp3_policy),
             Doctrine::Mlp4 => mlp_v3_propose(agent, observation, goals, seed, &self.mlp4_policy),
             Doctrine::Mlp5 => mlp_v3_propose(agent, observation, goals, seed, &self.mlp5_policy),
+            Doctrine::Mlp21 => mlp_propose(agent, observation, goals, seed, &self.mlp_v21_policy),
+            Doctrine::Mlp2V21 => {
+                mlp_v2_propose(agent, observation, goals, seed, &self.mlp2_v21_policy)
+            }
+            Doctrine::Mlp3V21 => {
+                mlp_v3_propose(agent, observation, goals, seed, &self.mlp3_v21_policy)
+            }
+            Doctrine::Mlp4V21 => {
+                mlp_v3_propose(agent, observation, goals, seed, &self.mlp4_v21_policy)
+            }
+            Doctrine::Mlp5V21 => {
+                mlp_v3_propose(agent, observation, goals, seed, &self.mlp5_v21_policy)
+            }
         }
     }
 }

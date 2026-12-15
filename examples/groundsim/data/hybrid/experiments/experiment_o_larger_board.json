@@ -1,0 +1,124 @@
+{
+  "id": "exp-o-larger-board",
+  "name": "Experiment O — Larger board and line-up (held out)",
+  "description": "The largest supported line-up (10 ground units, 2 tanks, 1 drone, plus 2 logistics and 2 medical units per side) on a 70x51 board that no agent was trained on. The time limit is the file limit scaled by board_duration (80 x (70+51)/(50+25), rounded up = 130 ticks).",
+  "seed": 1000,
+  "duration_ticks": 80,
+  "tick_ms": 1000,
+  "sync_interval_ticks": 1,
+  "initial_inputs": {
+    "red_ammo_replenish_rate": 0.6,
+    "red_fuel_replenish_rate": 1.5,
+    "red_food_replenish_rate": 0.7,
+    "red_medical_replenish_rate": 0.35,
+    "blue_ammo_replenish_rate": 0.6,
+    "blue_fuel_replenish_rate": 1.5,
+    "blue_food_replenish_rate": 0.7,
+    "blue_medical_replenish_rate": 0.35
+  },
+  "disruptions": [],
+  "information_delay_ticks": 0,
+  "scheduled_interventions": [],
+  "monitored_variables": [
+    "red_ammo",
+    "red_fuel",
+    "red_food",
+    "red_medical_supplies",
+    "red_pending_supply_requests",
+    "red_pending_medical_requests",
+    "red_service_availability",
+    "red_cumulative_ammo_consumed",
+    "blue_ammo",
+    "blue_fuel",
+    "blue_food",
+    "blue_medical_supplies",
+    "blue_pending_supply_requests",
+    "blue_pending_medical_requests",
+    "blue_service_availability",
+    "blue_cumulative_ammo_consumed"
+  ],
+  "shortage_thresholds": {
+    "red_ammo": 10.0,
+    "red_fuel": 10.0,
+    "red_food": 10.0,
+    "blue_ammo": 10.0
+  },
+  "scenario": "armor",
+  "observation": "shared",
+  "scoring": "authoritative",
+  "red_agent": "utility",
+  "blue_agent": "utility",
+  "composition": {
+    "red": {
+      "GroundUnit": 10,
+      "ArmoredUnit": 2,
+      "AerialUnit": 1
+    },
+    "blue": {
+      "GroundUnit": 10,
+      "ArmoredUnit": 2,
+      "AerialUnit": 1
+    }
+  },
+  "point_costs": {
+    "GroundUnit": 1.0,
+    "LogisticsUnit": 1.0,
+    "MedicalUnit": 1.0,
+    "ArmoredUnit": 3.0,
+    "AerialUnit": 0.75
+  },
+  "research": {
+    "question": "Do the retrained agents keep their advantage on a deeper, wider board with a larger line-up than any they were trained on?",
+    "variable": "agent (side A) on a held-out 70x51 board with the largest line-up",
+    "confounds": [
+      "The 70x51 board size is held out: train_v21 round 2 trained on 50x25, 50x35 and 60x43 only, so every arm with a learned agent is out of distribution in board size (not in line-up: 10 ground + 2 tanks + 1 drone is a training line-up).",
+      "The layout is the armor scenario stretched per axis by scale_board, not a hand-designed scenario; unit spacing grows with the board.",
+      "The old networks (mlp, mlp2, mlp3, mlp4, mlp5 and their -21 retrains) keep inputs that depend on absolute ticks and board size (tick/100 urgency, zone distance divided by the board side); see limitations.md.",
+      "Drones without +kinds use the scripted reference player, whose zone patrol switches target every 6 ticks regardless of board size."
+    ],
+    "seed_sets": {
+      "development": {
+        "seed_start": 1000,
+        "seeds": 10
+      },
+      "evaluation": {
+        "seed_start": 40000,
+        "seeds": 200
+      }
+    },
+    "note": "Side A is red in the unmirrored game; the mirrored game swaps agents, observation modes and compositions. Point costs are provisional reporting values (legacy kinds assumed 1.0).",
+    "trained_agents": "Round 2 of train_v21 trained on seeds 60000+ over boards 50x25, 50x35, 60x43 and line-ups 8G+1T+1D, 10G+1T+1D, 10G+2T+1D (plus experiment G armor_vs_ground for non-drone targets) and gated on seeds 70000-70011 mirrored over the same boards and line-ups. Training logs: examples/groundsim/data/hybrid/training/.",
+    "held_out": "Board size 70x51 is not in the training set (50x25, 50x35, 60x43) and is larger than all of them in both directions."
+  },
+  "arms": [
+    {
+      "name": "control",
+      "red_agent": "utility",
+      "blue_agent": "utility"
+    },
+    {
+      "name": "mlp5_21_vs_mlp5",
+      "red_agent": "mlp5-21",
+      "blue_agent": "mlp5"
+    },
+    {
+      "name": "mlp5_21_vs_utility",
+      "red_agent": "mlp5-21",
+      "blue_agent": "utility"
+    },
+    {
+      "name": "mlp5_21_kinds_vs_mlp5_21",
+      "red_agent": "mlp5-21+kinds",
+      "blue_agent": "mlp5-21"
+    },
+    {
+      "name": "utility_kinds_vs_utility",
+      "red_agent": "utility+kinds",
+      "blue_agent": "utility"
+    }
+  ],
+  "board": {
+    "width": 70,
+    "height": 51
+  }
+}
