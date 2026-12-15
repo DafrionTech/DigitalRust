@@ -33,3 +33,40 @@ A separate real-time GroundSim run with the default one-second tick lasted 10.48
 
 
 On 2026-12-11 a registered exercise-only sender published one real-time GroundSim run through a local Fabric daemon over Reticulum TCP to an exercise RCH. The sender observed delivery receipts and the daemon received RCH marker events for 10 creations and 49 position updates. The map rendering was not independently inspected. This is one live TCP exercise, not radio/mesh, disconnect recovery or operational qualification. A later combat run produced six synthetic X03 log-entry confirmations and six 500 km marker-move confirmations. The user reported that map updates were not visible promptly; inspected RCH web-map source refreshes markers every 60 seconds, but the deployed UI version was not established. These are local and live exercise observations, not production qualification.
+
+## Operator flags for SimManager map sharing (proposed, offline-tested only)
+
+Proposed under ADR-027 (owner review pending). Nothing below has been run against a Fabric daemon, an RCH hub or a map; only offline tests with a fake transport exist. Requires the optional `rch-live` feature. A transport `Delivered` receipt is counted as `transport_delivered`; it does not prove that RCH accepted the marker or that the map shows it.
+
+`hybrid_director --broker JOURNAL --broker-scope ID` publishes to scope `synthetic-exercise:ID` instead of the default `synthetic-exercise:<config.id>`. `ID` must be 1–100 ASCII letters, digits, `.`, `_` or `-`; `--broker-scope` requires `--broker` and is rejected in batch mode. If publishing fails during a run, the director disables the broker output, warns on stderr and, with `--stream`, writes `BROKER|{"status":"disabled","error":"…","first_unpublished_sequence":N}`; the simulation continues and later events are not published.
+
+`rch_marker_sender [flags] JOURNAL RUN_ID LAT LON CELL_METRES ZMQ_ENDPOINT SOURCE RCH_DESTINATION` (omit `RUN_ID` when `--broker-scope ID` is given). The default square mode is unchanged. Flags:
+
+- `--hex odd-r:WxH`: SimManager board projection; `LAT LON` is the centre of cell (0,0) (top-left), `CELL_METRES` the distance between neighbouring hex centres; row 0 at the top, odd rows shifted half a hex east, north up. The footprint must stay within 50 km of the origin. Implies markers-only: creation and movement only, inactive pieces frozen and reported `stale`.
+- `--mapping FILE` (required with `--hex`): private entity-to-marker mapping (mode 0600). An existing file is refused unless `--reuse-mapping` is given and its exercise, hub and sender match; an entry whose creation outcome is unknown refuses reuse.
+- `--preview`: print the board footprint and exit; no daemon contact. `--check`: validate arguments, reach the local daemon and match the identity; opens no journal and writes no marker. The two are exclusive.
+- `--stdin-control`: a `stop` line drains queued markers and exits without fetching more; end of input cancels immediately. Without the flag stdin is ignored. SIGTERM ends the process with the default action.
+- `--drain-timeout-ms MS` (default 30000): bound on draining after `simulation.stopped` or `stop`. `--progress-ms MS` (default 1000). `--pace-ms MS` (unchanged).
+
+Stdout carries one JSON object per line; stderr is diagnostics only:
+
+- `{"status":"preview","grid":"hex-odd-r","corners":[{"cell":[x,y],"lat":…,"lon":…},…]}`
+- `{"status":"checked","scope":"ID","grid":"hex-odd-r"|"square"}`
+- `{"status":"ready","scope":"ID","grid":"hex-odd-r"|"square","markers_only":bool}`
+- `{"status":"progress","pending":n,"queued":n,"transport_delivered":n,"coalesced":n,"retries":n,"last_sequence":n,"last_delivered_sim_time_ms":n|null,"oldest_pending_ms":n,"stale":n}`
+- `{"status":"stale","entity":"…","marker":"…","reason":"destroyed"|"inactive","sim_time_ms":n}`
+- `{"status":"stopped","reason":"terminal"|"drained"|"drain_timeout"|"cancelled","unsent":n,"last_sequence":n,"transport_delivered":n,"last_delivered_sim_time_ms":n|null}`; exit 0 when nothing is unsent and it was not cancelled, otherwise exit 3.
+- `{"status":"failed","error":"…"}`; exit 1. Errors name no key material.
+
+`pending` and `oldest_pending_ms` count only the sender's outbox; events not yet fetched wait in the journal, so supervisors should compare `last_delivered_sim_time_ms` with the director's simulated time to show lag. Offline measurement with a fake transport (experiment I, four in flight): with 50 ms receipt latency, mean/max lag 114/350 ms at 450 ms ticks and 3.6/6.2 s at 60 ms ticks; with 250 ms latency, 14/22 s and 24/48 s. These are model numbers, not live measurements.
+
+### SimManager "R3AKT map" control (Rune, proposed, offline-tested only)
+
+The Live Simulation header shows a Map chip (`Map: Off` by default); pressing it opens the R3AKT map control. Settings live in memory only. The sender is found next to the app binary (as for `hybrid_director`), else in the main workspace `target/release` or `target/debug`; without an `rch-live` build the control says so and every run stays offline. Build both with `cargo build --locked -p groundsim --features rch-live --bin rch_marker_sender --bin hybrid_director`.
+
+- Fields: origin latitude/longitude (centre of cell 0,0), hex spacing in metres, destination hub hash, source hash, local daemon endpoint, and the sender identity reference (a file path given to the sender as `GROUNDSIM_IDENTITY_FILE`; the app never reads, shows or logs it). The board size comes from the scenario the run will use.
+- Preview grid runs `--preview`; Test connection runs `--check` (no journal, no markers). Arm validates the profile; Turn off disarms.
+- When armed, Play, Restart, Run again and Designer → Start live all take the same path: a fresh 0700 folder under `$XDG_RUNTIME_DIR/r3akt-map/` (else the temp folder) holds that run's journal and marker mapping; a fresh broker scope `simmanager-<time>-<pid>` (never `config.id`) is passed to both processes. The sender starts with `--stdin-control` and the director starts with `--broker`/`--broker-scope` only after the sender prints `ready` (20 s limit). On failure the app offers Retry or Run offline before any game starts.
+- The chip shows Connecting, Ready, Sharing, Behind (oldest unsent marker over 5 s), Failed or Stopped, with pending markers, last transport-delivered tick (`last_delivered_sim_time_ms / tick_ms`), stale pieces, unsent count at stop, and a director `BROKER|` gap as "gap from event N" (a recorded gap, not an error). Transport-delivered is not hub or map confirmation.
+- Stop sharing sends `stop` (drain, up to 35 s, then the sender is killed); pressing it again cancels. The game continues. When the game ends the sender is asked to drain and is reaped. Closing the app closes the sender's stdin, waits briefly, then kills and reaps both children. There is no automatic restart. If the first `TICK` board differs from the armed board, sharing is cancelled.
+- Arena, validation, batch, sweeps, comparison, reproduction and replay never share. The run receipt is unchanged and does not record the broker scope; the scope is shown in the control.

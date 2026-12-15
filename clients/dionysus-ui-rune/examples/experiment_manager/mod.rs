@@ -379,6 +379,31 @@ impl Manager {
         Ok((template.name.clone(), definition.config))
     }
 
+    /// The board the next live run plays on, from the scenario the director will load: a saved
+    /// definition's archived scenario, the SimManager 2.1 board, or the template's scenario.
+    pub fn board(&self) -> Result<(i64, i64), String> {
+        let scenario: Vec<u8> = if let Some(path) = &self.loaded_definition {
+            let value: Value =
+                serde_json::from_slice(&fs::read(path).map_err(|error| error.to_string())?)
+                    .map_err(|error| error.to_string())?;
+            serde_json::from_value(value["artifacts"]["scenario"].clone())
+                .map_err(|_| "The saved definition has no scenario artifact.")?
+        } else if self.simmanager && self.standard_scenario() {
+            fs::read(
+                self.root
+                    .join("examples/groundsim/data/hybrid/simmanager-21.json"),
+            )
+            .map_err(|error| error.to_string())?
+        } else {
+            let (_, template) = self.current().ok_or("Select a template.")?;
+            template
+                .read_artifacts(&self.root)?
+                .remove("scenario")
+                .ok_or("The template has no scenario.")?
+        };
+        board_of(&scenario)
+    }
+
     pub fn set_number(&mut self, parameter: &str, value: u64) {
         if let Some(index) = self
             .current()
@@ -702,6 +727,21 @@ fn split_values(text: &str) -> impl Iterator<Item = &str> {
         .filter(|value| !value.is_empty())
 }
 
+/// Width and height of a scenario's `Environment` piece.
+fn board_of(scenario: &[u8]) -> Result<(i64, i64), String> {
+    let value: Value = serde_json::from_slice(scenario).map_err(|error| error.to_string())?;
+    value["entities"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .find(|entity| entity["kind"] == "Environment")
+        .and_then(|entity| {
+            let p = &entity["properties"];
+            Some((p["width"].as_i64()?, p["height"].as_i64()?))
+        })
+        .ok_or_else(|| "The scenario has no Environment board size.".into())
+}
+
 fn format_field(value: &Value) -> String {
     value
         .as_str()
@@ -747,7 +787,7 @@ fn action(label: impl Into<String>, callback: impl Fn(&mut Page) + 'static, skin
     Button::new(label.into()).on_press(callback).build(skin)
 }
 
-fn field(
+pub fn field(
     label_text: &str,
     value: &TextEdit,
     project: impl Fn(&mut Page) -> &mut TextEdit + 'static,

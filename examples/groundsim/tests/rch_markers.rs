@@ -1,0 +1,975 @@
+//! RCH marker projection and delivery against real hybrid journals (offline: fake transport,
+//! no daemon, no hub). Before the fix the first unsupported event was an `entity.position` of a
+//! non-`GroundUnit` piece ("movement before initial unit").
+use digitalrust_simulation::{Event, Lifecycle, Publisher};
+use digitalrust_simulation_fabric::{Fabric, Observer};
+use groundsim::{
+    doctrine::TeamBehaviour,
+    experiment::{build_experiment_with, load_experiment},
+    experiment_manager::{self as manager, Providers, prepare_profile},
+    geography::{GeoGrid, Grid, HexGrid},
+    hybrid::GroundHybridCoordinator,
+    kinds,
+    rch::{
+        Clock, Control, MappingScope, MarkerMapping, MarkerMessage, MarkerProjection, MarkerState,
+        Outbox, SenderOptions, Transport, run_sender,
+    },
+};
+use serde_json::Value;
+use std::{
+    cell::{Cell, RefCell},
+    collections::BTreeMap,
+    path::Path,
+    rc::Rc,
+    sync::{Arc, Mutex},
+};
+
+const SOURCE: &str = "11223344556677889900aabbccddeeff";
+const HUB: &str = "ffeeddccbbaa00998877665544332211";
+
+#[derive(Clone, Copy, Debug)]
+enum Case {
+    /// Legacy experiment A, legacy square projection and full legacy behaviour.
+    Legacy,
+    /// experiments/templates/experiment_a_baseline.json with the SimManager 2.1 preset.
+    Template21,
+    /// Experiment I (symmetric mixed roster).
+    ExperimentI,
+}
+
+fn coordinator<P: Publisher>(
+    case: Case,
+    publisher: P,
+) -> GroundHybridCoordinator<TeamBehaviour, P> {
+    let providers = Providers {
+        red: "mlp3".into(),
+        blue: "mlp2".into(),
+    };
+    match case {
+        Case::Template21 => {
+            let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+            let run = prepare_profile(
+                &root,
+                &root.join("experiments/templates/experiment_a_baseline.json"),
+                &Default::default(),
+                true,
+            )
+            .unwrap();
+            manager::coordinator(&run, &providers, publisher, false).unwrap()
+        }
+        Case::Legacy | Case::ExperimentI => {
+            let name = if matches!(case, Case::Legacy) {
+                "a"
+            } else {
+                "i"
+            };
+            let (config, ext) = load_experiment(name).unwrap();
+            build_experiment_with(config, &ext, providers.behaviour().unwrap(), publisher).unwrap()
+        }
+    }
+}
+
+fn grid<P: Publisher>(case: Case, coord: &GroundHybridCoordinator<TeamBehaviour, P>) -> Grid {
+    if matches!(case, Case::Legacy) {
+        return Grid::Square(GeoGrid::new(43.967594, -66.090628, 100.0).unwrap());
+    }
+    let env = coord
+        .simulation
+        .world
+        .entities
+        .values()
+        .find(|e| e.kind == "Environment")
+        .unwrap();
+    let size = |k: &str| env.properties[k].as_i64().unwrap();
+    Grid::Hex(HexGrid::new(43.967594, -66.090628, 100.0, size("width"), size("height")).unwrap())
+}
+
+/// Decoded hub view of one delivered message.
+#[derive(Debug, Clone)]
+struct Arrival {
+    at: u64,
+    marker: String,
+    command: String,
+    lat: f64,
+    lon: f64,
+    sim_ms: u64,
+}
+fn decode(m: &MarkerMessage, at: u64) -> Option<Arrival> {
+    if m.kind == groundsim::rch::MessageKind::Log {
+        return None;
+    }
+    let fields = r3akt_map_core::msgpack::to_json(&m.fields).unwrap();
+    let cmds = fields["9"].as_array().unwrap();
+    let located = cmds
+        .iter()
+        .find(|c| c["args"]["lat"].is_number())
+        .expect("marker command with a position");
+    Some(Arrival {
+        at,
+        marker: m.marker_id.clone(),
+        command: cmds[0]["command_type"].as_str().unwrap().to_owned(),
+        lat: located["args"]["lat"].as_f64().unwrap(),
+        lon: located["args"]["lon"].as_f64().unwrap(),
+        sim_ms: m.sim_time_ms,
+    })
+}
+
+/// Last position per marker as the hub would hold it after applying arrivals in order.
+fn hub_state(arrivals: &[Arrival]) -> BTreeMap<String, (f64, f64)> {
+    let mut sorted = arrivals.to_vec();
+    sorted.sort_by_key(|a| a.at);
+    let mut state = BTreeMap::new();
+    for a in sorted {
+        state.insert(a.marker, (a.lat, a.lon));
+    }
+    state
+}
+
+fn close(a: (f64, f64), b: (f64, f64)) -> bool {
+    (a.0 - b.0).abs() < 1e-9 && (a.1 - b.1).abs() < 1e-9
+}
+
+/// Behaviour of one simulated transport attempt.
+#[derive(Clone, Copy, PartialEq, Debug)]
+enum Fate {
+    Deliver,
+    /// Definitive failure receipt; the hub never got it.
+    Fail,
+    /// The hub got it but the receipt never comes back (forces a duplicate on retry).
+    LoseReceipt,
+    /// Neither hub nor receipt.
+    Drop,
+}
+
+type Plan = Box<dyn FnMut(&MarkerMessage, u32) -> (Fate, u64)>;
+
+/// Fake transport on a virtual clock: per-attempt fate and delay, recording hub arrivals.
+struct Fake {
+    clock: Rc<Cell<u64>>,
+    plan: Plan,
+    pending: BTreeMap<String, (u64, Fate)>,
+    hub: Rc<RefCell<Vec<Arrival>>>,
+    sends: u64,
+}
+impl Fake {
+    fn new(clock: Rc<Cell<u64>>, plan: Plan) -> Self {
+        Self {
+            clock,
+            plan,
+            pending: BTreeMap::new(),
+            hub: Rc::default(),
+            sends: 0,
+        }
+    }
+}
+impl Transport for Fake {
+    fn send(&mut self, m: &MarkerMessage, attempt: u32) -> Result<String, String> {
+        let (fate, delay) = (self.plan)(m, attempt);
+        let ready = self.clock.get() + delay;
+        if matches!(fate, Fate::Deliver | Fate::LoseReceipt) {
+            self.hub.borrow_mut().extend(decode(m, ready));
+        }
+        self.sends += 1;
+        let handle = format!("h{}", self.sends);
+        self.pending.insert(handle.clone(), (ready, fate));
+        Ok(handle)
+    }
+    fn poll(&mut self, handle: &str) -> Result<Option<bool>, String> {
+        let (ready, fate) = self.pending[handle];
+        Ok(match fate {
+            _ if self.clock.get() < ready => None,
+            Fate::Deliver => Some(true),
+            Fate::Fail => Some(false),
+            Fate::LoseReceipt | Fate::Drop => None,
+        })
+    }
+}
+
+struct VirtualClock(Rc<Cell<u64>>);
+impl Clock for VirtualClock {
+    fn now_ms(&mut self) -> u64 {
+        self.0.get()
+    }
+    fn sleep_ms(&mut self, ms: u64) {
+        self.0.set(self.0.get() + ms);
+    }
+}
+
+/// Journal with broker semantics (same batch until acknowledged, at most 128 events) whose
+/// events become visible when the director would have produced them.
+struct FakeJournal {
+    events: Vec<Event>,
+    produced_ms: Vec<u64>,
+    clock: Rc<Cell<u64>>,
+    acked: usize,
+    fetched: usize,
+}
+impl FakeJournal {
+    fn new(recorded: &Recorded, period_ms: u64, clock: Rc<Cell<u64>>) -> Self {
+        Self {
+            produced_ms: recorded
+                .events
+                .iter()
+                .map(|e| e.simulation_time_ms / recorded.tick_ms * period_ms)
+                .collect(),
+            events: recorded.events.clone(),
+            clock,
+            acked: 0,
+            fetched: 0,
+        }
+    }
+}
+impl groundsim::rch::Journal for FakeJournal {
+    fn fetch(&mut self) -> Result<Vec<Event>, String> {
+        let now = self.clock.get();
+        let end = (self.acked..self.events.len())
+            .take(128)
+            .take_while(|&i| self.produced_ms[i] <= now)
+            .last()
+            .map_or(self.acked, |i| i + 1);
+        self.fetched = end;
+        Ok(self.events[self.acked..end].to_vec())
+    }
+    fn ack(&mut self) -> Result<(), String> {
+        self.acked = self.fetched;
+        Ok(())
+    }
+}
+
+#[derive(Clone, Default)]
+struct Recorder(Arc<Mutex<Vec<Event>>>);
+impl Publisher for Recorder {
+    fn publish(&mut self, event: &Event) -> Result<(), String> {
+        self.0.lock().unwrap().push(event.clone());
+        Ok(())
+    }
+}
+
+struct Recorded {
+    events: Vec<Event>,
+    tick_ms: u64,
+    grid: Grid,
+    /// Final cell of every alive unit.
+    alive_cells: BTreeMap<String, (i64, i64)>,
+    units: usize,
+}
+
+fn record(case: Case) -> Recorded {
+    let recorder = Recorder::default();
+    let mut coord = coordinator(case, recorder.clone());
+    let grid = grid(case, &coord);
+    coord.start().unwrap();
+    while coord.simulation.world.tick < coord.config.duration_ticks
+        && coord.lifecycle() != Lifecycle::Stopped
+    {
+        coord.step().unwrap();
+    }
+    if coord.lifecycle() != Lifecycle::Stopped {
+        coord.simulation.stop().unwrap();
+    }
+    let world = &coord.simulation.world;
+    let cell = |e: &digitalrust_simulation::Entity| {
+        (
+            e.properties["x"].as_i64().unwrap(),
+            e.properties["y"].as_i64().unwrap(),
+        )
+    };
+    Recorded {
+        events: recorder.0.lock().unwrap().clone(),
+        tick_ms: coord.config.tick_ms,
+        grid,
+        alive_cells: world
+            .entities
+            .values()
+            .filter(|e| kinds::alive(e))
+            .map(|e| (e.id.clone(), cell(e)))
+            .collect(),
+        units: world
+            .entities
+            .values()
+            .filter(|e| kinds::is_unit_kind(&e.kind))
+            .count(),
+    }
+}
+
+fn projection(grid: Grid, legacy: bool) -> MarkerProjection {
+    MarkerProjection::new(grid, SOURCE.into(), !legacy).unwrap()
+}
+
+fn options() -> SenderOptions {
+    SenderOptions {
+        drain_timeout_ms: 30_000,
+        progress_ms: 1_000,
+        poll_ms: 10,
+    }
+}
+
+/// Marker ID per entity from the projection's own view (positions are keyed by entity).
+fn entity_markers(p: &MarkerProjection) -> BTreeMap<String, String> {
+    p.mapping()
+        .map(|m| {
+            m.entries()
+                .iter()
+                .map(|(k, v)| (k.clone(), v.marker.clone()))
+                .collect()
+        })
+        .unwrap_or_default()
+}
+
+fn assert_hub_matches_world(rec: &Recorded, hub: &[Arrival], p: &MarkerProjection) {
+    let ids = entity_markers(p);
+    let state = hub_state(hub);
+    assert_eq!(ids.len(), rec.units, "one marker per unit in the roster");
+    for (entity, (x, y)) in &rec.alive_cells {
+        let expected = rec.grid.cell_center(*x, *y).unwrap();
+        assert!(
+            close(state[&ids[entity]], expected),
+            "{entity} final position"
+        );
+    }
+}
+
+/// Per marker: the first arrival is the creation and sim time never goes backwards.
+fn assert_per_marker_order(hub: &[Arrival]) {
+    let mut sorted = hub.to_vec();
+    sorted.sort_by_key(|a| a.at);
+    let mut last: BTreeMap<&str, u64> = BTreeMap::new();
+    for a in &sorted {
+        match last.get(a.marker.as_str()) {
+            None => assert!(
+                a.command == "mission.marker.create" || a.command == "mission.marker.patch",
+                "first message for {} is {}",
+                a.marker,
+                a.command
+            ),
+            Some(prev) => assert!(a.sim_ms >= *prev, "marker {} went back in time", a.marker),
+        }
+        last.insert(&a.marker, a.sim_ms);
+    }
+}
+
+#[test]
+fn mixed_roster_markers_follow_the_authoritative_world_each_tick() {
+    for case in [Case::Legacy, Case::Template21, Case::ExperimentI] {
+        let dir = tempfile::tempdir().unwrap();
+        let journal = dir.path().join("exercise.sqlite");
+        // Subscribed before the simulation starts, as the supervisor arms it.
+        let mut observer = Observer::open(&journal, "rch-test", "rch-test").unwrap();
+        let fabric = Fabric::open(&journal, "rch-test".into(), false).unwrap();
+        let mut coord = coordinator(case, fabric);
+        let grid = grid(case, &coord);
+        let legacy = matches!(case, Case::Legacy);
+        let mut p = projection(grid, legacy);
+        let mapping = MarkerMapping::open(
+            dir.path().join("markers.json"),
+            MappingScope {
+                exercise: "rch-test".into(),
+                hub: HUB.into(),
+                source: SOURCE.into(),
+            },
+            false,
+        )
+        .unwrap();
+        p.use_mapping(mapping);
+        let clock = Rc::new(Cell::new(0));
+        let mut transport = Fake::new(clock.clone(), Box::new(|_, _| (Fate::Deliver, 0)));
+        let mut outbox = Outbox::new(0);
+        let mut expected = 1;
+        coord.start().unwrap();
+        let units = coord
+            .simulation
+            .world
+            .entities
+            .values()
+            .filter(|e| kinds::is_unit_kind(&e.kind))
+            .count();
+        let mut ticks = 0;
+        loop {
+            // Drain every committed event of this tick (a fetch returns at most 128).
+            let mut batch = Vec::new();
+            loop {
+                let more = observer.fetch().unwrap();
+                if more.is_empty() {
+                    break;
+                }
+                batch.extend(more);
+            }
+            for e in &batch {
+                assert_eq!(e.sequence, expected);
+                expected += 1;
+                for m in p.apply(e).unwrap_or_else(|err| panic!("{case:?}: {err}")) {
+                    outbox.push(m, 0);
+                }
+            }
+            for m in p.flush().unwrap() {
+                outbox.push(m, 0);
+            }
+            while !outbox.is_empty() {
+                outbox
+                    .pump(&mut transport, clock.get(), &mut |d, m| {
+                        let state = match d {
+                            groundsim::rch::Delivery::Sending => MarkerState::Sent,
+                            groundsim::rch::Delivery::Delivered => MarkerState::Confirmed,
+                            groundsim::rch::Delivery::Failed => MarkerState::Planned,
+                        };
+                        if m.kind == groundsim::rch::MessageKind::Create {
+                            p.record(&m.entity, state)?;
+                        }
+                        Ok(())
+                    })
+                    .unwrap();
+            }
+            // Same tick: every alive piece's marker sits on the centre of its world cell.
+            let ids = entity_markers(&p);
+            assert_eq!(ids.len(), units, "{case:?}: roster");
+            let hub = hub_state(&transport.hub.borrow());
+            for e in coord.simulation.world.entities.values() {
+                if kinds::alive(e) {
+                    let cell = grid
+                        .cell_center(
+                            e.properties["x"].as_i64().unwrap(),
+                            e.properties["y"].as_i64().unwrap(),
+                        )
+                        .unwrap();
+                    assert!(
+                        close(hub[&ids[&e.id]], cell),
+                        "{case:?} tick {}: {} off its cell",
+                        coord.simulation.world.tick,
+                        e.id
+                    );
+                }
+            }
+            if coord.lifecycle() == Lifecycle::Stopped
+                || coord.simulation.world.tick >= coord.config.duration_ticks
+            {
+                break;
+            }
+            coord.step().unwrap();
+            ticks += 1;
+        }
+        let kinds_seen: std::collections::BTreeSet<_> = coord
+            .simulation
+            .world
+            .entities
+            .values()
+            .filter(|e| kinds::is_unit_kind(&e.kind))
+            .map(|e| e.kind.clone())
+            .collect();
+        eprintln!("{case:?}: {units} unit markers, kinds {kinds_seen:?}, {ticks} ticks");
+        assert!(kinds_seen.len() >= 3, "{case:?}: mixed roster");
+        assert!(ticks > 0);
+        assert!(
+            p.mapping()
+                .unwrap()
+                .entries()
+                .values()
+                .all(|e| e.state == MarkerState::Confirmed)
+        );
+    }
+}
+
+#[allow(clippy::too_many_arguments)]
+fn run(
+    rec: &Recorded,
+    period_ms: u64,
+    p: &mut MarkerProjection,
+    outbox: &mut Outbox,
+    transport: &mut Fake,
+    clock: &Rc<Cell<u64>>,
+    control: &mut dyn FnMut() -> Control,
+    progress: &mut Vec<Value>,
+) -> (Result<Value, String>, FakeJournal) {
+    let mut journal = FakeJournal::new(rec, period_ms, clock.clone());
+    let result = run_sender(
+        &mut journal,
+        p,
+        outbox,
+        transport,
+        &mut VirtualClock(clock.clone()),
+        options(),
+        control,
+        &mut |line| progress.push(line),
+    );
+    (result, journal)
+}
+
+fn mapped(dir: &Path, grid: Grid, reuse: bool) -> Result<MarkerProjection, String> {
+    let mut p = projection(grid, false);
+    p.use_mapping(MarkerMapping::open(
+        dir.join("markers.json"),
+        MappingScope {
+            exercise: "rch-test".into(),
+            hub: HUB.into(),
+            source: SOURCE.into(),
+        },
+        reuse,
+    )?);
+    Ok(p)
+}
+
+#[test]
+fn delayed_dropped_duplicated_and_reordered_receipts_keep_per_marker_order() {
+    let rec = record(Case::ExperimentI);
+    let dir = tempfile::tempdir().unwrap();
+    let clock = Rc::new(Cell::new(0));
+    let mut p = mapped(dir.path(), rec.grid, false).unwrap();
+    let mut outbox = Outbox::new(0);
+    outbox.receipt_timeout_ms = 500;
+    outbox.retry_delay_ms = 50;
+    let mut n = 0u64;
+    let mut transport = Fake::new(
+        clock.clone(),
+        Box::new(move |_, attempt| {
+            n += 1;
+            // Varying delays reorder receipts across markers; some attempts fail, lose their
+            // receipt (duplicate at the hub after retry) or vanish; the last attempt delivers.
+            let delay = 20 + (n * 37) % 300;
+            let fate = match (attempt, n % 7) {
+                (3, _) => Fate::Deliver,
+                (_, 1) => Fate::Fail,
+                (_, 2) => Fate::LoseReceipt,
+                (_, 3) => Fate::Drop,
+                _ => Fate::Deliver,
+            };
+            (fate, delay)
+        }),
+    );
+    let mut lines = Vec::new();
+    let (result, journal) = run(
+        &rec,
+        450,
+        &mut p,
+        &mut outbox,
+        &mut transport,
+        &clock,
+        &mut || Control::Run,
+        &mut lines,
+    );
+    let stopped = result.unwrap();
+    assert_eq!(stopped["reason"], "terminal");
+    assert_eq!(stopped["unsent"], 0);
+    assert_eq!(journal.acked, rec.events.len());
+    let hub = transport.hub.borrow();
+    assert_per_marker_order(&hub);
+    assert_hub_matches_world(&rec, &hub, &p);
+    let creates = hub
+        .iter()
+        .filter(|a| a.command == "mission.marker.create")
+        .count();
+    assert!(
+        creates > rec.units,
+        "lost receipts produced duplicate creates at the hub"
+    );
+    let distinct: std::collections::BTreeSet<_> = hub.iter().map(|a| a.marker.clone()).collect();
+    assert_eq!(
+        distinct.len(),
+        rec.units,
+        "retries never mint new marker IDs"
+    );
+    assert!(outbox.stats.retries > 0);
+}
+
+#[test]
+fn failed_create_is_retried_before_the_same_markers_move() {
+    let rec = record(Case::ExperimentI);
+    let dir = tempfile::tempdir().unwrap();
+    let clock = Rc::new(Cell::new(0));
+    let mut p = mapped(dir.path(), rec.grid, false).unwrap();
+    let mut outbox = Outbox::new(0);
+    let mut transport = Fake::new(
+        clock.clone(),
+        Box::new(|m, attempt| {
+            let first_create = m.kind == groundsim::rch::MessageKind::Create && attempt == 1;
+            (
+                if first_create {
+                    Fate::Fail
+                } else {
+                    Fate::Deliver
+                },
+                5,
+            )
+        }),
+    );
+    let mut lines = Vec::new();
+    let (result, _) = run(
+        &rec,
+        450,
+        &mut p,
+        &mut outbox,
+        &mut transport,
+        &clock,
+        &mut || Control::Run,
+        &mut lines,
+    );
+    assert_eq!(result.unwrap()["unsent"], 0);
+    let hub = transport.hub.borrow();
+    assert_per_marker_order(&hub);
+    assert_hub_matches_world(&rec, &hub, &p);
+}
+
+#[test]
+fn restart_after_partial_batch_reuses_ids_only_on_explicit_compatible_reset() {
+    let rec = record(Case::ExperimentI);
+    let dir = tempfile::tempdir().unwrap();
+    let clock = Rc::new(Cell::new(0));
+    let mut p = mapped(dir.path(), rec.grid, false).unwrap();
+    let mut outbox = Outbox::new(0);
+    outbox.max_in_flight = 1;
+    outbox.retry_delay_ms = 0;
+    // The fifth create always fails definitively: the run fails closed mid-batch.
+    let mut creates = 0;
+    let mut doomed = String::new();
+    let mut transport = Fake::new(
+        clock.clone(),
+        Box::new(move |m, _| {
+            if m.kind == groundsim::rch::MessageKind::Create && doomed.is_empty() {
+                creates += 1;
+                if creates == 5 {
+                    doomed = m.marker_id.clone();
+                }
+            }
+            (
+                if m.marker_id == doomed {
+                    Fate::Fail
+                } else {
+                    Fate::Deliver
+                },
+                5,
+            )
+        }),
+    );
+    let mut lines = Vec::new();
+    let (result, journal) = run(
+        &rec,
+        450,
+        &mut p,
+        &mut outbox,
+        &mut transport,
+        &clock,
+        &mut || Control::Run,
+        &mut lines,
+    );
+    assert!(
+        result
+            .unwrap_err()
+            .contains("failed delivery after 3 attempts")
+    );
+    assert_eq!(journal.acked, 0, "the partial batch is not acknowledged");
+    let first: BTreeMap<_, _> = p.mapping().unwrap().entries().clone();
+    let confirmed = first
+        .values()
+        .filter(|e| e.state == MarkerState::Confirmed)
+        .count();
+    assert_eq!(confirmed, 4);
+    assert!(first.values().all(|e| e.state != MarkerState::Sent));
+    drop(p);
+
+    // No silent reuse, no reuse across hubs.
+    assert!(
+        mapped(dir.path(), rec.grid, false)
+            .err()
+            .unwrap()
+            .contains("already exists")
+    );
+    let other_hub = MarkerMapping::open(
+        dir.path().join("markers.json"),
+        MappingScope {
+            exercise: "rch-test".into(),
+            hub: SOURCE.into(),
+            source: SOURCE.into(),
+        },
+        true,
+    );
+    assert!(other_hub.err().unwrap().contains("another exercise"));
+
+    // Explicit reset: same IDs; confirmed markers get a patch, the rest a create.
+    let mut p = mapped(dir.path(), rec.grid, true).unwrap();
+    let mut outbox = Outbox::new(0);
+    let mut transport = Fake::new(clock.clone(), Box::new(|_, _| (Fate::Deliver, 5)));
+    let (result, _) = run(
+        &rec,
+        450,
+        &mut p,
+        &mut outbox,
+        &mut transport,
+        &clock,
+        &mut || Control::Run,
+        &mut lines,
+    );
+    assert_eq!(result.unwrap()["reason"], "terminal");
+    let second = p.mapping().unwrap().entries();
+    assert_eq!(
+        first
+            .iter()
+            .map(|(k, v)| (k, &v.marker))
+            .collect::<Vec<_>>(),
+        second
+            .iter()
+            .map(|(k, v)| (k, &v.marker))
+            .collect::<Vec<_>>()
+    );
+    let hub = transport.hub.borrow();
+    let patched = hub
+        .iter()
+        .filter(|a| a.command == "mission.marker.patch")
+        .count();
+    let created = hub
+        .iter()
+        .filter(|a| a.command == "mission.marker.create")
+        .count();
+    assert_eq!((patched, created), (4, rec.units - 4));
+    assert_per_marker_order(&hub);
+    assert_hub_matches_world(&rec, &hub, &p);
+}
+
+#[test]
+fn ambiguous_create_outcome_fails_closed_on_recovery() {
+    let rec = record(Case::ExperimentI);
+    let dir = tempfile::tempdir().unwrap();
+    let clock = Rc::new(Cell::new(0));
+    let mut p = mapped(dir.path(), rec.grid, false).unwrap();
+    let mut outbox = Outbox::new(0);
+    let mut transport = Fake::new(clock.clone(), Box::new(|_, _| (Fate::LoseReceipt, 5)));
+    let mut calls = 0;
+    let mut lines = Vec::new();
+    let (result, journal) = run(
+        &rec,
+        450,
+        &mut p,
+        &mut outbox,
+        &mut transport,
+        &clock,
+        &mut || {
+            calls += 1;
+            if calls > 20 {
+                Control::Cancel
+            } else {
+                Control::Run
+            }
+        },
+        &mut lines,
+    );
+    let stopped = result.unwrap();
+    assert_eq!(stopped["reason"], "cancelled");
+    assert!(stopped["unsent"].as_u64().unwrap() > 0);
+    assert_eq!(journal.acked, 0);
+    drop(p);
+    let err = mapped(dir.path(), rec.grid, true).err().unwrap();
+    assert!(err.contains("unknown outcome"), "{err}");
+}
+
+#[test]
+fn missing_stop_drains_on_request_or_reports_unsent_on_timeout() {
+    let mut rec = record(Case::ExperimentI);
+    let stop = rec
+        .events
+        .iter()
+        .position(|e| e.event_type == "simulation.stopped")
+        .unwrap();
+    rec.events.truncate(stop);
+    // Without a terminal event the supervisor's stop request drains and exits.
+    let dir = tempfile::tempdir().unwrap();
+    let clock = Rc::new(Cell::new(0));
+    let mut p = mapped(dir.path(), rec.grid, false).unwrap();
+    let mut outbox = Outbox::new(0);
+    let mut transport = Fake::new(clock.clone(), Box::new(|_, _| (Fate::Deliver, 5)));
+    let end = rec.events.last().unwrap().simulation_time_ms / rec.tick_ms * 450 + 1_000;
+    let c = clock.clone();
+    let mut lines = Vec::new();
+    let (result, journal) = run(
+        &rec,
+        450,
+        &mut p,
+        &mut outbox,
+        &mut transport,
+        &clock,
+        &mut || {
+            if c.get() > end {
+                Control::Drain
+            } else {
+                Control::Run
+            }
+        },
+        &mut lines,
+    );
+    let stopped = result.unwrap();
+    assert_eq!(stopped["reason"], "drained");
+    assert_eq!(stopped["unsent"], 0);
+    assert_eq!(journal.acked, rec.events.len());
+    assert!(lines.iter().any(|l| l["status"] == "progress"));
+
+    // Receipts that never come back: the bounded drain reports what was not sent.
+    let dir = tempfile::tempdir().unwrap();
+    let clock = Rc::new(Cell::new(0));
+    let mut p = mapped(dir.path(), rec.grid, false).unwrap();
+    let mut outbox = Outbox::new(0);
+    let mut transport = Fake::new(clock.clone(), Box::new(|_, _| (Fate::Drop, 5)));
+    let (result, journal) = run(
+        &rec,
+        450,
+        &mut p,
+        &mut outbox,
+        &mut transport,
+        &clock,
+        &mut || Control::Drain,
+        &mut lines,
+    );
+    let stopped = result.unwrap();
+    assert_eq!(
+        stopped["reason"], "drained",
+        "nothing fetched after the request"
+    );
+    assert_eq!(journal.acked, 0);
+    let mut p = projection(rec.grid, false);
+    let mut outbox = Outbox::new(0);
+    let mut transport = Fake::new(clock.clone(), Box::new(|_, _| (Fate::Drop, 5)));
+    let mut calls = 0;
+    let (result, journal) = run(
+        &rec,
+        450,
+        &mut p,
+        &mut outbox,
+        &mut transport,
+        &clock,
+        &mut || {
+            calls += 1;
+            if calls > 3 {
+                Control::Drain
+            } else {
+                Control::Run
+            }
+        },
+        &mut lines,
+    );
+    let stopped = result.unwrap();
+    assert_eq!(stopped["reason"], "drain_timeout");
+    assert!(stopped["unsent"].as_u64().unwrap() > 0);
+    assert_eq!(journal.acked, 0, "uncovered events are never acknowledged");
+}
+
+#[test]
+fn journal_gap_is_rejected() {
+    let mut rec = record(Case::ExperimentI);
+    rec.events.remove(40);
+    let clock = Rc::new(Cell::new(0));
+    let mut p = projection(rec.grid, false);
+    let mut outbox = Outbox::new(0);
+    let mut transport = Fake::new(clock.clone(), Box::new(|_, _| (Fate::Deliver, 5)));
+    let mut lines = Vec::new();
+    let (result, _) = run(
+        &rec,
+        450,
+        &mut p,
+        &mut outbox,
+        &mut transport,
+        &clock,
+        &mut || Control::Run,
+        &mut lines,
+    );
+    assert!(result.unwrap_err().contains("journal gap"));
+}
+
+/// Backlog and pending age with a fake transport (receipt latency per message, four in flight).
+/// Reported, not asserted against a target: no live transport was measured.
+#[test]
+fn backlog_and_pending_age_at_450_and_60_ms_ticks() {
+    let rec = record(Case::ExperimentI);
+    let last_produced =
+        |period: u64| rec.events.last().unwrap().simulation_time_ms / rec.tick_ms * period;
+    for latency in [50, 250] {
+        for period in [450, 60] {
+            let clock = Rc::new(Cell::new(0));
+            let mut p = projection(rec.grid, false);
+            let mut outbox = Outbox::new(0);
+            let mut transport = Fake::new(
+                clock.clone(),
+                Box::new(move |_, _| (Fate::Deliver, latency)),
+            );
+            let mut lines = Vec::new();
+            let (result, journal) = run(
+                &rec,
+                period,
+                &mut p,
+                &mut outbox,
+                &mut transport,
+                &clock,
+                &mut || Control::Run,
+                &mut lines,
+            );
+            let stopped = result.unwrap();
+            assert_eq!(stopped["unsent"], 0);
+            let produced: BTreeMap<u64, u64> = rec
+                .events
+                .iter()
+                .zip(&journal.produced_ms)
+                .map(|(e, t)| (e.simulation_time_ms, *t))
+                .collect();
+            let hub = transport.hub.borrow();
+            let lags: Vec<u64> = hub
+                .iter()
+                .map(|a| a.at.saturating_sub(produced[&a.sim_ms]))
+                .collect();
+            let max_lag = lags.iter().max().copied().unwrap_or(0);
+            let mean_lag = lags.iter().sum::<u64>() / lags.len().max(1) as u64;
+            let max_pending = lines
+                .iter()
+                .filter_map(|l| l["pending"].as_u64())
+                .max()
+                .unwrap_or(0);
+            let max_age = lines
+                .iter()
+                .filter_map(|l| l["oldest_pending_ms"].as_u64())
+                .max()
+                .unwrap_or(0);
+            eprintln!(
+                "BACKLOG latency={latency}ms tick={period}ms: events={} delivered={} coalesced={} max_pending={max_pending} max_oldest_pending_ms={max_age} lag_mean_ms={mean_lag} lag_max_ms={max_lag} drain_after_last_event_ms={}",
+                rec.events.len(),
+                outbox.stats.transport_delivered,
+                outbox.stats.coalesced,
+                clock.get().saturating_sub(last_produced(period)),
+            );
+        }
+    }
+}
+
+#[test]
+fn sender_preview_reports_the_footprint_and_rejects_invalid_boards_as_json() {
+    let sender = |args: &[&str]| {
+        let out = std::process::Command::new(env!("CARGO_BIN_EXE_rch_marker_sender"))
+            .args(args)
+            .output()
+            .unwrap();
+        let line: Value = serde_json::from_slice(&out.stdout).unwrap();
+        (out.status.code(), line)
+    };
+    let common = ["tcp://127.0.0.1:1", SOURCE, HUB];
+    let mut ok = vec![
+        "--preview",
+        "--hex",
+        "odd-r:60x43",
+        "--broker-scope",
+        "run-1",
+    ];
+    ok.extend(["j.sqlite", "43.96", "-66.09", "100"]);
+    ok.extend(common);
+    let (code, line) = sender(&ok);
+    assert_eq!(code, Some(0));
+    assert_eq!(line["status"], "preview");
+    assert_eq!(line["corners"].as_array().unwrap().len(), 5);
+    let mut too_big = vec!["--preview", "--hex", "odd-r:60x43", "j.sqlite", "run-1"];
+    too_big.extend(["43.96", "-66.09", "1000"]);
+    too_big.extend(common);
+    let (code, line) = sender(&too_big);
+    assert_eq!(code, Some(1));
+    assert_eq!(line["status"], "failed");
+    let mut bad_scope = vec![
+        "--preview",
+        "--hex",
+        "odd-r:60x43",
+        "--broker-scope",
+        "bad:scope",
+    ];
+    bad_scope.extend(["j.sqlite", "43.96", "-66.09", "100"]);
+    bad_scope.extend(common);
+    assert_eq!(sender(&bad_scope).1["status"], "failed");
+}

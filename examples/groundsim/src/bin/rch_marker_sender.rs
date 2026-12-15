@@ -1,62 +1,192 @@
 //! Exercise-only Fabric sender using the shared RCH marker codec and Fabric SDK.
+//!
+//! Supervisor protocol: one JSON object per stdout line (`ready`, `checked`, `preview`,
+//! `progress`, `stale`, `stopped`, `failed`; see docs/simulation/README.md). Stderr is
+//! human diagnostics only and is not a protocol.
 use base64::{Engine as _, engine::general_purpose::STANDARD};
-use digitalrust_simulation_fabric::Observer;
-use groundsim::{geography::GeoGrid, rch::MarkerProjection};
+use digitalrust_simulation_fabric::{Observer, validate_run_id};
+use groundsim::{
+    geography::{GeoGrid, Grid, HexGrid},
+    rch::{
+        Control, MappingScope, MarkerMapping, MarkerMessage, MarkerProjection, ObserverJournal,
+        Outbox, SenderOptions, SystemClock, Transport, is_hex32, run_sender,
+    },
+};
 use lxmf_sdk::{
-    Client, DeliveryState, LxmfSdk, LxmfSdkIdentity, SdkConfig, SendRequest, StartRequest,
-    ZmqPipelineBackendClient, ZmqPipelineBackendConfig,
+    Client, DeliveryState, LxmfSdk, LxmfSdkIdentity, MessageId, SdkConfig, SendRequest,
+    StartRequest, ZmqPipelineBackendClient, ZmqPipelineBackendConfig,
 };
-use serde_json::json;
+use serde_json::{Value, json};
 use std::{
-    env, thread,
-    time::{Duration, Instant},
+    env,
+    io::{self, BufRead, Write},
+    path::PathBuf,
+    process::ExitCode,
+    sync::mpsc,
+    thread,
+    time::Instant,
 };
-fn main() -> Result<(), Box<dyn std::error::Error>> {
-    let raw_args: Vec<String> = env::args().skip(1).collect();
-    let mut args = Vec::new();
-    let mut pace_ms: u64 = 0;
-    let mut i = 0;
-    while i < raw_args.len() {
-        if raw_args[i] == "--pace-ms" {
-            let val = raw_args
-                .get(i + 1)
-                .ok_or("--pace-ms needs a millisecond value")?;
-            pace_ms = val
-                .parse::<u64>()
-                .map_err(|_| "--pace-ms must be a non-negative integer")?;
-            i += 2;
-        } else {
-            args.push(raw_args[i].clone());
-            i += 1;
+
+const USAGE: &str = "usage: rch_marker_sender [--pace-ms MS] [--broker-scope ID] [--hex odd-r:WxH --mapping FILE [--reuse-mapping]] [--preview|--check] [--drain-timeout-ms MS] [--progress-ms MS] [--stdin-control] JOURNAL RUN_ID LAT LON CELL_METRES ZMQ_ENDPOINT SOURCE RCH_DESTINATION (omit RUN_ID with --broker-scope)";
+
+fn status(line: Value) {
+    let mut out = io::stdout().lock();
+    let _ = writeln!(out, "{line}");
+    let _ = out.flush();
+}
+
+fn main() -> ExitCode {
+    match run() {
+        Ok(code) => code,
+        Err(error) => {
+            status(json!({"status": "failed", "error": error}));
+            ExitCode::FAILURE
         }
     }
-    if args.len() != 8 {
-        return Err("usage: rch_marker_sender [--pace-ms MS] JOURNAL RUN_ID LAT LON CELL_METRES ZMQ_ENDPOINT SOURCE RCH_DESTINATION".into());
+}
+
+struct Sdk {
+    client: Client<ZmqPipelineBackendClient>,
+    source: String,
+    destination: String,
+}
+impl Transport for Sdk {
+    fn send(&mut self, message: &MarkerMessage, attempt: u32) -> Result<String, String> {
+        let payload = json!({"content":"SIMULATED GroundSim marker", "fields":{"_lxmf_fields_msgpack_b64":STANDARD.encode(&message.fields)}});
+        let request = SendRequest::new(self.source.clone(), self.destination.clone(), payload)
+            .with_correlation_id(message.command_id.clone())
+            .with_idempotency_key(format!("{}-a{attempt}", message.command_id))
+            .with_delivery_method("direct")
+            .with_ttl_ms(60_000)
+            .with_try_propagation_on_fail(false);
+        let id = self
+            .client
+            .send(request)
+            .map_err(|_| "Fabric daemon rejected a marker send")?;
+        eprintln!("queued marker {} as message {}", message.marker_id, id.0);
+        Ok(id.0)
     }
-    let pace = Duration::from_millis(pace_ms);
-    let mut last_sent: Option<Instant> = None;
-    let source = args[6].to_ascii_lowercase();
-    let destination = args[7].to_ascii_lowercase();
-    if destination.len() != 32 || !destination.bytes().all(|c| c.is_ascii_hexdigit()) {
-        return Err("RCH destination must be 32 hex characters".into());
+    fn poll(&mut self, handle: &str) -> Result<Option<bool>, String> {
+        let status = self
+            .client
+            .status(MessageId(handle.to_owned()))
+            .map_err(|_| "Fabric daemon status query failed")?;
+        Ok(status
+            .filter(|s| s.terminal)
+            .map(|s| s.state == DeliveryState::Delivered))
     }
-    let mut projection = MarkerProjection::new(
-        GeoGrid::new(args[2].parse()?, args[3].parse()?, args[4].parse()?)?,
-        source.clone(),
-    )?;
+}
+
+fn value<'a>(args: &'a [String], i: &mut usize, flag: &str) -> Result<&'a str, String> {
+    *i += 1;
+    args.get(*i)
+        .map(String::as_str)
+        .ok_or_else(|| format!("{flag} needs a value"))
+}
+fn millis(raw: &str, flag: &str) -> Result<u64, String> {
+    raw.parse()
+        .map_err(|_| format!("{flag} must be a non-negative integer"))
+}
+
+fn run() -> Result<ExitCode, String> {
+    let raw: Vec<String> = env::args().skip(1).collect();
+    let mut args = Vec::new();
+    let (mut pace_ms, mut drain_timeout_ms, mut progress_ms) = (0, 30_000, 1_000);
+    let (mut scope, mut hex, mut mapping_path) = (None, None, None);
+    let (mut reuse, mut preview, mut check, mut stdin_control) = (false, false, false, false);
+    let mut i = 0;
+    while i < raw.len() {
+        let flag = raw[i].as_str();
+        match flag {
+            "--pace-ms" => pace_ms = millis(value(&raw, &mut i, flag)?, flag)?,
+            "--drain-timeout-ms" => drain_timeout_ms = millis(value(&raw, &mut i, flag)?, flag)?,
+            "--progress-ms" => progress_ms = millis(value(&raw, &mut i, flag)?, flag)?.max(1),
+            "--broker-scope" => scope = Some(value(&raw, &mut i, flag)?.to_owned()),
+            "--mapping" => mapping_path = Some(PathBuf::from(value(&raw, &mut i, flag)?)),
+            "--hex" => {
+                let board = value(&raw, &mut i, flag)?
+                    .strip_prefix("odd-r:")
+                    .and_then(|b| b.split_once('x'))
+                    .and_then(|(w, h)| Some((w.parse::<i64>().ok()?, h.parse::<i64>().ok()?)))
+                    .ok_or("--hex needs odd-r:WIDTHxHEIGHT, for example odd-r:60x43")?;
+                hex = Some(board);
+            }
+            "--reuse-mapping" => reuse = true,
+            "--preview" => preview = true,
+            "--check" => check = true,
+            "--stdin-control" => stdin_control = true,
+            _ => args.push(raw[i].clone()),
+        }
+        i += 1;
+    }
+    if args.len() != 8 - usize::from(scope.is_some()) || (preview && check) {
+        return Err(USAGE.into());
+    }
+    let journal = args.remove(0);
+    let scope = match scope {
+        Some(scope) => scope,
+        None => args.remove(0),
+    };
+    validate_run_id(&scope)?;
+    let number = |s: &str, what: &str| s.parse::<f64>().map_err(|_| format!("invalid {what}"));
+    let (lat, lon, cell) = (
+        number(&args[0], "LAT")?,
+        number(&args[1], "LON")?,
+        number(&args[2], "CELL_METRES")?,
+    );
+    let source = args[4].to_ascii_lowercase();
+    let destination = args[5].to_ascii_lowercase();
+    if !is_hex32(&source) || !is_hex32(&destination) {
+        return Err("SOURCE and RCH_DESTINATION must be 32 hex characters".into());
+    }
+    let grid = match hex {
+        Some((w, h)) => Grid::Hex(HexGrid::new(lat, lon, cell, w, h)?),
+        None => Grid::Square(GeoGrid::new(lat, lon, cell)?),
+    };
+    if preview {
+        let Grid::Hex(board) = grid else {
+            return Err("--preview needs --hex".into());
+        };
+        let corners: Vec<Value> = board
+            .footprint()?
+            .into_iter()
+            .map(|((x, y), (lat, lon))| json!({"cell": [x, y], "lat": lat, "lon": lon}))
+            .collect();
+        status(json!({"status": "preview", "grid": "hex-odd-r", "corners": corners}));
+        return Ok(ExitCode::SUCCESS);
+    }
+    if hex.is_some() && mapping_path.is_none() {
+        return Err("--hex needs a private --mapping file".into());
+    }
+    if reuse && mapping_path.is_none() {
+        return Err("--reuse-mapping needs --mapping".into());
+    }
+    let mut projection = MarkerProjection::new(grid, source.clone(), hex.is_some())?;
     if let Ok(path) = env::var("GROUNDSIM_MARKERS_FILE") {
-        let ids = serde_json::from_slice(&std::fs::read(path)?)?;
+        let ids = serde_json::from_slice(&std::fs::read(path).map_err(|e| e.to_string())?)
+            .map_err(|e| e.to_string())?;
         projection.reuse_existing(ids)?;
     }
-    let client = Client::new(ZmqPipelineBackendClient::new(
-        ZmqPipelineBackendConfig::local(&args[5]),
-    )?);
-    client.start(
-        StartRequest::new(SdkConfig::desktop_local_default()).with_requested_capabilities([
-            "sdk.capability.identity_multi",
-            "sdk.capability.identity_import_export",
-        ]),
-    )?;
+    if !check && let Some(path) = mapping_path {
+        let scope = MappingScope {
+            exercise: scope.clone(),
+            hub: destination.clone(),
+            source: source.clone(),
+        };
+        projection.use_mapping(MarkerMapping::open(path, scope, reuse)?);
+    }
+    let client = Client::new(
+        ZmqPipelineBackendClient::new(ZmqPipelineBackendConfig::local(&args[3]))
+            .map_err(|_| "cannot configure the local Fabric daemon connection")?,
+    );
+    client
+        .start(
+            StartRequest::new(SdkConfig::desktop_local_default()).with_requested_capabilities([
+                "sdk.capability.identity_multi",
+                "sdk.capability.identity_import_export",
+            ]),
+        )
+        .map_err(|_| "local Fabric daemon is not reachable")?;
     let identity_file = env::var("GROUNDSIM_IDENTITY_FILE").map_err(
         |_| "GROUNDSIM_IDENTITY_FILE must point to the registered Fabric private identity",
     )?;
@@ -80,120 +210,70 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     {
         return Err("the identity file does not match SOURCE".into());
     }
-    let mut observer = Observer::open(&args[0], &args[1], &format!("rch-{}", std::process::id()))?;
-    eprintln!("RCH marker sender ready; a queued message does not prove RCH accepted it");
-    let mut expected = 1;
-    loop {
-        let batch = observer.fetch_unacked()?;
-        if batch.is_empty() {
-            thread::sleep(Duration::from_millis(100));
-            continue;
-        }
-        let mut messages = Vec::new();
-        let mut stopped = false;
-        let mut next_expected = expected;
-        for event in &batch.events {
-            if event.sequence != next_expected {
-                return Err(format!(
-                    "journal gap: expected {next_expected}, received {}",
-                    event.sequence
-                )
-                .into());
-            }
-            next_expected += 1;
-            if event.event_type == "simulation.stopped" {
-                stopped = true;
-            }
-            if let Some(message) = projection.apply(event)? {
-                messages.push(message);
-            }
-        }
-        if !messages.is_empty() {
-            const MAX_ATTEMPTS: usize = 3;
-            const MAX_IN_FLIGHT: usize = 4;
-            let mut pending = messages;
-            for attempt in 1..=MAX_ATTEMPTS {
-                let mut failed = Vec::new();
-                let mut queue = pending.into_iter().peekable();
-                let mut in_flight: Vec<(
-                    groundsim::rch::MarkerMessage,
-                    lxmf_sdk::MessageId,
-                    Instant,
-                )> = Vec::with_capacity(MAX_IN_FLIGHT);
-                loop {
-                    // Send the next queued message when a pipeline slot is free and pacing allows.
-                    while in_flight.len() < MAX_IN_FLIGHT
-                        && queue.peek().is_some()
-                        && last_sent.is_none_or(|prev| prev.elapsed() >= pace)
-                    {
-                        let message = queue.next().expect("peeked Some");
-                        let payload = json!({"content":"SIMULATED GroundSim marker", "fields":{"_lxmf_fields_msgpack_b64":STANDARD.encode(&message.fields)}});
-                        let idempotency = format!("{}-a{attempt}", message.command_id);
-                        let request =
-                            SendRequest::new(source.clone(), destination.clone(), payload)
-                                .with_correlation_id(message.command_id.clone())
-                                .with_idempotency_key(idempotency)
-                                .with_delivery_method("direct")
-                                .with_ttl_ms(60_000)
-                                .with_try_propagation_on_fail(false);
-                        let message_id = client.send(request)?;
-                        let now = Instant::now();
-                        last_sent = Some(now);
-                        eprintln!(
-                            "queued marker {} as message {}",
-                            message.marker_id, message_id.0
-                        );
-                        in_flight.push((message, message_id, now));
-                    }
-                    if in_flight.is_empty() && queue.peek().is_none() {
-                        break;
-                    }
-                    let mut still_waiting = Vec::new();
-                    for (message, message_id, sent_at) in in_flight {
-                        if let Some(status) = client.status(message_id.clone())?
-                            && status.terminal
-                        {
-                            if status.state != DeliveryState::Delivered {
-                                eprintln!(
-                                    "marker {} transport failed on attempt {attempt}: {:?} {:?}",
-                                    message.marker_id, status.state, status.reason_code
-                                );
-                                failed.push(message);
-                            }
-                        } else if sent_at.elapsed() >= Duration::from_secs(30) {
-                            eprintln!(
-                                "marker {} delivery receipt timed out on attempt {attempt}",
-                                message.marker_id
-                            );
-                            failed.push(message);
-                        } else {
-                            still_waiting.push((message, message_id, sent_at));
+    let grid_name = if hex.is_some() { "hex-odd-r" } else { "square" };
+    if check {
+        // Daemon reachable and identity matches; no journal opened and no marker written.
+        status(json!({"status": "checked", "scope": scope, "grid": grid_name}));
+        return Ok(ExitCode::SUCCESS);
+    }
+    let observer = Observer::open(&journal, &scope, &format!("rch-{}", std::process::id()))?;
+    let (tx, rx) = mpsc::channel();
+    if stdin_control {
+        thread::spawn(move || {
+            for line in io::stdin().lock().lines() {
+                match line.as_deref().map(str::trim) {
+                    Ok("stop") => {
+                        if tx.send(Control::Drain).is_err() {
+                            return;
                         }
                     }
-                    in_flight = still_waiting;
-                    if in_flight.is_empty() && queue.peek().is_none() {
-                        break;
-                    }
-                    thread::sleep(Duration::from_millis(50));
+                    Ok(_) => {}
+                    Err(_) => break,
                 }
-                if failed.is_empty() {
-                    break;
-                }
-                if attempt == MAX_ATTEMPTS {
-                    return Err(format!(
-                        "{} marker(s) failed delivery after {MAX_ATTEMPTS} attempts; batch left unacknowledged",
-                        failed.len()
-                    )
-                    .into());
-                }
-                pending = failed;
-                thread::sleep(Duration::from_millis(1000));
+            }
+            let _ = tx.send(Control::Cancel);
+        });
+    }
+    let mut requested = Control::Run;
+    let mut control = || {
+        while let Ok(next) = rx.try_recv() {
+            if requested != Control::Cancel {
+                requested = next;
             }
         }
-        observer.ack(batch)?;
-        expected = next_expected;
-        if stopped {
-            return Ok(());
-        }
-    }
+        requested
+    };
+    status(json!({
+        "status": "ready",
+        "scope": scope,
+        "grid": grid_name,
+        "markers_only": hex.is_some(),
+    }));
+    eprintln!("RCH marker sender ready; transport delivery does not prove RCH accepted a marker");
+    let mut transport = Sdk {
+        client,
+        source,
+        destination,
+    };
+    let stopped = run_sender(
+        &mut ObserverJournal::new(observer),
+        &mut projection,
+        &mut Outbox::new(pace_ms),
+        &mut transport,
+        &mut SystemClock(Instant::now()),
+        SenderOptions {
+            drain_timeout_ms,
+            progress_ms,
+            poll_ms: 50,
+        },
+        &mut control,
+        &mut status,
+    )?;
+    let clean = stopped["unsent"] == 0 && stopped["reason"] != "cancelled";
+    status(stopped);
+    Ok(if clean {
+        ExitCode::SUCCESS
+    } else {
+        ExitCode::from(3)
+    })
 }
