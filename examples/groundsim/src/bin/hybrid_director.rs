@@ -755,6 +755,8 @@ fn main() -> Result<(), String> {
         let mut prev_int_count = 0usize;
 
         let mut operator_steps = 0u64;
+        // A queued pause or stop: step now instead of waiting out a long realtime tick.
+        let mut lifecycle_queued = false;
         let replay_limit = prior
             .as_ref()
             .and_then(|prior| prior.manifest.interventions.last())
@@ -792,6 +794,10 @@ fn main() -> Result<(), String> {
                                 "intervention is outside the template's permitted inputs".into(),
                             );
                         } else if prior.is_none() {
+                            lifecycle_queued |= matches!(
+                                interv.command,
+                                InterventionCommand::Pause | InterventionCommand::Stop
+                            );
                             coord.enqueue_intervention(interv);
                         }
                     }
@@ -802,6 +808,7 @@ fn main() -> Result<(), String> {
             }
             if coord.lifecycle() == Lifecycle::Paused {
                 // Still call step() to process any queued Resume/Stop commands while sleeping lightly.
+                lifecycle_queued = false;
                 coord.step()?;
                 if stream && let Some(last) = coord.recorder.rows().last() {
                     emit_stream_tick(
@@ -824,11 +831,15 @@ fn main() -> Result<(), String> {
             }
             if realtime {
                 let now = Instant::now();
-                if now < next_deadline {
-                    thread::sleep(next_deadline - now);
+                if now < next_deadline && !lifecycle_queued {
+                    // Wait in slices so commands are read during a long tick (e.g. 60 s).
+                    thread::sleep((next_deadline - now).min(Duration::from_millis(100)));
+                    operator_steps -= 1; // waiting is not a step
+                    continue;
                 }
                 next_deadline = Instant::now() + tick_interval;
             }
+            lifecycle_queued = false;
             coord.step()?;
 
             if stream && let Some(last) = coord.recorder.rows().last() {

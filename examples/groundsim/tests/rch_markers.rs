@@ -203,6 +203,7 @@ struct FakeJournal {
     clock: Rc<Cell<u64>>,
     acked: usize,
     fetched: usize,
+    max_batch: usize,
 }
 impl FakeJournal {
     fn new(recorded: &Recorded, period_ms: u64, clock: Rc<Cell<u64>>) -> Self {
@@ -216,6 +217,7 @@ impl FakeJournal {
             clock,
             acked: 0,
             fetched: 0,
+            max_batch: 128,
         }
     }
 }
@@ -223,7 +225,7 @@ impl groundsim::rch::Journal for FakeJournal {
     fn fetch(&mut self) -> Result<Vec<Event>, String> {
         let now = self.clock.get();
         let end = (self.acked..self.events.len())
-            .take(128)
+            .take(self.max_batch)
             .take_while(|&i| self.produced_ms[i] <= now)
             .last()
             .map_or(self.acked, |i| i + 1);
@@ -845,6 +847,63 @@ fn missing_stop_drains_on_request_or_reports_unsent_on_timeout() {
     assert_eq!(stopped["reason"], "drain_timeout");
     assert!(stopped["unsent"].as_u64().unwrap() > 0);
     assert_eq!(journal.acked, 0, "uncovered events are never acknowledged");
+}
+
+/// Live failure: the sender, started before the director, fetched part of the creation burst
+/// (unit creates precede the ForceSide entities) and flushed at the batch boundary: "unit blue-1
+/// references unknown side side-blue". Three-event batches split the burst many times.
+#[test]
+fn creation_burst_split_across_fetches_waits_for_the_sides() {
+    let mut rec = record(Case::Template21);
+    let created: Vec<(u64, String)> = rec
+        .events
+        .iter()
+        .filter(|e| e.event_type == "entity.created")
+        .map(|e| (e.sequence, e.payload["kind"].as_str().unwrap().to_owned()))
+        .collect();
+    let first_side = created.iter().position(|(_, k)| k == "ForceSide").unwrap();
+    let units_before_sides = created[..first_side]
+        .iter()
+        .filter(|(_, k)| kinds::is_unit_kind(k))
+        .count();
+    assert!(
+        units_before_sides > 3,
+        "units are created before their sides"
+    );
+    let send = |rec: &Recorded, p: &mut MarkerProjection, transport: &mut Fake| {
+        let clock = transport.clock.clone();
+        let mut journal = FakeJournal::new(rec, 450, clock.clone());
+        journal.max_batch = 3;
+        run_sender(
+            &mut journal,
+            p,
+            &mut Outbox::new(0),
+            transport,
+            &mut VirtualClock(clock),
+            options(),
+            &mut || Control::Run,
+            &mut |_| {},
+        )
+    };
+    let dir = tempfile::tempdir().unwrap();
+    let mut p = mapped(dir.path(), rec.grid, false).unwrap();
+    let mut transport = Fake::new(Rc::default(), Box::new(|_, _| (Fate::Deliver, 5)));
+    let stopped = send(&rec, &mut p, &mut transport).unwrap();
+    assert_eq!(stopped["reason"], "terminal");
+    assert_eq!(stopped["unsent"], 0);
+    let hub = transport.hub.borrow();
+    assert_per_marker_order(&hub);
+    assert_hub_matches_world(&rec, &hub, &p);
+
+    // Once the burst is over a genuinely unknown side still fails closed.
+    let side = created[first_side].0;
+    let event = rec.events.iter_mut().find(|e| e.sequence == side).unwrap();
+    event.entity_id = Some("side-elsewhere".into());
+    event.payload["id"] = "side-elsewhere".into();
+    let mut p = projection(rec.grid, false);
+    let mut transport = Fake::new(Rc::default(), Box::new(|_, _| (Fate::Deliver, 5)));
+    let err = send(&rec, &mut p, &mut transport).unwrap_err();
+    assert!(err.contains("unknown side"), "{err}");
 }
 
 #[test]

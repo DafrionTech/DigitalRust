@@ -19,11 +19,22 @@ use std::{
 
 pub const SENDER: &str = "rch_marker_sender";
 /// Oldest unsent marker older than this shows the session as Behind.
-pub const BEHIND_MS: u64 = 5_000;
+/// Paced sends spread one move over most of a tick, so only a whole tick of backlog counts.
+pub const BEHIND_MS: u64 = SHARED_TICK_MS;
 const READY_TIMEOUT: Duration = Duration::from_secs(20);
 const PROBE_TIMEOUT: Duration = Duration::from_secs(15);
-/// The sender's default `--drain-timeout-ms` (30 s) plus a margin before it is killed.
-const DRAIN_GRACE: Duration = Duration::from_secs(35);
+/// Wall time per game tick while sharing: a real movement normally takes about one minute, and
+/// the Fabric hub must not be flooded with updates.
+pub const SHARED_TICK_MS: u64 = 60_000;
+/// Minimum gap between two sender messages: at most one message per 1.5 s, so a full move of
+/// every unit (or the initial creates) spreads over most of a 60 s tick instead of a burst.
+pub const SEND_PACE_MS: u64 = 1_500;
+/// Shown in place of the speed control while sharing.
+pub const PACE_NOTE: &str = "Map sharing: 1 move per minute";
+/// One tick's worth of paced messages may still be queued when the game ends.
+const DRAIN_TIMEOUT_MS: u64 = SHARED_TICK_MS;
+/// The sender's `--drain-timeout-ms` plus a margin before it is killed.
+const DRAIN_GRACE: Duration = Duration::from_millis(DRAIN_TIMEOUT_MS + 5_000);
 const CANCEL_GRACE: Duration = Duration::from_secs(3);
 const EVIDENCE: &str = "Transport-delivered means the local Fabric daemon reported delivery. It does not confirm that the hub accepted a marker or that the map shows it.";
 
@@ -200,13 +211,27 @@ pub fn sender_args(
     args
 }
 
-/// Director arguments for one shared run: the same journal and scope as the sender.
+/// Director arguments for one shared run: the same journal and scope as the sender, and one
+/// tick per [`SHARED_TICK_MS`].
 pub fn director_args(journal: &Path, scope: &str) -> Vec<OsString> {
     vec![
         "--broker".into(),
         journal.into(),
         "--broker-scope".into(),
         scope.into(),
+        "--tick-ms".into(),
+        SHARED_TICK_MS.to_string().into(),
+    ]
+}
+
+/// Sender run flags: stop on request, paced sends and a drain bounded to one tick.
+pub fn run_flags() -> Vec<OsString> {
+    vec![
+        "--stdin-control".into(),
+        "--pace-ms".into(),
+        SEND_PACE_MS.to_string().into(),
+        "--drain-timeout-ms".into(),
+        DRAIN_TIMEOUT_MS.to_string().into(),
     ]
 }
 
@@ -507,7 +532,7 @@ impl RchMap {
         let dir = private_dir(&runtime_base(), &scope)
             .map_err(|e| format!("Cannot create the private run folder: {e}"))?;
         let journal = dir.join("journal.sqlite");
-        let mut args = vec!["--stdin-control".into()];
+        let mut args = run_flags();
         args.extend(sender_args(
             &profile,
             board,
@@ -723,6 +748,10 @@ pub fn dialogs(p: &Page, k: &Skin, layer: &mut Vec<El>) {
             k,
         ));
     }
+    body = body.child(note(
+        format!("{PACE_NOTE}: a shared run plays one game tick per 60 s and the sender sends at most one message per 1.5 s, so the hub is not flooded. Offline runs keep their speed."),
+        k,
+    ));
     body = body
         .child(
             row()
@@ -909,7 +938,7 @@ mod tests {
             state: State::Ready,
             ..Status::default()
         };
-        s.apply(r#"{"status":"progress","pending":40,"transport_delivered":2,"last_delivered_sim_time_ms":null,"oldest_pending_ms":9000,"stale":0}"#);
+        s.apply(r#"{"status":"progress","pending":40,"transport_delivered":2,"last_delivered_sim_time_ms":null,"oldest_pending_ms":90000,"stale":0}"#);
         assert_eq!(s.state, State::Behind);
         s.apply(r#"{"status":"progress","pending":1,"transport_delivered":50,"last_delivered_sim_time_ms":900,"oldest_pending_ms":10,"stale":0}"#);
         assert_eq!(s.state, State::Sharing);
@@ -997,7 +1026,30 @@ mod tests {
             .collect();
         assert_eq!(director[0], "--broker");
         assert_eq!(director[1], journal.to_string_lossy());
-        assert_eq!(director[2..], ["--broker-scope".to_owned(), a]);
+        assert_eq!(
+            director[2..],
+            [
+                "--broker-scope".to_owned(),
+                a,
+                "--tick-ms".to_owned(),
+                "60000".to_owned()
+            ]
+        );
+        // An armed run paces the sender and bounds its drain to one 60 s tick.
+        let flags: Vec<String> = run_flags()
+            .iter()
+            .map(|s| s.to_string_lossy().into_owned())
+            .collect();
+        assert_eq!(
+            flags,
+            [
+                "--stdin-control",
+                "--pace-ms",
+                "1500",
+                "--drain-timeout-ms",
+                "60000"
+            ]
+        );
         // The identity reaches the child only through its environment.
         let cmd = m.command(Path::new("/bin/true"), &p, args);
         assert!(

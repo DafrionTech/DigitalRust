@@ -332,8 +332,9 @@ impl MarkerProjection {
         Ok(out)
     }
 
-    /// Emit held unit creations. Called by [`Self::apply`] when the creation burst ends and by the
-    /// sender at the end of every journal batch; a side that never appeared is rejected.
+    /// Emit held unit creations. Called by [`Self::apply`] when the creation burst ends (first
+    /// non-`entity.created` event, including the terminal one) and by the sender when a drain is
+    /// requested; a side that never appeared is rejected.
     pub fn flush(&mut self) -> Result<Vec<MarkerMessage>, String> {
         let deferred = std::mem::take(&mut self.deferred);
         let mut out = Vec::with_capacity(deferred.len());
@@ -864,6 +865,10 @@ pub fn run_sender(
             Control::Cancel => return Ok(stopped("cancelled", outbox, expected - 1)),
             Control::Drain if drain_deadline.is_none() => {
                 drain_deadline = Some(now + options.drain_timeout_ms);
+                // Nothing more will be fetched, so the creation burst is over.
+                for message in projection.flush()? {
+                    outbox.push(message, now);
+                }
             }
             _ => {}
         }
@@ -897,9 +902,8 @@ pub fn run_sender(
                     outbox.push(message, now);
                 }
             }
-            for message in projection.flush()? {
-                outbox.push(message, now);
-            }
+            // No flush here: a batch boundary can split the creation burst before the sides
+            // arrive. `apply` flushes on the first event after the burst.
             for notice in projection.take_notices() {
                 status(notice);
             }
