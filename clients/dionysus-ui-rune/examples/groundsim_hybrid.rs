@@ -43,6 +43,8 @@ const SIZE: (f32, f32) = (960.0, 520.0);
 
 mod experiment_manager;
 use experiment_manager::{Manager, View as ManagerView};
+mod rch_map;
+use rch_map::RchMap;
 
 const AI_DOCTRINES: [(&str, &str); 11] = [
     ("MLP v5", "mlp5"),
@@ -577,7 +579,8 @@ enum StreamMsg {
 
 struct LiveSession {
     child: Child,
-    stdin: ChildStdin,
+    /// `None` once closed: end of input asks the child to finish on its own.
+    stdin: Option<ChildStdin>,
     rx: Receiver<StreamMsg>,
 }
 
@@ -609,20 +612,50 @@ impl LiveSession {
             let _ = reader.join();
             let _ = tx.send(StreamMsg::Closed);
         });
-        Ok(Self { child, stdin, rx })
+        Ok(Self {
+            child,
+            stdin: Some(stdin),
+            rx,
+        })
     }
 
     fn send(&mut self, cmd: &str) {
-        let _ = writeln!(self.stdin, "{cmd}");
-        let _ = self.stdin.flush();
+        if let Some(stdin) = &mut self.stdin {
+            let _ = writeln!(stdin, "{cmd}");
+            let _ = stdin.flush();
+        }
+    }
+
+    fn close_stdin(&mut self) {
+        self.stdin = None;
     }
 }
 
 impl Drop for LiveSession {
+    /// Close stdin, give the child a moment to exit on its own, then kill and reap it.
     fn drop(&mut self) {
+        self.close_stdin();
+        let end = std::time::Instant::now() + std::time::Duration::from_millis(500);
+        while std::time::Instant::now() < end {
+            if !matches!(self.child.try_wait(), Ok(None)) {
+                return;
+            }
+            thread::sleep(std::time::Duration::from_millis(20));
+        }
         let _ = self.child.kill();
         let _ = self.child.wait();
     }
+}
+
+/// A workspace binary built next to this example: example binaries live in
+/// target/<profile>/examples/<name>; workspace binaries one level up in target/<profile>/<name>.
+fn sibling_binary(name: &str) -> Option<PathBuf> {
+    let exe = std::env::current_exe().ok()?;
+    let dir = exe.parent()?;
+    [Some(dir.join(name)), dir.parent().map(|p| p.join(name))]
+        .into_iter()
+        .flatten()
+        .find(|p| p.is_file())
 }
 
 fn find_repo_root() -> PathBuf {
@@ -677,6 +710,9 @@ struct Page {
     arch_size: Arc<Mutex<(f32, f32)>>,
     theme: Option<Appearance>,
     session: Option<LiveSession>,
+    /// Optional R3AKT map sharing (off by default) and the director waiting for its `ready`.
+    map: RchMap,
+    pending_start: Option<Command>,
 }
 
 impl Page {
@@ -692,6 +728,13 @@ impl Page {
     fn new(dataset: HybridDataset) -> Self {
         let repo_root = find_repo_root();
         let arch = ArchitectureView::new(Self::figure_for(&dataset, 1), SIZE);
+        // Next to this app, else the main workspace's target (the Rune workspace builds apart).
+        let sender = sibling_binary(rch_map::SENDER).or_else(|| {
+            ["target/release", "target/debug"]
+                .map(|dir| repo_root.join(dir).join(rch_map::SENDER))
+                .into_iter()
+                .find(|p| p.is_file())
+        });
         Self {
             manager: Manager::new(&repo_root),
             repo_root,
@@ -724,6 +767,8 @@ impl Page {
             arch_size: Arc::new(Mutex::new((1520.0, 760.0))),
             theme: None,
             session: None,
+            map: RchMap::new(sender),
+            pending_start: None,
         }
     }
 
@@ -841,7 +886,11 @@ impl Page {
                     }
                     let _ = tx.send(StreamMsg::Closed);
                 });
-                self.session = Some(LiveSession { child, stdin, rx });
+                self.session = Some(LiveSession {
+                    child,
+                    stdin: Some(stdin),
+                    rx,
+                });
                 self.status_banner =
                     format!("Spectating live MCP Arena at {addr} (Sonnet vs Terra)");
             }
@@ -853,23 +902,7 @@ impl Page {
     }
 
     fn resolve_director_binary(&self) -> Option<PathBuf> {
-        if let Ok(exe) = std::env::current_exe() {
-            // Example binaries live in target/<profile>/examples/<name>;
-            // workspace binaries live one level up in target/<profile>/<name>.
-            if let Some(dir) = exe.parent() {
-                let sibling = dir.join("hybrid_director");
-                if sibling.is_file() {
-                    return Some(sibling);
-                }
-                if let Some(profile_dir) = dir.parent() {
-                    let in_profile = profile_dir.join("hybrid_director");
-                    if in_profile.is_file() {
-                        return Some(in_profile);
-                    }
-                }
-            }
-        }
-        None
+        sibling_binary("hybrid_director")
     }
 
     fn director_command(&self) -> Command {
@@ -897,13 +930,27 @@ impl Page {
         command
     }
 
+    /// Play, Restart, Run again and Designer → Start live all start here; sharing when armed.
     fn start_experiment(&mut self) {
+        self.start_run(self.map.armed);
+    }
+
+    fn start_run(&mut self, share: bool) {
         if self.session.is_some() {
             self.send_cmd(
                 "stop",
                 "Stopping the current run. Start again after its receipt is saved.",
             );
             return;
+        }
+        if self.pending_start.is_some() {
+            self.status_banner = "Map sharing is connecting; press Stop to cancel.".into();
+            return;
+        }
+        self.map.arm_error = None;
+        if !share && !self.map.active() {
+            // An offline run: the chip no longer reports an earlier arm failure.
+            self.map.status = rch_map::Status::default();
         }
         let (name, config) = match self.manager.live_config() {
             Ok(label) => label,
@@ -917,13 +964,11 @@ impl Page {
             self.status_banner = error;
             return;
         }
-        command.args([
-            "--interactive",
-            "--stream",
-            "--realtime",
-            "--tick-ms",
-            if self.fast_mode { "60" } else { "450" },
-        ]);
+        command.args(["--interactive", "--stream", "--realtime"]);
+        if !share {
+            // Shared runs get `--tick-ms` from `rch_map::director_args`.
+            command.args(["--tick-ms", if self.fast_mode { "60" } else { "450" }]);
+        }
         self.duration_ticks = config.duration_ticks;
         self.seed = config.seed;
         self.dataset = HybridDataset::empty(&name);
@@ -958,11 +1003,36 @@ impl Page {
 
         self.status_banner = format!("Starting {name}");
         self.manager.view = ManagerView::Live;
+        if share {
+            // Sender first; the director starts when the sender reports `ready` (see `poll`).
+            match self
+                .manager
+                .board()
+                .and_then(|board| self.map.launch(board, config.tick_ms))
+            {
+                Ok(broker) => {
+                    command.args(broker);
+                    self.pending_start = Some(command);
+                    self.status_banner =
+                        "Connecting map sharing; the game starts when the sender is ready.".into();
+                }
+                Err(error) => {
+                    self.map.arm_error = Some(error);
+                    self.dataset.sim_state = "stopped".into();
+                }
+            }
+            return;
+        }
+        self.launch_director(command);
+    }
+
+    fn launch_director(&mut self, command: Command) {
         match LiveSession::spawn(command) {
             Ok(session) => self.session = Some(session),
             Err(error) => {
                 self.status_banner = format!("Failed to launch hybrid_director: {error}");
                 self.dataset.sim_state = "error".into();
+                self.map.director_ended();
             }
         }
     }
@@ -1017,6 +1087,8 @@ impl Page {
                             self.status_banner = format!("Completed {}", self.dataset.title);
                         } else if line.starts_with("ARCHIVE|") {
                             self.manager.track_archive();
+                        } else if let Some(rest) = line.strip_prefix("BROKER|") {
+                            self.map.status.broker_gap(rest);
                         } else if let Some(rest) = line.strip_prefix("RESULT|") {
                             let mut map: BTreeMap<&str, &str> = BTreeMap::new();
                             for part in rest.split('|') {
@@ -1116,6 +1188,10 @@ impl Page {
                             if is_new_tick {
                                 self.dataset.ticks.push(format!("t{tick_num}"));
                             }
+                            if rest.contains("grid_w=") {
+                                self.map
+                                    .check_board(self.dataset.grid_w, self.dataset.grid_h);
+                            }
                         } else if let Some(rest) = line.strip_prefix("ENTITIES|") {
                             let mut entities = Vec::new();
                             for item in rest.split('|') {
@@ -1163,6 +1239,8 @@ impl Page {
         }
         if closed {
             self.session = None;
+            // Game over, stopped or crashed: the sender drains what is queued, bounded.
+            self.map.director_ended();
             match self.dataset.sim_state.as_str() {
                 "running" => self.dataset.sim_state = "completed".into(),
                 "stopping" => self.dataset.sim_state = "stopped".into(),
@@ -1196,6 +1274,30 @@ impl HasArchitectureView for Page {
 
 fn poll(p: &mut Page, now: f64, tx: &mut Tx) -> bool {
     let mut changed = p.drain_stream() | p.manager.poll();
+    let (map_changed, event) = p.map.poll();
+    changed |= map_changed;
+    match event {
+        rch_map::Event::Ready => match p.pending_start.take() {
+            Some(command) => {
+                p.status_banner = "Map sharing ready; starting the game.".into();
+                p.launch_director(command);
+            }
+            None => p.map.stop(),
+        },
+        rch_map::Event::ArmFailed(error) => {
+            p.pending_start = None;
+            p.map.arm_error = Some(error);
+            p.dataset.sim_state = "stopped".into();
+        }
+        rch_map::Event::None => {}
+    }
+    if p.pending_start.is_some() && !p.map.active() {
+        // Sharing was cancelled before the sender was ready: nothing was started.
+        p.pending_start = None;
+        p.dataset.sim_state = "stopped".into();
+        p.status_banner = "Map sharing cancelled; the game was not started.".into();
+        changed = true;
+    }
     if matches!(p.tab, 3 | 4) {
         let (w, h) = *p.arch_size.lock().unwrap();
         if w > 100.0
@@ -1206,7 +1308,7 @@ fn poll(p: &mut Page, now: f64, tx: &mut Tx) -> bool {
             changed = true;
         }
     }
-    if p.session.is_some() || p.manager.job.is_some() || matches!(p.tab, 3 | 4) {
+    if p.session.is_some() || p.manager.job.is_some() || p.map.busy() || matches!(p.tab, 3 | 4) {
         tx.wake_at(now + 0.12);
     }
     changed
@@ -3038,7 +3140,7 @@ fn help_view(k: &Skin, is_light: bool) -> El {
             cmd_item(
                 I_SPEED,
                 "Real-time vs Fast & Duration (−20 / +20)",
-                "Toggle between 450 ms/tick observation pace and 60 ms/tick fast-forward. Adjust total match duration before restarting.",
+                "Toggle between 450 ms/tick observation pace and 60 ms/tick fast-forward (offline runs; while R3AKT map sharing is armed a tick lasts 60 s). Adjust total match duration before restarting.",
             ),
             cmd_item(
                 I_AI,
@@ -3049,6 +3151,11 @@ fn help_view(k: &Skin, is_light: bool) -> El {
                 I_EXPORT,
                 "Seed (+1) & Export SVGs",
                 "Increment the deterministic RNG seed for a fresh battle, or export all four Dionysus charts/diagrams to /tmp/r3akt-simmanager-svgs/.",
+            ),
+            cmd_item(
+                I_EXPORT,
+                "R3AKT map (proposed, off by default)",
+                "The Map chip opens the control: enter the exercise origin (centre of cell 0,0), hex spacing, hub and source hashes, daemon endpoint and identity file reference; Preview grid and Test connection write no markers. Arm, then Start: the sender starts first and the game follows once it is ready, or choose Retry or Run offline. While sharing, the game plays one move per minute and the sender paces its messages (one per 1.5 s), so the hub is not flooded; the speed control is disabled. Stop sharing drains queued markers while the game continues. Transport-delivered is not hub or map confirmation. Needs an rch-live build.",
             ),
         ],
     );
@@ -3155,6 +3262,8 @@ fn view(p: &Page, cx: &mut Cx<Page>) -> El {
     }
     let live = p.session.is_some();
     let paused = p.dataset.sim_state == "paused";
+    // Armed runs (and a sharing session still running) are paced at one move per minute.
+    let sharing = p.map.armed || p.map.active();
     let (theme_icon, theme_help) = match p.theme {
         None => (I_THEME_AUTO, "Theme: follows OS. Press for light"),
         Some(Appearance::Light) => (I_THEME_SUN, "Theme: light. Press for dark"),
@@ -3207,7 +3316,8 @@ fn view(p: &Page, cx: &mut Cx<Page>) -> El {
             .variant(ButtonVariant::Contrast)
             .on_press(|s: &mut Page| s.start_experiment())
             .build(k)
-            .px(9.0),
+            .px(9.0)
+            .key("live-run"),
         command(
             "Watch live MCP Arena (127.0.0.1:7878)".into(),
             "",
@@ -3238,8 +3348,12 @@ fn view(p: &Page, cx: &mut Cx<Page>) -> El {
         .build(k)
         .px(9.0),
         command("Stop".into(), I_STOP, None, String::new(), false, k)
-            .disabled(!live)
+            .disabled(!live && p.pending_start.is_none())
             .on_press(|s: &mut Page| {
+                if s.pending_start.take().is_some() {
+                    s.map.stop();
+                    return;
+                }
                 s.send_cmd("stop", "Stopping simulation…");
                 s.dataset.sim_state = "stopping".into();
             })
@@ -3286,13 +3400,25 @@ fn view(p: &Page, cx: &mut Cx<Page>) -> El {
         .build(k)
         .px(9.0),
         command(
-            format!("Speed: {}", if p.fast_mode { "Fast" } else { "Real-time" }),
+            if sharing {
+                rch_map::PACE_NOTE.into()
+            } else {
+                format!("Speed: {}", if p.fast_mode { "Fast" } else { "Real-time" })
+            },
             I_SPEED,
             None,
-            if p.fast_mode { "Fast" } else { "1×" }.into(),
+            if sharing {
+                rch_map::PACE_NOTE
+            } else if p.fast_mode {
+                "Fast"
+            } else {
+                "1×"
+            }
+            .into(),
             false,
             k,
         )
+        .disabled(sharing)
         .on_press(|s: &mut Page| {
             s.fast_mode = !s.fast_mode;
             s.status_banner = format!(
@@ -3637,6 +3763,7 @@ fn view(p: &Page, cx: &mut Cx<Page>) -> El {
                 .on_press(|s: &mut Page| s.result_open = true)
                 .build(k)
         }))
+        .child(rch_map::chip(p, k))
         .child(
             command(theme_help.into(), theme_icon, None, String::new(), false, k)
                 .on_press(|s: &mut Page| s.cycle_theme())
@@ -4281,6 +4408,7 @@ fn view(p: &Page, cx: &mut Cx<Page>) -> El {
             )
             .build(k, &mut layer);
     }
+    rch_map::dialogs(p, k, &mut layer);
     rune_kit::root(content, layer)
 }
 

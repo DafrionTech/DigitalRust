@@ -46,16 +46,29 @@ use std::{
 };
 
 enum Output {
-    Fabric(Box<Fabric>),
+    Fabric(Box<Fabric>, bool),
     Silent,
 }
 
 impl Publisher for Output {
     fn publish(&mut self, event: &Event) -> Result<(), String> {
-        match self {
-            Self::Fabric(f) => f.publish(event),
-            Self::Silent => Ok(()),
+        let Self::Fabric(fabric, stream) = self else {
+            return Ok(());
+        };
+        if let Err(error) = fabric.publish(event) {
+            // The broker is an optional output: disable it, record the gap, keep the game running.
+            let gap = serde_json::json!({
+                "status": "disabled",
+                "error": error,
+                "first_unpublished_sequence": event.sequence,
+            });
+            eprintln!("warning: broker output disabled: {gap}");
+            if *stream {
+                println!("BROKER|{gap}");
+            }
+            *self = Self::Silent;
         }
+        Ok(())
     }
 }
 
@@ -242,6 +255,7 @@ fn main() -> Result<(), String> {
     let mut csv_out: Option<PathBuf> = None;
     let mut json_out: Option<PathBuf> = None;
     let mut broker_path: Option<PathBuf> = None;
+    let mut broker_scope: Option<String> = None;
     let mut realtime = false;
     let mut interactive = false;
     let mut stream = false;
@@ -361,6 +375,14 @@ fn main() -> Result<(), String> {
                     args.get(i).ok_or("--broker requires a file path")?,
                 ));
             }
+            "--broker-scope" => {
+                i += 1;
+                let scope = args
+                    .get(i)
+                    .ok_or("--broker-scope requires an exercise run id")?;
+                digitalrust_simulation_fabric::validate_run_id(scope)?;
+                broker_scope = Some(scope.clone());
+            }
             "--tick-ms" => {
                 i += 1;
                 let v = args.get(i).ok_or("--tick-ms requires an integer")?;
@@ -476,6 +498,7 @@ fn main() -> Result<(), String> {
         if prior.is_some()
             || interactive
             || broker_path.is_some()
+            || broker_scope.is_some()
             || realtime
             || export_schedule.is_some()
         {
@@ -659,8 +682,12 @@ fn main() -> Result<(), String> {
         }
         (config, ext)
     };
+    if broker_scope.is_some() && broker_path.is_none() {
+        return Err("--broker-scope requires --broker".into());
+    }
     let output = if let Some(path) = broker_path {
-        Output::Fabric(Box::new(Fabric::open(path, config.id.clone(), false)?))
+        let scope = broker_scope.unwrap_or_else(|| config.id.clone());
+        Output::Fabric(Box::new(Fabric::open(path, scope, false)?), stream)
     } else {
         Output::Silent
     };
@@ -728,6 +755,8 @@ fn main() -> Result<(), String> {
         let mut prev_int_count = 0usize;
 
         let mut operator_steps = 0u64;
+        // A queued pause or stop: step now instead of waiting out a long realtime tick.
+        let mut lifecycle_queued = false;
         let replay_limit = prior
             .as_ref()
             .and_then(|prior| prior.manifest.interventions.last())
@@ -765,6 +794,10 @@ fn main() -> Result<(), String> {
                                 "intervention is outside the template's permitted inputs".into(),
                             );
                         } else if prior.is_none() {
+                            lifecycle_queued |= matches!(
+                                interv.command,
+                                InterventionCommand::Pause | InterventionCommand::Stop
+                            );
                             coord.enqueue_intervention(interv);
                         }
                     }
@@ -775,6 +808,7 @@ fn main() -> Result<(), String> {
             }
             if coord.lifecycle() == Lifecycle::Paused {
                 // Still call step() to process any queued Resume/Stop commands while sleeping lightly.
+                lifecycle_queued = false;
                 coord.step()?;
                 if stream && let Some(last) = coord.recorder.rows().last() {
                     emit_stream_tick(
@@ -797,11 +831,15 @@ fn main() -> Result<(), String> {
             }
             if realtime {
                 let now = Instant::now();
-                if now < next_deadline {
-                    thread::sleep(next_deadline - now);
+                if now < next_deadline && !lifecycle_queued {
+                    // Wait in slices so commands are read during a long tick (e.g. 60 s).
+                    thread::sleep((next_deadline - now).min(Duration::from_millis(100)));
+                    operator_steps -= 1; // waiting is not a step
+                    continue;
                 }
                 next_deadline = Instant::now() + tick_interval;
             }
+            lifecycle_queued = false;
             coord.step()?;
 
             if stream && let Some(last) = coord.recorder.rows().last() {
@@ -989,4 +1027,34 @@ fn main() -> Result<(), String> {
         println!("ARCHIVE|{}", path.display());
     }
     result.map(|_| ())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn broker_failure_disables_only_the_broker_output() {
+        let dir = tempfile::tempdir().unwrap();
+        let fabric = Fabric::open(dir.path().join("j.sqlite"), "scope-1".into(), false).unwrap();
+        let mut output = Output::Fabric(Box::new(fabric), false);
+        let mut event = Event {
+            simulation_id: "sim".into(),
+            entity_id: None,
+            event_type: "simulation.tick".into(),
+            simulation_time_ms: 0,
+            sequence: 1,
+            synthetic_exercise: true,
+            payload: Value::Null,
+        };
+        output.publish(&event).unwrap();
+        assert!(matches!(output, Output::Fabric(..)));
+        // The adapter rejects this event; the run must continue without the broker.
+        event.synthetic_exercise = false;
+        event.sequence = 2;
+        output.publish(&event).unwrap();
+        assert!(matches!(output, Output::Silent));
+        event.sequence = 3;
+        output.publish(&event).unwrap();
+    }
 }
