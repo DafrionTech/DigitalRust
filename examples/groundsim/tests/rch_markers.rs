@@ -289,7 +289,7 @@ fn record(case: Case) -> Recorded {
         units: world
             .entities
             .values()
-            .filter(|e| kinds::is_unit_kind(&e.kind))
+            .filter(|e| kinds::is_unit_kind(&e.kind) || e.kind == "SupplyDepot")
             .count(),
     }
 }
@@ -321,7 +321,11 @@ fn entity_markers(p: &MarkerProjection) -> BTreeMap<String, String> {
 fn assert_hub_matches_world(rec: &Recorded, hub: &[Arrival], p: &MarkerProjection) {
     let ids = entity_markers(p);
     let state = hub_state(hub);
-    assert_eq!(ids.len(), rec.units, "one marker per unit in the roster");
+    assert_eq!(
+        ids.len(),
+        rec.units,
+        "one marker per unit and depot in the roster"
+    );
     for (entity, (x, y)) in &rec.alive_cells {
         let expected = rec.grid.cell_center(*x, *y).unwrap();
         assert!(
@@ -383,7 +387,7 @@ fn mixed_roster_markers_follow_the_authoritative_world_each_tick() {
             .world
             .entities
             .values()
-            .filter(|e| kinds::is_unit_kind(&e.kind))
+            .filter(|e| kinds::is_unit_kind(&e.kind) || e.kind == "SupplyDepot")
             .count();
         let mut ticks = 0;
         loop {
@@ -457,7 +461,7 @@ fn mixed_roster_markers_follow_the_authoritative_world_each_tick() {
             .filter(|e| kinds::is_unit_kind(&e.kind))
             .map(|e| e.kind.clone())
             .collect();
-        eprintln!("{case:?}: {units} unit markers, kinds {kinds_seen:?}, {ticks} ticks");
+        eprintln!("{case:?}: {units} unit and depot markers, kinds {kinds_seen:?}, {ticks} ticks");
         assert!(kinds_seen.len() >= 3, "{case:?}: mixed roster");
         assert!(ticks > 0);
         assert!(

@@ -70,7 +70,7 @@ pub struct MappingScope {
 struct MappingFile {
     version: u32,
     scope: MappingScope,
-    /// The roster: every unit entity that has a marker, keyed by entity ID.
+    /// The roster: every unit and depot that has a marker, keyed by entity ID.
     markers: BTreeMap<String, MappingEntry>,
 }
 
@@ -169,7 +169,7 @@ pub struct MarkerProjection {
     /// Mirror of each unit for the shared lifecycle predicates.
     units: BTreeMap<String, Entity>,
     stale: BTreeSet<String>,
-    /// Created entities that are not game pieces (groups, depots, zones, environment, sides).
+    /// Created entities without a marker (groups, zones, environment, sides).
     ignored: BTreeSet<String>,
     sides: BTreeMap<String, String>,
     /// Unit creations held until the creation burst ends so sides resolve in any order.
@@ -263,7 +263,7 @@ impl MarkerProjection {
         };
         let kind = event.payload["kind"].as_str().unwrap_or_default();
         match event.event_type.as_str() {
-            "entity.created" if kinds::is_unit_kind(kind) => {
+            "entity.created" if kinds::is_unit_kind(kind) || kind == "SupplyDepot" => {
                 if self.markers.contains_key(id)
                     || self
                         .deferred
@@ -307,7 +307,13 @@ impl MarkerProjection {
                         unit.properties.insert(k.clone(), v.clone());
                     }
                 }
-                if !kinds::alive(unit) && self.stale.insert(id.clone()) {
+                // A depot is static and not a unit kind: it only goes stale when destroyed.
+                let alive = if unit.kind == "SupplyDepot" {
+                    unit.properties.get("destroyed").and_then(Value::as_bool) != Some(true)
+                } else {
+                    kinds::alive(unit)
+                };
+                if !alive && self.stale.insert(id.clone()) {
                     self.notices.push(json!({
                         "status": "stale",
                         "entity": id,
@@ -410,7 +416,7 @@ impl MarkerProjection {
             Some(side) => return Err(format!("unit {id} references unknown side {side}")),
             None => None,
         };
-        let symbol = match hostility {
+        let side = match hostility {
             Some("FR" | "AFR") => "friendly",
             Some("HO" | "AHO") => "hostile",
             Some("NEUTRL") => "neutral",
@@ -421,13 +427,22 @@ impl MarkerProjection {
                 _ => return Err(format!("unknown side or team for unit {id}")),
             },
         };
+        // RCH has no affiliation field yet: these kinds take their catalog type and the side
+        // is carried by the display name only (r3akt-map-core symbols.rs).
+        let (symbol, category) = match entity.kind.as_str() {
+            "AerialUnit" => ("drone", "mobility"),
+            "LogisticsUnit" => ("vehicle", "mobility"),
+            "MedicalUnit" => ("medic", "medical"),
+            "SupplyDepot" => ("infrastructure", "infrastructure"),
+            _ => (side, "nato"),
+        };
         let (object, exists) = self.marker_id(&id)?;
         let record = MarkerRecord::create_with_id(
             MarkerDraft {
                 marker_type: symbol.into(),
                 symbol: symbol.into(),
                 name: unit_display_name(&id),
-                category: "nato".into(),
+                category: category.into(),
                 position,
                 notes: Some("Synthetic GroundSim exercise".into()),
                 origin_rch: String::new(),
@@ -1047,7 +1062,7 @@ mod tests {
     }
 
     #[test]
-    fn all_five_unit_kinds_get_markers_and_other_entities_do_not() {
+    fn all_five_unit_kinds_and_depots_get_markers_and_other_entities_do_not() {
         let mut p = MarkerProjection::new(square(), SOURCE.into(), true).unwrap();
         let mut seq = 0;
         let mut next = || {
@@ -1060,7 +1075,6 @@ mod tests {
         }
         for (id, kind) in [
             ("red", "Group"),
-            ("depot", "SupplyDepot"),
             ("zone", "GameZone"),
             ("map", "Environment"),
         ] {
@@ -1068,13 +1082,42 @@ mod tests {
             p.apply(&event(next(), id, "entity.created", payload))
                 .unwrap();
         }
+        let e = event(
+            next(),
+            "depot",
+            "entity.created",
+            unit("depot", "SupplyDepot", json!({})),
+        );
+        p.apply(&e).unwrap();
         let created = p.flush().unwrap();
-        assert_eq!(created.len(), 5);
+        assert_eq!(created.len(), 6);
         let ids: BTreeSet<_> = created.iter().map(|m| m.marker_id.clone()).collect();
-        assert_eq!(ids.len(), 5);
-        // Depot destruction is ignored; an unknown piece's movement is rejected visibly.
+        assert_eq!(ids.len(), 6);
+        for (entity, symbol, category) in [
+            ("GroundUnit", "friendly", "nato"),
+            ("ArmoredUnit", "friendly", "nato"),
+            ("AerialUnit", "drone", "mobility"),
+            ("LogisticsUnit", "vehicle", "mobility"),
+            ("MedicalUnit", "medic", "medical"),
+            ("depot", "infrastructure", "infrastructure"),
+        ] {
+            let m = created.iter().find(|m| m.entity == entity).unwrap();
+            let args = &wire(m)["9"][0]["args"];
+            assert_eq!(
+                (args["marker_type"].as_str(), args["symbol"].as_str()),
+                (Some(symbol), Some(symbol)),
+                "{entity}"
+            );
+            assert_eq!(args["category"], category, "{entity}");
+        }
+        // A depot stock change keeps it live; its destruction freezes it once (markers only).
+        let stock = event(next(), "depot", "entity.state", json!({"fuel": 3}));
+        assert!(p.apply(&stock).unwrap().is_empty());
+        assert!(p.take_notices().is_empty());
         let depot = event(next(), "depot", "entity.destroyed", json!({}));
         assert!(p.apply(&depot).unwrap().is_empty());
+        assert_eq!(p.take_notices()[0]["reason"], "destroyed");
+        // An unknown piece's movement is rejected visibly.
         let medic = event(
             next(),
             "MedicalUnit",

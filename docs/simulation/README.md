@@ -48,6 +48,8 @@ Proposed under ADR-027 (owner review pending). Nothing below has been run agains
 - `--stdin-control`: a `stop` line drains queued markers and exits without fetching more; end of input cancels immediately. Without the flag stdin is ignored. SIGTERM ends the process with the default action.
 - `--drain-timeout-ms MS` (default 30000): bound on draining after `simulation.stopped` or `stop`. `--progress-ms MS` (default 1000). `--pace-ms MS` (default 0): minimum gap between two sends, across all markers. Unit creations are held until the first event after the creation burst (or a `stop`), never flushed at a journal batch boundary, so a sender started before the director still resolves sides created after their units.
 
+Markers: one per game piece and per supply depot (the 2.1 SimManager roster has 32 pieces and 2 depots, 34 markers). Ground and armoured units use the side symbol (`friendly` blue rectangle, `hostile` red rhombus); air units use `drone`, logistics `vehicle`, medical `medic` and depots `infrastructure`. RCH markers carry no affiliation yet, so for those four types the side is visible only in the name, which always includes it (`SIMRedAir1`, `SIMBlueLog2`, `SIMRedMed1`, `SIMBlueDepot`). A depot is created once and reported `stale` if destroyed. Reusing a mapping made before depots had markers fails closed; start a new mapping.
+
 Stdout carries one JSON object per line; stderr is diagnostics only:
 
 - `{"status":"preview","grid":"hex-odd-r","corners":[{"cell":[x,y],"lat":…,"lon":…},…]}`
