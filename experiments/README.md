@@ -20,7 +20,7 @@ The template library is under `experiments/templates`. Set `R3AKT_TEMPLATE_DIR` 
 
 The Designer opens A–F on **SimManager 2.1 (60×43)**, matching the live board in PR #203. Use the board button to switch to **Original template** for the original A–F scenarios. Experiment I uses the 2.1 board with shared observation and authoritative scoring. The 2.1 fixture in `examples/groundsim/data/hybrid/simmanager-21.json` was produced from the existing armor scenario using `apply_composition` with the upstream 10/1/1 roster on both sides, then `scale_board` to 60×43. Definitions freeze the selected scenario, metamodel layers and duration. Imported definitions and replay always use their archived settings.
 
-The live view includes the floating side panels, full-page diagrams, Help, and Red, Blue or Both Director targets. The application opens in the library and waits for **Start live**. For the original command-line experiments A–O, use `hybrid_director --experiment <letter>`. Mirrored arms stay in `bench_hybrid`.
+The live view includes the floating side panels, full-page diagrams, Help, and Red, Blue or Both Director targets. The application opens on **Live Simulation** with the simulation idle. Select **Template Library** to configure a run. For the original command-line experiments A–O, use `hybrid_director --experiment <letter>`. Mirrored arms stay in `bench_hybrid`.
 
 ## Command line
 

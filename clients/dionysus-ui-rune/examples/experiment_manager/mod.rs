@@ -27,19 +27,19 @@ use std::{
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum View {
+    Live,
     Library,
     Designer,
     Monitor,
-    Live,
     Results,
     Comparison,
 }
 
 const VIEWS: [(View, &str); 6] = [
+    (View::Live, "Live Simulation"),
     (View::Library, "Template Library"),
     (View::Designer, "Experiment Designer"),
     (View::Monitor, "Execution Monitor"),
-    (View::Live, "Live Simulation"),
     (View::Results, "Results Explorer"),
     (View::Comparison, "Experiment Comparison"),
 ];
@@ -169,7 +169,7 @@ impl Manager {
             .map(PathBuf::from)
             .unwrap_or_else(|| root.join("experiments/local"));
         let mut manager = Self {
-            view: View::Library,
+            view: View::Live,
             root: root.to_path_buf(),
             template_directory,
             store,
