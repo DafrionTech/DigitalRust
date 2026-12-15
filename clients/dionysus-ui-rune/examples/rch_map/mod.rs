@@ -232,6 +232,21 @@ pub fn sender_args(
     args
 }
 
+/// Sender arguments for `--clear` or `--recreate` of the markers in one run's mapping, paced by
+/// the dialog's message gap. No key material and no identity path.
+pub fn maintenance_args(p: &Profile, mapping: &Path, clear: bool) -> Vec<OsString> {
+    vec![
+        if clear { "--clear" } else { "--recreate" }.into(),
+        "--mapping".into(),
+        mapping.into(),
+        "--pace-ms".into(),
+        p.timing.gap_ms.to_string().into(),
+        p.endpoint.clone().into(),
+        p.source.clone().into(),
+        p.destination.clone().into(),
+    ]
+}
+
 /// Director arguments for one shared run: the same journal and scope as the sender, and one
 /// tick per operator-set move time.
 pub fn director_args(journal: &Path, scope: &str, t: Timing) -> Vec<OsString> {
@@ -308,6 +323,14 @@ pub fn describe(line: &str) -> Option<String> {
             "Connection OK: the local daemon is reachable and the identity matches the source. No marker was written."
                 .into(),
         ),
+        "stopped" => Some(format!(
+            "{}: {} marker(s) transport-delivered, {} unsent, {} skipped without a stored position ({}).",
+            if v["mode"] == "clear" { "Clear" } else { "Recreate" },
+            v["transport_delivered"],
+            v["unsent"],
+            v["skipped"],
+            v["reason"].as_str().unwrap_or("unknown"),
+        )),
         "failed" => Some(format!(
             "Failed: {}",
             clip(v["error"].as_str().unwrap_or("unknown error"))
@@ -316,8 +339,8 @@ pub fn describe(line: &str) -> Option<String> {
     }
 }
 
-/// Run a one-shot `--preview` or `--check` off the UI thread; the child is always reaped.
-fn one_shot(mut cmd: Command) -> Receiver<String> {
+/// Run a one-shot sender mode off the UI thread; the child is always reaped.
+fn one_shot(mut cmd: Command, timeout: Duration) -> Receiver<String> {
     let (tx, rx) = mpsc::channel();
     thread::spawn(move || {
         cmd.stdin(Stdio::null())
@@ -339,7 +362,7 @@ fn one_shot(mut cmd: Command) -> Receiver<String> {
                 }
             }
         });
-        let deadline = Instant::now() + PROBE_TIMEOUT;
+        let deadline = Instant::now() + timeout;
         let answer = loop {
             match lrx.recv_timeout(deadline.saturating_duration_since(Instant::now())) {
                 Ok(line) => {
@@ -348,7 +371,7 @@ fn one_shot(mut cmd: Command) -> Receiver<String> {
                     }
                 }
                 Err(RecvTimeoutError::Timeout) => {
-                    break format!("No answer within {} s.", PROBE_TIMEOUT.as_secs());
+                    break format!("No answer within {} s.", timeout.as_secs());
                 }
                 Err(RecvTimeoutError::Disconnected) => {
                     break "The sender exited without a status line.".into();
@@ -389,6 +412,8 @@ pub struct RchMap {
     pub dir: Option<PathBuf>,
     pub probe_text: String,
     pub arm_error: Option<String>,
+    /// Clear asked for; waiting for the operator's confirmation.
+    pub confirm_clear: bool,
     board: (i64, i64),
     tick_ms: u64,
     /// The pace of the running session, fixed at launch.
@@ -420,6 +445,7 @@ impl RchMap {
             dir: None,
             probe_text: String::new(),
             arm_error: None,
+            confirm_clear: false,
             board: (0, 0),
             tick_ms: 1,
             timing: Timing {
@@ -579,7 +605,43 @@ impl RchMap {
                     "Computing the board footprint…"
                 }
                 .into();
-                self.probe = Some(one_shot(cmd));
+                self.probe = Some(one_shot(cmd, PROBE_TIMEOUT));
+            }
+            Err(e) => self.probe_text = e,
+        }
+    }
+
+    /// The last run's private mapping, if it exists (kept for this app session only).
+    pub fn last_mapping(&self) -> Option<PathBuf> {
+        self.dir
+            .as_ref()
+            .map(|d| d.join("mapping.json"))
+            .filter(|p| p.is_file())
+    }
+
+    /// `--clear` (delete the last run's markers from the hub) or `--recreate` (same IDs, last
+    /// positions), only for markers in the last run's mapping and never while sharing.
+    pub fn maintain(&mut self, clear: bool) {
+        self.confirm_clear = false;
+        let (Some(binary), Some(mapping)) = (self.binary.clone(), self.last_mapping()) else {
+            return;
+        };
+        if self.armed || self.busy() {
+            return;
+        }
+        match self.profile(true) {
+            Ok(profile) => {
+                // shortcut: sized for the 2.1 roster (34 markers); a larger mapping may need longer.
+                let timeout =
+                    Duration::from_millis(2 * ROSTER_MARKERS * profile.timing.gap_ms + 120_000);
+                let args = maintenance_args(&profile, &mapping, clear);
+                self.probe_text = if clear {
+                    "Clearing this run's markers from the hub…"
+                } else {
+                    "Recreating this run's markers…"
+                }
+                .into();
+                self.probe = Some(one_shot(self.command(&binary, &profile, args), timeout));
             }
             Err(e) => self.probe_text = e,
         }
@@ -808,6 +870,7 @@ fn note(message: impl Into<String>, k: &Skin) -> El {
 pub fn dialogs(p: &Page, k: &Skin, layer: &mut Vec<El>) {
     let m = &p.map;
     let available = m.binary.is_some();
+    let maintainable = available && !m.armed && !m.busy() && m.last_mapping().is_some();
     let mut body = col().w_full().gap(10.0).padding(20.0).child(note(
         "One-way sharing of synthetic piece positions to an exercise R3AKT map through the local Fabric daemon. Off by default; arena, batch, sweeps, comparison, reproduction and replay stay offline.",
         k,
@@ -919,6 +982,26 @@ pub fn dialogs(p: &Page, k: &Skin, layer: &mut Vec<El>) {
                         .key("rch-map-stop"),
                 ),
         )
+        .child(
+            row()
+                .gap(8.0)
+                .child(
+                    Button::new("Clear map markers")
+                        .help("Delete the last run's markers (and only those) from the hub; they can be recreated.")
+                        .disabled(!maintainable)
+                        .on_press(|p: &mut Page| p.map.confirm_clear = true)
+                        .build(k)
+                        .key("rch-map-clear"),
+                )
+                .child(
+                    Button::new("Recreate markers")
+                        .help("Recreate the last run's cleared markers with the same IDs at their last positions.")
+                        .disabled(!maintainable)
+                        .on_press(|p: &mut Page| p.map.maintain(false))
+                        .build(k)
+                        .key("rch-map-recreate"),
+                ),
+        )
         .children((!m.probe_text.is_empty()).then(|| note(m.probe_text.clone(), k)))
         .child(note(
             if m.scope.is_empty() {
@@ -935,6 +1018,34 @@ pub fn dialogs(p: &Page, k: &Skin, layer: &mut Vec<El>) {
         .width(640.0)
         .on_close(|s: &mut Page| s.map.open = false)
         .child(body)
+        .build(k, layer);
+
+    Dialog::new("rch-map-clear-confirm", "Clear map markers?")
+        .description("Sends a delete to the hub for every marker the last run created. Markers of anyone else are never touched. Recreate markers puts them back with the same IDs at their last positions.")
+        .open(m.confirm_clear)
+        .fit()
+        .width(520.0)
+        .on_close(|s: &mut Page| s.map.confirm_clear = false)
+        .child(
+            row()
+                .w_full()
+                .gap(8.0)
+                .padding(20.0)
+                .child(col().grow(1.0))
+                .child(
+                    Button::new("Cancel")
+                        .on_press(|p: &mut Page| p.map.confirm_clear = false)
+                        .build(k)
+                        .key("rch-map-clear-cancel"),
+                )
+                .child(
+                    Button::new("Delete markers")
+                        .variant(ButtonVariant::Danger)
+                        .on_press(|p: &mut Page| p.map.maintain(true))
+                        .build(k)
+                        .key("rch-map-clear-confirm"),
+                ),
+        )
         .build(k, layer);
 
     let error = m.arm_error.clone().unwrap_or_default();
@@ -989,6 +1100,45 @@ mod tests {
         let dir = std::env::temp_dir().join(format!("{name}-{}", new_scope()));
         fs::create_dir_all(&dir).unwrap();
         dir
+    }
+
+    #[test]
+    fn clear_and_recreate_use_the_last_mapping_and_dialog_settings_only() {
+        let dir = scratch("rch-maint");
+        let identity = dir.join("id");
+        fs::write(&identity, b"k").unwrap();
+        let mut m = profile(identity.clone());
+        m.gap_secs = TextEdit::new("2");
+        let p = m.profile(true).unwrap();
+        let mapping = dir.join("mapping.json");
+        let args: Vec<String> = maintenance_args(&p, &mapping, true)
+            .into_iter()
+            .map(|a| a.into_string().unwrap())
+            .collect();
+        let tail = [
+            "--pace-ms".into(),
+            "2000".into(),
+            "tcp://127.0.0.1:19100".into(),
+            "a".repeat(32),
+            "b".repeat(32),
+        ];
+        assert_eq!(
+            args[..3],
+            ["--clear", "--mapping", mapping.to_str().unwrap()]
+        );
+        assert_eq!(args[3..], tail);
+        assert_eq!(maintenance_args(&p, &mapping, false)[0], "--recreate");
+        assert!(!args.iter().any(|a| *a == identity.to_string_lossy()));
+        // Disabled until the last run's mapping exists.
+        assert!(m.last_mapping().is_none());
+        m.dir = Some(dir.clone());
+        assert!(m.last_mapping().is_none());
+        fs::write(&mapping, b"{}").unwrap();
+        assert_eq!(m.last_mapping(), Some(mapping));
+        let done = describe(r#"{"status":"stopped","mode":"clear","reason":"done","unsent":0,"transport_delivered":33,"skipped":1}"#).unwrap();
+        assert!(done.starts_with("Clear: 33 marker(s) transport-delivered, 0 unsent, 1 skipped"));
+        assert!(describe(r#"{"status":"ready","mode":"clear","markers":3}"#).is_none());
+        fs::remove_dir_all(dir).unwrap();
     }
 
     #[test]

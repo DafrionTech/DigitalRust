@@ -11,8 +11,8 @@ use groundsim::{
     hybrid::GroundHybridCoordinator,
     kinds,
     rch::{
-        Clock, Control, MappingScope, MarkerMapping, MarkerMessage, MarkerProjection, MarkerState,
-        Outbox, SenderOptions, Transport, run_sender,
+        Clock, Control, Maintenance, MappingScope, MarkerMapping, MarkerMessage, MarkerProjection,
+        MarkerState, MessageKind, Outbox, SenderOptions, Transport, run_maintenance, run_sender,
     },
 };
 use serde_json::Value;
@@ -95,7 +95,7 @@ struct Arrival {
     sim_ms: u64,
 }
 fn decode(m: &MarkerMessage, at: u64) -> Option<Arrival> {
-    if m.kind == groundsim::rch::MessageKind::Log {
+    if matches!(m.kind, MessageKind::Log | MessageKind::Delete) {
         return None;
     }
     let fields = r3akt_map_core::msgpack::to_json(&m.fields).unwrap();
@@ -435,17 +435,7 @@ fn mixed_roster_markers_follow_the_authoritative_world_each_tick() {
             }
             while !outbox.is_empty() {
                 outbox
-                    .pump(&mut transport, clock.get(), &mut |d, m| {
-                        let state = match d {
-                            groundsim::rch::Delivery::Sending => MarkerState::Sent,
-                            groundsim::rch::Delivery::Delivered => MarkerState::Confirmed,
-                            groundsim::rch::Delivery::Failed => MarkerState::Planned,
-                        };
-                        if m.kind == groundsim::rch::MessageKind::Create {
-                            p.record(&m.entity, state)?;
-                        }
-                        Ok(())
-                    })
+                    .pump(&mut transport, clock.get(), &mut |d, m| p.track(d, m))
                     .unwrap();
             }
             // Same tick: every alive piece's marker sits on the centre of its world cell.
@@ -1206,4 +1196,227 @@ fn sender_preview_reports_the_footprint_and_rejects_invalid_boards_as_json() {
     bad_scope.extend(["j.sqlite", "43.96", "-66.09", "100"]);
     bad_scope.extend(common);
     assert_eq!(sender(&bad_scope).1["status"], "failed");
+}
+
+fn maintain(
+    path: &Path,
+    mode: Maintenance,
+    transport: &mut Fake,
+    clock: &Rc<Cell<u64>>,
+) -> (Result<Value, String>, Vec<Value>) {
+    let mut mapping = MarkerMapping::load(path.to_owned(), HUB, SOURCE).unwrap();
+    let mut lines = Vec::new();
+    let mut outbox = Outbox::new(1_500);
+    let result = run_maintenance(
+        &mut mapping,
+        mode,
+        &mut outbox,
+        transport,
+        &mut VirtualClock(clock.clone()),
+        options(),
+        &mut || Control::Run,
+        &mut |line| lines.push(line),
+    );
+    (result, lines)
+}
+
+fn states(path: &Path) -> BTreeMap<String, MarkerState> {
+    let mapping = MarkerMapping::load(path.to_owned(), HUB, SOURCE).unwrap();
+    mapping
+        .entries()
+        .iter()
+        .map(|(k, v)| (k.clone(), v.state))
+        .collect()
+}
+
+#[test]
+fn clear_and_recreate_touch_only_mapped_markers_and_keep_ids_and_last_positions() {
+    let rec = record(Case::ExperimentI);
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("markers.json");
+    let clock = Rc::new(Cell::new(0));
+    let mut p = mapped(dir.path(), rec.grid, false).unwrap();
+    let mut transport = Fake::new(clock.clone(), Box::new(|_, _| (Fate::Deliver, 5)));
+    let mut lines = Vec::new();
+    let (result, _) = run(
+        &rec,
+        450,
+        &mut p,
+        &mut Outbox::new(0),
+        &mut transport,
+        &clock,
+        &mut || Control::Run,
+        &mut lines,
+    );
+    assert_eq!(result.unwrap()["reason"], "terminal");
+    // The mapping keeps each marker's last delivered position (what the hub holds).
+    let hub = hub_state(&transport.hub.borrow());
+    let first = p.mapping().unwrap().entries().clone();
+    drop(p);
+    for entry in first.values() {
+        let r = entry.record.as_ref().expect("stored marker");
+        assert!(close(hub[&entry.marker], (r.lat, r.lon)));
+    }
+    // One marker was already cleared: it is neither deleted again nor touched by clear.
+    let kept = first.keys().next().unwrap().clone();
+    MarkerMapping::load(path.clone(), HUB, SOURCE)
+        .unwrap()
+        .set(&kept, MarkerState::Planned)
+        .unwrap();
+
+    let mut transport = Fake::new(clock.clone(), Box::new(|_, _| (Fate::Deliver, 5)));
+    let (result, lines) = maintain(&path, Maintenance::Clear, &mut transport, &clock);
+    let stopped = result.unwrap();
+    assert_eq!(
+        (stopped["reason"].as_str(), stopped["unsent"].as_u64()),
+        (Some("done"), Some(0))
+    );
+    assert_eq!(lines[0]["markers"], first.len() - 1);
+    let deleted: std::collections::BTreeSet<_> =
+        transport.log.iter().map(|(id, ..)| id.clone()).collect();
+    let expected: std::collections::BTreeSet<_> = first
+        .iter()
+        .filter(|(k, _)| **k != kept)
+        .map(|(_, v)| v.marker.clone())
+        .collect();
+    assert_eq!(
+        deleted, expected,
+        "one delete per mapped marker, nothing else"
+    );
+    assert_eq!(transport.log.len(), first.len() - 1);
+    assert!(transport.hub.borrow().is_empty(), "no create or move");
+    assert!(states(&path).values().all(|s| *s == MarkerState::Planned));
+
+    // Recreate: same IDs, stored marker and position, every entry confirmed again.
+    let mut transport = Fake::new(clock.clone(), Box::new(|_, _| (Fate::Deliver, 5)));
+    let (result, _) = maintain(&path, Maintenance::Recreate, &mut transport, &clock);
+    assert_eq!(result.unwrap()["unsent"], 0);
+    let arrivals = transport.hub.borrow();
+    assert_eq!(arrivals.len(), first.len());
+    for a in arrivals.iter() {
+        assert_eq!(a.command, "mission.marker.create");
+        let entry = first.values().find(|e| e.marker == a.marker).unwrap();
+        let r = entry.record.as_ref().unwrap();
+        assert!(close((a.lat, a.lon), (r.lat, r.lon)));
+    }
+    drop(arrivals);
+    assert!(states(&path).values().all(|s| *s == MarkerState::Confirmed));
+    let (result, _) = maintain(&path, Maintenance::Recreate, &mut transport, &clock);
+    assert_eq!(
+        result.unwrap()["transport_delivered"],
+        0,
+        "nothing left to recreate"
+    );
+}
+
+#[test]
+fn delete_uses_the_shared_codec_and_retries_with_the_same_command_id() {
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("markers.json");
+    let marker = "3965f7dbc69b4069adb55c69051f9455";
+    std::fs::write(
+        &path,
+        serde_json::json!({"version": 1,
+            "scope": {"exercise": "run-3", "hub": HUB, "source": SOURCE},
+            "markers": {"blue-0": {"marker": marker, "state": "confirmed",
+                "record": {"name": "SIMBlue0", "marker_type": "friendly", "symbol": "friendly",
+                    "category": "nato", "lat": 43.97, "lon": -66.09,
+                    "notes": "Synthetic GroundSim exercise"}}}})
+        .to_string(),
+    )
+    .unwrap();
+    let clock = Rc::new(Cell::new(0));
+    let fields = Rc::new(RefCell::new(Vec::new()));
+    let seen = fields.clone();
+    let mut transport = Fake::new(
+        clock.clone(),
+        Box::new(move |m, attempt| {
+            seen.borrow_mut().push(m.fields.clone());
+            let fate = if attempt == 1 {
+                Fate::TimeoutLost
+            } else {
+                Fate::Deliver
+            };
+            (fate, 5)
+        }),
+    );
+    let (result, _) = maintain(&path, Maintenance::Clear, &mut transport, &clock);
+    assert_eq!(result.unwrap()["unsent"], 0);
+    let attempts: Vec<_> = transport.log.iter().map(|(.., a)| *a).collect();
+    assert_eq!(attempts, [1, 2]);
+    assert_eq!(transport.log[0].1, transport.log[1].1, "same command ID");
+    let wire = r3akt_map_core::msgpack::to_json(&fields.borrow()[1]).unwrap();
+    assert_eq!(wire["9"][0]["command_type"], "mission.marker.delete");
+    assert_eq!(wire["9"][0]["args"]["object_destination_hash"], marker);
+    assert_eq!(wire["13"]["event_type"], "mission.marker.deleted");
+    assert!(wire.get("3").is_none(), "no standard stream for a delete");
+    assert_eq!(states(&path)["blue-0"], MarkerState::Planned);
+
+    // A daemon rejection fails closed and leaves the entry as it was.
+    let mut transport = Fake::new(clock.clone(), Box::new(|_, _| (Fate::Reject, 5)));
+    let (result, _) = maintain(&path, Maintenance::Recreate, &mut transport, &clock);
+    assert!(result.unwrap_err().contains("rejected"));
+    assert_eq!(
+        states(&path)["blue-0"],
+        MarkerState::Sent,
+        "outcome unknown"
+    );
+}
+
+#[test]
+fn mapping_without_records_loads_skips_and_refuses_another_scope() {
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("markers.json");
+    let old = serde_json::json!({"version": 1,
+        "scope": {"exercise": "run-3", "hub": HUB, "source": SOURCE},
+        "markers": {"blue-0": {"marker": "3965f7dbc69b4069adb55c69051f9455", "state": "confirmed"},
+                    "red-0": {"marker": "4965f7dbc69b4069adb55c69051f9455", "state": "planned"}}});
+    std::fs::write(&path, old.to_string()).unwrap();
+    let scope = MappingScope {
+        exercise: "run-3".into(),
+        hub: HUB.into(),
+        source: SOURCE.into(),
+    };
+    assert!(MarkerMapping::open(path.clone(), scope, true).is_ok());
+    let clock = Rc::new(Cell::new(0));
+    for mode in [Maintenance::Clear, Maintenance::Recreate] {
+        let mut transport = Fake::new(clock.clone(), Box::new(|_, _| (Fate::Deliver, 5)));
+        let (result, lines) = maintain(&path, mode, &mut transport, &clock);
+        assert_eq!(result.unwrap()["skipped"], 1);
+        assert_eq!(lines[0]["markers"], 0);
+        assert!(transport.log.is_empty());
+    }
+    for (hub, source) in [(SOURCE, SOURCE), (HUB, HUB)] {
+        let err = MarkerMapping::load(path.clone(), hub, source)
+            .err()
+            .unwrap();
+        assert!(err.contains("another hub or sender"), "{err}");
+    }
+    // The sender refuses a mismatched mapping before touching the daemon.
+    let sender = |args: &[&str]| {
+        let out = std::process::Command::new(env!("CARGO_BIN_EXE_rch_marker_sender"))
+            .args(args)
+            .output()
+            .unwrap();
+        let line: Value = serde_json::from_slice(&out.stdout).unwrap();
+        (
+            out.status.code(),
+            line["error"].as_str().unwrap().to_owned(),
+        )
+    };
+    let file = path.to_str().unwrap();
+    let (code, err) = sender(&[
+        "--clear",
+        "--mapping",
+        file,
+        "tcp://127.0.0.1:1",
+        HUB,
+        SOURCE,
+    ]);
+    assert_eq!(code, Some(1));
+    assert!(err.contains("another hub or sender"), "{err}");
+    let (_, err) = sender(&["--recreate", "tcp://127.0.0.1:1", SOURCE, HUB]);
+    assert!(err.contains("need --mapping"), "{err}");
+    let (_, err) = sender(&["--clear", "--recreate", "--mapping", file, "e", SOURCE, HUB]);
+    assert!(err.starts_with("usage"), "{err}");
 }

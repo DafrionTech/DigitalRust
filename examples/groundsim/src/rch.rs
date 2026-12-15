@@ -25,6 +25,8 @@ pub enum MessageKind {
     Move,
     /// Legacy square mode only: exercise log entry.
     Log,
+    /// `--clear`: `mission.marker.delete` of a mapped marker.
+    Delete,
 }
 
 #[derive(Debug, Clone)]
@@ -38,6 +40,34 @@ pub struct MarkerMessage {
     pub sim_time_ms: u64,
     /// A lifecycle boundary position (legacy removal relocation) is never coalesced away.
     pub boundary: bool,
+    /// The marker as this message leaves it (creates and moves), kept in the mapping on delivery.
+    pub record: Option<StoredMarker>,
+}
+
+/// The `mission.marker.create` arguments of a marker at its last transport-delivered position,
+/// so a cleared marker can be recreated with the same ID where it was.
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+pub struct StoredMarker {
+    pub name: String,
+    pub marker_type: String,
+    pub symbol: String,
+    pub category: String,
+    pub lat: f64,
+    pub lon: f64,
+    pub notes: Option<String>,
+}
+impl From<&MarkerRecord> for StoredMarker {
+    fn from(r: &MarkerRecord) -> Self {
+        Self {
+            name: r.name.clone(),
+            marker_type: r.marker_type.clone(),
+            symbol: r.symbol.clone(),
+            category: r.category.clone(),
+            lat: r.lat,
+            lon: r.lon,
+            notes: r.notes.clone(),
+        }
+    }
 }
 
 /// Creation state of a marker ID in the private mapping file.
@@ -56,6 +86,19 @@ pub enum MarkerState {
 pub struct MappingEntry {
     pub marker: String,
     pub state: MarkerState,
+    /// Absent in mappings written before `--clear`/`--recreate`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub record: Option<StoredMarker>,
+}
+
+/// One-shot maintenance of the markers listed in a mapping (never any other marker).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Maintenance {
+    /// `mission.marker.delete` for every `sent` or `confirmed` entry; delivered → `planned`.
+    Clear,
+    /// `mission.marker.create` with the same ID and stored marker for every `planned` entry;
+    /// delivered → `confirmed`.
+    Recreate,
 }
 
 /// What a mapping belongs to. A mapping is reused only when all of this matches.
@@ -100,9 +143,8 @@ impl MarkerMapping {
                 );
             }
             (Some(bytes), true) => {
-                let file: MappingFile = serde_json::from_slice(&bytes)
-                    .map_err(|e| format!("invalid marker mapping: {e}"))?;
-                if file.version != 1 || file.scope != scope {
+                let file = parse(&bytes)?;
+                if file.scope != scope {
                     return Err("marker mapping belongs to another exercise, hub or sender".into());
                 }
                 let unknown = file
@@ -127,8 +169,97 @@ impl MarkerMapping {
         mapping.save()?;
         Ok(mapping)
     }
+    /// Open an existing mapping for `--clear` or `--recreate`. Hub and sender must match; `sent`
+    /// entries are allowed (clear deletes them). Never creates a file.
+    pub fn load(path: PathBuf, hub: &str, source: &str) -> Result<Self, String> {
+        let bytes = std::fs::read(&path).map_err(|e| format!("cannot read marker mapping: {e}"))?;
+        let file = parse(&bytes)?;
+        if file.scope.hub != hub || file.scope.source != source {
+            return Err("marker mapping belongs to another hub or sender".into());
+        }
+        Ok(Self {
+            path,
+            scope: file.scope,
+            markers: file.markers,
+            reused: true,
+        })
+    }
     pub fn entries(&self) -> &BTreeMap<String, MappingEntry> {
         &self.markers
+    }
+    /// One message per eligible mapped marker, and the entities skipped for lack of a stored
+    /// marker (a delete without one could never be recreated).
+    pub fn maintenance(
+        &self,
+        mode: Maintenance,
+    ) -> Result<(Vec<MarkerMessage>, Vec<String>), String> {
+        let now = MarkerProjection::now_ms()?;
+        let ts = iso8601_from_unix_ms(now);
+        let source = &self.scope.source;
+        let (mut out, mut skipped) = (Vec::new(), Vec::new());
+        for (entity, entry) in &self.markers {
+            let eligible = match mode {
+                Maintenance::Clear => entry.state != MarkerState::Planned,
+                Maintenance::Recreate => entry.state == MarkerState::Planned,
+            };
+            if !eligible {
+                continue;
+            }
+            let Some(stored) = &entry.record else {
+                skipped.push(entity.clone());
+                continue;
+            };
+            let record = MarkerRecord::create_with_id(
+                MarkerDraft {
+                    marker_type: stored.marker_type.clone(),
+                    symbol: stored.symbol.clone(),
+                    name: stored.name.clone(),
+                    category: stored.category.clone(),
+                    position: Position::new(stored.lat, stored.lon).map_err(|e| e.to_string())?,
+                    notes: stored.notes.clone(),
+                    origin_rch: String::new(),
+                },
+                entry.marker.clone(),
+                entry.marker.clone(),
+                now,
+            );
+            let command_id = format!("groundsim-{}", Uuid::new_v4().simple());
+            let (event, kind, command) = match mode {
+                Maintenance::Clear => (
+                    "mission.marker.deleted",
+                    MessageKind::Delete,
+                    json!({
+                        "command_id": command_id,
+                        "command_type": "mission.marker.delete",
+                        "timestamp": ts,
+                        "source": {"rns_identity": source},
+                        "args": {"object_destination_hash": entry.marker}
+                    }),
+                ),
+                Maintenance::Recreate => (
+                    "mission.marker.created",
+                    MessageKind::Create,
+                    create_command(&command_id, &ts, source, &record),
+                ),
+            };
+            out.push(MarkerMessage {
+                fields: marker_wire::encode_fields(
+                    event,
+                    &record,
+                    source,
+                    Some(&json!([command])),
+                )?,
+                command_id,
+                marker_id: entry.marker.clone(),
+                entity: entity.clone(),
+                kind,
+                sequence: out.len() as u64 + 1,
+                sim_time_ms: 0,
+                boundary: true,
+                record: None,
+            });
+        }
+        Ok((out, skipped))
     }
     fn save(&self) -> Result<(), String> {
         let bytes = serde_json::to_vec_pretty(&MappingFile {
@@ -150,7 +281,7 @@ impl MarkerMapping {
             .and_then(|()| std::fs::rename(&tmp, &self.path))
             .map_err(|e| format!("cannot write marker mapping: {e}"))
     }
-    fn set(&mut self, entity: &str, state: MarkerState) -> Result<(), String> {
+    pub fn set(&mut self, entity: &str, state: MarkerState) -> Result<(), String> {
         match self.markers.get_mut(entity) {
             Some(entry) if entry.state != state => {
                 entry.state = state;
@@ -159,6 +290,34 @@ impl MarkerMapping {
             _ => Ok(()),
         }
     }
+}
+
+fn parse(bytes: &[u8]) -> Result<MappingFile, String> {
+    let file: MappingFile =
+        serde_json::from_slice(bytes).map_err(|e| format!("invalid marker mapping: {e}"))?;
+    if file.version != 1 {
+        return Err("unsupported marker mapping version".into());
+    }
+    Ok(file)
+}
+
+fn create_command(command_id: &str, ts: &str, source: &str, record: &MarkerRecord) -> Value {
+    json!({
+        "command_id": command_id,
+        "command_type": "mission.marker.create",
+        "timestamp": ts,
+        "source": {"rns_identity": source},
+        "args": {
+            "object_destination_hash": record.object_destination_hash,
+            "marker_type": record.marker_type,
+            "symbol": record.symbol,
+            "name": record.name,
+            "category": record.category,
+            "lat": record.lat,
+            "lon": record.lon,
+            "notes": record.notes
+        }
+    })
 }
 
 pub struct MarkerProjection {
@@ -237,16 +396,34 @@ impl MarkerProjection {
             .map(|(id, r)| (id.clone(), (r.lat, r.lon)))
             .collect()
     }
-    /// Record transport progress of a create in the private mapping.
-    pub fn record(&mut self, entity: &str, state: MarkerState) -> Result<(), String> {
+    /// Record transport progress in the private mapping: the create state, and the marker as
+    /// last delivered (one write per delivered create or move).
+    pub fn track(&mut self, delivery: Delivery, message: &MarkerMessage) -> Result<(), String> {
         let Some(mapping) = &mut self.mapping else {
             return Ok(());
         };
-        // A confirmed marker stays confirmed; reuse sends a patch, never a second create.
-        if mapping.markers.get(entity).map(|e| e.state) == Some(MarkerState::Confirmed) {
+        let Some(entry) = mapping.markers.get_mut(&message.entity) else {
             return Ok(());
+        };
+        let mut changed = false;
+        // A confirmed marker stays confirmed; reuse sends a patch, never a second create.
+        if message.kind == MessageKind::Create && entry.state != MarkerState::Confirmed {
+            let state = match delivery {
+                Delivery::Sending => MarkerState::Sent,
+                Delivery::Delivered => MarkerState::Confirmed,
+                Delivery::Failed => MarkerState::Planned,
+            };
+            changed = entry.state != state;
+            entry.state = state;
         }
-        mapping.set(entity, state)
+        if delivery == Delivery::Delivered
+            && message.record.is_some()
+            && entry.record != message.record
+        {
+            entry.record.clone_from(&message.record);
+            changed = true;
+        }
+        if changed { mapping.save() } else { Ok(()) }
     }
 
     pub fn apply(&mut self, event: &Event) -> Result<Vec<MarkerMessage>, String> {
@@ -387,6 +564,7 @@ impl MarkerProjection {
                 MappingEntry {
                     marker: marker.clone(),
                     state: MarkerState::Planned,
+                    record: None,
                 },
             );
             mapping.save()?;
@@ -454,22 +632,7 @@ impl MarkerProjection {
         let command_id = format!("groundsim-{}", Uuid::new_v4().simple());
         let ts = iso8601_from_unix_ms(record.updated_ts_ms);
         let (kind, cmds) = if !exists {
-            let cmd = json!({
-                "command_id": command_id,
-                "command_type": "mission.marker.create",
-                "timestamp": ts,
-                "source": {"rns_identity": self.source},
-                "args": {
-                    "object_destination_hash": record.object_destination_hash,
-                    "marker_type": record.marker_type,
-                    "symbol": record.symbol,
-                    "name": record.name,
-                    "category": record.category,
-                    "lat": record.lat,
-                    "lon": record.lon,
-                    "notes": record.notes
-                }
-            });
+            let cmd = create_command(&command_id, &ts, &self.source, &record);
             ("mission.marker.created", json!([cmd]))
         } else {
             let rename_cmd = json!({
@@ -497,6 +660,7 @@ impl MarkerProjection {
             sequence: event.sequence,
             sim_time_ms: event.simulation_time_ms,
             boundary: true,
+            record: Some((&record).into()),
         };
         self.markers.insert(id.clone(), record);
         self.units.insert(id, entity);
@@ -560,6 +724,7 @@ impl MarkerProjection {
             sequence: event.sequence,
             sim_time_ms: event.simulation_time_ms,
             boundary,
+            record: Some((&record).into()),
         };
         self.markers.insert(id.to_owned(), record);
         Ok(message)
@@ -589,6 +754,7 @@ impl MarkerProjection {
             sequence: event.sequence,
             sim_time_ms: event.simulation_time_ms,
             boundary: true,
+            record: None,
         })
     }
 }
@@ -935,15 +1101,7 @@ pub fn run_sender(
             unacked = !events.is_empty();
         }
         outbox.pump(transport, now, &mut |delivery, message| {
-            if message.kind != MessageKind::Create {
-                return Ok(());
-            }
-            let state = match delivery {
-                Delivery::Sending => MarkerState::Sent,
-                Delivery::Delivered => MarkerState::Confirmed,
-                Delivery::Failed => MarkerState::Planned,
-            };
-            projection.record(&message.entity, state)
+            projection.track(delivery, message)
         })?;
         if now >= next_progress {
             next_progress = now + options.progress_ms;
@@ -970,6 +1128,76 @@ pub fn run_sender(
             clock.sleep_ms(options.poll_ms);
         }
     }
+}
+
+/// Run a one-shot `--clear` or `--recreate` over the mapping's own markers through the outbox
+/// (same pacing, ordering and retry rules as a run). A stop or cancel request ends it at once
+/// and reports what was not sent. Returns the final `{"status":"stopped",...}` line.
+#[allow(clippy::too_many_arguments)]
+pub fn run_maintenance(
+    mapping: &mut MarkerMapping,
+    mode: Maintenance,
+    outbox: &mut Outbox,
+    transport: &mut dyn Transport,
+    clock: &mut dyn Clock,
+    options: SenderOptions,
+    control: &mut dyn FnMut() -> Control,
+    status: &mut dyn FnMut(Value),
+) -> Result<Value, String> {
+    let name = match mode {
+        Maintenance::Clear => "clear",
+        Maintenance::Recreate => "recreate",
+    };
+    let (messages, skipped) = mapping.maintenance(mode)?;
+    let now = clock.now_ms();
+    for message in messages {
+        outbox.push(message, now);
+    }
+    status(
+        json!({"status": "ready", "mode": name, "markers": outbox.pending(), "skipped": skipped}),
+    );
+    let mut next_progress = 0u64;
+    let reason = loop {
+        let now = clock.now_ms();
+        if outbox.is_empty() {
+            break "done";
+        }
+        if control() != Control::Run {
+            break "cancelled";
+        }
+        outbox.pump(transport, now, &mut |delivery, message| {
+            let state = match (mode, delivery) {
+                (Maintenance::Clear, Delivery::Delivered) => MarkerState::Planned,
+                (Maintenance::Recreate, Delivery::Sending) => MarkerState::Sent,
+                (Maintenance::Recreate, Delivery::Delivered) => MarkerState::Confirmed,
+                (Maintenance::Recreate, Delivery::Failed) => MarkerState::Planned,
+                _ => return Ok(()),
+            };
+            mapping.set(&message.entity, state)
+        })?;
+        if now >= next_progress {
+            next_progress = now + options.progress_ms;
+            status(json!({
+                "status": "progress",
+                "mode": name,
+                "pending": outbox.pending(),
+                "transport_delivered": outbox.stats.transport_delivered,
+                "retries": outbox.stats.retries,
+                "oldest_pending_ms": outbox.oldest_pending_ms(now),
+            }));
+        }
+        if !outbox.is_empty() {
+            clock.sleep_ms(options.poll_ms);
+        }
+    };
+    Ok(json!({
+        "status": "stopped",
+        "mode": name,
+        "reason": reason,
+        "unsent": outbox.pending(),
+        "transport_delivered": outbox.stats.transport_delivered,
+        "skipped": skipped.len(),
+    }))
 }
 
 #[cfg(test)]
