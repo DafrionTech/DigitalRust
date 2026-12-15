@@ -18,23 +18,19 @@ use std::{
 };
 
 pub const SENDER: &str = "rch_marker_sender";
-/// Oldest unsent marker older than this shows the session as Behind.
-/// Paced sends spread one move over most of a tick, so only a whole tick of backlog counts.
-pub const BEHIND_MS: u64 = SHARED_TICK_MS;
 const READY_TIMEOUT: Duration = Duration::from_secs(20);
 const PROBE_TIMEOUT: Duration = Duration::from_secs(15);
-/// Wall time per game tick while sharing: a real movement normally takes about one minute, and
-/// the Fabric hub must not be flooded with updates.
-pub const SHARED_TICK_MS: u64 = 60_000;
-/// Minimum gap between two sender messages: at most one message per 1.5 s, so a full move of
-/// every unit (or the initial creates) spreads over most of a 60 s tick instead of a burst.
-pub const SEND_PACE_MS: u64 = 1_500;
-/// Shown in place of the speed control while sharing.
-pub const PACE_NOTE: &str = "Map sharing: 1 move per minute";
-/// One tick's worth of paced messages may still be queued when the game ends.
-const DRAIN_TIMEOUT_MS: u64 = SHARED_TICK_MS;
-/// The sender's `--drain-timeout-ms` plus a margin before it is killed.
-const DRAIN_GRACE: Duration = Duration::from_millis(DRAIN_TIMEOUT_MS + 5_000);
+/// Default wall time per game tick while sharing (operator-set in the Map dialog, 10–600 s): a
+/// real movement normally takes about one minute, and the Fabric hub must not be flooded. The
+/// same value bounds the sender's drain and is the Behind threshold (one tick of backlog).
+pub const DEFAULT_MOVE_MS: u64 = 60_000;
+/// Default minimum gap between two sender messages (operator-set, 0.5–30 s), so a full move of
+/// every unit (or the initial creates) spreads over most of a tick instead of a burst.
+pub const DEFAULT_GAP_MS: u64 = 1_500;
+/// Markers in one move of the 2.1 roster (32 pieces and 2 depots).
+const ROSTER_MARKERS: u64 = 34;
+/// Margin after the sender's `--drain-timeout-ms` before it is killed.
+const DRAIN_MARGIN_MS: u64 = 5_000;
 const CANCEL_GRACE: Duration = Duration::from_secs(3);
 const EVIDENCE: &str = "Transport-delivered means the local Fabric daemon reported delivery. It does not confirm that the hub accepted a marker or that the map shows it.";
 
@@ -75,7 +71,8 @@ impl Status {
     }
 
     /// Apply one sender stdout line; anything that is not a status object is ignored.
-    pub fn apply(&mut self, line: &str) {
+    /// An oldest unsent marker older than `behind_ms` (one move) shows the session as Behind.
+    pub fn apply(&mut self, line: &str, behind_ms: u64) {
         let Ok(v) = serde_json::from_str::<Value>(line) else {
             return;
         };
@@ -88,7 +85,7 @@ impl Status {
                 self.last_ms = v["last_delivered_sim_time_ms"].as_u64().or(self.last_ms);
                 self.stale = n("stale");
                 if self.live() {
-                    self.state = if n("oldest_pending_ms") > BEHIND_MS {
+                    self.state = if n("oldest_pending_ms") > behind_ms {
                         State::Behind
                     } else if self.delivered > 0 || self.pending > 0 {
                         State::Sharing
@@ -174,6 +171,30 @@ pub struct Profile {
     source: String,
     destination: String,
     identity: PathBuf,
+    timing: Timing,
+}
+
+/// Sharing pace in milliseconds: wall time per move and minimum gap between hub messages.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Timing {
+    pub move_ms: u64,
+    pub gap_ms: u64,
+}
+
+impl Timing {
+    /// Shown in place of the speed control while sharing.
+    pub fn note(&self) -> String {
+        format!("Map sharing: 1 move per {} s", secs(self.move_ms))
+    }
+
+    /// The whole roster's paced updates do not fit in one move, so markers fall behind.
+    pub fn lags(&self) -> bool {
+        ROSTER_MARKERS * self.gap_ms > self.move_ms
+    }
+}
+
+fn secs(ms: u64) -> String {
+    (ms as f64 / 1000.0).to_string()
 }
 
 fn is_hex32(s: &str) -> bool {
@@ -212,26 +233,26 @@ pub fn sender_args(
 }
 
 /// Director arguments for one shared run: the same journal and scope as the sender, and one
-/// tick per [`SHARED_TICK_MS`].
-pub fn director_args(journal: &Path, scope: &str) -> Vec<OsString> {
+/// tick per operator-set move time.
+pub fn director_args(journal: &Path, scope: &str, t: Timing) -> Vec<OsString> {
     vec![
         "--broker".into(),
         journal.into(),
         "--broker-scope".into(),
         scope.into(),
         "--tick-ms".into(),
-        SHARED_TICK_MS.to_string().into(),
+        t.move_ms.to_string().into(),
     ]
 }
 
 /// Sender run flags: stop on request, paced sends and a drain bounded to one tick.
-pub fn run_flags() -> Vec<OsString> {
+pub fn run_flags(t: Timing) -> Vec<OsString> {
     vec![
         "--stdin-control".into(),
         "--pace-ms".into(),
-        SEND_PACE_MS.to_string().into(),
+        t.gap_ms.to_string().into(),
         "--drain-timeout-ms".into(),
-        DRAIN_TIMEOUT_MS.to_string().into(),
+        t.move_ms.to_string().into(),
     ]
 }
 
@@ -361,6 +382,8 @@ pub struct RchMap {
     pub source: TextEdit,
     pub endpoint: TextEdit,
     pub identity: TextEdit,
+    pub move_secs: TextEdit,
+    pub gap_secs: TextEdit,
     pub status: Status,
     pub scope: String,
     pub dir: Option<PathBuf>,
@@ -368,6 +391,8 @@ pub struct RchMap {
     pub arm_error: Option<String>,
     board: (i64, i64),
     tick_ms: u64,
+    /// The pace of the running session, fixed at launch.
+    timing: Timing,
     session: Option<LiveSession>,
     deadline: Option<Instant>,
     probe: Option<Receiver<String>>,
@@ -388,6 +413,8 @@ impl RchMap {
             source: TextEdit::default(),
             endpoint: TextEdit::new("tcp://127.0.0.1:19100"),
             identity: TextEdit::new(identity),
+            move_secs: TextEdit::new(secs(DEFAULT_MOVE_MS)),
+            gap_secs: TextEdit::new(secs(DEFAULT_GAP_MS)),
             status: Status::default(),
             scope: String::new(),
             dir: None,
@@ -395,9 +422,47 @@ impl RchMap {
             arm_error: None,
             board: (0, 0),
             tick_ms: 1,
+            timing: Timing {
+                move_ms: DEFAULT_MOVE_MS,
+                gap_ms: DEFAULT_GAP_MS,
+            },
             session: None,
             deadline: None,
             probe: None,
+        }
+    }
+
+    /// The pace from the dialog: move time 10–600 s, message gap 0.5–30 s.
+    pub fn timing_input(&self) -> Result<Timing, String> {
+        let ms = |e: &TextEdit, range: std::ops::RangeInclusive<f64>, err: &str| {
+            e.text
+                .trim()
+                .parse::<f64>()
+                .ok()
+                .filter(|v| range.contains(v))
+                .map(|v| (v * 1000.0).round() as u64)
+                .ok_or_else(|| err.to_owned())
+        };
+        Ok(Timing {
+            move_ms: ms(
+                &self.move_secs,
+                10.0..=600.0,
+                "Seconds per move must be a number from 10 to 600.",
+            )?,
+            gap_ms: ms(
+                &self.gap_secs,
+                0.5..=30.0,
+                "Seconds between hub messages must be a number from 0.5 to 30.",
+            )?,
+        })
+    }
+
+    /// The pace a sharing run uses: the running session's, else the dialog's (default if invalid).
+    pub fn timing(&self) -> Timing {
+        if self.active() {
+            self.timing
+        } else {
+            self.timing_input().unwrap_or(self.timing)
         }
     }
 
@@ -434,6 +499,7 @@ impl RchMap {
                 "Enter the local daemon endpoint, for example tcp://127.0.0.1:19100.".into(),
             );
         }
+        let timing = self.timing_input()?;
         let identity = PathBuf::from(self.identity.text.trim());
         if need_identity && !identity.is_file() {
             return Err("The sender identity reference does not name a readable file.".into());
@@ -446,6 +512,7 @@ impl RchMap {
             source,
             destination,
             identity,
+            timing,
         })
     }
 
@@ -532,7 +599,7 @@ impl RchMap {
         let dir = private_dir(&runtime_base(), &scope)
             .map_err(|e| format!("Cannot create the private run folder: {e}"))?;
         let journal = dir.join("journal.sqlite");
-        let mut args = run_flags();
+        let mut args = run_flags(profile.timing);
         args.extend(sender_args(
             &profile,
             board,
@@ -550,8 +617,9 @@ impl RchMap {
         self.deadline = Some(Instant::now() + READY_TIMEOUT);
         self.board = board;
         self.tick_ms = tick_ms;
+        self.timing = profile.timing;
         self.dir = Some(dir);
-        let args = director_args(&journal, &scope);
+        let args = director_args(&journal, &scope, profile.timing);
         self.scope = scope;
         Ok(args)
     }
@@ -566,7 +634,8 @@ impl RchMap {
         } else if !self.status.draining {
             session.send("stop");
             self.status.draining = true;
-            self.deadline = Some(Instant::now() + DRAIN_GRACE);
+            self.deadline =
+                Some(Instant::now() + Duration::from_millis(self.timing.move_ms + DRAIN_MARGIN_MS));
         } else {
             session.close_stdin();
             self.deadline = Some(Instant::now() + CANCEL_GRACE);
@@ -621,11 +690,12 @@ impl RchMap {
             return (changed, Event::None);
         };
         let connecting = self.status.state == State::Connecting;
+        let behind_ms = self.timing.move_ms;
         let mut closed = false;
         while let Ok(msg) = session.rx.try_recv() {
             changed = true;
             match msg {
-                StreamMsg::Line(line) => self.status.apply(&line),
+                StreamMsg::Line(line) => self.status.apply(&line, behind_ms),
                 // Diagnostics only: never parsed, never shown (no raw SDK logs in the UI).
                 StreamMsg::Stderr(_) => {}
                 StreamMsg::Closed => closed = true,
@@ -749,7 +819,7 @@ pub fn dialogs(p: &Page, k: &Skin, layer: &mut Vec<El>) {
         ));
     }
     body = body.child(note(
-        format!("{PACE_NOTE}: a shared run plays one game tick per 60 s and the sender sends at most one message per 1.5 s, so the hub is not flooded. Offline runs keep their speed."),
+        format!("Pace: a shared run plays one game tick per 'Seconds per move' (default {} s, 10–600) and the sender waits at least 'Seconds between hub messages' (default {} s, 0.5–30) between messages, so the hub is not flooded. A Stop drains for at most one move; a backlog older than one move shows Behind. Offline runs keep their speed.", secs(DEFAULT_MOVE_MS), secs(DEFAULT_GAP_MS)),
         k,
     ));
     body = body
@@ -789,6 +859,18 @@ pub fn dialogs(p: &Page, k: &Skin, layer: &mut Vec<El>) {
             |p| &mut p.map.identity,
             k,
         ))
+        .child(
+            row()
+                .w_full()
+                .gap(8.0)
+                .child(field("rch-map-move-secs", "Seconds per move (10–600)", &m.move_secs, |p| &mut p.map.move_secs, k).w(0.0).grow(1.0))
+                .child(field("rch-map-gap-secs", "Seconds between hub messages (0.5–30)", &m.gap_secs, |p| &mut p.map.gap_secs, k).w(0.0).grow(1.0)),
+        )
+        .children(
+            m.timing_input()
+                .is_ok_and(|t| t.lags())
+                .then(|| note("One move's updates take longer than a move; markers will lag.", k)),
+        )
         .child(
             row()
                 .gap(8.0)
@@ -915,12 +997,15 @@ mod tests {
             state: State::Connecting,
             ..Status::default()
         };
-        s.apply("RCH marker sender ready");
-        s.apply("{not json");
+        s.apply("RCH marker sender ready", DEFAULT_MOVE_MS);
+        s.apply("{not json", DEFAULT_MOVE_MS);
         assert_eq!(s.state, State::Connecting);
-        s.apply(r#"{"status":"ready","scope":"x","grid":"hex-odd-r","markers_only":true}"#);
+        s.apply(
+            r#"{"status":"ready","scope":"x","grid":"hex-odd-r","markers_only":true}"#,
+            DEFAULT_MOVE_MS,
+        );
         assert_eq!(s.state, State::Ready);
-        s.apply(r#"{"status":"progress","pending":3,"queued":5,"transport_delivered":7,"coalesced":0,"retries":0,"last_sequence":9,"last_delivered_sim_time_ms":4500,"oldest_pending_ms":200,"stale":1}"#);
+        s.apply(r#"{"status":"progress","pending":3,"queued":5,"transport_delivered":7,"coalesced":0,"retries":0,"last_sequence":9,"last_delivered_sim_time_ms":4500,"oldest_pending_ms":200,"stale":1}"#, DEFAULT_MOVE_MS);
         assert_eq!(
             (s.state, s.pending, s.delivered, s.stale),
             (State::Sharing, 3, 7, 1)
@@ -938,9 +1023,9 @@ mod tests {
             state: State::Ready,
             ..Status::default()
         };
-        s.apply(r#"{"status":"progress","pending":40,"transport_delivered":2,"last_delivered_sim_time_ms":null,"oldest_pending_ms":90000,"stale":0}"#);
+        s.apply(r#"{"status":"progress","pending":40,"transport_delivered":2,"last_delivered_sim_time_ms":null,"oldest_pending_ms":90000,"stale":0}"#, DEFAULT_MOVE_MS);
         assert_eq!(s.state, State::Behind);
-        s.apply(r#"{"status":"progress","pending":1,"transport_delivered":50,"last_delivered_sim_time_ms":900,"oldest_pending_ms":10,"stale":0}"#);
+        s.apply(r#"{"status":"progress","pending":1,"transport_delivered":50,"last_delivered_sim_time_ms":900,"oldest_pending_ms":10,"stale":0}"#, DEFAULT_MOVE_MS);
         assert_eq!(s.state, State::Sharing);
         // A director broker failure is a recorded gap, not an error.
         s.broker_gap(
@@ -948,7 +1033,7 @@ mod tests {
         );
         assert_eq!((s.state, s.gap), (State::Sharing, Some(812)));
         assert!(s.summary(60).ends_with("gap from event 812"));
-        s.apply(r#"{"status":"stopped","reason":"drain_timeout","unsent":4,"last_sequence":811,"transport_delivered":60,"last_delivered_sim_time_ms":1200}"#);
+        s.apply(r#"{"status":"stopped","reason":"drain_timeout","unsent":4,"last_sequence":811,"transport_delivered":60,"last_delivered_sim_time_ms":1200}"#, DEFAULT_MOVE_MS);
         assert_eq!((s.state, s.unsent, s.pending), (State::Stopped, Some(4), 0));
         assert!(s.summary(60).contains("4 unsent"));
         // A later exit does not hide the clean stop.
@@ -959,7 +1044,10 @@ mod tests {
             state: State::Connecting,
             ..Status::default()
         };
-        f.apply(r#"{"status":"failed","error":"local Fabric daemon is not reachable"}"#);
+        f.apply(
+            r#"{"status":"failed","error":"local Fabric daemon is not reachable"}"#,
+            DEFAULT_MOVE_MS,
+        );
         assert_eq!(f.state, State::Failed);
         assert_eq!(
             f.summary(1),
@@ -1020,7 +1108,7 @@ mod tests {
                 .iter()
                 .all(|s| !s.contains("secret") && !s.contains("PRIVATE"))
         );
-        let director: Vec<String> = director_args(&journal, &a)
+        let director: Vec<String> = director_args(&journal, &a, p.timing)
             .iter()
             .map(|s| s.to_string_lossy().into_owned())
             .collect();
@@ -1036,7 +1124,7 @@ mod tests {
             ]
         );
         // An armed run paces the sender and bounds its drain to one 60 s tick.
-        let flags: Vec<String> = run_flags()
+        let flags: Vec<String> = run_flags(p.timing)
             .iter()
             .map(|s| s.to_string_lossy().into_owned())
             .collect();
@@ -1062,6 +1150,60 @@ mod tests {
         bad.source = TextEdit::new("not-hex");
         assert!(bad.profile(false).is_err());
         fs::remove_dir_all(dir).unwrap();
+    }
+
+    #[test]
+    fn pace_is_validated_and_reaches_the_flags() {
+        let mut m = profile(PathBuf::new());
+        let defaults = m.timing_input().unwrap();
+        assert_eq!((defaults.move_ms, defaults.gap_ms), (60_000, 1_500));
+        assert_eq!(defaults.note(), "Map sharing: 1 move per 60 s");
+        assert!(!defaults.lags());
+        for (mv, gap) in [
+            ("9", "1.5"),
+            ("601", "1.5"),
+            ("abc", "1.5"),
+            ("60", "0.4"),
+            ("60", "31"),
+            ("60", "NaN"),
+            ("60", ""),
+        ] {
+            m.move_secs = TextEdit::new(mv);
+            m.gap_secs = TextEdit::new(gap);
+            assert!(m.profile(false).is_err(), "{mv} / {gap} must be rejected");
+            m.arm();
+            assert!(!m.armed, "{mv} / {gap} must not arm");
+        }
+        m.move_secs = TextEdit::new("30");
+        m.gap_secs = TextEdit::new("2");
+        let t = m.profile(false).unwrap().timing;
+        assert!(t.lags(), "34 × 2 s does not fit in a 30 s move");
+        let flags: Vec<String> = run_flags(t)
+            .iter()
+            .map(|s| s.to_string_lossy().into_owned())
+            .collect();
+        assert_eq!(
+            flags,
+            [
+                "--stdin-control",
+                "--pace-ms",
+                "2000",
+                "--drain-timeout-ms",
+                "30000"
+            ]
+        );
+        let director = director_args(Path::new("j"), "s", t);
+        assert_eq!(director[4..], ["--tick-ms", "30000"]);
+        // A 45 s backlog is Behind at a 30 s move but not at the default.
+        let line = r#"{"status":"progress","pending":1,"transport_delivered":1,"oldest_pending_ms":45000}"#;
+        let mut s = Status {
+            state: State::Sharing,
+            ..Status::default()
+        };
+        s.apply(line, DEFAULT_MOVE_MS);
+        assert_eq!(s.state, State::Sharing);
+        s.apply(line, t.move_ms);
+        assert_eq!(s.state, State::Behind);
     }
 
     #[cfg(target_os = "linux")]

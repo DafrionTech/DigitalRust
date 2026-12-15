@@ -3140,7 +3140,7 @@ fn help_view(k: &Skin, is_light: bool) -> El {
             cmd_item(
                 I_SPEED,
                 "Real-time vs Fast & Duration (−20 / +20)",
-                "Toggle between 450 ms/tick observation pace and 60 ms/tick fast-forward (offline runs; while R3AKT map sharing is armed a tick lasts 60 s). Adjust total match duration before restarting.",
+                "Toggle between 450 ms/tick observation pace and 60 ms/tick fast-forward (offline runs; while R3AKT map sharing is armed a tick lasts the Map dialog's seconds per move, default 60). Adjust total match duration before restarting.",
             ),
             cmd_item(
                 I_AI,
@@ -3155,7 +3155,7 @@ fn help_view(k: &Skin, is_light: bool) -> El {
             cmd_item(
                 I_EXPORT,
                 "R3AKT map (proposed, off by default)",
-                "The Map chip opens the control: enter the exercise origin (centre of cell 0,0), hex spacing, hub and source hashes, daemon endpoint and identity file reference; Preview grid and Test connection write no markers. Arm, then Start: the sender starts first and the game follows once it is ready, or choose Retry or Run offline. While sharing, the game plays one move per minute and the sender paces its messages (one per 1.5 s), so the hub is not flooded; the speed control is disabled. Stop sharing drains queued markers while the game continues. Transport-delivered is not hub or map confirmation. Needs an rch-live build.",
+                "The Map chip opens the control: enter the exercise origin (centre of cell 0,0), hex spacing, hub and source hashes, daemon endpoint, identity file reference, seconds per move (default 60, 10–600) and seconds between hub messages (default 1.5, 0.5–30); Preview grid and Test connection write no markers. Arm, then Start: the sender starts first and the game follows once it is ready, or choose Retry or Run offline. While sharing, the game plays one move per set interval and the sender waits at least the set gap between messages, so the hub is not flooded; the dialog warns when the 34 markers of one move cannot be sent within a move. The speed control is disabled. Stop sharing drains queued markers while the game continues. Transport-delivered is not hub or map confirmation. Needs an rch-live build.",
             ),
         ],
     );
@@ -3262,7 +3262,7 @@ fn view(p: &Page, cx: &mut Cx<Page>) -> El {
     }
     let live = p.session.is_some();
     let paused = p.dataset.sim_state == "paused";
-    // Armed runs (and a sharing session still running) are paced at one move per minute.
+    // Armed runs (and a sharing session still running) are paced by the Map dialog's move time.
     let sharing = p.map.armed || p.map.active();
     let (theme_icon, theme_help) = match p.theme {
         None => (I_THEME_AUTO, "Theme: follows OS. Press for light"),
@@ -3401,20 +3401,19 @@ fn view(p: &Page, cx: &mut Cx<Page>) -> El {
         .px(9.0),
         command(
             if sharing {
-                rch_map::PACE_NOTE.into()
+                p.map.timing().note()
             } else {
                 format!("Speed: {}", if p.fast_mode { "Fast" } else { "Real-time" })
             },
             I_SPEED,
             None,
             if sharing {
-                rch_map::PACE_NOTE
+                p.map.timing().note()
             } else if p.fast_mode {
-                "Fast"
+                "Fast".into()
             } else {
-                "1×"
-            }
-            .into(),
+                "1×".into()
+            },
             false,
             k,
         )
