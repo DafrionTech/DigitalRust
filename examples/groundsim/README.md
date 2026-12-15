@@ -1,5 +1,8 @@
 # GroundSim reference application
 
+The [R3AKT Experiment Manager](../../experiments/README.md) runs the hybrid GroundSim through a versioned template library and preserves the existing live simulation views. The guide covers saved definitions, batches, comparisons and deterministic replay.
+
+
 GroundSim is a synthetic game, not a tactical simulator. Two groups of five units move and interact on a synthetic 10 × 10 grid. Units select their highest-priority unblocked active goal and move toward its configured zone; group goals depend on their subordinate unit goals. Goals stop the run when all are resolved, or at the scenario's 300-tick limit (one second per tick by default). Domain behavior and rules are in this application; JSON files hold the external metamodel and initial scenario.
 
 From the repository root:

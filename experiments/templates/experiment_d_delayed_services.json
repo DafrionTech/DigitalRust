@@ -1,0 +1,314 @@
+{
+  "schema_version": "digitalrust.experiment-template/1",
+  "id": "exp-d-delayed-services",
+  "version": "1.0.0",
+  "name": "Experiment D — Delayed Services",
+  "description": "Introduce configurable delays in abstract service completion to investigate backlog accumulation and oscillations.",
+  "category": "service",
+  "domain": "groundsim",
+  "model_references": {
+    "metamodel_id": "digitalrust.examples.groundsim",
+    "metamodel_layers": [
+      "docs/simulation/c2sim-core-layer.json",
+      "docs/simulation/c2sim-smx-profile.json",
+      "examples/groundsim/data/ground-metamodel.json"
+    ],
+    "scenario": "examples/groundsim/data/hybrid/ground-hybrid-scenario.json",
+    "sd_model": "examples/groundsim/data/hybrid/groundsim-resources.xmile",
+    "bindings": "examples/groundsim/data/hybrid/groundsim-bindings.json"
+  },
+  "base_config": "examples/groundsim/data/hybrid/experiments/experiment_d_delayed_services.json",
+  "parameters": [
+    {
+      "id": "duration_ticks",
+      "label": "Duration",
+      "type": "integer",
+      "required": true,
+      "default": 40,
+      "bindings": [
+        {
+          "target": {
+            "kind": "config",
+            "field": "duration_ticks"
+          }
+        }
+      ],
+      "minimum": 1,
+      "maximum": 1000,
+      "unit": "ticks"
+    },
+    {
+      "id": "seed",
+      "label": "Random seed",
+      "type": "integer",
+      "required": true,
+      "default": 45,
+      "bindings": [
+        {
+          "target": {
+            "kind": "config",
+            "field": "seed"
+          }
+        }
+      ],
+      "minimum": 0,
+      "maximum": 4294967295,
+      "unit": "seed"
+    },
+    {
+      "id": "red_supply_service_delay",
+      "label": "Red supply service delay",
+      "type": "decimal",
+      "required": true,
+      "default": 6.0,
+      "bindings": [
+        {
+          "target": {
+            "kind": "xmile_input",
+            "field": "red_supply_service_delay"
+          }
+        }
+      ],
+      "minimum": 1,
+      "maximum": 100,
+      "unit": "SD time"
+    },
+    {
+      "id": "red_medical_service_delay",
+      "label": "Red medical service delay",
+      "type": "decimal",
+      "required": true,
+      "default": 6.0,
+      "bindings": [
+        {
+          "target": {
+            "kind": "xmile_input",
+            "field": "red_medical_service_delay"
+          }
+        }
+      ],
+      "minimum": 1,
+      "maximum": 100,
+      "unit": "SD time"
+    },
+    {
+      "id": "blue_supply_service_delay",
+      "label": "Blue supply service delay",
+      "type": "decimal",
+      "required": true,
+      "default": 5.0,
+      "bindings": [
+        {
+          "target": {
+            "kind": "xmile_input",
+            "field": "blue_supply_service_delay"
+          }
+        }
+      ],
+      "minimum": 1,
+      "maximum": 100,
+      "unit": "SD time"
+    },
+    {
+      "id": "blue_medical_service_delay",
+      "label": "Blue medical service delay",
+      "type": "decimal",
+      "required": true,
+      "default": 5.0,
+      "bindings": [
+        {
+          "target": {
+            "kind": "xmile_input",
+            "field": "blue_medical_service_delay"
+          }
+        }
+      ],
+      "minimum": 1,
+      "maximum": 100,
+      "unit": "SD time"
+    }
+  ],
+  "constraints": [],
+  "variables": [
+    {
+      "id": "red_supply_service_delay",
+      "role": "independent",
+      "reference": "red_supply_service_delay"
+    },
+    {
+      "id": "red_medical_service_delay",
+      "role": "independent",
+      "reference": "red_medical_service_delay"
+    },
+    {
+      "id": "blue_supply_service_delay",
+      "role": "independent",
+      "reference": "blue_supply_service_delay"
+    },
+    {
+      "id": "blue_medical_service_delay",
+      "role": "independent",
+      "reference": "blue_medical_service_delay"
+    },
+    {
+      "id": "observed_backlog",
+      "role": "dependent",
+      "reference": "peak_backlog"
+    },
+    {
+      "id": "shared_scenario",
+      "role": "controlled",
+      "reference": "scenario"
+    }
+  ],
+  "measurements": [
+    {
+      "id": "resource_availability",
+      "source": {
+        "kind": "sd",
+        "key": "red_food"
+      },
+      "unit": "resource units",
+      "aggregation": "minimum"
+    },
+    {
+      "id": "resource_withdrawals",
+      "source": {
+        "kind": "sd",
+        "key": "red_cumulative_food_consumed"
+      },
+      "unit": "resource units",
+      "aggregation": "cumulative"
+    },
+    {
+      "id": "resource_consumption",
+      "source": {
+        "kind": "abm",
+        "key": "red_food_used"
+      },
+      "unit": "resource units",
+      "aggregation": "cumulative"
+    },
+    {
+      "id": "peak_backlog",
+      "source": {
+        "kind": "sd",
+        "key": "red_pending_supply_requests"
+      },
+      "unit": "requests",
+      "aggregation": "maximum"
+    },
+    {
+      "id": "mean_backlog",
+      "source": {
+        "kind": "sd",
+        "key": "red_pending_supply_requests"
+      },
+      "unit": "requests",
+      "aggregation": "mean"
+    },
+    {
+      "id": "outstanding_requests",
+      "source": {
+        "kind": "sd",
+        "key": "red_pending_supply_requests"
+      },
+      "unit": "requests",
+      "aggregation": "final"
+    },
+    {
+      "id": "service_completions",
+      "source": {
+        "kind": "abm",
+        "key": "red_services_completed"
+      },
+      "unit": "completed requests",
+      "aggregation": "cumulative"
+    },
+    {
+      "id": "service_availability",
+      "source": {
+        "kind": "sd",
+        "key": "red_service_availability"
+      },
+      "unit": "ratio",
+      "aggregation": "minimum",
+      "start_tick": 1
+    },
+    {
+      "id": "participant_condition",
+      "source": {
+        "kind": "abm",
+        "key": "red_wellbeing"
+      },
+      "unit": "ratio",
+      "aggregation": "mean"
+    },
+    {
+      "id": "recovery_time",
+      "source": {
+        "kind": "sd",
+        "key": "red_service_availability"
+      },
+      "unit": "s",
+      "aggregation": "recovery_time",
+      "threshold": 0.5,
+      "start_tick": 1
+    },
+    {
+      "id": "food_shortage_time",
+      "source": {
+        "kind": "sd",
+        "key": "red_food"
+      },
+      "unit": "s",
+      "aggregation": "duration_below",
+      "threshold": 10
+    },
+    {
+      "id": "conservation_violations",
+      "source": {
+        "kind": "summary",
+        "key": "conservation_violations"
+      },
+      "unit": "violations",
+      "aggregation": "final"
+    },
+    {
+      "id": "accepted_interventions",
+      "source": {
+        "kind": "summary",
+        "key": "accepted_interventions"
+      },
+      "unit": "commands",
+      "aggregation": "final"
+    }
+  ],
+  "hypothesis": {
+    "description": "Delayed services produce an average outstanding supply backlog greater than zero.",
+    "condition": {
+      "left": {
+        "reference": "mean_backlog"
+      },
+      "operator": "gt",
+      "right": 0
+    }
+  },
+  "permitted_interventions": {
+    "set_inputs": [
+      "red_food_replenish_rate",
+      "red_fuel_replenish_rate",
+      "red_shared_replenishment_budget",
+      "blue_food_replenish_rate",
+      "blue_fuel_replenish_rate",
+      "blue_shared_replenishment_budget"
+    ],
+    "disruption_inputs": [
+      "red_service_disrupted",
+      "red_supply_disrupted",
+      "blue_service_disrupted",
+      "blue_supply_disrupted"
+    ],
+    "max_information_delay_ticks": 1000
+  }
+}

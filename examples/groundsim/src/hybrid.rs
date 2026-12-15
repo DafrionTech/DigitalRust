@@ -597,6 +597,11 @@ pub fn load_groundsim_bindings() -> Result<BindingSet, String> {
 /// Load the 3-layer GroundSim metamodel widened to the 50x25 hybrid tactical grid (x: 0..=49, y: 0..=24).
 pub fn load_groundsim_hybrid_metamodel() -> Result<digitalrust_simulation::Metamodel, String> {
     let mut model = load_ground_metamodel()?;
+    widen_hybrid_metamodel(&mut model);
+    Ok(model)
+}
+
+fn widen_hybrid_metamodel(model: &mut digitalrust_simulation::Metamodel) {
     for kind in ["GroundUnit", "MedicalUnit", "LogisticsUnit"] {
         if let Some(ty) = model.types.get_mut(kind) {
             if let Some(bounds) = ty.constraints.get_mut("x") {
@@ -607,7 +612,6 @@ pub fn load_groundsim_hybrid_metamodel() -> Result<digitalrust_simulation::Metam
             }
         }
     }
-    Ok(model)
 }
 
 /// Load the GroundSim 2.0 hybrid scenario (GroundUnit + LogisticsUnit + MedicalUnit).
@@ -2831,11 +2835,20 @@ impl HybridDomainBridge for GroundHybridBridge {
             if entity.kind == "Environment" {
                 for (k, &v) in sd_state {
                     entity.beliefs.insert(k.clone(), json!(v));
+                    if !delayed_sd_state.contains_key(k) {
+                        entity.beliefs.remove(&format!("delayed_{k}"));
+                    }
                 }
                 for (k, &v) in delayed_sd_state {
                     entity.beliefs.insert(format!("delayed_{k}"), json!(v));
                 }
             } else if matches!(entity.kind.as_str(), "LogisticsUnit" | "MedicalUnit") {
+                for key in sd_state
+                    .keys()
+                    .filter(|key| !delayed_sd_state.contains_key(*key))
+                {
+                    entity.beliefs.remove(key);
+                }
                 for (k, &v) in delayed_sd_state {
                     entity.beliefs.insert(k.clone(), json!(v));
                 }
@@ -3060,20 +3073,41 @@ pub fn build_groundsim_hybrid<B: Behaviour, P: Publisher>(
     base_behaviour: B,
     publisher: P,
 ) -> Result<GroundHybridCoordinator<B, P>, String> {
-    let model = load_groundsim_hybrid_metamodel()?;
-    let mut scenario = load_groundsim_hybrid_scenario()?;
-    scenario.id = config.id.clone();
+    build_groundsim_loaded(
+        config,
+        digitalrust_simulation_hybrid::templates::LoadedModels {
+            metamodel: load_ground_metamodel()?,
+            scenario: load_groundsim_hybrid_scenario()?,
+            sd: SimlinAdapter::from_xmile(load_groundsim_xmile())?,
+            bindings: load_groundsim_bindings()?,
+        },
+        base_behaviour,
+        publisher,
+    )
+}
+
+pub fn build_groundsim_loaded<B: Behaviour, P: Publisher>(
+    config: ExperimentConfig,
+    models: digitalrust_simulation_hybrid::templates::LoadedModels,
+    base_behaviour: B,
+    publisher: P,
+) -> Result<GroundHybridCoordinator<B, P>, String> {
+    let digitalrust_simulation_hybrid::templates::LoadedModels {
+        mut metamodel,
+        mut scenario,
+        sd,
+        bindings,
+    } = models;
+    widen_hybrid_metamodel(&mut metamodel);
+    scenario.id.clone_from(&config.id);
     scenario.seed = config.seed;
     scenario.tick_ms = config.tick_ms;
     scenario.duration_ticks = config.duration_ticks;
     let _ = apply_seeded_strategies(&mut scenario);
 
-    let engine = Krabmaga::new(model.autonomous(&scenario));
-    let sd = SimlinAdapter::from_xmile(load_groundsim_xmile())?;
-    let bindings = load_groundsim_bindings()?;
-
+    let engine = Krabmaga::new(metamodel.autonomous(&scenario));
     HybridCoordinator::new(
-        &model,
+        &metamodel,
         scenario,
         engine,
         HybridGroundBehaviour::new(base_behaviour),

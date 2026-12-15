@@ -857,8 +857,10 @@ name = "digitalrust-simulation-hybrid"
 version = "0.1.0"
 dependencies = [
  "digitalrust-simulation",
+ "digitalrust-simulation-krabmaga",
  "serde",
  "serde_json",
+ "sha2 0.10.9",
  "simlin-engine",
 ]
 

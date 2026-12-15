@@ -16,18 +16,25 @@ use digitalrust_simulation::{Event, Lifecycle, Publisher, World};
 use digitalrust_simulation_fabric::Fabric;
 use digitalrust_simulation_hybrid::{
     ExperimentConfig, HumanIntervention, InterventionCommand, SystemDynamicsEngine,
+    runs::{
+        ExecutionMode, ExecutionState, ExperimentBatch, ResourceLimits, RunProgress, prepare_runs,
+        sha256, validate_batch,
+    },
+    templates::Parameters,
 };
 use groundsim::{
-    doctrine::{Doctrine, TeamBehaviour},
+    experiment_manager::{
+        self as manager, FileRunStore, Providers, ResourceObservations, RunPublisher, decode,
+        encode, load_definition, new_id, prepare, read, save_definition,
+    },
     hybrid::{OperationalStrategy, build_groundsim_hybrid},
-    mlp::{MlpPolicy, MlpV2Policy, MlpV3Policy},
 };
 use serde_json::Value;
 use std::{
     env, fs,
     io::{self, BufRead, Write},
     path::PathBuf,
-    sync::{Arc, mpsc},
+    sync::mpsc,
     thread,
     time::{Duration, Instant},
 };
@@ -199,6 +206,20 @@ fn emit_stream_tick(
 
 fn main() -> Result<(), String> {
     let args: Vec<String> = env::args().collect();
+    let mut template_path = None;
+    let mut definition_path = None;
+    let mut save_definition_path = None;
+    let mut reproduce_path = None;
+    let mut mode: Option<ExecutionMode> = None;
+    let mut compare_paths = Vec::new();
+    let mut library_root = env::current_dir().map_err(|error| error.to_string())?;
+    let mut run_store = FileRunStore(PathBuf::from("experiments/local"));
+    let mut values = Parameters::new();
+    let mut limits = ResourceLimits::default();
+    let mut validate_only = false;
+    let mut preview = false;
+    let mut export_schedule = None;
+    let mut import_schedule = None;
     let mut config_path: Option<PathBuf> = None;
     let mut csv_out: Option<PathBuf> = None;
     let mut json_out: Option<PathBuf> = None;
@@ -216,6 +237,51 @@ fn main() -> Result<(), String> {
     while i < args.len() {
         let flag = args[i].as_str();
         match flag {
+            "--template"
+            | "--definition"
+            | "--save-definition"
+            | "--reproduce"
+            | "--library-root"
+            | "--run-store"
+            | "--batch"
+            | "--compare-definition"
+            | "--parameters"
+            | "--workers"
+            | "--max-runs"
+            | "--max-total-ticks"
+            | "--export-schedule"
+            | "--schedule" => {
+                i += 1;
+                let value = args
+                    .get(i)
+                    .ok_or_else(|| format!("{flag} requires a value"))?;
+                match flag {
+                    "--template" => template_path = Some(PathBuf::from(value)),
+                    "--definition" => definition_path = Some(PathBuf::from(value)),
+                    "--save-definition" => save_definition_path = Some(PathBuf::from(value)),
+                    "--reproduce" => reproduce_path = Some(PathBuf::from(value)),
+                    "--library-root" => library_root = PathBuf::from(value),
+                    "--run-store" => run_store = FileRunStore(PathBuf::from(value)),
+                    "--batch" => mode = Some(decode(value.as_bytes())?),
+                    "--compare-definition" => compare_paths.push(PathBuf::from(value)),
+                    "--parameters" => values = decode(value.as_bytes())?,
+                    "--workers" => {
+                        limits.max_workers = value.parse().map_err(|_| "invalid worker count")?
+                    }
+                    "--max-runs" => {
+                        limits.max_runs = value.parse().map_err(|_| "invalid max runs")?
+                    }
+                    "--max-total-ticks" => {
+                        limits.max_total_ticks =
+                            value.parse().map_err(|_| "invalid max total ticks")?
+                    }
+                    "--export-schedule" => export_schedule = Some(PathBuf::from(value)),
+                    "--schedule" => import_schedule = Some(PathBuf::from(value)),
+                    _ => unreachable!(),
+                }
+            }
+            "--validate-template" => validate_only = true,
+            "--batch-preview" => preview = true,
             "--config" => {
                 i += 1;
                 config_path = Some(PathBuf::from(
@@ -286,126 +352,390 @@ fn main() -> Result<(), String> {
         i += 1;
     }
 
-    let mut config: ExperimentConfig = if let Some(path) = config_path {
-        let raw = fs::read_to_string(&path)
-            .map_err(|e| format!("failed to read {}: {e}", path.display()))?;
-        serde_json::from_str(&raw).map_err(|e| format!("invalid experiment config: {e}"))?
-    } else {
-        serde_json::from_str(include_str!(
-            "../../data/hybrid/experiments/experiment_a_baseline.json"
-        ))
-        .map_err(|e| format!("invalid default experiment config: {e}"))?
+    let mut providers = Providers {
+        red: red_ai_name,
+        blue: blue_ai_name,
     };
-    if let Some(d) = duration_override {
-        config.duration_ticks = d.clamp(1, 1000);
+    let selected_count = [
+        config_path.as_ref(),
+        template_path.as_ref(),
+        definition_path.as_ref(),
+        reproduce_path.as_ref(),
+    ]
+    .into_iter()
+    .flatten()
+    .count();
+    if selected_count > 1 {
+        return Err("choose one of --config, --template, --definition or --reproduce".into());
     }
-    if let Some(s) = seed_override {
-        config.seed = s;
+    if !values.is_empty() && template_path.is_none() {
+        return Err("parameter overrides require a template".into());
+    }
+    let mut prior = None;
+    let mut run = if let Some(path) = &template_path {
+        Some(prepare(&library_root, path, &values)?)
+    } else if let Some(path) = &definition_path {
+        Some(load_definition(path)?)
+    } else if let Some(path) = &reproduce_path {
+        let (run, archived) = run_store.replay(path)?;
+        providers = archived.providers.clone();
+        prior = Some(archived);
+        Some(run)
+    } else {
+        None
+    };
+    if run.is_some() && (duration_override.is_some() || seed_override.is_some()) {
+        return Err("provide seed and duration through the template parameters".into());
+    }
+    if let Some(path) = &import_schedule {
+        let run = run
+            .as_mut()
+            .ok_or("a schedule requires a template or saved definition")?;
+        if prior.is_some() {
+            return Err("cannot replace the schedule of a reproduced run".into());
+        }
+        let schedule: Vec<HumanIntervention> = decode(&read(path)?)?;
+        manager::validate_schedule(&run.definition, &schedule)?;
+        run.definition.config.scheduled_interventions = schedule;
+    }
+    if let Some(path) = save_definition_path {
+        let run = run
+            .as_ref()
+            .ok_or("saving requires an experiment template or definition")?;
+        manager::coordinator(run, &providers, manager::Silent, false)?;
+        save_definition(&path, run)?;
+    }
+    if validate_only {
+        let run = run
+            .as_ref()
+            .ok_or("validation requires an experiment template or definition")?;
+        manager::coordinator(run, &providers, manager::Silent, false)?;
+        println!(
+            "{}",
+            serde_json::to_string(&run.definition).map_err(|error| error.to_string())?
+        );
+        return Ok(());
     }
 
+    if let Some(mode) = mode {
+        if prior.is_some()
+            || interactive
+            || broker_path.is_some()
+            || realtime
+            || export_schedule.is_some()
+        {
+            return Err("batch execution uses its own local accelerated session".into());
+        }
+        let base = run
+            .take()
+            .ok_or("batch execution requires --template or --definition")?;
+        let mut plans = if matches!(mode, ExecutionMode::Comparative) {
+            vec![base]
+        } else if definition_path.is_some() {
+            match &mode {
+                ExecutionMode::Single => vec![base],
+                ExecutionMode::Repeated { seeds } => {
+                    let distinct: std::collections::BTreeSet<_> = seeds.iter().collect();
+                    if seeds.is_empty()
+                        || seeds.len() > limits.max_runs
+                        || distinct.len() != seeds.len()
+                    {
+                        return Err(
+                            "repeat seeds must be distinct, non-empty and within the run limit"
+                                .into(),
+                        );
+                    }
+                    seeds
+                        .iter()
+                        .map(|seed| {
+                            let mut next = base.clone();
+                            next.definition.config.seed = *seed;
+                            next
+                        })
+                        .collect()
+                }
+                ExecutionMode::Sweep { .. } => {
+                    return Err("sweep from a template so all bindings can be resolved".into());
+                }
+                ExecutionMode::Comparative => unreachable!(),
+            }
+        } else {
+            prepare_runs(
+                &base.definition.template,
+                base.artifacts,
+                &values,
+                &mode,
+                limits,
+            )?
+        };
+        if let Some(path) = &import_schedule {
+            let schedule: Vec<HumanIntervention> = decode(&read(path)?)?;
+            for plan in &mut plans {
+                manager::validate_schedule(&plan.definition, &schedule)?;
+                plan.definition
+                    .config
+                    .scheduled_interventions
+                    .clone_from(&schedule);
+            }
+        }
+        let comparative = matches!(mode, ExecutionMode::Comparative);
+        if comparative {
+            for path in &compare_paths {
+                plans.push(load_definition(path)?);
+            }
+            if plans.len() < 2 {
+                return Err("comparison requires two or more definitions".into());
+            }
+        }
+        if preview {
+            let ticks = validate_batch(&plans, comparative, limits)?;
+            println!(
+                "{}",
+                serde_json::json!({ "runs": plans.len(), "ticks": ticks })
+            );
+            return Ok(());
+        }
+        let runtime = providers.runtime()?;
+        run_store.preserve_runner(&runtime)?;
+        let id = new_id();
+        let progress_store = run_store.clone();
+        let batch_providers = providers.clone();
+        let batch = ExperimentBatch::start(
+            id,
+            plans,
+            comparative,
+            limits,
+            move |plan, control| manager::run_accelerated(plan, &batch_providers, control),
+            move |id, plan, progress, output| {
+                let path =
+                    progress_store.persist(id, plan, progress, output, &providers, &runtime)?;
+                println!("ARCHIVE|{}", path.display());
+                Ok(())
+            },
+        )?;
+        let (actions, commands) = mpsc::channel();
+        thread::spawn(move || {
+            for command in io::stdin().lock().lines().map_while(Result::ok) {
+                if actions.send(command).is_err() {
+                    break;
+                }
+            }
+        });
+        loop {
+            let mut terminal = true;
+            for control in &batch.runs {
+                let current = control.progress();
+                terminal &= current.elapsed_ms.is_some();
+                println!(
+                    "RUN|{}",
+                    serde_json::to_string(&current).map_err(|error| error.to_string())?
+                );
+            }
+            if terminal {
+                break;
+            }
+            if let Ok(command) = commands.recv_timeout(Duration::from_millis(150)) {
+                let (action, target) = command.split_once(' ').unwrap_or((&command, "all"));
+                for control in batch
+                    .runs
+                    .iter()
+                    .filter(|control| target == "all" || control.progress().id == target)
+                {
+                    match action {
+                        "pause" => control.pause(),
+                        "resume" => control.resume(),
+                        "cancel" => control.cancel(),
+                        _ => {}
+                    }
+                }
+            } else {
+                // When stdin is closed the disconnected channel returns immediately.
+                thread::sleep(Duration::from_millis(100));
+            }
+        }
+        let status = batch.wait();
+        return if status.iter().any(|run| run.state == ExecutionState::Failed) {
+            Err("batch completed with failed runs".into())
+        } else {
+            Ok(())
+        };
+    }
+
+    let config = if let Some(run) = &run {
+        run.definition.config.clone()
+    } else {
+        let mut config: ExperimentConfig = if let Some(path) = config_path {
+            decode(&read(&path)?)?
+        } else {
+            decode(include_bytes!(
+                "../../data/hybrid/experiments/experiment_a_baseline.json"
+            ))?
+        };
+        if let Some(duration) = duration_override {
+            config.duration_ticks = duration.clamp(1, 1000);
+        }
+        if let Some(seed) = seed_override {
+            config.seed = seed;
+        }
+        config
+    };
     let output = if let Some(path) = broker_path {
         Output::Fabric(Box::new(Fabric::open(path, config.id.clone(), false)?))
     } else {
         Output::Silent
     };
-
-    let red_doc = Doctrine::parse(&red_ai_name)?;
-    let blue_doc = Doctrine::parse(&blue_ai_name)?;
-    let mlp1: Arc<MlpPolicy> = Arc::new(
-        serde_json::from_str(include_str!("../../data/mlp-policy.json"))
-            .map_err(|e| format!("invalid mlp-policy.json: {e}"))?,
-    );
-    let mlp2: Arc<MlpV2Policy> = Arc::new(
-        serde_json::from_str(include_str!("../../data/mlp2-policy.json"))
-            .map_err(|e| format!("invalid mlp2-policy.json: {e}"))?,
-    );
-    let mlp3: Arc<MlpV3Policy> = Arc::new(
-        serde_json::from_str(include_str!("../../data/mlp3-policy.json"))
-            .map_err(|e| format!("invalid mlp3-policy.json: {e}"))?,
-    );
-    let mlp4: Arc<MlpV3Policy> = Arc::new(
-        serde_json::from_str(include_str!("../../data/mlp4-policy.json"))
-            .map_err(|e| format!("invalid mlp4-policy.json: {e}"))?,
-    );
-    let mlp5: Arc<MlpV3Policy> = Arc::new(
-        serde_json::from_str(include_str!("../../data/mlp5-policy.json"))
-            .map_err(|e| format!("invalid mlp5-policy.json: {e}"))?,
-    );
-    let behaviour = TeamBehaviour::new(red_doc, blue_doc)
-        .with_mlp_policy(mlp1)
-        .with_mlp2_policy(mlp2)
-        .with_mlp3_policy(mlp3)
-        .with_mlp4_policy(mlp4)
-        .with_mlp5_policy(mlp5);
-    let red_strat_label = OperationalStrategy::from_seed(config.seed, 1).label();
-    let blue_strat_label = OperationalStrategy::from_seed(config.seed, 2).label();
-    let mut coord = build_groundsim_hybrid(config, behaviour, output)?;
-    coord.start()?;
-
-    if stream && let Some(first) = coord.recorder.rows().last() {
-        emit_stream_tick(
-            first.tick,
-            first.sd_time,
-            coord.current_info_delay(),
-            &coord.lifecycle(),
-            &first.sd_values,
-            &first.abm_metrics,
-            &coord.simulation.world,
-            0,
-            None,
-            red_strat_label,
-            blue_strat_label,
-        );
+    let observations = run.as_ref().map(|_| ResourceObservations::default());
+    let output = RunPublisher::new(output, observations.clone());
+    let started = Instant::now();
+    let identity = run.as_ref().map(|_| providers.runtime()).transpose()?;
+    if let Some(runtime) = &identity {
+        run_store.preserve_runner(runtime)?;
     }
-
-    let rx = if interactive {
-        let (tx, rx) = mpsc::channel::<String>();
-        thread::spawn(move || {
-            for line in io::stdin().lock().lines().map_while(Result::ok) {
-                if tx.send(line).is_err() {
-                    break;
-                }
-            }
-        });
-        Some(rx)
-    } else {
-        None
+    let id = new_id();
+    let mut progress = RunProgress {
+        id: format!("{id}-1"),
+        state: ExecutionState::Running,
+        tick: 0,
+        total_ticks: config.duration_ticks,
+        error: None,
+        elapsed_ms: None,
     };
+    let result = (|| -> Result<_, String> {
+        let red_strat_label = OperationalStrategy::from_seed(config.seed, 1).label();
+        let blue_strat_label = OperationalStrategy::from_seed(config.seed, 2).label();
+        let mut coord = if let Some(run) = &run {
+            manager::coordinator(run, &providers, output, false)?
+        } else {
+            build_groundsim_hybrid(config, providers.behaviour()?, output)?
+        };
+        coord.start()?;
 
-    let interval_ms = tick_ms_override.unwrap_or(coord.config.tick_ms);
-    let tick_interval = Duration::from_millis(interval_ms);
-    let mut next_deadline = Instant::now() + tick_interval;
-    let mut live_seq = 0usize;
-    let mut prev_int_count = 0usize;
+        if stream && let Some(first) = coord.recorder.rows().last() {
+            emit_stream_tick(
+                first.tick,
+                first.sd_time,
+                coord.current_info_delay(),
+                &coord.lifecycle(),
+                &first.sd_values,
+                &first.abm_metrics,
+                &coord.simulation.world,
+                0,
+                None,
+                red_strat_label,
+                blue_strat_label,
+            );
+        }
 
-    while coord.simulation.world.tick < coord.config.duration_ticks {
-        if let Some(rx) = &rx {
-            while let Ok(line) = rx.try_recv() {
-                if line.trim() == "status" {
-                    let snap = coord.sd.snapshot(&coord.config.monitored_variables)?;
-                    let _ = writeln!(
-                        io::stdout().lock(),
-                        "tick={} sd_time={:.1} info_delay={} stocks={}",
-                        coord.simulation.world.tick,
-                        coord.sd.current_time(),
-                        coord.current_info_delay(),
-                        serde_json::to_string(&snap).unwrap_or_default()
-                    );
-                } else if let Some(interv) =
-                    parse_director_command(&line, coord.simulation.world.tick + 1, live_seq)
-                {
-                    live_seq += 1;
-                    coord.enqueue_intervention(interv);
+        let rx = if interactive {
+            let (tx, rx) = mpsc::channel::<String>();
+            thread::spawn(move || {
+                for line in io::stdin().lock().lines().map_while(Result::ok) {
+                    if tx.send(line).is_err() {
+                        return;
+                    }
+                }
+                let _ = tx.send("stop".into());
+            });
+            Some(rx)
+        } else {
+            None
+        };
+
+        let interval_ms = tick_ms_override.unwrap_or(coord.config.tick_ms);
+        let tick_interval = Duration::from_millis(interval_ms);
+        let mut next_deadline = Instant::now() + tick_interval;
+        let mut live_seq = 0usize;
+        let mut prev_int_count = 0usize;
+
+        let mut operator_steps = 0u64;
+        let replay_limit = prior
+            .as_ref()
+            .and_then(|prior| prior.manifest.interventions.last())
+            .map(|record| record.tick.saturating_add(coord.config.duration_ticks));
+        while coord.simulation.world.tick < coord.config.duration_ticks {
+            operator_steps += 1;
+            if replay_limit.is_some_and(|limit| operator_steps > limit)
+                || (replay_limit.is_none()
+                    && !interactive
+                    && operator_steps > coord.config.duration_ticks.saturating_mul(2))
+            {
+                return Err("simulation did not advance within its replay step budget".into());
+            }
+            if let Some(rx) = &rx {
+                while let Ok(line) = rx.try_recv() {
+                    if line.trim() == "status" {
+                        let snap = coord.sd.snapshot(&coord.config.monitored_variables)?;
+                        let _ = writeln!(
+                            io::stdout().lock(),
+                            "tick={} sd_time={:.1} info_delay={} stocks={}",
+                            coord.simulation.world.tick,
+                            coord.sd.current_time(),
+                            coord.current_info_delay(),
+                            serde_json::to_string(&snap).unwrap_or_default()
+                        );
+                    } else if let Some(interv) =
+                        parse_director_command(&line, coord.next_director_tick(), live_seq)
+                    {
+                        live_seq += 1;
+                        if run.as_ref().is_some_and(|run| {
+                            !manager::permitted_live_intervention(&run.definition, &interv)
+                        }) {
+                            coord.enqueue_declined_intervention(
+                                interv,
+                                "intervention is outside the template's permitted inputs".into(),
+                            );
+                        } else if prior.is_none() {
+                            coord.enqueue_intervention(interv);
+                        }
+                    }
                 }
             }
-        }
-        if coord.lifecycle() == Lifecycle::Stopped {
-            break;
-        }
-        if coord.lifecycle() == Lifecycle::Paused {
-            // Still call step() to process any queued Resume/Stop commands while sleeping lightly.
+            if coord.lifecycle() == Lifecycle::Stopped {
+                break;
+            }
+            if coord.lifecycle() == Lifecycle::Paused {
+                // Still call step() to process any queued Resume/Stop commands while sleeping lightly.
+                coord.step()?;
+                if stream && let Some(last) = coord.recorder.rows().last() {
+                    emit_stream_tick(
+                        last.tick,
+                        last.sd_time,
+                        coord.current_info_delay(),
+                        &coord.lifecycle(),
+                        &last.sd_values,
+                        &last.abm_metrics,
+                        &coord.simulation.world,
+                        coord.recorder.interventions().len(),
+                        None,
+                        red_strat_label,
+                        blue_strat_label,
+                    );
+                }
+                thread::sleep(Duration::from_millis(80));
+                next_deadline = Instant::now() + tick_interval;
+                continue;
+            }
+            if realtime {
+                let now = Instant::now();
+                if now < next_deadline {
+                    thread::sleep(next_deadline - now);
+                }
+                next_deadline = Instant::now() + tick_interval;
+            }
             coord.step()?;
+
             if stream && let Some(last) = coord.recorder.rows().last() {
+                let total_ints = coord.recorder.interventions().len();
+                let last_int = if total_ints > prev_int_count {
+                    prev_int_count = total_ints;
+                    coord
+                        .recorder
+                        .interventions()
+                        .last()
+                        .and_then(|i| i.note.as_deref())
+                } else {
+                    None
+                };
                 emit_stream_tick(
                     last.tick,
                     last.sd_time,
@@ -414,152 +744,158 @@ fn main() -> Result<(), String> {
                     &last.sd_values,
                     &last.abm_metrics,
                     &coord.simulation.world,
-                    coord.recorder.interventions().len(),
-                    None,
+                    total_ints,
+                    last_int,
                     red_strat_label,
                     blue_strat_label,
                 );
             }
-            thread::sleep(Duration::from_millis(80));
-            next_deadline = Instant::now() + tick_interval;
-            continue;
         }
-        if realtime {
-            let now = Instant::now();
-            if now < next_deadline {
-                thread::sleep(next_deadline - now);
-            }
-            next_deadline = Instant::now() + tick_interval;
-        }
-        coord.step()?;
 
-        if stream && let Some(last) = coord.recorder.rows().last() {
-            let total_ints = coord.recorder.interventions().len();
-            let last_int = if total_ints > prev_int_count {
-                prev_int_count = total_ints;
-                coord
-                    .recorder
-                    .interventions()
-                    .last()
-                    .and_then(|i| i.note.as_deref())
+        if coord.lifecycle() != Lifecycle::Stopped {
+            coord.simulation.stop()?;
+        }
+
+        if let Some(path) = csv_out {
+            fs::write(&path, coord.recorder.to_csv())
+                .map_err(|e| format!("failed to write CSV {}: {e}", path.display()))?;
+        }
+        if let Some(path) = json_out {
+            let json = coord.recorder.to_json_pretty(
+                &coord.config.id,
+                coord.config.seed,
+                &coord.config.shortage_thresholds,
+            )?;
+            fs::write(&path, json)
+                .map_err(|e| format!("failed to write JSON {}: {e}", path.display()))?;
+        }
+
+        let report = manager::report(&coord, observations.as_ref());
+        if let Some(prior) = &prior
+            && Some(sha256(&encode(&report)?)) != prior.manifest.report_sha256
+        {
+            return Err("reproduction observations diverged from the recorded result".into());
+        }
+        if let Some(path) = &export_schedule {
+            let accepted: Vec<_> = report
+                .interventions
+                .iter()
+                .filter(|record| record.accepted)
+                .map(|record| HumanIntervention {
+                    id: record.id.clone(),
+                    tick: record.tick,
+                    actor: record.actor.clone(),
+                    command: record.command.clone(),
+                    note: record.note.clone(),
+                })
+                .collect();
+            manager::publish(path, &encode(&accepted)?)?;
+        }
+        let summary = coord.summary();
+        if stream {
+            let red_score = summary
+                .final_abm_metrics
+                .get("red_score")
+                .copied()
+                .unwrap_or(0.0);
+            let blue_score = summary
+                .final_abm_metrics
+                .get("blue_score")
+                .copied()
+                .unwrap_or(0.0);
+            let red_alive = summary
+                .final_abm_metrics
+                .get("red_alive_units")
+                .copied()
+                .unwrap_or(0.0);
+            let blue_alive = summary
+                .final_abm_metrics
+                .get("blue_alive_units")
+                .copied()
+                .unwrap_or(0.0);
+            let red_svc = summary
+                .final_sd_values
+                .get("red_service_availability")
+                .copied()
+                .unwrap_or(0.0)
+                * 100.0;
+            let blue_svc = summary
+                .final_sd_values
+                .get("blue_service_availability")
+                .copied()
+                .unwrap_or(0.0)
+                * 100.0;
+            let winner = if red_score > blue_score {
+                "RED WINS"
+            } else if blue_score > red_score {
+                "BLUE WINS"
+            } else if red_alive > blue_alive {
+                "RED WINS (SURVIVORS)"
+            } else if blue_alive > red_alive {
+                "BLUE WINS (SURVIVORS)"
             } else {
-                None
+                "DRAW"
             };
-            emit_stream_tick(
-                last.tick,
-                last.sd_time,
-                coord.current_info_delay(),
-                &coord.lifecycle(),
-                &last.sd_values,
-                &last.abm_metrics,
-                &coord.simulation.world,
-                total_ints,
-                last_int,
-                red_strat_label,
-                blue_strat_label,
+            let shortages: Vec<String> = summary
+                .shortage_ticks
+                .iter()
+                .filter(|(_, c)| **c > 0)
+                .map(|(k, c)| format!("{k}:{c}t"))
+                .collect();
+            let shortage_str = if shortages.is_empty() {
+                "None".to_owned()
+            } else {
+                shortages.join(", ")
+            };
+            let recoveries: Vec<String> = summary
+                .recovery_ticks
+                .iter()
+                .filter_map(|(k, r)| r.map(|t| format!("{k}:{t}t")))
+                .collect();
+            let recovery_str = if recoveries.is_empty() {
+                "N/A".to_owned()
+            } else {
+                recoveries.join(", ")
+            };
+            let _ = writeln!(
+                io::stdout().lock(),
+                "RESULT|winner={winner}|red_score={red_score:.0}|blue_score={blue_score:.0}|red_alive={red_alive:.0}|blue_alive={blue_alive:.0}|ticks={}|red_svc={red_svc:.0}|blue_svc={blue_svc:.0}|violations={}|interventions={}|shortages={shortage_str}|recoveries={recovery_str}",
+                summary.total_ticks,
+                summary.conservation_violations,
+                summary.total_interventions
+            );
+            let _ = writeln!(io::stdout().lock(), "DONE");
+            let _ = io::stdout().lock().flush();
+        } else {
+            println!(
+                "{}",
+                serde_json::to_string_pretty(&summary).map_err(|e| e.to_string())?
             );
         }
-    }
 
-    if coord.lifecycle() != Lifecycle::Stopped {
-        coord.simulation.stop()?;
+        Ok(report)
+    })();
+    progress.elapsed_ms = Some(started.elapsed().as_millis().min(u64::MAX as u128) as u64);
+    match &result {
+        Ok(report) => {
+            progress.tick = report.summary.total_ticks;
+            progress.state = ExecutionState::Completed;
+        }
+        Err(error) => {
+            progress.state = ExecutionState::Failed;
+            progress.error = Some(error.clone());
+        }
     }
-
-    if let Some(path) = csv_out {
-        fs::write(&path, coord.recorder.to_csv())
-            .map_err(|e| format!("failed to write CSV {}: {e}", path.display()))?;
-    }
-    if let Some(path) = json_out {
-        let json = coord.recorder.to_json_pretty(
-            &coord.config.id,
-            coord.config.seed,
-            &coord.config.shortage_thresholds,
+    if let (Some(run), Some(runtime)) = (&run, &identity) {
+        let path = run_store.persist(
+            &id,
+            run,
+            &progress,
+            result.clone().map(Some),
+            &providers,
+            runtime,
         )?;
-        fs::write(&path, json)
-            .map_err(|e| format!("failed to write JSON {}: {e}", path.display()))?;
+        println!("ARCHIVE|{}", path.display());
     }
-
-    let summary = coord.summary();
-    if stream {
-        let red_score = summary
-            .final_abm_metrics
-            .get("red_score")
-            .copied()
-            .unwrap_or(0.0);
-        let blue_score = summary
-            .final_abm_metrics
-            .get("blue_score")
-            .copied()
-            .unwrap_or(0.0);
-        let red_alive = summary
-            .final_abm_metrics
-            .get("red_alive_units")
-            .copied()
-            .unwrap_or(0.0);
-        let blue_alive = summary
-            .final_abm_metrics
-            .get("blue_alive_units")
-            .copied()
-            .unwrap_or(0.0);
-        let red_svc = summary
-            .final_sd_values
-            .get("red_service_availability")
-            .copied()
-            .unwrap_or(0.0)
-            * 100.0;
-        let blue_svc = summary
-            .final_sd_values
-            .get("blue_service_availability")
-            .copied()
-            .unwrap_or(0.0)
-            * 100.0;
-        let winner = if red_score > blue_score {
-            "RED WINS"
-        } else if blue_score > red_score {
-            "BLUE WINS"
-        } else if red_alive > blue_alive {
-            "RED WINS (SURVIVORS)"
-        } else if blue_alive > red_alive {
-            "BLUE WINS (SURVIVORS)"
-        } else {
-            "DRAW"
-        };
-        let shortages: Vec<String> = summary
-            .shortage_ticks
-            .iter()
-            .filter(|(_, c)| **c > 0)
-            .map(|(k, c)| format!("{k}:{c}t"))
-            .collect();
-        let shortage_str = if shortages.is_empty() {
-            "None".to_owned()
-        } else {
-            shortages.join(", ")
-        };
-        let recoveries: Vec<String> = summary
-            .recovery_ticks
-            .iter()
-            .filter_map(|(k, r)| r.map(|t| format!("{k}:{t}t")))
-            .collect();
-        let recovery_str = if recoveries.is_empty() {
-            "N/A".to_owned()
-        } else {
-            recoveries.join(", ")
-        };
-        let _ = writeln!(
-            io::stdout().lock(),
-            "RESULT|winner={winner}|red_score={red_score:.0}|blue_score={blue_score:.0}|red_alive={red_alive:.0}|blue_alive={blue_alive:.0}|ticks={}|red_svc={red_svc:.0}|blue_svc={blue_svc:.0}|violations={}|interventions={}|shortages={shortage_str}|recoveries={recovery_str}",
-            summary.total_ticks,
-            summary.conservation_violations,
-            summary.total_interventions
-        );
-        let _ = writeln!(io::stdout().lock(), "DONE");
-        let _ = io::stdout().lock().flush();
-    } else {
-        println!(
-            "{}",
-            serde_json::to_string_pretty(&summary).map_err(|e| e.to_string())?
-        );
-    }
-
-    Ok(())
+    result.map(|_| ())
 }

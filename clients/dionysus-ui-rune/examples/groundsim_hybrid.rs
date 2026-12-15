@@ -1,4 +1,4 @@
-//! R3AKT SimManager — GroundSim 2.0 Hybrid SD/ABM Control & Visualization Console (ADR-014, ADR-029).
+//! R3AKT Experiment Manager — GroundSim Hybrid SD/ABM Control & Visualization Console (ADR-014, ADR-029).
 //!
 //! Integrates all GroundSim 2.0 functions in one native Rune application:
 //!   - Experiment selector (Experiments A–F)
@@ -38,36 +38,8 @@ use std::thread;
 
 const SIZE: (f32, f32) = (960.0, 520.0);
 
-const EXPERIMENTS: [(&str, &str); 7] = [
-    (
-        "Exp A: Baseline",
-        "examples/groundsim/data/hybrid/experiments/experiment_a_baseline.json",
-    ),
-    (
-        "Exp B: Scarcity",
-        "examples/groundsim/data/hybrid/experiments/experiment_b_scarcity.json",
-    ),
-    (
-        "Exp C: Disruption",
-        "examples/groundsim/data/hybrid/experiments/experiment_c_disruption.json",
-    ),
-    (
-        "Exp D: Delays",
-        "examples/groundsim/data/hybrid/experiments/experiment_d_delayed_services.json",
-    ),
-    (
-        "Exp E: Human",
-        "examples/groundsim/data/hybrid/experiments/experiment_e_human_intervention.json",
-    ),
-    (
-        "Exp F: Info Delay",
-        "examples/groundsim/data/hybrid/experiments/experiment_f_incomplete_info.json",
-    ),
-    (
-        "Exp I: 2.1 Armored + Aerial",
-        "examples/groundsim/data/hybrid/experiments/experiment_i_symmetric_mixed.json",
-    ),
-];
+mod experiment_manager;
+use experiment_manager::{Manager, View as ManagerView};
 
 const AI_DOCTRINES: [(&str, &str); 8] = [
     ("MLP v5", "mlp5"),
@@ -571,6 +543,36 @@ struct LiveSession {
 }
 
 impl LiveSession {
+    fn spawn(mut command: Command) -> std::io::Result<Self> {
+        command
+            .stdin(Stdio::piped())
+            .stdout(Stdio::piped())
+            .stderr(Stdio::piped());
+        let mut child = command.spawn()?;
+        let stdin = child.stdin.take().expect("piped stdin");
+        let stdout = child.stdout.take().expect("piped stdout");
+        let stderr = child.stderr.take().expect("piped stderr");
+        let (tx, rx) = mpsc::channel();
+        let errors = tx.clone();
+        let reader = thread::spawn(move || {
+            for line in BufReader::new(stderr).lines().map_while(Result::ok) {
+                if !line.trim().is_empty() && errors.send(StreamMsg::Stderr(line)).is_err() {
+                    break;
+                }
+            }
+        });
+        thread::spawn(move || {
+            for line in BufReader::new(stdout).lines().map_while(Result::ok) {
+                if tx.send(StreamMsg::Line(line)).is_err() {
+                    return;
+                }
+            }
+            let _ = reader.join();
+            let _ = tx.send(StreamMsg::Closed);
+        });
+        Ok(Self { child, stdin, rx })
+    }
+
     fn send(&mut self, cmd: &str) {
         let _ = writeln!(self.stdin, "{cmd}");
         let _ = self.stdin.flush();
@@ -601,7 +603,7 @@ fn find_repo_root() -> PathBuf {
 
 struct Page {
     repo_root: PathBuf,
-    exp_idx: usize,
+    manager: Manager,
     tab: usize,
     duration_ticks: u64,
     seed: u64,
@@ -642,9 +644,9 @@ impl Page {
         let repo_root = find_repo_root();
         let arch = ArchitectureView::new(Self::figure_for(&dataset, 1), SIZE);
         Self {
+            manager: Manager::new(&repo_root),
             repo_root,
-            exp_idx: 4, // Default to Experiment E (Human Intervention)
-            tab: 0,     // Default to Tactical Map
+            tab: 0, // Default to Tactical Map
             duration_ticks: 160,
             seed: 42,
             red_ai_idx: 0,  // MLP v5
@@ -793,28 +795,12 @@ impl Page {
         None
     }
 
-    fn start_experiment(&mut self) {
-        self.session = None;
-        let (name, rel_cfg) = EXPERIMENTS[self.exp_idx];
-        let cfg_path = self.repo_root.join(rel_cfg);
-        let csv_out = format!("/tmp/r3akt-simmanager-exp-{}.csv", self.exp_idx);
-        let json_out = format!("/tmp/r3akt-simmanager-exp-{}.json", self.exp_idx);
-
-        self.dataset = HybridDataset::empty(name);
-        self.dataset.sim_state = "starting".into();
-        self.active_red_ai_idx = self.red_ai_idx;
-        self.active_blue_ai_idx = self.blue_ai_idx;
-        self.result_open = false;
-        self.supply_cut = false;
-        self.service_cut = false;
-        self.food_rate = 4.0;
-        self.fuel_rate = 5.0;
-
-        let mut cmd = if let Some(bin_path) = self.resolve_director_binary() {
+    fn director_command(&self) -> Command {
+        let mut command = if let Some(bin_path) = self.resolve_director_binary() {
             Command::new(bin_path)
         } else {
-            let mut c = Command::new("cargo");
-            c.current_dir(&self.repo_root).args([
+            let mut command = Command::new("cargo");
+            command.args([
                 "run",
                 "-q",
                 "-p",
@@ -823,63 +809,61 @@ impl Page {
                 "hybrid_director",
                 "--",
             ]);
-            c
+            command
         };
-        cmd.arg("--config")
-            .arg(&cfg_path)
-            .arg("--duration-ticks")
-            .arg(self.duration_ticks.to_string())
-            .arg("--seed")
-            .arg(self.seed.to_string())
+        command
+            .current_dir(&self.repo_root)
             .arg("--red-ai")
             .arg(AI_DOCTRINES[self.red_ai_idx].1)
             .arg("--blue-ai")
-            .arg(AI_DOCTRINES[self.blue_ai_idx].1)
-            .arg("--interactive")
-            .arg("--stream")
-            .arg("--csv")
-            .arg(&csv_out)
-            .arg("--json")
-            .arg(&json_out)
-            .stdin(Stdio::piped())
-            .stdout(Stdio::piped())
-            .stderr(Stdio::piped());
-        if !self.fast_mode {
-            cmd.arg("--realtime").arg("--tick-ms").arg("450");
-        } else {
-            cmd.arg("--realtime").arg("--tick-ms").arg("60");
-        }
+            .arg(AI_DOCTRINES[self.blue_ai_idx].1);
+        command
+    }
 
-        match cmd.spawn() {
-            Ok(mut child) => {
-                let stdin = child.stdin.take().expect("piped stdin");
-                let stdout = child.stdout.take().expect("piped stdout");
-                let stderr = child.stderr.take().expect("piped stderr");
-                let (tx, rx) = mpsc::channel();
-                let tx_err = tx.clone();
-                thread::spawn(move || {
-                    let reader = BufReader::new(stderr);
-                    for line in reader.lines().map_while(Result::ok) {
-                        if !line.trim().is_empty() && tx_err.send(StreamMsg::Stderr(line)).is_err()
-                        {
-                            break;
-                        }
-                    }
-                });
-                thread::spawn(move || {
-                    let reader = BufReader::new(stdout);
-                    for line in reader.lines().map_while(Result::ok) {
-                        if tx.send(StreamMsg::Line(line)).is_err() {
-                            break;
-                        }
-                    }
-                    let _ = tx.send(StreamMsg::Closed);
-                });
-                self.session = Some(LiveSession { child, stdin, rx });
-                self.status_banner = format!("Running {name} (live Exercise Director active)");
+    fn start_experiment(&mut self) {
+        if self.session.is_some() {
+            self.send_cmd(
+                "stop",
+                "Stopping the current run. Start again after its receipt is saved.",
+            );
+            return;
+        }
+        let (name, duration, seed) = match self.manager.run_label() {
+            Ok(label) => label,
+            Err(error) => {
+                self.status_banner = error;
+                return;
             }
-            Err(e) => {
-                self.status_banner = format!("Failed to launch hybrid_director: {e}");
+        };
+        let mut command = self.director_command();
+        if let Err(error) = self.manager.arguments(&mut command) {
+            self.status_banner = error;
+            return;
+        }
+        command.args([
+            "--interactive",
+            "--stream",
+            "--realtime",
+            "--tick-ms",
+            if self.fast_mode { "60" } else { "450" },
+        ]);
+        self.duration_ticks = duration;
+        self.seed = seed;
+        self.dataset = HybridDataset::empty(&name);
+        self.dataset.sim_state = "starting".into();
+        self.active_red_ai_idx = self.red_ai_idx;
+        self.active_blue_ai_idx = self.blue_ai_idx;
+        self.result_open = false;
+        self.supply_cut = false;
+        self.service_cut = false;
+        self.food_rate = 4.0;
+        self.fuel_rate = 5.0;
+        self.status_banner = format!("Starting {name}");
+        self.manager.view = ManagerView::Live;
+        match LiveSession::spawn(command) {
+            Ok(session) => self.session = Some(session),
+            Err(error) => {
+                self.status_banner = format!("Failed to launch hybrid_director: {error}");
                 self.dataset.sim_state = "error".into();
             }
         }
@@ -932,10 +916,9 @@ impl Page {
                         updated = true;
                         if line == "DONE" {
                             self.dataset.sim_state = "completed".into();
-                            self.status_banner = format!(
-                                "Completed {} · CSV/JSON saved to /tmp/r3akt-simmanager-exp-{}.{{csv,json}}",
-                                self.dataset.title, self.exp_idx
-                            );
+                            self.status_banner = format!("Completed {}", self.dataset.title);
+                        } else if line.starts_with("ARCHIVE|") {
+                            self.manager.track_archive();
                         } else if let Some(rest) = line.strip_prefix("RESULT|") {
                             let mut map: BTreeMap<&str, &str> = BTreeMap::new();
                             for part in rest.split('|') {
@@ -1114,8 +1097,8 @@ impl HasArchitectureView for Page {
 }
 
 fn poll(p: &mut Page, now: f64, tx: &mut Tx) -> bool {
-    let changed = p.drain_stream();
-    if p.session.is_some() {
+    let changed = p.drain_stream() | p.manager.poll();
+    if p.session.is_some() || p.manager.job.is_some() {
         tx.wake_at(now + 0.12);
     }
     changed
@@ -2582,6 +2565,9 @@ fn view(p: &Page, cx: &mut Cx<Page>) -> El {
     look.motion.reduced |= cx.system_reduced_motion();
     let is_light = look.appearance == Appearance::Light;
     let k = &Skin::new(look);
+    if p.manager.view != ManagerView::Live {
+        return rune_kit::root(experiment_manager::view(p, k), Vec::new());
+    }
     let live = p.session.is_some();
     let paused = p.dataset.sim_state == "paused";
     let (theme_icon, theme_help) = match p.theme {
@@ -2623,28 +2609,6 @@ fn view(p: &Page, cx: &mut Cx<Page>) -> El {
             .unwrap_or(AI_DOCTRINES[i].0)
             .to_owned()
     };
-
-    let current = EXPERIMENTS[p.exp_idx].0;
-    let experiments: Vec<El> = EXPERIMENTS
-        .iter()
-        .enumerate()
-        .map(|(i, (label, _))| {
-            let letter = label.get(4..5).unwrap_or("?").to_owned();
-            let name = if i == p.exp_idx {
-                format!("{label} (current)")
-            } else {
-                format!("{label} (current: {current})")
-            };
-            command(name, "", None, letter, i == p.exp_idx, k)
-                .on_press(move |s: &mut Page| {
-                    s.exp_idx = i;
-                    s.seed = 42 + (i as u64);
-                    s.start_experiment();
-                })
-                .build(k)
-                .px(9.0)
-        })
-        .collect();
 
     let (run_name, run_icon) = if live {
         ("Restart", I_RERUN)
@@ -2706,7 +2670,8 @@ fn view(p: &Page, cx: &mut Cx<Page>) -> El {
             k,
         )
         .on_press(|s: &mut Page| {
-            s.duration_ticks = s.duration_ticks.saturating_sub(40).max(40);
+            s.duration_ticks = s.duration_ticks.saturating_sub(40).max(1);
+            s.manager.set_number("duration_ticks", s.duration_ticks);
             s.status_banner = format!(
                 "Duration set to {} ticks (click Restart to apply)",
                 s.duration_ticks
@@ -2727,6 +2692,7 @@ fn view(p: &Page, cx: &mut Cx<Page>) -> El {
         )
         .on_press(|s: &mut Page| {
             s.duration_ticks = (s.duration_ticks + 40).min(1000);
+            s.manager.set_number("duration_ticks", s.duration_ticks);
             s.status_banner = format!(
                 "Duration set to {} ticks (click Restart to apply)",
                 s.duration_ticks
@@ -2904,6 +2870,7 @@ fn view(p: &Page, cx: &mut Cx<Page>) -> El {
         )
         .on_press(|s: &mut Page| {
             s.seed = s.seed.wrapping_add(1);
+            s.manager.set_number("seed", s.seed);
             s.start_experiment();
         })
         .build(k)
@@ -2936,7 +2903,6 @@ fn view(p: &Page, cx: &mut Cx<Page>) -> El {
                 .role("heading"),
         )
         .child(divider())
-        .children(experiments)
         .child(divider())
         .children(run)
         .child(divider())
@@ -3093,6 +3059,7 @@ fn view(p: &Page, cx: &mut Cx<Page>) -> El {
         .padding(k.s(14.0))
         .gap(k.s(12.0))
         .child(header)
+        .child(experiment_manager::navigation(p, k))
         .child(tabs)
         .child(body);
 
@@ -3537,14 +3504,11 @@ fn view(p: &Page, cx: &mut Cx<Page>) -> El {
                     .padding(k.s(20.0))
                     .child(tiles)
                     .child(
-                        text(format!(
-                            "Reports saved to /tmp/r3akt-simmanager-exp-{}.csv and .json",
-                            p.exp_idx
-                        ))
-                        .font(k.ty.small)
-                        .color(k.c.text_weak)
-                        .wrap()
-                        .w_full(),
+                        text("Open Results Explorer for the archived report.")
+                            .font(k.ty.small)
+                            .color(k.c.text_weak)
+                            .wrap()
+                            .w_full(),
                     )
                     .child(actions),
             )
@@ -3572,18 +3536,18 @@ fn init() -> Page {
         && let Some(addr) = args.get(i + 1)
     {
         let mut p = Page::new(HybridDataset::empty("Live MCP Arena"));
+        p.manager.view = ManagerView::Live;
         p.connect_arena(addr);
         return p;
     }
     if let Some(ds) = load_initial_dataset() {
         let mut p = Page::new(ds);
+        p.manager.view = ManagerView::Live;
         p.tab = 1; // Show Time Series when opened directly on a saved CSV
         p.refresh_chart();
         p
     } else {
-        let mut p = Page::new(HybridDataset::empty("R3AKT SimManager"));
-        p.start_experiment(); // Auto-start Experiment E live so the user sees it immediately!
-        p
+        Page::new(HybridDataset::empty("R3AKT SimManager"))
     }
 }
 
@@ -3608,8 +3572,18 @@ fn main() {
 
     let spec = AppSpec {
         poll: Some(poll),
+        scenes: &[
+            ("library", |page| page.manager.view = ManagerView::Library),
+            ("designer", |page| page.manager.view = ManagerView::Designer),
+            ("monitor", |page| page.manager.view = ManagerView::Monitor),
+            ("live", |page| page.manager.view = ManagerView::Live),
+            ("results", |page| page.manager.view = ManagerView::Results),
+            ("comparison", |page| {
+                page.manager.view = ManagerView::Comparison
+            }),
+        ],
         ..AppSpec::new(
-            "R3AKT SimManager — GroundSim 2.0",
+            "R3AKT Experiment Manager — GroundSim",
             (1560.0, 920.0),
             init,
             view,

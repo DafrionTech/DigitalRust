@@ -18,7 +18,7 @@ use groundsim::{
     },
     mlp::MlpPolicy,
 };
-use std::collections::BTreeMap;
+use std::{cell::RefCell, collections::BTreeMap};
 
 struct Sink(Vec<Event>);
 impl Publisher for Sink {
@@ -30,6 +30,158 @@ impl Publisher for Sink {
 
 fn load_exp(raw: &str) -> ExperimentConfig {
     serde_json::from_str(raw).expect("valid experiment JSON")
+}
+
+#[test]
+fn groundsim_accounts_for_sd_stock_held_inventory_replenishment_and_consumption() {
+    struct AccountingPublisher<'a>(&'a RefCell<Vec<Event>>);
+    impl Publisher for AccountingPublisher<'_> {
+        fn publish(&mut self, event: &Event) -> Result<(), String> {
+            if matches!(
+                event.event_type.as_str(),
+                "hybrid.resource_consumed" | "hybrid.medical_completed" | "hybrid.depot_loaded"
+            ) {
+                self.0.borrow_mut().push(event.clone());
+            }
+            Ok(())
+        }
+    }
+
+    let mut config = load_exp(include_str!(
+        "../data/hybrid/experiments/experiment_a_baseline.json"
+    ));
+    let organizations = ["red", "blue"];
+    let resources = [
+        ("ammo", "ammo", "ammo", 120.0),
+        ("fuel", "fuel", "fuel", 250.0),
+        ("food", "food", "food", 120.0),
+        ("medical_supplies", "medical", "medical_supplies", 80.0),
+    ];
+    for team in organizations {
+        for (stock, _, _, capacity) in resources {
+            config
+                .initial_inputs
+                .insert(format!("{team}_max_{stock}"), capacity);
+        }
+    }
+    let events = RefCell::new(Vec::new());
+    let mut coordinator = build_groundsim_hybrid(
+        config,
+        TeamBehaviour::new(Doctrine::Utility, Doctrine::Utility),
+        AccountingPublisher(&events),
+    )
+    .unwrap();
+    // Match the existing load-at-depot fixture and force an opening withdrawal.
+    let truck = coordinator
+        .simulation
+        .world
+        .entities
+        .get_mut("red-log-1")
+        .unwrap();
+    truck.properties.insert("x".into(), 2.into());
+    truck.properties.insert("y".into(), 12.into());
+    truck.resources.insert("ammo".into(), 0);
+    truck.resources.insert("fuel".into(), 0);
+    truck.resources.insert("food".into(), 0);
+    coordinator.start().unwrap();
+
+    let balance = |world: &digitalrust_simulation::World,
+                   sd: &SimlinAdapter,
+                   team: &str,
+                   stock: &str,
+                   resource: &str| {
+        let held: i64 = world
+            .entities
+            .values()
+            .filter(|entity| entity.properties.get("team").and_then(|v| v.as_str()) == Some(team))
+            .filter_map(|entity| entity.resources.get(resource))
+            .sum();
+        sd.read(&format!("{team}_{stock}")).unwrap() + held as f64
+    };
+
+    let mut opening = BTreeMap::new();
+    for team in organizations {
+        for (stock, _, inventory, _) in resources {
+            opening.insert(
+                (team, inventory),
+                balance(
+                    &coordinator.simulation.world,
+                    &coordinator.sd,
+                    team,
+                    stock,
+                    inventory,
+                ),
+            );
+        }
+    }
+    let mut spent = BTreeMap::<(String, String), f64>::new();
+    let mut imported = BTreeMap::<(&str, &str), f64>::new();
+    let mut withdrawals = 0;
+    for tick in 1..=coordinator.config.duration_ticks {
+        for team in organizations {
+            for (stock, rate, inventory, capacity) in resources {
+                // A has constant requested inflows and no budget or supply disruption.
+                // The stock capacity bounds actual imports at the opening boundary.
+                let stock = coordinator.sd.read(&format!("{team}_{stock}")).unwrap();
+                let rate =
+                    coordinator.config.initial_inputs[&format!("{team}_{rate}_replenish_rate")];
+                *imported.entry((team, inventory)).or_default() +=
+                    rate.min((capacity - stock).max(0.0));
+            }
+        }
+        coordinator.step().unwrap();
+        for event in events.borrow_mut().drain(..) {
+            let team = event.payload["team"].as_str().unwrap();
+            let (resource, amount) = match event.event_type.as_str() {
+                "hybrid.medical_completed" => (
+                    "medical_supplies",
+                    event.payload["medical_used"].as_f64().unwrap(),
+                ),
+                "hybrid.resource_consumed" => (
+                    event.payload["resource"].as_str().unwrap(),
+                    event.payload["amount"].as_f64().unwrap(),
+                ),
+                "hybrid.depot_loaded" => {
+                    withdrawals += 1;
+                    continue;
+                }
+                _ => unreachable!(),
+            };
+            *spent
+                .entry((team.to_owned(), resource.to_owned()))
+                .or_default() += amount;
+        }
+        for team in organizations {
+            for (stock, _, inventory, _) in resources {
+                let consumed = spent
+                    .get(&(team.to_owned(), inventory.to_owned()))
+                    .copied()
+                    .unwrap_or_default();
+                let held_and_stock = balance(
+                    &coordinator.simulation.world,
+                    &coordinator.sd,
+                    team,
+                    stock,
+                    inventory,
+                );
+                assert!(
+                    (opening[&(team, inventory)] + imported[&(team, inventory)]
+                        - held_and_stock
+                        - consumed)
+                        .abs()
+                        <= 1e-6,
+                    "{team} {inventory} at tick {tick}: opening {}, imported {}, closing {held_and_stock}, spent {consumed}",
+                    opening[&(team, inventory)],
+                    imported[&(team, inventory)]
+                );
+            }
+        }
+    }
+    assert!(
+        withdrawals > 0,
+        "fixture should exercise SD-to-ABM transfers"
+    );
+    assert!(spent.values().any(|amount| *amount > 0.0));
 }
 
 #[test]

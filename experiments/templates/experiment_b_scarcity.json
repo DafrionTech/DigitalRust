@@ -1,0 +1,392 @@
+{
+  "schema_version": "digitalrust.experiment-template/1",
+  "id": "exp-b-resource-scarcity",
+  "version": "1.0.0",
+  "name": "Experiment B — Resource Scarcity",
+  "description": "Reduced external replenishment with shared replenishment budget to observe stock depletion and accumulated demand.",
+  "category": "resources",
+  "domain": "groundsim",
+  "model_references": {
+    "metamodel_id": "digitalrust.examples.groundsim",
+    "metamodel_layers": [
+      "docs/simulation/c2sim-core-layer.json",
+      "docs/simulation/c2sim-smx-profile.json",
+      "examples/groundsim/data/ground-metamodel.json"
+    ],
+    "scenario": "examples/groundsim/data/hybrid/ground-hybrid-scenario.json",
+    "sd_model": "examples/groundsim/data/hybrid/groundsim-resources.xmile",
+    "bindings": "examples/groundsim/data/hybrid/groundsim-bindings.json"
+  },
+  "base_config": "examples/groundsim/data/hybrid/experiments/experiment_b_scarcity.json",
+  "parameters": [
+    {
+      "id": "duration_ticks",
+      "label": "Duration",
+      "type": "integer",
+      "required": true,
+      "default": 40,
+      "bindings": [
+        {
+          "target": {
+            "kind": "config",
+            "field": "duration_ticks"
+          }
+        }
+      ],
+      "minimum": 1,
+      "maximum": 1000,
+      "unit": "ticks"
+    },
+    {
+      "id": "seed",
+      "label": "Random seed",
+      "type": "integer",
+      "required": true,
+      "default": 43,
+      "bindings": [
+        {
+          "target": {
+            "kind": "config",
+            "field": "seed"
+          }
+        }
+      ],
+      "minimum": 0,
+      "maximum": 4294967295,
+      "unit": "seed"
+    },
+    {
+      "id": "resource_category",
+      "label": "Resource category",
+      "type": "enum",
+      "required": true,
+      "default": "all",
+      "bindings": [],
+      "choices": [
+        "all",
+        "ammo",
+        "fuel",
+        "food",
+        "medical"
+      ]
+    },
+    {
+      "id": "selected_replenishment",
+      "label": "Selected resource replenishment",
+      "type": "decimal",
+      "required": true,
+      "default": 0.4,
+      "bindings": [
+        {
+          "target": {
+            "kind": "xmile_input",
+            "field": "red_ammo_replenish_rate"
+          },
+          "when": {
+            "left": {
+              "reference": "resource_category"
+            },
+            "operator": "eq",
+            "right": "ammo"
+          }
+        },
+        {
+          "target": {
+            "kind": "xmile_input",
+            "field": "red_fuel_replenish_rate"
+          },
+          "when": {
+            "left": {
+              "reference": "resource_category"
+            },
+            "operator": "eq",
+            "right": "fuel"
+          }
+        },
+        {
+          "target": {
+            "kind": "xmile_input",
+            "field": "red_food_replenish_rate"
+          },
+          "when": {
+            "left": {
+              "reference": "resource_category"
+            },
+            "operator": "eq",
+            "right": "food"
+          }
+        },
+        {
+          "target": {
+            "kind": "xmile_input",
+            "field": "red_medical_replenish_rate"
+          },
+          "when": {
+            "left": {
+              "reference": "resource_category"
+            },
+            "operator": "eq",
+            "right": "medical"
+          }
+        },
+        {
+          "target": {
+            "kind": "xmile_input",
+            "field": "blue_ammo_replenish_rate"
+          },
+          "when": {
+            "left": {
+              "reference": "resource_category"
+            },
+            "operator": "eq",
+            "right": "ammo"
+          }
+        },
+        {
+          "target": {
+            "kind": "xmile_input",
+            "field": "blue_fuel_replenish_rate"
+          },
+          "when": {
+            "left": {
+              "reference": "resource_category"
+            },
+            "operator": "eq",
+            "right": "fuel"
+          }
+        },
+        {
+          "target": {
+            "kind": "xmile_input",
+            "field": "blue_food_replenish_rate"
+          },
+          "when": {
+            "left": {
+              "reference": "resource_category"
+            },
+            "operator": "eq",
+            "right": "food"
+          }
+        },
+        {
+          "target": {
+            "kind": "xmile_input",
+            "field": "blue_medical_replenish_rate"
+          },
+          "when": {
+            "left": {
+              "reference": "resource_category"
+            },
+            "operator": "eq",
+            "right": "medical"
+          }
+        }
+      ],
+      "minimum": 0,
+      "maximum": 5,
+      "unit": "units/SD time"
+    },
+    {
+      "id": "shared_replenishment_budget",
+      "label": "Shared replenishment budget",
+      "type": "decimal",
+      "required": true,
+      "default": 1.2,
+      "bindings": [
+        {
+          "target": {
+            "kind": "xmile_input",
+            "field": "red_shared_replenishment_budget"
+          }
+        },
+        {
+          "target": {
+            "kind": "xmile_input",
+            "field": "blue_shared_replenishment_budget"
+          }
+        }
+      ],
+      "minimum": 0,
+      "maximum": 20,
+      "unit": "units/SD time"
+    }
+  ],
+  "constraints": [],
+  "variables": [
+    {
+      "id": "shared_replenishment_budget",
+      "role": "independent",
+      "reference": "shared_replenishment_budget"
+    },
+    {
+      "id": "resource_category",
+      "role": "independent",
+      "reference": "resource_category"
+    },
+    {
+      "id": "selected_replenishment",
+      "role": "independent",
+      "reference": "selected_replenishment"
+    },
+    {
+      "id": "observed_backlog",
+      "role": "dependent",
+      "reference": "peak_backlog"
+    },
+    {
+      "id": "shared_scenario",
+      "role": "controlled",
+      "reference": "scenario"
+    }
+  ],
+  "measurements": [
+    {
+      "id": "resource_availability",
+      "source": {
+        "kind": "sd",
+        "key": "red_food"
+      },
+      "unit": "resource units",
+      "aggregation": "minimum"
+    },
+    {
+      "id": "resource_withdrawals",
+      "source": {
+        "kind": "sd",
+        "key": "red_cumulative_food_consumed"
+      },
+      "unit": "resource units",
+      "aggregation": "cumulative"
+    },
+    {
+      "id": "resource_consumption",
+      "source": {
+        "kind": "abm",
+        "key": "red_food_used"
+      },
+      "unit": "resource units",
+      "aggregation": "cumulative"
+    },
+    {
+      "id": "peak_backlog",
+      "source": {
+        "kind": "sd",
+        "key": "red_pending_supply_requests"
+      },
+      "unit": "requests",
+      "aggregation": "maximum"
+    },
+    {
+      "id": "mean_backlog",
+      "source": {
+        "kind": "sd",
+        "key": "red_pending_supply_requests"
+      },
+      "unit": "requests",
+      "aggregation": "mean"
+    },
+    {
+      "id": "outstanding_requests",
+      "source": {
+        "kind": "sd",
+        "key": "red_pending_supply_requests"
+      },
+      "unit": "requests",
+      "aggregation": "final"
+    },
+    {
+      "id": "service_completions",
+      "source": {
+        "kind": "abm",
+        "key": "red_services_completed"
+      },
+      "unit": "completed requests",
+      "aggregation": "cumulative"
+    },
+    {
+      "id": "service_availability",
+      "source": {
+        "kind": "sd",
+        "key": "red_service_availability"
+      },
+      "unit": "ratio",
+      "aggregation": "minimum",
+      "start_tick": 1
+    },
+    {
+      "id": "participant_condition",
+      "source": {
+        "kind": "abm",
+        "key": "red_wellbeing"
+      },
+      "unit": "ratio",
+      "aggregation": "mean"
+    },
+    {
+      "id": "recovery_time",
+      "source": {
+        "kind": "sd",
+        "key": "red_service_availability"
+      },
+      "unit": "s",
+      "aggregation": "recovery_time",
+      "threshold": 0.5,
+      "start_tick": 1
+    },
+    {
+      "id": "food_shortage_time",
+      "source": {
+        "kind": "sd",
+        "key": "red_food"
+      },
+      "unit": "s",
+      "aggregation": "duration_below",
+      "threshold": 10
+    },
+    {
+      "id": "conservation_violations",
+      "source": {
+        "kind": "summary",
+        "key": "conservation_violations"
+      },
+      "unit": "violations",
+      "aggregation": "final"
+    },
+    {
+      "id": "accepted_interventions",
+      "source": {
+        "kind": "summary",
+        "key": "accepted_interventions"
+      },
+      "unit": "commands",
+      "aggregation": "final"
+    }
+  ],
+  "hypothesis": {
+    "description": "Under the constrained replenishment budget, food spends time below the stock threshold.",
+    "condition": {
+      "left": {
+        "reference": "food_shortage_time"
+      },
+      "operator": "gt",
+      "right": 0
+    }
+  },
+  "permitted_interventions": {
+    "set_inputs": [
+      "red_food_replenish_rate",
+      "red_fuel_replenish_rate",
+      "red_shared_replenishment_budget",
+      "blue_food_replenish_rate",
+      "blue_fuel_replenish_rate",
+      "blue_shared_replenishment_budget"
+    ],
+    "disruption_inputs": [
+      "red_service_disrupted",
+      "red_supply_disrupted",
+      "blue_service_disrupted",
+      "blue_supply_disrupted"
+    ],
+    "max_information_delay_ticks": 1000
+  }
+}

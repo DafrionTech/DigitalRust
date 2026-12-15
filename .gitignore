@@ -1,2 +1,4 @@
 /target
 /adapters/seaorm-sqlite/target/
+
+/experiments/local/
