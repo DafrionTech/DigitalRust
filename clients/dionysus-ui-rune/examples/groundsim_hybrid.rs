@@ -905,7 +905,7 @@ impl Page {
             );
             return;
         }
-        let (name, duration, seed) = match self.manager.run_label() {
+        let (name, config) = match self.manager.live_config() {
             Ok(label) => label,
             Err(error) => {
                 self.status_banner = error;
@@ -924,8 +924,8 @@ impl Page {
             "--tick-ms",
             if self.fast_mode { "60" } else { "450" },
         ]);
-        self.duration_ticks = duration;
-        self.seed = seed;
+        self.duration_ticks = config.duration_ticks;
+        self.seed = config.seed;
         self.dataset = HybridDataset::empty(&name);
         self.dataset.sim_state = "starting".into();
         self.active_red_ai_idx = self.red_ai_idx;
@@ -935,10 +935,26 @@ impl Page {
         self.blue_supply_cut = false;
         self.red_service_cut = false;
         self.blue_service_cut = false;
-        self.red_food_rate = 4.0;
-        self.blue_food_rate = 4.0;
-        self.red_fuel_rate = 5.0;
-        self.blue_fuel_rate = 5.0;
+        self.red_food_rate = config
+            .initial_inputs
+            .get("red_food_replenish_rate")
+            .copied()
+            .unwrap_or(0.7);
+        self.blue_food_rate = config
+            .initial_inputs
+            .get("blue_food_replenish_rate")
+            .copied()
+            .unwrap_or(0.7);
+        self.red_fuel_rate = config
+            .initial_inputs
+            .get("red_fuel_replenish_rate")
+            .copied()
+            .unwrap_or(1.5);
+        self.blue_fuel_rate = config
+            .initial_inputs
+            .get("blue_fuel_replenish_rate")
+            .copied()
+            .unwrap_or(1.5);
 
         self.status_banner = format!("Starting {name}");
         self.manager.view = ManagerView::Live;
@@ -3984,7 +4000,22 @@ fn view(p: &Page, cx: &mut Cx<Page>) -> El {
         let violations_n = parse_num(&res.violations).max(0);
 
         let max_score = red_score_n.max(blue_score_n).max(1) as f32;
-        let max_alive = red_alive_n.max(blue_alive_n).max(10) as f32;
+        let initial_count = |key: &str| {
+            d.columns
+                .get(key)
+                .and_then(|series| series.first())
+                .map(|value| *value as i64)
+        };
+        let alive_label = |count: i64, key: &str| {
+            initial_count(key).map_or_else(
+                || count.to_string(),
+                |initial| format!("{count} / {initial}"),
+            )
+        };
+        let max_alive = initial_count("abm.red_alive_units")
+            .unwrap_or(red_alive_n)
+            .max(initial_count("abm.blue_alive_units").unwrap_or(blue_alive_n))
+            .max(1) as f32;
         let svc_color = |pct: i64| {
             if pct >= 70 {
                 ok_green
@@ -4111,7 +4142,7 @@ fn view(p: &Page, cx: &mut Cx<Page>) -> El {
                         ],
                     ))
                     .child(tile(
-                        "Units alive",
+                        "Ground units alive",
                         card_w,
                         vec![
                             bar_row(
@@ -4120,7 +4151,7 @@ fn view(p: &Page, cx: &mut Cx<Page>) -> El {
                                 "Red".into(),
                                 36.0,
                                 main_bar_w,
-                                format!("{red_alive_n} / 10"),
+                                alive_label(red_alive_n, "abm.red_alive_units"),
                                 red_alive_n as f32 / max_alive,
                                 red_bar,
                             ),
@@ -4130,7 +4161,7 @@ fn view(p: &Page, cx: &mut Cx<Page>) -> El {
                                 "Blue".into(),
                                 36.0,
                                 main_bar_w,
-                                format!("{blue_alive_n} / 10"),
+                                alive_label(blue_alive_n, "abm.blue_alive_units"),
                                 blue_alive_n as f32 / max_alive,
                                 blue_bar,
                             ),
@@ -4182,7 +4213,7 @@ fn view(p: &Page, cx: &mut Cx<Page>) -> El {
                                 } else {
                                     danger_red
                                 },
-                                "Stock conservation",
+                                "Stock check flags",
                                 if violations_n == 0 {
                                     "OK (0)".into()
                                 } else {

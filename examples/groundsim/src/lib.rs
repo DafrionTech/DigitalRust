@@ -1,8 +1,8 @@
 //! Reference-domain behaviour and rules; none of these types are used by the simulation library.
 pub mod bench;
 pub mod doctrine;
-pub mod experiment_manager;
 pub mod experiment;
+pub mod experiment_manager;
 #[cfg(feature = "rch-live")]
 pub mod geography;
 pub mod hybrid;

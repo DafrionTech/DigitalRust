@@ -358,7 +358,9 @@ impl Manager {
         Ok(())
     }
 
-    pub fn run_label(&self) -> Result<(String, u64, u64), String> {
+    pub fn live_config(
+        &self,
+    ) -> Result<(String, digitalrust_simulation_hybrid::ExperimentConfig), String> {
         if let Some(path) = &self.loaded_definition {
             let value: Value =
                 serde_json::from_slice(&fs::read(path).map_err(|error| error.to_string())?)
@@ -367,21 +369,14 @@ impl Manager {
             let name = def["template"]["name"]
                 .as_str()
                 .ok_or("Invalid saved definition.")?;
-            let config = &def["config"];
-            return Ok((
-                name.into(),
-                config["duration_ticks"].as_u64().unwrap_or(0),
-                config["seed"].as_u64().unwrap_or(0),
-            ));
+            let config =
+                serde_json::from_value(def["config"].clone()).map_err(|e| e.to_string())?;
+            return Ok((name.into(), config));
         }
         let (_, template) = self.current().ok_or("Select a template.")?;
         let values = self.validate_local()?;
         let definition = template.instantiate(&template.read_artifacts(&self.root)?, &values)?;
-        Ok((
-            template.name.clone(),
-            definition.config.duration_ticks,
-            definition.config.seed,
-        ))
+        Ok((template.name.clone(), definition.config))
     }
 
     pub fn set_number(&mut self, parameter: &str, value: u64) {
