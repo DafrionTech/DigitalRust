@@ -22,7 +22,7 @@
 2. **Adopt a three-layer metamodel architecture:**
    - **Layer 1 (`crates/digitalrust-simulation-c2sim/data/c2sim-core-layer.json`, `digitalrust_simulation_c2sim::CORE_LAYER`):** Domain-independent, DAF-reusable concepts inspired by C2SIM Core (`Entity`, `ActorEntity`, `CollectiveEntity`, `Organization`, `Resource`). Contains zero military terminology.
    - **Layer 2 (`crates/digitalrust-simulation-c2sim/data/c2sim-smx-profile.json`, `digitalrust_simulation_c2sim::SMX_PROFILE`):** Military domain classification profile inspired by C2SIM SMX (`ForceSide`, `MilitaryOrganization`, `MilitaryUnit`, `HostilityStatusCode`, `EchelonCode`, `UnitOperationalStatusCode`) with explicit C2SIM/SMX ontology URIs.
-   - **Layer 3 (`examples/groundsim/data/ground-metamodel.json`):** Fictional GroundSim game extension (`GroundUnit <: MilitaryUnit`, `Group <: CollectiveEntity`, `GameZone`, `Environment`, `Position`, `GameResource`). Keeps `destroyed: bool` alongside `operational_status` (`OPR` / `MOPS` / `NOP`) for observer/RCH backwards compatibility.
+   - **Layer 3 (`examples/groundsim/data/ground-metamodel.json`; since 2026-12-16 `crates/groundsim/data/ground-metamodel.json` in [r3akt-simmanager](https://github.com/FreeTAKTeam/r3akt-simmanager), ADR-031):** Fictional GroundSim game extension (`GroundUnit <: MilitaryUnit`, `Group <: CollectiveEntity`, `GameZone`, `Environment`, `Position`, `GameResource`). Keeps `destroyed: bool` alongside `operational_status` (`OPR` / `MOPS` / `NOP`) for observer/RCH backwards compatibility.
 3. **Keep Dafrion strictly design-time:** Dafrion's existing RDF/OWL tooling (`oxrdfxml`, `dafrion-store-rdf`, `dafrion-metamodel`) may author, visualize, and export profiles, but Dafrion is never a runtime dependency of `digitalrust-simulation`.
 
 ## Alternatives and consequences
@@ -41,6 +41,7 @@
 
 - 2026-12-11: Owner approved ADR-028 capabilities, 3-layer profile, and `operational_status` + `destroyed` compatibility strategy; implemented and verified with unit/integration tests and Clippy.
 - 2026-12-16: Owner decided that a crate ships layers 1 and 2, so consumers outside the repository (r3akt-simmanager, ADR-031) use them without copying. The two files moved unchanged (same bytes) from `docs/simulation/` to the new `digitalrust-simulation-c2sim` crate, which exposes them as `CORE_LAYER` and `SMX_PROFILE`; no runtime dependency, no other API. The layers themselves are unchanged.
+- 2026-12-16: ADR-031 phase 4: GroundSim left this repository. Layers 1 and 2 stay here (`digitalrust-simulation-c2sim`); the game layers (layer 3 and the proposed `ground-armor-layer.json`) and the tests cited as evidence for the amendment below are in r3akt-simmanager under `crates/groundsim/`. Decision unchanged.
 - 2026-12-13: Proposed amendment below (GroundSim 2.1 opt-in piece layer); owner approval pending. The adopted decision above is unchanged.
 
 ## Proposed amendment: GroundSim 2.1 opt-in piece layer (owner review pending)
@@ -54,4 +55,4 @@
 
 **Consequences and gaps.** This departs from the adopted "three-layer" wording by adding an opt-in game layer above layer 3; it needs owner approval. The two types have `semantic_uri` only on `x`/`y`, no type-level URI, and are not in `docs/simulation/c2sim-uri-mapping.json`. The layer reuses the layer-3 id with a new version. All values are fictional game parameters; no C2SIM conformance is claimed.
 
-**Evidence.** Tests `examples/groundsim/tests/v21_rules.rs` (`every_scenario_and_experiment_validates_against_its_metamodel`, `out_of_range_defensive_properties_are_rejected_by_the_metamodel`); the A–F digest baseline (`tests/legacy_baseline.rs`) was reported passing after every edit of this change. No pinned CI run yet. Evidence, not certification. Details: [GroundSim 2.1](../simulation/groundsim-2.1/README.md).
+**Evidence.** Tests `examples/groundsim/tests/v21_rules.rs` (`every_scenario_and_experiment_validates_against_its_metamodel`, `out_of_range_defensive_properties_are_rejected_by_the_metamodel`); the A–F digest baseline (`tests/legacy_baseline.rs`) was reported passing after every edit of this change. No pinned CI run yet. Evidence, not certification. Details: [GroundSim 2.1](https://github.com/FreeTAKTeam/r3akt-simmanager/blob/c99c87c9eb05d1ddf4faa1a00c67769f7936872f/docs/simulation/groundsim-2.1/README.md).

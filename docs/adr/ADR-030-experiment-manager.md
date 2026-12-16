@@ -1,10 +1,11 @@
 # ADR-030 — Reusable Experiment Manager
 
 - Decision status: Adopted, owner approved 2026-12-14
-- Implementation status: Partial, local GroundSim reference implementation
+- Implementation status: Partial, local GroundSim reference implementation (in r3akt-simmanager since 2026-12-16); the reusable experiment semantics in `digitalrust-simulation-hybrid` (`templates`, `runs`, `analysis`) and their library tests stay in this repository
 - Proposed: 2026-12-14
 - Related decisions: ADR-001, ADR-003, ADR-014, ADR-017, ADR-027, ADR-028 and ADR-029
 - See [ADR-031](ADR-031-simmanager-repository.md) (adopted 2026-12-16): this ADR will move with SimManager to a new repository at cut-over. Status unchanged.
+- Ownership moved on 2026-12-16 (ADR-031 decision 4, phase 4): this decision and the GroundSim host, Rune experiment views and experiment templates that implement it are maintained in [r3akt-simmanager](https://github.com/FreeTAKTeam/r3akt-simmanager) (reference copy at `docs/adr/ADR-030-experiment-manager.md` there). This record is kept here as history and is no longer maintained here. Example, `experiments/` and plan paths below refer to that repository.
 
 ## Context
 
@@ -26,6 +27,11 @@ Putting the manager in the Rune application would simplify the first UI integrat
 
 GroundSim-specific assembly and adapters stay under the example. The six source configurations remain regression fixtures. Template definitions pin their resolved inputs so later template versions can coexist. Existing Live Simulation behavior, Fabric wire semantics and model-generation responsibility remain governed by the related ADRs.
 
-Before wider batch admission, produce evidence for exact pulse accounting, coupled resource balance and the relative timing of ABM and SD steps. Track per-run failures, missing observations and reproduction refusal in UI and API results. The implementation plan details the phase tests, migration and Dafrion boundary. [Experiment Manager plan](../simulation/experiment-manager-plan.md)
+Before wider batch admission, produce evidence for exact pulse accounting, coupled resource balance and the relative timing of ABM and SD steps. Track per-run failures, missing observations and reproduction refusal in UI and API results. The implementation plan details the phase tests, migration and Dafrion boundary. [Experiment Manager plan](https://github.com/FreeTAKTeam/r3akt-simmanager/blob/c99c87c9eb05d1ddf4faa1a00c67769f7936872f/docs/simulation/experiment-manager-plan.md)
 
-The GroundSim director is the local storage and runtime host. Rune uses the shared contracts in its example target and invokes the director for execution. The civilian service-desk example uses the existing krABMaga adapter as a development dependency. [User guide](../../experiments/README.md)
+The GroundSim director is the local storage and runtime host. Rune uses the shared contracts in its example target and invokes the director for execution. The civilian service-desk example uses the existing krABMaga adapter as a development dependency. [User guide](https://github.com/FreeTAKTeam/r3akt-simmanager/blob/c99c87c9eb05d1ddf4faa1a00c67769f7936872f/experiments/README.md)
+
+## Change history
+
+- 2026-12-14: Owner approved the architecture.
+- 2026-12-16: ADR-031 phase 4: the GroundSim reference implementation, Rune experiment views, templates and plan moved to r3akt-simmanager, which now owns this decision. The library modules of `digitalrust-simulation-hybrid` stay here. Decision status unchanged; the policy has no status for a decision maintained in another repository (open owner question).

@@ -28,9 +28,9 @@ This document records the architecture, conceptual mapping, and reusability asse
 ## 3. Reuse Path for Dafrion
 
 1. **Direct Cargo Dependency:** Dafrion can depend on `digitalrust-simulation-hybrid` alongside `dafrion-dynamics` (both pin the exact same `simlin-engine` commit `40ae5e95f3b9a421405d26eb3cce257b33c19b4f`).
-2. **Design-Time Authoring:** Dafrion's existing DAF/XMILE tooling can author enterprise XMILE models, `BindingSet` JSON manifests, and `ExperimentConfig` suites, then execute them on `HybridCoordinator` without importing `examples/groundsim`.
+2. **Design-Time Authoring:** Dafrion's existing DAF/XMILE tooling can author enterprise XMILE models, `BindingSet` JSON manifests, and `ExperimentConfig` suites, then execute them on `HybridCoordinator` without importing GroundSim.
 3. **Human-in-the-Loop & Mixed Exercises:** The `HumanIntervention` command schema and synthetic-only `Fabric` journal (`synthetic-exercise:{run_id}`) isolate synthetic experiments from operational data and prepare for future human-controlled entities over RCH/REM.
-4. **Visualization:** `clients/dionysus-ui-rune/examples/groundsim_hybrid.rs` demonstrates rendering time-series charts, inventory/backlog bars, stock-and-flow diagrams, and causal loop diagrams using `dionysus-visualization` and Rune with zero Simlin coupling in the UI crate.
+4. **Visualization:** The SimManager app (`apps/simmanager` in [r3akt-simmanager](https://github.com/FreeTAKTeam/r3akt-simmanager), formerly `clients/dionysus-ui-rune/examples/groundsim_hybrid.rs`) demonstrates rendering time-series charts, inventory/backlog bars, stock-and-flow diagrams, and causal loop diagrams using `dionysus-visualization` and Rune with zero Simlin coupling in the UI crate.
 
 ## 4. Known Gaps & Non-Claims
 
