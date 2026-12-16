@@ -4,6 +4,7 @@
 - Implementation status: Partial, local GroundSim reference implementation
 - Proposed: 2026-12-14
 - Related decisions: ADR-001, ADR-003, ADR-014, ADR-017, ADR-027, ADR-028 and ADR-029
+- See [ADR-031](ADR-031-simmanager-repository.md) (proposed): this ADR would move with SimManager to a new repository at cut-over. Status unchanged.
 
 ## Context
 
