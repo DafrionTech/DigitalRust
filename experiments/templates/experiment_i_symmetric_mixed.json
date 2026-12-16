@@ -9,8 +9,8 @@
   "model_references": {
     "metamodel_id": "digitalrust.examples.groundsim",
     "metamodel_layers": [
-      "docs/simulation/c2sim-core-layer.json",
-      "docs/simulation/c2sim-smx-profile.json",
+      "crates/digitalrust-simulation-c2sim/data/c2sim-core-layer.json",
+      "crates/digitalrust-simulation-c2sim/data/c2sim-smx-profile.json",
       "examples/groundsim/data/ground-metamodel.json",
       "examples/groundsim/data/hybrid/ground-armor-layer.json"
     ],

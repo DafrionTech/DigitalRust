@@ -11,6 +11,7 @@ digitalrust-simulation = { path = "../../crates/digitalrust-simulation" }
 digitalrust-simulation-krabmaga = { path = "../../crates/digitalrust-simulation-krabmaga" }
 digitalrust-simulation-fabric = { path = "../../crates/digitalrust-simulation-fabric" }
 digitalrust-simulation-hybrid = { path = "../../crates/digitalrust-simulation-hybrid" }
+digitalrust-simulation-c2sim = { path = "../../crates/digitalrust-simulation-c2sim" }
 serde = { version = "1", features = ["derive"] }
 serde_json = { version = "1", features = ["float_roundtrip"] }
 

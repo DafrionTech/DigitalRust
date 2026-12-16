@@ -20,8 +20,8 @@
    - Classification vs. runtime state separation: optional `mutability: "descriptor" | "state"` enforced by `Metamodel::validate_transition(&before, &after)` so static descriptors cannot be mutated during simulation ticks.
    - Traceability and composition: optional `semantic_uri` on types, properties, and relationships, and `Metamodel::compose(&[...])` to compose ordered metamodel layers.
 2. **Adopt a three-layer metamodel architecture:**
-   - **Layer 1 (`docs/simulation/c2sim-core-layer.json`):** Domain-independent, DAF-reusable concepts inspired by C2SIM Core (`Entity`, `ActorEntity`, `CollectiveEntity`, `Organization`, `Resource`). Contains zero military terminology.
-   - **Layer 2 (`docs/simulation/c2sim-smx-profile.json`):** Military domain classification profile inspired by C2SIM SMX (`ForceSide`, `MilitaryOrganization`, `MilitaryUnit`, `HostilityStatusCode`, `EchelonCode`, `UnitOperationalStatusCode`) with explicit C2SIM/SMX ontology URIs.
+   - **Layer 1 (`crates/digitalrust-simulation-c2sim/data/c2sim-core-layer.json`, `digitalrust_simulation_c2sim::CORE_LAYER`):** Domain-independent, DAF-reusable concepts inspired by C2SIM Core (`Entity`, `ActorEntity`, `CollectiveEntity`, `Organization`, `Resource`). Contains zero military terminology.
+   - **Layer 2 (`crates/digitalrust-simulation-c2sim/data/c2sim-smx-profile.json`, `digitalrust_simulation_c2sim::SMX_PROFILE`):** Military domain classification profile inspired by C2SIM SMX (`ForceSide`, `MilitaryOrganization`, `MilitaryUnit`, `HostilityStatusCode`, `EchelonCode`, `UnitOperationalStatusCode`) with explicit C2SIM/SMX ontology URIs.
    - **Layer 3 (`examples/groundsim/data/ground-metamodel.json`):** Fictional GroundSim game extension (`GroundUnit <: MilitaryUnit`, `Group <: CollectiveEntity`, `GameZone`, `Environment`, `Position`, `GameResource`). Keeps `destroyed: bool` alongside `operational_status` (`OPR` / `MOPS` / `NOP`) for observer/RCH backwards compatibility.
 3. **Keep Dafrion strictly design-time:** Dafrion's existing RDF/OWL tooling (`oxrdfxml`, `dafrion-store-rdf`, `dafrion-metamodel`) may author, visualize, and export profiles, but Dafrion is never a runtime dependency of `digitalrust-simulation`.
 
@@ -40,6 +40,7 @@
 ## Change history
 
 - 2026-12-11: Owner approved ADR-028 capabilities, 3-layer profile, and `operational_status` + `destroyed` compatibility strategy; implemented and verified with unit/integration tests and Clippy.
+- 2026-12-16: Owner decided that a crate ships layers 1 and 2, so consumers outside the repository (r3akt-simmanager, ADR-031) use them without copying. The two files moved unchanged (same bytes) from `docs/simulation/` to the new `digitalrust-simulation-c2sim` crate, which exposes them as `CORE_LAYER` and `SMX_PROFILE`; no runtime dependency, no other API. The layers themselves are unchanged.
 - 2026-12-13: Proposed amendment below (GroundSim 2.1 opt-in piece layer); owner approval pending. The adopted decision above is unchanged.
 
 ## Proposed amendment: GroundSim 2.1 opt-in piece layer (owner review pending)

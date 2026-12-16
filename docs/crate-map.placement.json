@@ -170,6 +170,51 @@
                   ]
                 }
               ]
+            },
+            {
+              "crate": "digitalrust-simulation-c2sim",
+              "logical": "C2SIM metamodel layers",
+              "purpose": "Ships the C2SIM-aligned core layer and SMX profile of ADR-028.",
+              "functions": [
+                {
+                  "id": "layers",
+                  "name": "Core layer and SMX profile",
+                  "purpose": "The two metamodel layers as JSON text for Metamodel::compose.",
+                  "paths": [
+                    "CORE_LAYER",
+                    "SMX_PROFILE"
+                  ]
+                }
+              ]
+            },
+            {
+              "crate": "digitalrust-simulation-hybrid",
+              "logical": "Hybrid SD/ABM layer",
+              "purpose": "Couples System Dynamics (Simlin) with the agent-based runtime and manages experiments (ADR-029, ADR-030).",
+              "functions": [
+                {
+                  "id": "coupling",
+                  "name": "SD/ABM coupling",
+                  "purpose": "Steps the System Dynamics model and the agents together through declared bindings.",
+                  "paths": [
+                    "coordinator",
+                    "bindings",
+                    "sd"
+                  ]
+                },
+                {
+                  "id": "experiments",
+                  "name": "Experiment management",
+                  "purpose": "Experiment configurations, templates, recorded runs, metrics and analysis.",
+                  "paths": [
+                    "experiment",
+                    "templates",
+                    "runs",
+                    "metrics",
+                    "analysis"
+                  ]
+                }
+              ]
             }
           ]
         },
@@ -191,6 +236,27 @@
                     "GroundRules",
                     "DafBehaviour",
                     "DafRules"
+                  ]
+                },
+                {
+                  "id": "game",
+                  "name": "Hybrid game, agents and tools",
+                  "purpose": "GroundSim 2.x hybrid game, trained agents, MCP players, experiment runs and RCH marker sending (moves to r3akt-simmanager, ADR-031).",
+                  "paths": [
+                    "bench",
+                    "doctrine",
+                    "experiment",
+                    "experiment_manager",
+                    "geography",
+                    "hybrid",
+                    "kind_agents",
+                    "kinds",
+                    "llm_double",
+                    "mcp",
+                    "mlp",
+                    "observation",
+                    "rch",
+                    "result"
                   ]
                 }
               ]
