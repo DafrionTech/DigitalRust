@@ -2,8 +2,8 @@
 
 - Date: 2026-12-16
 - Last reviewed revision: a92c72d
-- Owner/approver: DigitalRust owner; approval pending
-- Decision status: Proposed
+- Owner/approver: DigitalRust owner; approved 2026-12-16
+- Decision status: Adopted
 - Implementation status: Not started
 - Related decisions: ADR-014, ADR-025, ADR-027, ADR-029, ADR-030
 
@@ -11,7 +11,7 @@
 
 SimManager is the Rune app `clients/dionysus-ui-rune/examples/groundsim_hybrid.rs` (4,487 lines) with its modules `examples/experiment_manager/` and `examples/rch_map/` (3,123 lines; 7,610 in all), plus the GroundSim game and tools in `examples/groundsim`: the library, `hybrid_director`, `rch_marker_sender`, the agents and training binaries, scenarios and trained data. The GroundSim experiment templates are in `experiments/` and the documentation is in `docs/simulation/`. SimManager shares its maps with the Reticulum Community Hub over Fabric/LXMF. It is an R3AKT application, not part of DigitalRust's specification scope. [FreeTAKTeam/r3akt-uas](https://github.com/FreeTAKTeam/r3akt-uas) sets the precedent: a standalone EPL-2.0 R3AKT app that pins the shared FreeTAKTeam libraries (RCH, LXMF-rs) by git revision. The earlier plan in [docs/simulation](../simulation/README.md#migration-to-rch) was to copy GroundSim into RCH.
 
-## Decision (proposed)
+## Decision
 
 1. Move the SimManager app and GroundSim (game, director, map sender, data, templates and their documentation) to a new repository, `FreeTAKTeam/r3akt-simmanager`. The name follows `r3akt-uas` and avoids a clash with the existing `FreeTAKTeam/FreeTAKServer-Simulator`.
 2. Keep `digitalrust-simulation`, `digitalrust-simulation-krabmaga`, `digitalrust-simulation-fabric` and `digitalrust-simulation-hybrid` in DigitalRust. The adopted choices of ADR-027 and ADR-029 stand. These crates do not depend on the DigitalRust core, and other DigitalRust code uses them, for example `crates/digitalrust-simulation-hybrid/examples/service_management.rs`.
@@ -20,7 +20,7 @@ SimManager is the Rune app `clients/dionysus-ui-rune/examples/groundsim_hybrid.r
 
 ## Plan
 
-1. The owner approves this ADR.
+1. The owner approves this ADR. Done on 2026-12-16, with the repository name.
 2. Create the repository and import the history. Restructure it as a workspace, with `apps/simmanager` as a real binary instead of an example and `crates/groundsim`. Pin the DigitalRust, RCH and LXMF-rs revisions. Carry over the code-quality rules and agent instructions.
 3. Acceptance in the new repository: tests, Clippy and fmt pass; the app builds and runs; one live map-sharing run on the staging hub succeeds.
 4. Remove the moved code from DigitalRust and leave a pointer in `docs/simulation/`. Update this register, the ADR-025 crate-map placement (it lists `groundsim`) and the workspace members. DigitalRust CI stays green, including the libraries' tests.
@@ -48,12 +48,13 @@ SimManager is the Rune app `clients/dionysus-ui-rune/examples/groundsim_hybrid.r
 
 ## Evidence
 
-None. This ADR is Proposed and nothing is implemented. Phase 3's acceptance run and phase 4's green CI are the evidence required before the status can change.
+None. Nothing is implemented. Phase 3's acceptance run and phase 4's green CI are the evidence required before the status can change.
 
 ## Open owner decisions
 
-Whether the libraries should move later; the repository name; CI authorization; the copyright notices.
+Whether the libraries should move later; CI authorization; the copyright notices. The repository name `FreeTAKTeam/r3akt-simmanager` was approved on 2026-12-16.
 
 ## Change history
 
 - 2026-12-16: Proposed; maintainer approval pending. No code, dependency or interface change.
+- 2026-12-16: Owner approved the ADR and the repository name `FreeTAKTeam/r3akt-simmanager`. Decision status Adopted; implementation status stays Not started. No code, dependency or interface change.

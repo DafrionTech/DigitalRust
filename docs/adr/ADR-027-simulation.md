@@ -29,7 +29,7 @@ Record commands, actual results and remaining gaps in the simulation documentati
 
 - 2026-12-11: Owner approved adoption of ADR-027, including the stated interfaces and dependencies. Implementation status remains Partial; no verification or certification status changed.
 - 2026-12-15: Proposed SimManager map-sharing changes to the experimental sender and director (section below). Proposed, owner review pending; implemented locally and tested offline only; not live-verified.
-- 2026-12-16: See [ADR-031](ADR-031-simmanager-repository.md) (proposed): the RCH map-sharing parts would move with SimManager to a new repository; the library parts stay. Status unchanged.
+- 2026-12-16: See [ADR-031](ADR-031-simmanager-repository.md) (adopted 2026-12-16): the RCH map-sharing parts will move with SimManager to a new repository; the library parts stay. Status unchanged.
 
 ## Proposed geographic observation and RCH integration (owner review pending)
 
