@@ -4,7 +4,7 @@
 - Last reviewed revision: a92c72d
 - Owner/approver: DigitalRust owner; approved 2026-12-16
 - Decision status: Adopted
-- Implementation status: Partial (phases 1, 2 done; phase 3 partly evidenced; phase 4 in this PR, pending its CI; phase 5 not done)
+- Implementation status: Partial (phases 1, 2 done; phase 3 partly evidenced; phase 4 done; phase 5 not done)
 - Related decisions: ADR-014, ADR-025, ADR-027, ADR-029, ADR-030
 
 ## Context
@@ -31,7 +31,7 @@ Status on 2026-12-16:
 - Step 2: done. [FreeTAKTeam/r3akt-simmanager](https://github.com/FreeTAKTeam/r3akt-simmanager) is public, with the moved history; it pins DigitalRust 876e860 (the merge of the `digitalrust-simulation-c2sim` crate, PR #212), RCH and LXMF-rs by revision.
 - Step 3: partly evidenced. In r3akt-simmanager at c99c87c, locally: `cargo fmt --all --check`, `cargo clippy --workspace --all-targets --all-features -- -D warnings` and 131 tests (`cargo test --workspace --all-features`) pass, and `simmanager` builds. Not done: the app was not launched, the live map-sharing run on the staging hub was not made, and that repository has no CI.
 - Owner decision, 2026-12-16: do step 4 before step 3's live run. This changes the plan's order; the live run remains outstanding evidence.
-- Step 4: this PR (removal, pointer in `docs/simulation/README.md`, register, ADR-025 placement, workspace members). Done only when this PR's CI is green.
+- Step 4: done by PR #213 (removal, pointer in `docs/simulation/README.md`, register, ADR-025 placement, workspace members). CI passed on the PR (bad6fe8) and on `main` after the merge (bcecb64): jobs `workspace`, `msrv` and `separate-workspaces`.
 - Step 5: not done. Issue #195 (library) stays here.
 - Open in r3akt-simmanager: the SimManager app depends on the `groundsim` crate to resolve the C2SIM layers when it reads templates (alternatives: resolve them in `digitalrust-simulation-hybrid`'s template reader, an interface change needing review, or a second copy of the resolver); the test `rch_map::tests::supervises_a_fake_sender_through_ready_drain_and_unsent` fails intermittently with "Text file busy" (os error 26).
 
@@ -57,7 +57,7 @@ Status on 2026-12-16:
 
 ## Evidence
 
-Phase 2 and the local part of phase 3 as listed under Plan (local runs, no CI in r3akt-simmanager). Missing: the live map-sharing run (phase 3) and this repository's green CI after the removal (phase 4).
+Phase 2 and the local part of phase 3 as listed under Plan (local runs, no CI in r3akt-simmanager). Phase 4: this repository's CI is green on `main` at bcecb64, after the removal (PR #213). Missing: the app launch and the live map-sharing run (phase 3).
 
 ## Open owner decisions
 
@@ -69,3 +69,4 @@ Whether the libraries should move later; CI authorization; the copyright notices
 - 2026-12-16: Owner approved the ADR and the repository name `FreeTAKTeam/r3akt-simmanager`. Decision status Adopted; implementation status stays Not started. No code, dependency or interface change.
 - 2026-12-16: Owner decided that the ADR-028 C2SIM layers are not copied into the new repository: the new crate `digitalrust-simulation-c2sim` ships them, so decisions 2 and 3 now name five simulation crates consumed by revision. No other dependency or interface change.
 - 2026-12-16: Phase 2 done (r3akt-simmanager public, pinned to DigitalRust 876e860). Phase 3 partly evidenced (local fmt, Clippy, 131 tests, app build; no GUI launch, no live run, no CI). Owner decided to do phase 4 before phase 3's live run; phase 4 implemented in this PR, pending CI. Implementation status Partial. Decision status unchanged.
+- 2026-12-16: Phase 4 done: PR #213 merged (bcecb64), CI green on the PR and on `main`. Phase 3's app launch and live run and phase 5 remain open. Implementation status stays Partial. Decision status unchanged.
