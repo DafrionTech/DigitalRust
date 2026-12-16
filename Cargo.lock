@@ -870,6 +870,7 @@ version = "0.1.0"
 dependencies = [
  "digitalrust-simulation",
  "krabmaga",
+ "serde_json",
 ]
 
 [[package]]
