@@ -217,51 +217,6 @@
               ]
             }
           ]
-        },
-        {
-          "id": "simulation-examples",
-          "name": "Reference domains",
-          "crates": [
-            {
-              "crate": "groundsim",
-              "logical": "GroundSim",
-              "purpose": "Runs fictional ground and DAF-inspired scenarios.",
-              "functions": [
-                {
-                  "id": "domains",
-                  "name": "Reference behavior and rules",
-                  "purpose": "Supplies independent domain behavior and rules.",
-                  "paths": [
-                    "GroundBehaviour",
-                    "GroundRules",
-                    "DafBehaviour",
-                    "DafRules"
-                  ]
-                },
-                {
-                  "id": "game",
-                  "name": "Hybrid game, agents and tools",
-                  "purpose": "GroundSim 2.x hybrid game, trained agents, MCP players, experiment runs and RCH marker sending (moves to r3akt-simmanager, ADR-031).",
-                  "paths": [
-                    "bench",
-                    "doctrine",
-                    "experiment",
-                    "experiment_manager",
-                    "geography",
-                    "hybrid",
-                    "kind_agents",
-                    "kinds",
-                    "llm_double",
-                    "mcp",
-                    "mlp",
-                    "observation",
-                    "rch",
-                    "result"
-                  ]
-                }
-              ]
-            }
-          ]
         }
       ]
     }

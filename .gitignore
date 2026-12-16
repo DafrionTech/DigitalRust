@@ -1,6 +1,5 @@
 /target
 /adapters/seaorm-sqlite/target/
 
-/experiments/local/
-# Generated GroundSim 2.1 eval outputs (large; regenerate locally)
+# Old GroundSim 2.1 eval outputs (GroundSim moved to r3akt-simmanager, ADR-031); kept ignored until removed locally
 docs/simulation/groundsim-2.1/results/

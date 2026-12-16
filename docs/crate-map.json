@@ -1,5 +1,5 @@
 {
-  "commit": "888a4bdb85d97a8a860be473e264871dd8075d12",
+  "commit": "876e8609914fccdb5088b525320bb6b15d84d57f",
   "crates": [
     {
       "binaries": [],
@@ -1295,140 +1295,6 @@
     },
     {
       "binaries": [
-        "bench_hybrid",
-        "geoposition",
-        "groundsim",
-        "groundsim_mcp",
-        "hybrid_director",
-        "observe",
-        "rch_marker_sender",
-        "tournament",
-        "train_diverse_hybrid",
-        "train_mlp",
-        "train_mlp2",
-        "train_mlp2_hybrid",
-        "train_mlp3",
-        "train_mlp3_hybrid",
-        "train_support_hybrid",
-        "train_support_v4",
-        "train_v21",
-        "train_v4_per_unit"
-      ],
-      "dependencies": [
-        "digitalrust-simulation",
-        "digitalrust-simulation-c2sim",
-        "digitalrust-simulation-fabric",
-        "digitalrust-simulation-hybrid",
-        "digitalrust-simulation-krabmaga"
-      ],
-      "functions": [
-        {
-          "id": "groundsim::domains",
-          "name": "Reference behavior and rules",
-          "paths": [
-            {
-              "file": "examples/groundsim/src/lib.rs",
-              "path": "groundsim::GroundBehaviour"
-            },
-            {
-              "file": "examples/groundsim/src/lib.rs",
-              "path": "groundsim::GroundRules"
-            },
-            {
-              "file": "examples/groundsim/src/lib.rs",
-              "path": "groundsim::DafBehaviour"
-            },
-            {
-              "file": "examples/groundsim/src/lib.rs",
-              "path": "groundsim::DafRules"
-            }
-          ],
-          "purpose": "Supplies independent domain behavior and rules.",
-          "uses": [
-            "digitalrust-simulation::world",
-            "groundsim::game"
-          ]
-        },
-        {
-          "id": "groundsim::game",
-          "name": "Hybrid game, agents and tools",
-          "paths": [
-            {
-              "file": "examples/groundsim/src/bench.rs",
-              "path": "groundsim::bench"
-            },
-            {
-              "file": "examples/groundsim/src/doctrine.rs",
-              "path": "groundsim::doctrine"
-            },
-            {
-              "file": "examples/groundsim/src/experiment.rs",
-              "path": "groundsim::experiment"
-            },
-            {
-              "file": "examples/groundsim/src/experiment_manager.rs",
-              "path": "groundsim::experiment_manager"
-            },
-            {
-              "file": "examples/groundsim/src/geography.rs",
-              "path": "groundsim::geography"
-            },
-            {
-              "file": "examples/groundsim/src/hybrid.rs",
-              "path": "groundsim::hybrid"
-            },
-            {
-              "file": "examples/groundsim/src/kind_agents.rs",
-              "path": "groundsim::kind_agents"
-            },
-            {
-              "file": "examples/groundsim/src/kinds.rs",
-              "path": "groundsim::kinds"
-            },
-            {
-              "file": "examples/groundsim/src/llm_double.rs",
-              "path": "groundsim::llm_double"
-            },
-            {
-              "file": "examples/groundsim/src/mcp.rs",
-              "path": "groundsim::mcp"
-            },
-            {
-              "file": "examples/groundsim/src/mlp.rs",
-              "path": "groundsim::mlp"
-            },
-            {
-              "file": "examples/groundsim/src/observation.rs",
-              "path": "groundsim::observation"
-            },
-            {
-              "file": "examples/groundsim/src/rch.rs",
-              "path": "groundsim::rch"
-            },
-            {
-              "file": "examples/groundsim/src/result.rs",
-              "path": "groundsim::result"
-            }
-          ],
-          "purpose": "GroundSim 2.x hybrid game, trained agents, MCP players, experiment runs and RCH marker sending (moves to r3akt-simmanager, ADR-031).",
-          "uses": [
-            "digitalrust-simulation-fabric::events",
-            "digitalrust-simulation-hybrid::coupling",
-            "digitalrust-simulation-hybrid::experiments",
-            "digitalrust-simulation-krabmaga::engine",
-            "digitalrust-simulation::world",
-            "groundsim::domains"
-          ]
-        }
-      ],
-      "group": "simulation-examples",
-      "layer": "simulation",
-      "logical": "GroundSim",
-      "name": "groundsim",
-      "purpose": "Runs fictional ground and DAF-inspired scenarios."
-    },
-    {
-      "binaries": [
         "xtask"
       ],
       "dependencies": [
@@ -1538,13 +1404,6 @@
           ],
           "id": "simulation-core",
           "name": "Simulation runtime"
-        },
-        {
-          "crates": [
-            "groundsim"
-          ],
-          "id": "simulation-examples",
-          "name": "Reference domains"
         }
       ],
       "id": "simulation",

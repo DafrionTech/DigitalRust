@@ -5,6 +5,7 @@
 - Owner/approver: DigitalRust owner; approved 2026-12-11
 - Decision status: Adopted
 - Implementation status: Partial (local proof of concept; see [report](../simulation/README.md))
+- Location (2026-12-16, ADR-031): the library parts (`digitalrust-simulation`, `-krabmaga`, `-fabric`) and their tests stay here. GroundSim, the RCH marker sender and the SimManager map control, with the evidence recorded for them, are in [r3akt-simmanager](https://github.com/FreeTAKTeam/r3akt-simmanager), which owns and maintains the RCH map-sharing parts below (ADR-031 decision 4); a reference copy of this ADR is there. Paths `examples/groundsim/…`, `experiments/…`, `docs/simulation/groundsim-2.1/…` and `clients/dionysus-ui-rune/examples/{groundsim_hybrid.rs,experiment_manager,rch_map}` in this record are historical; that code is now under `crates/groundsim/`, `experiments/` and `apps/simmanager/` there.
 
 ## Context
 
@@ -30,6 +31,7 @@ Record commands, actual results and remaining gaps in the simulation documentati
 - 2026-12-11: Owner approved adoption of ADR-027, including the stated interfaces and dependencies. Implementation status remains Partial; no verification or certification status changed.
 - 2026-12-15: Proposed SimManager map-sharing changes to the experimental sender and director (section below). Proposed, owner review pending; implemented locally and tested offline only; not live-verified.
 - 2026-12-16: See [ADR-031](ADR-031-simmanager-repository.md) (adopted 2026-12-16): the RCH map-sharing parts will move with SimManager to a new repository; the library parts stay. Status unchanged.
+- 2026-12-16: ADR-031 phase 4: GroundSim, the RCH marker sender and the SimManager map control were removed from this repository; they live in r3akt-simmanager, which now maintains the RCH map-sharing sections (geographic observation, SimManager map sharing). Library decision and status unchanged.
 
 ## Proposed geographic observation and RCH integration (owner review pending)
 
@@ -38,6 +40,8 @@ The owner requested real-coordinate, 100-metre square movement displayed on the 
 Before treating remote delivery as qualified, review the transport, exercise authorization and isolation, marker lifecycle, recovery/order, and projection accuracy with the RCH owner. The existing RCH durable inbox rejects unknown required event types, and ordinary RCH markers are not isolated merely by labeling them synthetic. Preserve the existing Fabric and RCH wire contracts; do not inject the prototype event into the operational inbox. On 2026-12-11, one exercise run reached the user-confirmed exercise-only RCH over Reticulum TCP: its returned marker events confirmed 10 creations and 49 position updates. A later run returned six X03 log-entry and six 500 km marker-move confirmations. The user did not see timely map changes; inspected RCH UI code polls markers every 60 seconds, but the deployed UI version was not established. These exercises do not qualify mesh/radio delivery, rendered display, recovery, load, or operational use.
 
 ## Proposed SimManager map sharing: sender and director interfaces (2026-12-15, owner review pending)
+
+Ownership moved to [r3akt-simmanager](https://github.com/FreeTAKTeam/r3akt-simmanager) on 2026-12-16 (ADR-031 decision 4): the implementation and any further decision on this section are maintained there. Kept here as history; status as recorded below.
 
 Proposed, not adopted. Implemented locally in `examples/groundsim` and tested offline with a fake transport; nothing here was run against a daemon, hub or map. Related: ADR-029 (GroundSim 2.1 roster and boards), ADR-030 (live runs stay distinct from accelerated batch runs, which still reject a broker), ADR-014/020 (the Rune supervisor control, below), ADR-001/004/005 (Fabric stays in the consumer; no Fabric SDK in the portable core or Rune). No new dependency; the `rch-live` feature and its pins are unchanged.
 

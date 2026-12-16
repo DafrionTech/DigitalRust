@@ -1,6 +1,6 @@
 # GroundSim 2.0 System Dynamics Diagrams
 
-Authoritative equations live in `examples/groundsim/data/hybrid/groundsim-resources.xmile`. Each fictional organization (`red`, `blue`) instantiates the symmetric stock-and-flow and feedback structure below.
+Authoritative equations live in `crates/groundsim/data/hybrid/groundsim-resources.xmile` in [r3akt-simmanager](https://github.com/FreeTAKTeam/r3akt-simmanager) (moved from `examples/groundsim`, ADR-031). Each fictional organization (`red`, `blue`) instantiates the symmetric stock-and-flow and feedback structure below.
 
 ## 1. Stock-and-Flow Diagram (per organization)
 
