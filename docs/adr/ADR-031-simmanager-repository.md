@@ -14,8 +14,8 @@ SimManager is the Rune app `clients/dionysus-ui-rune/examples/groundsim_hybrid.r
 ## Decision
 
 1. Move the SimManager app and GroundSim (game, director, map sender, data, templates and their documentation) to a new repository, `FreeTAKTeam/r3akt-simmanager`. The name follows `r3akt-uas` and avoids a clash with the existing `FreeTAKTeam/FreeTAKServer-Simulator`.
-2. Keep `digitalrust-simulation`, `digitalrust-simulation-krabmaga`, `digitalrust-simulation-fabric` and `digitalrust-simulation-hybrid` in DigitalRust. The adopted choices of ADR-027 and ADR-029 stand. These crates do not depend on the DigitalRust core, and other DigitalRust code uses them, for example `crates/digitalrust-simulation-hybrid/examples/service_management.rs`.
-3. The new repository pins a DigitalRust git revision. From it, it uses the four simulation crates, `dionysus-theme`, `dionysus-visualization` and `dionysus-ui-rune` (for `architecture_view` and `render::Skin`). No code is copied, so no business logic is duplicated. Both repositories are EPL-2.0, so nothing is relicensed. The history of the moved paths is imported with `git filter-repo`.
+2. Keep `digitalrust-simulation`, `digitalrust-simulation-krabmaga`, `digitalrust-simulation-fabric`, `digitalrust-simulation-hybrid` and `digitalrust-simulation-c2sim` (the ADR-028 C2SIM core layer and SMX profile, which GroundSim composes) in DigitalRust. The adopted choices of ADR-027 and ADR-029 stand. These crates do not depend on the DigitalRust core, and other DigitalRust code uses them, for example `crates/digitalrust-simulation-hybrid/examples/service_management.rs`.
+3. The new repository pins a DigitalRust git revision. From it, it uses the five simulation crates, `dionysus-theme`, `dionysus-visualization` and `dionysus-ui-rune` (for `architecture_view` and `render::Skin`). No code is copied, so no business logic is duplicated. Both repositories are EPL-2.0, so nothing is relicensed. The history of the moved paths is imported with `git filter-repo`.
 4. ADR ownership: the RCH map-sharing parts of ADR-027 and all of ADR-030 move with the code. ADR-029 and the library parts of ADR-027 stay. Until cut-over these ADRs stay here with their current status.
 
 ## Plan
@@ -58,3 +58,4 @@ Whether the libraries should move later; CI authorization; the copyright notices
 
 - 2026-12-16: Proposed; maintainer approval pending. No code, dependency or interface change.
 - 2026-12-16: Owner approved the ADR and the repository name `FreeTAKTeam/r3akt-simmanager`. Decision status Adopted; implementation status stays Not started. No code, dependency or interface change.
+- 2026-12-16: Owner decided that the ADR-028 C2SIM layers are not copied into the new repository: the new crate `digitalrust-simulation-c2sim` ships them, so decisions 2 and 3 now name five simulation crates consumed by revision. No other dependency or interface change.

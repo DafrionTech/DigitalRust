@@ -133,3 +133,4 @@ Option 3.
   draws crates and functions with their DAF stereotypes and ADR-024 decorators, each switchable;
   Dafrion Studio offers both switches in the map's settings. No new dependency or wire change.
 - 2026-12-11: Added the proposed simulation crates and GroundSim to the existing placement and regenerated the map; the map contract and generator are unchanged (ADR-027).
+- 2026-12-16: Added `digitalrust-simulation-c2sim` (ADR-028, ADR-031) to the placement, together with the previously unplaced `digitalrust-simulation-hybrid` and GroundSim's public modules, without which the generator refused to write; regenerated the map. The map contract and generator are unchanged.

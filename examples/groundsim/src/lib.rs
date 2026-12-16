@@ -24,14 +24,10 @@ use std::collections::BTreeMap;
 
 /// Load and compose the 3-layer GroundSim metamodel: C2SIM Core -> SMX Profile -> GroundSim Game Extension.
 pub fn load_ground_metamodel() -> Result<Metamodel, String> {
-    let core: Metamodel = serde_json::from_str(include_str!(
-        "../../../docs/simulation/c2sim-core-layer.json"
-    ))
-    .map_err(|e| format!("invalid core metamodel: {e}"))?;
-    let smx: Metamodel = serde_json::from_str(include_str!(
-        "../../../docs/simulation/c2sim-smx-profile.json"
-    ))
-    .map_err(|e| format!("invalid SMX profile: {e}"))?;
+    let core: Metamodel = serde_json::from_str(digitalrust_simulation_c2sim::CORE_LAYER)
+        .map_err(|e| format!("invalid core metamodel: {e}"))?;
+    let smx: Metamodel = serde_json::from_str(digitalrust_simulation_c2sim::SMX_PROFILE)
+        .map_err(|e| format!("invalid SMX profile: {e}"))?;
     let game: Metamodel = serde_json::from_str(include_str!("../data/ground-metamodel.json"))
         .map_err(|e| format!("invalid GroundSim metamodel: {e}"))?;
     Metamodel::compose(&[&core, &smx, &game])

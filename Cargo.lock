@@ -843,6 +843,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "digitalrust-simulation-c2sim"
+version = "0.1.0"
+dependencies = [
+ "digitalrust-simulation",
+ "serde_json",
+]
+
+[[package]]
 name = "digitalrust-simulation-fabric"
 version = "0.1.0"
 dependencies = [
@@ -1326,6 +1334,7 @@ version = "0.1.0"
 dependencies = [
  "base64 0.22.1",
  "digitalrust-simulation",
+ "digitalrust-simulation-c2sim",
  "digitalrust-simulation-fabric",
  "digitalrust-simulation-hybrid",
  "digitalrust-simulation-krabmaga",
