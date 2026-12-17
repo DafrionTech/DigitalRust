@@ -26,6 +26,7 @@ To experiment with autonomous agents operating under finite shared resources, in
 3. **Integrate `simlin-engine` behind a replaceable adapter:**
    - Pin `simlin-engine` (Apache-2.0) to the same revision used by Dafrion (`https://github.com/bpowers/simlin`, rev `40ae5e95f3b9a421405d26eb3cce257b33c19b4f`, `default-features = false`).
    - Use `simlin_engine::open_xmile` + `compile_sim` + incremental `Vm` stepping (`run_initials`, `run_until`, `get_value_now`, `set_value` on constant auxiliary inputs) under Euler integration so XMILE remains the single authoritative equation format.
+   - Clarification (2026-12-17, maintainer review pending): every `Vm` the adapter creates (first load, the overridable-input probe, `apply_initial_inputs`, `reset`) carries the conveyor and queue plans of `compile_sim`'s `SimBuild` (`set_conveyor_plans`, `set_queue_plans`), as Simlin's own `build_vm` does and as Dafrion's `dafrion-dynamics` engine wrapper does. Without them an XMILE conveyor loads but never discharges. A slot the conveyor or queue pass writes is not an overridable input.
 4. **Enforce single source of truth and conservation invariants:**
    - Shared resource stocks are authoritative in Simlin; individual entity inventories and health are authoritative in DigitalRust ABM. The same quantity is never independently maintained in both engines.
    - Resource transfers (stock -> entity inventory) are distinct from consumption (entity inventory -> spent) to prevent double counting.
@@ -59,6 +60,7 @@ Initial Experiment Manager characterization reproduced a lost withdrawal pulse w
 - 2026-12-12: Owner approved adoption of ADR-029 (`digitalrust-simulation-hybrid`, `simlin-engine` rev `40ae5e95`, Rune visualization).
 - 2026-12-13: Proposed amendment below (GroundSim 2.1 heterogeneous game environment); owner approval pending. The adopted decision above is unchanged.
 - 2026-12-16: ADR-031 phase 4: the GroundSim reference implementation left this repository for r3akt-simmanager; the library stays. Decision and statuses unchanged; the location of implementation and evidence is stated above.
+- 2026-12-17: Fix, maintainer review pending: `SimlinAdapter` kept only `SimBuild::compiled` and built its VMs with `Vm::new`, so XMILE conveyors (and queues) never moved and the probe reported a conveyor outflow as overridable. The adapter now keeps the whole `SimBuild` and attaches its conveyor and queue plans to every VM (`sd.rs`, `new_vm`). No new dependency, trait or wire change; the Euler rule and the pinned `simlin-engine` revision are unchanged. Behaviour change for consumers: a model with a conveyor or queue now runs it, and `is_overridable`/`write_input` refuse the slots those passes write. Models without conveyors or queues are unaffected. Evidence: unit tests `sd::tests::{conveyor_discharges, conveyor_discharges_after_reset, conveyor_discharges_after_initial_inputs, probe_does_not_admit_conveyor_slots}` (local, not certification). Decision and implementation status unchanged.
 
 ## Proposed amendment: GroundSim 2.1 heterogeneous game environment (owner review pending)
 
