@@ -1,10 +1,10 @@
 # ADR-032: Move the simulation libraries to a DafrionTech simulation foundation and share one SD engine with Dafrion
 
 - Date: 2026-12-17
-- Last reviewed revision: ae94203
+- Last reviewed revision: 06826d0
 - Owner/approver: DigitalRust owner; approved 2026-12-17
 - Decision status: Adopted
-- Implementation status: Not started
+- Implementation status: Partial (step 2 done except CI)
 - Related decisions: ADR-025, ADR-027, ADR-028, ADR-029, ADR-030, ADR-031
 
 ## Context
@@ -34,6 +34,12 @@ The owner wants a reusable simulator, separate from the battle, that runs other 
    - an unchanged record digest for the TELUS case
    - no slowdown of a 200-member run
 
+Status on 2026-12-17:
+
+- Step 1: done. The owner approved this ADR, the name `DafrionTech/dafrion-sim`, EPL-2.0 and a public repository.
+- Step 2: done except CI. [DafrionTech/dafrion-sim](https://github.com/DafrionTech/dafrion-sim) is public at f49aabe. It holds the five crates with their history (36 commits, filtered from `main` at 06826d0 with `git filter-branch`), byte-identical to this repository's copies, and `Cargo.lock` pruned from this repository's with no version change. Locally, on toolchain 1.99.1: fmt, Clippy `-D warnings`, 41 tests (1 ignored, as here) and the `service_management` example pass. No CI workflow, pending the owner's authorization.
+- Steps 3 to 6: not started.
+
 ## Consequences and risks
 
 - DigitalRust no longer contains simulation. Its CI loses the `service_management` run and the libraries' tests, which move with the crates.
@@ -50,7 +56,7 @@ The owner wants a reusable simulator, separate from the battle, that runs other 
 
 ## Evidence
 
-None yet.
+Step 2: local runs in dafrion-sim at f49aabe, as listed under Plan. There is no CI there yet.
 
 ## Open owner decisions
 
@@ -61,3 +67,4 @@ EPL-2.0 for the repository approved 2026-12-17. Open: CI authorization; copyrigh
 - 2026-12-17: Proposed. No code, dependency, interface or wire change.
 - 2026-12-17: Owner chose the repository name `DafrionTech/dafrion-sim`. Decision status stays Proposed.
 - 2026-12-17: Owner approved ADR-032, the name `DafrionTech/dafrion-sim`, EPL-2.0 and a public repository. Decision status Adopted; implementation status Not started.
+- 2026-12-17: Step 2 done except CI: dafrion-sim created and the crates imported unchanged. Implementation status Partial.
