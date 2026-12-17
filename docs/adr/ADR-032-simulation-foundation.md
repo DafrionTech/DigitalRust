@@ -38,7 +38,8 @@ Status on 2026-12-17:
 
 - Step 1: done. The owner approved this ADR, the name `DafrionTech/dafrion-sim`, EPL-2.0 and a public repository.
 - Step 2: done except CI. [DafrionTech/dafrion-sim](https://github.com/DafrionTech/dafrion-sim) is public at f49aabe. It holds the five crates with their history (36 commits, filtered from `main` at 06826d0 with `git filter-branch`), byte-identical to this repository's copies, and `Cargo.lock` pruned from this repository's with no version change. Locally, on toolchain 1.99.1: fmt, Clippy `-D warnings`, 41 tests (1 ignored, as here) and the `service_management` example pass. No CI workflow, pending the owner's authorization.
-- Steps 3 to 6: not started.
+- Step 3: implemented, not merged. [r3akt-simmanager PR #1](https://github.com/FreeTAKTeam/r3akt-simmanager/pull/1) pins dafrion-sim f49aabe for the five crates and keeps DigitalRust 876e860 for the Dionysus crates and Rune. `Cargo.lock` changes only those five sources. Locally: fmt, Clippy, 131 tests and the `simmanager` build pass. The app was not launched, and there is no CI there.
+- Steps 4 to 6: not started.
 
 ## Consequences and risks
 
@@ -68,3 +69,4 @@ EPL-2.0 for the repository approved 2026-12-17. Open: CI authorization; copyrigh
 - 2026-12-17: Owner chose the repository name `DafrionTech/dafrion-sim`. Decision status stays Proposed.
 - 2026-12-17: Owner approved ADR-032, the name `DafrionTech/dafrion-sim`, EPL-2.0 and a public repository. Decision status Adopted; implementation status Not started.
 - 2026-12-17: Step 2 done except CI: dafrion-sim created and the crates imported unchanged. Implementation status Partial.
+- 2026-12-17: Step 3 implemented in r3akt-simmanager PR #1, not merged.
