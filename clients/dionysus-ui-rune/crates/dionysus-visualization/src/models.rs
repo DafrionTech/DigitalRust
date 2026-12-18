@@ -7,8 +7,8 @@
 //!   drawn column to column (#99).
 //! - [`dependency`] reads a [`Graph`] (ImpactView's, #62) and reuses its strongly connected
 //!   components to count cycles (#100).
-//! - [`integration`] and [`sbgn`] lay out a [`Landscape`], ArchitectureCanvas's own snapshot
-//!   (#102, #104).
+//! - [`integration`], [`sbgn`] and [`stock_flow`] lay out a [`Landscape`], ArchitectureCanvas's
+//!   own snapshot (#102, #104; the stock and flow diagram has no tracker issue).
 //! - [`trace`] and [`matrix`] take small typed snapshots of their own, because no existing model
 //!   holds requirements or permissions (#101, #103).
 //!
@@ -1096,6 +1096,194 @@ pub(crate) fn sbgn(l: &Landscape) -> Result<Figure, String> {
     Ok(finish(Notation::Sbgn, &l.title, blocks, wires, legend))
 }
 
+// ---- Stock and flow diagram (system dynamics) ----
+
+/// The component kinds a stock and flow diagram draws.
+const STOCK_FLOW_KINDS: [&str; 4] = ["stock", "flow", "cloud", "auxiliary"];
+const VALVE: f32 = 28.0;
+
+/// `l` as a stock and flow diagram: stocks (kind "stock", boxes: amounts that accumulate),
+/// flows (kind "flow", small valves, the name under them: rates), clouds (kind "cloud", sources
+/// or sinks outside the model) and auxiliaries (kind "auxiliary", ellipses: computed values).
+/// Links of kind "flow" carry material between a valve and a stock or cloud; links of kind
+/// "influence" (dashed) carry information into a flow or an auxiliary. Laid out left to right
+/// by material flow only; an influence against it runs over the top, and a component with no
+/// material flow sits one column left of what it influences. Scopes (sectors) frame the map.
+pub(crate) fn stock_flow(l: &Landscape) -> Result<Figure, String> {
+    let kind_of = |id: &str| l.component(id).map(|c| c.kind.as_str()).unwrap_or("");
+    for c in &l.components {
+        if !STOCK_FLOW_KINDS.contains(&c.kind.as_str()) {
+            return Err(format!("{}'s kind \"{}\" is not stock, flow, cloud or auxiliary", c.name, c.kind));
+        }
+    }
+    for k in &l.links {
+        let (a, b) = (kind_of(&k.from), kind_of(&k.to));
+        match k.kind.as_str() {
+            "flow" => {
+                let level = |x: &str| x == "stock" || x == "cloud";
+                if !((level(a) && b == "flow") || (a == "flow" && level(b))) {
+                    return Err(format!("{} joins {} and {}: a material flow joins a stock or cloud and a flow; put a flow between them", k.id, l.name(&k.from), l.name(&k.to)));
+                }
+            }
+            "influence" => {
+                if a == "cloud" || !(b == "flow" || b == "auxiliary") {
+                    return Err(format!("{} runs from {} to {}: an influence runs from a stock, flow or auxiliary to a flow or auxiliary", k.id, l.name(&k.from), l.name(&k.to)));
+                }
+            }
+            other => return Err(format!("{}'s kind \"{other}\" is not flow or influence", k.id)),
+        }
+    }
+    let n = l.components.len();
+    let index = |id: &str| l.components.iter().position(|c| c.id == id);
+    let material = |k: &&Link| k.kind == "flow";
+    // Ranked by material flow only: influences do not move a stock.
+    let mut rank = vec![0usize; n];
+    for _ in 0..n {
+        for k in l.links.iter().filter(material) {
+            if let (Some(a), Some(b)) = (index(&k.from), index(&k.to))
+                && rank[b] <= rank[a]
+                && rank[a] + 1 < n
+            {
+                rank[b] = rank[a] + 1;
+            }
+        }
+    }
+    // A component with no material flow sits just left of what it influences.
+    let free: Vec<usize> = (0..n).filter(|&i| !l.links.iter().filter(material).any(|k| k.from == l.components[i].id || k.to == l.components[i].id)).collect();
+    for _ in 0..free.len() {
+        for &i in &free {
+            if let Some(min) = l.links.iter().filter(|k| k.from == l.components[i].id).filter_map(|k| index(&k.to)).map(|j| rank[j]).min() {
+                rank[i] = min.saturating_sub(1);
+            }
+        }
+    }
+    let lines = |c: &Component| wrap(&c.name, 22);
+    // The slot a component takes in its column: a valve's includes its name underneath.
+    let size = |c: &Component| match c.kind.as_str() {
+        "flow" => (VALVE.max(text_w(&c.name, 9.0, false) + 4.0).ceil(), VALVE + 4.0 + LABEL_H),
+        "cloud" => (VALVE, VALVE),
+        "auxiliary" => crate::kit::around(&Outline::Ellipse, (lines(c).iter().map(|s| text_w(s, 10.0, false)).fold(0.0, f32::max), lines(c).len() as f32 * 13.0), (72.0, 36.0)),
+        _ => {
+            let (w, h) = node_size(c, "");
+            (w.max(120.0), h)
+        }
+    };
+    let ranks = rank.iter().copied().max().map_or(0, |x| x + 1);
+    let targets = |c: usize| l.links.iter().filter(|k| index(&k.from).is_some_and(|a| rank[a] == c)).map(|k| k.to.as_str()).collect::<BTreeSet<_>>().into_iter().collect::<Vec<_>>();
+    let mut col_x = Vec::new();
+    let mut x = SCOPE_PAD;
+    for c in 0..ranks {
+        col_x.push(x);
+        let w = (0..n).filter(|&i| rank[i] == c).map(|i| size(&l.components[i]).0).fold(0.0, f32::max);
+        x += w + 40.0 + targets(c).len() as f32 * 10.0;
+    }
+    let heights: Vec<f32> = (0..ranks).map(|c| (0..n).filter(|&i| rank[i] == c).map(|i| size(&l.components[i]).1 + 28.0).sum::<f32>() - 28.0).collect();
+    let tallest = heights.iter().copied().fold(0.0, f32::max);
+    let mut slot = vec![Rect::default(); n];
+    for c in 0..ranks {
+        let w = (0..n).filter(|&i| rank[i] == c).map(|i| size(&l.components[i]).0).fold(0.0, f32::max);
+        let mut y = SCOPE_TOP + 16.0 + (tallest - heights[c]) / 2.0;
+        for i in (0..n).filter(|&i| rank[i] == c) {
+            let (cw, ch) = size(&l.components[i]);
+            slot[i] = r(col_x[c] + (w - cw) / 2.0, y, cw, ch);
+            y += ch + 28.0;
+        }
+    }
+    // What wires meet: a valve is its bowtie at the top of its slot.
+    let at: Vec<Rect> = (0..n).map(|i| if l.components[i].kind == "flow" { r(slot[i].x + (slot[i].w - VALVE) / 2.0, slot[i].y, VALVE, VALVE) } else { slot[i] }).collect();
+    let mut blocks = Vec::new();
+    let all = slot.iter().skip(1).fold(slot.first().copied().unwrap_or_default(), |a, b| crate::architecture::union(a, *b));
+    let frame = r(0.0, 0.0, right(&all) + SCOPE_PAD, bottom(&all) + SCOPE_PAD);
+    for s in &l.scopes {
+        blocks.push(scope_block(s, frame, 1, false));
+    }
+    let focal = |c: &Component| if c.focal { ", focal" } else { "" };
+    for (i, c) in l.components.iter().enumerate() {
+        let a = at[i];
+        match c.kind.as_str() {
+            "flow" => {
+                let (cx, cy) = (a.x + a.w / 2.0, a.y + a.h / 2.0);
+                let bowtie = Outline::Polygon(vec![pt(a.x, a.y), pt(cx, cy - 2.0), pt(right(&a), a.y), pt(right(&a), bottom(&a)), pt(cx, cy + 2.0), pt(a.x, bottom(&a))]);
+                blocks.push(Block { shape: bowtie, id: c.id.clone(), source: Source::Element(c.id.clone()), role: Role::Node, rect: a, runs: Vec::new(), depth: 1, dashed: false, accent: c.focal, name: format!("Flow {}{}", c.name, focal(c)) });
+                let under = r(slot[i].x, bottom(&a) + 4.0, slot[i].w, LABEL_H);
+                blocks.push(Block { shape: Outline::Text, id: format!("{}/label", c.id), source: Source::ViewOnly, role: Role::Band, rect: under, runs: vec![run(under, c.name.clone(), 9.0, c.focal, Align::Middle, Tone::Strong)], depth: 0, dashed: false, accent: false, name: c.name.clone() });
+            }
+            "cloud" => blocks.push(Block { shape: Outline::Ellipse, id: c.id.clone(), source: Source::Element(c.id.clone()), role: Role::Node, rect: a, runs: vec![run(a, "∅", 11.0, false, Align::Middle, Tone::Weak)], depth: 2, dashed: true, accent: false, name: format!("Source or sink {}", c.name) }),
+            "auxiliary" => {
+                let ls = lines(c);
+                let top = a.y + (a.h - ls.len() as f32 * 13.0) / 2.0;
+                let inner = crate::kit::inner(&Outline::Ellipse, a);
+                let runs = ls.into_iter().enumerate().map(|(j, s)| run(r(inner.x, top + j as f32 * 13.0, inner.w, 13.0), s, 10.0, false, Align::Middle, Tone::Strong)).collect();
+                blocks.push(Block { shape: Outline::Ellipse, id: c.id.clone(), source: Source::Element(c.id.clone()), role: Role::Node, rect: a, runs, depth: 0, dashed: false, accent: c.focal, name: format!("Auxiliary {}{}", c.name, focal(c)) });
+            }
+            _ => {
+                let mut b = place(c, a);
+                if let Some(first) = b.first_mut() {
+                    first.name = format!("Stock {}", first.name);
+                }
+                blocks.extend(b);
+            }
+        }
+    }
+    // Ports fan along the side a link leaves or enters; each target owns a lane in its gap.
+    let mut outs: BTreeMap<usize, Vec<usize>> = BTreeMap::new();
+    let mut ins: BTreeMap<usize, Vec<usize>> = BTreeMap::new();
+    for (k, link) in l.links.iter().enumerate() {
+        if let (Some(a), Some(b)) = (index(&link.from), index(&link.to)) {
+            outs.entry(a).or_default().push(k);
+            ins.entry(b).or_default().push(k);
+        }
+    }
+    let ends = |v: &mut Vec<usize>, far: &dyn Fn(&Link) -> usize| v.sort_by(|&p, &q| at[far(&l.links[p])].y.total_cmp(&at[far(&l.links[q])].y));
+    for v in outs.values_mut() {
+        ends(v, &|k| index(&k.to).unwrap_or(0));
+    }
+    for v in ins.values_mut() {
+        ends(v, &|k| index(&k.from).unwrap_or(0));
+    }
+    let mut wires = Vec::new();
+    let mut over = 0usize;
+    for (k, link) in l.links.iter().enumerate() {
+        let (Some(a), Some(b)) = (index(&link.from), index(&link.to)) else { continue };
+        let oa = spread(outs[&a].iter().position(|&x| x == k).unwrap_or(0), outs[&a].len(), 12.0, at[a].h);
+        let ob = spread(ins[&b].iter().position(|&x| x == k).unwrap_or(0), ins[&b].len(), 12.0, at[b].h);
+        let points = if rank[b] > rank[a] {
+            let col_right = (0..n).filter(|&i| rank[i] == rank[a]).map(|i| right(&slot[i])).fold(0.0, f32::max);
+            let lane = col_right + 20.0 + targets(rank[a]).iter().position(|t| *t == link.to).unwrap_or(0) as f32 * 10.0;
+            ortho(&at[a], &at[b], lane, oa, ob)
+        } else {
+            // shortcut: against the flow runs over the top, clear only for the top item of each column; route around properly if real models need it.
+            let y = SCOPE_TOP + 4.0 - over as f32 * 8.0;
+            over += 1;
+            let (s, t) = (pt(at[a].x + at[a].w / 2.0 + oa, at[a].y), pt(at[b].x + at[b].w / 2.0 + ob, at[b].y));
+            vec![s, pt(s.x, y), pt(t.x, y), t]
+        };
+        let mut w = wire(&link.id, points, None, format!("{}: {} to {}{}", link.kind, l.name(&link.from), l.name(&link.to), if link.focal { ", focal" } else { "" }));
+        w.dashed = link.kind == "influence";
+        w.accent = link.focal;
+        wires.push(w);
+    }
+    let kinds = |kind: &str| l.components.iter().any(|c| c.kind == kind);
+    let mut legend = vec![(Swatch::Box, "stock: an amount that accumulates".to_owned()), (Swatch::StrongBox, "valve: a flow, the rate that fills or drains a stock".into())];
+    if kinds("cloud") {
+        legend.push((Swatch::DashedBox, "cloud: a source or sink outside the model".into()));
+    }
+    if kinds("auxiliary") {
+        legend.push((Swatch::Box, "ellipse: an auxiliary, a value computed from others".into()));
+    }
+    legend.push((Swatch::Line, "solid arrow: what flows".into()));
+    if l.links.iter().any(|k| k.kind == "influence") {
+        legend.push((Swatch::Dashed, "dashed arrow: an influence on a rate".into()));
+    }
+    if !l.scopes.is_empty() {
+        legend.push((Swatch::Box, "sector".into()));
+    }
+    if l.components.iter().any(|c| c.focal) || l.links.iter().any(|k| k.focal) {
+        legend.push((Swatch::AccentBox, "what the model exists to show".into()));
+    }
+    Ok(finish(Notation::StockFlow, &l.title, blocks, wires, legend))
+}
+
 // ---- Fixtures: one generic example per diagram, no app behind them ----
 
 fn comp(id: &str, name: &str, kind: &str, scope: &str, tag: &str, note: &str) -> Component {
@@ -1187,6 +1375,43 @@ pub fn carotenoid_cleavage() -> Landscape {
     Landscape { title: "Carotenoid cleavage (illustrative)".into(), axis: String::new(), scopes: vec![Scope { id: "cyt".into(), name: "Cytosol".into(), kind: "compartment".into(), ..Scope::default() }], components, links }
 }
 
+/// A town's population and workforce as a stock and flow diagram: births and deaths fill and
+/// drain the population, hiring and attrition the workforce; the population drives its own
+/// births and deaths, two auxiliaries set the rates.
+pub fn town_population() -> Landscape {
+    let mut components = vec![
+        comp("born", "births source", "cloud", "town", "", ""),
+        comp("births", "births", "flow", "town", "", ""),
+        comp("pop", "Population", "stock", "town", "", "residents"),
+        comp("deaths", "deaths", "flow", "town", "", ""),
+        comp("died", "deaths sink", "cloud", "town", "", ""),
+        comp("fert", "birth rate", "auxiliary", "town", "", ""),
+        comp("market", "labour market", "cloud", "town", "", ""),
+        comp("hiring", "hiring", "flow", "town", "", ""),
+        comp("staff", "Workforce", "stock", "town", "", "people employed"),
+        comp("attrition", "attrition", "flow", "town", "", ""),
+        comp("left", "leavers", "cloud", "town", "", ""),
+        comp("quit", "quit rate", "auxiliary", "town", "", ""),
+    ];
+    components[2].focal = true;
+    let links = vec![
+        link("f1", "flow", "born", "births", ""),
+        link("f2", "flow", "births", "pop", ""),
+        link("f3", "flow", "pop", "deaths", ""),
+        link("f4", "flow", "deaths", "died", ""),
+        link("f5", "flow", "market", "hiring", ""),
+        link("f6", "flow", "hiring", "staff", ""),
+        link("f7", "flow", "staff", "attrition", ""),
+        link("f8", "flow", "attrition", "left", ""),
+        link("i1", "influence", "pop", "births", ""),
+        link("i2", "influence", "pop", "deaths", ""),
+        link("i3", "influence", "fert", "births", ""),
+        link("i4", "influence", "staff", "attrition", ""),
+        link("i5", "influence", "quit", "attrition", ""),
+    ];
+    Landscape { title: "Town population and workforce (illustrative)".into(), axis: String::new(), scopes: vec![Scope { id: "town".into(), name: "Town".into(), kind: "sector".into(), ..Scope::default() }], components, links }
+}
+
 /// Nine packages of a service, two of them third-party, with shared dependencies (the core,
 /// the log) and one cycle (the core and auth call each other).
 pub fn packages() -> Graph {
@@ -1276,6 +1501,7 @@ pub fn gallery() -> Vec<Figure> {
         matrix(&platform_access()).expect("the matrix fixture is well formed"),
         crate::architecture::figure(Notation::Integration, &data_platform()).expect("the platform fixture is well formed"),
         crate::architecture::figure(Notation::Sbgn, &carotenoid_cleavage()).expect("the SBGN fixture is well formed"),
+        crate::architecture::figure(Notation::StockFlow, &town_population()).expect("the stock and flow fixture is well formed"),
     ]
 }
 
@@ -1299,6 +1525,7 @@ pub fn example(n: Notation) -> Result<Figure, String> {
         Notation::Medallion => figure(n, &fx::survey_tiers()),
         Notation::Integration => figure(n, &data_platform()),
         Notation::Sbgn => figure(n, &carotenoid_cleavage()),
+        Notation::StockFlow => figure(n, &town_population()),
         Notation::Schema => schema("Shop schema", &crate::class::shop_schema()),
         Notation::Dependency => Ok(dependency("Service packages", &packages())),
         Notation::Trace => trace(&account_access()),
@@ -1504,6 +1731,60 @@ mod tests {
         let mut bad = carotenoid_cleavage();
         bad.links.push(link("x", "production", "apo", "ion", ""));
         assert!(crate::architecture::figure(Notation::Sbgn, &bad).unwrap_err().contains("put a process between them"));
+    }
+
+    #[test]
+    fn a_stock_and_flow_diagram_keeps_its_grammar() {
+        let sf = |l: &Landscape| crate::architecture::figure(Notation::StockFlow, l);
+        let f = sf(&town_population()).unwrap();
+        assert_clean(&f);
+        assert!(f.notes.is_empty(), "{:?}", f.notes);
+        let b = |id: &str| f.block(id).unwrap();
+        assert!(matches!(b("births").shape, Outline::Polygon(_)) && b("births").rect.w == 28.0);
+        assert_eq!(b("births").name, "Flow births");
+        assert!(b("births/label").rect.y > b("births").rect.y + 28.0, "a valve's name is under it");
+        assert!(b("pop").name.starts_with("Stock Population"));
+        assert_eq!(b("born").name, "Source or sink births source");
+        assert!(b("born").dashed);
+        let w = |id: &str| f.wires.iter().find(|w| w.id == id).unwrap();
+        assert!(!w("f2").dashed && w("i1").dashed && w("i1").head == Head::Arrow);
+        assert_eq!(w("i2").name, "influence: Population to deaths");
+        // Material flow ranks: cloud, valve, stock, valve, cloud, left to right.
+        let x = |id: &str| b(id).rect.x;
+        assert!(x("born") < x("births") && x("births") < x("pop") && x("pop") < x("deaths") && x("deaths") < x("died"));
+        // Against the flow (Population to births): over the top of the map.
+        let top = f.blocks.iter().filter(|b| b.role == Role::Node).map(|b| b.rect.y).fold(f32::MAX, f32::min);
+        assert!(w("i1").points.iter().any(|p| p.y < top));
+        // An influence never moves a stock: without them the stocks stay where they were.
+        let mut quiet = town_population();
+        quiet.links.retain(|k| k.kind == "flow");
+        let g = sf(&quiet).unwrap();
+        // A column is a distinct node centre, counted from the left.
+        let col = |f: &Figure, id: &str| {
+            let mid = |b: &Block| (b.rect.x + b.rect.w / 2.0).round() as i32;
+            let cols: BTreeSet<i32> = f.blocks.iter().filter(|b| b.role == Role::Node).map(mid).collect();
+            cols.iter().position(|c| *c == mid(f.block(id).unwrap())).unwrap()
+        };
+        for (id, want) in [("born", 0), ("births", 1), ("pop", 2), ("staff", 2), ("deaths", 3), ("died", 4)] {
+            assert_eq!((col(&f, id), col(&g, id)), (want, want), "{id} is ranked by material flow only");
+        }
+        assert_eq!((col(&f, "fert"), col(&f, "quit")), (0, 2), "an auxiliary sits left of what it influences");
+        let words: Vec<&str> = f.legend.iter().map(|(_, w)| w.as_str()).collect();
+        for want in ["stock: an amount", "valve: a flow", "cloud: a source or sink", "solid arrow: what flows", "dashed arrow: an influence", "auxiliary"] {
+            assert!(words.iter().any(|w| w.contains(want)), "legend says {want}: {words:?}");
+        }
+        let mut bad = town_population();
+        bad.links.push(link("x", "flow", "pop", "staff", ""));
+        assert!(sf(&bad).unwrap_err().contains("put a flow between them"));
+        let mut bad = town_population();
+        bad.links.push(link("x", "causes", "pop", "births", ""));
+        assert!(sf(&bad).unwrap_err().contains("is not flow or influence"));
+        let mut bad = town_population();
+        bad.links.push(link("x", "influence", "births", "pop", ""));
+        assert!(sf(&bad).unwrap_err().contains("to a flow or auxiliary"));
+        let mut bad = town_population();
+        bad.components[0].kind = "tank".into();
+        assert!(sf(&bad).is_err());
     }
 
     #[test]

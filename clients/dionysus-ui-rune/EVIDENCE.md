@@ -751,6 +751,31 @@ index compartments on tables, icons on integration nodes, per-component colour o
 source/sink glyphs beyond a dashed ∅ box, the arc-diagram variant of the dependency graph,
 editing any of these through the canvas, a screen reader pass, and frame timing for large figures.
 
+## Stock and flow diagram (no tracker issue)
+
+- **Notation** `Notation::StockFlow` (key `stock-flow`, group "Models and dependencies") on a
+  `Landscape`, laid out by `models::stock_flow`: stocks (kind `stock`) are boxes, flows (kind
+  `flow`) 28-point bowtie valves with their name underneath, clouds (kind `cloud`) dashed
+  circles marked ∅, auxiliaries (kind `auxiliary`) ellipses. Links of kind `flow` (solid arrow)
+  must join a valve and a stock or cloud; links of kind `influence` (dashed arrow) run from a
+  stock, flow or auxiliary to a flow or auxiliary; anything else is refused with a message.
+  Columns are ranked by material flow only; an influence against it runs over the top; a
+  component with no material flow sits one column left of what it influences. Budgets as notes:
+  8 stocks, 12 flows, 1 sector, 24 links. Legend says each shape and line in words.
+- **Not in the #74 tracker**: `Notation::issue` returns 0 for it; the catalogue example says
+  "added after the tracker". Its saved diagram type is `stock_flow` by the existing key rule; no
+  Dafrion Core type is mapped (EuroCom gap `UNINTEGRATED`).
+- **Fixtures**: `models::town_population` (population and workforce, two auxiliaries) and a
+  linked-model fixture, so the gallery, the showcase, the catalogue and every `Notation::ALL`
+  test cover it. Scenes `stock-flow` and `stock-flow-light` in the architecture gallery and
+  `evidence.sh`. The 42 existing architecture-gallery references in `evidence/visual/` were
+  replaced because the picker row gained a button; every difference was checked to lie in that
+  row only. No new visual reference for the diagram itself.
+- **Tests**: `a_stock_and_flow_diagram_keeps_its_grammar` (shared geometry check, shapes and
+  names, ranks unchanged without influences, the backwards influence over the top, legend
+  words, four refusals). `cargo test --locked --all-targets` in this workspace passes,
+  `cargo clippy --locked --all-targets -- -D warnings` is clean.
+
 ## Impact view (DigitalRust #62)
 
 Date: 2026-11-30, same host and Rune revision as above.
@@ -1009,4 +1034,5 @@ for every figure.
 - Over HTTP the view on screen is polled every 5 s instead of taking events.
 - The stale-overwrite guard orders answers by when this client sent the requests, not by a server version.
 - Times are shown as UTC hours, minutes and seconds, without date or locale.
+- Stock and flow diagram: an influence against the flow runs over the top, which is clear only when its ends are the top item of their columns (`models.rs`).
 - Seen event IDs are kept for the life of the client (runtime `shortcut:`). A lost change also stays waiting for the life of the client: that is rule 4.4, but nothing yet lets the person dismiss it.

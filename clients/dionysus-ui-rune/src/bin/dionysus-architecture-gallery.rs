@@ -8,7 +8,7 @@
 //! toolbox and quicklinks (#63), with an in-memory [`CanvasHost`] that answers at once; scenes
 //! `create`, `create-quicklink`, `create-after` and `create-light`; `edit` shows the inspector
 //! after a rename. Models and dependencies (#99–#104) draw on the same canvas: `schema`,
-//! `dependency`, `trace`, `matrix`, `integration` and `sbgn`, each with `-light`. The rest of the
+//! `dependency`, `trace`, `matrix`, `integration`, `sbgn` and `stock-flow`, each with `-light`. The rest of the
 //! catalogue (#74) has a scene per notation key too (`flowchart`, …, `plan`), each with `-light`;
 //! `cargo run --example diagram_catalogue` is the place to browse them.
 
@@ -189,6 +189,7 @@ const SCENES: &[(&str, Scene)] = scenes! {
     Notation::Matrix, "matrix", "matrix-light";
     Notation::Integration, "integration", "integration-light";
     Notation::Sbgn, "sbgn", "sbgn-light";
+    Notation::StockFlow, "stock-flow", "stock-flow-light";
     // #74: the rest of the catalogue, flow to spatial.
     Notation::Flowchart, "flowchart", "flowchart-light";
     Notation::Swimlane, "swimlane", "swimlane-light";
@@ -279,7 +280,7 @@ mod tests {
 
     #[test]
     fn every_scene_draws_its_notation_within_budget() {
-        assert_eq!(SCENES.len(), 105);
+        assert_eq!(SCENES.len(), 107);
         for (name, f) in SCENES {
             let mut s = init();
             f(&mut s);
