@@ -667,6 +667,7 @@ pub const GAPS: &[(&str, &str, &str)] = &[
     ("event-model", "UNINTEGRATED", "No Dafrion Core diagram type is mapped to this notation."),
     ("integration", "INSUFFICIENT_DATA", "dp_integration needs distinct source/platform/consumer classes; EuroCom application-to-application links cannot be split into source and consumer by class without inventing roles. Notation equivalence of dp_integration to DigitalRust integration is also unverified."),
     ("sbgn", "OUT_OF_SCOPE", "Out of the requested scope."),
+    ("stock-flow", "UNINTEGRATED", "No Dafrion Core diagram type is mapped to this notation."),
     ("trace", "UNINTEGRATED", "No Dafrion Core diagram type is mapped to this notation."),
     ("matrix", "UNINTEGRATED", "No Dafrion Core diagram type is mapped to this notation."),
     ("fishbone", "INSUFFICIENT_DATA", "No dRisk instances and no asserted causal relationships for dIssue."),

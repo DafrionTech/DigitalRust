@@ -505,7 +505,10 @@ fn view(s: &Editor, cx: &mut Cx<Editor>) -> El {
         .padding(k.s(20.0))
         .gap(k.s(10.0))
         .scroll(rune::ScrollSpec { stick_bottom: false })
-        .child(text(format!("{} · issue #{}", spec.title, spec.notation.issue())).font(k.ty.body_medium).color(k.c.text_strong).role("heading").key("title"))
+        .child(text(match spec.notation.issue() {
+            0 => spec.title.to_string(),
+            i => format!("{} · issue #{i}", spec.title),
+        }).font(k.ty.body_medium).color(k.c.text_strong).role("heading").key("title"))
         .child(text(origin).key("origin").font(k.ty.small).color(k.c.text_weak).wrap())
         .child(text(kept).font(k.ty.small).color(k.c.text_weak).wrap())
         .child(body);

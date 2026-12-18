@@ -91,6 +91,7 @@ impl Page {
     fn origin(self) -> String {
         match self {
             Page::Legacy(i) => format!("legacy view {}", eurocom::LEGACY[i].1),
+            _ if self.issue() == 0 => "added after the tracker".into(),
             _ => format!("issue #{}", self.issue()),
         }
     }
@@ -393,6 +394,7 @@ const SCENES: &[(&str, Scene)] = scenes! {
     "event-model" => Page::Figure(Notation::EventModeling);
     "integration" => Page::Figure(Notation::Integration);
     "sbgn" => Page::Figure(Notation::Sbgn);
+    "stock-flow" => Page::Figure(Notation::StockFlow);
     "schema" => Page::Figure(Notation::Schema);
     "dependency" => Page::Figure(Notation::Dependency);
     "trace" => Page::Figure(Notation::Trace);
@@ -449,12 +451,13 @@ mod tests {
     use super::*;
     use rune::{Env, Runtime};
 
-    /// All 52 types of the tracker, each once, each with a scene of its key, in sidebar order.
+    /// All 52 types of the tracker and the stock and flow diagram added after it (issue 0), each
+    /// once, each with a scene of its key, in sidebar order.
     #[test]
     fn every_type_is_listed_once_with_its_scene() {
         let all = pages();
-        assert_eq!(all.len(), 52);
-        let issues: std::collections::BTreeSet<u32> = all.iter().map(|p| p.issue()).collect();
+        assert_eq!(all.len(), 53);
+        let issues: std::collections::BTreeSet<u32> = all.iter().map(|p| p.issue()).filter(|i| *i != 0).collect();
         assert_eq!(issues, (81..=132).collect(), "issues #81 to #132, each once");
         assert_eq!(SCENES.len(), 2 * all.len());
         for ((name, f), p) in SCENES.iter().step_by(2).zip(&all) {

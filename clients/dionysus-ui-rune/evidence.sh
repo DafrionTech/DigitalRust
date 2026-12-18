@@ -68,7 +68,7 @@ for scene in db-inbound web-outbound api-both calls-only truncated compare unkno
 done
 # Structure and architecture diagrams (DigitalRust #63 read-only, #81-#88) and models and dependencies (#99-#104): one fixture per notation, dark and light.
 mkdir -p $e/architecture
-for scene in architecture current-state high-level deployment nested layers delta medallion schema dependency trace matrix integration sbgn; do
+for scene in architecture current-state high-level deployment nested layers delta medallion schema dependency trace matrix integration sbgn stock-flow; do
   for look in "" -light; do
     env -u DISPLAY -u WAYLAND_DISPLAY target/debug/dionysus-architecture-gallery --scene $scene$look --settle --snap $e/architecture/$scene$look.png > /dev/null
   done
