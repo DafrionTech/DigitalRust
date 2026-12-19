@@ -1,7 +1,9 @@
+//! Flow and process: flowchart, swimlane, process, data flow, state machine, sequence (#89–#94).
+//!
 //! DigitalRust #89–#94: the flow and process diagrams, drawn as ArchitectureCanvas [`Figure`]s.
 //! Flowcharts, swimlanes, process and data flow diagrams and state machines share one typed
 //! snapshot, [`Flow`] (steps of a kind, arrows between them, optional lanes), and one router
-//! ([`crate::kit::route`]); each notation chooses direction, lanes, shapes and wording. A
+//! (the crate's grid router); each notation chooses direction, lanes, shapes and wording. A
 //! sequence diagram has its own snapshot, [`Sequence`]: participants and ordered messages.
 //! Conventions follow the diagram-design references (Cathryn Lavery, MIT): one accent for the
 //! point that matters, colour also said in words, and a note instead of overlap past budget.
@@ -107,7 +109,7 @@ pub struct Arrow {
     pub id: String,
     pub from: String,
     pub to: String,
-    /// A branch ("yes"), a data name, or a transition's "event [guard] / action".
+    /// A branch ("yes"), a data name, or a transition's "event \[guard\] / action".
     pub label: String,
     /// Optional, asynchronous or exceptional.
     pub dashed: bool,

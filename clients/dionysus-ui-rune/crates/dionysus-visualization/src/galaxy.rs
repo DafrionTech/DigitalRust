@@ -1,3 +1,5 @@
+//! GalaxyView: a whole graph as clusters of stars, placed stably by id (#61).
+//!
 //! DigitalRust #61: GalaxyView's renderer-independent half. A whole graph as clusters of stars:
 //! each cluster is a sunflower (Vogel's spiral) around its hubs, and clusters spiral out from the
 //! first one, never overlapping. Placement is seeded by stable ids, not by graph order, and is

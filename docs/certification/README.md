@@ -2,6 +2,8 @@
 
 Reviewed commit `0fff8db` (main after PR #28). The fixes of PR #30 then updated the rows they close, and [review-pr30.md](review-pr30.md) (PR #41) reviewed them; PR #42 closed what it found partly met. On 29 November 2026 the sheets for steps 2, 3, 5 and 7 and the client were re-reviewed again, each by a separate reviewer independent of the fixes, at `ee7188f`. Every reviewer ran the tests that serve as evidence, read the code for the "look" rows, and broke the code briefly to see whether the tests notice. No code was changed during the reviews.
 
+**Status on 19 December 2026.** The verdicts below are still those of the reviews above. Later changes touch some of the open rows, for example the relay's handling of 4xx answers and the senders' bearer tokens (`f54b3e5`, 7 December), but no one has reviewed them against the sheets. Read each verdict as of its reviewed commit until the independent review that [#38](https://github.com/DafrionTech/DigitalRust/issues/38) asks for.
+
 Aphrodites publishes an official sheet for step 1 only. The sheets for steps 2 to 7 are DigitalRust's own. They follow the step 1 format and its verdict rules:
 - **Compliant:** every row is shown.
 - **Not compliant:** at least one row fails.

@@ -1,3 +1,5 @@
+//! Planning and time: timeline, Gantt, schedule network, steps, git graph, user journey (#112–#119).
+//!
 //! TimeView (#76) and ImpactView diagrams of planning and time, drawn as ArchitectureCanvas
 //! [`Figure`]s: timeline (#112), Gantt (#113), schedule network with its critical path (#114),
 //! steps (#117), git graph (#118) and user journey (#119). Time or order runs along one axis;

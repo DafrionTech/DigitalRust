@@ -1,3 +1,6 @@
+//! Models and dependencies drawn as ArchitectureCanvas figures: database schema, dependency
+//! graph, requirement traceability, security matrix, data platform integration, SBGN (#99–#104).
+//!
 //! DigitalRust #99–#104: the models and dependencies diagrams, drawn as ArchitectureCanvas
 //! [`Figure`]s so one painter, one SVG export, one keyboard model and one geometry check serve
 //! them all. Nothing here invents a second data model where one exists:
@@ -7,8 +10,8 @@
 //!   drawn column to column (#99).
 //! - [`dependency`] reads a [`Graph`] (ImpactView's, #62) and reuses its strongly connected
 //!   components to count cycles (#100).
-//! - [`integration`] and [`sbgn`] lay out a [`Landscape`], ArchitectureCanvas's own snapshot
-//!   (#102, #104).
+//! - The crate-internal `integration` and `sbgn` lay out a [`Landscape`], ArchitectureCanvas's
+//!   own snapshot (#102, #104).
 //! - [`trace`] and [`matrix`] take small typed snapshots of their own, because no existing model
 //!   holds requirements or permissions (#101, #103).
 //!

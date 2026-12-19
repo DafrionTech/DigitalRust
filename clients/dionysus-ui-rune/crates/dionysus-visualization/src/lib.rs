@@ -3,83 +3,128 @@
 //! hit-testing, selection, a zoom and pan [`Viewport`] with limits, and the property view model
 //! an inspector shows. Coordinates are points: world points in the layout, screen points in
 //! the viewport. Nothing here names a renderer.
+//!
+//! This crate is the published part of the [Dionysus UI Kit] in [DigitalRust]. It holds no
+//! drawing code: a renderer (the Rune client in the DigitalRust repository, or your own) paints
+//! what these functions return. Every diagram of the catalogue is built from a typed snapshot
+//! into an [`architecture::Figure`], a display list of blocks, wires, legend and notes, which
+//! [`architecture::svg`] also writes as SVG.
+//!
+//! # Quick start
+//!
+//! A graph, its layout, a viewport that fits it, and a click:
+//!
+//! ```
+//! use dionysus_visualization::{Item, Selection, Viewport, fixtures, layout};
+//!
+//! let graph = fixtures::small();
+//! let placed = layout(&graph);
+//! assert_eq!(placed.nodes.len(), graph.nodes.len());
+//!
+//! // Fit the diagram into an 800 × 600 window, then press on the first node's centre.
+//! let view = Viewport::fit((800.0, 600.0), &placed.bounds);
+//! let mut selection = Selection::default();
+//! let centre = view.to_screen(placed.nodes[0].center());
+//! assert_eq!(selection.press(&placed, &view, centre), Some(Item::Node(0)));
+//! // The inspector's rows for what was pressed.
+//! let _rows = graph.properties(Item::Node(0));
+//! ```
+//!
+//! A catalogue diagram, from its built-in example data, as SVG:
+//!
+//! ```
+//! use dionysus_visualization::architecture::{Notation, svg};
+//! use dionysus_visualization::models::example;
+//!
+//! let figure = example(Notation::Flowchart).expect("every notation has an example");
+//! let drawing = svg(&figure);
+//! assert!(drawing.starts_with("<svg"));
+//! // `figure.notes` says where a figure exceeds its notation's budget or left something out.
+//! ```
+//!
+//! # Where to start
+//!
+//! - Model and class diagrams: [`Graph::from_model`], [`layout`], [`labels`], [`heads`], and
+//!   [`class`] for the editable UML class model.
+//! - The diagram catalogue: [`architecture::Notation::ALL`] lists every notation;
+//!   [`models::example`] gives each one's example figure; the modules [`flow`], [`hierarchy`],
+//!   [`planning`], [`charts`], [`strategy`], [`board`] and [`models`] build figures from your
+//!   own snapshots.
+//! - Interaction: [`hit`], [`Selection`], [`Viewport`], [`select`] for multi-selection and
+//!   keyboard navigation, [`edit`] and [`editing`] for edits the host answers.
+//! - Large graphs and analysis: [`galaxy`], [`impact`], [`matrix`], [`crate_map`].
+//!
+//! # Stability
+//!
+//! The public API of 0.1 is a semver commitment (ADR-026): breaking changes come only with a
+//! new minor version while the version is 0.x. The API is wide, because the catalogue grew one
+//! notation at a time; some items are documented only by their names and types so far.
+//!
+//! [Dionysus UI Kit]: https://github.com/DafrionTech/DigitalRust/blob/main/docs/Dionysus_UI_Kit_Specification.md
+//! [DigitalRust]: https://github.com/DafrionTech/DigitalRust
 
 use digitalrust_core::entity::{End, Kind, Model};
 
-/// Generic graphs for the gallery and tests: no model behind them.
 pub mod fixtures;
-/// Presentation edits stay local; semantic changes are proposals the host answers.
 pub mod edit;
-/// Multi-selection and keyboard navigation.
 pub mod select;
-/// UML class models: compartments, typed edits, undo, text form and SVG export (#59).
 pub mod class;
-/// GalaxyView: a whole graph as clusters of stars, placed stably by id (#61).
 pub mod galaxy;
-/// Dependency traversal, host impact assessments and snapshot comparison (#62).
 pub mod impact;
-/// ArchitectureCanvas's read-only core and the structure and architecture diagrams (#63, #81–#88).
 pub mod architecture;
-/// Type decorators: an element's model type as an icon, and in the legend (ADR-024).
 pub mod decorate;
 /// DAF 7's stereotype icons (generated; EPL-2.0), given out by [`decorate::daf_types`].
 mod daf_icons;
-/// ArchitectureCanvas creation: host metamodel, toolbox, quicklinks and a reference host (#63).
 pub mod canvas;
-/// Models and dependencies drawn as ArchitectureCanvas figures: database schema, dependency
-/// graph, requirement traceability, security matrix, data platform integration, SBGN (#99–#104).
 pub mod models;
-/// Shared constructors and the grid router of the catalogue's figures (#74).
 pub(crate) mod kit;
-/// Flow and process: flowchart, swimlane, process, data flow, state machine, sequence (#89–#94).
 pub mod flow;
-/// Editable flowchart and swimlane linked to the server's model (ADR-023 step 8).
 pub mod flow_edit;
-/// Every catalogue diagram built from linked model elements through a saved definition's role
-/// bindings (ADR-023 step 9).
 pub mod linked;
-/// Labelled fixture models for the linked catalogue, where no real model has the data.
 pub mod linked_fixtures;
-/// One editing interface for every catalogue diagram (ADR-023 step 9).
 pub mod editing;
-/// GridCanvas boards: kanban, story map, service blueprint, event model (#77, #95, #96, #115, #116).
 pub mod board;
-/// Hierarchy and sets: tree, org chart, pyramid and funnel, Venn, treemap, fishbone, loop (#105–#111).
 pub mod hierarchy;
-/// Planning and time: timeline, Gantt, schedule network, steps, git graph, user journey (#112–#119).
 pub mod planning;
-/// Data charts: bar, line, scatter, radar, polar, waterfall, heatmap, Sankey, unit grid (#120–#128).
 pub mod charts;
-/// Strategy and spatial: quadrant, Wardley map, exploded axonometric, axonometric plan (#129–#132).
 pub mod strategy;
-/// The crate map: a workspace's crates from the generated crate-map JSON (#177).
 pub mod crate_map;
-/// MatrixView: two sets of elements compared cell by cell (#78).
 pub mod matrix;
 
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
+/// A point: world points in a [`Layout`], screen points after [`Viewport::to_screen`].
 pub struct Point {
+    /// Rightward.
     pub x: f32,
+    /// Downward.
     pub y: f32,
 }
 
+/// Shorthand for a [`Point`].
 pub const fn pt(x: f32, y: f32) -> Point {
     Point { x, y }
 }
 
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
+/// An axis-aligned rectangle: top-left corner, width and height.
 pub struct Rect {
+    /// Left edge.
     pub x: f32,
+    /// Top edge.
     pub y: f32,
+    /// Width.
     pub w: f32,
+    /// Height.
     pub h: f32,
 }
 
 impl Rect {
+    /// Whether `p` is inside or on the edge.
     pub fn contains(&self, p: Point) -> bool {
         p.x >= self.x && p.x <= self.x + self.w && p.y >= self.y && p.y <= self.y + self.h
     }
 
+    /// The centre.
     pub fn center(&self) -> Point {
         pt(self.x + self.w / 2.0, self.y + self.h / 2.0)
     }
@@ -96,12 +141,14 @@ impl Rect {
         pt(c.x + dx * t, c.y + dy * t)
     }
 
+    /// The smallest rectangle holding both.
     pub fn union(&self, o: &Rect) -> Rect {
         let (x, y) = (self.x.min(o.x), self.y.min(o.y));
         Rect { x, y, w: (self.x + self.w).max(o.x + o.w) - x, h: (self.y + self.h).max(o.y + o.h) - y }
     }
 }
 
+/// What an [`Edge`] means, which decides its line, its head and whether it ranks the layout.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum EdgeKind {
     /// From the supertype to the subtype.
@@ -111,14 +158,18 @@ pub enum EdgeKind {
     /// A generic directed link from `from` to `to`, for graphs that are not class models; it
     /// ranks like inheritance (`from` above `to`).
     Link,
+    /// From the whole to a part it owns; a filled diamond at the whole.
     Composition,
+    /// From the whole to a part it shares; an open diamond at the whole.
     Aggregation,
+    /// A plain relationship; an open arrow only when navigable at one end.
     Association,
     /// From the class that uses to the class it uses; dashed, with an open arrow at `to`.
     Dependency,
 }
 
 impl EdgeKind {
+    /// The kind in words, as labels and assistive technology say it.
     pub fn word(self) -> &'static str {
         match self {
             EdgeKind::Inheritance => "inheritance",
@@ -158,18 +209,24 @@ pub fn dashes(a: Point, b: Point, on: f32, off: f32) -> Vec<[Point; 2]> {
 /// One row of the inspector: the property view model.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Property {
+    /// The row's label.
     pub name: &'static str,
+    /// The row's value, in words.
     pub value: String,
 }
 
+/// A node of a [`Graph`]: an entity type, a class, or any element of a generic graph.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Node {
     /// Stable across snapshots: selection, moved positions and edits follow it, never the index.
     pub id: String,
+    /// The first line of the box.
     pub name: String,
     /// A short second line: "abstract" or "concrete" for a class, any word for other graphs.
     pub note: String,
+    /// Width and height in world points; see [`node_size`] and [`ClassBox::size`].
     pub size: (f32, f32),
+    /// The inspector's rows.
     pub properties: Vec<Property>,
     /// Drawn as a UML class box when set; a plain node otherwise.
     pub class: Option<ClassBox>,
@@ -179,11 +236,13 @@ pub struct Node {
 /// operations), in UML notation. Geometry is [`class_rows`]'s, so every renderer agrees.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct ClassBox {
+    /// The name in italics, with «abstract» above it unless `tag` says otherwise.
     pub is_abstract: bool,
     /// «interface» above the name.
     pub is_interface: bool,
     /// Only the name compartment is shown; the rows stay in the model.
     pub collapsed: bool,
+    /// The member rows, one list per compartment, in UML notation.
     pub compartments: Vec<Vec<String>>,
     /// Words above the name in place of «interface» or «abstract», such as "ENTITY"; empty for
     /// UML's own.
@@ -192,10 +251,11 @@ pub struct ClassBox {
     pub focal: bool,
 }
 
-/// World points of a class box's name compartment, of each member row, and of the padding
-/// above and below each compartment's rows.
+/// World points of a class box's name compartment.
 pub const CLASS_HEADER: f32 = 44.0;
+/// World points of each member row of a class box.
 pub const CLASS_ROW: f32 = 16.0;
+/// World points of padding above and below each compartment's rows.
 pub const CLASS_PAD: f32 = 4.0;
 
 impl ClassBox {
@@ -230,13 +290,16 @@ pub fn class_rows(r: &Rect, class: &ClassBox) -> (Vec<(usize, usize, Rect)>, Vec
 /// A relationship end as the diagram labels it: its role and how many.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct EndLabel {
+    /// The role name at this end.
     pub role: String,
+    /// How many, as [`multiplicity`] writes it.
     pub multiplicity: String,
     /// Whether the relationship can be followed to this end. An association navigable at only
     /// one end gets an open arrow there.
     pub navigable: bool,
 }
 
+/// An edge of a [`Graph`], between two nodes by index.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Edge {
     /// Stable across snapshots, like [`Node::id`].
@@ -245,11 +308,13 @@ pub struct Edge {
     pub from: usize,
     /// The lower end: the child, or the subtype.
     pub to: usize,
+    /// What it means.
     pub kind: EdgeKind,
     /// The relationship's name, or "extends".
     pub name: String,
     /// The labels at `from` and at `to`; none for inheritance.
     pub ends: Option<(EndLabel, EndLabel)>,
+    /// The inspector's rows.
     pub properties: Vec<Property>,
 }
 
@@ -266,19 +331,25 @@ impl Edge {
     }
 }
 
+/// Nodes and edges: the input of [`layout`], [`labels`] and the interaction functions.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct Graph {
+    /// In declared order; edges and items refer to them by index.
     pub nodes: Vec<Node>,
+    /// In declared order; items and labels refer to them by index.
     pub edges: Vec<Edge>,
 }
 
 /// A diagram element: what is selected, hit or focused.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Item {
+    /// A node, by index in [`Graph::nodes`].
     Node(usize),
+    /// An edge, by index in [`Graph::edges`].
     Edge(usize),
 }
 
+/// A relationship end's multiplicity in UML notation: `1`, `0..1`, `1..*`.
 pub fn multiplicity(e: &End) -> String {
     match (e.min, e.max) {
         (a, Some(b)) if a == b => a.to_string(),
@@ -390,7 +461,6 @@ impl Graph {
         Graph { nodes, edges: inheritance.chain(relationships).collect() }
     }
 
-    /// The inspector's rows for `item`.
     /// This graph without the nodes whose ids are in `hidden` and the edges touching them: the
     /// elements removed from one diagram, not from the model (ADR-023). The rest keep their
     /// order.
@@ -407,14 +477,17 @@ impl Graph {
         Graph { nodes, edges }
     }
 
+    /// The index of the node with this id.
     pub fn node_index(&self, id: &str) -> Option<usize> {
         self.nodes.iter().position(|n| n.id == id)
     }
 
+    /// The index of the edge with this id.
     pub fn edge_index(&self, id: &str) -> Option<usize> {
         self.edges.iter().position(|e| e.id == id)
     }
 
+    /// The inspector's rows for `item`.
     pub fn properties(&self, item: Item) -> &[Property] {
         match item {
             Item::Node(i) => &self.nodes[i].properties,
@@ -426,13 +499,17 @@ impl Graph {
 /// Where everything is, in world points.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct Layout {
+    /// Each node's box, by the node's index.
     pub nodes: Vec<Rect>,
     /// Each edge from its `from` port to its `to` port.
     pub edges: Vec<[Point; 2]>,
+    /// The union of the node boxes.
     pub bounds: Rect,
 }
 
+/// World points between nodes of one layer.
 pub const GAP_X: f32 = 48.0;
+/// World points between layers.
 pub const GAP_Y: f32 = 110.0;
 /// Space between parallel edges of the same two nodes.
 const PARALLEL: f32 = 18.0;
@@ -548,6 +625,7 @@ pub fn hit(l: &Layout, p: Point, tolerance: f32) -> Option<Item> {
 pub struct Selection(pub Option<Item>);
 
 impl Selection {
+    /// A press at `screen`: selects what it hits, or clears on empty space, and returns it.
     pub fn press(&mut self, l: &Layout, v: &Viewport, screen: Point) -> Option<Item> {
         // Edges are thin: a few screen points either side, whatever the zoom.
         self.0 = hit(l, v.to_world(screen), 6.0 / v.zoom);
@@ -594,15 +672,22 @@ pub fn heads(e: &Edge, a: Point, b: Point, size: f32) -> Vec<(Vec<Point>, bool)>
 /// Which label of an edge: its name and kind on the line, or the role and multiplicity at an end.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Part {
+    /// The name and kind, on the line.
     Name,
+    /// The role and multiplicity at the `from` end.
     From,
+    /// The role and multiplicity at the `to` end.
     To,
 }
 
+/// A placed edge label, as [`labels`] returns it.
 #[derive(Clone, Debug, PartialEq)]
 pub struct EdgeLabel {
+    /// The edge, by index.
     pub edge: usize,
+    /// Which of its labels.
     pub part: Part,
+    /// The words.
     pub text: String,
     /// World points, at 10 pt text.
     pub rect: Rect,
@@ -673,7 +758,9 @@ pub fn labels(g: &Graph, l: &Layout) -> Vec<EdgeLabel> {
     placed
 }
 
+/// The smallest zoom a [`Viewport`] allows.
 pub const MIN_ZOOM: f32 = 0.25;
+/// The largest zoom a [`Viewport`] allows.
 pub const MAX_ZOOM: f32 = 3.0;
 /// Screen points of the diagram that always stay in view, so it cannot be panned away.
 pub const KEEP: f32 = 48.0;
@@ -681,20 +768,26 @@ pub const KEEP: f32 = 48.0;
 /// The camera: screen = world × zoom + pan, in a viewport of `size` screen points.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Viewport {
+    /// Screen points per world point, between [`MIN_ZOOM`] and [`MAX_ZOOM`].
     pub zoom: f32,
+    /// Where the world origin is on screen.
     pub pan: Point,
+    /// The viewport's width and height in screen points.
     pub size: (f32, f32),
 }
 
 impl Viewport {
+    /// A world point on screen.
     pub fn to_screen(&self, p: Point) -> Point {
         pt(p.x * self.zoom + self.pan.x, p.y * self.zoom + self.pan.y)
     }
 
+    /// A screen point in the world.
     pub fn to_world(&self, s: Point) -> Point {
         pt((s.x - self.pan.x) / self.zoom, (s.y - self.pan.y) / self.zoom)
     }
 
+    /// A world rectangle on screen.
     pub fn rect(&self, r: &Rect) -> Rect {
         let p = self.to_screen(pt(r.x, r.y));
         Rect { x: p.x, y: p.y, w: r.w * self.zoom, h: r.h * self.zoom }
@@ -716,6 +809,7 @@ impl Viewport {
         self.clamp(bounds);
     }
 
+    /// Pans by screen points, then keeps the diagram in view ([`Viewport::clamp`]).
     pub fn pan_by(&mut self, dx: f32, dy: f32, bounds: &Rect) {
         self.pan = pt(self.pan.x + dx, self.pan.y + dy);
         self.clamp(bounds);

@@ -1,3 +1,5 @@
+//! Shared constructors and the grid router of the catalogue's figures (#74).
+//!
 //! Shared pieces of the catalogue's figures (#74): block and line constructors, centred text,
 //! and the grid router. The router ranks a directed graph, places each node in a rank and a
 //! slot (a column of aligned cells), and routes every edge through the empty gaps between

@@ -49,7 +49,13 @@ The Rune client also includes the `dionysus-visualization` diagram engine (DUK P
 
 Concepts coordinated by declarative synchronization rules also work. They are described in [docs/Concepts_and_Synchronization.md](docs/Concepts_and_Synchronization.md).
 
-**Certification (29 November 2026, re-reviewed).** Steps 1, 6 and 7 are compliant. Steps 4 and 5 are not certified: nothing fails, and rules that need the twin host are unchecked. Step 2 fails on 2.10 (no component declares its event types) and Step 3 on 3.3 (a mismatched build is refused, not warned about). The client kit is not compliant. Each sheet names the rules still failing or unchecked, and what closes them: [docs/certification](docs/certification/README.md). The framework states level C, which needs Step 2.
+Simulation libraries are built too: engine-independent simulation contracts and a layered, C2SIM-aligned metamodel ([ADR-027](docs/adr/ADR-027-simulation.md), [ADR-028](docs/adr/ADR-028-c2sim-metamodel.md)), a krABMaga scheduling adapter, a Fabric journal publisher, and hybrid System Dynamics and agent-based simulation with experiment templates, runs and analysis ([ADR-029](docs/adr/ADR-029-hybrid-simulation.md)). They are tested offline; nothing is operationally qualified. The SimManager application and GroundSim moved to [FreeTAKTeam/r3akt-simmanager](https://github.com/FreeTAKTeam/r3akt-simmanager) on 16 December 2026 ([ADR-031](docs/adr/ADR-031-simmanager-repository.md)), which uses these crates by git revision.
+
+**Certification (29 November 2026, re-reviewed).** Steps 1, 6 and 7 are compliant. Steps 4 and 5 are not certified: nothing fails, and rules that need the twin host are unchecked. Step 2 fails on 2.10 (no component declares its event types) and Step 3 on 3.3 (a mismatched build is refused, not warned about). The client kit is not compliant. Each sheet names the rules still failing or unchecked, and what closes them: [docs/certification](docs/certification/README.md). The framework states level C, which needs Step 2. These verdicts come from the reviews of 28 and 29 November 2026; changes merged since then have not been re-reviewed ([#38](https://github.com/DafrionTech/DigitalRust/issues/38)).
+
+## Published crates
+
+`digitalrust-core`, `digitalrust-view` and [`dionysus-visualization`](clients/dionysus-ui-rune/crates/dionysus-visualization) 0.1.0 are on crates.io ([ADR-026](docs/adr/README.md)). `dionysus-visualization` is Dionysus's renderer-independent diagram engine: layout, hit-testing, selection, zoom and pan, and 52 diagram types as display lists and SVG. Its [README](clients/dionysus-ui-rune/crates/dionysus-visualization/README.md) covers installation and limitations, and its [gallery](clients/dionysus-ui-rune/crates/dionysus-visualization/GALLERY.md) shows every type. [`examples/dionysus-svg`](examples/dionysus-svg) is a standalone project that uses it from crates.io. The other crates and the Rune client are not published.
 
 ## Architecture decisions
 
@@ -71,6 +77,16 @@ See the [Architecture Decision Register](docs/adr/README.md) for adopted, propos
 | `digitalrust-conformance` | The Aphrodites conformance runner | `digitalrust-runtime` |
 | `digitalrust-view` | Diagram views of model elements: occurrences that refer to model elements by IRI, geometry, presentation, diagram definition and view state, layered layout; compatible with Dafrion's saved views (ADR-023) | `oxiri`, `serde`, `thiserror` (minimum Rust 1.85) |
 
+### Simulation crates
+
+| Crate | Holds | Depends on |
+|---|---|---|
+| `digitalrust-simulation` | Engine-independent simulation contracts, the metamodel schema and validator, `Metamodel::compose` (ADR-027, ADR-028) | `serde`, `serde_json` |
+| `digitalrust-simulation-c2sim` | The C2SIM-aligned Core and SMX metamodel layers, shipped as data for `Metamodel::compose` (ADR-028); not SISO C2SIM certification | nothing outside Rust |
+| `digitalrust-simulation-krabmaga` | krABMaga scheduling adapter; no krABMaga types cross the simulation interface | `digitalrust-simulation`, `krabmaga` |
+| `digitalrust-simulation-fabric` | Publishes simulation events to an isolated Fabric broker journal | `digitalrust-simulation`, `r3akt-event-broker` |
+| `digitalrust-simulation-hybrid` | Hybrid System Dynamics (Simlin) and agent-based simulation coordinator, experiment templates, runs and analysis (ADR-029, ADR-030) | `digitalrust-simulation`, `simlin-engine`, `sha2` |
+
 Each module's first line names its component and the Aphrodites rules it serves. Phase 4 components (service management, health, translation, other codecs, federation, provisioning) get a module when a consumer needs them. Storage and broker adapters for an existing product are built in that product's own workspace, not here.
 
 ### Client crates
@@ -81,6 +97,8 @@ Each module's first line names its component and the Aphrodites rules it serves.
 | [`digitalrust-client-runtime`](crates/digitalrust-client-runtime) | Client state and navigation |
 | [`digitalrust-client-http`](crates/digitalrust-client-http) | HTTP transport for public server operations |
 | [`clients/dionysus-ui-rune`](clients/dionysus-ui-rune) | Native Rune renderer, themes, and diagram engine in a separate Cargo workspace |
+| [`dionysus-visualization`](clients/dionysus-ui-rune/crates/dionysus-visualization) | Renderer-independent diagram data and interaction algorithms, in the Rune workspace; published on crates.io |
+| [`dionysus-theme`](clients/dionysus-ui-rune/crates/dionysus-theme) | The design system without a renderer: colour, geometry, density and motion tokens per theme, and their contrast checks; in the Rune workspace |
 
 See the proposed [Dionysus UI Kit implementation specification](docs/Dionysus_UI_Kit_Specification.md) and the [client certification sheet](docs/certification/Dionysus_DUK.md). Rune is the primary renderer. GPUI + GPUI Kit is deferred.
 
@@ -117,6 +135,15 @@ The Filmology HTTP host takes typed settings as `name=value` arguments (`digital
 
 ```bash
 cargo run --locked --manifest-path adapters/seaorm-sqlite/Cargo.toml --example filmology_http -- database='sqlite://filmology.db?mode=rwc' address=127.0.0.1:8080
+```
+
+### Dionysus diagram engine
+
+`dionysus-visualization` lives in the Rune client's workspace. The external example builds it from crates.io instead.
+
+```bash
+cargo test --locked --manifest-path clients/dionysus-ui-rune/Cargo.toml -p dionysus-visualization
+cargo run --locked --manifest-path examples/dionysus-svg/Cargo.toml -- out
 ```
 
 ### Regenerate the architecture screenshots

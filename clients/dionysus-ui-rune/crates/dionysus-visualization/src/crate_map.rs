@@ -1,3 +1,5 @@
+//! The crate map: a workspace's crates from the generated crate-map JSON (#177).
+//!
 //! The crate map (#177): a workspace's crates read from the generated crate-map JSON
 //! (`digitalrust.crate-map/1`), the header totals, what a selected crate uses and what uses it,
 //! and the figure: layers as bands, groups as panels, one card per crate, on the nested

@@ -1,3 +1,5 @@
+//! Dependency traversal, host impact assessments and snapshot comparison (#62).
+//!
 //! DigitalRust #62: ImpactView's renderer-independent half. From a focus node it follows edges
 //! out (what the focus reaches) and in (what reaches the focus) to a depth, counts the shortest
 //! paths to each node, marks edges that lie on a cycle and says what a limit cut off. It never

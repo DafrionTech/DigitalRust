@@ -1,3 +1,5 @@
+//! MatrixView: two sets of elements compared cell by cell (#78).
+//!
 //! MatrixView (#78): two sets of elements compared cell by cell, drawn as an ArchitectureCanvas
 //! [`Figure`]. The host gives the rows, the columns (another set, or the rows again), the
 //! relationship a cell stands for, how a cell shows its value ([`Scale`]) and the cells, each
