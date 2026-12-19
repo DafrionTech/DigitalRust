@@ -19,7 +19,7 @@ DigitalRust provides Rust infrastructure for both sides of a model-generated app
 
 ### From DAF model to running application
 
-The DAF model defines the application's entities, relationships, operations, and views. Dafrion owns the generator and uses the same model to produce client and server code and descriptors. DigitalRust supplies the runtime infrastructure that the generated applications use. [Dafrion generator][dafrion]
+The DAF model defines the application's entities, relationships, operations, and views. A separate generator, outside this repository, uses the same model to produce client and server code and descriptors. DigitalRust supplies the runtime infrastructure that the generated applications use.
 
 The server can run as a standalone generated application, embed in a twin host, or run inside an R3AKT server. Standalone deployments can use the isolated SeaORM SQLite adapter. Embedded consumers own their runtime and storage adapters. [Server implementation specification](docs/DigitalRust_Implementation_Specification.md)
 
@@ -75,7 +75,7 @@ See the [Architecture Decision Register](docs/adr/README.md) for adopted, propos
 | `digitalrust-host` | Server assembly and Main, files, telemetry, security, installation | `digitalrust-runtime` |
 | `digitalrust-codecs` | Codec registry, the JSON codec, CloudEvents and AsyncAPI, the manifest reader | `digitalrust-core` |
 | `digitalrust-conformance` | The Aphrodites conformance runner | `digitalrust-runtime` |
-| `digitalrust-view` | Diagram views of model elements: occurrences that refer to model elements by IRI, geometry, presentation, diagram definition and view state, layered layout; compatible with Dafrion's saved views (ADR-023) | `oxiri`, `serde`, `thiserror` (minimum Rust 1.85) |
+| `digitalrust-view` | Diagram views of model elements: occurrences that refer to model elements by IRI, geometry, presentation, diagram definition and view state, layered layout (ADR-023) | `oxiri`, `serde`, `thiserror` (minimum Rust 1.85) |
 
 ### Simulation crates
 
@@ -148,7 +148,7 @@ cargo run --locked --manifest-path examples/dionysus-svg/Cargo.toml -- out
 
 ### Regenerate the architecture screenshots
 
-The [Rune example](clients/dionysus-ui-rune/examples/readme_architecture.rs) captures all three diagrams in the Dafrion light theme. Run these commands from the repository root.
+The [Rune example](clients/dionysus-ui-rune/examples/readme_architecture.rs) captures all three diagrams in the light theme. Run these commands from the repository root.
 
 ```bash
 cargo run --locked --manifest-path clients/dionysus-ui-rune/Cargo.toml --example readme_architecture -- --snap docs/architecture/project-structure.png
@@ -163,4 +163,3 @@ cargo run --locked --manifest-path clients/dionysus-ui-rune/Cargo.toml --example
 [daf]: https://github.com/FreeTAKTeam/DigitalArchitectureFramework
 [dionysus]: https://github.com/FreeTAKTeam/DigitalArchitectureFramework/blob/master/Dionysus/Dionysus_1_Specification.md
 [aphrodites]: https://github.com/FreeTAKTeam/DigitalArchitectureFramework/blob/master/Aphrodites/Aphrodites_3_Specification.md
-[dafrion]: https://github.com/FreeTAKTeam/Dafrion
