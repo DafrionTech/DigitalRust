@@ -1,3 +1,5 @@
+//! Data charts: bar, line, scatter, radar, polar, waterfall, heatmap, Sankey, unit grid (#120–#128).
+//!
 //! ChartView (#75) and MatrixView (#78) data charts, drawn as ArchitectureCanvas [`Figure`]s:
 //! bar (#120), line (#121), scatter (#122), radar (#123), polar (#124), waterfall (#125),
 //! heatmap (#126), Sankey (#127) and unit grid (#128). Axes start at zero where length

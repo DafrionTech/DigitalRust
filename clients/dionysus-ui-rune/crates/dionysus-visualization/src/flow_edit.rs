@@ -1,3 +1,5 @@
+//! Editable flowchart and swimlane linked to the server's model (ADR-023 step 8).
+//!
 //! ADR-023 step 8: an editable flowchart or swimlane whose every step and arrow is a model
 //! element or relationship on the server. A [`FlowBinding`] says how the model reads as a flow:
 //! which element types are which step kinds, and in a swimlane which elements are lanes and

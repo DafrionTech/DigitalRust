@@ -1,3 +1,5 @@
+//! Labelled fixture models for the linked catalogue, where no real model has the data.
+//!
 //! Fixture models for the linked catalogue (ADR-023 step 9): for every notation [`crate::linked`]
 //! builds, a small model (elements, property values, relationships) and the role bindings a saved
 //! diagram of it would carry. They are fixtures, not anyone's architecture: every element IRI is

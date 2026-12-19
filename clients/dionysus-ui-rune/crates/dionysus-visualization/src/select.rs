@@ -1,3 +1,5 @@
+//! Multi-selection and keyboard navigation.
+//!
 //! DUK §8: multi-selection, rubber-band selection and deterministic keyboard navigation. The
 //! single-item [`Selection`](crate::Selection) stays for views that need no more.
 

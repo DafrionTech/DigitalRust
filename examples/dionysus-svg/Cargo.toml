@@ -1,0 +1,15 @@
+# A standalone project that uses dionysus-visualization from crates.io, as an outside crate would.
+# Its own workspace and lockfile: it is not part of DigitalRust's workspaces and builds nothing
+# from this repository.
+[workspace]
+
+[package]
+name = "dionysus-svg"
+version = "0.0.0"
+edition = "2024"
+rust-version = "1.88"
+license = "EPL-2.0"
+publish = false
+
+[dependencies]
+dionysus-visualization = "0.1"
