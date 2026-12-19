@@ -1,3 +1,5 @@
+//! Type decorators: an element's model type as an icon, and in the legend (ADR-024).
+//!
 //! Type decorators (ADR-024): a small icon in an element's top right corner that says its model
 //! type, as Dafrion draws a DAF stereotype's decoration, and the same icon in the legend with the
 //! type's name. Optional per figure ([`Decorate`]): by default a figure shows them only when it
