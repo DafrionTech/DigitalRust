@@ -49,7 +49,7 @@ The Rune client also includes the `dionysus-visualization` diagram engine (DUK P
 
 Concepts coordinated by declarative synchronization rules also work. They are described in [docs/Concepts_and_Synchronization.md](docs/Concepts_and_Synchronization.md).
 
-Simulation libraries are built too: engine-independent simulation contracts and a layered, C2SIM-aligned metamodel ([ADR-027](docs/adr/ADR-027-simulation.md), [ADR-028](docs/adr/ADR-028-c2sim-metamodel.md)), a krABMaga scheduling adapter, a Fabric journal publisher, and hybrid System Dynamics and agent-based simulation with experiment templates, runs and analysis ([ADR-029](docs/adr/ADR-029-hybrid-simulation.md)). They are tested offline; nothing is operationally qualified. The SimManager application and GroundSim moved to [FreeTAKTeam/r3akt-simmanager](https://github.com/FreeTAKTeam/r3akt-simmanager) on 16 December 2026 ([ADR-031](docs/adr/ADR-031-simmanager-repository.md)), which uses these crates by git revision.
+The simulation libraries (engine-independent contracts, the C2SIM-aligned metamodel layers, the krABMaga adapter, the Fabric publisher, and hybrid System Dynamics and agent-based simulation with experiment management) moved to [DafrionTech/dafrion-sim](https://github.com/DafrionTech/dafrion-sim) on 18 December 2026 ([ADR-032](docs/adr/ADR-032-simulation-foundation.md)). The SimManager application and GroundSim are in [FreeTAKTeam/r3akt-simmanager](https://github.com/FreeTAKTeam/r3akt-simmanager) ([ADR-031](docs/adr/ADR-031-simmanager-repository.md)).
 
 **Certification (29 November 2026, re-reviewed).** Steps 1, 6 and 7 are compliant. Steps 4 and 5 are not certified: nothing fails, and rules that need the twin host are unchecked. Step 2 fails on 2.10 (no component declares its event types) and Step 3 on 3.3 (a mismatched build is refused, not warned about). The client kit is not compliant. Each sheet names the rules still failing or unchecked, and what closes them: [docs/certification](docs/certification/README.md). The framework states level C, which needs Step 2. These verdicts come from the reviews of 28 and 29 November 2026; changes merged since then have not been re-reviewed ([#38](https://github.com/DafrionTech/DigitalRust/issues/38)).
 
@@ -76,16 +76,6 @@ See the [Architecture Decision Register](docs/adr/README.md) for adopted, propos
 | `digitalrust-codecs` | Codec registry, the JSON codec, CloudEvents and AsyncAPI, the manifest reader | `digitalrust-core` |
 | `digitalrust-conformance` | The Aphrodites conformance runner | `digitalrust-runtime` |
 | `digitalrust-view` | Diagram views of model elements: occurrences that refer to model elements by IRI, geometry, presentation, diagram definition and view state, layered layout (ADR-023) | `oxiri`, `serde`, `thiserror` (minimum Rust 1.85) |
-
-### Simulation crates
-
-| Crate | Holds | Depends on |
-|---|---|---|
-| `digitalrust-simulation` | Engine-independent simulation contracts, the metamodel schema and validator, `Metamodel::compose` (ADR-027, ADR-028) | `serde`, `serde_json` |
-| `digitalrust-simulation-c2sim` | The C2SIM-aligned Core and SMX metamodel layers, shipped as data for `Metamodel::compose` (ADR-028); not SISO C2SIM certification | nothing outside Rust |
-| `digitalrust-simulation-krabmaga` | krABMaga scheduling adapter; no krABMaga types cross the simulation interface | `digitalrust-simulation`, `krabmaga` |
-| `digitalrust-simulation-fabric` | Publishes simulation events to an isolated Fabric broker journal | `digitalrust-simulation`, `r3akt-event-broker` |
-| `digitalrust-simulation-hybrid` | Hybrid System Dynamics (Simlin) and agent-based simulation coordinator, experiment templates, runs and analysis (ADR-029, ADR-030) | `digitalrust-simulation`, `simlin-engine`, `sha2` |
 
 Each module's first line names its component and the Aphrodites rules it serves. Phase 4 components (service management, health, translation, other codecs, federation, provisioning) get a module when a consumer needs them. Storage and broker adapters for an existing product are built in that product's own workspace, not here.
 
