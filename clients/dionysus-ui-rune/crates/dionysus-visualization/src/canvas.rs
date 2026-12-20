@@ -1,3 +1,5 @@
+//! ArchitectureCanvas creation: host metamodel, toolbox, quicklinks and a reference host (#63).
+//!
 //! ArchitectureCanvas creation and editing (DigitalRust #63), renderer-independent. A host describes its
 //! [`Metamodel`]: the element kinds it allows, the scope kinds each may be created in, and the
 //! link kinds with the element kinds they may join. From it the canvas offers only what is valid:

@@ -1,3 +1,5 @@
+//! One editing interface for every catalogue diagram (ADR-023 step 9).
+//!
 //! ADR-023 step 9: what every editable catalogue diagram offers, whatever its notation. A
 //! [`DiagramEditor`] keeps a diagram's linked model and view edits and makes the proposals its
 //! host answers. [`crate::flow_edit::FlowEditor`] (flowchart, swimlane, process, data flow,

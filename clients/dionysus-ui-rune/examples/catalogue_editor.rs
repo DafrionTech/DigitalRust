@@ -555,12 +555,12 @@ mod tests {
         Editor::new(if http { Link::Http(serve(store, source)) } else { Link::InProcess(store, source) }, specs)
     }
 
-    /// All 49 editable types are saved diagrams on the server, and each opens over HTTP and is
+    /// All 50 editable types are saved diagrams on the server, and each opens over HTTP and is
     /// drawn; EuroCom backs every one it can draw, and a fixture says why EuroCom could not.
     #[test]
     fn every_type_opens_from_the_server_and_is_drawn() {
         let mut e = editor(true);
-        assert_eq!(e.specs.len(), 49);
+        assert_eq!(e.specs.len(), 50);
         let eurocom = e.specs.iter().filter(|s| matches!(s.origin, Origin::EuroCom(_))).count();
         assert!(eurocom >= 15, "{eurocom} drawn from EuroCom");
         for i in 0..e.specs.len() {

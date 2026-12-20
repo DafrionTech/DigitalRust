@@ -1,3 +1,5 @@
+//! UML class models: compartments, typed edits, undo, text form and SVG export (#59).
+//!
 //! DigitalRust #59, the class diagram editor's contracts, renderer-independent. A [`ClassModel`]
 //! (classes with attributes and operations; inheritance, association, aggregation and
 //! composition with roles, multiplicities, navigability and constraints) becomes a [`Graph`] of

@@ -1,3 +1,5 @@
+//! ArchitectureCanvas's read-only core and the structure and architecture diagrams (#63, #81–#88).
+//!
 //! The read-only core of ArchitectureCanvas (DigitalRust #63) and the structure and architecture
 //! diagrams of the catalogue (#74): architecture (#81), IT current state (#82), high level
 //! (#83), deployment (#84), nested (#85), layer stack (#86), architecture delta (#87) and

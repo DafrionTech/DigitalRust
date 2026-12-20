@@ -1,3 +1,5 @@
+//! Hierarchy and sets: tree, org chart, pyramid and funnel, Venn, treemap, fishbone, loop (#105–#111).
+//!
 //! DigitalRust #105–#111: hierarchy and sets, drawn as ArchitectureCanvas [`Figure`]s: tree
 //! and org chart (one [`Tree`] snapshot, a tidy top-down layout), pyramid and funnel
 //! ([`Ranked`]), Venn ([`Venn`]), treemap ([`Treemap`]), fishbone ([`Fishbone`]) and loop
@@ -320,7 +322,7 @@ pub fn pyramid(p: &Ranked) -> Result<Figure, String> {
 pub struct Region {
     /// The model element (member) it shows, if any.
     pub id: Option<String>,
-    /// The sets it is in, by index: [0] is only the first set, [0, 1] both of the first two.
+    /// The sets it is in, by index: `[0]` is only the first set, `[0, 1]` both of the first two.
     pub sets: Vec<usize>,
     pub label: String,
     pub focal: bool,

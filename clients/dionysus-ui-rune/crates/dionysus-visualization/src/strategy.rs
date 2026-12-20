@@ -1,3 +1,5 @@
+//! Strategy and spatial: quadrant, Wardley map, exploded axonometric, axonometric plan (#129–#132).
+//!
 //! Strategy and spatial diagrams, drawn as ArchitectureCanvas [`Figure`]s: quadrant (#129) and
 //! Wardley map (#130) on ChartView's axes, and the two IsoView (#80) drawings, exploded
 //! axonometric (#131) and axonometric plan (#132), in a 2:1 dimetric projection whose faces

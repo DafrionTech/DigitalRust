@@ -1,3 +1,5 @@
+//! GridCanvas boards: kanban, story map, service blueprint, event model (#77, #95, #96, #115, #116).
+//!
 //! GridCanvas (#77): fixed row × column boards, drawn as ArchitectureCanvas [`Figure`]s. One
 //! typed snapshot, [`Board`] (columns, rows, cards in cells, links between cards), serves the
 //! kanban (#115), story map (#116), service blueprint (#95) and event model (#96); each says

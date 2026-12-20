@@ -1,3 +1,6 @@
+//! Every catalogue diagram built from linked model elements through a saved definition's role
+//! bindings (ADR-023 step 9).
+//!
 //! ADR-023 step 9: every catalogue diagram built from the model on the server. A saved diagram's
 //! [`Roles`] (its `DiagramDefinition`'s role bindings) say which element types fill each of its
 //! notation's roles, which property supplies each value and which relationship type each link

@@ -1,3 +1,5 @@
+//! Generic graphs for the gallery and tests: no model behind them.
+//!
 //! Generic graphs with no model behind them: a small one the gallery draws, a seeded generator
 //! for stress tests, and a canonical text form so two runs can be compared byte for byte.
 

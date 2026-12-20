@@ -1,3 +1,5 @@
+//! Presentation edits stay local; semantic changes are proposals the host answers.
+//!
 //! DUK §8 editing. The host owns meaning: moving a node is presentation and stays in this view
 //! ([`Moves`]); a semantic change is a typed [`Proposal`] the host validates and answers with a
 //! new revision, a refusal, or "stale". Items are tracked by id, because indices change between
