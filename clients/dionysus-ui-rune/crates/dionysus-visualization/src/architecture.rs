@@ -30,6 +30,9 @@ pub enum Notation {
     Integration,
     /// Species and processes in a compartment, every arc with its role (#104).
     Sbgn,
+    /// Stocks, the flows that fill and drain them, and the influences on those rates: a
+    /// system dynamics model's structure. Not in the #74 tracker, so [`Notation::issue`] is 0.
+    StockFlow,
     /// Tables, typed columns and column-to-column foreign keys, from a class model (#99).
     Schema,
     /// Packages ranked by depth, fan-in counted, one cycle marked (#100).
@@ -112,7 +115,7 @@ pub enum Notation {
 }
 
 impl Notation {
-    pub const ALL: [Notation; 50] = [
+    pub const ALL: [Notation; 51] = [
         Notation::Architecture,
         Notation::CurrentState,
         Notation::HighLevel,
@@ -123,6 +126,7 @@ impl Notation {
         Notation::Medallion,
         Notation::Integration,
         Notation::Sbgn,
+        Notation::StockFlow,
         Notation::Schema,
         Notation::Dependency,
         Notation::Trace,
@@ -168,7 +172,7 @@ impl Notation {
     /// Laid out from a [`Landscape`] by [`figure`]; the others draw their own snapshot
     /// ([`crate::models`]).
     pub fn of_landscape(self) -> bool {
-        matches!(self, Notation::Architecture | Notation::CurrentState | Notation::HighLevel | Notation::Deployment | Notation::Nested | Notation::Layers | Notation::Delta | Notation::Medallion | Notation::Integration | Notation::Sbgn)
+        matches!(self, Notation::Architecture | Notation::CurrentState | Notation::HighLevel | Notation::Deployment | Notation::Nested | Notation::Layers | Notation::Delta | Notation::Medallion | Notation::Integration | Notation::Sbgn | Notation::StockFlow)
     }
 
     /// A stable kebab-case key: scene names, export file names.
@@ -184,6 +188,7 @@ impl Notation {
             Notation::Medallion => "medallion",
             Notation::Integration => "integration",
             Notation::Sbgn => "sbgn",
+            Notation::StockFlow => "stock-flow",
             Notation::Schema => "schema",
             Notation::Dependency => "dependency",
             Notation::Trace => "trace",
@@ -227,7 +232,8 @@ impl Notation {
         }
     }
 
-    /// Its issue in the diagram catalogue tracker (#74).
+    /// Its issue in the diagram catalogue tracker (#74), or 0 for a notation added after it
+    /// ([`Notation::StockFlow`]).
     pub fn issue(self) -> u32 {
         match self {
             Notation::Architecture => 81,
@@ -240,6 +246,7 @@ impl Notation {
             Notation::Medallion => 88,
             Notation::Integration => 102,
             Notation::Sbgn => 104,
+            Notation::StockFlow => 0,
             Notation::Schema => 99,
             Notation::Dependency => 100,
             Notation::Trace => 101,
@@ -287,7 +294,7 @@ impl Notation {
     pub fn group(self) -> &'static str {
         match self {
             Notation::Architecture | Notation::CurrentState | Notation::HighLevel | Notation::Deployment | Notation::Nested | Notation::Layers | Notation::Delta | Notation::Medallion => "Structure and architecture",
-            Notation::Integration | Notation::Sbgn | Notation::Schema | Notation::Dependency | Notation::Trace | Notation::Matrix => "Models and dependencies",
+            Notation::Integration | Notation::Sbgn | Notation::StockFlow | Notation::Schema | Notation::Dependency | Notation::Trace | Notation::Matrix => "Models and dependencies",
             Notation::Flowchart => "Flow and process",
             Notation::Swimlane => "Flow and process",
             Notation::Process => "Flow and process",
@@ -339,6 +346,7 @@ impl Notation {
             Notation::Medallion => "medallion",
             Notation::Integration => "data platform integration",
             Notation::Sbgn => "SBGN process description",
+            Notation::StockFlow => "stock and flow diagram",
             Notation::Schema => "database schema",
             Notation::Dependency => "dependency graph",
             Notation::Trace => "requirement traceability",
@@ -1361,6 +1369,7 @@ pub fn figure(n: Notation, l: &Landscape) -> Result<Figure, String> {
         Notation::Medallion => medallion(l),
         Notation::Integration => crate::models::integration(l),
         Notation::Sbgn => crate::models::sbgn(l)?,
+        Notation::StockFlow => crate::models::stock_flow(l)?,
         _ => return Err(format!("a {} is not drawn from a landscape", n.word())),
     };
     let mut notes = Vec::new();
@@ -1413,6 +1422,13 @@ pub fn figure(n: Notation, l: &Landscape) -> Result<Figure, String> {
             budget(&mut notes, "processes", kind("process"), 6, "split the map into an overview and one family");
             budget(&mut notes, "compartments", l.scopes.len(), 1, "draw one map per compartment");
             budget(&mut notes, "arcs", l.links.len(), 16, "split the map into an overview and one family");
+        }
+        Notation::StockFlow => {
+            let kind = |k: &str| l.components.iter().filter(|c| c.kind == k).count();
+            budget(&mut notes, "stocks", kind("stock"), 8, "split the model by sector");
+            budget(&mut notes, "flows", kind("flow"), 12, "split the model by sector");
+            budget(&mut notes, "sectors", l.scopes.len(), 1, "draw one diagram per sector");
+            budget(&mut notes, "links", l.links.len(), 24, "split the model by sector");
         }
         Notation::Medallion => {
             budget(&mut notes, "tiers", top(), 6, "merge tiers");

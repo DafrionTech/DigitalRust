@@ -505,7 +505,10 @@ fn view(s: &Editor, cx: &mut Cx<Editor>) -> El {
         .padding(k.s(20.0))
         .gap(k.s(10.0))
         .scroll(rune::ScrollSpec { stick_bottom: false })
-        .child(text(format!("{} · issue #{}", spec.title, spec.notation.issue())).font(k.ty.body_medium).color(k.c.text_strong).role("heading").key("title"))
+        .child(text(match spec.notation.issue() {
+            0 => spec.title.to_string(),
+            i => format!("{} · issue #{i}", spec.title),
+        }).font(k.ty.body_medium).color(k.c.text_strong).role("heading").key("title"))
         .child(text(origin).key("origin").font(k.ty.small).color(k.c.text_weak).wrap())
         .child(text(kept).font(k.ty.small).color(k.c.text_weak).wrap())
         .child(body);
@@ -552,12 +555,12 @@ mod tests {
         Editor::new(if http { Link::Http(serve(store, source)) } else { Link::InProcess(store, source) }, specs)
     }
 
-    /// All 49 editable types are saved diagrams on the server, and each opens over HTTP and is
+    /// All 50 editable types are saved diagrams on the server, and each opens over HTTP and is
     /// drawn; EuroCom backs every one it can draw, and a fixture says why EuroCom could not.
     #[test]
     fn every_type_opens_from_the_server_and_is_drawn() {
         let mut e = editor(true);
-        assert_eq!(e.specs.len(), 49);
+        assert_eq!(e.specs.len(), 50);
         let eurocom = e.specs.iter().filter(|s| matches!(s.origin, Origin::EuroCom(_))).count();
         assert!(eurocom >= 15, "{eurocom} drawn from EuroCom");
         for i in 0..e.specs.len() {

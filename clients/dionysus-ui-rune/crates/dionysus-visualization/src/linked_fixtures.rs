@@ -200,6 +200,23 @@ pub fn fixture(n: Notation) -> Option<Fixture> {
             .ln("consumption", "a", "v", "")
             .ln("modulation", "e", "v", "")
             .ln("production", "v", "b", ""),
+        StockFlow => f
+            .res("scope", &["sector"])
+            .res("component", &["level", "rate", "boundary"])
+            .prop("kind", &["level", "rate", "boundary"], "sd")
+            .link_role("contains", &["sector"], "contains", true)
+            .link_role("link", &["level", "rate", "boundary"], "flow", true)
+            .link_role("link", &["level", "rate", "boundary"], "influence", true)
+            .el("town", "sector", "Town", &[])
+            .el("src", "boundary", "births source", &[("sd", "cloud")])
+            .el("births", "rate", "births", &[("sd", "flow")])
+            .el("pop", "level", "Population", &[("sd", "stock")])
+            .ln("contains", "town", "src", "")
+            .ln("contains", "town", "births", "")
+            .ln("contains", "town", "pop", "")
+            .ln("flow", "src", "births", "")
+            .ln("flow", "births", "pop", "")
+            .ln("influence", "pop", "births", ""),
         Schema => f
             .res("table", &["table"])
             .link_role("key", &["table"], "references", true)

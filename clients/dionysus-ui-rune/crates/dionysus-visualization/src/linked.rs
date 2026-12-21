@@ -383,7 +383,7 @@ pub fn build(n: Notation, title: &str, roles: &Roles, m: &Model) -> Result<Figur
     let t = title.to_owned();
     let id = |e: &ModelElementV1| (e.iri.clone(), e.iri.clone());
     match n {
-        Notation::Architecture | Notation::CurrentState | Notation::HighLevel | Notation::Deployment | Notation::Nested | Notation::Layers | Notation::Medallion | Notation::Integration | Notation::Sbgn => {
+        Notation::Architecture | Notation::CurrentState | Notation::HighLevel | Notation::Deployment | Notation::Nested | Notation::Layers | Notation::Medallion | Notation::Integration | Notation::Sbgn | Notation::StockFlow => {
             let mut scopes: Vec<Scope> = m
                 .by_role(roles, "scope")
                 .iter()
@@ -809,7 +809,7 @@ mod tests {
             }
             built += 1;
         }
-        assert_eq!(built, 44, "every notation but the five flows (their own editor) and the delta");
+        assert_eq!(built, 45, "every notation but the five flows (their own editor) and the delta");
     }
 
     /// Dragging a board card or a chart mark asks for the values that put it where it was

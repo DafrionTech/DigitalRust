@@ -535,6 +535,7 @@ const SCENES: &[(&str, Scene)] = scenes! {
     "medallion" => Page::Notation(Notation::Medallion);
     "integration" => Page::Notation(Notation::Integration);
     "sbgn" => Page::Notation(Notation::Sbgn);
+    "stock-flow" => Page::Notation(Notation::StockFlow);
     "schema" => Page::Notation(Notation::Schema);
     "dependency" => Page::Notation(Notation::Dependency);
     "trace" => Page::Notation(Notation::Trace);
