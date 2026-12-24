@@ -43,6 +43,7 @@ pub enum StepKind {
 }
 
 impl StepKind {
+    /// Every kind.
     pub const ALL: [StepKind; 11] = [StepKind::Action, StepKind::Start, StepKind::End, StepKind::Decision, StepKind::Data, StepKind::Entity, StepKind::Process, StepKind::Store, StepKind::Initial, StepKind::State, StepKind::Final];
 
     /// Its role name in a saved diagram's bindings (ADR-023 step 9).
@@ -92,36 +93,51 @@ impl StepKind {
     }
 }
 
+/// One step of a [`Flow`].
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Step {
+    /// Not empty; unique among the flow's steps and arrows.
     pub id: String,
+    /// What it says; an initial or final state draws no text.
     pub label: String,
+    /// What it is.
     pub kind: StepKind,
     /// The lane's id (swimlane, data flow) or the actor's (process); empty where there is none.
     /// A data flow step with none sits outside every trust boundary.
     pub lane: String,
+    /// A weaker line under the label; empty for none.
     pub note: String,
+    /// The step that matters: in the accent.
     pub focal: bool,
 }
 
+/// A directed arrow between two steps, or from a step back to itself.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Arrow {
+    /// Not empty; unique among the flow's steps and arrows.
     pub id: String,
+    /// The step it leaves, by id.
     pub from: String,
+    /// The step it points at, by id.
     pub to: String,
     /// A branch ("yes"), a data name, or a transition's "event \[guard\] / action".
     pub label: String,
     /// Optional, asynchronous or exceptional.
     pub dashed: bool,
+    /// The path that matters: in the accent.
     pub focal: bool,
 }
 
 /// The host's flow: steps, arrows, and lanes (id, name) in their order.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Flow {
+    /// The figure's title.
     pub title: String,
+    /// (id, name) in drawing order. A process names its actors here instead.
     pub lanes: Vec<(String, String)>,
+    /// The steps; a process numbers those of one rank in this order.
     pub steps: Vec<Step>,
+    /// The arrows between them.
     pub arrows: Vec<Arrow>,
 }
 
@@ -181,10 +197,13 @@ const HEAD_W: f32 = 150.0;
 /// swimlane's column is along the flow and its row is the lane.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct Cells {
+    /// The flow runs left to right, so ranks are columns; otherwise it runs down and they are rows.
     pub across: bool,
+    /// Each slot is a lane.
     pub lanes: bool,
-    /// Each rank's span along the flow, and each slot's across it, in world points.
+    /// Each rank's start and end along the flow, in world points.
     pub ranks: Vec<(f32, f32)>,
+    /// Each slot's start and end across the flow, in world points.
     pub slots: Vec<(f32, f32)>,
     /// Each step's cell, by step id.
     pub at: BTreeMap<String, (usize, usize)>,
@@ -371,29 +390,42 @@ fn upper_first(s: &str) -> String {
 
 // ---- Sequence (#93) ----
 
+/// Someone or something taking part in a [`Sequence`].
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Participant {
+    /// Not empty; unique among participants and messages.
     pub id: String,
+    /// What its head says.
     pub name: String,
     /// "actor", "service", "store"…: an eyebrow over the name.
     pub kind: String,
 }
 
+/// One message of a [`Sequence`].
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Message {
+    /// Not empty; unique among participants and messages.
     pub id: String,
+    /// The sender, by participant id.
     pub from: String,
+    /// The receiver, by participant id; the sender again loops back to it.
     pub to: String,
+    /// What is sent; drawn after its number.
     pub label: String,
     /// A return: dashed.
     pub reply: bool,
+    /// The message that matters: in the accent.
     pub focal: bool,
 }
 
+/// Who says what to whom, in order, for [`sequence`].
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Sequence {
+    /// The figure's title.
     pub title: String,
+    /// Left to right.
     pub participants: Vec<Participant>,
+    /// Top to bottom, numbered from 1.
     pub messages: Vec<Message>,
 }
 

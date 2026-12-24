@@ -22,10 +22,12 @@ pub enum Direction {
     Inbound,
     /// Along the edges: what the focus reaches.
     Outbound,
+    /// Both of these, each on its own side of the focus.
     Both,
 }
 
 impl Direction {
+    /// The direction in words.
     pub fn word(self) -> &'static str {
         match self {
             Direction::Inbound => "inbound",
@@ -35,9 +37,12 @@ impl Direction {
     }
 }
 
+/// Which side of the focus a node is drawn on.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub enum Side {
+    /// Left: it reaches the focus.
     In,
+    /// Right: the focus reaches it.
     Out,
 }
 
@@ -46,6 +51,7 @@ pub enum Side {
 pub struct Query {
     /// The focus node's stable id.
     pub focus: String,
+    /// Which way to follow them.
     pub direction: Direction,
     /// Hops from the focus, at least 1.
     pub depth: usize,
@@ -59,16 +65,23 @@ pub struct Query {
 /// there are (parallel edges count as separate paths).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Hop {
+    /// Edges from the focus; 0 for the focus itself.
     pub depth: usize,
+    /// At least 1.
     pub paths: usize,
 }
 
+/// What [`traverse`] found; every index is into the graph it was given.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Traversal {
+    /// The focus node.
     pub focus: usize,
+    /// The direction asked for.
     pub direction: Direction,
-    /// Per node: reached along the edges, and against them.
+    /// Per node: how it was reached along the edges; `None` when it was not, or when that way was
+    /// not asked for.
     pub out: Vec<Option<Hop>>,
+    /// Per node: how it was reached against the edges, likewise.
     pub inb: Vec<Option<Hop>>,
     /// Per node: followable edges to nodes not shown, cut off by the depth or the node limit.
     pub beyond: Vec<usize>,
@@ -95,6 +108,7 @@ impl Traversal {
         }
     }
 
+    /// Whether node `i` is drawn: the focus, or reached on a side.
     pub fn shown(&self, i: usize) -> bool {
         i == self.focus || self.side(i).is_some()
     }
@@ -307,14 +321,18 @@ pub(crate) fn components(n: usize, edges: &[(usize, usize)]) -> Vec<usize> {
 /// What the host says about a node. The widget shows it and never works it out.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Status {
+    /// Affected itself.
     Direct,
+    /// Affected through something else.
     Indirect,
+    /// Not affected.
     Unaffected,
     /// The host said nothing, or said it does not know.
     Unknown,
 }
 
 impl Status {
+    /// The status in words.
     pub fn word(self) -> &'static str {
         match self {
             Status::Direct => "direct impact",
@@ -325,10 +343,14 @@ impl Status {
     }
 }
 
+/// The host's word on one node.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Assessment {
+    /// Whether it is affected.
     pub status: Status,
+    /// How badly, in the host's own words; `None` when it did not say.
     pub severity: Option<String>,
+    /// What the host bases it on; may be empty.
     pub evidence: Vec<String>,
 }
 
@@ -341,22 +363,28 @@ static UNKNOWN: Assessment = Assessment {
     evidence: Vec::new(),
 };
 
+/// What the host says of node `id`; [`Status::Unknown`] when it said nothing.
 pub fn assessment<'a>(host: &'a Assessments, id: &str) -> &'a Assessment {
     host.get(id).unwrap_or(&UNKNOWN)
 }
 
 // ---- Baseline and proposed ----
 
+/// What a proposed snapshot does to one node or edge of the baseline.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Change {
+    /// In both, with the same name (and, for an edge, the same ends).
     Same,
+    /// Only in the proposed snapshot.
     Added,
+    /// Only in the baseline.
     Removed,
     /// Same id, another name (or, for an edge, other ends).
     Changed,
 }
 
 impl Change {
+    /// The change in words; `None` for [`Change::Same`].
     pub fn word(self) -> Option<&'static str> {
         match self {
             Change::Same => None,
@@ -370,8 +398,11 @@ impl Change {
 /// Both snapshots in one graph: the proposed one, then what only the baseline has.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Comparison {
+    /// The proposed nodes and edges, then the removed ones.
     pub graph: Graph,
+    /// Per node of `graph`.
     pub nodes: Vec<Change>,
+    /// Per edge of `graph`.
     pub edges: Vec<Change>,
 }
 
@@ -438,10 +469,13 @@ pub fn compare(baseline: &Graph, proposed: &Graph) -> Comparison {
 /// notes and properties say how each was reached and what the host said, laid out in columns.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Projection {
+    /// What is shown, with indices of its own.
     pub graph: Graph,
+    /// Where it goes, by those indices.
     pub layout: Layout,
-    /// The source graph's index of each shown node and edge.
+    /// The source graph's index of each shown node, ascending.
     pub nodes: Vec<usize>,
+    /// The source graph's index of each shown edge, ascending.
     pub edges: Vec<usize>,
 }
 
@@ -451,13 +485,15 @@ impl Projection {
         self.nodes.iter().position(|&n| n == i)
     }
 
+    /// The shown index of the source graph's edge `k`.
     pub fn edge(&self, k: usize) -> Option<usize> {
         self.edges.iter().position(|&e| e == k)
     }
 }
 
-/// Horizontal and vertical gaps between columns and between nodes in a column, in world points.
+/// World points between two columns.
 pub const COLUMN_GAP: f32 = 96.0;
+/// World points between two nodes of one column.
 pub const ROW_GAP: f32 = 22.0;
 
 fn hops_text(h: Hop) -> String {

@@ -43,13 +43,18 @@ pub(crate) fn fmt_value(v: f64) -> String {
 
 // ---- Tree and org chart (#105, #106) ----
 
+/// One node of a [`Tree`].
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct TreeNode {
+    /// Unique and not empty.
     pub id: String,
+    /// Its parent, by id; `None` for a root. There may be several roots.
     pub parent: Option<String>,
+    /// What it says; an org chart draws "Vacant" instead for a dashed one.
     pub label: String,
     /// A role, a size or a short note: a second line.
     pub note: String,
+    /// The node that matters: in the accent.
     pub focal: bool,
     /// A vacancy, or a planned node: dashed, and said.
     pub dashed: bool,
@@ -64,9 +69,12 @@ pub struct TreeNode {
     pub also: Vec<(String, String, bool)>,
 }
 
+/// A hierarchy, for [`tree`].
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Tree {
+    /// The figure's title.
     pub title: String,
+    /// In any order; children of one parent go left to right in this order.
     pub nodes: Vec<TreeNode>,
 }
 
@@ -223,13 +231,18 @@ pub fn tree(n: Notation, t: &Tree) -> Result<Figure, String> {
 
 // ---- Pyramid and funnel (#107) ----
 
+/// One level or stage of a [`Ranked`].
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct Level {
     /// The model element it shows, if any: the level's (or stage's bar and text's) source.
     pub id: Option<String>,
+    /// What it is called.
     pub label: String,
+    /// A funnel stage's value: required there, zero or more. A pyramid does not draw it.
     pub value: Option<f64>,
+    /// A weaker line; empty for none.
     pub note: String,
+    /// The level that matters: in the accent.
     pub focal: bool,
 }
 
@@ -237,8 +250,11 @@ pub struct Level {
 /// funnel is stages that drop off, each with its value.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct Ranked {
+    /// The figure's title.
     pub title: String,
+    /// Top to bottom.
     pub levels: Vec<Level>,
+    /// Drawn as a funnel; otherwise as a pyramid.
     pub funnel: bool,
 }
 
@@ -318,22 +334,29 @@ pub fn pyramid(p: &Ranked) -> Result<Figure, String> {
 
 // ---- Venn (#108) ----
 
+/// One label of a [`Venn`] and the region it goes in.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Region {
     /// The model element (member) it shows, if any.
     pub id: Option<String>,
     /// The sets it is in, by index: `[0]` is only the first set, `[0, 1]` both of the first two.
     pub sets: Vec<usize>,
+    /// What it says.
     pub label: String,
+    /// The region that matters: in the accent.
     pub focal: bool,
 }
 
+/// Sets and what is in them, for [`venn`].
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Venn {
+    /// The figure's title.
     pub title: String,
+    /// Set names: two or three.
     pub sets: Vec<String>,
     /// The model element each set shows, by index as `sets`; missing or shorter: view-only.
     pub set_ids: Vec<String>,
+    /// What is where; a region without an entry stays empty.
     pub regions: Vec<Region>,
 }
 
@@ -400,21 +423,29 @@ pub fn venn(v: &Venn) -> Result<Figure, String> {
 
 // ---- Treemap (#109) ----
 
+/// One part of a [`Treemap`].
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct Part {
     /// The model element it shows, if any.
     pub id: Option<String>,
+    /// The column it goes in, by name.
     pub group: String,
+    /// What it is called; drawn only where it fits.
     pub label: String,
+    /// Its share of the area: above zero.
     pub value: f64,
+    /// The part that matters: in the accent.
     pub focal: bool,
 }
 
+/// Parts of a whole in groups, for [`treemap`].
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct Treemap {
+    /// The figure's title.
     pub title: String,
     /// "€ k", "GB": said after each value.
     pub unit: String,
+    /// In any order; groups go left to right as first met here.
     pub parts: Vec<Part>,
 }
 
@@ -469,16 +500,23 @@ pub fn treemap(t: &Treemap) -> Result<Figure, String> {
 
 // ---- Fishbone (#110) ----
 
+/// One category of a [`Fishbone`].
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Bone {
+    /// What the category is called.
     pub name: String,
+    /// Its causes, from the spine outward.
     pub causes: Vec<String>,
 }
 
+/// The grouped causes of one effect, for [`fishbone`].
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Fishbone {
+    /// The figure's title.
     pub title: String,
+    /// What the causes lead to.
     pub effect: String,
+    /// At least one; the first two are nearest the effect.
     pub bones: Vec<Bone>,
     /// The cause that matters: (bone, cause).
     pub focal: Option<(usize, usize)>,
@@ -538,13 +576,16 @@ pub fn fishbone(fb: &Fishbone) -> Result<Figure, String> {
 
 // ---- Loop / flywheel (#111) ----
 
+/// A loop of stages, for [`flywheel`].
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Cycle {
+    /// The figure's title.
     pub title: String,
     /// What the loop builds or feeds, in the middle; empty for none.
     pub hub: String,
     /// (stage, note) in order; the last leads back to the first.
     pub stages: Vec<(String, String)>,
+    /// The stage that matters, by index.
     pub focal: Option<usize>,
     /// The model's links as (from stage, to stage, relationship id); only these are drawn, each
     /// from a stage to the next. `None`: every stage leads to the next and the last to the first.

@@ -44,7 +44,7 @@ let figure = example(Notation::Flowchart).expect("every notation has an example"
 std::fs::write("flowchart.svg", svg(&figure)).unwrap();
 ```
 
-Your own data goes in through each family's typed snapshot: `flow::Flow` for flowcharts, swimlanes, process, data flow and state machines, `planning` for timelines and Gantt charts, `charts` for data charts, `class::ClassModel` for class and entity–relationship diagrams, and `Graph::from_model` for a DAF model. The [API documentation](https://docs.rs/dionysus-visualization) lists every module.
+Your own data goes in through each family's typed snapshot: `flow::Flow` for flowcharts, swimlanes, process, data flow and state machines, `planning` for timelines and Gantt charts, `charts` for data charts, `class::ClassModel` for class and entity–relationship diagrams, and `Graph::from_model` for a DAF model. The [API documentation](https://docs.rs/dionysus-visualization) describes every public item and sets out the API by area: diagram input, layout, rendering adapters, interaction and editing.
 
 A standalone project that uses this crate from crates.io is in [`examples/dionysus-svg`](https://github.com/DafrionTech/DigitalRust/tree/main/examples/dionysus-svg).
 
@@ -61,7 +61,6 @@ A standalone project that uses this crate from crates.io is in [`examples/dionys
 - No renderer is published. The Rune client that draws these display lists, with keyboard access, themes and the screen-reader tree, is in the DigitalRust repository but not on crates.io, because it depends on a pinned Rune revision and its forks.
 - A figure built from a plain snapshot is read-only. Editing needs a diagram linked to model elements and a host that answers proposals. Text widths are estimated, not measured.
 - The layout adds no dummy nodes, so an edge that skips a layer may pass under a node. Past 2,000 nodes or 10,000 edges, `layout` places every node at the origin.
-- Many public items are documented only by their names and types so far.
 - The client kit is not certified. Its [certification sheet](https://github.com/DafrionTech/DigitalRust/blob/main/docs/certification/Dionysus_DUK.md) lists the open rows, including a screen-reader run and a design review.
 
 ## Versioning

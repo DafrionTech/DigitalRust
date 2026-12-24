@@ -16,15 +16,25 @@ use std::fmt::Write;
 use crate::class::xml;
 use crate::{Point, Rect, pt};
 
+/// A catalogue diagram type: what a [`Figure`] is drawn as. The two class diagram styles are not
+/// notations but [`crate::class::ClassStyle`]s.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Notation {
+    /// Components in their zones and the requests or data between them (#81).
     Architecture,
+    /// An IT landscape as it stands: phases as zones, hand-offs and pain points (#82).
     CurrentState,
+    /// A platform's phases and the data flowing through them, inside one cluster (#83).
     HighLevel,
+    /// What runs where: infrastructure nodes in zones, their artifacts and network paths (#84).
     Deployment,
+    /// Scopes inside scopes; links are noted, not drawn (#85).
     Nested,
+    /// One full-width layer per top-level scope; components and links are not drawn (#86).
     Layers,
+    /// Two snapshots compared: before, the change ledger, after (#87); drawn by [`delta`].
     Delta,
+    /// Data tiers and the promotions between them; components are not drawn (#88).
     Medallion,
     /// A data platform's sources, core and consumers, each wire its protocol (#102).
     Integration,
@@ -115,6 +125,7 @@ pub enum Notation {
 }
 
 impl Notation {
+    /// Every notation, group by group ([`Notation::group`]).
     pub const ALL: [Notation; 51] = [
         Notation::Architecture,
         Notation::CurrentState,
@@ -334,6 +345,7 @@ impl Notation {
         }
     }
 
+    /// What a person calls it: "layer stack". [`svg`]'s title and refusals use it.
     pub fn word(self) -> &'static str {
         match self {
             Notation::Architecture => "architecture",
@@ -396,7 +408,9 @@ impl Notation {
 /// A region: a zone, a phase, a tier, a layer, a trust boundary.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Scope {
+    /// Stable and not empty; unique among the landscape's scopes, components and links.
     pub id: String,
+    /// Its heading.
     pub name: String,
     /// The host metamodel's element kind ([`crate::canvas::Metamodel`]); empty when untyped.
     pub kind: String,
@@ -404,6 +418,7 @@ pub struct Scope {
     pub parent: Option<String>,
     /// A short tag: a layer's index ("L3"), a tier's bucket.
     pub tag: String,
+    /// Weaker words beside or under its name; empty for none.
     pub note: String,
     /// Labelled facts, as a medallion tier's tool, format and writer.
     pub facts: Vec<(String, String)>,
@@ -417,7 +432,9 @@ pub struct Scope {
 /// A thing that runs or holds data: a service, a store, a host, a tool.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Component {
+    /// Stable and not empty; unique among the landscape's scopes, components and links.
     pub id: String,
+    /// What a person calls it.
     pub name: String,
     /// The host metamodel's element kind; empty when untyped.
     pub kind: String,
@@ -426,6 +443,7 @@ pub struct Component {
     pub scope: Option<String>,
     /// A short type tag: "POD", "VM", "MANAGED", a role.
     pub tag: String,
+    /// A weaker line under its name; empty for none.
     pub note: String,
     /// What is deployed on it: (name, version).
     pub artifacts: Vec<(String, String)>,
@@ -436,6 +454,7 @@ pub struct Component {
     pub replicas: u32,
     /// A pain point, in words.
     pub flag: String,
+    /// Outside our responsibility: dashed, and said in its block's name.
     pub external: bool,
     /// The view's emphasis, as [`Scope`]'s.
     pub(crate) focal: bool,
@@ -444,10 +463,13 @@ pub struct Component {
 /// A directed connection between two components or two scopes.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Link {
+    /// Stable and not empty; unique among the landscape's scopes, components and links.
     pub id: String,
     /// The host metamodel's link kind; empty when untyped.
     pub kind: String,
+    /// The component or scope it starts at, by id.
     pub from: String,
+    /// The component or scope it points at, by id.
     pub to: String,
     /// What travels: "CSV", "HTTPS:443", "AGGREGATE".
     pub label: String,
@@ -457,21 +479,30 @@ pub struct Link {
     pub(crate) focal: bool,
 }
 
+/// A host's snapshot for [`figure`] and [`delta`]. [`Scope`], [`Component`] and [`Link`] have a
+/// private field (the view's emphasis), so code outside this crate cannot write them as struct
+/// literals: start from their `default()` and assign the public fields.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Landscape {
+    /// The figure's title.
     pub title: String,
     /// The layer stack's direction ("abstraction ↑") or the high level's cluster name.
     pub axis: String,
+    /// Every region at every depth; a nested one names its parent.
     pub scopes: Vec<Scope>,
+    /// Every component, in a scope or in none.
     pub components: Vec<Component>,
+    /// The connections between them.
     pub links: Vec<Link>,
 }
 
 impl Landscape {
+    /// The scope with this id.
     pub fn scope(&self, id: &str) -> Option<&Scope> {
         self.scopes.iter().find(|s| s.id == id)
     }
 
+    /// The component with this id.
     pub fn component(&self, id: &str) -> Option<&Component> {
         self.components.iter().find(|c| c.id == id)
     }
@@ -534,16 +565,23 @@ impl Landscape {
 
 // ---- The display list ----
 
+/// Where a [`Run`]'s text sits across its `rect`.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Align {
+    /// At the left edge.
     Start,
+    /// Centred.
     Middle,
+    /// At the right edge.
     End,
 }
 
+/// How strongly a [`Run`] is said. The renderer picks the colour.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Tone {
+    /// Main text: names and values.
     Strong,
+    /// Secondary text: tags, notes, axis labels.
     Weak,
     /// A pain point or a change: also said in words.
     Warn,
@@ -554,14 +592,22 @@ pub enum Tone {
 /// One line of text in a box `rect`, in world points at size `size`.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Run {
+    /// The line's box: the text is centred on its height and aligned across its width.
     pub rect: Rect,
+    /// The words, one line, never wrapped again.
     pub text: String,
+    /// Font size in world points.
     pub size: f32,
+    /// Drawn in a bold weight.
     pub bold: bool,
+    /// Where the text sits across `rect`.
     pub align: Align,
+    /// How strongly it is said.
     pub tone: Tone,
 }
 
+/// What kind of mark a [`Block`] is: its painting layer ([`Role::under`]) and how its
+/// [`Block::depth`] is filled.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Role {
     /// A region: zone, phase, cluster, panel, nested level. Painted before wires.
@@ -569,6 +615,7 @@ pub enum Role {
     /// A full-width band: a layer, a tier card, a cross-cutting bar, a phase banner. Painted
     /// before wires.
     Band,
+    /// An element's box, or a label over the wires.
     Node,
     /// An artifact inside a node.
     Chip,
@@ -590,8 +637,11 @@ impl Role {
 /// mark of the view itself (a frame, a band, a ledger line, an axis).
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub enum Source {
+    /// A model element, by id.
     Element(String),
+    /// A model relationship, by id.
     Relationship(String),
+    /// Nothing in the model: the view's own mark.
     #[default]
     ViewOnly,
 }
@@ -606,6 +656,7 @@ impl Source {
     }
 }
 
+/// One drawn shape with its text: a frame, a card, a data mark or a label.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Block {
     /// The outline drawn for it; its `rect` is always the bounding box.
@@ -615,31 +666,43 @@ pub struct Block {
     pub id: String,
     /// The model element it shows; several occurrences may show the same one.
     pub source: Source,
+    /// Its kind of mark: painting layer and fill.
     pub role: Role,
+    /// The bounding box, in world points.
     pub rect: Rect,
+    /// Its text, line by line, already placed.
     pub runs: Vec<Run>,
-    /// Nesting depth: deeper scopes are filled a step stronger.
+    /// Nesting depth: deeper scopes are filled a step stronger. For a [`Role::Node`], its level: 1
+    /// is filled stronger and 2 weaker than 0. For a [`Role::Mark`], its shade: 1 is the
+    /// strongest, then 0, 2 and 3.
     pub depth: usize,
     /// Outside our scope, or removed: a dashed outline and no fill.
     pub dashed: bool,
+    /// Drawn in the accent colour: the point that matters.
     pub accent: bool,
     /// What assistive technology says for it.
     pub name: String,
 }
 
+/// One drawn line: a relationship, an axis, a grid line, a lifeline or a chart's line.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Wire {
     /// This occurrence's key, unique in its figure.
     pub id: String,
     /// The relationship it shows, or [`Source::ViewOnly`] for an axis.
     pub source: Source,
-    /// An orthogonal polyline; the arrow is at the last point.
+    /// A polyline in world points, orthogonal where the notation routes it; `head` says which of
+    /// its ends has a mark.
     pub points: Vec<Point>,
+    /// Drawn dashed.
     pub dashed: bool,
+    /// Drawn in the accent colour.
     pub accent: bool,
     /// Its label on an opaque pill, if it has one.
     pub label: Option<Run>,
+    /// What assistive technology says for it.
     pub name: String,
+    /// What its ends show.
     pub head: Head,
 }
 
@@ -712,11 +775,17 @@ pub enum Head {
 /// A legend entry's mark.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Swatch {
+    /// A solid line.
     Line,
+    /// A dashed line.
     Dashed,
+    /// A solid line in the accent colour.
     AccentLine,
+    /// A plain box.
     Box,
+    /// A dashed box with no fill.
     DashedBox,
+    /// A box in the accent colour.
     AccentBox,
     /// A filled node: a stronger level, said in words too.
     StrongBox,
@@ -736,21 +805,29 @@ pub enum Swatch {
 /// uses it. Each renderer gives the two its own theme colour; block names say it in words.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Reach {
+    /// The selection uses it.
     Uses,
+    /// It uses the selection.
     UsedBy,
 }
 
+/// A laid-out diagram as a display list, in world points: everything a renderer paints. Colours
+/// are the renderer's, by role, depth, tone and accent; only a type icon carries its own.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Figure {
+    /// What it is drawn as.
     pub notation: Notation,
+    /// What the figure is called; [`svg`] writes it in the document's title.
     pub title: String,
     /// Painting order: [`Role::under`] blocks, then wires, then the other blocks, then wire labels.
     pub blocks: Vec<Block>,
+    /// In painting order.
     pub wires: Vec<Wire>,
     /// Only what this figure uses, except the delta, whose vocabulary is always listed.
     pub legend: Vec<(Swatch, String)>,
     /// Where it exceeds its notation's budget, or what it did not draw; empty when all is well.
     pub notes: Vec<String>,
+    /// The rectangle the figure fills, in world points: what [`crate::Viewport::fit`] takes.
     pub bounds: Rect,
     /// The model types its decorators show, in legend order; empty when undecorated.
     pub types: Vec<crate::decorate::TypeIcon>,
@@ -761,6 +838,7 @@ pub struct Figure {
 }
 
 impl Figure {
+    /// The block with this id.
     pub fn block(&self, id: &str) -> Option<&Block> {
         self.blocks.iter().find(|b| b.id == id)
     }
@@ -1727,9 +1805,11 @@ fn medallion(l: &Landscape) -> Figure {
 /// What happened to one object between the two snapshots.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Entry {
+    /// The component's or link's id. One id may have several entries: changed and moved.
     pub id: String,
     /// "ADDED", "REMOVED", "CHANGED", "MOVED" or "REWIRED".
     pub change: &'static str,
+    /// Its name and what differs, in words.
     pub text: String,
 }
 

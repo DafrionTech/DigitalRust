@@ -17,6 +17,7 @@ categories = ["visualization"]
 
 [lints.rust]
 unsafe_code = "forbid"
+missing_docs = "deny"
 
 [dependencies]
 # The DAF model descriptors the model graph is built from.

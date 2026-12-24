@@ -25,25 +25,42 @@ pub enum Scale {
     Presence,
     /// Named levels, strongest first: (what the cell says, what it means). `none` is what a
     /// cell without a value means: "No access".
-    Levels { levels: Vec<(String, String)>, none: String },
+    Levels {
+        /// (what the cell says, what it means), strongest first.
+        levels: Vec<(String, String)>,
+        /// What a cell without a value means.
+        none: String,
+    },
     /// A number on `lo` to `hi` in `unit`, shaded in four equal bins.
-    Number { lo: f64, hi: f64, unit: String },
+    Number {
+        /// The scale's low end.
+        lo: f64,
+        /// The scale's high end.
+        hi: f64,
+        /// What the numbers are in; may be empty.
+        unit: String,
+    },
 }
 
 /// A cell's value, in its [`Scale`]'s terms.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum Value {
+    /// The relationship holds; there is nothing more to say of it.
     Present,
     /// An index into [`Scale::Levels`].
     Level(usize),
+    /// A finite number; outside `lo` to `hi` it takes the nearer end's shade.
     Number(f64),
 }
 
 /// One cell the host gives: its row, column, value and the evidence behind it.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Entry {
+    /// Index into [`MatrixData::rows`].
     pub row: usize,
+    /// Index into [`MatrixData::columns()`].
     pub col: usize,
+    /// In the terms of the matrix's [`Scale`].
     pub value: Value,
     /// Where the value comes from (a relationship id, a policy rule); may be empty.
     pub evidence: String,
@@ -52,7 +69,9 @@ pub struct Entry {
 /// What the host gives a matrix view.
 #[derive(Clone, Debug, PartialEq)]
 pub struct MatrixData {
+    /// The figure's title.
     pub title: String,
+    /// A line about the matrix for the page around it; the figure does not draw it.
     pub caption: String,
     /// Row elements, in the host's order.
     pub rows: Vec<String>,
@@ -60,17 +79,24 @@ pub struct MatrixData {
     pub columns: Option<Vec<String>>,
     /// What a cell says of its row and column, read "row relationship column": "depends on".
     pub relationship: String,
+    /// How a cell shows its value.
     pub scale: Scale,
+    /// In any order; a cell not given has no value.
     pub cells: Vec<Entry>,
 }
 
 /// One selected cell in words, for a side panel: "Checkout" "on" "Fri", "9", its evidence.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Reading {
+    /// The row's element.
     pub row: String,
+    /// [`MatrixData::relationship`].
     pub relationship: String,
+    /// The column's element.
     pub col: String,
+    /// The value in words, also when the cell has none.
     pub value: String,
+    /// The entry's evidence; empty when there is none.
     pub evidence: String,
     /// Against the rows' order, in a cycle: said only for a matrix of one set.
     pub note: String,
@@ -82,6 +108,7 @@ impl MatrixData {
         self.columns.as_deref().unwrap_or(&self.rows)
     }
 
+    /// Whether the rows stand against themselves.
     pub fn one_set(&self) -> bool {
         self.columns.is_none()
     }
@@ -90,6 +117,7 @@ impl MatrixData {
         self.cells.iter().map(|e| ((e.row, e.col), e)).collect()
     }
 
+    /// The entry at `row` and `col`, if the host gave one.
     pub fn cell(&self, row: usize, col: usize) -> Option<&Entry> {
         self.cells.iter().find(|e| e.row == row && e.col == col)
     }

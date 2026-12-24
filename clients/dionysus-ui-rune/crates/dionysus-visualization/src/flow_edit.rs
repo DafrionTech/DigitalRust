@@ -29,16 +29,20 @@ use crate::flow::{Arrow, Cells, Flow, Step, StepKind, flow_pinned};
 /// the rest in `other`.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct LaneRule {
+    /// Element types whose elements are lanes, by IRI.
     pub owners: Vec<String>,
+    /// The relationship type from a lane's element to a step it owns, by IRI.
     pub owns: String,
+    /// (element type IRI, lane name) for steps no lane's element owns.
     pub others: Vec<(String, String)>,
+    /// The lane of every step left over.
     pub other: String,
 }
 
 /// How a model reads as a flow.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct FlowBinding {
-    /// [`Notation::Flowchart`] or [`Notation::Swimlane`].
+    /// One of the five notations [`flow_pinned`] draws.
     pub notation: Notation,
     /// Element type IRI → step kind; a type not listed is an action.
     pub steps: Vec<(String, StepKind)>,
@@ -50,12 +54,13 @@ pub struct FlowBinding {
     pub new_step_kind: String,
 }
 
-/// The role a swimlane's lane elements fill, and the role of the link from a lane to the
-/// steps in it.
+/// The role a swimlane's lane elements fill.
 pub const LANE_ROLE: &str = "lane";
+/// The role of the link from a lane to the steps in it.
 pub const IN_LANE_ROLE: &str = "in_lane";
-/// Parameters a flow saves beside its bindings.
+/// The parameter that saves [`FlowBinding::new_link_kind`].
 pub const NEW_LINK: &str = "new_link_kind";
+/// The parameter that saves [`FlowBinding::new_step_kind`].
 pub const NEW_STEP: &str = "new_step_kind";
 const LANE_PARAMETER: &str = "lane_";
 const OTHER_LANE: &str = "other_lane";
@@ -129,7 +134,9 @@ impl FlowBinding {
 /// A diagram linked to the model, with its view edits.
 #[derive(Clone, Debug)]
 pub struct FlowEditor {
+    /// The figure's title.
     pub title: String,
+    /// How the model reads as a flow.
     pub binding: FlowBinding,
     /// The saved diagram's IRI.
     pub view: ViewId,
@@ -145,7 +152,10 @@ pub struct FlowEditor {
     pub pins: BTreeMap<String, (usize, usize)>,
     /// Steps removed from this diagram only, by element IRI.
     pub hidden: BTreeSet<String>,
+    /// Laid out again by every method that changes the model or the view edits, but not when a field
+    /// is assigned.
     pub figure: Figure,
+    /// Where each step landed; empty when the flow could not be drawn.
     pub cells: Cells,
 }
 
