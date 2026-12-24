@@ -4,7 +4,7 @@ Screenshots of every diagram type `dionysus-visualization` builds, drawn by the 
 
 What you can edit in each type is in the [editing matrix](https://github.com/DafrionTech/DigitalRust/blob/main/clients/dionysus-ui-rune/crates/dionysus-visualization/EDITING.md).
 
-The two class diagram styles are built by the class model (`class`), not by `Notation`; the 50 catalogue notations follow them.
+The two class diagram styles are built by the class model (`class`), not by `Notation`; the 51 catalogue notations follow them.
 
 ## Class diagrams (#59, #97, #98)
 
@@ -31,6 +31,7 @@ The two class diagram styles are built by the class model (`class`), not by `Not
 |---|---|---|
 | Data platform integration | `integration` | ![data platform integration](../../evidence/architecture/integration.png) |
 | SBGN process description | `sbgn` | ![SBGN process description](../../evidence/architecture/sbgn.png) |
+| Stock and flow | `stock-flow` | ![stock and flow](../../evidence/architecture/stock-flow.png) |
 | Database schema | `schema` | ![database schema](../../evidence/architecture/schema.png) |
 | Dependency graph | `dependency` | ![dependency graph](../../evidence/architecture/dependency.png) |
 | Requirement traceability | `trace` | ![requirement traceability](../../evidence/architecture/trace.png) |

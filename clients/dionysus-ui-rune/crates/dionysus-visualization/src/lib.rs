@@ -224,7 +224,7 @@
 //!
 //! # Stability
 //!
-//! The public API of 0.1 is a semver commitment (ADR-026): breaking changes come only with a
+//! The public API is a semver commitment (ADR-026): breaking changes come only with a
 //! new minor version while the version is 0.x. That covers every public item, the support items
 //! above included.
 //!
