@@ -1,6 +1,6 @@
 # Editing support by diagram type
 
-What you can do with each diagram type in `dionysus-visualization`: navigate, change the layout, change the model, save and undo. There are 53 types: the two class diagram styles and the 51 catalogue notations of `Notation::ALL`. Stock and flow was added after release 0.1.1; the other 52 are in it. The [gallery](https://github.com/DafrionTech/DigitalRust/blob/main/clients/dionysus-ui-rune/crates/dionysus-visualization/GALLERY.md) shows what those 52 look like.
+What you can do with each diagram type in `dionysus-visualization`: navigate, change the layout, change the model, save and undo. There are 53 types: the two class diagram styles and the 51 catalogue notations of `Notation::ALL`. Stock and flow is new in 0.2.0. The [gallery](https://github.com/DafrionTech/DigitalRust/blob/main/clients/dionysus-ui-rune/crates/dionysus-visualization/GALLERY.md) shows what they look like.
 
 A test in `src/editing.rs` opens an editor for every notation and fails when a row here is missing or its derived cells no longer match the code.
 

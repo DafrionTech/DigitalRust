@@ -4,7 +4,7 @@
 [package]
 name = "dionysus-visualization"
 description = "Dionysus renderer-independent diagram data and interaction algorithms: graphs, layout, hit-testing, selection, zoom and pan, and the diagram catalogue as display lists"
-version = "0.1.1"
+version = "0.2.0"
 edition = "2024"
 # 1.88, not the portable core's 1.85: the source uses let chains (checked with 1.85 and 1.88).
 rust-version = "1.88"
