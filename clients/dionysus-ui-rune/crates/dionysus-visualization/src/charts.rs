@@ -14,8 +14,12 @@ use crate::{Point, Rect, pt};
 /// One named row of values, one per category.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct Series {
+    /// What the legend and the marks' names call it.
     pub name: String,
+    /// One finite value per category, by index.
     pub values: Vec<f64>,
+    /// The series that matters: in the accent. In a [`bar`] chart of several series, only its bar in
+    /// the focal category is.
     pub focal: bool,
 }
 
@@ -23,9 +27,13 @@ pub struct Series {
 /// measured on them, in `unit`.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct Chart {
+    /// The figure's title.
     pub title: String,
+    /// What the values are in; may be empty.
     pub unit: String,
+    /// In drawing order; at least one.
     pub categories: Vec<String>,
+    /// At least one; [`polar`] and [`waterfall`] draw only the first.
     pub series: Vec<Series>,
     /// The category that matters, if one does.
     pub focal: Option<usize>,
@@ -207,21 +215,31 @@ pub fn line_chart(c: &Chart) -> Result<Figure, String> {
 
 // ---- Scatter (#122) ----
 
+/// One item of a [`Scatter`].
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct Dot {
+    /// Its name, always in the dot's accessible name but drawn only for the focal one.
     pub label: String,
+    /// Its position across: finite, zero or more.
     pub x: f64,
+    /// Its position up: finite, zero or more.
     pub y: f64,
+    /// What shades it: dots with the same group look alike. Empty for none.
     pub group: String,
     /// The model element the dot shows: its source reference.
     pub element: Option<String>,
 }
 
+/// Items at two measures each, for [`scatter`].
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct Scatter {
+    /// The figure's title.
     pub title: String,
+    /// What the horizontal axis measures.
     pub x_name: String,
+    /// What the vertical axis measures.
     pub y_name: String,
+    /// The items; a later one is painted over an earlier one.
     pub dots: Vec<Dot>,
     /// The dot that matters: labelled beside it.
     pub focal: Option<usize>,
@@ -447,14 +465,20 @@ pub fn waterfall(c: &Chart) -> Result<Figure, String> {
 
 // ---- Heatmap (#126) ----
 
+/// A value per row and column, for [`heatmap`].
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct Heat {
+    /// The figure's title.
     pub title: String,
+    /// What the values are in; may be empty.
     pub unit: String,
+    /// Row names, top to bottom; at least one.
     pub rows: Vec<String>,
+    /// Column names, left to right; at least one.
     pub columns: Vec<String>,
     /// By row, then column; `None`: unknown, drawn as "?" with no shade and left off the scale.
     pub values: Vec<Vec<Option<f64>>>,
+    /// The cell that matters: (row, column).
     pub focal: Option<(usize, usize)>,
     /// Each row's model element, by index: the source reference of its label and cells.
     pub row_elements: Vec<Option<String>>,
@@ -514,18 +538,27 @@ pub fn heatmap(h: &Heat) -> Result<Figure, String> {
 
 // ---- Sankey (#127) ----
 
+/// One flow of a [`Sankey`]. A node is any name a flow mentions.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct Flow {
+    /// The node it leaves, by name.
     pub from: String,
+    /// The node it enters, by name.
     pub to: String,
+    /// How much flows: above zero.
     pub value: f64,
 }
 
+/// Quantities that split and merge, for [`sankey`].
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct Sankey {
+    /// The figure's title.
     pub title: String,
+    /// What the values are in; may be empty.
     pub unit: String,
+    /// The flows; they must not form a cycle.
     pub flows: Vec<Flow>,
+    /// The flow that matters, by index.
     pub focal: Option<usize>,
 }
 
@@ -626,13 +659,16 @@ pub fn sankey(s: &Sankey) -> Result<Figure, String> {
 
 // ---- Unit grid (#128) ----
 
+/// Counted units by category, for [`unit_grid`].
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct Units {
+    /// The figure's title.
     pub title: String,
     /// What one square stands for: "1 % of respondents".
     pub each: String,
     /// (category, squares) in order.
     pub parts: Vec<(String, usize)>,
+    /// The category that matters, by index into `parts`.
     pub focal: Option<usize>,
 }
 

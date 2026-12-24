@@ -21,14 +21,18 @@ pub struct Revision(pub u64);
 /// The graph as the host published it at `revision`.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct Snapshot {
+    /// The host's model version this graph shows.
     pub revision: Revision,
+    /// The model at that revision.
     pub graph: Graph,
 }
 
 /// An [`Item`] by id, so it survives a new snapshot.
 #[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub enum ItemId {
+    /// A node, by [`crate::Node::id`].
     Node(String),
+    /// An edge, by [`Edge::id`].
     Edge(String),
 }
 
@@ -123,15 +127,44 @@ impl Moves {
 /// A semantic change, by id. The host decides whether it happens.
 #[derive(Clone, Debug, PartialEq)]
 pub enum Proposal {
-    Rename { item: ItemId, to: String },
-    /// `from` and `to` are node ids.
-    Connect { from: String, to: String, kind: EdgeKind, name: String },
-    Delete { item: ItemId },
+    /// Gives a node or an edge another name; its id stays.
+    Rename {
+        /// What is renamed.
+        item: ItemId,
+        /// The new name.
+        to: String,
+    },
+    /// Adds an edge between two nodes. The host chooses its id.
+    Connect {
+        /// The id of the node it starts at.
+        from: String,
+        /// The id of the node it points at.
+        to: String,
+        /// What the edge means.
+        kind: EdgeKind,
+        /// The edge's name.
+        name: String,
+    },
+    /// Removes a node with every edge touching it, or one edge.
+    Delete {
+        /// What is removed.
+        item: ItemId,
+    },
     /// A class-model change (#59); `title` is written by the editor, which knows the members.
-    Class { edit: ClassEdit, title: String },
+    Class {
+        /// The change.
+        edit: ClassEdit,
+        /// What a person reads for it.
+        title: String,
+    },
     /// An ArchitectureCanvas creation (#63); `title` is written by the canvas, which knows the
     /// host's metamodel.
-    Canvas { edit: CanvasEdit, title: String },
+    Canvas {
+        /// The change.
+        edit: CanvasEdit,
+        /// What a person reads for it.
+        title: String,
+    },
 }
 
 impl Proposal {
@@ -155,19 +188,34 @@ impl Proposal {
     }
 }
 
+/// The host's answer to one [`Proposal`].
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum HostAnswer {
-    Accepted { revision: Revision },
-    Refused { reason: String },
+    /// Applied and published.
+    Accepted {
+        /// The model's new revision.
+        revision: Revision,
+    },
+    /// Not applied; the model is as it was.
+    Refused {
+        /// Why, in words a person reads.
+        reason: String,
+    },
     /// The proposal was made against an older model; nothing changed.
-    Stale { current: Revision },
+    Stale {
+        /// The model's revision now.
+        current: Revision,
+    },
 }
 
+/// A proposal's index in [`Proposals::entries`].
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub struct ProposalId(pub usize);
 
+/// One proposal and what became of it.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Entry {
+    /// What was proposed.
     pub proposal: Proposal,
     /// The revision it was made against.
     pub at: Revision,
@@ -177,8 +225,10 @@ pub struct Entry {
     pub answer: Option<HostAnswer>,
 }
 
+/// Why [`Proposals::answer`] recorded nothing.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum EditError {
+    /// There is no proposal with this id.
     UnknownProposal(ProposalId),
     /// Already answered, or marked stale locally by [`refresh`].
     AlreadyAnswered(ProposalId),
@@ -198,14 +248,36 @@ impl std::error::Error for EditError {}
 /// What the gallery's "Edit events" panel lists.
 #[derive(Clone, Debug, PartialEq)]
 pub enum EditEvent {
-    Moved { name: String, to: Point },
-    Sent { title: String, at: Revision },
-    Answered { title: String, answer: HostAnswer },
+    /// A node was moved in this view; no proposal was made.
+    Moved {
+        /// The node's name.
+        name: String,
+        /// Its new top-left corner, in world points.
+        to: Point,
+    },
+    /// A proposal was made.
+    Sent {
+        /// The proposal's title.
+        title: String,
+        /// The revision it was made against.
+        at: Revision,
+    },
+    /// The host answered a proposal, or [`refresh`] marked it stale.
+    Answered {
+        /// The proposal's title.
+        title: String,
+        /// What the answer was.
+        answer: HostAnswer,
+    },
     /// The model moved on while proposals were waiting.
-    Refreshed { revision: Revision },
+    Refreshed {
+        /// The revision the view moved to.
+        revision: Revision,
+    },
 }
 
 impl EditEvent {
+    /// The event as sentences a person reads.
     pub fn describe(&self) -> String {
         match self {
             EditEvent::Moved { name, to } => format!("Moved {name} to ({:.0}, {:.0}). Kept in this view. Not sent to the host.", to.x, to.y),
@@ -223,7 +295,10 @@ impl EditEvent {
 /// Proposals in the order made, with the event log they write.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct Proposals {
+    /// In the order made; a [`ProposalId`] is the index.
     pub entries: Vec<Entry>,
+    /// What happened, oldest first. A move is in it only when the caller adds the event
+    /// [`Moves::move_node`] returned.
     pub log: Vec<EditEvent>,
 }
 
@@ -237,6 +312,8 @@ impl Proposals {
         ProposalId(self.entries.len() - 1)
     }
 
+    /// Records and logs the host's answer to `id`. Changes nothing for an unknown id or one already
+    /// answered.
     pub fn answer(&mut self, id: ProposalId, answer: HostAnswer) -> Result<(), EditError> {
         let e = self.entries.get_mut(id.0).ok_or(EditError::UnknownProposal(id))?;
         if e.answer.is_some() {
@@ -247,10 +324,12 @@ impl Proposals {
         Ok(())
     }
 
+    /// The proposal with this id.
     pub fn get(&self, id: ProposalId) -> Option<&Entry> {
         self.entries.get(id.0)
     }
 
+    /// The proposals without an answer, in the order made.
     pub fn waiting(&self) -> impl Iterator<Item = (ProposalId, &Entry)> {
         self.entries.iter().enumerate().filter(|(_, e)| e.answer.is_none()).map(|(i, e)| (ProposalId(i), e))
     }
@@ -360,12 +439,14 @@ pub fn apply(g: &mut Graph, p: &Proposal, at: Revision) -> Result<(), String> {
 /// A reference host in memory, for galleries and tests: it owns a generic graph, validates
 /// proposals and publishes revisions. Links must stay acyclic.
 pub struct GraphHost {
+    /// The model now.
     pub current: Snapshot,
     /// Every earlier snapshot, to judge a proposal made against one.
     pub past: Vec<Snapshot>,
 }
 
 impl GraphHost {
+    /// A host at revision 1.
     pub fn new(graph: Graph) -> GraphHost {
         GraphHost { current: Snapshot { revision: Revision(1), graph }, past: Vec::new() }
     }

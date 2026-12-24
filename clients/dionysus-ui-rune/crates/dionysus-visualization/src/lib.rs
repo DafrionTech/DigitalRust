@@ -54,11 +54,186 @@
 //!   keyboard navigation, [`edit`] and [`editing`] for edits the host answers.
 //! - Large graphs and analysis: [`galaxy`], [`impact`], [`matrix`], [`crate_map`].
 //!
+//! # The public API
+//!
+//! Everything a host or a renderer needs falls in one of five areas. None of them names a
+//! renderer, a window or a network.
+//!
+//! ## Diagram input
+//!
+//! The host hands over a snapshot of its own model, by stable id; the crate fetches nothing. The
+//! types for each family of diagrams:
+//!
+//! | Diagrams | Snapshot | Built by |
+//! |---|---|---|
+//! | Any graph of nodes and edges | [`Graph`] of [`Node`] and [`Edge`], or [`Graph::from_model`] | [`layout`], [`impact::project`], [`galaxy::Galaxy`] |
+//! | UML class and ER diagrams | [`class::ClassModel`] | [`class::ClassModel::graph_as`], then [`layout`] |
+//! | Structure and architecture, data platform, SBGN, stock and flow | [`architecture::Landscape`] | [`architecture::figure`], [`architecture::delta`] |
+//! | Database schema, dependency graph, traceability, security matrix | [`class::ClassModel`], [`Graph`], [`models::Trace`], [`models::Matrix`] | [`models`] |
+//! | Flowchart, swimlane, process, data flow, state machine, sequence | [`flow::Flow`], [`flow::Sequence`] | [`flow::flow`], [`flow::sequence`] |
+//! | Kanban, story map, service blueprint, event model | [`board::Board`] | [`board::board`] |
+//! | Tree, org chart, pyramid, funnel, Venn, treemap, fishbone, loop | [`hierarchy::Tree`], [`hierarchy::Ranked`], [`hierarchy::Venn`], [`hierarchy::Treemap`], [`hierarchy::Fishbone`], [`hierarchy::Cycle`] | [`hierarchy`] |
+//! | Timeline, Gantt, schedule network, steps, git graph, user journey | [`planning::Timeline`], [`planning::Gantt`], [`planning::Network`], [`planning::Steps`], [`planning::GitGraph`], [`planning::Journey`] | [`planning`] |
+//! | Data charts | [`charts::Chart`], [`charts::Scatter`], [`charts::Heat`], [`charts::Sankey`], [`charts::Units`] | [`charts`] |
+//! | Quadrant, Wardley map, exploded and plan axonometrics | [`strategy::Quadrant`], [`strategy::Wardley`], [`strategy::Exploded`], [`strategy::Plan`] | [`strategy`] |
+//! | Two sets compared cell by cell | [`matrix::MatrixData`] | [`matrix::figure`] |
+//! | A workspace's crates | [`crate_map::CrateMap`] | [`crate_map::figure`] |
+//! | A saved diagram of model elements | [`linked::Roles`] and [`linked::Model`], or [`flow_edit::FlowBinding`] | [`linked::build`], [`flow_edit::FlowEditor`] |
+//!
+//! The catalogue's builders check what they are given and return `Err` with a reason a person can
+//! read; [`crate_map::CrateMap::from_json`] checks a crate map as it is read. A [`Graph`] is not
+//! checked, by [`layout`] or [`models::dependency`]: its edges name nodes by index, which must be
+//! in range.
+//!
+//! ## Layout
+//!
+//! Two results, both in world points with y growing downward, and both the same for the same
+//! input:
+//!
+//! - [`Layout`]: a box per node and a line per edge of a [`Graph`], from [`layout`]. [`labels`]
+//!   places the edge labels and [`class_rows`] the rows of a class box.
+//! - [`architecture::Figure`]: a finished display list, from every catalogue builder. Its
+//!   [`notes`](architecture::Figure::notes) say where it is over its notation's budget or left
+//!   something out.
+//!
+//! Text is not measured: widths are estimated ([`architecture::text_w`]), so no font is needed to
+//! lay out, and a wide font may overrun its box.
+//!
+//! ## Rendering adapters
+//!
+//! There is no trait to implement. An adapter walks a [`Figure`](architecture::Figure) and paints
+//! it through a [`Viewport`], in this order:
+//!
+//! 1. the [`blocks`](architecture::Figure::blocks) whose role is
+//!    [`under`](architecture::Role::under) the wires;
+//! 2. the [`wires`](architecture::Figure::wires), each with its [`Head`](architecture::Head)
+//!    ([`architecture::arrow`] gives an arrowhead's corners);
+//! 3. the other blocks;
+//! 4. the [`decorations`](architecture::Figure::decorations), if the figure has any;
+//! 5. the wires' labels;
+//! 6. the legend and the notes, wherever the view has room for them.
+//!
+//! A [`Block`](architecture::Block) carries its [`Outline`](architecture::Outline), its placed
+//! text [`Run`](architecture::Run)s and what to say to assistive technology; the adapter chooses
+//! colours from its role, depth, tone and accent. [`architecture::svg`] is such an adapter, and
+//! [`class::svg`] one for a [`Graph`] with its [`Layout`], whose edges take their dashes from
+//! [`EdgeKind::dash`] and their ends from [`heads`]. [`galaxy::Frame`] is the display list of
+//! GalaxyView.
+//!
+//! ```
+//! use dionysus_visualization::architecture::{Block, Figure, Notation};
+//! use dionysus_visualization::{Rect, Viewport, models::example};
+//!
+//! /// Calls `fill` for each box and `text` for each line of text, back to front, in screen points.
+//! fn paint(f: &Figure, view: &Viewport, mut fill: impl FnMut(Rect), mut text: impl FnMut(Rect, &str)) {
+//!     let mut block = |b: &Block| {
+//!         fill(view.rect(&b.rect));
+//!         b.runs.iter().for_each(|t| text(view.rect(&t.rect), &t.text));
+//!     };
+//!     f.blocks.iter().filter(|b| b.role.under()).for_each(&mut block);
+//!     // Here: a line through each wire's points, and its head.
+//!     f.blocks.iter().filter(|b| !b.role.under()).for_each(&mut block);
+//!     for label in f.wires.iter().filter_map(|w| w.label.as_ref()) {
+//!         text(view.rect(&label.rect), &label.text);
+//!     }
+//! }
+//!
+//! let figure = example(Notation::Swimlane)?;
+//! let view = Viewport::fit((800.0, 600.0), &figure.bounds);
+//! let (mut boxes, mut words) = (0, Vec::new());
+//! paint(&figure, &view, |_| boxes += 1, |_, t| words.push(t.to_owned()));
+//! assert_eq!(boxes, figure.blocks.len());
+//! assert!(words.iter().any(|w| w == "Place order"));
+//! # Ok::<(), String>(())
+//! ```
+//!
+//! ## Interaction
+//!
+//! State is plain data the view owns; nothing listens for events. The view passes in points and
+//! keys and gets the new state back.
+//!
+//! - [`Viewport`]: fit, zoom, pan and reveal, for any world bounds.
+//! - [`hit`], [`Selection`] and [`Graph::properties`]: what is under a point of a [`Layout`], and
+//!   the inspector's rows for it.
+//! - [`select`]: [`MultiSelection`](select::MultiSelection), rubber band, tab order and moving
+//!   along relationships.
+//! - A figure has no hit function: a [`Block`](architecture::Block)'s rectangle is its target, and
+//!   its [`Source`](architecture::Source) says which model element or relationship it shows.
+//! - [`galaxy::Frame::hit`], [`matrix::MatrixData::step`] and [`impact::Traversal::paths_to`] serve
+//!   their own views.
+//!
+//! ## Editing
+//!
+//! The host owns the model. A presentation edit, such as moving a node ([`edit::Moves`]) or hiding
+//! an element from one diagram, stays in the view. A change of meaning is a proposal made against
+//! the revision the view shows. The host answers it: accepted, with the new revision; refused, with
+//! a reason; or stale, because the model moved on ([`edit::HostAnswer`]).
+//!
+//! - [`edit::Proposal`] is the typed change, [`edit::Proposals`] the log of those made and their
+//!   answers, and [`edit::refresh`] what to call when the host publishes a new
+//!   [`Snapshot`](edit::Snapshot).
+//! - [`class::ClassEdit`] and [`canvas::CanvasEdit`] are the changes to a class model and to an
+//!   architecture canvas. Their `History` types give undo as another proposal.
+//! - [`editing::DiagramEditor`] edits a saved diagram linked to model elements, through
+//!   [`editing::LinkedEditor`] or [`flow_edit::FlowEditor`]. Its proposals are
+//!   `digitalrust-view`'s `ModelProposalRequest`, which that crate's model source accepts or
+//!   refuses.
+//!
+//! ```
+//! use dionysus_visualization::edit::{GraphHost, HostAnswer, ItemId, Proposal, Proposals, Revision, refresh};
+//! use dionysus_visualization::{Item, fixtures};
+//!
+//! // A reference host in memory; yours owns the real model.
+//! let mut host = GraphHost::new(fixtures::small());
+//! let seen = host.current.clone();
+//! let router = ItemId::Node("n-04".into());
+//!
+//! // Propose, let the host answer, record the answer.
+//! let mut proposals = Proposals::default();
+//! let rename = Proposal::Rename { item: router.clone(), to: "Dispatcher".into() };
+//! let id = proposals.propose(rename.clone(), &seen);
+//! assert_eq!(seen.graph.nodes[3].name, "Router", "nothing changed yet");
+//! let answer = host.answer(&rename, seen.revision);
+//! assert_eq!(answer, HostAnswer::Accepted { revision: Revision(2) });
+//! proposals.answer(id, answer)?;
+//!
+//! // Move to the new snapshot; the selection follows its ids.
+//! let selected = refresh(&seen.graph, &host.current, &[Item::Node(3)], &mut proposals);
+//! assert_eq!(selected, [Item::Node(3)]);
+//! assert_eq!(host.current.graph.nodes[3].name, "Dispatcher");
+//!
+//! // A host's rule refuses; a proposal about something changed since is stale.
+//! let blank = Proposal::Rename { item: router.clone(), to: " ".into() };
+//! assert!(matches!(host.answer(&blank, Revision(2)), HostAnswer::Refused { .. }));
+//! let late = Proposal::Delete { item: router };
+//! assert_eq!(host.answer(&late, seen.revision), HostAnswer::Stale { current: Revision(2) });
+//! # Ok::<(), dionysus_visualization::edit::EditError>(())
+//! ```
+//!
+//! ## Support and example data
+//!
+//! These are public for galleries, tests and first steps, not parts of a diagram:
+//!
+//! - [`fixtures`] and [`linked_fixtures`]: example graphs and models, invented.
+//! - In the family modules, the functions that take no argument and return a snapshot, such as
+//!   [`flow::support_triage`]: invented too. [`models::example`] draws one for each notation.
+//! - [`edit::GraphHost`], [`class::MemoryHost`] and [`canvas::CanvasHost`]: reference hosts in
+//!   memory, which show how to answer proposals.
+//!
+//! [`decorate`] supports every figure: it adds icons that say an element's model type.
+//!
 //! # Stability
 //!
 //! The public API of 0.1 is a semver commitment (ADR-026): breaking changes come only with a
-//! new minor version while the version is 0.x. The API is wide, because the catalogue grew one
-//! notation at a time; some items are documented only by their names and types so far.
+//! new minor version while the version is 0.x. That covers every public item, the support items
+//! above included.
+//!
+//! - The enums are exhaustive and most structs can be written as literals, so a new variant (a new
+//!   [`architecture::Notation`], for one) or a new public field is a breaking change too.
+//! - `digitalrust-core` and `digitalrust-view` types appear in signatures here, such as
+//!   [`Graph::from_model`] and [`editing::DiagramEditor`]. A breaking version of either is a
+//!   breaking change of this crate.
+//! - Every public item is documented; the `missing_docs` lint fails the build otherwise.
 //!
 //! [Dionysus UI Kit]: https://github.com/DafrionTech/DigitalRust/blob/main/docs/Dionysus_UI_Kit_Specification.md
 //! [DigitalRust]: https://github.com/DafrionTech/DigitalRust

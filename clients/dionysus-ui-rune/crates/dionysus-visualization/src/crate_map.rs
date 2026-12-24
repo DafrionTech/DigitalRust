@@ -18,12 +18,17 @@ use crate::architecture::{
 use crate::decorate::{Decorate, Decorators, TypeText, daf_types, decorate};
 use crate::{Point, Rect, pt};
 
+/// The only schema [`CrateMap::from_json`] accepts.
 pub const SCHEMA: &str = "digitalrust.crate-map/1";
 
+/// A workspace's crates in their layers and groups, as the generated JSON holds them.
 #[derive(Clone, Debug, PartialEq, Deserialize)]
 pub struct CrateMap {
+    /// [`SCHEMA`].
     pub schema: String,
+    /// The workspace's name; the figure's title uses it.
     pub workspace: String,
+    /// The commit the map was generated from.
     pub commit: String,
     /// Drawing order, top band first.
     pub layers: Vec<Layer>,
@@ -31,31 +36,46 @@ pub struct CrateMap {
     pub crates: Vec<Crate>,
 }
 
+/// One band of the map.
 #[derive(Clone, Debug, PartialEq, Deserialize)]
 pub struct Layer {
+    /// What [`Crate::layer`] names.
     pub id: String,
+    /// Its heading.
     pub name: String,
+    /// Its panels, left to right.
     pub groups: Vec<Group>,
 }
 
+/// One panel of a [`Layer`].
 #[derive(Clone, Debug, PartialEq, Deserialize)]
 pub struct Group {
+    /// What [`Crate::group`] names.
     pub id: String,
+    /// Its heading.
     pub name: String,
     /// Crate names, in placement order.
     pub crates: Vec<String>,
 }
 
+/// One crate of the workspace.
 #[derive(Clone, Debug, PartialEq, Deserialize)]
 pub struct Crate {
+    /// Its Cargo package name: its id and its block's.
     pub name: String,
+    /// Its logical name: its card's title.
     pub logical: String,
+    /// What it is for, in words.
     pub purpose: String,
+    /// The [`Layer`] it is placed in, by id.
     pub layer: String,
+    /// The [`Group`] of that layer it is placed in, by id.
     pub group: String,
     /// Workspace crates it uses (normal dependencies only).
     pub dependencies: Vec<String>,
+    /// The names of its binary targets.
     pub binaries: Vec<String>,
+    /// What it provides; may be empty. Drawn only in the function deep view.
     pub functions: Vec<Function>,
     /// The twin's application component (`dApplicationComponent`) this crate is, by IRI: named
     /// by the placement, or found by [`CrateMap::link_components`].
@@ -63,29 +83,38 @@ pub struct Crate {
     pub component: Option<String>,
 }
 
+/// A function a crate provides: a capability the placement names, not one Rust `fn`.
 #[derive(Clone, Debug, PartialEq, Deserialize)]
 pub struct Function {
     /// `<crate name>::<placement id>`.
     pub id: String,
+    /// What a person calls it.
     pub name: String,
+    /// What it does, in words.
     pub purpose: String,
+    /// The code that implements it.
     pub paths: Vec<SourcePath>,
     /// Function ids it uses.
     pub uses: Vec<String>,
 }
 
+/// One place a [`Function`] is implemented.
 #[derive(Clone, Debug, PartialEq, Deserialize)]
 pub struct SourcePath {
+    /// The Rust path of the item or module: `digitalrust_axum::router`.
     pub path: String,
+    /// Its source file, from the repository's root.
     pub file: String,
 }
 
 /// The header's totals.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Totals {
+    /// Crates of the workspace.
     pub crates: usize,
     /// Crate-to-crate dependencies inside the workspace.
     pub dependencies: usize,
+    /// Binary targets of all its crates.
     pub binaries: usize,
 }
 
@@ -150,10 +179,12 @@ impl CrateMap {
             .collect()
     }
 
+    /// The crate with this package name.
     pub fn krate(&self, name: &str) -> Option<&Crate> {
         self.crates.iter().find(|c| c.name == name)
     }
 
+    /// The counts the header shows.
     pub fn totals(&self) -> Totals {
         Totals {
             crates: self.crates.len(),
@@ -275,7 +306,9 @@ pub const DECORATORS: Decorators = Decorators {
 /// [`MIN_COLUMNS`]) and how many columns of functions a crate's card holds in deep view.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Layout {
+    /// World points a layer may fill with crate columns.
     pub width: f32,
+    /// Columns of functions in a card; 0 counts as 1.
     pub function_columns: usize,
 }
 
