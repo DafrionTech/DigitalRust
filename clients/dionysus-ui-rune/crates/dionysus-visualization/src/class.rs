@@ -19,16 +19,22 @@ use crate::edit::{HostAnswer, ItemId, Proposal, ProposalId, Proposals, Revision,
 use crate::fixtures::esc;
 use crate::{ClassBox, Edge, EdgeKind, EdgeLabel, Graph, Layout, Node, Part, Point, Property, Rect, class_rows, heads, pt};
 
+/// A member's UML visibility.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum Visibility {
+    /// `+`
     #[default]
     Public,
+    /// `#`
     Protected,
+    /// `~`
     Package,
+    /// `-`
     Private,
 }
 
 impl Visibility {
+    /// The UML sign written before a member.
     pub fn symbol(self) -> char {
         match self {
             Visibility::Public => '+',
@@ -38,21 +44,26 @@ impl Visibility {
         }
     }
 
+    /// The visibility a UML sign stands for; `None` for any other character.
     pub fn from_symbol(c: char) -> Option<Visibility> {
         [Visibility::Public, Visibility::Protected, Visibility::Package, Visibility::Private].into_iter().find(|v| v.symbol() == c)
     }
 }
 
+/// An attribute of a class: an entity's field, a table's column.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Attribute {
     /// Stable within the model; never shown.
     pub id: String,
+    /// Written as its sign before the name.
     pub visibility: Visibility,
+    /// A UML name ([`is_name`]), unique among the class's attributes.
     pub name: String,
     /// Empty: untyped.
     pub ty: String,
     /// Empty or "1": exactly one, and not written.
     pub multiplicity: String,
+    /// UML `{readOnly}`.
     pub read_only: bool,
     /// UML `{id}`: part of what identifies an instance; an ER primary key, a table's `PK`.
     pub is_id: bool,
@@ -60,17 +71,25 @@ pub struct Attribute {
     pub unique: bool,
 }
 
+/// One parameter of an [`Operation`].
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Parameter {
+    /// A UML name ([`is_name`]), unique in its operation, or [`ELIDED`].
     pub name: String,
+    /// Empty: untyped.
     pub ty: String,
 }
 
+/// An operation of a class. Two may share a name; the id tells them apart.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Operation {
+    /// Stable within the model; never shown.
     pub id: String,
+    /// Written as its sign before the name.
     pub visibility: Visibility,
+    /// A UML name ([`is_name`]).
     pub name: String,
+    /// In signature order.
     pub params: Vec<Parameter>,
     /// Empty: returns nothing.
     pub returns: String,
@@ -79,11 +98,14 @@ pub struct Operation {
 /// An attribute or an operation: one row of a class box.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Member {
+    /// A row of the first compartment.
     Attribute(Attribute),
+    /// A row of the second compartment.
     Operation(Operation),
 }
 
 impl Member {
+    /// Its stable id.
     pub fn id(&self) -> &str {
         match self {
             Member::Attribute(a) => &a.id,
@@ -91,6 +113,7 @@ impl Member {
         }
     }
 
+    /// Its name alone, without type or parameters.
     pub fn name(&self) -> &str {
         match self {
             Member::Attribute(a) => &a.name,
@@ -131,24 +154,32 @@ impl Member {
     }
 }
 
+/// A class of a [`ClassModel`]: an interface, an entity or a table too.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Class {
+    /// Stable; unique among every class, member and relation of the model.
     pub id: String,
+    /// A UML name ([`is_name`]), unique among the model's classes.
     pub name: String,
+    /// Its name is drawn in italics.
     pub is_abstract: bool,
     /// A UML interface: «interface» above its name; only classes realize it.
     pub is_interface: bool,
     /// The UML package (a table's SQL schema) it belongs to; empty for none.
     pub package: String,
+    /// In drawing order.
     pub attributes: Vec<Attribute>,
+    /// In drawing order.
     pub operations: Vec<Operation>,
 }
 
 impl Class {
+    /// Copies of its attributes, then of its operations.
     pub fn members(&self) -> impl Iterator<Item = Member> + '_ {
         self.attributes.iter().cloned().map(Member::Attribute).chain(self.operations.iter().cloned().map(Member::Operation))
     }
 
+    /// A copy of the member with this id.
     pub fn member(&self, id: &str) -> Option<Member> {
         self.members().find(|m| m.id() == id)
     }
@@ -157,9 +188,11 @@ impl Class {
 /// One end of a relation.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct RelEnd {
+    /// The role's name; empty for none.
     pub role: String,
     /// Empty: not stated.
     pub multiplicity: String,
+    /// Whether the relation can be followed to this end; `true` by default.
     pub navigable: bool,
 }
 
@@ -169,8 +202,10 @@ impl Default for RelEnd {
     }
 }
 
+/// A relation between two classes.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Relation {
+    /// Stable; unique among every class, member and relation of the model.
     pub id: String,
     /// Inheritance, realization, association, aggregation, composition or dependency; never a
     /// link.
@@ -197,13 +232,19 @@ pub struct Relation {
 /// always offered too), and the relation kinds it allows. The host still decides every edit.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Palette {
+    /// Type names, in the order offered.
     pub types: Vec<String>,
+    /// Relation kinds, in the order offered.
     pub kinds: Vec<EdgeKind>,
 }
 
+/// The host's class model. [`ClassModel::apply`] and [`ClassModel::from_text`] keep it well
+/// formed; one built by hand is not checked.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct ClassModel {
+    /// In declared order: a [`Graph`] of the model has its nodes in this order.
     pub classes: Vec<Class>,
+    /// In declared order. One whose class is missing is left out of the [`Graph`].
     pub relations: Vec<Relation>,
 }
 
@@ -211,21 +252,65 @@ pub struct ClassModel {
 /// ([`ClassModel::fresh`]), so an edit's inverse is known before the host answers.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum ClassEdit {
-    AddClass { class: Class },
-    RenameClass { class: String, to: String },
-    SetAbstract { class: String, is_abstract: bool },
+    /// Adds a class, with its members, at the end.
+    AddClass {
+        /// The new class; its id and name must not be in use.
+        class: Class,
+    },
+    /// Gives a class another name; its id stays.
+    RenameClass {
+        /// The class, by id.
+        class: String,
+        /// Its new name.
+        to: String,
+    },
+    /// Makes a class abstract or concrete.
+    SetAbstract {
+        /// The class, by id.
+        class: String,
+        /// `false` makes it concrete.
+        is_abstract: bool,
+    },
     /// Replaces the member with the same id, or inserts it at `at` (the end when `None` or past
     /// it) among the members of its kind.
-    SetMember { class: String, member: Member, at: Option<usize> },
-    RemoveMember { class: String, member: String },
-    Relate { relation: Relation },
+    SetMember {
+        /// The class, by id.
+        class: String,
+        /// The member as it should be.
+        member: Member,
+        /// Where a new member goes; a replaced one keeps its place.
+        at: Option<usize>,
+    },
+    /// Removes a member; refused while a relation's key uses it.
+    RemoveMember {
+        /// The class, by id.
+        class: String,
+        /// The member, by id.
+        member: String,
+    },
+    /// Adds a relation between two classes.
+    Relate {
+        /// The new relation; its id must not be in use.
+        relation: Relation,
+    },
     /// Changes a relation's name, ends, constraint or kind (among association, aggregation and
     /// composition); its endpoints stay.
-    SetRelation { relation: Relation },
+    SetRelation {
+        /// The relation as it should be; its id says which one.
+        relation: Relation,
+    },
     /// A class with every relation touching it, or one relation.
-    Delete { item: ItemId },
+    Delete {
+        /// A node is a class, an edge a relation.
+        item: ItemId,
+    },
     /// Puts back what a delete removed, at the indices it had: the undo of [`ClassEdit::Delete`].
-    Restore { classes: Vec<(usize, Class)>, relations: Vec<(usize, Relation)> },
+    Restore {
+        /// (index in [`ClassModel::classes`], class), ascending.
+        classes: Vec<(usize, Class)>,
+        /// (index in [`ClassModel::relations`], relation), ascending.
+        relations: Vec<(usize, Relation)>,
+    },
 }
 
 impl ClassEdit {
@@ -337,10 +422,12 @@ pub fn parse_member(text: &str, id: &str) -> Result<Member, String> {
 // ---- The model ----
 
 impl ClassModel {
+    /// The class with this id.
     pub fn class(&self, id: &str) -> Option<&Class> {
         self.classes.iter().find(|c| c.id == id)
     }
 
+    /// The relation with this id.
     pub fn relation(&self, id: &str) -> Option<&Relation> {
         self.relations.iter().find(|r| r.id == id)
     }
@@ -915,6 +1002,8 @@ impl History {
         }
     }
 
+    /// The host answered proposal `id`: once accepted, its inverse can be undone; refused or stale,
+    /// it is dropped.
     pub fn answered(&mut self, id: ProposalId, answer: &HostAnswer) {
         if let (Some(inv), HostAnswer::Accepted { .. }) = (self.waiting.remove(&id), answer) {
             self.undo.push(inv);
@@ -927,17 +1016,22 @@ impl History {
 /// A host in memory, for the gallery and tests: it owns the model, applies its own `rule` and
 /// then UML well-formedness, publishes revisions, and judges staleness as the view does.
 pub struct MemoryHost {
+    /// Starts at 1; one more for each published change.
     pub revision: Revision,
+    /// The model at `revision`.
     pub model: ClassModel,
     past: Vec<(Revision, ClassModel)>,
+    /// The host's own rule, asked before UML well-formedness; its `Err` is the reason for a refusal.
     pub rule: fn(&ClassModel, &ClassEdit) -> Result<(), String>,
 }
 
 impl MemoryHost {
+    /// A host at revision 1.
     pub fn new(model: ClassModel, rule: fn(&ClassModel, &ClassEdit) -> Result<(), String>) -> MemoryHost {
         MemoryHost { revision: Revision(1), model, past: Vec::new(), rule }
     }
 
+    /// The model at its revision as a UML graph, nothing collapsed.
     pub fn snapshot(&self) -> Snapshot {
         Snapshot { revision: self.revision, graph: self.model.graph(&BTreeSet::new()) }
     }
@@ -987,13 +1081,16 @@ impl MemoryHost {
 /// same classes and relations (#97). Both are views of one [`ClassModel`].
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum ClassStyle {
+    /// Class boxes with attributes and operations, and UML's relation heads.
     #[default]
     Uml,
+    /// Entity boxes with fields, joined by plain lines with cardinalities.
     Er,
 }
 
-/// The tag above an entity's name, and above the aggregate root's.
+/// The tag above an entity's name.
 pub const ENTITY: &str = "ENTITY";
+/// The tag above the aggregate root's name.
 pub const ROOT: &str = "ENTITY · AGGREGATE ROOT";
 
 /// The ER multiplicity words: many is "N", the rest as UML writes them.
@@ -1365,6 +1462,7 @@ pub fn shop_schema() -> ClassModel {
     ClassModel { classes, relations }
 }
 
+/// What the order-management host offers: its types and relation kinds.
 pub fn order_palette() -> Palette {
     Palette {
         types: ["String", "Integer", "Boolean", "Date", "Money", "Decimal", "OrderStatus"].map(String::from).to_vec(),

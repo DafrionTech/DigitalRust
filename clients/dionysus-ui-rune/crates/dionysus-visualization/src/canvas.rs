@@ -22,8 +22,10 @@ use crate::edit::{HostAnswer, ItemId, ProposalId, Revision};
 /// The top level: where an element kind may be created outside any scope.
 pub const TOP: &str = "";
 
+/// A kind of element the host's metamodel allows.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct ElementKind {
+    /// What [`Component::kind`], [`Scope::kind`] and the ends of a [`LinkKind`] hold.
     pub id: String,
     /// What a person calls it: "Service".
     pub name: String,
@@ -35,8 +37,10 @@ pub struct ElementKind {
     pub tag: String,
 }
 
+/// A kind of link the host's metamodel allows.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct LinkKind {
+    /// What [`Link::kind`] holds.
     pub id: String,
     /// What the link says on the drawing: "calls", "SQL".
     pub name: String,
@@ -44,27 +48,35 @@ pub struct LinkKind {
     pub from: Vec<String>,
     /// The element kinds it may end at.
     pub to: Vec<String>,
+    /// New links of this kind are drawn dashed.
     pub dashed: bool,
 }
 
 /// What a host allows. Nothing here decides an edit: the host answers every proposal.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Metamodel {
+    /// The element kinds, in the order [`toolbox`] lists them.
     pub elements: Vec<ElementKind>,
+    /// The link kinds, in the order [`quicklinks`] tries them.
     pub links: Vec<LinkKind>,
 }
 
 /// What [`CanvasEdit::Set`] changes. A link has only its label, which is its [`Field::Name`].
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Field {
+    /// The name of an element, or the label of a link.
     Name,
+    /// An element's tag.
     Tag,
+    /// An element's note.
     Note,
 }
 
 impl Field {
+    /// Every field.
     pub const ALL: [Field; 3] = [Field::Name, Field::Tag, Field::Note];
 
+    /// The field in a word, as titles and refusals say it.
     pub fn word(self) -> &'static str {
         match self {
             Field::Name => "name",
@@ -104,20 +116,77 @@ pub fn place_of(l: &Landscape, id: &str) -> Option<String> {
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum CanvasEdit {
     /// A new element of `kind` in the scope `parent` (`None`: the top level).
-    Create { kind: String, id: String, name: String, parent: Option<String> },
+    Create {
+        /// The new element's [`ElementKind::id`].
+        kind: String,
+        /// The id it gets: not in use yet.
+        id: String,
+        /// The name it gets: not blank.
+        name: String,
+        /// The scope it goes in.
+        parent: Option<String>,
+    },
     /// A new element and, in one step, a link between it and `anchor`: what a quicklink makes.
     /// `outward`: the link runs from `anchor` to the new element; otherwise into `anchor`.
-    CreateLinked { kind: String, id: String, name: String, parent: Option<String>, link_kind: String, link_id: String, anchor: String, outward: bool },
+    CreateLinked {
+        /// The new element's [`ElementKind::id`].
+        kind: String,
+        /// The id it gets: not in use yet.
+        id: String,
+        /// The name it gets: not blank.
+        name: String,
+        /// The scope it goes in; `None` is the top level.
+        parent: Option<String>,
+        /// The new link's [`LinkKind::id`].
+        link_kind: String,
+        /// The id the link gets: not in use yet, and not `id`.
+        link_id: String,
+        /// The existing element at the link's other end, by id.
+        anchor: String,
+        /// Which way the link runs.
+        outward: bool,
+    },
     /// A link of `link_kind` between two existing elements.
-    Connect { link_kind: String, link_id: String, from: String, to: String },
+    Connect {
+        /// The new link's [`LinkKind::id`].
+        link_kind: String,
+        /// The id it gets: not in use yet.
+        link_id: String,
+        /// The element it starts at, by id.
+        from: String,
+        /// The element it points at, by id; not `from`.
+        to: String,
+    },
     /// `field` of the element or link `id` set to `value`.
-    Set { id: String, field: Field, value: String },
+    Set {
+        /// The element or link.
+        id: String,
+        /// What changes; a link has only [`Field::Name`].
+        field: Field,
+        /// The new text; an element's name cannot be blank.
+        value: String,
+    },
     /// Element `id` put in the scope `parent` (`None`: the top level).
-    Move { id: String, parent: Option<String> },
+    Move {
+        /// The component or scope.
+        id: String,
+        /// Where it goes: not itself, nor a scope inside it.
+        parent: Option<String>,
+    },
     /// Element or link `id` removed; a component takes its links with it, a scope must be empty.
-    Delete { id: String },
+    Delete {
+        /// The element or link.
+        id: String,
+    },
     /// Puts back what a delete removed, at the indices it had: the undo of [`CanvasEdit::Delete`].
-    Restore { scopes: Vec<(usize, Scope)>, components: Vec<(usize, Component)>, links: Vec<(usize, Link)> },
+    Restore {
+        /// (index in [`Landscape::scopes`], scope), ascending.
+        scopes: Vec<(usize, Scope)>,
+        /// (index in [`Landscape::components`], component), ascending.
+        components: Vec<(usize, Component)>,
+        /// (index in [`Landscape::links`], link), ascending.
+        links: Vec<(usize, Link)>,
+    },
 }
 
 impl CanvasEdit {
@@ -165,10 +234,12 @@ pub fn name_for(l: &Landscape, kind: &ElementKind) -> String {
 }
 
 impl Metamodel {
+    /// The element kind with this id.
     pub fn element(&self, id: &str) -> Option<&ElementKind> {
         self.elements.iter().find(|k| k.id == id)
     }
 
+    /// The link kind with this id.
     pub fn link(&self, id: &str) -> Option<&LinkKind> {
         self.links.iter().find(|k| k.id == id)
     }
@@ -446,6 +517,8 @@ impl History {
         }
     }
 
+    /// The host answered proposal `id`: once accepted, its inverse can be undone; refused or stale,
+    /// it is dropped.
     pub fn answered(&mut self, id: ProposalId, answer: &HostAnswer) {
         if let (Some(inv), HostAnswer::Accepted { .. }) = (self.waiting.remove(&id), answer) {
             self.undo.push(inv);
@@ -465,7 +538,9 @@ fn set(field: &Field, name: &mut String, tag: &mut String, note: &mut String, va
 /// One toolbox entry: an element kind, and where a new one would go or why it cannot.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Tool {
+    /// What it creates.
     pub kind: ElementKind,
+    /// The scope a new one would go in (`None`: the top level), or why it cannot be created.
     pub place: Result<Option<String>, String>,
 }
 
@@ -478,11 +553,16 @@ pub fn toolbox(m: &Metamodel, l: &Landscape, context: Option<&str>) -> Vec<Tool>
 /// `target_kind` (placed at `parent`) or the existing element `existing`.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Quicklink {
+    /// The link's [`LinkKind::id`].
     pub link_kind: String,
+    /// The other end's [`ElementKind::id`].
     pub target_kind: String,
     /// The link runs from the anchor to the target; otherwise from the target to the anchor.
     pub outward: bool,
+    /// For a new element, the scope it goes in; `None` is the top level. Unused when `existing` is
+    /// set.
     pub parent: Option<String>,
+    /// The existing element's id; `None` creates a new one.
     pub existing: Option<String>,
     /// What a person reads: "calls → new Service", "SQL → Orders database".
     pub label: String,
@@ -546,17 +626,24 @@ impl Quicklink {
 /// revision is stale.
 #[derive(Clone, Debug)]
 pub struct CanvasHost {
+    /// The model at `revision`.
     pub landscape: Landscape,
+    /// What it checks each edit against.
     pub metamodel: Metamodel,
+    /// Starts at 1; one more for each accepted edit.
     pub revision: Revision,
+    /// The host's own rule, asked before the metamodel; its `Err` is the reason for a refusal.
     pub rule: fn(&Landscape, &CanvasEdit) -> Result<(), String>,
 }
 
 impl CanvasHost {
+    /// A host at revision 1.
     pub fn new(landscape: Landscape, metamodel: Metamodel, rule: fn(&Landscape, &CanvasEdit) -> Result<(), String>) -> CanvasHost {
         CanvasHost { landscape, metamodel, revision: Revision(1), rule }
     }
 
+    /// Stale when `at` is older than the current revision, whatever changed since; otherwise applied
+    /// as a new revision, or refused with the reason and nothing changed.
     pub fn answer(&mut self, e: &CanvasEdit, at: Revision) -> HostAnswer {
         if at < self.revision {
             return HostAnswer::Stale { current: self.revision };

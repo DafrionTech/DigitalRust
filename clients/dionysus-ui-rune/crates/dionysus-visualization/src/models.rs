@@ -548,14 +548,18 @@ pub fn dependency(title: &str, g: &Graph) -> Figure {
 /// A linked element of a trace: its stable ID and short name or citation.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Cited {
+    /// Its stable ID, drawn as given.
     pub id: String,
+    /// Its short name or citation; may be empty.
     pub text: String,
 }
 
+/// One requirement and what it is linked to.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct TraceRow {
     /// The requirement's stable ID, e.g. "REQ-2".
     pub id: String,
+    /// The requirement in words.
     pub statement: String,
     /// What the requirement derives from: an ID and its citation.
     pub source: Cited,
@@ -570,7 +574,9 @@ pub struct TraceRow {
 /// The host's trace: rows in source order. Every ID comes from the host; nothing is inferred.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Trace {
+    /// The figure's title.
     pub title: String,
+    /// One per requirement, top to bottom.
     pub rows: Vec<TraceRow>,
 }
 
@@ -648,34 +654,46 @@ pub fn trace(t: &Trace) -> Result<Figure, String> {
 /// A permission level: the cell's look, always with its own words.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum Level {
+    /// Full access or admin.
     Full,
+    /// Read and write.
     ReadWrite,
+    /// Read only, or sign-in only.
     Read,
+    /// No access.
     #[default]
     None,
 }
 
+/// One given permission of a [`Matrix`].
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Cell {
+    /// Index into [`Matrix::components`].
     pub row: usize,
+    /// Index into [`Matrix::roles`].
     pub col: usize,
     /// What the cell says: "Admin", "R/W", "SELECT"…
     pub value: String,
+    /// How strongly it is filled.
     pub level: Level,
     /// A second line, used by the focal cell.
     pub sub: String,
+    /// The cell that matters; only the first is in the accent.
     pub focal: bool,
 }
 
 /// Components (rows) by roles (columns); a cell not given is `none_label` at [`Level::None`].
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Matrix {
+    /// The figure's title.
     pub title: String,
     /// (name, code): "Data engineers", "DL-DataEngineers".
     pub roles: Vec<(String, String)>,
     /// (name, hint): "Object store · raw", "S3 API".
     pub components: Vec<(String, String)>,
+    /// In any order, each pair at most once.
     pub cells: Vec<Cell>,
+    /// What a pair without a cell says; empty for "No access".
     pub none_label: String,
 }
 

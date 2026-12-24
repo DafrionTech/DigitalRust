@@ -33,25 +33,33 @@ fn clear(mut at: Rect, taken: &[Rect]) -> Rect {
 
 // ---- Quadrant (#129) ----
 
+/// One item of a [`Quadrant`].
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct Item {
+    /// What it is called.
     pub label: String,
-    /// 0 to 1 along each axis.
+    /// 0 at the low end of the horizontal axis, 1 at the high end.
     pub x: f64,
+    /// 0 at the low end of the vertical axis, 1 at the high end.
     pub y: f64,
+    /// The item that matters: in the accent.
     pub focal: bool,
     /// The model element the item shows: its dot's source reference.
     pub element: Option<String>,
 }
 
+/// Items on two axes, for [`quadrant`].
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct Quadrant {
+    /// The figure's title.
     pub title: String,
     /// (name, low end, high end).
     pub x_axis: (String, String, String),
+    /// (name, low end, high end); the low end is at the bottom.
     pub y_axis: (String, String, String),
     /// Top left, top right, bottom left, bottom right.
     pub quadrants: [String; 4],
+    /// The items; a later label moves down to clear an earlier one.
     pub items: Vec<Item>,
 }
 
@@ -111,9 +119,12 @@ pub fn quadrant(q: &Quadrant) -> Result<Figure, String> {
 
 // ---- Wardley map (#130) ----
 
+/// One capability of a [`Wardley`] map.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct Capability {
+    /// Unique; [`Wardley::needs`] names it.
     pub id: String,
+    /// What it is called.
     pub name: String,
     /// 1 at the top (visible to the user) to 0 (invisible).
     pub visibility: f64,
@@ -121,12 +132,16 @@ pub struct Capability {
     pub evolution: f64,
     /// Where it is moving to, if it is.
     pub moving_to: Option<f64>,
+    /// The capability that matters: in the accent.
     pub focal: bool,
 }
 
+/// A value chain by evolution, for [`wardley`].
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct Wardley {
+    /// The figure's title.
     pub title: String,
+    /// The capabilities, in any order.
     pub capabilities: Vec<Capability>,
     /// (needs, is needed): the higher needs the lower.
     pub needs: Vec<(String, String)>,
@@ -234,21 +249,27 @@ fn iso_box(id: &str, (x, y, z): (f32, f32, f32), (w, d, h): (f32, f32, f32), sca
 
 // ---- Exploded axonometric (#131) ----
 
+/// One part of an [`Exploded`] assembly.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct Part {
+    /// What it is called.
     pub name: String,
+    /// A weaker line under the name; empty for none.
     pub note: String,
     /// Width, depth and height in model units.
     pub size: (f32, f32, f32),
+    /// The part that matters: its top face in the accent.
     pub focal: bool,
 }
 
+/// The parts of an assembly, for [`exploded`].
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct Exploded {
+    /// The figure's title.
     pub title: String,
     /// Top first, as assembled.
     pub parts: Vec<Part>,
-    /// The gap the parts are pulled apart by, in model units.
+    /// The least gap between two parts, in model units; wider where their drawings would overlap.
     pub gap: f32,
 }
 
@@ -303,20 +324,27 @@ pub fn exploded(e: &Exploded) -> Result<Figure, String> {
 
 // ---- Axonometric plan (#132) ----
 
+/// One room of a [`Plan`].
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct Room {
+    /// What it is called.
     pub name: String,
-    /// Corner and size on the plan, in metres.
+    /// The corner nearest the plate's origin, in metres.
     pub at: (f32, f32),
+    /// Width and depth on the plan, in metres.
     pub size: (f32, f32),
+    /// The room that matters: its floor in the accent.
     pub focal: bool,
 }
 
+/// Rooms on one plate, for [`plan`].
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct Plan {
+    /// The figure's title.
     pub title: String,
     /// The plate the rooms stand on, in metres.
     pub plate: (f32, f32),
+    /// In any order; none may overlap another or leave the plate.
     pub rooms: Vec<Room>,
 }
 

@@ -15,10 +15,15 @@ use crate::architecture::Notation;
 /// One fixture diagram: its notation, title, saved bindings and parameters, and model.
 #[derive(Clone, Debug)]
 pub struct Fixture {
+    /// The diagram type.
     pub notation: Notation,
+    /// Ends in "(fixture)".
     pub title: String,
+    /// The role bindings a saved definition of it would carry.
     pub bindings: Vec<CustomBinding>,
+    /// The parameters that definition would carry.
     pub parameters: BTreeMap<String, String>,
+    /// The elements and relationships it is drawn from.
     pub model: MemoryModel,
 }
 

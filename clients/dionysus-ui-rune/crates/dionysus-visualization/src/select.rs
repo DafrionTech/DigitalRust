@@ -8,13 +8,16 @@ use crate::{Graph, Item, Layout, Point, Rect};
 /// Modifier keys held during a press.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct Mods {
+    /// Adds to the selection.
     pub shift: bool,
+    /// Toggles one item; ignored while Shift is held.
     pub ctrl: bool,
 }
 
 /// Selected items in the order they were added, without duplicates.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct MultiSelection {
+    /// The last one is the primary item.
     pub items: Vec<Item>,
 }
 
@@ -24,10 +27,12 @@ impl MultiSelection {
         self.items.last().copied()
     }
 
+    /// Whether `item` is selected.
     pub fn contains(&self, item: Item) -> bool {
         self.items.contains(&item)
     }
 
+    /// Selects nothing.
     pub fn clear(&mut self) {
         self.items.clear();
     }
@@ -99,11 +104,16 @@ pub fn next_in(order: &[Item], current: Option<Item>, backwards: bool) -> Option
     order.get(i).copied()
 }
 
+/// Which way to go on screen, for [`along`].
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Dir {
+    /// Toward smaller y.
     Up,
+    /// Toward larger y.
     Down,
+    /// Toward smaller x.
     Left,
+    /// Toward larger x.
     Right,
 }
 

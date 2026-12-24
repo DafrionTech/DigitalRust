@@ -23,17 +23,30 @@ pub trait DiagramEditor {
     fn open(title: &str, view: ViewId, definition: &DiagramDefinition) -> Result<Self, String>
     where
         Self: Sized;
+    /// The saved diagram's IRI.
     fn view(&self) -> &ViewId;
+    /// The diagram as laid out now; its notes say when it could not be drawn.
     fn figure(&self) -> &Figure;
+    /// The members as last loaded, hidden ones included.
     fn elements(&self) -> &[ModelElementV1];
+    /// The relationships among the members, as last loaded.
     fn links(&self) -> &[ModelRelationshipV1];
     /// The model revision read; proposals are made against it.
     fn revision(&self) -> &str;
+    /// Members left out of this diagram only, by element IRI.
     fn hidden(&self) -> &BTreeSet<String>;
+    /// Takes the members and relationships the server read and lays the diagram out again; view edits
+    /// are kept.
     fn load_model(&mut self, read: &DiagramModelRead);
+    /// The view edits, to save. `Err` when they do not make a valid view state.
     fn view_state(&self) -> Result<DiagramViewState, String>;
+    /// Replaces the view edits with a saved state's. Load the model first: what the state says of
+    /// anything but a loaded member is skipped.
     fn load_view_state(&mut self, state: &DiagramViewState);
+    /// Leaves member `iri` out of this diagram only; the model keeps it. `false` when it is not a
+    /// member or already hidden.
     fn hide(&mut self, iri: &str) -> bool;
+    /// Shows every hidden member again; how many there were.
     fn show_hidden(&mut self) -> usize;
     /// Mark `block`, showing element `iri`, was pressed at world point `from` and dropped at
     /// `at`: a flow step moves to the cell there (a view edit); a board card asks for the column
@@ -46,6 +59,7 @@ pub trait DiagramEditor {
     /// The bound values of element `iri` an inspector edits: (role, property, value now).
     fn values(&self, iri: &str) -> Vec<(String, String, String)>;
 
+    /// The label of element `iri`, or the IRI when it is not a member.
     fn label(&self, iri: &str) -> String {
         self.elements().iter().find(|e| e.iri == iri).map_or_else(|| iri.to_owned(), |e| e.label.clone())
     }
@@ -65,6 +79,7 @@ pub trait DiagramEditor {
 /// What a drop did or asks for.
 #[derive(Clone, Debug, PartialEq)]
 pub enum Dropped {
+    /// The drop changes nothing.
     Nothing,
     /// Moved in this diagram only, as said.
     Moved(String),
@@ -82,15 +97,26 @@ pub(crate) fn occurrence(view: &ViewId, iri: &str) -> Option<ViewNodeId> {
 /// a column) is a proposal to set the element's property.
 #[derive(Clone, Debug)]
 pub struct LinkedEditor {
+    /// The figure's title.
     pub title: String,
+    /// What it is drawn as.
     pub notation: Notation,
+    /// How the model reads as that notation.
     pub roles: Roles,
+    /// The saved diagram's IRI.
     pub view: ViewId,
+    /// The members as the model has them, in membership order; hidden ones included.
     pub elements: Vec<ModelElementV1>,
+    /// Relationships among the members.
     pub links: Vec<ModelRelationshipV1>,
+    /// The model revision read; empty before the first load.
     pub revision: String,
+    /// Members the model no longer has: reported in the figure's notes, never drawn.
     pub unresolved: Vec<String>,
+    /// Members left out of this diagram only, by element IRI.
     pub hidden: BTreeSet<String>,
+    /// Laid out again by every method that changes the model or the view edits, but not when a field
+    /// is assigned.
     pub figure: Figure,
 }
 

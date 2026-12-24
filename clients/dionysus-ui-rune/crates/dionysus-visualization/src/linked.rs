@@ -58,7 +58,9 @@ use crate::{Edge, EdgeKind, Graph, Node, Property, node_size};
 /// One property role: the element types it applies to and the property that supplies it.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct PropertyRole {
+    /// The element types it applies to, by IRI.
     pub classes: Vec<String>,
+    /// The property, as [`ModelElementV1::properties`] keys it.
     pub predicate: String,
 }
 
@@ -71,14 +73,17 @@ pub struct Roles {
     pub properties: BTreeMap<String, Vec<PropertyRole>>,
     /// Relationship role → (relationship type, direction from the bound element).
     pub relationships: BTreeMap<String, Vec<(String, BindingDirection)>>,
+    /// Named settings, such as `unit`; the module's page lists them.
     pub parameters: BTreeMap<String, String>,
 }
 
 impl Roles {
+    /// The roles a saved definition's bindings and parameters give.
     pub fn from_definition(d: &DiagramDefinition) -> Roles {
         Roles::from_bindings(d.bindings(), d.parameters())
     }
 
+    /// The roles these bindings and parameters give; bindings of one role add up.
     pub fn from_bindings(bindings: &[digitalrust_view::CustomBinding], parameters: &BTreeMap<String, String>) -> Roles {
         let mut r = Roles { parameters: parameters.clone(), ..Roles::default() };
         for b in bindings {
@@ -119,7 +124,9 @@ impl Roles {
 
 /// The linked model a diagram draws: its visible members and the relationships among them.
 pub struct Model<'a> {
+    /// The elements to draw; the caller leaves hidden ones out.
     pub elements: Vec<&'a ModelElementV1>,
+    /// Relationships; one with an end that is not in `elements` is not drawn.
     pub links: &'a [ModelRelationshipV1],
 }
 
@@ -200,8 +207,11 @@ fn board_axes(roles: &Roles, cards: &[&ModelElementV1]) -> (Vec<String>, Vec<Str
 /// A value change a drag proposes: the element, its new values by property, and what it is.
 #[derive(Clone, Debug, PartialEq)]
 pub struct DragEdit {
+    /// The changed element's IRI.
     pub element: String,
+    /// New values by property.
     pub values: BTreeMap<String, String>,
+    /// The change in words.
     pub what: String,
 }
 
