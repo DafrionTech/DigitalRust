@@ -1,0 +1,285 @@
+{
+  "host": {
+    "CPU": "Intel(R) Xeon(R) Processor @ 2.10GHz",
+    "Commit": "a2b5dc910b16828bb52755844e992592752a6db9",
+    "Compiler": "rustc 1.99.1 (58cf8f9c3 2026-10-13)",
+    "Cores": "4",
+    "Date": "2026-12-24 12:38 UTC",
+    "Load at the start": "0.92 1.79 1.97",
+    "Memory": "15.7 GiB",
+    "Profile": "bench (optimized as release)",
+    "System": "Ubuntu 24.04.5 LTS, Linux 6.18.44-fc-v5705"
+  },
+  "results": [
+    {
+      "least": 218915,
+      "measure": "layout: graph",
+      "median": 327135,
+      "p95": 369802,
+      "samples": 1735,
+      "size": "small",
+      "unit": "ns"
+    },
+    {
+      "least": 600313,
+      "measure": "render: graph labels",
+      "median": 758335,
+      "p95": 854690,
+      "samples": 1345,
+      "size": "small",
+      "unit": "ns"
+    },
+    {
+      "least": 391032,
+      "measure": "render: graph SVG",
+      "median": 553440,
+      "p95": 584447,
+      "samples": 1783,
+      "size": "small",
+      "unit": "ns"
+    },
+    {
+      "least": 2216515,
+      "measure": "hit: graph, 4,096 points",
+      "median": 3168648,
+      "p95": 3318538,
+      "samples": 689,
+      "size": "small",
+      "unit": "ns"
+    },
+    {
+      "least": 15391,
+      "measure": "layout and figure: flowchart",
+      "median": 26948,
+      "p95": 31078,
+      "samples": 1967,
+      "size": "small",
+      "unit": "ns"
+    },
+    {
+      "least": 59494,
+      "measure": "render: flowchart SVG",
+      "median": 76134,
+      "p95": 88064,
+      "samples": 1967,
+      "size": "small",
+      "unit": "ns"
+    },
+    {
+      "least": 5699263,
+      "measure": "layout: graph",
+      "median": 7871413,
+      "p95": 9596385,
+      "samples": 269,
+      "size": "medium",
+      "unit": "ns"
+    },
+    {
+      "least": 57207393,
+      "measure": "render: graph labels",
+      "median": 70648091,
+      "p95": 77401296,
+      "samples": 32,
+      "size": "medium",
+      "unit": "ns"
+    },
+    {
+      "least": 3935420,
+      "measure": "render: graph SVG",
+      "median": 4968763,
+      "p95": 5635515,
+      "samples": 423,
+      "size": "medium",
+      "unit": "ns"
+    },
+    {
+      "least": 24094489,
+      "measure": "hit: graph, 4,096 points",
+      "median": 31096194,
+      "p95": 35045856,
+      "samples": 71,
+      "size": "medium",
+      "unit": "ns"
+    },
+    {
+      "least": 140843,
+      "measure": "layout and figure: flowchart",
+      "median": 221747,
+      "p95": 255374,
+      "samples": 1833,
+      "size": "medium",
+      "unit": "ns"
+    },
+    {
+      "least": 286030,
+      "measure": "render: flowchart SVG",
+      "median": 425660,
+      "p95": 493640,
+      "samples": 1568,
+      "size": "medium",
+      "unit": "ns"
+    },
+    {
+      "least": 15575846,
+      "measure": "layout: graph",
+      "median": 27933811,
+      "p95": 31631319,
+      "samples": 82,
+      "size": "large",
+      "unit": "ns"
+    },
+    {
+      "least": 230921870,
+      "measure": "render: graph labels",
+      "median": 268573176,
+      "p95": 306263995,
+      "samples": 25,
+      "size": "large",
+      "unit": "ns"
+    },
+    {
+      "least": 8194273,
+      "measure": "render: graph SVG",
+      "median": 10206530,
+      "p95": 11675286,
+      "samples": 209,
+      "size": "large",
+      "unit": "ns"
+    },
+    {
+      "least": 49851185,
+      "measure": "hit: graph, 4,096 points",
+      "median": 58623338,
+      "p95": 71079167,
+      "samples": 36,
+      "size": "large",
+      "unit": "ns"
+    },
+    {
+      "least": 1297704,
+      "measure": "layout and figure: flowchart",
+      "median": 1924707,
+      "p95": 2294155,
+      "samples": 1065,
+      "size": "large",
+      "unit": "ns"
+    },
+    {
+      "least": 1388503,
+      "measure": "render: flowchart SVG",
+      "median": 1838480,
+      "p95": 2074557,
+      "samples": 1119,
+      "size": "large",
+      "unit": "ns"
+    },
+    {
+      "least": 123805,
+      "measure": "memory held: graph",
+      "median": 123805,
+      "p95": 123846,
+      "samples": 5,
+      "size": "small",
+      "unit": "bytes"
+    },
+    {
+      "least": 3272704,
+      "measure": "memory peak: graph",
+      "median": 3354624,
+      "p95": 3362816,
+      "samples": 5,
+      "size": "small",
+      "unit": "bytes"
+    },
+    {
+      "least": 8295,
+      "measure": "memory held: flowchart",
+      "median": 8295,
+      "p95": 8295,
+      "samples": 5,
+      "size": "small",
+      "unit": "bytes"
+    },
+    {
+      "least": 3174400,
+      "measure": "memory peak: flowchart",
+      "median": 3190784,
+      "p95": 3231744,
+      "samples": 5,
+      "size": "small",
+      "unit": "bytes"
+    },
+    {
+      "least": 1243185,
+      "measure": "memory held: graph",
+      "median": 1243185,
+      "p95": 1243585,
+      "samples": 5,
+      "size": "medium",
+      "unit": "bytes"
+    },
+    {
+      "least": 5046272,
+      "measure": "memory peak: graph",
+      "median": 5062656,
+      "p95": 5074944,
+      "samples": 5,
+      "size": "medium",
+      "unit": "bytes"
+    },
+    {
+      "least": 45188,
+      "measure": "memory held: flowchart",
+      "median": 45192,
+      "p95": 45195,
+      "samples": 5,
+      "size": "medium",
+      "unit": "bytes"
+    },
+    {
+      "least": 3276800,
+      "measure": "memory peak: flowchart",
+      "median": 3325952,
+      "p95": 3342336,
+      "samples": 5,
+      "size": "medium",
+      "unit": "bytes"
+    },
+    {
+      "least": 2477884,
+      "measure": "memory held: graph",
+      "median": 2477884,
+      "p95": 2478665,
+      "samples": 5,
+      "size": "large",
+      "unit": "bytes"
+    },
+    {
+      "least": 6803456,
+      "measure": "memory peak: graph",
+      "median": 6811648,
+      "p95": 6873088,
+      "samples": 5,
+      "size": "large",
+      "unit": "bytes"
+    },
+    {
+      "least": 189740,
+      "measure": "memory held: flowchart",
+      "median": 189740,
+      "p95": 189801,
+      "samples": 5,
+      "size": "large",
+      "unit": "bytes"
+    },
+    {
+      "least": 3678208,
+      "measure": "memory peak: flowchart",
+      "median": 3698688,
+      "p95": 3702784,
+      "samples": 5,
+      "size": "large",
+      "unit": "bytes"
+    }
+  ]
+}

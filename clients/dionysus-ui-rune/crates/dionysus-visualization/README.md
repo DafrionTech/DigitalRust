@@ -63,6 +63,10 @@ A standalone project that uses this crate from crates.io is in [`examples/dionys
 - The layout adds no dummy nodes, so an edge that skips a layer may pass under a node. Past 2,000 nodes or 10,000 edges, `layout` places every node at the origin.
 - The client kit is not certified. Its [certification sheet](https://github.com/DafrionTech/DigitalRust/blob/main/docs/certification/Dionysus_DUK.md) lists the open rows, including a screen-reader run and a design review.
 
+## Performance
+
+[Benchmarks](https://github.com/DafrionTech/DigitalRust/blob/main/clients/dionysus-ui-rune/BENCHMARKS.md) of layout, SVG writing, hit-testing and memory at up to 2,000 nodes, with the command that repeats them. They do not measure frame times in a window.
+
 ## Versioning
 
 The public API of 0.1 is a semver commitment ([ADR-026](https://github.com/DafrionTech/DigitalRust/blob/main/docs/adr/README.md)). While the version is 0.x, a breaking change comes only with a new minor version. `digitalrust-core` and `digitalrust-view` are public dependencies and follow the same rule.
