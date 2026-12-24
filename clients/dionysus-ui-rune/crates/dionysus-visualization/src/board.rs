@@ -12,14 +12,20 @@ use crate::architecture::{Align, Block, Figure, Head, Notation, Outline, Role, S
 use crate::kit::{block, centred, line, measure, pill, titled};
 use crate::{Point, Rect, pt};
 
+/// One card of a [`Board`].
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Card {
+    /// Not empty and unique among the cards; its block has the same id.
     pub id: String,
+    /// Index into [`Board::rows`].
     pub row: usize,
+    /// Index into [`Board::columns`].
     pub col: usize,
+    /// What the card says.
     pub text: String,
     /// A second, weaker line: an owner, an estimate, a field list.
     pub note: String,
+    /// The card that matters: in the accent.
     pub focal: bool,
     /// Blocked (kanban), out of scope or not built yet: dashed, and said.
     pub dashed: bool,
@@ -28,20 +34,28 @@ pub struct Card {
 /// A link between two cards, by id, with what it means in words.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct CardLink {
+    /// The card it leaves, by id.
     pub from: String,
+    /// The card it leads to, by id.
     pub to: String,
+    /// What it means: said in the wire's name, not drawn. May be empty.
     pub label: String,
     /// The model relationship it shows: the wire's source. `None`: a synthesized `from->to` id.
     pub id: Option<String>,
 }
 
+/// A board's snapshot, for [`board`].
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Board {
+    /// The figure's title.
     pub title: String,
+    /// Column headings, left to right.
     pub columns: Vec<String>,
     /// Row names; a single empty name means no row headers (a plain kanban).
     pub rows: Vec<String>,
+    /// In any order; cards of one cell stack in this order.
     pub cards: Vec<Card>,
+    /// What leads to what.
     pub links: Vec<CardLink>,
     /// A kanban column's work-in-progress limit, by column.
     pub limits: Vec<Option<usize>>,

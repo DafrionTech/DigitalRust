@@ -21,7 +21,9 @@ pub enum Decorate {
     /// Only when it draws elements of two or more types.
     #[default]
     Auto,
+    /// Whenever an element has a type.
     Always,
+    /// Not at all.
     Never,
 }
 
@@ -31,6 +33,7 @@ pub enum TypeText {
     /// Left out where a decorator shows the type; kept where none does.
     #[default]
     Auto,
+    /// Kept everywhere, decorated or not.
     Show,
     /// Left out everywhere, decorated or not: the reader asked for names only.
     Hide,
@@ -39,7 +42,9 @@ pub enum TypeText {
 /// A figure's decorator settings.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct Decorators {
+    /// When the icons are drawn.
     pub show: Decorate,
+    /// Whether the type is also said in text.
     pub type_text: TypeText,
 }
 
@@ -47,13 +52,24 @@ pub struct Decorators {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Rgba(pub u8, pub u8, pub u8, pub u8);
 
+/// A type's drawing, scaled from its own grid into [`Decoration::rect`].
 #[derive(Clone, Debug, PartialEq)]
 pub enum Icon {
     /// Filled cells of a square grid `size` units wide: a pixel icon.
-    Cells { size: f32, cells: Vec<(Rect, Rgba)> },
+    Cells {
+        /// The grid's width and height, in units.
+        size: f32,
+        /// Rectangles in grid units, painted in order, each in its colour.
+        cells: Vec<(Rect, Rgba)>,
+    },
     /// A vector drawing on a square grid `size` units wide, painted part by part in order (DAF 7's
     /// icons are 24 by 24).
-    Vector { size: f32, parts: Vec<VectorPart> },
+    Vector {
+        /// The grid's width and height, in units.
+        size: f32,
+        /// Painted in order.
+        parts: Vec<VectorPart>,
+    },
     /// One or two letters in a ring, in the text colour: a type the host gave no icon.
     Letters(String),
 }
@@ -62,7 +78,9 @@ pub enum Icon {
 /// stroked as given (`None`: not painted).
 #[derive(Clone, Debug, PartialEq)]
 pub struct VectorPart {
+    /// SVG path data, in grid units.
     pub d: String,
+    /// The fill colour.
     pub fill: Option<Rgba>,
     /// Colour and width in grid units.
     pub stroke: Option<(Rgba, f32)>,
@@ -75,15 +93,20 @@ pub struct VectorPart {
 pub struct TypeIcon {
     /// The host's element kind, as the figure's elements carry it.
     pub kind: String,
+    /// What a person calls the type, as the legend says it.
     pub name: String,
+    /// Its drawing.
     pub icon: Icon,
 }
 
 /// One drawn decorator: on block `block`, the icon of [`Figure::types`]`[kind]`, at `rect`.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Decoration {
+    /// The decorated block's id.
     pub block: String,
+    /// Index into [`Figure::types`].
     pub kind: usize,
+    /// Where the icon goes, in world points: [`ICON`] wide and high.
     pub rect: Rect,
 }
 

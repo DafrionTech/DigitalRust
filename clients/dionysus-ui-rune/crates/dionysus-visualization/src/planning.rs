@@ -29,26 +29,35 @@ fn text_block(id: impl Into<String>, role: Role, at: Rect, text: &str, size: f32
 
 // ---- Timeline (#112) ----
 
+/// One event of a [`Timeline`].
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct Event {
     /// Where on the axis, in the axis's unit.
     pub at: f64,
     /// The date as it is said: "Mar 2024".
     pub when: String,
+    /// What happened.
     pub title: String,
+    /// A weaker line under the title; empty for none.
     pub note: String,
+    /// The event that matters: in the accent.
     pub focal: bool,
     /// The model element the event shows: its card's and dot's source reference.
     pub element: Option<String>,
 }
 
+/// Events on one axis, for [`timeline`].
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct Timeline {
+    /// The figure's title.
     pub title: String,
+    /// The axis's left end, in a unit of the host's choice.
     pub from: f64,
+    /// The axis's right end; after `from`.
     pub to: f64,
     /// (position, label) along the axis.
     pub ticks: Vec<(f64, String)>,
+    /// In this order their cards go above and below the axis by turns.
     pub events: Vec<Event>,
 }
 
@@ -123,27 +132,36 @@ pub fn timeline(t: &Timeline) -> Result<Figure, String> {
 
 // ---- Gantt (#113) ----
 
+/// One row of a [`Gantt`].
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct Task {
+    /// Unique and not empty.
     pub id: String,
+    /// The phase it is under. A new band starts where this differs from the task before.
     pub phase: String,
+    /// What it is called.
     pub name: String,
     /// In periods from the start.
     pub start: f64,
+    /// In periods from the start: not before `start`, nor past the last period.
     pub end: f64,
     /// A point in time: a diamond at `start`.
     pub milestone: bool,
+    /// The task that matters: in the accent.
     pub focal: bool,
     /// The model element of the task's lane (its phase): the lane band's source reference,
     /// taken from the lane's first task.
     pub lane_element: Option<String>,
 }
 
+/// Tasks on a calendar, for [`gantt`].
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct Gantt {
+    /// The figure's title.
     pub title: String,
     /// One label per period: "W1", "Jan".
     pub periods: Vec<String>,
+    /// One row each, top to bottom.
     pub tasks: Vec<Task>,
     /// (before, after): `after` starts when `before` ends.
     pub deps: Vec<(String, String)>,
@@ -221,32 +239,45 @@ pub fn gantt(g: &Gantt) -> Result<Figure, String> {
 
 // ---- Schedule network (#114) ----
 
+/// One activity of a [`Network`].
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct Activity {
+    /// Unique and not empty.
     pub id: String,
+    /// What it is called.
     pub name: String,
+    /// How long it takes: zero or more.
     pub days: f64,
     /// The activities it waits for, by id.
     pub after: Vec<String>,
 }
 
+/// Activities and what each waits for, for [`schedule_network`] and [`critical_path`].
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct Network {
+    /// The figure's title.
     pub title: String,
+    /// In any order; [`critical_path`] answers by this index.
     pub activities: Vec<Activity>,
 }
 
 /// One activity's critical path figures, in days.
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub struct Times {
+    /// The earliest it can start, counted from 0.
     pub early_start: f64,
+    /// `early_start` plus its duration.
     pub early_finish: f64,
+    /// The latest it can start without delaying the end.
     pub late_start: f64,
+    /// The latest it can finish without delaying the end.
     pub late_finish: f64,
+    /// `late_start` less `early_start`: how long it can slip without delaying the end.
     pub float: f64,
 }
 
 impl Times {
+    /// Whether it has no float, so it is on the critical path.
     pub fn critical(&self) -> bool {
         self.float.abs() < 1e-9
     }
@@ -323,8 +354,10 @@ pub fn schedule_network(n: &Network) -> Result<Figure, String> {
 
 // ---- Steps (#117) ----
 
+/// Numbered stages, for [`steps`].
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Steps {
+    /// The figure's title.
     pub title: String,
     /// (title, note) in order.
     pub steps: Vec<(String, String)>,
@@ -375,20 +408,29 @@ pub fn steps(s: &Steps) -> Result<Figure, String> {
 
 // ---- Git graph (#118) ----
 
+/// One commit of a [`GitGraph`].
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Commit {
+    /// Unique and not empty; drawn before the message.
     pub id: String,
+    /// The branch it is on, as [`GitGraph::branches`] names it.
     pub branch: String,
+    /// What it says.
     pub message: String,
     /// Its parents, by id; the first is the branch it continues.
     pub parents: Vec<String>,
+    /// Its tag; empty for none.
     pub tag: String,
+    /// The commit that matters: in the accent.
     pub focal: bool,
 }
 
+/// Commits on their branches, for [`git_graph`].
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct GitGraph {
+    /// The figure's title.
     pub title: String,
+    /// Branch names, left to right.
     pub branches: Vec<String>,
     /// Oldest first.
     pub commits: Vec<Commit>,
@@ -462,21 +504,29 @@ pub fn git_graph(g: &GitGraph) -> Result<Figure, String> {
 
 // ---- User journey (#119) ----
 
+/// One moment of a [`Journey`].
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Moment {
+    /// The stage it is in; neighbours with the same stage share a banner.
     pub stage: String,
+    /// What the persona does.
     pub action: String,
     /// From −2 (angry) to 2 (delighted).
     pub feeling: i8,
     /// A pain point or a quote.
     pub note: String,
+    /// The moment that matters: in the accent.
     pub focal: bool,
 }
 
+/// One persona's moments and feelings, for [`user_journey`].
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Journey {
+    /// The figure's title.
     pub title: String,
+    /// Whose journey it is.
     pub persona: String,
+    /// In order, left to right.
     pub moments: Vec<Moment>,
 }
 

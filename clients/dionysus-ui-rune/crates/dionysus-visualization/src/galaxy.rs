@@ -19,8 +19,9 @@ pub const SPACING: f32 = 26.0;
 pub const GAP: f32 = 48.0;
 /// The smallest star's radius; busier stars grow with the square root of their links.
 pub const STAR: f32 = 4.0;
-/// From this zoom every star is named; from [`HUBS_FROM_ZOOM`] only each cluster's hub.
+/// From this zoom every star is named.
 pub const NAMES_FROM_ZOOM: f32 = 1.2;
+/// From this zoom to [`NAMES_FROM_ZOOM`] only each cluster's hub is named.
 pub const HUBS_FROM_ZOOM: f32 = 0.45;
 
 /// Vogel's spiral: slot `k`'s offset from the cluster centre. Neighbours sit about
@@ -58,18 +59,24 @@ pub struct Galaxy {
     slots: HashMap<String, usize>,
     /// Clusters in first-seen order: each centre depends only on the clusters before it.
     order: Vec<String>,
+    /// Clusters drawn as one disc, by key.
     pub collapsed: HashSet<String>,
+    /// Clusters left out of the frame, by key; they keep their room.
     pub hidden: HashSet<String>,
 }
 
-/// A drawn node: graph index, cluster index (into [`Frame::clusters`], also its colour), world
-/// position and radius, and whether its name shows at this zoom.
+/// A drawn node, in the colour of its cluster ([`Cluster::hue`]).
 #[derive(Clone, Debug, PartialEq)]
 pub struct Star {
+    /// Index into [`Graph::nodes`].
     pub node: usize,
+    /// Index into [`Frame::clusters`].
     pub cluster: usize,
+    /// Its centre, in world points.
     pub at: Point,
+    /// Its radius, in world points.
     pub r: f32,
+    /// Whether its name shows at this zoom.
     pub named: bool,
 }
 
@@ -77,10 +84,15 @@ pub struct Star {
 /// drawn as one disc.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Cluster {
+    /// The host's name for it, as given to [`Galaxy::update`].
     pub key: String,
+    /// In world points.
     pub centre: Point,
+    /// Its radius, in world points, with room for more stars.
     pub rim: f32,
+    /// Indices into [`Graph::nodes`], inner slots first.
     pub members: Vec<usize>,
+    /// Drawn as one disc: its members have no [`Star`].
     pub collapsed: bool,
     /// The colour index: its place in first-seen order, so filtering never recolours.
     pub hue: usize,
@@ -90,18 +102,27 @@ pub struct Cluster {
 /// cluster); `across` when it joins two clusters.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Link {
+    /// One end: a star's centre, or a collapsed cluster's. Which end is `a` says nothing about the
+    /// edge's direction.
     pub a: Point,
+    /// The other end.
     pub b: Point,
+    /// The edges between these two ends, either way.
     pub count: usize,
+    /// Whether it joins two clusters.
     pub across: bool,
 }
 
 /// What a renderer draws: stars, clusters and links at one zoom.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct Frame {
+    /// The members of every shown cluster that is not collapsed.
     pub stars: Vec<Star>,
+    /// The clusters shown: those with members and not hidden.
     pub clusters: Vec<Cluster>,
+    /// Lines between shown ends; an edge inside a collapsed cluster has none.
     pub links: Vec<Link>,
+    /// The union of the shown clusters' rims, in world points.
     pub bounds: Rect,
 }
 
