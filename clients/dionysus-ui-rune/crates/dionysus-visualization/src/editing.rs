@@ -243,4 +243,100 @@ mod tests {
             let _ = src.revision();
         }
     }
+
+    /// A saved diagram of `n` over `model`, opened by `E`.
+    fn opened<E: DiagramEditor>(n: Notation, bindings: Vec<digitalrust_view::CustomBinding>, parameters: BTreeMap<String, String>, model: &digitalrust_view::MemoryModel) -> Result<E, String> {
+        let iri = format!("urn:digitalrust:fixture:diagram:{}", n.key());
+        let (store, src) = (MemoryDiagramStore::default(), MemoryModelSource::new(model.clone(), "urn:digitalrust:fixture", allow_all));
+        let resources = model.elements.iter().map(|e| e.iri.clone()).collect();
+        create_diagram(&store, &src, &DiagramCreateRequest { schema_version: "1.0".into(), iri: iri.clone(), diagram_type: n.key().replace('-', "_"), resources, bindings, parameters }).unwrap();
+        let mut ed = E::open(n.word(), ViewId::new(iri.as_str()).unwrap(), &read_diagram(&store, &iri).unwrap().definition.unwrap())?;
+        ed.load_model(&read_diagram_model(&store, &src, &iri).unwrap());
+        Ok(ed)
+    }
+
+    /// EDITING.md has one row per type, in its group, and each cell the code can decide says what
+    /// the editors do. Navigation, the class rows
+    /// and the notes the test does not name are judged by hand.
+    #[test]
+    fn the_editing_matrix_says_what_the_editors_do() {
+        use crate::flow_edit::{FlowBinding, FlowEditor, LaneRule};
+        let doc = include_str!("../EDITING.md");
+        let (mut group, mut rows) = ("", BTreeMap::new());
+        for line in doc.lines() {
+            group = line.strip_prefix("## ").unwrap_or(group);
+            let c: Vec<&str> = line.trim_matches('|').split('|').map(str::trim).collect();
+            if let [_, key, cells @ ..] = c.as_slice()
+                && let (Some(key), 7) = (key.strip_prefix('`').and_then(|k| k.strip_suffix('`')), cells.len())
+            {
+                assert!(rows.insert(key, (group, cells.to_vec())).is_none(), "{key} has two rows");
+            }
+        }
+        // The summary counts the rows, and every partial and every note number is explained.
+        for (name, i, part) in [("Navigation, this crate", 0, 0), ("Navigation, Rune client", 0, 1), ("Layout edits", 1, 0), ("Semantic edits", 2, 0), ("Persistence", 3, 0), ("Undo", 4, 0)] {
+            let n = |level: &str| rows.values().filter(|(_, c)| c[i].split(" / ").nth(part) == Some(level)).count();
+            assert!(doc.contains(&format!("| {name} | {} | {} | {} |", n("yes"), n("partial"), n("no"))), "the summary of {name}");
+        }
+        let notes = |c: &[&str]| -> BTreeSet<u8> { c[6].split(", ").map(|n| n.parse().unwrap()).collect() };
+        for (key, (_, c)) in &rows {
+            assert!(c[1..5].iter().all(|v| ["yes", "partial", "no"].contains(v)), "{key}: {c:?}");
+            assert!(notes(c).iter().all(|n| doc.contains(&format!("\n{n}. "))), "{key}'s notes are written");
+        }
+        assert!(rows.remove("uml").is_some() && rows.remove("er").is_some(), "the class diagrams");
+        for n in Notation::ALL {
+            let key = n.key();
+            let (group, c) = rows.remove(key).unwrap_or_else(|| panic!("{key} has no row"));
+            assert_eq!(group, n.group(), "{key}");
+            let says = notes(&c);
+            let levels = |layout, save, undo| assert_eq!([c[1], c[3], c[4]], [layout, save, undo], "{key}: layout, persistence, undo");
+            let Some(fx) = fixture(n) else {
+                // The flow editor's notations, and the delta, which neither editor opens.
+                let el = |i: &str| ModelElementV1 { iri: format!("urn:t:{i}"), kind: "urn:t:Step".into(), label: i.into(), properties: BTreeMap::new() };
+                let link = ModelRelationshipV1 { iri: "urn:t:a-b".into(), kind: "urn:t:next".into(), source: "urn:t:a".into(), target: "urn:t:b".into(), label: String::new(), properties: BTreeMap::new() };
+                let model = digitalrust_view::MemoryModel { elements: vec![el("a"), el("b")], relationships: vec![link] };
+                let lanes = (n == Notation::Swimlane).then(|| LaneRule { owners: vec!["urn:t:Lane".into()], owns: "urn:t:owns".into(), others: Vec::new(), other: "Other".into() });
+                let (bindings, parameters) = FlowBinding { notation: n, steps: vec![("urn:t:Step".into(), crate::flow::StepKind::Action)], lanes, new_link_kind: "urn:t:next".into(), new_step_kind: "urn:t:Step".into() }.saved().unwrap();
+                assert!(opened::<LinkedEditor>(n, bindings.clone(), parameters.clone(), &model).is_err(), "{key}");
+                let Ok(mut ed) = opened::<FlowEditor>(n, bindings, parameters, &model) else {
+                    levels("no", "no", "no");
+                    assert_eq!(c[2], "no", "{key}");
+                    continue;
+                };
+                let (col, row) = ed.cell_of("urn:t:b").unwrap_or_else(|| panic!("{key}: {:?}", ed.figure.notes));
+                assert!(ed.move_to("urn:t:b", (col + 1, row + 1)) && ed.view_state().unwrap().pins().len() == 1, "{key} moves");
+                levels(if ed.cell_of("urn:t:b") == Some((col + 1, row + 1)) { "yes" } else { "partial" }, "yes", "no");
+                assert_eq!((c[2], c[5], ed.element_kinds().len(), ed.link_kinds().len()), ("partial", "none", 1, 1), "{key}");
+                assert!(says.contains(&10) && ed.values("urn:t:a").is_empty(), "{key}");
+                continue;
+            };
+            let ed: LinkedEditor = opened(n, fx.bindings.clone(), fx.parameters.clone(), &fx.model).unwrap();
+            levels("partial", "yes", if n.of_landscape() { "partial" } else { "no" });
+            // A new element, as a host makes one: a type and a name.
+            let (mut undrawn, mut unmarked) = (false, false);
+            for (_, kind) in ed.element_kinds() {
+                let mut ed = ed.clone();
+                ed.elements.push(ModelElementV1 { iri: "urn:t:new".into(), kind, label: "New".into(), properties: BTreeMap::new() });
+                ed.rebuild();
+                let blank = ed.figure.notes.iter().any(|x| x.starts_with("Not drawn"));
+                undrawn |= blank;
+                unmarked |= !blank && !ed.figure.blocks.iter().any(|b| b.source.id() == Some("urn:t:new"));
+            }
+            let unnamed = ed.links.iter().any(|l| !ed.figure.wires.iter().any(|w| w.source.id() == Some(l.iri.as_str())));
+            for (note, holds) in [(2, true), (3, n.of_landscape()), (4, undrawn), (5, unmarked), (6, unnamed)] {
+                assert_eq!(says.contains(&note), holds, "{key}: note {note}");
+            }
+            // Notes 2, 3, 7 and 13 leave the semantic edits whole.
+            let whole = says.iter().all(|x| [2, 3, 7, 13].contains(x));
+            assert_eq!(c[2], if whole { "yes" } else { "partial" }, "{key}: semantic edits");
+            for (role, ..) in ed.elements.iter().flat_map(|e| ed.values(&e.iri)) {
+                assert!(c[5].contains(&format!("`{role}`")), "{key} edits {role}");
+            }
+            let drags = ed.figure.blocks.iter().any(|b| {
+                let at = b.rect.center();
+                [(0.0, -40.0), (200.0, 0.0), (-200.0, 0.0)].iter().any(|(dx, dy)| ed.clone().drop_at(&b.id, "", at, crate::pt(at.x + dx, at.y + dy)) != Dropped::Nothing)
+            });
+            assert_eq!(c[5].contains("(drag)"), drags, "{key} drags values");
+        }
+        assert!(rows.is_empty(), "rows that name no type: {:?}", rows.keys());
+    }
 }

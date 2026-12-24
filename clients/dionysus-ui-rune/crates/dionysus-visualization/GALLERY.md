@@ -2,6 +2,8 @@
 
 Screenshots of every diagram type `dionysus-visualization` builds, drawn by the Rune client in this repository in its dark theme. Each figure is the notation's built-in example (`models::example`), so you can reproduce it, or its SVG, with the commands in the [README](README.md). A light-theme screenshot sits beside each one in the same folder, named `<key>-light.png`.
 
+What you can edit in each type is in the [editing matrix](https://github.com/DafrionTech/DigitalRust/blob/main/clients/dionysus-ui-rune/crates/dionysus-visualization/EDITING.md).
+
 The two class diagram styles are built by the class model (`class`), not by `Notation`; the 50 catalogue notations follow them.
 
 ## Class diagrams (#59, #97, #98)
