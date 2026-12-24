@@ -57,48 +57,48 @@ All input is generated, the same on every run and machine. Every graph has an ed
 
 | Host | |
 |---|---|
-| Date | 2026-12-24 12:15 UTC |
-| Commit | 12ba615bb639351a10287a85e56883cc0fd94898 |
+| Date | 2026-12-24 12:38 UTC |
+| Commit | a2b5dc910b16828bb52755844e992592752a6db9 |
 | CPU | Intel(R) Xeon(R) Processor @ 2.10GHz |
 | Cores | 4 |
 | Memory | 15.7 GiB |
 | System | Ubuntu 24.04.5 LTS, Linux 6.18.44-fc-v5705 |
 | Compiler | rustc 1.99.1 (58cf8f9c3 2026-10-13) |
 | Profile | bench (optimized as release) |
-| Load at the start | 1.44 1.32 0.92 |
+| Load at the start | 0.92 1.79 1.97 |
 
 | Measure | Size | Median | p95 | Fastest or least | Samples |
 |---|---|---:|---:|---:|---:|
-| layout: graph | small | 238 µs | 356 µs | 192 µs | 1814 |
-| render: graph labels | small | 625 µs | 1.06 ms | 599 µs | 1558 |
-| render: graph SVG | small | 465 µs | 637 µs | 401 µs | 1500 |
-| hit: graph, 4,096 points | small | 2.31 ms | 5.20 ms | 2.26 ms | 744 |
-| layout and figure: flowchart | small | 19.13 µs | 33.98 µs | 16.33 µs | 2015 |
-| render: flowchart SVG | small | 62.32 µs | 124 µs | 50.33 µs | 1951 |
-| layout: graph | medium | 5.78 ms | 10.39 ms | 5.09 ms | 325 |
-| render: graph labels | medium | 57.99 ms | 101 ms | 51.55 ms | 32 |
-| render: graph SVG | medium | 4.08 ms | 4.55 ms | 3.62 ms | 496 |
-| hit: graph, 4,096 points | medium | 21.85 ms | 24.42 ms | 20.14 ms | 92 |
-| layout and figure: flowchart | medium | 150 µs | 166 µs | 139 µs | 1874 |
-| render: flowchart SVG | medium | 357 µs | 376 µs | 285 µs | 1707 |
-| layout: graph | large | 18.93 ms | 20.06 ms | 16.34 ms | 109 |
-| render: graph labels | large | 230 ms | 239 ms | 195 ms | 25 |
-| render: graph SVG | large | 8.00 ms | 9.45 ms | 6.92 ms | 246 |
-| hit: graph, 4,096 points | large | 51.98 ms | 85.59 ms | 50.17 ms | 35 |
-| layout and figure: flowchart | large | 1.46 ms | 2.02 ms | 1.28 ms | 1263 |
-| render: flowchart SVG | large | 1.50 ms | 2.08 ms | 1.27 ms | 1263 |
+| layout: graph | small | 327 µs | 370 µs | 219 µs | 1735 |
+| render: graph labels | small | 758 µs | 855 µs | 600 µs | 1345 |
+| render: graph SVG | small | 553 µs | 584 µs | 391 µs | 1783 |
+| hit: graph, 4,096 points | small | 3.17 ms | 3.32 ms | 2.22 ms | 689 |
+| layout and figure: flowchart | small | 26.95 µs | 31.08 µs | 15.39 µs | 1967 |
+| render: flowchart SVG | small | 76.13 µs | 88.06 µs | 59.49 µs | 1967 |
+| layout: graph | medium | 7.87 ms | 9.60 ms | 5.70 ms | 269 |
+| render: graph labels | medium | 70.65 ms | 77.40 ms | 57.21 ms | 32 |
+| render: graph SVG | medium | 4.97 ms | 5.64 ms | 3.94 ms | 423 |
+| hit: graph, 4,096 points | medium | 31.10 ms | 35.05 ms | 24.09 ms | 71 |
+| layout and figure: flowchart | medium | 222 µs | 255 µs | 141 µs | 1833 |
+| render: flowchart SVG | medium | 426 µs | 494 µs | 286 µs | 1568 |
+| layout: graph | large | 27.93 ms | 31.63 ms | 15.58 ms | 82 |
+| render: graph labels | large | 269 ms | 306 ms | 231 ms | 25 |
+| render: graph SVG | large | 10.21 ms | 11.68 ms | 8.19 ms | 209 |
+| hit: graph, 4,096 points | large | 58.62 ms | 71.08 ms | 49.85 ms | 36 |
+| layout and figure: flowchart | large | 1.92 ms | 2.29 ms | 1.30 ms | 1065 |
+| render: flowchart SVG | large | 1.84 ms | 2.07 ms | 1.39 ms | 1119 |
 | memory held: graph | small | 121 KiB | 121 KiB | 121 KiB | 5 |
-| memory peak: graph | small | 3.25 MiB | 3.27 MiB | 3.21 MiB | 5 |
+| memory peak: graph | small | 3.20 MiB | 3.21 MiB | 3.12 MiB | 5 |
 | memory held: flowchart | small | 8.10 KiB | 8.10 KiB | 8.10 KiB | 5 |
-| memory peak: flowchart | small | 3.20 MiB | 3.21 MiB | 3.08 MiB | 5 |
+| memory peak: flowchart | small | 3.04 MiB | 3.08 MiB | 3.03 MiB | 5 |
 | memory held: graph | medium | 1.19 MiB | 1.19 MiB | 1.19 MiB | 5 |
-| memory peak: graph | medium | 4.88 MiB | 4.91 MiB | 4.85 MiB | 5 |
-| memory held: flowchart | medium | 44.14 KiB | 44.14 KiB | 44.13 KiB | 5 |
-| memory peak: flowchart | medium | 3.23 MiB | 3.29 MiB | 3.23 MiB | 5 |
+| memory peak: graph | medium | 4.83 MiB | 4.84 MiB | 4.81 MiB | 5 |
+| memory held: flowchart | medium | 44.13 KiB | 44.14 KiB | 44.13 KiB | 5 |
+| memory peak: flowchart | medium | 3.17 MiB | 3.19 MiB | 3.12 MiB | 5 |
 | memory held: graph | large | 2.36 MiB | 2.36 MiB | 2.36 MiB | 5 |
-| memory peak: graph | large | 6.61 MiB | 6.68 MiB | 6.61 MiB | 5 |
+| memory peak: graph | large | 6.50 MiB | 6.55 MiB | 6.49 MiB | 5 |
 | memory held: flowchart | large | 185 KiB | 185 KiB | 185 KiB | 5 |
-| memory peak: flowchart | large | 3.57 MiB | 3.65 MiB | 3.56 MiB | 5 |
+| memory peak: flowchart | large | 3.53 MiB | 3.53 MiB | 3.51 MiB | 5 |
 
 <!-- end of results -->
 
@@ -110,6 +110,8 @@ Placing labels is the slowest step. Each label is checked against every node and
 
 - In a good period, three runs in a row agreed within 9 % on the medians (one row differed by 22 %) and within 13 % on the fastest samples, and `--compare` reported nothing.
 - In a bad period a few minutes later, the unchanged code measured 19 to 60 % slower on every median, and `--compare` wrongly reported three of the 18 times. When most times move together like this, the command now warns that the machine changed.
+
+The results above come from a later run with nothing else running. A `--compare` straight after it reported no regression, with medians from 2 % faster to 24 % slower and the warning that the machine changed. An idle machine of this kind still varies.
 
 So read a single reported time with care: run `--compare` again, and believe a regression that stays.
 
