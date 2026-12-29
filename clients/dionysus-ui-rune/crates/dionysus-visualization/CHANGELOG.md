@@ -2,6 +2,15 @@
 
 Releases of `dionysus-visualization` on crates.io. While the version is 0.x, a breaking change comes only with a new minor version (ADR-026).
 
+## Unreleased
+
+### Fixed
+
+- In a linked diagram, an element that lacks a value or link its type needs no longer leaves the whole figure undrawn. The rest is drawn, the element is a dashed box under it that can be selected and completed, and `Figure::notes` says what it lacks. `linked::build` returns that figure where it returned an error. This applies to the 21 types with note 4 in `EDITING.md`.
+- `linked::drag` proposes the negative value when a point is dragged below zero in a line chart that has negative values. It proposed 0.
+- Treemap parts with the same group and label get a `Block::id` each, and in a linked treemap each shows its own element. The first part keeps the id it had; the next ones end in `#2`, `#3`.
+- `matrix::MatrixData::step` stays where it is in a matrix with no rows or no columns. It panicked.
+
 ## 0.2.0
 
 ### Breaking

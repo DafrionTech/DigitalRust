@@ -51,7 +51,8 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use digitalrust_view::{BindingDirection, BindingSpec, DiagramDefinition, ModelElementV1, ModelRelationshipV1};
 
-use crate::architecture::{Component, Figure, Landscape, Link, Notation, Scope, Source, figure};
+use crate::architecture::{Block, Component, Figure, Landscape, Link, Notation, Outline, Role, Scope, Source, Swatch, figure, finish, r, union};
+use crate::kit::{around, block, centred, measure, titled};
 use crate::{board, charts, class, flow, hierarchy, models, planning, strategy};
 use crate::{Edge, EdgeKind, Graph, Node, Property, node_size};
 
@@ -222,7 +223,9 @@ fn predicate(roles: &Roles, role: &str, e: &ModelElementV1) -> Option<String> {
 
 /// `v` written as the values it replaces are: whole when they all are, else to two decimals.
 fn written(v: f64, whole: bool) -> String {
-    if whole { format!("{}", v.round()) } else { format!("{:.2}", v).trim_end_matches('0').trim_end_matches('.').to_owned() }
+    let s = if whole { format!("{}", v.round()) } else { format!("{:.2}", v).trim_end_matches('0').trim_end_matches('.').to_owned() };
+    // A small negative value rounds to a signed zero.
+    if s == "-0" { "0".to_owned() } else { s }
 }
 
 fn whole(values: impl IntoIterator<Item = f64>) -> bool {
@@ -247,6 +250,8 @@ pub fn anchor(f: &Figure, block: &str) -> Option<crate::Point> {
 /// can be set (a total, an axis).
 pub fn drag(n: Notation, roles: &Roles, m: &Model, f: &Figure, block: &str, from: crate::Point, at: crate::Point) -> Option<DragEdit> {
     let iri = f.block(block)?.source.id()?.to_owned();
+    // The scales come from what is placed; an element that waits under the figure has no value end.
+    let m = &place(n, roles, m).0;
     // A chart mark's value end moves with the pointer; a card goes where it is dropped.
     let at = match (n, anchor(f, block)) {
         (Notation::Kanban | Notation::StoryMap | Notation::ServiceBlueprint | Notation::EventModeling, _) | (_, None) => at,
@@ -311,7 +316,9 @@ pub fn drag(n: Notation, roles: &Roles, m: &Model, f: &Figure, block: &str, from
                     f64::from(at.x.hypot(at.y) / charts::RADIUS).powi(2) * top
                 }
             };
-            let v = if n == Notation::Waterfall { v } else { v.max(0.0) };
+            // Only a waterfall's change, or a line chart that already goes below zero, may be negative.
+            let signed = n == Notation::Waterfall || n == Notation::Line && all.iter().any(|v| *v < 0.0);
+            let v = if signed { v } else { v.max(0.0) };
             // The mark's own series: its property, not the role's first binding.
             let w = written(v, whole(mine));
             if e.properties.get(&p) != Some(&w) {
@@ -388,8 +395,141 @@ fn short(iri: &str) -> String {
     iri.rsplit(['#', '/', ':']).next().unwrap_or(iri).to_owned()
 }
 
-/// `n` built from `m` through `roles`, titled `title`.
+/// Why value `what` cannot be used, said after its element's name; `None` when `reads` takes it.
+fn unread(what: &str, value: Option<&str>, kind: &str, reads: impl Fn(&str) -> bool) -> Option<String> {
+    match value.filter(|v| !v.trim().is_empty()) {
+        None => Some(format!("has no {what}")),
+        Some(v) if reads(v) => None,
+        Some(v) => Some(format!("has {what} `{v}`, which is not {kind}")),
+    }
+}
+
+/// The value `n` places `e` by and cannot read, said after its name ("has no value"); `None`
+/// when it has all of them, or fills no role that needs one.
+fn lacks(n: Notation, roles: &Roles, e: &ModelElementV1) -> Option<String> {
+    let is_number = |v: &str| v.trim().parse::<f64>().is_ok_and(f64::is_finite);
+    let numbers = |of: &[&str]| of.iter().find_map(|r| unread(r, roles.value(r, e), "a number", is_number));
+    let dates = |of: &[&str]| of.iter().find_map(|r| unread(r, roles.value(r, e), "a date", |v| years(v).is_ok()));
+    // One value per series or column, each its own property.
+    let series = || roles.properties.get("value").into_iter().flatten().find_map(|p| unread(&short(&p.predicate), e.properties.get(&p.predicate).map(String::as_str), "a number", is_number));
+    let (role, lack) = match n {
+        Notation::StockFlow => {
+            let kind = roles.value("kind", e).map_or_else(|| short(&e.kind), String::from);
+            let known = models::STOCK_FLOW_KINDS.contains(&kind.as_str());
+            ("component", (!known).then(|| unread("kind", roles.value("kind", e), "stock, flow, cloud or auxiliary", |_| false)).flatten())
+        }
+        Notation::Pyramid => ("level", numbers(if roles.properties.contains_key("value") { &["value"] } else { &["rank"] })),
+        Notation::Treemap => ("part", numbers(&["value"])),
+        Notation::Timeline => ("event", dates(&["date"])),
+        Notation::Gantt => ("task", dates(&["start", "end"])),
+        Notation::ScheduleNetwork => ("activity", numbers(&["duration"])),
+        Notation::UserJourney => ("moment", numbers(&["feeling"])),
+        Notation::Bar | Notation::Line | Notation::Radar | Notation::Polar | Notation::Waterfall => ("category", series()),
+        Notation::Heatmap => ("row", series()),
+        Notation::Scatter | Notation::Quadrant => ("item", numbers(&["x", "y"])),
+        Notation::UnitGrid => ("part", numbers(&["count"])),
+        Notation::Wardley => ("capability", numbers(&["visibility", "evolution"])),
+        Notation::Exploded => ("part", numbers(&["width", "depth", "height"])),
+        Notation::Plan => ("room", numbers(&["x", "y", "width", "depth"])),
+        _ => return None,
+    };
+    lack.filter(|_| roles.is(role, e))
+}
+
+/// The stages of a closed loop of `next` links, in its order; empty when no links close one.
+fn cycle<'a>(roles: &Roles, m: &Model<'a>) -> Vec<&'a ModelElementV1> {
+    let mut on = m.by_role(roles, "stage");
+    let leads: BTreeMap<&str, Vec<&str>> = on.iter().map(|s| (s.iri.as_str(), m.across(roles, "next", &s.iri).into_iter().filter(|o| *o != s.iri).collect())).collect();
+    // A stage that leads to none of the others, or that none leads to, is on no loop; without it,
+    // the one before or after it may be on none either.
+    loop {
+        let to = |a: &ModelElementV1, b: &ModelElementV1| leads[a.iri.as_str()].contains(&b.iri.as_str());
+        let kept: Vec<&ModelElementV1> = on.iter().copied().filter(|s| on.iter().any(|o| to(s, o)) && on.iter().any(|o| to(o, s))).collect();
+        if kept.len() == on.len() {
+            break;
+        }
+        on = kept;
+    }
+    let mut order: Vec<&ModelElementV1> = on.first().copied().into_iter().collect();
+    while let Some(last) = order.last() {
+        let Some(next) = leads[last.iri.as_str()].iter().find_map(|i| on.iter().copied().find(|o| o.iri == *i)) else { return Vec::new() };
+        if let Some(i) = order.iter().position(|o| o.iri == next.iri) {
+            // Stages passed on the way into the loop are not on it.
+            order.drain(..i);
+            break;
+        }
+        order.push(next);
+    }
+    order
+}
+
+/// `m` without the elements `n` cannot place yet, and those, each with why: a value or link
+/// its type needs is missing, as it is for every new element.
+fn place<'a>(n: Notation, roles: &Roles, m: &Model<'a>) -> (Model<'a>, Vec<(&'a ModelElementV1, String)>) {
+    let waiting: Vec<(&ModelElementV1, String)> = match n {
+        Notation::Flywheel => {
+            let on: BTreeSet<&str> = cycle(roles, m).iter().map(|s| s.iri.as_str()).collect();
+            m.by_role(roles, "stage").into_iter().filter(|s| !on.contains(s.iri.as_str())).map(|s| (s, "is not on a closed loop".to_owned())).collect()
+        }
+        Notation::Venn => {
+            let sets = m.by_role(roles, "set");
+            let (drawn, over) = sets.split_at(sets.len().min(3));
+            let in_set = m.links(roles, "in_set");
+            let within = |x: &ModelElementV1, sets: &[&ModelElementV1]| in_set.iter().any(|l| sets.iter().any(|s| (l.source == x.iri && l.target == s.iri) || (l.source == s.iri && l.target == x.iri)));
+            let member = |x: &ModelElementV1| if within(x, over) { Some("is in a set that is not drawn") } else if within(x, drawn) { None } else { Some("is in no set") };
+            over.iter().map(|s| (*s, "is one set more than the three a Venn draws".to_owned())).chain(m.by_role(roles, "member").into_iter().filter_map(|x| Some((x, member(x)?.to_owned())))).collect()
+        }
+        _ => m.elements.iter().filter_map(|e| Some((*e, lacks(n, roles, e)?))).collect(),
+    };
+    let left: BTreeSet<&str> = waiting.iter().map(|(e, _)| e.iri.as_str()).collect();
+    (Model { elements: m.elements.iter().copied().filter(|e| !left.contains(e.iri.as_str())).collect(), links: m.links }, waiting)
+}
+
+/// Draws each waiting element as a dashed box in rows under `f`, so it can still be selected
+/// and given what it lacks, and notes why it waits.
+fn set_below(f: &mut Figure, waiting: &[(&ModelElementV1, String)]) {
+    const GAP: f32 = 12.0;
+    let (left, right) = (f.bounds.x, f.bounds.x + f.bounds.w.max(400.0));
+    let (mut x, mut y, mut row_h) = (left, f.bounds.y + f.bounds.h + 2.0 * GAP, 0.0f32);
+    for (e, why) in waiting {
+        let lines = titled(&e.label, 18, why);
+        let (w, h) = around(&Outline::Box, measure(&lines), (120.0, 44.0));
+        if x > left && x + w > right {
+            (x, y, row_h) = (left, y + row_h + GAP, 0.0);
+        }
+        let at = r(x, y, w, h);
+        f.blocks.push(Block { source: Source::Element(e.iri.clone()), runs: centred(at, &lines), dashed: true, ..block(e.iri.clone(), Role::Node, Outline::Box, at, format!("{}, not placed yet: it {why}", e.label)) });
+        f.bounds = union(f.bounds, at);
+        (x, row_h) = (x + w + GAP, row_h.max(h));
+    }
+    f.legend.push((Swatch::DashedBox, "not placed yet: it lacks a value or link".into()));
+    // Each box says its own reason; the note names the first few.
+    let named: Vec<String> = waiting.iter().take(5).map(|(e, why)| format!("{} {why}", e.label)).collect();
+    let more = if waiting.len() > named.len() { format!("; and {} more", waiting.len() - named.len()) } else { String::new() };
+    f.notes.push(format!("Not placed yet: {}{more}.", named.join("; ")));
+}
+
+/// `n` built from `m` through `roles`, titled `title`. An element without a value or link its
+/// type needs does not stop the rest: it is a dashed box under the figure, and
+/// [`Figure::notes`] says what it lacks.
 pub fn build(n: Notation, title: &str, roles: &Roles, m: &Model) -> Result<Figure, String> {
+    let (placed, waiting) = place(n, roles, m);
+    if waiting.is_empty() {
+        return drawn(n, title, roles, m);
+    }
+    let mut f = finish(n, title, Vec::new(), Vec::new(), Vec::new());
+    if placed.elements.iter().any(|e| roles.resources.values().any(|c| c.contains(&e.kind))) {
+        match drawn(n, title, roles, &placed) {
+            Ok(rest) => f = rest,
+            Err(e) => f.notes.push(format!("Not drawn: {e}.")),
+        }
+    }
+    set_below(&mut f, &waiting);
+    Ok(f)
+}
+
+/// [`build`] of a model whose every element can be placed.
+fn drawn(n: Notation, title: &str, roles: &Roles, m: &Model) -> Result<Figure, String> {
     let t = title.to_owned();
     let id = |e: &ModelElementV1| (e.iri.clone(), e.iri.clone());
     match n {
@@ -537,16 +677,8 @@ pub fn build(n: Notation, title: &str, roles: &Roles, m: &Model) -> Result<Figur
         }
         Notation::Treemap => {
             let parts = m.by_role(roles, "part");
-            let built = parts.iter().map(|x| Ok(hierarchy::Part { group: roles.value("group", x).unwrap_or("All").to_owned(), label: x.label.clone(), value: number(roles, "value", x)?, ..hierarchy::Part::default() })).collect::<Result<Vec<_>, String>>()?;
-            let mut groups: Vec<String> = Vec::new();
-            for p in &built {
-                if !groups.contains(&p.group) {
-                    groups.push(p.group.clone());
-                }
-            }
-            let tags: Vec<(String, String)> = built.iter().zip(&parts).map(|(p, x)| (format!("part-{}-{}", groups.iter().position(|g| *g == p.group).unwrap_or(0), p.label), x.iri.clone())).collect();
-            let f = hierarchy::treemap(&hierarchy::Treemap { title: t, unit: roles.param("unit").unwrap_or_default().to_owned(), parts: built })?;
-            Ok(tag(f, &tags, &[]))
+            let built = parts.iter().map(|x| Ok(hierarchy::Part { id: Some(x.iri.clone()), group: roles.value("group", x).unwrap_or("All").to_owned(), label: x.label.clone(), value: number(roles, "value", x)?, ..hierarchy::Part::default() })).collect::<Result<Vec<_>, String>>()?;
+            hierarchy::treemap(&hierarchy::Treemap { title: t, unit: roles.param("unit").unwrap_or_default().to_owned(), parts: built })
         }
         Notation::Fishbone => {
             let effect = m.by_role(roles, "effect").first().map_or_else(|| "Effect".to_owned(), |e| e.label.clone());
@@ -563,20 +695,9 @@ pub fn build(n: Notation, title: &str, roles: &Roles, m: &Model) -> Result<Figur
             Ok(tag(f, &tags, &[]))
         }
         Notation::Flywheel => {
-            let stages = m.by_role(roles, "stage");
-            let first = stages.first().ok_or("a loop needs stages")?;
-            let mut order = vec![*first];
-            while let Some(next) = m.across(roles, "next", &order[order.len() - 1].iri).first().and_then(|i| m.element(i)) {
-                if next.iri == first.iri {
-                    break;
-                }
-                if order.iter().any(|o| o.iri == next.iri) || order.len() > stages.len() {
-                    return Err("the stages' links do not form one cycle".into());
-                }
-                order.push(next);
-            }
-            if order.len() != stages.len() || !m.across(roles, "next", &order[order.len() - 1].iri).contains(&first.iri.as_str()) {
-                return Err("the stages' links do not close one cycle through every stage; a loop would invent the missing link".into());
+            let order = cycle(roles, m);
+            if order.is_empty() {
+                return Err("a loop needs stages whose links close a cycle; it would invent the missing link".into());
             }
             let hub = m.by_role(roles, "hub").first().map(|h| h.label.clone()).unwrap_or_default();
             let f = hierarchy::flywheel(&hierarchy::Cycle { title: t, hub, stages: order.iter().map(|s| (s.label.clone(), String::new())).collect(), focal: None, links: None, stage_ids: Vec::new() })?;
@@ -878,6 +999,151 @@ mod tests {
         model.elements.iter_mut().find(|e| e.iri == edit.element).unwrap().properties.extend(edit.values);
         let after = build(Notation::Bar, &fx.title, &roles, &Model { elements: model.elements.iter().collect(), links: &model.relationships }).unwrap();
         assert!((after.block("bar-0-1").unwrap().rect.y - (bar.y - 40.0)).abs() <= 1.0, "the top moved with the pointer");
+    }
+
+    /// `n`'s fixture, for a test to change.
+    fn opened(n: Notation) -> (Roles, Vec<ModelElementV1>, Vec<ModelRelationshipV1>) {
+        let fx = fixture(n).unwrap();
+        (Roles::from_bindings(&fx.bindings, &fx.parameters), fx.model.elements, fx.model.relationships)
+    }
+
+    fn drawn_from(n: Notation, roles: &Roles, elements: &[ModelElementV1], links: &[ModelRelationshipV1]) -> Figure {
+        let f = build(n, n.word(), roles, &Model { elements: elements.iter().collect(), links }).unwrap_or_else(|e| panic!("{}: {e}", n.word()));
+        assert_clean(&f);
+        f
+    }
+
+    /// A line chart that goes below zero: its points drag to negative values too, and a chart of
+    /// zero and more stays so.
+    #[test]
+    fn a_negative_line_point_drags_to_the_value_it_was_dropped_at() {
+        let (roles, mut elements, links) = opened(Notation::Line);
+        let q1 = crate::linked_fixtures::prop("Q1");
+        // Moves `mark` by `dy`: the value proposed for it.
+        let moved = |elements: &[ModelElementV1], mark: &str, dy: f32| -> f64 {
+            let f = drawn_from(Notation::Line, &roles, elements, &links);
+            let from = f.block(mark).unwrap().rect.center();
+            let edit = drag(Notation::Line, &roles, &Model { elements: elements.iter().collect(), links: &links }, &f, mark, from, crate::pt(from.x, from.y + dy)).unwrap();
+            edit.values[&q1].parse().unwrap()
+        };
+        assert_eq!(moved(&elements, "point-0-2", 400.0), 0.0, "no value here is negative");
+        elements[2].properties.insert(q1.clone(), "-180".into());
+        assert!(moved(&elements, "point-0-2", 20.0) < -180.0);
+        assert!((-179.0..0.0).contains(&moved(&elements, "point-0-2", -20.0)));
+        // Email's 420 down past zero: Phone's -180 and Chat's 460 hold the scale, so it lands there.
+        let y = |elements: &[ModelElementV1]| drawn_from(Notation::Line, &roles, elements, &links).block("point-0-0").unwrap().rect.center().y;
+        let before = y(&elements);
+        let v = moved(&elements, "point-0-0", 190.0);
+        assert!((-180.0..0.0).contains(&v), "{v}");
+        elements[0].properties.insert(q1.clone(), v.to_string());
+        assert!((y(&elements) - before - 190.0).abs() <= 1.0, "landed off");
+        assert_eq!((written(-0.4, true), written(-0.001, false), written(-0.5, false)), ("0".into(), "0".into(), "-0.5".into()));
+    }
+
+    /// Two treemap parts of one group with the same label are two marks, each its own element.
+    #[test]
+    fn treemap_parts_with_one_label_keep_their_own_elements() {
+        let (roles, mut elements, links) = opened(Notation::Treemap);
+        elements[1].label = elements[0].label.clone();
+        let f = drawn_from(Notation::Treemap, &roles, &elements, &links);
+        let mut shown: Vec<&str> = f.blocks.iter().filter(|b| b.id.starts_with("part-")).filter_map(|b| b.source.id()).collect();
+        shown.sort_unstable();
+        let mut all: Vec<&str> = elements.iter().map(|e| e.iri.as_str()).collect();
+        all.sort_unstable();
+        assert_eq!(shown, all);
+    }
+
+    /// A new element has a type and a name only. In every notation and role the rest stays as
+    /// it was, and where the element cannot be placed it is a mark of its own that says why.
+    #[test]
+    fn a_new_element_never_blanks_the_diagram() {
+        let mut waited = BTreeSet::new();
+        for n in Notation::ALL {
+            let Some(fx) = fixture(n) else { continue };
+            let (roles, elements, links) = opened(n);
+            let before = drawn_from(n, &roles, &elements, &links);
+            for class in fx.bindings.iter().filter(|b| b.binding == BindingSpec::Resource {}).flat_map(|b| &b.class_iris) {
+                let mut with = elements.clone();
+                with.push(ModelElementV1 { iri: "urn:t:new".into(), kind: class.clone(), label: "New".into(), properties: BTreeMap::new() });
+                let f = build(n, n.word(), &roles, &Model { elements: with.iter().collect(), links: &links }).unwrap_or_else(|e| panic!("{}: {e}", n.word()));
+                let Some(note) = f.notes.iter().find(|x| x.starts_with("Not placed yet")) else { continue };
+                assert_clean(&f);
+                assert!(note.starts_with("Not placed yet: New "), "{}: {note}", n.word());
+                let (mark, rest) = f.blocks.split_last().unwrap();
+                assert_eq!((mark.source.id(), mark.dashed), (Some("urn:t:new"), true), "{}", n.word());
+                assert_eq!((rest, &f.wires), (before.blocks.as_slice(), &before.wires), "{}: the rest is unchanged", n.word());
+                assert!(f.bounds.contains(mark.rect.center()), "{}", n.word());
+                // It is no value of the chart: dragging it proposes nothing.
+                let at = mark.rect.center();
+                assert_eq!(drag(n, &roles, &Model { elements: with.iter().collect(), links: &links }, &f, &mark.id, at, crate::pt(at.x, at.y - 90.0)), None);
+                // The first element of an empty diagram is a mark too.
+                let f = drawn_from(n, &roles, &with[elements.len()..], &[]);
+                assert_eq!(f.blocks.iter().filter_map(|b| b.source.id()).collect::<Vec<_>>(), ["urn:t:new"], "{}", n.word());
+                waited.insert(n.key());
+            }
+        }
+        assert_eq!(waited.len(), 21, "{waited:?}");
+    }
+
+    /// Once it has what it lacked, the element is drawn like the others.
+    #[test]
+    fn a_waiting_element_is_placed_once_it_has_what_it_lacks() {
+        let waits = |f: &Figure| f.notes.iter().find(|x| x.starts_with("Not placed yet")).cloned();
+        let new = |class: &str| ModelElementV1 { iri: "urn:t:new".into(), kind: crate::linked_fixtures::class(class), label: "New".into(), properties: BTreeMap::new() };
+        let rel = |ty: &str, a: &str, b: &str| ModelRelationshipV1 { iri: format!("urn:t:{a}-{b}"), kind: crate::linked_fixtures::rel(ty), source: a.into(), target: b.into(), label: String::new(), properties: BTreeMap::new() };
+        // A bar of two series, given one value, then a word, then both.
+        let (roles, mut elements, links) = opened(Notation::Bar);
+        let before = drawn_from(Notation::Bar, &roles, &elements, &links);
+        elements.push(new("channel"));
+        let mut told = Vec::new();
+        for (p, v) in [("Q1", "9000"), ("Q2", "many"), ("Q2", "200")] {
+            elements[3].properties.insert(crate::linked_fixtures::prop(p), v.into());
+            let f = drawn_from(Notation::Bar, &roles, &elements, &links);
+            if let Some(w) = waits(&f) {
+                // The value it has does not move the scale the others are drawn and dragged on.
+                let top = before.block("bar-0-0").unwrap().rect;
+                assert_eq!(f.block("bar-0-0").unwrap().rect, top);
+                let m = Model { elements: elements.iter().collect(), links: &links };
+                let of = crate::pt(top.x, top.y);
+                let edit = drag(Notation::Bar, &roles, &m, &f, "bar-0-0", of, crate::pt(of.x, of.y + 30.0)).unwrap();
+                assert!(edit.values.values().all(|v| v.parse::<f64>().unwrap() < 420.0), "{edit:?}");
+                told.push(w);
+            } else {
+                assert_eq!(f.block("bar-1-3").unwrap().source.id(), Some("urn:t:new"));
+                told.push("placed".into());
+            }
+        }
+        assert_eq!(told, ["Not placed yet: New has no Q2.", "Not placed yet: New has Q2 `many`, which is not a number.", "placed"]);
+        // Without any values every bar waits, and the note stays short.
+        let bare: Vec<ModelElementV1> = (0..7).map(|i| ModelElementV1 { iri: format!("urn:t:{i}"), ..new("channel") }).collect();
+        let f = drawn_from(Notation::Bar, &roles, &bare, &links);
+        assert_eq!(f.blocks.len(), 7);
+        assert!(waits(&f).unwrap().ends_with("; and 2 more."), "{:?}", f.notes);
+        // A stage joins the loop once the links run through it.
+        let (roles, mut elements, mut links) = opened(Notation::Flywheel);
+        let (buyers, sellers) = (elements[3].iri.clone(), elements[1].iri.clone());
+        elements.push(new("stage"));
+        links.push(rel("leads", &buyers, "urn:t:new"));
+        assert_eq!(waits(&drawn_from(Notation::Flywheel, &roles, &elements, &links)).unwrap(), "Not placed yet: New is not on a closed loop.");
+        links.push(rel("leads", "urn:t:new", &sellers));
+        assert!(waits(&drawn_from(Notation::Flywheel, &roles, &elements, &links)).is_some(), "buyers still lead straight to sellers");
+        links.retain(|l| !(l.source == buyers && l.target == sellers));
+        let f = drawn_from(Notation::Flywheel, &roles, &elements, &links);
+        assert_eq!((waits(&f), f.block("stage-3").unwrap().source.id()), (None, Some("urn:t:new")));
+        // An open loop keeps its stages as marks, so the missing link can be drawn between them.
+        links.pop();
+        let f = drawn_from(Notation::Flywheel, &roles, &elements, &links);
+        assert!(f.notes[0].starts_with("Not drawn: a loop needs") && elements[1..].iter().all(|e| f.block(&e.iri).is_some()), "{:?}", f.notes);
+        // A Venn draws three sets: a fourth, and a member in it, wait rather than being left out.
+        let (roles, mut elements, mut links) = opened(Notation::Venn);
+        for (i, class) in ["field", "field", "skill"].into_iter().enumerate() {
+            elements.push(ModelElementV1 { iri: format!("urn:t:{i}"), label: format!("New {i}"), ..new(class) });
+        }
+        assert_eq!(waits(&drawn_from(Notation::Venn, &roles, &elements, &links)).unwrap(), "Not placed yet: New 1 is one set more than the three a Venn draws; New 2 is in no set.");
+        links.push(rel("in", "urn:t:2", "urn:t:1"));
+        assert!(waits(&drawn_from(Notation::Venn, &roles, &elements, &links)).unwrap().ends_with("New 2 is in a set that is not drawn."));
+        links.push(rel("in", "urn:t:2", "urn:t:0"));
+        assert!(waits(&drawn_from(Notation::Venn, &roles, &elements, &links)).is_some(), "drawing it in one of its two sets would be wrong");
     }
 
     /// What an inspector offers is the bound properties of the selected element.

@@ -1120,7 +1120,7 @@ pub(crate) fn sbgn(l: &Landscape) -> Result<Figure, String> {
 // ---- Stock and flow diagram (system dynamics) ----
 
 /// The component kinds a stock and flow diagram draws.
-const STOCK_FLOW_KINDS: [&str; 4] = ["stock", "flow", "cloud", "auxiliary"];
+pub(crate) const STOCK_FLOW_KINDS: [&str; 4] = ["stock", "flow", "cloud", "auxiliary"];
 const VALVE: f32 = 28.0;
 
 /// `l` as a stock and flow diagram: stocks (kind "stock", boxes: amounts that accumulate),

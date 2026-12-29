@@ -136,7 +136,7 @@ No editor changes the model itself. A semantic edit is a proposal that your host
 1. The crate has a text form of the class model (`ClassModel::to_text`, `from_text`) and saves pinned positions (`edit::Moves::pins`, `load_pins`). The Rune client adds collapsed and removed classes to the saved view state. Box sizes are not in that state.
 2. The layout is automatic. An element can be removed from the diagram and shown again, but not moved. A drag on a board or chart changes a value in the model, not the layout.
 3. Undo exists only in ArchitectureCanvas, which also moves an element into another scope and edits its tag and note and a link's label. It works for all ten notations; the client's own examples and tests use it only with `architecture`. What ArchitectureCanvas removes from the diagram is not saved. `LinkedEditor` saves but has no undo.
-4. A new element is proposed with only a type and a name. Until it also has the value or link this type needs, the whole figure is replaced by a "Not drawn" note. A host can add the value or link by the element's id. For stock and flow the value is `kind`, needed only when the element type is not itself named stock, flow, cloud or auxiliary. The Rune client starts every edit from a selected mark, so it cannot complete such a diagram.
+4. A new element is proposed with only a type and a name. Until it also has the value or link this type needs, it is a dashed box under the figure, and a "Not placed yet" note says what it lacks. The box can be selected like any mark, to set the value or draw the link. For stock and flow the value is `kind`, needed only when the element type is not itself named stock, flow, cloud or auxiliary. A Venn draws three sets, so a fourth waits too. A value that is there but out of range, such as a negative bar, still leaves the whole figure not drawn.
 5. A new element has no mark until it is linked (a fishbone cause, a Sankey node), or has none at all (the source and consumer columns of a data platform integration).
 6. Some relationships are drawn as nesting, cells, rows or connectors that do not say which relationship they show. A host can delete one by its id from `DiagramEditor::links`. The Rune client cannot select it.
 7. Only the main element types are offered as new elements. Deployment artifacts and the sources, designs and tests a requirement cites must already be in the model.
@@ -145,7 +145,7 @@ No editor changes the model itself. A semantic edit is a proposal that your host
 10. A new step or arrow is offered in one type each, the ones the saved diagram names. A step's kind comes from its element type and cannot be changed. A flow shows no other values.
 11. A step moves along its lane. The lane says who performs the step, which is a model fact, and moving it to another lane is not offered.
 12. Messages are drawn in the order the host returns the relationships. The order cannot be changed.
-13. Removing or deleting can also leave the figure not drawn: a Venn needs two or three sets, a radar three axes, and a loop a closed cycle through every stage.
+13. Removing or deleting can also leave the figure not drawn: a Venn needs at least two sets, a radar three axes, and a loop a closed cycle of three stages. An open loop still shows its stages as dashed boxes (note 4).
 14. A flow's amount is a property of the relationship, and no proposal sets one. A flow added through the editor has no amount, so the figure is not drawn until the host supplies it.
 
 ## Limits that apply to every type
