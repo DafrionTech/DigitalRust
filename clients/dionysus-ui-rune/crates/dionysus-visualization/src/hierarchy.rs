@@ -450,8 +450,9 @@ pub struct Treemap {
 }
 
 /// Groups as columns, their widths their totals; parts stacked in each, their heights their
-/// values, largest first; a part too small for its words keeps them in its name only. Refused
-/// for a value that is not positive.
+/// values, largest first; a part too small for its words keeps them in its name only. A part's
+/// block is `part-{group index}-{label}`; the second part of a group with the same label ends in
+/// `#2`, and so on in the order given. Refused for a value that is not positive.
 pub fn treemap(t: &Treemap) -> Result<Figure, String> {
     if let Some(p) = t.parts.iter().find(|p| p.value.is_nan() || p.value <= 0.0) {
         return Err(format!("{} needs a value above zero", p.label));
@@ -462,28 +463,39 @@ pub fn treemap(t: &Treemap) -> Result<Figure, String> {
             groups.push(&p.group);
         }
     }
+    let mut taken: BTreeSet<String> = BTreeSet::new();
+    let plain: Vec<String> = t.parts.iter().map(|p| format!("part-{}-{}", groups.iter().position(|g| *g == p.group).unwrap_or(0), p.label)).collect();
+    let ids: Vec<String> = plain
+        .iter()
+        .map(|id| {
+            // Never an id that another part has by its own label.
+            let own = std::iter::once(id.clone()).chain((2..).map(|k| format!("{id}#{k}")).filter(|c| !plain.contains(c))).find(|c| !taken.contains(c)).unwrap_or_default();
+            taken.insert(own.clone());
+            own
+        })
+        .collect();
     let total: f64 = t.parts.iter().map(|p| p.value).sum();
     let (w, h, head) = (760.0f32, 440.0f32, 24.0f32);
     let mut x = 0.0;
     let mut blocks = Vec::new();
     for (gi, g) in groups.iter().enumerate() {
-        let mut parts: Vec<&Part> = t.parts.iter().filter(|p| p.group == *g).collect();
-        parts.sort_by(|a, b| b.value.total_cmp(&a.value));
-        let sum: f64 = parts.iter().map(|p| p.value).sum();
+        let mut parts: Vec<(&Part, &String)> = t.parts.iter().zip(&ids).filter(|(p, _)| p.group == *g).collect();
+        parts.sort_by(|a, b| b.0.value.total_cmp(&a.0.value));
+        let sum: f64 = parts.iter().map(|(p, _)| p.value).sum();
         let gw = (sum / total) as f32 * (w - 4.0 * (groups.len() as f32 - 1.0));
         let frame = r(x, 0.0, gw, h + head);
         let gname = format!("{} · {} {}", upper(g), fmt_value(sum), t.unit);
         let fits = text_w(&gname, 9.0, true) <= gw - 8.0;
         blocks.push(Block { runs: if fits { vec![crate::architecture::run(r(x + 4.0, 4.0, gw - 8.0, 16.0), gname, 9.0, true, crate::architecture::Align::Start, Tone::Strong)] } else { Vec::new() }, depth: 1, ..block(format!("group-{gi}"), Role::Scope, Outline::Box, frame, format!("Group {g}, {} {}, {:.0} % of the whole", fmt_value(sum), t.unit, sum / total * 100.0)) });
         let mut y = head;
-        for p in parts {
+        for (p, id) in parts {
             let ph = (p.value / sum) as f32 * h;
             let at = r(x + 2.0, y + 1.0, gw - 4.0, (ph - 2.0).max(1.0));
             let lines = vec![ln(p.label.clone(), 10.5, true, Tone::Strong), ln(format!("{} {}", fmt_value(p.value), t.unit), 9.0, false, Tone::Weak)];
             let (tw, th) = measure(&lines);
             let runs = if tw <= at.w - 12.0 && th <= at.h - 6.0 { centred(at, &lines) } else { Vec::new() };
             let name = format!("{} in {g}: {} {}, {:.0} % of the whole{}", p.label, fmt_value(p.value), t.unit, p.value / total * 100.0, if p.focal { ", focal" } else { "" });
-            blocks.push(Block { source: p.id.clone().map_or(Source::ViewOnly, Source::Element), runs, depth: [0, 2, 1][gi % 3], accent: p.focal, ..block(format!("part-{gi}-{}", p.label), Role::Node, Outline::Box, at, name) });
+            blocks.push(Block { source: p.id.clone().map_or(Source::ViewOnly, Source::Element), runs, depth: [0, 2, 1][gi % 3], accent: p.focal, ..block(id.clone(), Role::Node, Outline::Box, at, name) });
             y += ph;
         }
         x += gw + 4.0;
@@ -862,6 +874,19 @@ mod tests {
         let mut tm = cloud_bill();
         tm.parts[5].id = Some("e:warehouse".into());
         assert_eq!(treemap(&tm).unwrap().block("part-2-Warehouse").unwrap().source, Source::Element("e:warehouse".into()));
+    }
+
+    // Same group and label: each part keeps its own mark, and the first keeps the id it had.
+    #[test]
+    fn treemap_parts_with_one_label_have_ids_of_their_own() {
+        let part = |label: &str, value: f64, id: &str| Part { id: Some(id.into()), group: "Compute".into(), label: label.into(), value, ..Part::default() };
+        let t = Treemap { parts: vec![part("Web", 4.0, "a"), part("Web", 9.0, "b"), part("Web#2", 2.0, "c"), part("Web", 1.0, "d")], ..Treemap::default() };
+        let f = treemap(&t).unwrap();
+        assert_clean(&f);
+        let shown: Vec<(&str, &str)> = ["part-0-Web", "part-0-Web#3", "part-0-Web#2", "part-0-Web#4"].iter().map(|id| (*id, f.block(id).unwrap().source.id().unwrap())).collect();
+        assert_eq!(shown, [("part-0-Web", "a"), ("part-0-Web#3", "b"), ("part-0-Web#2", "c"), ("part-0-Web#4", "d")]);
+        let ids: BTreeSet<&str> = f.blocks.iter().map(|b| b.id.as_str()).collect();
+        assert_eq!(ids.len(), f.blocks.len());
     }
 
     // ADR-023: membership is shown by position: a region's mark is inside exactly the circles of its sets.

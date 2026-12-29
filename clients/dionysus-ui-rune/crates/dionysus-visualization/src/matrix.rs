@@ -242,9 +242,12 @@ impl MatrixData {
     }
 
     /// The cell `(dr, dc)` steps from `at` on screen, where `at` is in the host's order; stays at
-    /// the edge.
+    /// the edge, and at `at` in a matrix with no cells.
     pub fn step(&self, at: (usize, usize), transposed: bool, (dr, dc): (i32, i32)) -> (usize, usize) {
         let (rows, cols) = (self.rows.len(), self.columns().len());
+        if rows == 0 || cols == 0 {
+            return at;
+        }
         let (dr, dc) = if transposed { (dc, dr) } else { (dr, dc) };
         let mv = |v: usize, d: i32, n: usize| (v as i32 + d).clamp(0, n as i32 - 1) as usize;
         (mv(at.0, dr, rows), mv(at.1, dc, cols))
@@ -568,6 +571,14 @@ mod tests {
         assert_eq!(m.step((0, 4), false, (1, 0)), (1, 4));
         assert_eq!(m.step((0, 4), true, (1, 0)), (0, 5));
         assert_eq!(m.step((0, 0), false, (-1, -1)), (0, 0), "stays at the edge");
+        // With no rows or no columns there is no cell to step to.
+        for (rows, columns) in [(vec![], None), (vec![], m.columns.clone()), (m.rows.clone(), Some(vec![]))] {
+            let none = MatrixData { rows, columns, cells: Vec::new(), ..m.clone() };
+            assert!(none.check().is_err());
+            for t in [false, true] {
+                assert_eq!(none.step((0, 0), t, (1, 1)), (0, 0));
+            }
+        }
     }
 
     #[test]
