@@ -8,12 +8,12 @@ This crate is a test, not a product component. It has its own workspace and lock
 
 1. **Whole graph: keep GalaxyView.** At 1,000 objects it pans about five times faster than NodeGraph on the same Rune, and about eleven times faster on the product's.
 2. **One object's neighbourhood: use Dionysus's own graph renderer (`graph_view`), on `c8424ac`.** It already draws a role at each end of a relationship, gives each relationship its own button for keyboard and screen reader, and has the product's theme. NodeGraph has one label per relationship.
-3. **First fix two faults found here** (below), then add a neighbourhood layout and box zoom to `dionysus-visualization`, where RDO #4 wants the layout anyway.
+3. **Two faults found here** (below) are fixed in #226. Next, add a neighbourhood layout and box zoom to `dionysus-visualization`, where RDO #4 wants the layout anyway.
 4. **Look at NodeGraph again when the product moves to a newer Rune for its own reasons.** It is good at a few hundred objects, and its box zoom, arrow keys and culling are worth having then.
 
 ### The two faults in `dionysus-visualization`
 
-Both draw several relationships between the same two objects on top of each other. Found by running the code at 31fcfef, not fixed here.
+Both draw several relationships between the same two objects on top of each other. Found by running the code at 31fcfef, fixed in #226. The table and the pictures below show the state before that.
 
 - **Opposite directions:** `route` (`src/lib.rs`) shifts each parallel edge sideways relative to its own direction, so A → B and B → A get the same line.
 - **Moved nodes:** `Moves::apply` (`src/edit.rs`) re-ports every edge of a moved node from centre to centre and drops the shift.

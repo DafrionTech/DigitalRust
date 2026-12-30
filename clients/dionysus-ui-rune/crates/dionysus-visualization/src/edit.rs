@@ -103,8 +103,9 @@ impl Moves {
         taken
     }
 
-    /// Places moved nodes, re-ports every edge touching one and recomputes the bounds. Moves of
-    /// ids no longer in `g` are ignored, so they outlive a snapshot harmlessly.
+    /// Places moved nodes, re-ports every edge touching one (parallel edges stay side by side)
+    /// and recomputes the bounds. Moves of ids no longer in `g` are ignored, so they outlive a
+    /// snapshot harmlessly.
     pub fn apply(&self, g: &Graph, l: &mut Layout) {
         let mut moved = vec![false; l.nodes.len()];
         for (id, p) in &self.0 {
@@ -113,11 +114,11 @@ impl Moves {
                 moved[i] = true;
             }
         }
-        for (e, ends) in g.edges.iter().zip(l.edges.iter_mut()) {
+        for ((e, ends), lane) in g.edges.iter().zip(l.edges.iter_mut()).zip(crate::lanes(g)) {
             if let (Some(&a), Some(&b)) = (l.nodes.get(e.from), l.nodes.get(e.to))
                 && (moved[e.from] || moved[e.to])
             {
-                *ends = [a.port(b.center()), b.port(a.center())];
+                *ends = crate::line(&a, &b, lane);
             }
         }
         l.bounds = l.nodes.iter().skip(1).fold(l.nodes.first().copied().unwrap_or_default(), |b, r| b.union(r));
@@ -534,6 +535,60 @@ mod tests {
         assert_eq!(l.edges[0], before.edges[0], "an edge not touching the moved node keeps its ends");
         assert!(l.bounds.contains(pt(520.0, 492.0)));
         assert_eq!(proposals.waiting().count(), 0);
+    }
+
+    /// Between two lines, wherever they are closest: 0 when one lies on the other or they cross.
+    fn gap(a: [Point; 2], b: [Point; 2]) -> f32 {
+        let at = |[p, q]: [Point; 2], t: f32| pt(p.x + (q.x - p.x) * t, p.y + (q.y - p.y) * t);
+        (0..=20).map(|i| crate::distance_to_segment(at(a, i as f32 / 20.0), b[0], b[1])).fold(f32::INFINITY, f32::min)
+    }
+
+    /// Two edges from Router to Parser and one back, in every order.
+    fn parallel() -> Vec<Graph> {
+        let (one, two, back) = (edge("one", 0, 1), edge("two", 0, 1), edge("back", 1, 0));
+        let orders = [[&one, &two, &back], [&one, &back, &two], [&back, &one, &two]];
+        orders.into_iter().map(|o| Graph { edges: o.into_iter().cloned().collect(), ..graph() }).collect()
+    }
+
+    fn assert_apart(l: &Layout, when: &str) {
+        for (i, a) in l.edges.iter().enumerate() {
+            for b in &l.edges[..i] {
+                let d = gap(*a, *b);
+                assert!(d > 12.0, "{when}: {a:?} and {b:?} are {d} apart");
+            }
+        }
+    }
+
+    #[test]
+    fn edges_that_point_opposite_ways_are_drawn_apart() {
+        for g in parallel() {
+            assert_apart(&layout(&g), "laid out");
+        }
+    }
+
+    #[test]
+    fn parallel_edges_stay_apart_when_a_node_moves() {
+        for g in parallel() {
+            for (id, to) in [("p", pt(420.0, 300.0)), ("p", pt(-300.0, 0.0)), ("r", pt(0.0, 500.0))] {
+                let mut l = layout(&g);
+                let mut moves = Moves::default();
+                moves.move_node(&g, id, to).expect("a known node");
+                moves.apply(&g, &mut l);
+                assert_apart(&l, "moved");
+            }
+        }
+    }
+
+    #[test]
+    fn a_move_to_where_a_node_is_changes_no_edge() {
+        for g in parallel() {
+            let before = layout(&g);
+            let mut l = before.clone();
+            let mut moves = Moves::default();
+            moves.move_node(&g, "p", pt(before.nodes[1].x, before.nodes[1].y)).expect("a known node");
+            moves.apply(&g, &mut l);
+            assert_eq!(l, before);
+        }
     }
 
     #[test]

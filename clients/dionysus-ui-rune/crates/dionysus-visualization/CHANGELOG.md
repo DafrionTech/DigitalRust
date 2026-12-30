@@ -10,6 +10,7 @@ Releases of `dionysus-visualization` on crates.io. While the version is 0.x, a b
 - `linked::drag` proposes the negative value when a point is dragged below zero in a line chart that has negative values. It proposed 0.
 - Treemap parts with the same group and label get a `Block::id` each, and in a linked treemap each shows its own element. The first part keeps the id it had; the next ones end in `#2`, `#3`.
 - `matrix::MatrixData::step` stays where it is in a matrix with no rows or no columns. It panicked.
+- Relationships between the same two nodes no longer lie on one line when they point opposite ways, or after one of the nodes is moved (`layout`, `edit::Moves::apply`, impact view). Relationships that all point the same way are drawn where they were.
 
 ## 0.2.0
 

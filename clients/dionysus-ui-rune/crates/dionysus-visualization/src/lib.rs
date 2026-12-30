@@ -740,25 +740,38 @@ pub fn layout(g: &Graph) -> Layout {
 
 /// Each edge from port to port of `nodes`; parallel edges of one pair spread side by side.
 pub(crate) fn route(g: &Graph, nodes: &[Rect]) -> Vec<[Point; 2]> {
-    g
-        .edges
-        .iter()
-        .enumerate()
-        .map(|(k, e)| {
-            let (a, b) = (nodes[e.from], nodes[e.to]);
-            // Parallel edges of the same pair are spread side by side, in model order.
-            let pair = |f: &Edge| (f.from.min(f.to), f.from.max(f.to)) == (e.from.min(e.to), e.from.max(e.to));
-            let count = g.edges.iter().filter(|f| pair(f)).count();
-            let rank = g.edges[..k].iter().filter(|f| pair(f)).count();
-            let shift = (rank as f32 - (count as f32 - 1.0) / 2.0) * PARALLEL;
-            let (ca, cb) = (a.center(), b.center());
-            let (dx, dy) = (cb.x - ca.x, cb.y - ca.y);
-            let len = (dx * dx + dy * dy).sqrt().max(1.0);
-            let (ox, oy) = (-dy / len * shift, dx / len * shift);
-            let (ca, cb) = (pt(ca.x + ox, ca.y + oy), pt(cb.x + ox, cb.y + oy));
-            [shifted(&a, ca, cb), shifted(&b, cb, ca)]
-        })
-        .collect()
+    g.edges.iter().zip(lanes(g)).map(|(e, lane)| line(&nodes[e.from], &nodes[e.to], lane)).collect()
+}
+
+/// Each edge's offset from the line between its nodes' centres, for [`line`]: the edges of one
+/// pair lie side by side in model order, whichever way each points.
+pub(crate) fn lanes(g: &Graph) -> Vec<f32> {
+    let pair = |e: &Edge| (e.from.min(e.to), e.from.max(e.to));
+    let mut pairs: std::collections::BTreeMap<(usize, usize), Vec<usize>> = std::collections::BTreeMap::new();
+    for (k, e) in g.edges.iter().enumerate() {
+        pairs.entry(pair(e)).or_default().push(k);
+    }
+    let mut lanes = vec![0.0; g.edges.len()];
+    for edges in pairs.values() {
+        for (rank, &k) in edges.iter().enumerate() {
+            let lane = (rank as f32 - (edges.len() as f32 - 1.0) / 2.0) * PARALLEL;
+            // `line` offsets to one side of the edge's own direction, so an edge that points
+            // against its pair's first one takes the opposite sign to lie on the same side.
+            lanes[k] = if g.edges[k].from == g.edges[edges[0]].from { lane } else { -lane };
+        }
+    }
+    lanes
+}
+
+/// The straight edge from `a` to `b`, port to port, `lane` world points beside the line between
+/// their centres.
+pub(crate) fn line(a: &Rect, b: &Rect, lane: f32) -> [Point; 2] {
+    let (ca, cb) = (a.center(), b.center());
+    let (dx, dy) = (cb.x - ca.x, cb.y - ca.y);
+    let len = (dx * dx + dy * dy).sqrt().max(1.0);
+    let (ox, oy) = (-dy / len * lane, dx / len * lane);
+    let (ca, cb) = (pt(ca.x + ox, ca.y + oy), pt(cb.x + ox, cb.y + oy));
+    [shifted(a, ca, cb), shifted(b, cb, ca)]
 }
 
 /// The port on `r` of the line from `from` (inside `r`) toward `to`: where it leaves `r`.
