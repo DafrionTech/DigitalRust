@@ -480,6 +480,21 @@ pub struct Projection {
 }
 
 impl Projection {
+    /// The same drawing with its columns far enough apart for the widest link name, for a view
+    /// that writes the names on the lines; `t` is the traversal projected.
+    pub fn with_label_room(mut self, t: &Traversal) -> Projection {
+        let widest = self
+            .graph
+            .edges
+            .iter()
+            .flat_map(crate::label_texts)
+            .map(|(_, _, w)| w)
+            .fold(0.0, f32::max);
+        let gap = COLUMN_GAP.max(widest + LABEL_ROOM);
+        self.layout = columns(&self.graph, t, &self.nodes, gap);
+        self
+    }
+
     /// The shown index of the source graph's node `i`.
     pub fn node(&self, i: usize) -> Option<usize> {
         self.nodes.iter().position(|&n| n == i)
@@ -493,6 +508,8 @@ impl Projection {
 
 /// World points between two columns.
 pub const COLUMN_GAP: f32 = 96.0;
+/// Beyond the widest link name, so its line shows at both ends.
+const LABEL_ROOM: f32 = 24.0;
 /// World points between two nodes of one column.
 pub const ROW_GAP: f32 = 22.0;
 
@@ -670,7 +687,7 @@ pub fn project(
         })
         .collect();
     let graph = Graph { nodes, edges };
-    let layout = columns(&graph, t, &src_nodes);
+    let layout = columns(&graph, t, &src_nodes, COLUMN_GAP);
     Projection {
         graph,
         layout,
@@ -684,7 +701,7 @@ pub fn project(
 /// their neighbours in the column nearer the focus, ties by graph order.
 // shortcut: edges between nodes of one column, or that skip columns, are straight lines and may
 // cross a node; route them around when a fixture shows it matters.
-fn columns(g: &Graph, t: &Traversal, src: &[usize]) -> Layout {
+fn columns(g: &Graph, t: &Traversal, src: &[usize], gap: f32) -> Layout {
     let col = |s: usize| match t.side(src[s]) {
         None => 0i64,
         Some((Side::In, h)) => -(h.depth as i64),
@@ -762,7 +779,7 @@ fn columns(g: &Graph, t: &Traversal, src: &[usize]) -> Layout {
         if c == 0 {
             focus_mid = x + w / 2.0;
         }
-        x += w + COLUMN_GAP;
+        x += w + gap;
     }
     for r in &mut nodes {
         r.x -= focus_mid;

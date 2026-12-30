@@ -9,7 +9,7 @@
 use std::collections::{HashMap, HashSet};
 use std::fmt::Write;
 
-use crate::{Graph, Point, Rect, pt};
+use crate::{Graph, Point, Rect, Viewport, pt};
 
 /// The golden angle in radians: consecutive slots never line up.
 pub const GOLDEN: f32 = 2.399_963_2;
@@ -17,8 +17,15 @@ pub const GOLDEN: f32 = 2.399_963_2;
 pub const SPACING: f32 = 26.0;
 /// World points between two cluster rims.
 pub const GAP: f32 = 48.0;
+/// About how many stars [`Frame::visible`] keeps on screen: a graph with more thins out as the
+/// view zooms out, and every star shows again as it zooms in.
+pub const MOST_VISIBLE: usize = 1500;
+/// Most links [`Frame::visible`] keeps: tens of thousands of long lines can hang a GPU.
+pub const MOST_LINKS: usize = 3000;
 /// The smallest star's radius; busier stars grow with the square root of their links.
 pub const STAR: f32 = 4.0;
+/// The largest star's radius, so that two hubs side by side never cover each other.
+pub const LARGEST_STAR: f32 = 0.45 * SPACING;
 /// From this zoom every star is named.
 pub const NAMES_FROM_ZOOM: f32 = 1.2;
 /// From this zoom to [`NAMES_FROM_ZOOM`] only each cluster's hub is named.
@@ -126,6 +133,19 @@ pub struct Frame {
     pub bounds: Rect,
 }
 
+/// The part of a [`Frame`] that a camera sees ([`Frame::visible`]).
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct Visible {
+    /// Every cluster of the whole frame, at the same index, with only the stars and links to draw.
+    pub frame: Frame,
+    /// Every star on screen is drawn. When false they would crowd each other, so an even share of
+    /// each cluster stands for it.
+    pub all: bool,
+    /// Links that leave the screen are kept. When false they are too many to tell apart, or to
+    /// draw in time, and only links between drawn stars are kept.
+    pub leaving: bool,
+}
+
 /// What a press lands on.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Target {
@@ -227,7 +247,7 @@ impl Galaxy {
                 end[i] = Some(End::Star(i));
                 let o = sunflower(slot);
                 let named = zoom >= NAMES_FROM_ZOOM || (zoom >= HUBS_FROM_ZOOM && Some(i) == hub);
-                f.stars.push(Star { node: i, cluster: ci, at: pt(centre.x + o.x, centre.y + o.y), r: STAR + 1.2 * size(i).sqrt(), named });
+                f.stars.push(Star { node: i, cluster: ci, at: pt(centre.x + o.x, centre.y + o.y), r: (STAR + 1.2 * size(i).sqrt()).min(LARGEST_STAR), named });
             }
             let b = Rect { x: centre.x - rim, y: centre.y - rim, w: 2.0 * rim, h: 2.0 * rim };
             f.bounds = if ci == 0 { b } else { f.bounds.union(&b) };
@@ -264,6 +284,57 @@ impl Galaxy {
 }
 
 impl Frame {
+    /// What to draw of this frame through `view`: the stars on screen, thinned to about `most`,
+    /// and the links with an end among them. `keep` (the selected node) is never thinned out.
+    /// A frame of at most `most` stars is returned whole, so that Tab still walks all of it.
+    pub fn visible(&self, view: &Viewport, most: usize, keep: Option<usize>) -> Visible {
+        if self.stars.len() <= most {
+            return Visible { frame: self.clone(), all: true, leaving: true };
+        }
+        // By zoom and not by what is on screen now, so that panning never changes the share.
+        // Powers of two, so that zooming in only adds stars.
+        let room = view.size.0 * view.size.1 / (SPACING * view.zoom).powi(2);
+        let share = (room.min(self.stars.len() as f32) / most.max(1) as f32).ceil().max(1.0) as usize;
+        let share = share.next_power_of_two();
+        let on_screen = |p: Point, r: f32| {
+            let (s, r) = (view.to_screen(p), r * view.zoom + 24.0);
+            s.x > -r && s.y > -r && s.x < view.size.0 + r && s.y < view.size.1 + r
+        };
+        let (mut cluster, mut place) = (usize::MAX, 0);
+        let mut stars = Vec::new();
+        for s in &self.stars {
+            place = if s.cluster == cluster { place + 1 } else { 0 };
+            cluster = s.cluster;
+            if (place % share == 0 || keep == Some(s.node)) && on_screen(s.at, s.r) {
+                stars.push(s.clone());
+            }
+        }
+        let spot = |p: Point| (p.x.to_bits(), p.y.to_bits());
+        let mut ends: HashSet<(u32, u32)> = stars.iter().map(|s| spot(s.at)).collect();
+        ends.extend(self.clusters.iter().filter(|c| c.collapsed && on_screen(c.centre, c.rim)).map(|c| spot(c.centre)));
+        let on = |l: &Link| (ends.contains(&spot(l.a)), ends.contains(&spot(l.b)));
+        let leaving = share == 1 && self.links.iter().filter(|l| on(l).0 || on(l).1).nth(MOST_LINKS).is_none();
+        let shown = |l: &&Link| if leaving { on(l).0 || on(l).1 } else { on(l).0 && on(l).1 };
+        let links = self.links.iter().filter(shown).take(MOST_LINKS).cloned().collect();
+        Visible { frame: Frame { stars, clusters: self.clusters.clone(), links, bounds: self.bounds }, all: share == 1, leaving }
+    }
+
+    /// Names the stars for a new zoom, as [`Galaxy::frame`] does without weights for the same
+    /// `g`, but without placing them again.
+    pub fn name_at(&mut self, g: &Graph, zoom: f32) {
+        let deg = degrees(g);
+        let mut hubs: Vec<Option<usize>> = vec![None; self.clusters.len()];
+        for (i, s) in self.stars.iter().enumerate() {
+            let hub = &mut hubs[s.cluster];
+            if hub.is_none_or(|h| deg[self.stars[h].node].cmp(&deg[s.node]).then(s.node.cmp(&self.stars[h].node)).is_lt()) {
+                *hub = Some(i);
+            }
+        }
+        for (i, s) in self.stars.iter_mut().enumerate() {
+            s.named = zoom >= NAMES_FROM_ZOOM || (zoom >= HUBS_FROM_ZOOM && hubs[s.cluster] == Some(i));
+        }
+    }
+
     /// The star of graph node `i`, when shown.
     pub fn star(&self, i: usize) -> Option<&Star> {
         self.stars.iter().find(|s| s.node == i)
@@ -416,6 +487,59 @@ mod tests {
         assert_eq!(named(NAMES_FROM_ZOOM), 60);
         assert_eq!(search(&g, "  STAR 1"), (0..60).filter(|&i| g.nodes[i].name.starts_with("Star 1")).collect::<Vec<_>>());
         assert!(search(&g, " ").is_empty());
+    }
+
+    #[test]
+    fn a_new_zoom_names_as_a_new_frame_does() {
+        let (mut g, c) = clustered(200, 6, 5);
+        // Two hubs of one cluster, both past the largest star's size.
+        let same: Vec<usize> = (0..200).filter(|&i| c[i] == c[0]).collect();
+        let link = g.edges[0].clone();
+        let to = |from: usize, n: usize| (0..n).map(move |i| (from, 199 - i));
+        for (from, to) in to(same[0], 60).chain(to(same[1], 90)) {
+            g.edges.push(crate::Edge { from, to, ..link.clone() });
+        }
+        let x = galaxy(&g, &c);
+        let mut f = x.frame(&g, None, 1.0);
+        for z in [0.2, 0.6, 2.0] {
+            f.name_at(&g, z);
+            assert_eq!(f, x.frame(&g, None, z), "at {z}");
+        }
+    }
+
+    #[test]
+    fn only_what_the_camera_sees_is_visible() {
+        let (g, c) = clustered(8000, 3, 7);
+        let f = galaxy(&g, &c).frame(&g, None, 1.0);
+        let size = (800.0, 600.0);
+        let far = Viewport::fit(size, &f.bounds);
+        let far = Viewport { zoom: 0.05, pan: pt(400.0 - f.bounds.center().x * 0.05, 300.0 - f.bounds.center().y * 0.05), ..far };
+        let last = f.stars.last().expect("stars").node;
+        let v = f.visible(&far, 500, Some(last));
+        assert!(!v.all && v.frame.stars.len() <= 510 && v.frame.stars.len() > 200, "{}", v.frame.stars.len());
+        assert_eq!(v.frame.clusters, f.clusters, "every galaxy still shows");
+        assert!(v.frame.star(last).is_some(), "the selected star is never thinned out");
+        let at: HashSet<(u32, u32)> = v.frame.stars.iter().map(|s| (s.at.x.to_bits(), s.at.y.to_bits())).collect();
+        assert!(v.frame.links.iter().all(|l| at.contains(&(l.a.x.to_bits(), l.a.y.to_bits())) && at.contains(&(l.b.x.to_bits(), l.b.y.to_bits()))));
+
+        let c0 = f.clusters[0].centre;
+        let near = Viewport { zoom: 1.5, pan: pt(400.0 - c0.x * 1.5, 300.0 - c0.y * 1.5), size };
+        let v = f.visible(&near, 1500, None);
+        let inside = |s: &&Star| {
+            let p = near.to_screen(s.at);
+            p.x >= 0.0 && p.y >= 0.0 && p.x <= size.0 && p.y <= size.1
+        };
+        assert!(v.all && f.stars.iter().filter(inside).all(|s| v.frame.stars.contains(s)), "close up, every star on screen shows");
+        assert!(v.frame.stars.len() < f.stars.len() / 4);
+        assert_eq!(f.visible(&near, 8000, None).frame, f, "a small graph stays whole");
+        assert!(v.leaving && v.frame.links.len() <= MOST_LINKS);
+
+        // A hub with more links than can be drawn: only those between stars on screen.
+        let mut hub = f.clone();
+        let centre = hub.stars[0].at;
+        hub.links = hub.stars[1..].iter().map(|s| Link { a: centre, b: s.at, count: 1, across: false }).collect();
+        let v = hub.visible(&near, 1500, None);
+        assert!(!v.leaving && !v.frame.links.is_empty() && v.frame.links.len() < v.frame.stars.len());
     }
 
     #[test]

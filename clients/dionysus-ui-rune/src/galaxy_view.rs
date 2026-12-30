@@ -43,6 +43,42 @@ fn disc(cx: f32, cy: f32, r: f32, sides: usize) -> Vec<[f32; 2]> {
     (0..sides).map(|i| i as f32 * std::f32::consts::TAU / sides as f32).map(|a| [cx + r * a.cos(), cy + r * a.sin()]).collect()
 }
 
+/// The part of a line that a canvas of `size` shows, with a small margin; none when all of it is
+/// outside.
+pub fn clip_line(a: [f32; 2], b: [f32; 2], size: (f32, f32)) -> Option<([f32; 2], [f32; 2])> {
+    const MARGIN: f32 = 8.0;
+    let (mut t0, mut t1) = (0.0f32, 1.0f32);
+    let d = [b[0] - a[0], b[1] - a[1]];
+    for (axis, len) in [size.0, size.1].into_iter().enumerate() {
+        let (low, high) = (-MARGIN - a[axis], len + MARGIN - a[axis]);
+        if d[axis] == 0.0 {
+            if low > 0.0 || high < 0.0 {
+                return None;
+            }
+            continue;
+        }
+        let (enter, leave) = (low / d[axis], high / d[axis]);
+        t0 = t0.max(enter.min(leave));
+        t1 = t1.min(enter.max(leave));
+    }
+    let at = |t: f32| [a[0] + d[0] * t, a[1] + d[1] * t];
+    (t0 <= t1).then(|| (at(t0), at(t1)))
+}
+
+/// A line as the pieces to draw: only what the canvas shows, and a long diagonal in short parts.
+/// The GPU shades the whole rectangle around each one, so that thousands of long diagonals in one
+/// part each take over 100 ms a frame, or hang it.
+pub fn line_pieces(a: [f32; 2], b: [f32; 2], size: (f32, f32)) -> impl Iterator<Item = ([f32; 2], [f32; 2], LineCap)> {
+    const WIDEST: f32 = 40.0;
+    clip_line(a, b, size).into_iter().flat_map(|(a, b)| {
+        let d = [b[0] - a[0], b[1] - a[1]];
+        let n = (d[0].abs().min(d[1].abs()) / WIDEST).ceil().max(1.0) as usize;
+        let cap = if n == 1 { LineCap::Round } else { LineCap::Butt };
+        let at = move |i: usize| [a[0] + d[0] * i as f32 / n as f32, a[1] + d[1] * i as f32 / n as f32];
+        (0..n).map(move |i| (at(i), at(i + 1), cap))
+    })
+}
+
 fn shape(gv: &GalaxyView, k: &Skin, hue: &[Color; 6]) -> Shape {
     let (v, f) = (gv.view, gv.frame);
     let z = v.zoom;
@@ -63,15 +99,18 @@ fn shape(gv: &GalaxyView, k: &Skin, hue: &[Color; 6]) -> Shape {
     for l in &f.links {
         let (a, b) = (v.to_screen(l.a), v.to_screen(l.b));
         let w = (1.0 + (l.count as f32).ln()).min(4.0);
-        s = s.line([a.x, a.y], [b.x, b.y], w, LineCap::Round, k.c.text_weak.alpha(if l.across { 0.18 } else { 0.32 }));
+        for (from, to, cap) in line_pieces([a.x, a.y], [b.x, b.y], v.size) {
+            s = s.line(from, to, w, cap, k.c.text_weak.alpha(if l.across { 0.18 } else { 0.32 }));
+        }
     }
+    let found: std::collections::HashSet<usize> = gv.found.iter().copied().collect();
     let sides = if f.stars.len() > 300 { 8 } else { 14 };
     for st in &f.stars {
         let p = v.to_screen(st.at);
         let r = (st.r * z).max(2.0);
         s = s.fill(disc(p.x, p.y, r, sides), hue[f.clusters[st.cluster].hue % hue.len()]);
         // Found: a ring in the text colour; selected: a thicker accent ring. Words say both too.
-        if gv.found.contains(&st.node) {
+        if found.contains(&st.node) {
             let mut o = disc(p.x, p.y, r + 3.0, 16);
             o.push(o[0]);
             s = s.stroke(o, 1.5, k.c.text_strong);
@@ -88,14 +127,16 @@ fn shape(gv: &GalaxyView, k: &Skin, hue: &[Color; 6]) -> Shape {
 /// The drawing: a focusable group (key `galaxy`, named `label`) with the shape, then each
 /// cluster's label and stars, and the zoom badge. The caller adds key, wheel and background drag
 /// handlers, then [`ring`].
-// shortcut: every star is an element each frame, on screen or not, like graph_view; cull to the
-// viewport (keeping Tab order) if 1,000 stars must pan at 60 Hz on slower GPUs.
+///
+/// Every star of `gv.frame` becomes an element, on screen or not: give it what
+/// [`Frame::visible`] returns when the graph is large.
 pub fn drawing<S: 'static>(gv: &GalaxyView, k: &Skin, label: String, hooks: Hooks<S>) -> El {
     let (g, f, v) = (gv.graph, gv.frame, gv.view);
     let hue = hues(k);
     let (w, h) = v.size;
     let mut els = Vec::with_capacity(f.stars.len() + f.clusters.len());
     let (press_star, press_cluster, focus) = (hooks.star, hooks.cluster, hooks.focus);
+    let found: std::collections::HashSet<usize> = gv.found.iter().copied().collect();
     let at: std::collections::HashMap<usize, usize> = f.stars.iter().enumerate().map(|(si, s)| (s.node, si)).collect();
     for (ci, c) in f.clusters.iter().enumerate() {
         let p = v.to_screen(c.centre);
@@ -129,7 +170,7 @@ pub fn drawing<S: 'static>(gv: &GalaxyView, k: &Skin, label: String, hooks: Hook
             let p = v.to_screen(st.at);
             let r = (st.r * v.zoom).max(6.0);
             let on = gv.selected == Some(i);
-            let found = gv.found.contains(&i);
+            let found = found.contains(&i);
             let mut e = row().key(format!("star-{}", n.id)).absolute(p.x - r, p.y - r).size(2.0 * r, 2.0 * r).radius(r);
             if st.named || on || found {
                 let weight = if on { 700.0 } else { 500.0 };
@@ -173,4 +214,25 @@ pub fn drawing<S: 'static>(gv: &GalaxyView, k: &Skin, label: String, hooks: Hook
         .child(canvas(shape(gv, k, &hue)).absolute(0.0, 0.0).size(w, h).a11y_hidden())
         .children(els)
         .child(zoom)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_line_is_trimmed_to_the_canvas_and_drawn_in_short_parts() {
+        let clip = |a, b| clip_line(a, b, (100.0, 50.0));
+        assert_eq!(clip([10.0, 10.0], [90.0, 40.0]), Some(([10.0, 10.0], [90.0, 40.0])));
+        assert_eq!(clip([-1000.0, 25.0], [1000.0, 25.0]), Some(([-8.0, 25.0], [108.0, 25.0])));
+        assert_eq!(clip([50.0, 25.0], [50.0, 9000.0]), Some(([50.0, 25.0], [50.0, 58.0])));
+        assert_eq!(clip([-100.0, 25.0], [50.0, 300.0]), None, "past the corner");
+        assert_eq!(clip([10.0, 90.0], [90.0, 90.0]), None);
+
+        let parts = |a, b| line_pieces(a, b, (1000.0, 1000.0)).collect::<Vec<_>>();
+        assert_eq!(parts([0.0, 0.0], [900.0, 3.0]).len(), 1, "a flat line is cheap");
+        let long = parts([0.0, 400.0], [800.0, 0.0]);
+        assert_eq!((long.len(), long[0].0, long[9].1), (10, [0.0, 400.0], [800.0, 0.0]));
+        assert!(long.windows(2).all(|p| p[0].1 == p[1].0), "no gaps");
+    }
 }

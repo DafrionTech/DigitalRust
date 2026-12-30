@@ -1024,7 +1024,7 @@ for every figure.
 
 ## Known limits in this client (marked `shortcut:` in the code)
 
-- GalaxyView: every star is an element each frame (`galaxy_view.rs`); a cluster's slots are never reused, so heavy churn grows its rim (`galaxy.rs`).
+- GalaxyView: every star of the frame it is given is an element (`galaxy_view.rs`); a host with a large graph passes `Frame::visible`; a cluster's slots are never reused, so heavy churn grows its rim (`galaxy.rs`).
 - Lists use the server's generated `list_<type>` operations through the access filter, in process and in HTTP mode. Reader is granted the `read_*` and `list_*` operations.
 - `Record` has no labels for related entities: the in-process transport packs them into `@role` values; in HTTP mode they come from the store of the server this app started, so against another server they would be missing.
 - The type table, the relationship-offer table and the entity-input names for HTTP are written by hand; the generator emits them (DUK §7).
