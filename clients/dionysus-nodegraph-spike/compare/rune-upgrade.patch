@@ -1,0 +1,180 @@
+diff --git a/clients/dionysus-ui-rune/Cargo.toml b/clients/dionysus-ui-rune/Cargo.toml
+index 822f76d..a6e5a00 100644
+--- a/clients/dionysus-ui-rune/Cargo.toml
++++ b/clients/dionysus-ui-rune/Cargo.toml
+@@ -40,19 +40,8 @@ regex = { version = "1", default-features = false, features = ["std", "unicode"]
+ # `native-file-dialog`: the file field's Browse… (Rune's `Tx::open_file`): the XDG desktop portal
+ # over Rune's existing zbus on Linux, no new crate there; `rfd` on macOS and Windows. Proposed in
+ # ADR-019, approval pending.
+-rune = { git = "https://github.com/anomalyco/rune", rev = "c8424ac797a2a7097a3530607c9ecadef37deec6", features = ["native-file-dialog"] }
+-rune-kit = { git = "https://github.com/anomalyco/rune", rev = "c8424ac797a2a7097a3530607c9ecadef37deec6", default-features = false }
+-
+-# Rune requires its vendored forks; cargo does not inherit a dependency's [patch]. Same rev as above.
+-[patch.crates-io]
+-winit = { git = "https://github.com/anomalyco/rune", rev = "c8424ac797a2a7097a3530607c9ecadef37deec6" }
+-sctk-adwaita = { git = "https://github.com/anomalyco/rune", rev = "c8424ac797a2a7097a3530607c9ecadef37deec6" }
+-parley_engine = { git = "https://github.com/anomalyco/rune", rev = "c8424ac797a2a7097a3530607c9ecadef37deec6" }
+-wgpu-hal = { git = "https://github.com/anomalyco/rune", rev = "c8424ac797a2a7097a3530607c9ecadef37deec6" }
+-naga = { git = "https://github.com/anomalyco/rune", rev = "c8424ac797a2a7097a3530607c9ecadef37deec6" }
+-accesskit_windows = { git = "https://github.com/anomalyco/rune", rev = "c8424ac797a2a7097a3530607c9ecadef37deec6" }
+-accesskit_macos = { git = "https://github.com/anomalyco/rune", rev = "c8424ac797a2a7097a3530607c9ecadef37deec6" }
+-accesskit_atspi_common = { git = "https://github.com/anomalyco/rune", rev = "c8424ac797a2a7097a3530607c9ecadef37deec6" }
++rune = { git = "https://github.com/anomalyco/rune", rev = "81485f63ea61d5a818ba020873cd4478aef8242e", features = ["native-file-dialog"] }
++rune-kit = { git = "https://github.com/anomalyco/rune", rev = "81485f63ea61d5a818ba020873cd4478aef8242e", default-features = false, features = ["node-graph", "table"] }
+ 
+ # DUK-01: Rune's blake3 assembles C/asm SIMD objects; `pure` keeps them in Rust. Rune takes blake3
+ # both as a dependency and as a build dependency, and cargo does not unify features across the two,
+diff --git a/clients/dionysus-ui-rune/src/bin/dionysus-impact-gallery.rs b/clients/dionysus-ui-rune/src/bin/dionysus-impact-gallery.rs
+index f1fb054..c0a5e58 100644
+--- a/clients/dionysus-ui-rune/src/bin/dionysus-impact-gallery.rs
++++ b/clients/dionysus-ui-rune/src/bin/dionysus-impact-gallery.rs
+@@ -363,7 +363,7 @@ fn affected(s: &Gallery, k: &Skin) -> El {
+             .label(format!("{}, {}{}", n.name, n.note, if on { ", picked" } else { "" }))
+             .focusable(true)
+             .focus_selected(on)
+-            .on_press_tx(move |s: &mut Gallery, _: &mut Tx| s.pick_node(&id))
++            .on_press(move |s: &mut Gallery, _: &mut Tx| s.pick_node(&id))
+             .press_on_return();
+         ring(k, entry)
+     });
+diff --git a/clients/dionysus-ui-rune/src/described_tests.rs b/clients/dionysus-ui-rune/src/described_tests.rs
+index c746b6b..dc89c7e 100644
+--- a/clients/dionysus-ui-rune/src/described_tests.rs
++++ b/clients/dionysus-ui-rune/src/described_tests.rs
+@@ -741,7 +741,7 @@ fn started(dir: &std::path::Path, args: &[&str]) -> Runtime<Ui> {
+ /// The radio buttons of the Settings page's group `key`, as (name, checked).
+ fn radios(rt: &Runtime<Ui>, key: &str) -> Vec<(String, bool)> {
+     let tree = rt.accessibility_tree();
+-    let checked = |label: &str| tree.nodes.iter().any(|(_, n)| n.label() == Some(label) && n.toggled() == Some(rune::accesskit::Toggled::True));
++    let checked = |label: &str| tree.nodes.iter().any(|(_, n)| n.label() == Some(label) && n.toggled() == Some(rune::rune_a11y::Toggled::True));
+     let inside = format!("/{key}/");
+     rt.elements().iter().filter(|e| e.role == "radio" && e.path.contains(&inside)).map(|e| e.label.clone().unwrap_or_default()).map(|l| (l.clone(), checked(&l))).collect()
+ }
+diff --git a/clients/dionysus-ui-rune/src/galaxy_view.rs b/clients/dionysus-ui-rune/src/galaxy_view.rs
+index ec10d10..5c69bdf 100644
+--- a/clients/dionysus-ui-rune/src/galaxy_view.rs
++++ b/clients/dionysus-ui-rune/src/galaxy_view.rs
+@@ -117,7 +117,7 @@ pub fn drawing<S: 'static>(gv: &GalaxyView, k: &Skin, label: String, hooks: Hook
+             .role("button")
+             .label(format!("{}, {} stars, {state}", c.key, c.members.len()))
+             .focusable(true)
+-            .on_press_tx(move |s: &mut S, tx: &mut Tx| press_cluster(s, ci, tx))
++            .on_press(move |s: &mut S, tx: &mut Tx| press_cluster(s, ci, tx))
+             .press_on_return();
+         els.push(ring(k, tag));
+         if c.collapsed {
+@@ -141,7 +141,7 @@ pub fn drawing<S: 'static>(gv: &GalaxyView, k: &Skin, label: String, hooks: Hook
+                 .label(format!("{}, {}{marks}", n.name, c.key))
+                 .focusable(true)
+                 .focus_selected(on)
+-                .on_press_tx(move |s: &mut S, tx: &mut Tx| press_star(s, i, tx))
++                .on_press(move |s: &mut S, tx: &mut Tx| press_star(s, i, tx))
+                 .press_on_return()
+                 .on_focus_change(move |s: &mut S, got: bool, _: &mut Tx| {
+                     if got {
+diff --git a/clients/dionysus-ui-rune/src/graph_view.rs b/clients/dionysus-ui-rune/src/graph_view.rs
+index 1217e29..7d77741 100644
+--- a/clients/dionysus-ui-rune/src/graph_view.rs
++++ b/clients/dionysus-ui-rune/src/graph_view.rs
+@@ -331,7 +331,7 @@ fn class_box<S: 'static>(n: &Node, i: usize, r: &Rect, z: f32, on: bool, k: &Ski
+                     .role("button")
+                     .label(format!("{what} {words} of {}, press to edit", n.name))
+                     .focusable(true)
+-                    .on_press_tx(move |s: &mut S, tx: &mut Tx| f(s, i, Some((ci, ri)), tx))
++                    .on_press(move |s: &mut S, tx: &mut Tx| f(s, i, Some((ci, ri)), tx))
+                     .press_on_return(),
+             ),
+             None => e.label(format!("{what} {words} of {}", n.name)),
+@@ -389,7 +389,7 @@ pub fn drawing<S: 'static>(gv: &GraphView, k: &Skin, label: String, hooks: Hooks
+             .label(format!("{}, {}{collapsed}{}", n.name, n.note, if on { ", selected" } else { "" }))
+             .focusable(true)
+             .focus_selected(on)
+-            .on_press_tx(pressed(Item::Node(i)))
++            .on_press(pressed(Item::Node(i)))
+             .press_on_return()
+             .on_focus_change(focused(Item::Node(i)));
+         if let Some(f) = drag_node {
+@@ -397,7 +397,7 @@ pub fn drawing<S: 'static>(gv: &GraphView, k: &Skin, label: String, hooks: Hooks
+         }
+         // A double press on the box (not on a row) edits the class name.
+         if let Some(f) = open.filter(|_| n.class.is_some()) {
+-            e = e.on_double_press_tx(move |s: &mut S, tx: &mut Tx| f(s, i, None, tx));
++            e = e.on_double_press(move |s: &mut S, tx: &mut Tx| f(s, i, None, tx));
+         }
+         ring(k, e)
+     });
+@@ -427,7 +427,7 @@ pub fn drawing<S: 'static>(gv: &GraphView, k: &Skin, label: String, hooks: Hooks
+             .label(format!("{}{}", e.title(g), if on { ", selected" } else { "" }))
+             .focusable(true)
+             .focus_selected(on)
+-            .on_press_tx(pressed(Item::Edge(i)))
++            .on_press(pressed(Item::Edge(i)))
+             .press_on_return()
+             .on_focus_change(focused(Item::Edge(i)));
+         pills.push(ring(k, pill));
+diff --git a/clients/dionysus-ui-rune/src/render.rs b/clients/dionysus-ui-rune/src/render.rs
+index 3bbf433..c293d67 100644
+--- a/clients/dionysus-ui-rune/src/render.rs
++++ b/clients/dionysus-ui-rune/src/render.rs
+@@ -347,7 +347,7 @@ impl Skin {
+ 
+     /// Secondary text under or beside a control.
+     pub fn caption(&self, t: impl Into<String>) -> El {
+-        text(t).font(self.ty(TYPE.caption)).color(self.c.text_weak)
++        text(t.into()).font(self.ty(TYPE.caption)).color(self.c.text_weak)
+     }
+ 
+     /// A panel on the ground: a card's fill, edge and corners, under its title.
+@@ -442,8 +442,8 @@ pub fn kit(look: &Look) -> Kit {
+     // Fields: 40 points tall, 12 in, the field radius; DUK's focus is a 2 pt ring outside the edge.
+     k.metrics.field = Some(FieldMetrics { height: 40.0, large_height: TOUCH_TARGET, padding_x: 12.0, radius: g.field_radius, focus_width: g.focus_width, focus_offset: g.focus_offset });
+     k.metrics.text_area = Some(TextAreaMetrics { style: TextStyle::new(TYPE.body.size, TYPE.body.weight).lh(21.0), padding: 10.0 });
+-    k.metrics.popup_row = Some(PopupRowMetrics { height: 36.0, radius: k.radius.sm });
+-    k.metrics.dialog = Some(DialogMetrics { radius: g.dialog_radius, padding: 22.0, title: Some(TextStyle::new(17.0, 600.0)) });
++    k.metrics.popup_row = Some(PopupRowMetrics { height: 36.0, radius: k.radius.sm, selected_fill: None });
++    k.metrics.dialog = Some(DialogMetrics { radius: g.dialog_radius, padding: 22.0, title: Some(TextStyle::new(17.0, 600.0)), ..DialogMetrics::kit(&k) });
+     // A field's edge is the kit's hairline ring (0.5 pt spread). R3AKT asks for 2 pt field borders
+     // (§5), so its rings spread to the theme's border width; 1 pt themes keep the kit's hairline.
+     if g.border_width > 1.0 {
+@@ -537,12 +537,12 @@ fn gallery_bar(s: &Ui, i: usize, k: &Skin) -> El {
+ }
+ 
+ pub fn heading(t: impl Into<String>, k: &Skin) -> El {
+-    text(t).font(TextStyle::new(20.0, 600.0)).color(k.c.text_strong).role("heading")
++    text(t.into()).font(TextStyle::new(20.0, 600.0)).color(k.c.text_strong).role("heading")
+ }
+ 
+ /// A page's title (the type scale's display step).
+ pub(crate) fn title(t: impl Into<String>, k: &Skin) -> El {
+-    text(t).font(k.ty(TYPE.display)).color(k.c.text_strong).role("heading")
++    text(t.into()).font(k.ty(TYPE.display)).color(k.c.text_strong).role("heading")
+ }
+ 
+ fn spacer() -> El {
+@@ -1394,7 +1394,7 @@ fn validation_summary(s: &Ui, k: &Skin) -> Option<El> {
+         for p in problems {
+             let words = format!("{}: {}", s.app.desc.caption(ty, &p.field), p.message);
+             let target = format!("field-{}", p.field);
+-            let entry = quiet(words.clone(), words, k).help(format!("Go to {}", p.field)).on_press_tx(move |_: &mut Ui, tx: &mut Tx| tx.focus(target.clone(), true)).build(k).press_on_return();
++            let entry = quiet(words.clone(), words, k).help(format!("Go to {}", p.field)).on_press(move |_: &mut Ui, tx: &mut Tx| tx.focus(target.clone(), true)).build(k).press_on_return();
+             panel = panel.child(row().w_full().child(entry));
+         }
+         return Some(panel.child(k.caption("Checked before sending; nothing was sent. The server checks again when you save.")));
+@@ -1674,7 +1674,7 @@ fn file_field(s: &Ui, f: &FormField, about: String, invalid: bool, k: &Skin) ->
+         .control_size(ControlSize::Large)
+         .help("Choose a file on this computer; its path fills the field")
+         .label_with(|font, ink| text("Browse…").font(font).color(ink))
+-        .on_press_tx(move |s: &mut Ui, tx: &mut Tx| {
++        .on_press(move |s: &mut Ui, tx: &mut Tx| {
+             let choose = s.chooser;
+             choose(s, &field, tx);
+         })
+@@ -1719,7 +1719,7 @@ fn calendar_button(s: &Ui, name: &str, k: &Skin) -> El {
+         .control_size(ControlSize::Small)
+         .expanded(open)
+         .label_with(move |_, _| sheet())
+-        .on_press_tx(move |s: &mut Ui, tx: &mut Tx| if s.calendar.take().is_none() { open_calendar(s, &field, tx) })
++        .on_press(move |s: &mut Ui, tx: &mut Tx| if s.calendar.take().is_none() { open_calendar(s, &field, tx) })
+         .build(k)
+         .press_on_return()
+         .has_popup(rune::HasPopup::Dialog)

@@ -1,0 +1,26 @@
+# Evaluation only: Rune's own NodeGraph as an RDO graph viewer. Its own workspace and lockfile, on
+# a newer Rune than the product, which stays at c8424ac (clients/dionysus-ui-rune/Cargo.toml).
+# Not a product component; nothing depends on it. See README.md.
+[workspace]
+resolver = "3"
+
+[package]
+name = "dionysus-nodegraph-spike"
+version = "0.0.0"
+edition = "2024"
+license = "EPL-2.0"
+publish = false
+
+[lints.rust]
+unsafe_code = "forbid"
+
+[dependencies]
+dionysus-theme = { path = "../dionysus-ui-rune/crates/dionysus-theme" }
+dionysus-visualization = { path = "../dionysus-ui-rune/crates/dionysus-visualization" }
+# Rune `dev` of 2026-12-30: box zoom (#13592), passive ports (#13597), pan over nodes (#13598).
+rune = { git = "https://github.com/anomalyco/rune", rev = "81485f63ea61d5a818ba020873cd4478aef8242e" }
+rune-kit = { git = "https://github.com/anomalyco/rune", rev = "81485f63ea61d5a818ba020873cd4478aef8242e", default-features = false, features = ["node-graph"] }
+
+[features]
+# `<text>` in SVG images: off by default in Rune, and #13539's font fallback needs it.
+svg-text = ["rune/svg-text"]
