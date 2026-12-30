@@ -25,7 +25,8 @@ pub trait DiagramEditor {
         Self: Sized;
     /// The saved diagram's IRI.
     fn view(&self) -> &ViewId;
-    /// The diagram as laid out now; its notes say when it could not be drawn.
+    /// The diagram as laid out now; its notes say when it could not be drawn, or which elements
+    /// wait for a value or link before they can be placed.
     fn figure(&self) -> &Figure;
     /// The members as last loaded, hidden ones included.
     fn elements(&self) -> &[ModelElementV1];
@@ -338,17 +339,17 @@ mod tests {
             let ed: LinkedEditor = opened(n, fx.bindings.clone(), fx.parameters.clone(), &fx.model).unwrap();
             levels("partial", "yes", if n.of_landscape() { "partial" } else { "no" });
             // A new element, as a host makes one: a type and a name.
-            let (mut undrawn, mut unmarked) = (false, false);
+            let (mut waits, mut unmarked) = (false, false);
             for (_, kind) in ed.element_kinds() {
                 let mut ed = ed.clone();
                 ed.elements.push(ModelElementV1 { iri: "urn:t:new".into(), kind, label: "New".into(), properties: BTreeMap::new() });
                 ed.rebuild();
-                let blank = ed.figure.notes.iter().any(|x| x.starts_with("Not drawn"));
-                undrawn |= blank;
-                unmarked |= !blank && !ed.figure.blocks.iter().any(|b| b.source.id() == Some("urn:t:new"));
+                assert!(ed.figure.notes.iter().all(|x| !x.starts_with("Not drawn")), "{key}: {:?}", ed.figure.notes);
+                waits |= ed.figure.notes.iter().any(|x| x.starts_with("Not placed yet"));
+                unmarked |= !ed.figure.blocks.iter().any(|b| b.source.id() == Some("urn:t:new"));
             }
             let unnamed = ed.links.iter().any(|l| !ed.figure.wires.iter().any(|w| w.source.id() == Some(l.iri.as_str())));
-            for (note, holds) in [(2, true), (3, n.of_landscape()), (4, undrawn), (5, unmarked), (6, unnamed)] {
+            for (note, holds) in [(2, true), (3, n.of_landscape()), (4, waits), (5, unmarked), (6, unnamed)] {
                 assert_eq!(says.contains(&note), holds, "{key}: note {note}");
             }
             // Notes 2, 3, 7 and 13 leave the semantic edits whole.

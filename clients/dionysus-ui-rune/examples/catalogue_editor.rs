@@ -230,8 +230,8 @@ fn draws(n: Notation, title: &str, bindings: &[CustomBinding], parameters: &BTre
         DiagramEditor::load_model(&mut ed, &read);
         ed.figure
     };
-    match figure.notes.iter().find(|x| x.starts_with("Not drawn") || x.starts_with("Nothing to draw")) {
-        Some(why) => Err(why.trim_start_matches("Not drawn: ").trim_end_matches('.').to_owned()),
+    match figure.notes.iter().find(|x| ["Not drawn", "Nothing to draw", "Not placed yet"].iter().any(|s| x.starts_with(s))) {
+        Some(why) => Err(why.trim_start_matches("Not drawn: ").trim_start_matches("Not placed yet: ").trim_end_matches('.').to_owned()),
         None if figure.blocks.is_empty() => Err("nothing drawn".into()),
         None => Ok(()),
     }
@@ -568,7 +568,7 @@ mod tests {
             let n = e.specs[i].notation;
             let f = &e.arch().figure;
             assert!(!f.blocks.is_empty(), "{} draws", n.word());
-            assert!(f.notes.iter().all(|x| !x.starts_with("Not drawn") && !x.starts_with("Nothing to draw")), "{}: {:?}", n.word(), f.notes);
+            assert!(f.notes.iter().all(|x| !x.starts_with("Not drawn") && !x.starts_with("Nothing to draw") && !x.starts_with("Not placed yet")), "{}: {:?}", n.word(), f.notes);
             if let Origin::Fixture(why) = &e.specs[i].origin {
                 assert!(!why.is_empty() && e.specs[i].title.ends_with("(fixture)") || n == Notation::StateMachine, "{} says it is a fixture and why", n.word());
             }
@@ -633,6 +633,26 @@ mod tests {
         let links = s.editor.links.len();
         assert!(s.delete_selected(), "{}", s.notice);
         assert_eq!(s.editor.links.len(), links - 1, "the parent link is gone");
+    }
+
+    /// A new element has no value yet: the chart stays, the element waits in a box under it, and
+    /// setting its value from there draws it.
+    #[test]
+    fn a_new_element_waits_under_the_chart_until_its_value_is_set() {
+        let mut e = editor(false);
+        e.show_key("bar");
+        let s = e.linked();
+        let bars = |s: &LinkedSession| s.editor.figure.blocks.iter().filter(|b| b.id.starts_with("bar-")).count();
+        let before = bars(s);
+        s.new_step = TextEdit::new("New team");
+        assert!(s.add_new_step(), "{}", s.notice);
+        let new = s.editor.elements.iter().find(|x| x.label == "New team").unwrap().iri.clone();
+        assert_eq!(bars(s), before, "{:?}", s.editor.figure.notes);
+        s.av.select(Some(s.editor.figure.blocks.iter().find(|b| b.source.id() == Some(new.as_str())).unwrap().id.clone()));
+        s.edit_values();
+        s.values[0].2 = TextEdit::new("3");
+        assert!(s.propose_values(), "{}", s.notice);
+        assert_eq!(bars(s), before + 1, "{:?}", s.editor.figure.notes);
     }
 
     /// View edits on a linked diagram outlive the client: hidden and saved, reopened as saved.

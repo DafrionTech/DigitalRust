@@ -207,3 +207,4 @@ These criteria demonstrate compatibility, not certification.
 - 2026-12-03: Step 9 phase A implemented: saved definitions with bindings, delete relationship, set properties and delete element (removed from every saved diagram), and the flow diagrams on saved bindings.
 - 2026-12-03: Step 9 phase B implemented: every catalogue diagram but the delta and the class diagrams edited through one interface, proven on EuroCom, Customer Inquiry and labelled fixtures.
 - 2026-12-03: Step 9: value dragging on boards and charts, each drop a host-approved proposal.
+- 2026-12-29: Step 9: a new element that lacks a value or link its notation needs no longer blanks its diagram. `linked::build` draws the rest and the element as a dashed box under it, which the Rune client can select to set the value or draw the link (proposed, owner review pending).
