@@ -219,8 +219,8 @@ pub struct Hooks<S> {
     pub focus: fn(&mut S, Item),
     /// A node dragged; `None` for a read-only view (a node then only presses).
     pub drag_node: Option<fn(&mut S, usize, &mut Drag, &mut Tx)>,
-    /// A class box double-pressed (`None`: its name), or one of its member rows pressed (the
-    /// compartment and row): the view edits it in place. `None` for a read-only view, whose
+    /// A node double-pressed (`None`; for a class box, its name), or one of a class box's member
+    /// rows pressed (the compartment and row): the view edits or opens it. `None` for a read-only view, whose
     /// rows are then plain text.
     pub open: Option<Open<S>>,
 }
@@ -442,8 +442,8 @@ pub fn drawing<S: 'static>(gv: &GraphView, k: &Skin, label: String, hooks: Hooks
         if let Some(f) = drag_node {
             e = e.on_drag(move |s: &mut S, d: &mut Drag, tx: &mut Tx| f(s, i, d, tx));
         }
-        // A double press on the box (not on a row) edits the class name.
-        if let Some(f) = open.filter(|_| n.class.is_some()) {
+        // A double press on the box (not on a row) edits the class name, or opens the node.
+        if let Some(f) = open {
             e = e.on_double_press_tx(move |s: &mut S, tx: &mut Tx| f(s, i, None, tx));
         }
         ring(k, e)

@@ -280,4 +280,25 @@ mod tests {
         rt.frame(1.0 / 60.0);
         assert!(rt.state.impact.picked().is_none());
     }
+
+    #[test]
+    fn a_double_press_on_a_node_or_its_entry_makes_it_the_focus() {
+        let mut rt = runtime(Gallery::new());
+        let twice = |rt: &mut Runtime<Gallery>, key: &str| {
+            let r = rt.elements().into_iter().find(|e| e.key.as_deref() == Some(key)).expect("shown").rect;
+            // The middle: the inspector above the list grows with the first press and moves it a little.
+            let (x, y) = (r[0] + r[2] / 2.0, r[1] + r[3] / 2.0);
+            for _ in 0..2 {
+                rt.pointer_down(x, y);
+                rt.pointer_up(x, y);
+                rt.frame(1.0 / 60.0);
+            }
+        };
+        twice(&mut rt, "node-api");
+        assert_eq!((rt.state.impact.query().focus.as_str(), rt.state.impact.back()), ("api", &["db".to_owned()][..]));
+        twice(&mut rt, "shown-web");
+        assert_eq!((rt.state.impact.query().focus.as_str(), rt.state.impact.back().len()), ("web", 2));
+        twice(&mut rt, "node-web");
+        assert_eq!(rt.state.impact.back().len(), 2, "the focus already: nothing to go back to");
+    }
 }

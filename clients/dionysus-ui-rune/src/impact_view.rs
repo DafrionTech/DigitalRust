@@ -374,6 +374,12 @@ pub fn toggle_compare<S: HasImpactView>(s: &mut S) {
     }
 }
 
+/// Makes node `id` the focus, as a double press on it does.
+fn focus_node<S: HasImpactView>(s: &mut S, id: &str) {
+    pick_node(s, id);
+    focus_picked(s);
+}
+
 fn pick_node<S: HasImpactView>(s: &mut S, id: &str) {
     s.impact_mut().pick_node(id);
     s.picked();
@@ -509,7 +515,11 @@ pub fn canvas<S: HasImpactView>(s: &S, k: &Skin) -> El {
         },
         focus: |s: &mut S, item| s.impact_mut().reveal(item),
         drag_node: None,
-        open: None,
+        open: Some(|s: &mut S, i, _, _: &mut Tx| {
+            if let Some(id) = s.impact().shown.graph.nodes.get(i).map(|n| n.id.clone()) {
+                focus_node(s, &id);
+            }
+        }),
     };
     let snapshot = if v.compare { "baseline and proposed" } else { "baseline" };
     let label = format!("Impact of {}, {}, depth {}, {snapshot}: {} nodes shown", v.focus_name(), v.query.direction.word(), v.query.depth, v.shown.graph.nodes.len());
@@ -540,8 +550,8 @@ pub fn inspector(v: &ImpactView, k: &Skin, w: f32) -> El {
     Card::new().title("Inspector", None).child(body).build(k).key("inspector").w(w)
 }
 
-/// Every shown node in reading order (focus, then by side and hops), as buttons that pick it.
-/// Of a tree, each says the links it hangs from: `→` to the node, `←` from it.
+/// Every shown node in reading order (focus, then by side and hops), as buttons that pick it, or
+/// focus on it when pressed twice. Of a tree, each says the links it hangs from: `→` to the node, `←` from it.
 pub fn entries<S: HasImpactView>(s: &S, k: &Skin) -> El {
     let v = s.impact();
     let (p, t) = (&v.shown, &v.traversal);
@@ -558,7 +568,7 @@ pub fn entries<S: HasImpactView>(s: &S, k: &Skin) -> El {
         links[i].extend(Some(n.note.clone()).filter(|w| !w.is_empty()));
         let note = links[i].join(" · ");
         let on = v.highlight.first() == Some(&Item::Node(i));
-        let id = n.id.clone();
+        let (id, twice) = (n.id.clone(), n.id.clone());
         // Two lines, name over note, so a long note wraps inside the card.
         let words = |e: El| {
             let note = (!note.is_empty()).then(|| text(note.clone()).font(k.ty.small).color(k.c.text_weak).wrap());
@@ -581,6 +591,7 @@ pub fn entries<S: HasImpactView>(s: &S, k: &Skin) -> El {
             .focusable(true)
             .focus_selected(on)
             .on_press_tx(move |s: &mut S, _: &mut Tx| pick_node(s, &id))
+            .on_double_press_tx(move |s: &mut S, _: &mut Tx| focus_node(s, &twice))
             .press_on_return();
         ring(k, entry)
     });
