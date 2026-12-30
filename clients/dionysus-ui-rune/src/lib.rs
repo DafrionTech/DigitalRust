@@ -29,6 +29,8 @@ pub mod flow_editor;
 pub mod galaxy_view;
 pub mod graph_view;
 mod http;
+/// ImpactView: what reaches a focus and what it reaches, as the host assesses it (#62).
+pub mod impact_view;
 /// MatrixView: two sets of elements compared cell by cell (#78).
 pub mod matrix_view;
 mod lookup;
