@@ -307,7 +307,7 @@ fn view(s: &Gallery, cx: &mut Cx<Gallery>) -> El {
         .children(pick)
         .child(button(if s.panels { "Hide panels" } else { "Show panels" }, k, |s| s.panels ^= true));
     let g = &s.ed.shown.graph;
-    let gv = GraphView { graph: g, layout: &s.ed.layout, labels: &s.ed.labels, view: s.ed.view, selected: &s.ed.selection.items };
+    let gv = GraphView { graph: g, layout: &s.ed.layout, labels: &s.ed.labels, view: s.ed.view, selected: &s.ed.selection.items, rows: None };
     let drag_node = s.fixture.editable().then_some(drag_node as fn(&mut Gallery, usize, &mut Drag, &mut Tx));
     let hooks = Hooks { press: |s: &mut Gallery, item, tx| s.select(item, mods(tx)), focus: Gallery::reveal, drag_node, open: None };
     let mode = if s.fixture.editable() { "editable" } else { "read-only" };

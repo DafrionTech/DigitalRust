@@ -194,6 +194,16 @@ pub struct GraphView<'a> {
     pub labels: &'a [EdgeLabel],
     pub view: Viewport,
     pub selected: &'a [Item],
+    /// One-line nodes on bent lines; `None` for boxes on straight ones.
+    pub rows: Option<Rows<'a>>,
+}
+
+/// How a compact drawing shows its graph: each node on one line, after its icon.
+pub struct Rows<'a> {
+    /// Per edge, the line from its `from` node to its `to` node; empty when it is not drawn.
+    pub routes: &'a [Vec<Point>],
+    /// The icon of the node with this id.
+    pub icon: &'a dyn Fn(&str) -> Option<&'static rune::Icon>,
 }
 
 /// Opens node `usize` for editing in place: its name (`None`) or a member row (compartment, row).
@@ -280,6 +290,38 @@ fn edges_shape(gv: &GraphView, k: &Skin) -> Shape {
     let v = gv.view;
     let (line, chosen, hollow) = (k.c.text_weak, k.c.bg_accent, k.c.layer_01);
     let mut shape = Shape::new();
+    if let Some(rows) = &gv.rows {
+        // The selected lines last: they share stretches with others.
+        for chosen_ones in [false, true] {
+            for (i, (e, r)) in gv.graph.edges.iter().zip(rows.routes).enumerate() {
+                let sel = gv.selected.contains(&Item::Edge(i));
+                let ([p0, p1, ..], [.., q0, q1]) = (r.as_slice(), r.as_slice()) else { continue };
+                if sel != chosen_ones {
+                    continue;
+                }
+                let (colour, width) = if sel { (chosen, 3.0) } else { (line, 1.2) };
+                for w in r.windows(2) {
+                    let (a, b) = (v.to_screen(w[0]), v.to_screen(w[1]));
+                    shape = shape.line([a.x, a.y], [b.x, b.y], width, LineCap::Round, colour);
+                }
+                // Each head sits on the stretch it ends, so one computed there has its tip there.
+                let ends = [(*p0, *p1, *p0), (*q0, *q1, *q1)];
+                for (a, b, tip) in ends {
+                    let (a, b, tip) = (v.to_screen(a), v.to_screen(b), v.to_screen(tip));
+                    for (head, filled) in heads(e, a, b, 5.0 * v.zoom.max(0.6)) {
+                        if head.first() != Some(&tip) {
+                            continue;
+                        }
+                        let head: Vec<[f32; 2]> = head.iter().map(|p| [p.x, p.y]).collect();
+                        let mut outline = head.clone();
+                        outline.push(head[0]);
+                        shape = shape.fill(head, if filled { colour } else { hollow }).stroke(outline, 1.2, colour);
+                    }
+                }
+            }
+        }
+        return shape;
+    }
     for (i, (e, [a, b])) in gv.graph.edges.iter().zip(&gv.layout.edges).enumerate() {
         let sel = gv.selected.contains(&Item::Edge(i));
         let colour = if sel { chosen } else { line };
@@ -375,7 +417,12 @@ pub fn drawing<S: 'static>(gv: &GraphView, k: &Skin, label: String, hooks: Hooks
             // Selected: a three-point accent border and the word, not the colour alone.
             .border(if on { 3.0 } else if focal { 2.0 } else { 1.0 }, if on || focal { k.c.bg_accent } else { k.c.border_base });
         e = k.card(e, k.c.layer_02, if on { 3.0 } else { 1.0 }, [r.w, r.h, 6.0 * z], on);
-        e = if n.class.is_some() {
+        e = if let Some(rows) = &gv.rows {
+            let icon = (rows.icon)(&n.id).map(|i| rune::icon(i, 16.0 * z).a11y_hidden());
+            let note = (!n.note.is_empty()).then(|| text(n.note.clone()).font(TextStyle::new(10.5 * z, 400.0)).color(k.c.text_weak));
+            let name = text(n.name.clone()).font(TextStyle::new(13.0 * z, 600.0)).color(k.c.text_strong);
+            e.center().child(row().center_y().gap(6.0 * z).children(icon).child(name).children(note))
+        } else if n.class.is_some() {
             e.children(class_box(n, i, &r, z, on, k, open))
         } else {
             e.center()

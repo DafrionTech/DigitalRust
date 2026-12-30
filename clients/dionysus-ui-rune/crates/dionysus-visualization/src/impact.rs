@@ -13,7 +13,7 @@
 
 use std::collections::{BTreeMap, BTreeSet, VecDeque};
 
-use crate::{Edge, EdgeKind, Graph, Layout, Node, Property, Rect, node_size};
+use crate::{Edge, EdgeKind, Graph, Layout, Node, Point, Property, Rect, node_size, pt};
 
 /// Which way to follow edges from the focus.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -495,6 +495,47 @@ impl Projection {
         self
     }
 
+    /// The same drawing as a compact tree: one-line nodes, each under the node it was reached
+    /// from, inbound to the left of the focus and outbound to the right, on lines that share a
+    /// trunk. A long run of leaves wraps into columns. Notes keep the host's word where it gave
+    /// one, not the hops, which the tree shows. `names` leaves room for the link names. `t`,
+    /// `host` and `changes` are those projected.
+    pub fn as_tree(
+        mut self,
+        t: &Traversal,
+        host: &Assessments,
+        changes: Option<&Comparison>,
+        names: bool,
+    ) -> (Projection, Vec<Route>) {
+        for (n, &i) in self.graph.nodes.iter_mut().zip(&self.nodes) {
+            let a = assessment(host, &n.id);
+            let mut parts = Vec::new();
+            if i != t.focus && a.status != Status::Unknown {
+                parts.push(a.status.word().to_owned());
+                parts.extend(a.severity.clone());
+            }
+            parts.extend(changes.and_then(|c| c.nodes[i].word()).map(str::to_owned));
+            if t.beyond[i] > 0 {
+                parts.push(format!("+{} more", t.beyond[i]));
+            }
+            n.note = parts.join(" · ");
+            let (name, note) = (n.name.chars().count(), n.note.chars().count());
+            let note = if note == 0 { 0.0 } else { note as f32 * 6.0 + 8.0 };
+            n.size = (name as f32 * 8.0 + note + 44.0, TREE_ROW);
+        }
+        let widest = self
+            .graph
+            .edges
+            .iter()
+            .flat_map(crate::label_texts)
+            .map(|(_, _, w)| w)
+            .fold(0.0, f32::max);
+        let stub = if names { widest + LABEL_ROOM } else { TRUNK };
+        let (layout, routes) = tree(&self.graph, t, &self.nodes, stub);
+        self.layout = layout;
+        (self, routes)
+    }
+
     /// The shown index of the source graph's node `i`.
     pub fn node(&self, i: usize) -> Option<usize> {
         self.nodes.iter().position(|&n| n == i)
@@ -504,6 +545,208 @@ impl Projection {
     pub fn edge(&self, k: usize) -> Option<usize> {
         self.edges.iter().position(|&e| e == k)
     }
+}
+
+/// How a tree draws one edge.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Route {
+    /// From the edge's `from` node to its `to` node.
+    pub points: Vec<Point>,
+    /// The node this edge hangs in the tree. An edge with none links nodes the tree already
+    /// holds: a view shows it for a picked node only, so the tree stays readable.
+    pub hangs: Option<usize>,
+}
+
+/// World points a tree's node is high.
+const TREE_ROW: f32 = 28.0;
+/// World points between two rows of a tree.
+const TREE_GAP: f32 = 6.0;
+/// World points from a node to the trunk of its children, and from the trunk to them.
+const TRUNK: f32 = 16.0;
+
+/// A tree being placed, one side of the focus at a time, growing to the right.
+struct Tree<'a> {
+    g: &'a Graph,
+    kids: Vec<Vec<usize>>,
+    stub: f32,
+    rects: Vec<Rect>,
+    /// Per node: the line from its parent.
+    lines: Vec<Vec<Point>>,
+}
+
+impl Tree<'_> {
+    /// Places `s` with its left edge at `x`, and what is under it, from `y` down; the height taken.
+    fn place(&mut self, s: usize, x: f32, y: f32) -> f32 {
+        let w = self.g.nodes[s].size.0;
+        let trunk = x + w + TRUNK;
+        let (leaves, branches): (Vec<usize>, Vec<usize>) = std::mem::take(&mut self.kids[s])
+            .into_iter()
+            .partition(|&k| self.kids[k].is_empty());
+        // Each child with the trunk it hangs on, when that is not the first.
+        let mut hung: Vec<(usize, Option<f32>)> = Vec::new();
+        let mut below = y;
+        for b in branches {
+            below += self.place(b, trunk + self.stub, below) + TREE_GAP;
+            hung.push((b, None));
+        }
+        let bus = below;
+        if !leaves.is_empty() {
+            let step = TREE_ROW + TREE_GAP;
+            let wide = leaves.iter().map(|&l| self.g.nodes[l].size.0).sum::<f32>()
+                / leaves.len() as f32
+                + self.stub
+                + TRUNK;
+            // Rows for a group about as wide as a screen is.
+            let rows = ((leaves.len() as f32 * wide / (step * 1.6)).sqrt().ceil() as usize).max(8);
+            if leaves.len() > rows {
+                below += TREE_GAP;
+            }
+            let mut at = trunk;
+            for (c, column) in leaves.chunks(rows).enumerate() {
+                let left = at + self.stub;
+                let mut right = left;
+                for (r, &l) in column.iter().enumerate() {
+                    let w = self.g.nodes[l].size.0;
+                    self.rects[l] = Rect {
+                        x: left,
+                        y: below + r as f32 * step,
+                        w,
+                        h: TREE_ROW,
+                    };
+                    right = right.max(left + w);
+                    hung.push((l, (c > 0).then_some(at)));
+                }
+                at = right + TRUNK;
+            }
+            below += rows.min(leaves.len()) as f32 * step;
+        }
+        let height = (below - TREE_GAP - y).max(TREE_ROW);
+        let mid = y + height / 2.0;
+        self.rects[s] = Rect {
+            x,
+            y: mid - TREE_ROW / 2.0,
+            w,
+            h: TREE_ROW,
+        };
+        for (k, other) in hung {
+            let r = self.rects[k];
+            let row = r.center().y;
+            let mut line = vec![pt(x + w, mid), pt(trunk, mid)];
+            // A later column's trunk is reached over the top of the leaves.
+            line.extend(other.into_iter().flat_map(|at| [pt(trunk, bus), pt(at, bus)]));
+            line.extend([pt(other.unwrap_or(trunk), row), pt(r.x, row)]);
+            self.lines[k] = line;
+        }
+        height
+    }
+}
+
+/// The tree's layout and how each edge is drawn. An edge of the tree is held in the layout by its
+/// last stretch, the one no other edge shares, so that is where it is pressed and named; any
+/// other edge by a point inside its `from` node, so it is not pressed where it is not drawn.
+fn tree(g: &Graph, t: &Traversal, src: &[usize], stub: f32) -> (Layout, Vec<Route>) {
+    let n = g.nodes.len();
+    let side = |s: usize| t.side(src[s]);
+    let focus = src.iter().position(|&i| i == t.focus).unwrap_or(0);
+    // The node each was reached from: one step nearer, on the same side.
+    let mut parent: Vec<Option<usize>> = vec![None; n];
+    for e in &g.edges {
+        for (child, near, way) in [(e.to, e.from, Side::Out), (e.from, e.to, Side::In)] {
+            let Some((s, h)) = side(child).filter(|(s, _)| *s == way) else {
+                continue;
+            };
+            let nearer = match side(near) {
+                None => h.depth == 1,
+                Some((other, o)) => other == s && o.depth + 1 == h.depth,
+            };
+            if nearer && parent[child].is_none() {
+                parent[child] = Some(near);
+            }
+        }
+    }
+    let mut tree = Tree {
+        g,
+        kids: vec![Vec::new(); n],
+        stub,
+        rects: vec![Rect::default(); n],
+        lines: vec![Vec::new(); n],
+    };
+    let mut roots: [Vec<usize>; 2] = Default::default();
+    for s in (0..n).filter(|&s| s != focus) {
+        // One reached only through the other side stands by the focus, with its edges drawn.
+        match parent[s].filter(|&p| p != focus) {
+            Some(p) => tree.kids[p].push(s),
+            None => roots[matches!(side(s), Some((Side::In, _))) as usize].push(s),
+        }
+    }
+    let half = g.nodes.get(focus).map_or(0.0, |f| f.size.0 / 2.0);
+    for (way, kids) in [Side::Out, Side::In].into_iter().zip(roots) {
+        tree.kids[focus] = kids;
+        let mid = tree.place(focus, -half, 0.0) / 2.0;
+        for s in (0..n).filter(|&s| side(s).is_some_and(|(at, _)| at == way)) {
+            let r = &mut tree.rects[s];
+            r.y -= mid;
+            for p in &mut tree.lines[s] {
+                p.y -= mid;
+            }
+            if way == Side::In {
+                r.x = -(r.x + r.w);
+                for p in &mut tree.lines[s] {
+                    p.x = -p.x;
+                }
+            }
+        }
+    }
+    let Tree {
+        rects: mut nodes,
+        lines,
+        ..
+    } = tree;
+    if let Some(r) = nodes.get_mut(focus) {
+        r.y = -TREE_ROW / 2.0;
+    }
+    let straight = crate::route(g, &nodes);
+    let (mut edges, mut routes) = (Vec::new(), Vec::new());
+    for (e, direct) in g.edges.iter().zip(straight) {
+        let child = [(e.to, e.from), (e.from, e.to)]
+            .into_iter()
+            .find(|&(c, p)| parent[c] == Some(p))
+            .map(|(c, _)| c);
+        let Some(child) = child else {
+            let loose = |s: &usize| *s != focus && parent[*s].is_none();
+            edges.push([nodes[e.from].center(); 2]);
+            routes.push(Route {
+                points: direct.to_vec(),
+                hangs: [e.to, e.from].into_iter().find(loose),
+            });
+            continue;
+        };
+        let mut points = lines[child].clone();
+        let mut last = [points[points.len() - 2], points[points.len() - 1]];
+        if child == e.from {
+            points.reverse();
+            last.reverse();
+        }
+        edges.push(last);
+        routes.push(Route {
+            points,
+            hangs: Some(child),
+        });
+    }
+    let bounds = nodes
+        .iter()
+        .skip(1)
+        .fold(nodes.first().copied().unwrap_or_default(), |b, r| {
+            b.union(r)
+        });
+    (
+        Layout {
+            nodes,
+            edges,
+            bounds,
+        },
+        routes,
+    )
 }
 
 /// World points between two columns.
@@ -1211,5 +1454,51 @@ mod tests {
                 .iter()
                 .all(|&k| t.shown(g.edges[k].from) && t.shown(g.edges[k].to))
         );
+    }
+
+    #[test]
+    fn a_tree_is_compact_and_every_node_hangs_from_the_focus() {
+        // A hub with 60 leaves, one of which has a leaf of its own; and the services both ways.
+        let names: Vec<String> = (0..62).map(|i| format!("n{i}")).collect();
+        let nodes: Vec<(&str, &str)> = names.iter().map(|n| (n.as_str(), n.as_str())).collect();
+        let mut edges: Vec<_> = (1..61)
+            .map(|i| (names[i].as_str(), names[i].as_str(), "owned by", "n0"))
+            .collect();
+        edges.push(("x", "n61", "owned by", "n60"));
+        for (g, focus) in [(graph(&nodes, &edges), "n0"), (dependencies(), "api")] {
+            let t = traverse(&g, &q(focus, Direction::Both, 3)).expect("the focus");
+            let flat = project(&g, &t, &Assessments::new(), None);
+            let area = |l: &Layout| l.bounds.w * l.bounds.h;
+            for names in [false, true] {
+                let (p, routes) = flat.clone().as_tree(&t, &Assessments::new(), None, names);
+                assert!(names || area(&p.layout) < area(&flat.layout) / 2.0);
+                let rects = &p.layout.nodes;
+                for (i, a) in rects.iter().enumerate() {
+                    for b in &rects[i + 1..] {
+                        let apart = a.x + a.w <= b.x
+                            || b.x + b.w <= a.x
+                            || a.y + a.h <= b.y
+                            || b.y + b.h <= a.y;
+                        assert!(apart, "{a:?} overlaps {b:?}");
+                    }
+                }
+                let on = |r: &Rect, p: &Point| {
+                    (r.x - 0.1..=r.x + r.w + 0.1).contains(&p.x)
+                        && (r.y - 0.1..=r.y + r.h + 0.1).contains(&p.y)
+                };
+                let mut linked = BTreeSet::new();
+                for (e, r) in p.graph.edges.iter().zip(&routes) {
+                    let ends = (r.points.first().expect("a line"), r.points.last().expect("one"));
+                    assert!(on(&rects[e.from], ends.0) && on(&rects[e.to], ends.1), "{}", e.id);
+                    if r.hangs.is_some() {
+                        linked.extend([e.from, e.to]);
+                        let bent = |w: &[Point]| w[0].x != w[1].x && w[0].y != w[1].y;
+                        assert!(r.points.len() == 2 || !r.points.windows(2).any(bent));
+                    }
+                }
+                assert_eq!(linked.len(), p.graph.nodes.len(), "no node is left hanging");
+                assert!(p.graph.nodes.iter().all(|n| !n.note.contains("hop")));
+            }
+        }
     }
 }

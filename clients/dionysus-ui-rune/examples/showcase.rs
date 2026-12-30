@@ -381,7 +381,7 @@ fn view(s: &Showcase, cx: &mut Cx<Showcase>) -> El {
         Page::Graph => {
             let gp = &s.graph;
             let g = &gp.shown.graph;
-            let gv = GraphView { graph: g, layout: &gp.layout, labels: &gp.labels, view: gp.view, selected: &gp.selection.items };
+            let gv = GraphView { graph: g, layout: &gp.layout, labels: &gp.labels, view: gp.view, selected: &gp.selection.items, rows: None };
             let hooks = graph_view::Hooks {
                 press: |s: &mut Showcase, item, tx: &mut Tx| {
                     let m = tx.mods();
@@ -418,7 +418,7 @@ fn view(s: &Showcase, cx: &mut Cx<Showcase>) -> El {
         }
         Page::Impact => {
             let (_, p, il, v, sel) = &s.impact;
-            let gv = GraphView { graph: &p.graph, layout: &p.layout, labels: il, view: *v, selected: sel };
+            let gv = GraphView { graph: &p.graph, layout: &p.layout, labels: il, view: *v, selected: sel, rows: None };
             let hooks = graph_view::Hooks { press: |s: &mut Showcase, item, _: &mut Tx| s.pick_impact(item), focus: |_, _| {}, drag_node: None, open: None };
             ring(
                 k,

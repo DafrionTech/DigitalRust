@@ -834,7 +834,7 @@ pub fn toolbar<S: HasClassEditor>(ed: &ClassEditor, k: &Skin, title: &str) -> El
 
 /// The drawing (key `diagram`) with the inline field and the resize handle over it.
 pub fn canvas<S: HasClassEditor>(ed: &ClassEditor, k: &Skin, label: String) -> El {
-    let gv = GraphView { graph: &ed.graph, layout: &ed.layout, labels: &ed.labels, view: ed.view, selected: &ed.selection.items };
+    let gv = GraphView { graph: &ed.graph, layout: &ed.layout, labels: &ed.labels, view: ed.view, selected: &ed.selection.items, rows: None };
     let open = ed.editable().then_some((|s: &mut S, i: usize, at: Option<(usize, usize)>, _: &mut Tx| s.editor_mut().open(i, at)) as graph_view::Open<S>);
     let hooks = Hooks {
         press: |s: &mut S, item, tx| {

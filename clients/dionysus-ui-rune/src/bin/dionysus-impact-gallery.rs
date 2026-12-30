@@ -83,9 +83,9 @@ fn view(s: &Gallery, cx: &mut Cx<Gallery>) -> El {
         .child(heading("Impact view gallery", k).grow(1.0))
         .child(Button::new(if s.panels { "Hide panels" } else { "Show panels" }).variant(ButtonVariant::Ghost).on_press(|s: &mut Gallery| s.panels ^= true).build(k).press_on_return());
     let v = &s.impact;
-    let mut main = row().w_full().flex_wrap().gap(k.s(16.0)).align_y(rune::Align::Start).child(impact_view::canvas::<Gallery>(v, k));
+    let mut main = row().w_full().flex_wrap().gap(k.s(16.0)).align_y(rune::Align::Start).child(impact_view::canvas(s, k));
     if s.panels {
-        main = main.child(col().gap(k.s(12.0)).child(impact_view::inspector(v, k, PANEL_W)).child(impact_view::affected::<Gallery>(v, k, PANEL_W)));
+        main = main.child(col().gap(k.s(12.0)).child(impact_view::inspector(v, k, PANEL_W)).child(impact_view::affected(s, k, PANEL_W)));
     }
     col()
         .key("gallery")

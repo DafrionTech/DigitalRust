@@ -13,11 +13,11 @@
 
 use std::collections::BTreeSet;
 
-use crate::graph_view::{self, GraphView, Hooks, ring};
+use crate::graph_view::{self, GraphView, Hooks, Rows, ring};
 use crate::render::Skin;
-use dionysus_visualization::impact::{self, Assessments, Comparison, Direction, Projection, Query, Traversal};
+use dionysus_visualization::impact::{self, Assessments, Comparison, Direction, Projection, Query, Route, Traversal};
 use dionysus_visualization::{EdgeLabel, Graph, Item, Point, Viewport, hit, labels, pt};
-use rune::{Drag, El, Key, KeyEvent, LiveRegion, Phase, Tx, WheelEvent, col, row, text};
+use rune::{Drag, El, Icon, Key, KeyEvent, LiveRegion, Phase, Tx, WheelEvent, col, row, text};
 use rune_kit::{Button, ButtonVariant, Card};
 
 const STEP: f32 = 40.0;
@@ -31,6 +31,16 @@ pub const MAX_DEPTH: usize = 6;
 pub enum Picked {
     Node(String),
     Edge(String),
+}
+
+/// How the view draws what it found.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum Drawing {
+    /// Boxes in one column per hop, noted with how each was reached.
+    #[default]
+    Columns,
+    /// A compact tree of one-line nodes ([`Projection::as_tree`]), with the link names or not.
+    Tree { names: bool },
 }
 
 /// The impact view's state: the host's graph and assessments, what is followed, and the drawing.
@@ -49,6 +59,9 @@ pub struct ImpactView {
     back: Vec<String>,
     traversal: Traversal,
     shown: Projection,
+    drawing: Drawing,
+    /// How a tree draws each shown edge; empty for columns.
+    routes: Vec<Route>,
     labels: Vec<EdgeLabel>,
     view: Viewport,
     picked: Option<Picked>,
@@ -70,6 +83,10 @@ pub trait HasImpactView: 'static {
     /// direction loads it here.
     fn follow(&mut self, d: Direction) {
         self.impact_mut().direction(d);
+    }
+    /// The icon of node `id`, for a tree and the list of nodes.
+    fn icon(&self, _id: &str, _k: &Skin) -> Option<&'static Icon> {
+        None
     }
     /// A person picked an item or cleared the pick.
     fn picked(&mut self) {}
@@ -95,6 +112,8 @@ impl ImpactView {
             back: Vec::new(),
             traversal,
             shown,
+            drawing: Drawing::default(),
+            routes: Vec::new(),
             labels,
             view,
             picked: None,
@@ -197,8 +216,18 @@ impl ImpactView {
         let g = self.source();
         // The callers keep the focus in the graph; without it the drawing stays.
         let Some(t) = impact::traverse(g, &self.query) else { return };
-        let shown = impact::project(g, &t, &self.host, self.comparison.as_ref().filter(|_| self.compare)).with_label_room(&t);
-        self.labels = labels(&shown.graph, &shown.layout);
+        let changes = self.comparison.as_ref().filter(|_| self.compare);
+        let shown = impact::project(g, &t, &self.host, changes);
+        let (shown, routes) = match self.drawing {
+            Drawing::Columns => (shown.with_label_room(&t), Vec::new()),
+            Drawing::Tree { names } => shown.as_tree(&t, &self.host, changes, names),
+        };
+        self.labels = match self.drawing {
+            Drawing::Tree { names: false } => Vec::new(),
+            _ => labels(&shown.graph, &shown.layout),
+        };
+        self.labels.retain(|l| routes.get(l.edge).is_none_or(|r| r.hangs.is_some()));
+        self.routes = routes;
         self.view = Viewport::fit(self.view.size, &shown.layout.bounds);
         (self.traversal, self.shown) = (t, shown);
         self.rehighlight();
@@ -245,6 +274,22 @@ impl ImpactView {
     pub fn direction(&mut self, d: Direction) {
         self.query.direction = d;
         self.refresh();
+    }
+
+    /// Whether edges of type `ty` are followed.
+    pub fn follows(&self, ty: &str) -> bool {
+        !self.hidden.contains(ty)
+    }
+
+    pub fn drawing(&self) -> Drawing {
+        self.drawing
+    }
+
+    pub fn draw_as(&mut self, d: Drawing) {
+        if self.drawing != d {
+            self.drawing = d;
+            self.refresh();
+        }
     }
 
     /// Follows `by` more hops (fewer when negative), within 1 and [`MAX_DEPTH`].
@@ -440,8 +485,23 @@ pub fn controls<S: HasImpactView>(v: &ImpactView, k: &Skin, extra: Vec<El>) -> E
 }
 
 /// The drawing, at the view's size.
-pub fn canvas<S: HasImpactView>(v: &ImpactView, k: &Skin) -> El {
-    let gv = GraphView { graph: &v.shown.graph, layout: &v.shown.layout, labels: &v.labels, view: v.view, selected: &v.highlight };
+pub fn canvas<S: HasImpactView>(s: &S, k: &Skin) -> El {
+    let v = s.impact();
+    // A link outside the tree shows for a picked node only: its own, and those on its paths.
+    let picked = v.highlight.first();
+    let routes: Vec<Vec<Point>> = v
+        .routes
+        .iter()
+        .zip(&v.shown.graph.edges)
+        .enumerate()
+        .map(|(i, (r, e))| {
+            let on = r.hangs.is_some() || v.highlight.contains(&Item::Edge(i)) || [e.from, e.to].iter().any(|&n| picked == Some(&Item::Node(n)));
+            if on { r.points.clone() } else { Vec::new() }
+        })
+        .collect();
+    let icon = |id: &str| s.icon(id, k);
+    let rows = matches!(v.drawing, Drawing::Tree { .. }).then_some(Rows { routes: &routes, icon: &icon });
+    let gv = GraphView { graph: &v.shown.graph, layout: &v.shown.layout, labels: &v.labels, view: v.view, selected: &v.highlight, rows };
     let hooks = Hooks {
         press: |s: &mut S, item, _: &mut Tx| {
             s.impact_mut().pick(item);
@@ -480,18 +540,35 @@ pub fn inspector(v: &ImpactView, k: &Skin, w: f32) -> El {
     Card::new().title("Inspector", None).child(body).build(k).key("inspector").w(w)
 }
 
-/// Every shown node in reading order (focus, then by side and hops), as buttons that pick it;
-/// `w` points wide.
-pub fn affected<S: HasImpactView>(v: &ImpactView, k: &Skin, w: f32) -> El {
-    let (g, p, t) = (v.source(), &v.shown, &v.traversal);
+/// Every shown node in reading order (focus, then by side and hops), as buttons that pick it.
+/// Of a tree, each says the links it hangs from: `→` to the node, `←` from it.
+pub fn entries<S: HasImpactView>(s: &S, k: &Skin) -> El {
+    let v = s.impact();
+    let (p, t) = (&v.shown, &v.traversal);
     let mut order: Vec<usize> = (0..p.graph.nodes.len()).collect();
     order.sort_by_key(|&i| (t.side(p.nodes[i]).map(|(side, h)| (side, h.depth)), p.nodes[i]));
+    let mut links = vec![Vec::new(); p.graph.nodes.len()];
+    for (r, e) in v.routes.iter().zip(&p.graph.edges) {
+        if let Some(i) = r.hangs {
+            links[i].push(format!("{} {}", if e.to == i { "→" } else { "←" }, e.name));
+        }
+    }
     let items = order.into_iter().map(|i| {
         let n = &p.graph.nodes[i];
+        links[i].extend(Some(n.note.clone()).filter(|w| !w.is_empty()));
+        let note = links[i].join(" · ");
         let on = v.highlight.first() == Some(&Item::Node(i));
         let id = n.id.clone();
         // Two lines, name over note, so a long note wraps inside the card.
-        let entry = col()
+        let words = |e: El| {
+            let note = (!note.is_empty()).then(|| text(note.clone()).font(k.ty.small).color(k.c.text_weak).wrap());
+            e.child(text(n.name.clone()).color(k.c.text_strong)).children(note)
+        };
+        let entry = match s.icon(&id, k) {
+            Some(i) => row().center_y().gap(k.s(8.0)).child(rune::icon(i, k.s(16.0)).a11y_hidden()).child(words(col().grow(1.0).min_w(0.0))),
+            None => words(col()),
+        };
+        let entry = entry
             .key(format!("shown-{id}"))
             .w_full()
             .px(k.s(8.0))
@@ -499,16 +576,21 @@ pub fn affected<S: HasImpactView>(v: &ImpactView, k: &Skin, w: f32) -> El {
             .radius(k.radius.md)
             .fill(if on { k.c.layer_02 } else { k.c.page })
             .border(if on { 2.0 } else { 1.0 }, if on { k.c.bg_accent } else { k.c.border_base })
-            .child(text(n.name.clone()).color(k.c.text_strong))
-            .child(text(n.note.clone()).font(k.ty.small).color(k.c.text_weak).wrap())
             .role("button")
-            .label(format!("{}, {}{}", n.name, n.note, if on { ", picked" } else { "" }))
+            .label(format!("{}, {note}{}", n.name, if on { ", picked" } else { "" }))
             .focusable(true)
             .focus_selected(on)
             .on_press_tx(move |s: &mut S, _: &mut Tx| pick_node(s, &id))
             .press_on_return();
         ring(k, entry)
     });
+    col().role("list").label("Shown nodes").gap(k.s(2.0)).children(items)
+}
+
+/// [`entries`] in a card, with how many there are; `w` points wide.
+pub fn affected<S: HasImpactView>(s: &S, k: &Skin, w: f32) -> El {
+    let v = s.impact();
+    let (g, p, t) = (v.source(), &v.shown, &v.traversal);
     let mut summary = format!("{} of {} nodes shown", p.graph.nodes.len(), g.nodes.len());
     if t.truncated {
         summary.push_str("; the node limit cut some off");
@@ -516,7 +598,7 @@ pub fn affected<S: HasImpactView>(v: &ImpactView, k: &Skin, w: f32) -> El {
     let body = col()
         .gap(k.s(4.0))
         .child(text(summary).font(k.ty.small).color(k.c.text_weak).wrap().live_region(LiveRegion::Polite))
-        .child(col().role("list").label("Shown nodes").gap(k.s(2.0)).children(items))
+        .child(entries(s, k))
         .child(text(format!("Impact is {}'s word: reaching a node does not mean the change affects it.", v.assessor)).font(k.ty.small).color(k.c.text_weak).wrap());
     Card::new().title(format!("From {}, {}", v.focus_name(), v.query.direction.word()), None).child(body).build(k).key("affected").w(w)
 }
