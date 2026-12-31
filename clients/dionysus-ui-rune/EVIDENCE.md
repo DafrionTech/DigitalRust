@@ -54,7 +54,7 @@ operation is allowed in process), and Back is disabled on the first view.
 ## Work checks of the Filmology client reference (section 6)
 
 Scenario steps 1 to 20 run in order as one test, `work_scenario_as_editor`, on an empty store, through
-the same calls the views make (`State::gesture`, `submit`, `pick`, `picked`, `relate`, `ask_delete`,
+the same calls the views make (`State::gesture`, `submit`, `pick`, `picked`, `relate`, `delete`,
 `confirm_delete`), and assert on the server's answers and on the AccessKit names a screen reader gets.
 "Editor" here is the person on a server with no permission configured, which the server itself reports
 as allowing every operation (see "Permissions" below).
@@ -81,7 +81,7 @@ as allowing every operation (see "Permissions" below).
 | Step 18 M2 runtime 30 | **Shown** | One `update_movie`; the form gives way to M2 read again: runtime 30, description "short film", alias "Film Two (short)" (`work-saved.png`). |
 | Step 19 Add The Longest Film Name | **Shown** | M3 opens with empty description and alias. |
 | Step 20 M3 runtime 30 | **Shown** | Refused: `restriction` on `alias`, "`alias` breaks MaxChars(20)", next to `alias` and in the ValidationSummary (`work-refused-field.png`, `tree-work-refused-field.json`: the alias input has state `invalid` and the message in its description; `atspi-tree-work-refused-field.txt`). The form keeps runtime 30, description and alias stay empty. **Written down:** the runtime was not stored; read again, the server shows runtime 0. |
-| 2.a Reader opens every view | **Shown** | Test `reader_is_offered_no_change_and_the_server_refuses_a_delete`: every list and all six entities, no Add, Edit, Delete, Change, Attach, Detach or Clear anywhere (`work-reader.png`). Over HTTP too (test `over_http_off_the_ui_thread`: delete's permission is unknown, so not offered). |
+| 2.a Reader opens every view | **Shown** | Test `reader_is_offered_no_change_and_the_server_refuses_a_delete`: every list and all six entities, no Add, Edit, Delete, Change, Attach, Detach or Clear anywhere (`work-reader.png`). Over HTTP too (test `over_http_off_the_ui_thread`: delete is forbidden from the start, so not offered). |
 | 2.b Reader deletes M2 by hand | **Shown** | The server's access filter refuses it; "Not allowed" (`work-reader-not-allowed.png`); M2 is unchanged; the client records the operation as forbidden. Over HTTP the server answers 403 and the client shows the same. |
 
 Reviewer checks of Dionysus step 2:
@@ -98,7 +98,7 @@ Rules of Dionysus step 2:
 
 | Rule | Result | Evidence |
 |---|---|---|
-| 2.1 Every allowed operation can be performed | **Partly shown; fails on a restricted server** | Every Filmology operation is reachable: create, update and delete for the four types (forms and Delete), `add_cast`, `remove_cast`, `set_premiere_date`, `clear_premiere_date`, and `update_movie`'s three roles (relationship widgets), `read_movie_director` (*Director*). On a server that restricts the component, the server gives no list of allowed operations (open decision 3), so an operation is offered only after a call of it was allowed: Editor is offered no change until then. |
+| 2.1 Every allowed operation can be performed | **Shown** | Every Filmology operation is reachable: create, update and delete for the four types (forms and Delete), `add_cast`, `remove_cast`, `set_premiere_date`, `clear_premiere_date`, and `update_movie`'s three roles (relationship widgets), `read_movie_director` (*Director*). On a server that restricts the component the client asks what this person may do (ADR-035, proposed): test `permissions_are_known_before_a_call_and_follow_the_server`. |
 | 2.2 Forbidden not offered; "not allowed" shown | **Shown** | PermissionGuard: an action shows only when its operation is known to be allowed; unknown fails closed. 2.a, 2.b. |
 | 2.3 One request per change | **Shown** | `sent_once` in the scenario: Save is one `update_movie`, Select one `set_premiere_date`, Delete one `delete_movie`; a picker's list is a read. |
 | 2.4 Early checks, the server decides | **Shown** | Step 2; `alias` and `year` restrictions and whole-number types come from the model through `EntityController::raise`. Turning the early check off is a switch for this check only (`State::early_checks`). |
@@ -106,8 +106,8 @@ Rules of Dionysus step 2:
 | 2.6 Relationship widgets by kind and multiplicity | **Partly shown** | Aggregation: select and New… from either end (owner's rule, next row), clear only on the optional premiere date. Association: attach and detach from either end, `cast` and an actor's `appearsIn`, both through `add_cast` and `remove_cast` (client-core test `the_actors_appears_in_offers_what_the_movies_cast_offers`; scenario step 6). Composition: no detach, no remove; its writable values change through the parent's update (step 5). |
 | Owner's rule: an aggregation offers a selection of all possible choices and a new element | **Shown** | Movie's `releaseDate`, `premiereDate` and `director` offer *Select* (every candidate from `list_date` / `list_director`, by label; a failed list shows a failure, never an empty one) and *New…* on the Edit Form and the create form (`visual/dafrion-dark-aggregation.png`), and on the object page. *New director…* opens the director's create form (`visual/dafrion-dark-aggregation-new.png`); its one `create_director` selects the new director in the movie's draft and returns to the movie's form, draft intact; the movie's save stays one `update_movie`. From a date's `released`/`premiered` and a director's `movies`: *Select movie* (one `update_movie` on the chosen movie) and *New movie…* (the movie's create form with that date or director set). Tests `a_new_director_from_the_movie_form_is_selected_and_saved_with_the_movie`, `cancelling_a_new_director_keeps_the_movie_draft`, `a_refused_new_director_keeps_both_drafts`, `a_new_movie_from_a_directors_page_has_that_director`, `selecting_a_movie_from_a_directors_page_is_one_update`, `a_failed_candidate_list_is_shown_as_a_failure`. |
 | 2.7 A refused change keeps the form and names the check | **Shown** | Steps 2 and 20, reviewer check 5. |
-| 2.8 A cascading delete says so | **Shown** | Steps 5 and 13. The warning comes from the view descriptor: every composition role where the entity is the parent. |
-| DUK-10 Keyboard-only edit | **Shown** | Test `keyboard_only_edit` and `keyboard-edit.json` (headless script): 6 × Tab to the movie table, Arrow Down twice, Return opens Film Two; 2 × Tab, Return on *Edit*; 6 × Tab to `runtime`, type 30, Return saves. End state `work-keyboard-edit-end.png` and `tree-work-keyboard-edit-end.json`: runtime 30, alias "Film Two (short)". |
+| 2.8 A cascading delete says so | **Shown** | Steps 5 and 13. The warning comes from the view descriptor: every composition role where the entity is the parent. Where the delete can be undone (ADR-035) nothing is asked, and the toast says what went with it: `work-undo.png`, test `a_delete_that_can_be_undone_asks_nothing_and_comes_back_whole`. |
+| DUK-10 Keyboard-only edit | **Shown** | Test `keyboard_only_edit` and `keyboard-edit.json` (headless script): 9 × Tab to the movie table, Arrow Down twice, Return opens Film Two; 2 × Tab, Return on *Edit*; 6 × Tab to `runtime`, type 30, Return saves. End state `work-keyboard-edit-end.png` and `tree-work-keyboard-edit-end.json`: runtime 30, alias "Film Two (short)". |
 | DUK-10 Accessibility tree of a form | **Shown** | `tree-work-form.json` (create form), `tree-work-refused-field.json` (Edit Form with a refusal), and the AT-SPI tree of the same form over a private a11y bus (`atspi-tree-work-refused-field.txt`): heading, the ValidationSummary's three labels, each input an `entry` named by its value, its kind and the refusal next to it. |
 | DUK-10 Real screen-reader check | **Not checked: needs a person** | |
 | Work over HTTP, off the UI thread | **Shown by test** | Test `over_http_off_the_ui_thread`: the app serves the component on a local port; a gesture returns with the request pending; the answer arrives on the worker thread, which calls the waker; a server refusal carries `check` and `field` over the wire; Reader's delete is answered 403 and shown as not allowed. |
@@ -137,19 +137,16 @@ Rules of Dionysus step 3:
 
 ## Stay current checks (Dionysus step 4)
 
-Events, in process: the server's `runtime::events::Bus` (`InProcess::bus`). Filmology's methods
-publish no event, and the server crates are not this client's, so a **test device** in this client's
-in-process setup (`InProcess::publish_change`, `src/transport.rs`) publishes `movie_changed` with the
-movie's `id` on that bus after every committed MovieController change made through the transport.
-Each `State` subscribes to it. Over HTTP there is no client event wire; the client polls instead
-(`shortcut:` in `app.rs`, `POLL` = 5 s): it reads the view on screen again when nothing it waits for is
-in flight.
+The server tells what changed (ADR-035, proposed). In process each `State` watches the component
+(`InProcess::signals`); over HTTP a stream carries the same (`http.rs`). Without a stream, on an older
+server or a broken line, the client reads the view again every 5 s (`POLL`) while nothing it waits
+for is in flight.
 
 Out of reach: `InProcess::cut(true)` makes the transport answer `Unreachable`, as a lost connection does.
 
 | Check | Result | Evidence |
 |---|---|---|
-| 4.a Two clients on M2; one sets runtime 95 | **Shown in process, by test; over HTTP by poll** | Test `two_clients_stay_current_by_events_taken_once`: two clients share one server; client a saves runtime 95; client b, without any gesture, takes `movie_changed`, reads M2 from the server and shows 95. Then runtime 30: b shows runtime, description "short film" and alias "Film Two (short)" equal to the server's own copy (Dionysus reviewer check 1). Over HTTP: test `over_http_off_the_ui_thread` changes M2 behind the client's back; it shows 95 after the poll. No screenshot: one window per process. |
+| 4.a Two clients on M2; one sets runtime 95 | **Shown by test, in process and over HTTP** | Test `two_clients_stay_current_by_events_taken_once`: two clients share one server; client a saves runtime 95; client b, without any gesture, is told that M2 changed, reads M2 from the server and shows 95. Then runtime 30: b shows runtime, description "short film" and alias "Film Two (short)" equal to the server's own copy (Dionysus reviewer check 1). Over HTTP: test `over_http_off_the_ui_thread` changes M2 behind the client's back; the server tells and it shows 95, with no poll due. `without_the_stream_the_client_looks_by_itself` ends the stream and polls. No screenshot: one window per process. |
 | 4.b The same event twice | **Shown** | Same test: b holds its reads; the event leads to one `read_movie`; delivering the same event twice more adds none; once read, a further repeat sends nothing. Repeats are known by (source, ID) (`Client::event`). |
 | 4.c List loaded, network cut | **Shown, simulated cut** | `stale-list.png`, `tree-stale-list.json`: the list stays, under "Earlier data, received at HH:MM:SS UTC" and "The server is out of reach since …"; the status bar says so too. Test `out_of_reach_marks_the_list_as_earlier_and_stays_usable`: the client goes to Dates (says "Out of reach … Nothing was received for this view", not "No dates"), back, and opens M1, shown as earlier; with the network back, reading the list again clears the mark. The client learns of the cut only from its next request (here: choosing Movies); there is no heartbeat. |
 | 4.d Change M2, answer dropped | **Shown, simulated** | `lost-change.png`: the form stays with runtime 95, "Waiting for the server's answer … not known to be done, and it is not sent again", Save disabled. Test `a_change_with_a_lost_answer_stays_waiting`: `update_movie` stays pending (`lost`), is never sent again when the network is back, and the server still holds runtime 0. Here the call never reached the server; a server that did the change and lost only the answer gives the client the same `Unreachable`, so it shows the same. |
@@ -158,8 +155,8 @@ Rules of Dionysus step 4 and DUK-08:
 
 | Rule | Result | Evidence |
 |---|---|---|
-| 4.1 Subscribe to what it shows; a repeat acted on once | **Partly shown** | In process: subscribed to `movie_changed`; acted on when the movie list or that movie is on screen (another view reads on arrival anyway). Only movies publish: a change to a director (`directorName`) or a date reaches no client. Over HTTP: no subscription exists (gap). |
-| 4.2 Read again from the owner, not the event's data | **Shown** | The event's data is used only for the movie's identifier; values come from `read_movie` (4.a). |
+| 4.1 Subscribe to what it shows; a repeat acted on once | **Shown** | Every type of every application is told of. The view is read again when an entity it shows changed, by its own values or as a label: `a_view_is_read_again_for_what_it_shows_only`. Many changes lead to one read: `a_burst_of_changes_is_read_once_after_the_read_on_its_way`. Not followed: an open picker's list, and the sidebar's counts of other types. |
+| 4.2 Read again from the owner, not the event's data | **Shown** | The event's data is used only for the entity's identifier and type; values come from `read_movie` (4.a). |
 | 4.3 Out of reach: say so, earlier data with its time, stay usable | **Shown** (4.c) | Earlier data is never shown as current: a snapshot keeps its `earlier` mark until it is read again. |
 | 4.4 Done only when answered; waiting otherwise | **Shown** (4.d) | A lost read is given up (`Client::abandon`), its view shows earlier data; a lost change is never given up or retried. |
 | DUK-08 Late or out-of-order answer never overwrites newer data | **Shown by test** | `an_out_of_order_answer_never_overwrites_newer_data` (Rune client: two reads of M2, the newer answered after a change with runtime 95, the older with runtime 0 arriving last; 95 stays) and the runtime's `a_late_answer_to_an_older_request_overwrites_nothing` (entities, lists and endings; a late failure does not replace a newer result). Both fail with the guard removed. "Newer" is the order this client sent its requests in (`shortcut:`), not a server version. |
@@ -307,7 +304,7 @@ What was built:
 | Renderer-native drawing within the themes | **Shown** | Colours are the kit tokens mapped from `dionysus-theme` (`render::kit`); dark and light references above. |
 | Accessible structure: named, focusable nodes and edges | **Shown** | AccessKit tree (`evidence/tree-diagram-edge.json`) and over AT-SPI (`evidence/atspi-tree-diagram.txt`, the Phase 0 probe on Xvfb): a panel "Filmology model diagram: 9 entity types, 11 edges" holding 9 node buttons and 11 edge buttons, each named in words. Found on the way: `El::role_description` made every such element answer AT-SPI with "Unknown method GetRoleName", so the diagram does not use it. |
 | List alternative | **Shown** | *Show as list*: every type and edge as a named button, same selection and inspector (`evidence/diagram-list.png`, `tree-diagram-list.json`, test `the_list_alternative_names_every_node_and_edge`). |
-| Keyboard script (DUK-13) | **Shown** | `evidence/keyboard-diagram.json`: from the movie list, 5 Tab to *Model*, Return; 10 Tab to Movie, Return; + +; Up; 14 Tab to R4, Space. End state `keyboard-diagram-end.png`, `tree-keyboard-diagram-end.json`. |
+| Keyboard script (DUK-13) | **Shown** | `evidence/keyboard-diagram.json`: from the movie list, 6 Tab to *Model*, Return; 15 Tab to Movie, Return; + +; Up; 15 Tab to R4, Space. End state `keyboard-diagram-end.png`, `tree-keyboard-diagram-end.json`. |
 | Screenshot regression (DUK-13) | **Shown** | Four entries added to `tests/visual.rs` (25 in all): `dafrion-dark-diagram`, `-diagram-zoomed`, `-diagram-node`, `enterprise-light-diagram-edge`; byte-identical run to run here. |
 | DUK-12 60 FPS, frame-time distribution, startup, RSS, binary size | **Shown headless, with caveats; windowed not measured** | Table below. |
 | Real screen reader on the diagram | **Not checked** | Needs a person with Orca or NVDA. |
@@ -843,11 +840,11 @@ per side, so Both may show twice the limit.
 
 ## Permissions: what this client does
 
-The Dionysus permission answer is an open decision (DUK §10, Dionysus open decision 3), so the client
-invents no shape. It uses only what the server already says:
+ADR-035 proposes the answer that Dionysus leaves open (DUK §10, open decision 3). The client asks at the
+start, when its stream opens, and when the server says that it changed; what the answer does not name is
+forbidden. From a server without that route it uses only what the server already says:
 
-- `unrestricted` in the component listing (`GET /components`, or `ComponentManager::list` in process):
-  when no permission of the component is configured, every operation counts as allowed.
+- `unrestricted` in the component listing (`GET /components`): every operation counts as allowed.
 - Each answer to a call: "not allowed" records that operation as forbidden; any other ending that
   the access filter let through (a result, not found, invalid input) records it as allowed.
 - Everything else stays unknown, which hides the action.
@@ -855,12 +852,11 @@ invents no shape. It uses only what the server already says:
 ## Not checked, and why
 
 - A real screen reader with a person (condition 1 of Phase 0 still open).
-- Editor on a server that restricts the component: no change is offered until the permission answer exists (2.1 above).
 - Screenshots over HTTP: headless capture runs on virtual time; HTTP is shown by test.
 - Windows, Android, macOS: Linux only.
 - Design review of the screenshots and the gallery (Phase 5, below).
 - Navigate after regenerating from a model: no generator exists (3.a removes the key by hand).
-- Two clients in two processes, or over HTTP with events: no client event wire exists. Over HTTP only the poll is shown.
+- Two clients in two processes, or on two machines: two windows in one process share a server over HTTP by test.
 - A real network cut over HTTP: the cut is simulated at the in-process transport; screenshots of Stay current are in process.
 - Keyboard and screen-reader pass over the earlier-data and waiting panels (they are polite live regions; not checked with Orca).
 
@@ -1052,7 +1048,8 @@ one open.
 | What is not allowed or not known is neither listed nor reached by its keys | **Shown** | `what_is_not_allowed_or_not_known_is_nowhere` |
 | 5,000 commands answer a letter within 0.1 seconds | **Shown** in an optimised build; the test of a debug build allows 0.3 | `five_thousand_commands_answer_in_a_tenth_of_a_second` |
 | Tree rows and the elements of a drawn diagram answer while held | **Not met** | They change when the press ends |
-| Deletes of the client itself with undo; the palette in the client | **Not built** | Needs server operations; owner decision in ADR-034 |
+| The rows of the palette answer while held | **Not met** | rune-kit's popup list lights the row under the pointer and has no way to show the press |
+| Deletes of the client itself with undo; the palette in the client | **Shown** | `src/tests/told.rs`, `removed_and_deleted_entities_come_back_over_http`; `work-undo.png`, `palette.png` (ADR-035, proposed) |
 | A real screen reader, touch, macOS and Windows, use in a product | **Not checked** | |
 
 ## Known limits in this client (marked `shortcut:` in the code)
@@ -1063,9 +1060,7 @@ one open.
 - The type table, the relationship-offer table and the entity-input names for HTTP are written by hand; the generator emits them (DUK §7).
 - The caller is named in a header the server trusts as sent.
 - After a save, focus goes to the window's header, not to the saved entity.
-- `movie_changed` is published by a test device in `transport.rs`, not by Filmology.
-- Over HTTP the view on screen is polled every 5 s instead of taking events.
 - The stale-overwrite guard orders answers by when this client sent the requests, not by a server version.
 - Times are shown as UTC hours, minutes and seconds, without date or locale.
 - Stock and flow diagram: an influence against the flow runs over the top, which is clear only when its ends are the top item of their columns (`models.rs`).
-- Seen event IDs are kept for the life of the client (runtime `shortcut:`). A lost change also stays waiting for the life of the client: that is rule 4.4, but nothing yet lets the person dismiss it.
+- The last 1,024 event IDs are known again. A lost change stays waiting for the life of the client: that is rule 4.4, but nothing yet lets the person dismiss it.

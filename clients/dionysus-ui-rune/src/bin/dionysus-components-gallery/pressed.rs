@@ -6,7 +6,8 @@ use rune::Runtime;
 
 /// What a person presses. Text fields and sliders show the press in another way. The rows of rune-kit's
 /// `Tree` and the elements of a drawn diagram are not here: they take a selection when the press ends
-/// and nothing before.
+/// and nothing before. Nor are the rows of its `PopupList`, the command palette's: they are lit
+/// under the pointer, and have no way to show the press.
 const PRESSED: &[&str] = &["button", "link", "checkbox", "switch", "radio", "tab", "option", "menuitem", "menuitemcheckbox", "menuitemradio"];
 
 /// The named controls in the window that look the same a tenth of a second into a press, by role and name.
@@ -19,7 +20,7 @@ pub fn silent<S: 'static>(rt: &mut Runtime<S>) -> Vec<String> {
     let off: Vec<String> = rt.accessibility_tree().nodes.iter().filter(|(_, n)| n.is_disabled()).filter_map(|(_, n)| n.label().map(str::to_owned)).collect();
     let all = rt.elements();
     let size = |r: [f32; 4]| r[2] > 4.0 && r[3] > 4.0;
-    let found = all.iter().filter(|e| PRESSED.contains(&e.role) && !e.exiting && !e.inert && size(e.visible) && !e.path.contains("/diagram/") && e.label.as_ref().is_some_and(|l| !off.contains(l)));
+    let found = all.iter().filter(|e| PRESSED.contains(&e.role) && !e.exiting && !e.inert && size(e.visible) && !e.path.contains("/diagram/") && !e.path.contains("-list-option-") && e.label.as_ref().is_some_and(|l| !off.contains(l)));
     let found: Vec<(String, String, [f32; 4])> = found.map(|e| (e.path.clone(), format!("{} {}", e.role, e.label.as_deref().unwrap_or_default()), e.visible)).collect();
     let mut silent = Vec::new();
     for (path, name, [x, y, w, h]) in found {

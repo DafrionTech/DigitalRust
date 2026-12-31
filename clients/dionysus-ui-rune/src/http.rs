@@ -1,17 +1,20 @@
 //! HTTP mode: with `--http` this app serves the Filmology component over HTTP on a local port,
 //! with `digitalrust-axum`; with `--server` it calls an already running server. Either way it
 //! calls through `digitalrust-client-http` on a worker thread. The UI thread only queues calls
-//! and takes answers; the worker wakes the window when one arrives.
+//! and takes answers; the worker wakes the window when one arrives. The worker also holds the
+//! server's stream of changes (ADR-035) and hands over what it tells.
 
+use crate::app::May;
 use crate::description::AppDescription;
 use crate::transport::{InProcess, pack, without_entity_if_list};
 use digitalrust_client_core::transport::{Answer, Call, OperationRef, Outcome, Record, Transport, Unreachable};
 use digitalrust_core::operation::FieldType;
-use digitalrust_client_http::{DiagramCallError, Http};
+use digitalrust_client_http::{DiagramCallError, Http, NotTold, Update};
 use digitalrust_view::{DiagramStateRead, DiagramStateUpdateRequest, DiagramStateUpdateResult, DiagramStore};
 use digitalrust_client_runtime::RequestId;
 use digitalrust_codecs::{CodecRegistry, JsonCodec};
 use std::sync::{Arc, Mutex, mpsc};
+use std::time::Duration;
 use tokio::sync::mpsc as queue;
 
 /// Called from the worker thread when an answer is ready (the renderer's waker).
@@ -32,6 +35,62 @@ pub enum DiagramAnswer {
     Updated(Result<DiagramStateUpdateResult, DiagramCallError>),
 }
 
+/// What the server told of its own accord.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum Told {
+    /// Its stream of changes is open.
+    Live,
+    /// The stream is broken; another is tried.
+    Broken,
+    May(May),
+    Changed { source: String, event: String, id: String, entity_type: String },
+}
+
+/// The longest wait before another stream is tried.
+const RETRY: Duration = Duration::from_secs(30);
+
+/// How many clients the server this app starts tells of changes: this one, and a few more windows.
+const STREAMS: usize = 8;
+
+/// What the server says this caller may do.
+async fn may(http: &Http, component: &str) -> May {
+    match http.permissions().await {
+        Ok(told) => May::Only(told.operations),
+        Err(NotTold::NotAllowed) => May::Only(Default::default()),
+        // Older than ADR-035: only whether any permission is configured (Aphrodites 2.13).
+        Err(NotTold::Unsupported) if http.unrestricted(component).await == Ok(true) => May::Everything,
+        Err(NotTold::Unsupported | NotTold::Unreachable) => May::Unknown,
+    }
+}
+
+/// Holds the server's stream open and hands over what it says, until the window is gone.
+async fn listen(http: Http, component: &'static str, tell: impl Fn(Told) -> bool) {
+    let mut wait = Duration::from_secs(1);
+    loop {
+        if let Ok(mut stream) = http.updates().await {
+            wait = Duration::from_secs(1);
+            // The permissions may have changed before it was open.
+            if !tell(Told::May(may(&http, component).await)) || !tell(Told::Live) {
+                return;
+            }
+            while let Some(update) = stream.next().await {
+                let told = match update {
+                    Update::Changed { source, event, id, entity_type, .. } => Told::Changed { source, event, id, entity_type },
+                    Update::Permissions => Told::May(may(&http, component).await),
+                };
+                if !tell(told) {
+                    return;
+                }
+            }
+            if !tell(Told::Broken) {
+                return;
+            }
+        }
+        tokio::time::sleep(wait).await;
+        wait = (wait * 2).min(RETRY);
+    }
+}
+
 pub struct Remote {
     calls: queue::UnboundedSender<(RequestId, Call)>,
     answers: mpsc::Receiver<Answered>,
@@ -39,8 +98,9 @@ pub struct Remote {
     diagram_answers: mpsc::Receiver<DiagramAnswer>,
     wake: Arc<Mutex<Option<Wake>>>,
     pub address: String,
-    /// The server's listing of the component: no permission configured (Aphrodites 2.13).
-    pub unrestricted: Result<bool, Unreachable>,
+    /// What the server said at the start that this caller may do.
+    pub may: May,
+    told: mpsc::Receiver<Told>,
 }
 
 /// The HTTP transport, with what the server cannot answer yet: related entities' labels, from
@@ -123,6 +183,7 @@ impl Remote {
         let (answered, answers) = mpsc::channel();
         let (diagram_jobs, mut diagram_inbox) = queue::unbounded_channel::<DiagramJob>();
         let (diagram_answered, diagram_answers) = mpsc::channel();
+        let (tell, told) = mpsc::channel();
         let (ready, started) = mpsc::channel();
         let wake: Arc<Mutex<Option<Wake>>> = Arc::default();
         let waker = wake.clone();
@@ -142,6 +203,7 @@ impl Remote {
                             let callers = digitalrust_axum::Callers::default().with(&token, &caller);
                             // The diagrams this app saves: every named caller may read and change them.
                             let router: axum::Router = digitalrust_axum::components(server.manager.clone(), codecs, 64)
+                                .merge(digitalrust_axum::updates(server.manager.clone(), STREAMS))
                                 .merge(digitalrust_axum::diagrams(diagrams, digitalrust_axum::named_callers()))
                                 .layer(axum::Extension(callers));
                             let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.expect("a local port");
@@ -175,8 +237,15 @@ impl Remote {
                     for (method, field) in entity_fields(desc) {
                         http = http.entity_field(method, field);
                     }
-                    let unrestricted = http.unrestricted(desc.component).await;
-                    ready.send((address, unrestricted)).ok();
+                    ready.send((address, may(&http, desc.component).await)).ok();
+                    let told_waker = waker.clone();
+                    tokio::spawn(listen(http.clone(), desc.component, move |told| {
+                        let taken = tell.send(told).is_ok();
+                        if let Some(wake) = told_waker.lock().unwrap_or_else(|e| e.into_inner()).clone() {
+                            wake();
+                        }
+                        taken
+                    }));
                     let over = Arc::new(Over { http, local, desc });
                     while let Some((id, call)) = inbox.recv().await {
                         let (over, answered, waker) = (over.clone(), answered.clone(), waker.clone());
@@ -192,8 +261,8 @@ impl Remote {
                 });
             })
             .expect("the HTTP worker thread starts");
-        let (address, unrestricted) = started.recv().expect("the HTTP worker reports its port");
-        Remote { calls, answers, diagram_jobs, diagram_answers, wake, address, unrestricted }
+        let (address, may) = started.recv().expect("the HTTP worker reports its port");
+        Remote { calls, answers, diagram_jobs, diagram_answers, wake, address, may, told }
     }
 
     /// Queues a call; nothing waits for its answer.
@@ -210,6 +279,11 @@ impl Remote {
     /// The diagram answers that arrived since the last look.
     pub fn diagram_answers(&self) -> Vec<DiagramAnswer> {
         self.diagram_answers.try_iter().collect()
+    }
+
+    /// What the server told since the last look.
+    pub fn told(&self) -> Vec<Told> {
+        self.told.try_iter().collect()
     }
 
     /// The answers that arrived since the last look.

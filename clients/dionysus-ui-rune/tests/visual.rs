@@ -51,6 +51,9 @@ fn set() -> Vec<(String, Vec<&'static str>)> {
     for scene in ["aggregation", "aggregation-new"] {
         set.push((format!("dafrion-dark-{scene}"), vec!["--scene", scene]));
     }
+    // ADR-034 and ADR-035: Undo after a delete, and the command palette.
+    set.push(("dafrion-dark-undo".into(), vec!["--scene", "undo"]));
+    set.push(("enterprise-light-palette".into(), vec!["--duk-theme", "enterprise", "--appearance", "light", "--scene", "palette"]));
     // Phase 6: the model diagram, fitted, zoomed, a node selected, an edge selected (light).
     for scene in ["diagram", "diagram-zoomed", "diagram-node"] {
         set.push((format!("dafrion-dark-{scene}"), vec!["--scene", scene]));

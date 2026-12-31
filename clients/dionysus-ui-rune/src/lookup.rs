@@ -58,6 +58,7 @@ pub fn run_lookup(description: LookupDescription, options: Options) -> Result<()
         .map_err(|_| RunError::AlreadyRunning)?;
     rune::run(AppSpec {
         poll: Some(crate::render::poll),
+        on_key: Some(crate::commands::key),
         setup: Some(|s: &mut Ui, wake| {
             s.app.set_wake(wake.clone());
             if let Some(lookup) = &mut s.lookup {

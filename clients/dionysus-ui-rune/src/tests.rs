@@ -1,6 +1,9 @@
 use super::*;
 use rune::{Env, Key, KeyEvent, Mods, Runtime};
 
+/// Permissions, changes and Undo from the server, and the palette (ADR-034, ADR-035).
+mod told;
+
 fn runtime(scene: Scene) -> Runtime<Ui> {
     let mut ui = start();
     scene(&mut ui);
@@ -331,7 +334,7 @@ fn work_scenario_as_editor() {
     assert_eq!(sent_once(&mut rt, State::submit), ["update_movie"]);
     let after = transport::related(&rt.state.app.client.entity(&fx).unwrap().data, "primaryPoster").unwrap();
     assert_eq!(after, [(poster[0].0.clone(), "film-x.png".to_owned())]);
-    act(&mut rt, State::ask_delete);
+    act(&mut rt, State::delete);
     assert!(shows(&rt, "Its poster ") && shows(&rt, "is deleted with it"), "{:#?}", names(&rt));
     assert_eq!(sent_once(&mut rt, State::confirm_delete), ["delete_movie"]);
     assert_eq!(here(&rt), ("MovieClient", ViewKind::List));
@@ -369,7 +372,7 @@ fn work_scenario_as_editor() {
     // 8, 9. P1 has M1 and M2; its delete is refused with the server's reason, and nothing changes.
     open(&mut rt, "Director", &p1);
     assert_eq!(role_labels(&rt, "movies"), ["Film One", "Film Two"]);
-    act(&mut rt, State::ask_delete);
+    act(&mut rt, State::delete);
     assert!(!shows(&rt, "is deleted with it"), "a director owns nothing");
     act(&mut rt, State::confirm_delete);
     let Status::Ended(Ending::Refused(digitalrust_client_core::transport::Refused::InvalidInput(why))) = rt.state.app.client.status(rt.state.app.location()) else {
@@ -401,7 +404,7 @@ fn work_scenario_as_editor() {
     assert!(shows(&rt, "Detach Actor One"), "the cast offers detach");
 
     // 13. Delete M1: the poster goes with it; D1, P1, A1 stay; A1 has no movie.
-    act(&mut rt, State::ask_delete);
+    act(&mut rt, State::delete);
     assert!(shows(&rt, "Its poster film-one.png is deleted with it"), "{:#?}", names(&rt));
     act(&mut rt, State::confirm_delete);
     assert_eq!(listed(&rt), ["Film Two"]);
@@ -555,7 +558,10 @@ fn over_http_off_the_ui_thread() {
     wait(&mut rt, &|rt| rt.state.app.client.entity(&m2).is_some() && shows(rt, "Director One"));
     assert!(woken.load(Ordering::SeqCst) > 0, "the worker woke the UI");
 
-    // No event wire over HTTP: a change made elsewhere shows after the poll reads M2 again.
+    // A change made elsewhere shows: the server tells of it, and the client reads M2 again. It does
+    // not look by itself.
+    wait(&mut rt, &|rt| rt.state.app.live && rt.state.app.client.pending().is_empty());
+    assert_eq!(rt.state.app.next_due(), None, "nothing to wait for but the server");
     update_movie(&rt.state.app.server, &m2, 95);
     assert_eq!(value(&rt, "runtime"), "0");
     wait(&mut rt, &|rt| value(rt, "runtime") == "95");
@@ -569,15 +575,14 @@ fn over_http_off_the_ui_thread() {
     let (i, false) = rt.state.app.refusal().unwrap() else { panic!() };
     assert_eq!((i.check.as_str(), i.field.as_deref()), ("restriction", Some("year")));
 
-    // The poll does not read an Edit Form again: a refusal stays on screen with what was typed.
+    // A change does not read a refused Edit Form again: the refusal stays with what was typed.
     act(&mut rt, |a| a.gesture("MovieClient", Gesture::Choose { action: "edit", entity: Some(m2.clone()) }));
     type_in(&mut rt, "alias", "an alias well over twenty characters");
     act(&mut rt, State::submit);
     wait(&mut rt, &|rt| rt.state.app.refusal().is_some());
-    let due = rt.state.app.next_poll;
-    rt.update(|s, tx| {
-        render::poll(s, due, tx);
-    });
+    update_movie(&rt.state.app.server, &m2, 96);
+    std::thread::sleep(std::time::Duration::from_millis(100));
+    settle(&mut rt);
     wait(&mut rt, &|rt| rt.state.app.client.pending().is_empty());
     assert!(matches!(rt.state.app.refusal(), Some((i, false)) if i.field.as_deref() == Some("alias")), "{:#?}", names(&rt));
 
@@ -587,7 +592,7 @@ fn over_http_off_the_ui_thread() {
     let mut rt = Runtime::new(Ui::new(State::over_http(server, READER)), render::view, (1000.0, 760.0), Env { system_dark: true, scale: 1.0 });
     wait(&mut rt, &|rt| shows(rt, "Film Two"));
     let m2 = movie(&mut rt.state, "Film Two");
-    assert_eq!(rt.state.app.client.permission("MovieClient", "delete"), Permission::Unknown, "not offered: unknown fails closed");
+    assert_eq!(rt.state.app.client.permission("MovieClient", "delete"), Permission::Forbidden, "the server said so before it was tried");
     act(&mut rt, |a| a.gesture("MovieClient", Gesture::Choose { action: "delete", entity: Some(m2) }));
     wait(&mut rt, &|rt| shows(rt, "Not allowed"));
     assert_eq!(rt.state.app.client.permission("MovieClient", "delete"), Permission::Forbidden);
@@ -597,7 +602,7 @@ fn over_http_off_the_ui_thread() {
 
 use digitalrust_client_core::transport::{Answer, Call, OperationRef, Transport};
 use digitalrust_core::concept::Fields;
-use digitalrust_runtime::events::Event;
+use digitalrust_runtime::watch::Signal;
 use std::collections::BTreeMap;
 
 fn update_movie(server: &InProcess, movie: &Id, runtime: i64) {
@@ -683,18 +688,13 @@ fn client_controllers_hold_no_business_rule() {
     }
 }
 
-/// Reference checks 4.a and 4.b: two clients on M2; one changes it; the other reads M2 again on
-/// the server's `movie_changed`, once, however often the event arrives.
+/// Reference checks 4.a and 4.b: two clients on M2; one changes it; the other reads M2 again when
+/// the server says that it changed, once, however often it says so.
 #[test]
 fn two_clients_stay_current_by_events_taken_once() {
-    use std::sync::{Arc, Mutex};
+    use std::sync::Arc;
     let server = Arc::new(InProcess::seeded());
-    let seen: Arc<Mutex<Vec<Event>>> = Arc::default();
-    let sink = seen.clone();
-    server.bus.subscribe(transport::MOVIE_CHANGED, move |e| {
-        sink.lock().unwrap().push(e.clone());
-        Ok(())
-    });
+    let signals = server.signals();
     let mut a = on(Ui::new(State::in_process(server.clone(), app::keys())));
     let mut b = on(Ui::new(State::in_process(server.clone(), app::keys())));
     let m2 = movie(&mut a.state, "Film Two");
@@ -707,19 +707,29 @@ fn two_clients_stay_current_by_events_taken_once() {
     act(&mut a, |s| s.gesture("MovieClient", Gesture::Choose { action: "edit", entity: Some(m2.clone()) }));
     type_in(&mut a, "runtime", "95");
     act(&mut a, State::submit);
-    let event = seen.lock().unwrap().pop().expect("the change published movie_changed");
-    assert_eq!(event.data["id"], Value::text(m2.as_str()), "the event names the movie, nothing more is used");
+    let Ok(Signal::Changed(change)) = signals.try_recv() else { panic!("the server told of the change") };
+    assert_eq!((&change.id, change.types[0]), (&m2, "Movie"), "it names the movie, and no value of it");
     settle(&mut b);
     let reads = |b: &Runtime<Ui>| b.state.app.inflight.iter().filter(|(_, c, _)| c.operation.method == "read_movie").count();
     assert_eq!(reads(&b), 1, "the event leads to one read of M2");
-    b.update(|s, _| s.app.take_event(&event));
-    b.update(|s, _| s.app.take_event(&event));
-    assert_eq!(reads(&b), 1, "a repeat by source and ID is taken once");
     b.state.app.set_delay(0.0);
     settle(&mut b);
     assert_eq!(value(&b, "runtime"), "95", "without a reload");
-    b.update(|s, _| s.app.take_event(&event));
+
+    // The same event three times: one read.
+    b.state.app.set_delay(1e9);
+    for _ in 0..3 {
+        b.update(|s, _| s.app.changed("filmology", "event-1", &m2, "Movie"));
+    }
+    settle(&mut b);
+    assert_eq!(reads(&b), 1, "a repeat by source and ID is taken once");
+    b.state.app.set_delay(0.0);
+    settle(&mut b);
+    b.state.app.set_delay(1e9);
+    b.update(|s, _| s.app.changed("filmology", "event-1", &m2, "Movie"));
+    settle(&mut b);
     assert!(b.state.app.inflight.is_empty(), "delivered again later, still no read");
+    b.state.app.set_delay(0.0);
 
     // Dionysus reviewer check 1: the new runtime, description and alias, as the server set them.
     act(&mut a, |s| s.gesture("MovieClient", Gesture::Choose { action: "edit", entity: Some(m2.clone()) }));
@@ -884,7 +894,7 @@ fn switching_theme_changes_no_controller_or_semantics() {
     let renderer = include_str!("render.rs");
     assert!(!renderer.contains("ThemeId") && !renderer.contains("theme =="), "render.rs branches on a theme");
     let app = include_str!("app.rs");
-    assert!(!app.contains("dionysus_theme") && !app.contains("look"), "the controllers' side never sees the look");
+    assert!(!app.contains("dionysus_theme") && !app.contains("Look"), "the controllers' side never sees the look");
 }
 
 fn with_motion(prefs: MotionPrefs, scene: Scene) -> Runtime<Ui> {
