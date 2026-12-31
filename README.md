@@ -55,7 +55,7 @@ The simulation libraries (engine-independent contracts, the C2SIM-aligned metamo
 
 ## Dionysus widgets
 
-These are the widgets the Rune client has today. Select a picture to see it full size. Widgets take their colours and shapes from the active theme; most pictures show Dafrion dark, the agent components and controls show Yara, and the diagram types show light themes. `run_lookup`, a page that finds one record by its key, has no picture yet.
+These are the widgets the Rune client has today. Select a picture to see it full size. Widgets take their colours and shapes from the active theme; most pictures show Dafrion dark, the components from affectUI show Yara, and the diagram types show light themes. `run_lookup`, a page that finds one record by its key, has no picture yet.
 
 ### Application views
 
@@ -104,7 +104,7 @@ An application description produces these views, with no screen written by hand.
 
 ### Agent components
 
-These show a person what an AI agent does and asks. The host application answers. They are rebuilt from [affectUI](https://github.com/flohoeller/affectui) under the proposed [ADR-033](docs/adr/ADR-033-affectui-components.md); [COMPONENTS.md](clients/dionysus-ui-rune/COMPONENTS.md) maps each one and lists what is still to come. To try them, run `cargo run --bin dionysus-components-gallery` in the same folder.
+These show a person what an AI agent does and asks. The host application answers. They are rebuilt from [affectUI](https://github.com/flohoeller/affectui) under [ADR-033](docs/adr/ADR-033-affectui-components.md); [COMPONENTS.md](clients/dionysus-ui-rune/COMPONENTS.md) maps all 75 and says how each differs from the original. To try them, run `cargo run --bin dionysus-components-gallery` in the same folder.
 
 <table>
   <tr>
@@ -158,6 +158,99 @@ Inputs and buttons from the same source and gallery as the agent components.
     <td width="25%" valign="top"><a href="clients/dionysus-ui-rune/evidence/components/date-picker.png"><img src="clients/dionysus-ui-rune/evidence/components/date-picker.png" alt="Date picker"></a><br><b>Date picker</b><br>A day from a calendar.</td>
     <td width="25%" valign="top"><a href="clients/dionysus-ui-rune/evidence/components/time-picker.png"><img src="clients/dionysus-ui-rune/evidence/components/time-picker.png" alt="Time picker"></a><br><b>Time picker</b><br>Typed or chosen, in 24 or 12 hours.</td>
     <td width="25%" valign="top"><a href="clients/dionysus-ui-rune/evidence/components/color-picker.png"><img src="clients/dionysus-ui-rune/evidence/components/color-picker.png" alt="Color picker"></a><br><b>Color picker</b><br>Area, hue, opacity, code and swatches.</td>
+  </tr>
+</table>
+
+### Display and overlays
+
+What sits around the controls: labels, panels, trees, and everything that opens over the page.
+
+<table>
+  <tr>
+    <td width="25%" valign="top"><a href="clients/dionysus-ui-rune/evidence/components/avatar.png"><img src="clients/dionysus-ui-rune/evidence/components/avatar.png" alt="Avatar"></a><br><b>Avatar</b><br>A person, a workspace or an agent, with presence, alone or in a group.</td>
+    <td width="25%" valign="top"><a href="clients/dionysus-ui-rune/evidence/components/badge.png"><img src="clients/dionysus-ui-rune/evidence/components/badge.png" alt="Badge"></a><br><b>Badge</b><br>A status, a live state or a count.</td>
+    <td width="25%" valign="top"><a href="clients/dionysus-ui-rune/evidence/components/breadcrumb.png"><img src="clients/dionysus-ui-rune/evidence/components/breadcrumb.png" alt="Breadcrumb"></a><br><b>Breadcrumb</b><br>The way back up. A long trail folds in the middle.</td>
+    <td width="25%" valign="top"><a href="clients/dionysus-ui-rune/evidence/components/card.png"><img src="clients/dionysus-ui-rune/evidence/components/card.png" alt="Card"></a><br><b>Card</b><br>Heading, content and footer, or one large button.</td>
+  </tr>
+  <tr>
+    <td width="25%" valign="top"><a href="clients/dionysus-ui-rune/evidence/components/code-block.png"><img src="clients/dionysus-ui-rune/evidence/components/code-block.png" alt="Code block"></a><br><b>Code block</b><br>Coloured code with line numbers, marked lines and copy.</td>
+    <td width="25%" valign="top"><a href="clients/dionysus-ui-rune/evidence/components/empty-state.png"><img src="clients/dionysus-ui-rune/evidence/components/empty-state.png" alt="Empty state"></a><br><b>Empty state</b><br>What a list shows with nothing in it, and a first step.</td>
+    <td width="25%" valign="top"><a href="clients/dionysus-ui-rune/evidence/components/kbd.png"><img src="clients/dionysus-ui-rune/evidence/components/kbd.png" alt="Key hint"></a><br><b>Key hint</b><br>A key or a chord, as the platform writes it.</td>
+    <td width="25%" valign="top"><a href="clients/dionysus-ui-rune/evidence/components/pagination.png"><img src="clients/dionysus-ui-rune/evidence/components/pagination.png" alt="Pagination"></a><br><b>Pagination</b><br>The range shown, page numbers and rows per page.</td>
+  </tr>
+  <tr>
+    <td width="25%" valign="top"><a href="clients/dionysus-ui-rune/evidence/components/separator.png"><img src="clients/dionysus-ui-rune/evidence/components/separator.png" alt="Separator"></a><br><b>Separator</b><br>A line between groups, with a word if needed.</td>
+    <td width="25%" valign="top"><a href="clients/dionysus-ui-rune/evidence/components/skeleton.png"><img src="clients/dionysus-ui-rune/evidence/components/skeleton.png" alt="Skeleton"></a><br><b>Skeleton</b><br>Grey shapes in the place of what loads.</td>
+    <td width="25%" valign="top"><a href="clients/dionysus-ui-rune/evidence/components/spinner.png"><img src="clients/dionysus-ui-rune/evidence/components/spinner.png" alt="Spinner"></a><br><b>Spinner</b><br>Something is running, in four sizes.</td>
+    <td width="25%" valign="top"><a href="clients/dionysus-ui-rune/evidence/components/scroll-area.png"><img src="clients/dionysus-ui-rune/evidence/components/scroll-area.png" alt="Scroll area"></a><br><b>Scroll area</b><br>A thin bar, or soft edges where there is more.</td>
+  </tr>
+  <tr>
+    <td width="25%" valign="top"><a href="clients/dionysus-ui-rune/evidence/components/resizable.png"><img src="clients/dionysus-ui-rune/evidence/components/resizable.png" alt="Resizable panes"></a><br><b>Resizable panes</b><br>Side by side or stacked, dragged or moved by key.</td>
+    <td width="25%" valign="top"><a href="clients/dionysus-ui-rune/evidence/components/tree-view.png"><img src="clients/dionysus-ui-rune/evidence/components/tree-view.png" alt="Tree view"></a><br><b>Tree view</b><br>Nested rows that open and close, all by key.</td>
+    <td width="25%" valign="top"><a href="clients/dionysus-ui-rune/evidence/components/dropdown-menu.png"><img src="clients/dionysus-ui-rune/evidence/components/dropdown-menu.png" alt="Dropdown menu"></a><br><b>Dropdown menu</b><br>Actions and choices, with submenus and shortcuts.</td>
+    <td width="25%" valign="top"><a href="clients/dionysus-ui-rune/evidence/components/context-menu.png"><img src="clients/dionysus-ui-rune/evidence/components/context-menu.png" alt="Context menu"></a><br><b>Context menu</b><br>The same menu on a second-button press. The picture shows the rows it opens on.</td>
+  </tr>
+  <tr>
+    <td width="25%" valign="top"><a href="clients/dionysus-ui-rune/evidence/components/filter-menu.png"><img src="clients/dionysus-ui-rune/evidence/components/filter-menu.png" alt="Filter menu"></a><br><b>Filter menu</b><br>Groups of options to tick, with the picked ones on top.</td>
+    <td width="25%" valign="top"><a href="clients/dionysus-ui-rune/evidence/components/profile-menu.png"><img src="clients/dionysus-ui-rune/evidence/components/profile-menu.png" alt="Profile menu"></a><br><b>Profile menu</b><br>Who is signed in, what they can do and what is left to set up.</td>
+    <td width="25%" valign="top"><a href="clients/dionysus-ui-rune/evidence/components/dialog.png"><img src="clients/dionysus-ui-rune/evidence/components/dialog.png" alt="Dialog"></a><br><b>Dialog</b><br>A window over the page, or an alert that asks to confirm.</td>
+    <td width="25%" valign="top"><a href="clients/dionysus-ui-rune/evidence/components/popover.png"><img src="clients/dionysus-ui-rune/evidence/components/popover.png" alt="Popover"></a><br><b>Popover</b><br>A few settings beside the button that opened them.</td>
+  </tr>
+  <tr>
+    <td width="25%" valign="top"><a href="clients/dionysus-ui-rune/evidence/components/hover-card.png"><img src="clients/dionysus-ui-rune/evidence/components/hover-card.png" alt="Hover card"></a><br><b>Hover card</b><br>A preview of what a name or link points to.</td>
+    <td width="25%" valign="top"><a href="clients/dionysus-ui-rune/evidence/components/tooltip.png"><img src="clients/dionysus-ui-rune/evidence/components/tooltip.png" alt="Tooltip"></a><br><b>Tooltip</b><br>A label and shortcut for one control. The picture shows the controls that have one.</td>
+  </tr>
+</table>
+
+### Blocks and motion
+
+Moving parts for a start page or a report. They stand still when the person asks for reduced motion.
+
+<table>
+  <tr>
+    <td width="25%" valign="top"><a href="clients/dionysus-ui-rune/evidence/components/logo-marquee.png"><img src="clients/dionysus-ui-rune/evidence/components/logo-marquee.png" alt="Logo marquee"></a><br><b>Logo marquee</b><br>An endless row of names and marks.</td>
+    <td width="25%" valign="top"><a href="clients/dionysus-ui-rune/evidence/components/testimonial-wall.png"><img src="clients/dionysus-ui-rune/evidence/components/testimonial-wall.png" alt="Testimonial wall"></a><br><b>Testimonial wall</b><br>Quotes in columns that run against each other.</td>
+    <td width="25%" valign="top"><a href="clients/dionysus-ui-rune/evidence/components/grid-background.png"><img src="clients/dionysus-ui-rune/evidence/components/grid-background.png" alt="Grid background"></a><br><b>Grid background</b><br>A fine grid that drifts behind content.</td>
+    <td width="25%" valign="top"><a href="clients/dionysus-ui-rune/evidence/components/number-ticker.png"><img src="clients/dionysus-ui-rune/evidence/components/number-ticker.png" alt="Number ticker"></a><br><b>Number ticker</b><br>A figure whose digits roll to a new value.</td>
+  </tr>
+  <tr>
+    <td width="25%" valign="top"><a href="clients/dionysus-ui-rune/evidence/components/shimmer-loader.png"><img src="clients/dionysus-ui-rune/evidence/components/shimmer-loader.png" alt="Shimmer loader"></a><br><b>Shimmer loader</b><br>One light across every block that loads.</td>
+    <td width="25%" valign="top"><a href="clients/dionysus-ui-rune/evidence/components/text-reveal.png"><img src="clients/dionysus-ui-rune/evidence/components/text-reveal.png" alt="Text reveal"></a><br><b>Text reveal</b><br>Text that arrives word by word or letter by letter.</td>
+  </tr>
+</table>
+
+### Illustrations
+
+Drawn by the client, with no image files. The host names the marks to show, so no product logos are included.
+
+<table>
+  <tr>
+    <td width="25%" valign="top"><a href="clients/dionysus-ui-rune/evidence/components/agent-team.png"><img src="clients/dionysus-ui-rune/evidence/components/agent-team.png" alt="Agent team"></a><br><b>Agent team</b><br>A request goes out to three agents.</td>
+    <td width="25%" valign="top"><a href="clients/dionysus-ui-rune/evidence/components/cover-flow.png"><img src="clients/dionysus-ui-rune/evidence/components/cover-flow.png" alt="Cover flow"></a><br><b>Cover flow</b><br>Covers in depth, to drag, flick or move by key.</td>
+    <td width="25%" valign="top"><a href="clients/dionysus-ui-rune/evidence/components/empty-calendar.png"><img src="clients/dionysus-ui-rune/evidence/components/empty-calendar.png" alt="Empty calendar"></a><br><b>Empty calendar</b><br>Three cards with nothing planned.</td>
+    <td width="25%" valign="top"><a href="clients/dionysus-ui-rune/evidence/components/enrichment-orbit.png"><img src="clients/dionysus-ui-rune/evidence/components/enrichment-orbit.png" alt="Enrichment orbit"></a><br><b>Enrichment orbit</b><br>Data nodes travel round a mark.</td>
+  </tr>
+  <tr>
+    <td width="25%" valign="top"><a href="clients/dionysus-ui-rune/evidence/components/frost-cloud.png"><img src="clients/dionysus-ui-rune/evidence/components/frost-cloud.png" alt="Frost cloud"></a><br><b>Frost cloud</b><br>A frosted cloud whose eyes follow the pointer.</td>
+    <td width="25%" valign="top"><a href="clients/dionysus-ui-rune/evidence/components/ghosted-chat.png"><img src="clients/dionysus-ui-rune/evidence/components/ghosted-chat.png" alt="Ghosted chat"></a><br><b>Ghosted chat</b><br>Messages read and not answered.</td>
+    <td width="25%" valign="top"><a href="clients/dionysus-ui-rune/evidence/components/glow-cloud.png"><img src="clients/dionysus-ui-rune/evidence/components/glow-cloud.png" alt="Glow cloud"></a><br><b>Glow cloud</b><br>The same cloud in colour, with a glowing edge.</td>
+    <td width="25%" valign="top"><a href="clients/dionysus-ui-rune/evidence/components/integration-beam.png"><img src="clients/dionysus-ui-rune/evidence/components/integration-beam.png" alt="Integration beam"></a><br><b>Integration beam</b><br>Light runs from the tools that send to those that receive.</td>
+  </tr>
+  <tr>
+    <td width="25%" valign="top"><a href="clients/dionysus-ui-rune/evidence/components/integration-grid.png"><img src="clients/dionysus-ui-rune/evidence/components/integration-grid.png" alt="Integration grid"></a><br><b>Integration grid</b><br>A wall of marks around the product’s own.</td>
+    <td width="25%" valign="top"><a href="clients/dionysus-ui-rune/evidence/components/layer-stack.png"><img src="clients/dionysus-ui-rune/evidence/components/layer-stack.png" alt="Layer stack"></a><br><b>Layer stack</b><br>Up to five layers beside a list of what they are.</td>
+    <td width="25%" valign="top"><a href="clients/dionysus-ui-rune/evidence/components/lead-sourcing.png"><img src="clients/dionysus-ui-rune/evidence/components/lead-sourcing.png" alt="Lead sourcing"></a><br><b>Lead sourcing</b><br>One product joined to another on either side.</td>
+    <td width="25%" valign="top"><a href="clients/dionysus-ui-rune/evidence/components/logo-cluster.png"><img src="clients/dionysus-ui-rune/evidence/components/logo-cluster.png" alt="Logo cluster"></a><br><b>Logo cluster</b><br>Marks spring out of the middle and turn slowly.</td>
+  </tr>
+  <tr>
+    <td width="25%" valign="top"><a href="clients/dionysus-ui-rune/evidence/components/model-orbit.png"><img src="clients/dionysus-ui-rune/evidence/components/model-orbit.png" alt="Model orbit"></a><br><b>Model orbit</b><br>Models on a track around a hub, turned by a drag.</td>
+    <td width="25%" valign="top"><a href="clients/dionysus-ui-rune/evidence/components/model-wheel.png"><img src="clients/dionysus-ui-rune/evidence/components/model-wheel.png" alt="Model wheel"></a><br><b>Model wheel</b><br>Names on a drum that rolls on by itself.</td>
+    <td width="25%" valign="top"><a href="clients/dionysus-ui-rune/evidence/components/region-dach.png"><img src="clients/dionysus-ui-rune/evidence/components/region-dach.png" alt="Region map"></a><br><b>Region map</b><br>A region lit among its neighbours, with a menu to change it.</td>
+    <td width="25%" valign="top"><a href="clients/dionysus-ui-rune/evidence/components/side-folder.png"><img src="clients/dionysus-ui-rune/evidence/components/side-folder.png" alt="Side folder"></a><br><b>Side folder</b><br>A folder that opens under the pointer.</td>
+  </tr>
+  <tr>
+    <td width="25%" valign="top"><a href="clients/dionysus-ui-rune/evidence/components/tab-overload.png"><img src="clients/dionysus-ui-rune/evidence/components/tab-overload.png" alt="Tab overload"></a><br><b>Tab overload</b><br>Three browser windows too many.</td>
+    <td width="25%" valign="top"><a href="clients/dionysus-ui-rune/evidence/components/team-invite.png"><img src="clients/dionysus-ui-rune/evidence/components/team-invite.png" alt="Team invite"></a><br><b>Team invite</b><br>A third person joins two others.</td>
   </tr>
 </table>
 
