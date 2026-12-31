@@ -55,7 +55,7 @@ The simulation libraries (engine-independent contracts, the C2SIM-aligned metamo
 
 ## Dionysus widgets
 
-These are the widgets the Rune client has today. Select a picture to see it full size. Widgets take their colours and shapes from the active theme; most pictures show Dafrion dark, the agent components show Yara, and the diagram types show light themes. `run_lookup`, a page that finds one record by its key, has no picture yet.
+These are the widgets the Rune client has today. Select a picture to see it full size. Widgets take their colours and shapes from the active theme; most pictures show Dafrion dark, the agent components and controls show Yara, and the diagram types show light themes. `run_lookup`, a page that finds one record by its key, has no picture yet.
 
 ### Application views
 
@@ -127,6 +127,37 @@ These show a person what an AI agent does and asks. The host application answers
   </tr>
   <tr>
     <td width="25%" valign="top"><a href="clients/dionysus-ui-rune/evidence/components/thinking-loader.png"><img src="clients/dionysus-ui-rune/evidence/components/thinking-loader.png" alt="Thinking loader"></a><br><b>Thinking loader</b><br>What the agent is doing, then how long it took.</td>
+  </tr>
+</table>
+
+### Controls
+
+Inputs and buttons from the same source and gallery as the agent components.
+
+<table>
+  <tr>
+    <td width="25%" valign="top"><a href="clients/dionysus-ui-rune/evidence/components/button.png"><img src="clients/dionysus-ui-rune/evidence/components/button.png" alt="Button"></a><br><b>Button</b><br>Four kinds, with icons, loading and disabled states.</td>
+    <td width="25%" valign="top"><a href="clients/dionysus-ui-rune/evidence/components/icon-button.png"><img src="clients/dionysus-ui-rune/evidence/components/icon-button.png" alt="Icon button"></a><br><b>Icon button</b><br>An icon alone, also as an on and off toggle.</td>
+    <td width="25%" valign="top"><a href="clients/dionysus-ui-rune/evidence/components/checkbox.png"><img src="clients/dionysus-ui-rune/evidence/components/checkbox.png" alt="Checkbox"></a><br><b>Checkbox</b><br>Single, grouped under a parent, or as a card.</td>
+    <td width="25%" valign="top"><a href="clients/dionysus-ui-rune/evidence/components/switch.png"><img src="clients/dionysus-ui-rune/evidence/components/switch.png" alt="Switch"></a><br><b>Switch</b><br>On or off, beside its words or at the end of a row.</td>
+  </tr>
+  <tr>
+    <td width="25%" valign="top"><a href="clients/dionysus-ui-rune/evidence/components/segmented-control.png"><img src="clients/dionysus-ui-rune/evidence/components/segmented-control.png" alt="Segmented control"></a><br><b>Segmented control</b><br>One choice out of a few, as chips, a track or underlined.</td>
+    <td width="25%" valign="top"><a href="clients/dionysus-ui-rune/evidence/components/toggle-group.png"><img src="clients/dionysus-ui-rune/evidence/components/toggle-group.png" alt="Toggle group"></a><br><b>Toggle group</b><br>Any number on, or at most one.</td>
+    <td width="25%" valign="top"><a href="clients/dionysus-ui-rune/evidence/components/select.png"><img src="clients/dionysus-ui-rune/evidence/components/select.png" alt="Select"></a><br><b>Select</b><br>One choice from a list, with icons and second lines.</td>
+    <td width="25%" valign="top"><a href="clients/dionysus-ui-rune/evidence/components/form-field.png"><img src="clients/dionysus-ui-rune/evidence/components/form-field.png" alt="Form field"></a><br><b>Form field</b><br>Label, hint, count and error around any control.</td>
+  </tr>
+  <tr>
+    <td width="25%" valign="top"><a href="clients/dionysus-ui-rune/evidence/components/text-field.png"><img src="clients/dionysus-ui-rune/evidence/components/text-field.png" alt="Text field"></a><br><b>Text field</b><br>One line, with a limit, clear, copy and reveal.</td>
+    <td width="25%" valign="top"><a href="clients/dionysus-ui-rune/evidence/components/text-area.png"><img src="clients/dionysus-ui-rune/evidence/components/text-area.png" alt="Text area"></a><br><b>Text area</b><br>Grows with its text, with a count.</td>
+    <td width="25%" valign="top"><a href="clients/dionysus-ui-rune/evidence/components/number-input.png"><img src="clients/dionysus-ui-rune/evidence/components/number-input.png" alt="Number input"></a><br><b>Number input</b><br>Steps, limits and units.</td>
+    <td width="25%" valign="top"><a href="clients/dionysus-ui-rune/evidence/components/tag-input.png"><img src="clients/dionysus-ui-rune/evidence/components/tag-input.png" alt="Tag input"></a><br><b>Tag input</b><br>Several values, checked as they are added.</td>
+  </tr>
+  <tr>
+    <td width="25%" valign="top"><a href="clients/dionysus-ui-rune/evidence/components/otp-input.png"><img src="clients/dionysus-ui-rune/evidence/components/otp-input.png" alt="One-time code input"></a><br><b>One-time code input</b><br>One box per character, checked when full.</td>
+    <td width="25%" valign="top"><a href="clients/dionysus-ui-rune/evidence/components/date-picker.png"><img src="clients/dionysus-ui-rune/evidence/components/date-picker.png" alt="Date picker"></a><br><b>Date picker</b><br>A day from a calendar.</td>
+    <td width="25%" valign="top"><a href="clients/dionysus-ui-rune/evidence/components/time-picker.png"><img src="clients/dionysus-ui-rune/evidence/components/time-picker.png" alt="Time picker"></a><br><b>Time picker</b><br>Typed or chosen, in 24 or 12 hours.</td>
+    <td width="25%" valign="top"><a href="clients/dionysus-ui-rune/evidence/components/color-picker.png"><img src="clients/dionysus-ui-rune/evidence/components/color-picker.png" alt="Color picker"></a><br><b>Color picker</b><br>Area, hue, opacity, code and swatches.</td>
   </tr>
 </table>
 
