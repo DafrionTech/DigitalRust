@@ -156,7 +156,7 @@ impl<'a, S: 'static> TipsPanel<'a, S> {
             let (at, told, id) = (self.at.clone(), self.on_action.clone(), t.id.clone());
             // The tip's title goes with its action, so "Turn on" alone is never all a screen reader says.
             small_button(k, &t.action, None, if t.primary { Weight::Primary } else { Weight::Secondary }).description(t.title.clone()).on_press_tx(move |s: &mut S, tx| {
-                if let Some(t) = at(s).get_mut(i) {
+                if let Some(t) = at(s).get_mut(i).filter(|t| t.id == id) {
                     t.done = true;
                     tx.focus_when_shown(done_key.clone(), tx.focus_visible());
                     if let Some(f) = &told {

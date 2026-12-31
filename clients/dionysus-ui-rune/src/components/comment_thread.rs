@@ -139,9 +139,11 @@ impl CommentThreadState {
         self.messages.iter().any(|m| ago(was - m.at) != ago(now - m.at))
     }
 
-    /// Keeps the card at its height while the conversation grows.
+    /// Keeps the card at its height while the conversation grows, once it has one worth keeping.
     fn hold(&mut self) {
-        self.held = Some(self.held.unwrap_or(self.tall).clamp(LOWEST, TALLEST));
+        if self.held.is_none() && self.tall >= LOWEST {
+            self.held = Some(self.tall.min(TALLEST));
+        }
     }
 
     fn can_send(&self) -> bool {
@@ -441,5 +443,18 @@ mod tests {
             assert_eq!(ago(s), w, "{s}");
         }
         assert_eq!(["Sam Reed", "🦊 fox", "", "Anna Maria Lind"].map(initials), ["SR", "F", "", "AM"]);
+    }
+
+    #[test]
+    fn a_history_pushed_before_it_is_drawn_gets_its_own_height() {
+        let mut thread = CommentThreadState::new(ThreadAuthor::person("Sam Reed"), []);
+        for i in 0..12 {
+            thread.push(ThreadMessage::new(&format!("m{i}"), ThreadAuthor::person("Ada"), 0.0, "A line."));
+        }
+        assert_eq!(thread.held, None);
+        let mut w = window(Host { thread, told: Vec::new() }, view, |s, now, tx| s.thread.poll(now, tx));
+        w.wait(0.5);
+        w.rt.update(|s, _| s.thread.push(ThreadMessage::new("last", ThreadAuthor::person("Ada"), 0.0, "Last.")));
+        assert_eq!(w.rt.state.thread.held, Some(TALLEST), "then it is held at the height it had");
     }
 }

@@ -165,12 +165,13 @@ impl<'a, S: 'static> StarRating<'a, S> {
     pub fn build(self, k: &Skin) -> El {
         let (max, required) = (self.max, self.required);
         let chosen = self.state.value.map(|v| v.min(max));
-        let shown = self.state.hover.or(chosen).unwrap_or(0);
+        let hover = self.state.hover.filter(|_| !self.disabled);
+        let shown = hover.or(chosen).unwrap_or(0);
         let set = self.setter();
         let side = self.size.star();
         let pad = if self.size == RatingSize::Small { 2.0 } else { 3.0 };
         let stars = (1..=max).map(|i| {
-            let star = star(k, side, if i <= shown { 1.0 } else { 0.0 }, self.state.hover == Some(i));
+            let star = star(k, side, if i <= shown { 1.0 } else { 0.0 }, hover == Some(i));
             // Every star up to the chosen one pops, one after the other.
             let n = if chosen.is_some_and(|c| i <= c) { self.state.chosen } else { 0 };
             let star = play(star, k, n, STAR_POP, f64::from(i - 1) * 0.04);
@@ -186,20 +187,21 @@ impl<'a, S: 'static> StarRating<'a, S> {
                 .focus_selected(i == chosen.unwrap_or(1))
                 .disabled(self.disabled)
                 .child(star);
+            let at = self.at.clone();
+            // Disabled too, so a pointer that leaves meanwhile is not remembered as still there.
+            let e = e.on_hover_change(move |s: &mut S, inside, _| {
+                let r = at(s);
+                if inside {
+                    r.hover = Some(i);
+                } else if r.hover == Some(i) {
+                    r.hover = None;
+                }
+            });
             if self.disabled {
                 return e;
             }
-            let (at, set) = (self.at.clone(), set.clone());
-            ring(e.press_on_return().press_scale(0.9), k, k.geometry.focus_offset)
-                .on_hover_change(move |s: &mut S, inside, _| {
-                    let r = at(s);
-                    if inside {
-                        r.hover = Some(i);
-                    } else if r.hover == Some(i) {
-                        r.hover = None;
-                    }
-                })
-                .on_press_tx(move |s: &mut S, tx| set(s, if chosen == Some(i) && !required { None } else { Some(i) }, tx))
+            let set = set.clone();
+            ring(e.press_on_return().press_scale(0.9), k, k.geometry.focus_offset).on_press_tx(move |s: &mut S, tx| set(s, if chosen == Some(i) && !required { None } else { Some(i) }, tx))
         });
         let e = row().key(self.key.clone()).role("radiogroup").label(self.label.clone()).gap(self.size.gap()).flex_wrap().focus_group().children(stars);
         if self.disabled {
@@ -428,5 +430,21 @@ mod tests {
     fn a_shown_value_is_one_picture() {
         let w = open();
         assert!(w.shows("4.5 out of 5") && w.shows("No rating"), "{:?}", w.read());
+    }
+
+    #[test]
+    fn disabled_stars_show_the_value_and_forget_the_pointer() {
+        type Stars = (StarRatingState, bool);
+        fn view(s: &Stars, _: &mut Cx<Stars>) -> El {
+            col().child(StarRating::new("stars", &s.0, |s: &mut Stars| &mut s.0).disabled(s.1).build(&skin()))
+        }
+        let mut w = window((StarRatingState::default(), false), view, |_, _, _| false);
+        w.press("5 out of 5");
+        assert_eq!(w.rt.state.0.hover, Some(5));
+        w.rt.update(|s, _| s.1 = true);
+        w.rt.frame(0.0);
+        w.rt.pointer_move(400.0, 600.0);
+        w.rt.frame(0.0);
+        assert_eq!(w.rt.state.0.hover, None, "the pointer left while it was disabled");
     }
 }

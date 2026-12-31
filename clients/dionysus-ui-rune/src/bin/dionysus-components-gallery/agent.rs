@@ -47,7 +47,7 @@ impl Demo {
 
 fn tool_calls(s: &Gallery, k: &Skin, _: &mut Vec<El>) -> El {
     let d = &s.agent;
-    let group = ToolCallGroup::new("group", &d.group, |s: &mut Gallery| &mut s.agent.group).style(s.style).on_retry(|s, i, tx| s.agent.group.calls[i].restart(tx.clock())).build(k);
+    let group = ToolCallGroup::new("group", &d.group, |s: &mut Gallery| &mut s.agent.group).style(s.style).on_retry(|s, i, tx| s.agent.group.call_mut(i).into_iter().for_each(|c| c.restart(tx.clock()))).build(k);
     states(k, [state(k, "A group: done, failed and running", group), state(k, "Open, with arguments and result", ToolCallCard::new("call", &d.call, |s: &mut Gallery| &mut s.agent.call).style(s.style).build(k))])
 }
 
