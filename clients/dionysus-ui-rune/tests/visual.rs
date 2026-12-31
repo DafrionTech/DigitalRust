@@ -68,11 +68,16 @@ fn set() -> Vec<(String, Vec<&'static str>)> {
 const CLIENT: &str = env!("CARGO_BIN_EXE_dionysus-ui-rune");
 
 /// Reusable widgets shown in their own gallery binaries: (file name, binary, scene).
-const GALLERIES: [(&str, &str, &str); 46] = [
+const GALLERIES: [(&str, &str, &str); 50] = [
     // DigitalRust #62: ImpactView, a path picked inbound; cycles both ways; baseline against proposed.
     ("impact-db-inbound", env!("CARGO_BIN_EXE_dionysus-impact-gallery"), "db-inbound"),
     ("impact-api-both", env!("CARGO_BIN_EXE_dionysus-impact-gallery"), "api-both"),
     ("impact-compare", env!("CARGO_BIN_EXE_dionysus-impact-gallery"), "compare"),
+    // DigitalRust #60: SemanticCompass, two classifications, a filter, and a large group expanded.
+    ("compass-relationship-light", env!("CARGO_BIN_EXE_dionysus-compass-gallery"), "relationship-light"),
+    ("compass-role-light", env!("CARGO_BIN_EXE_dionysus-compass-gallery"), "role-light"),
+    ("compass-filtered-light", env!("CARGO_BIN_EXE_dionysus-compass-gallery"), "filtered-light"),
+    ("compass-expanded-light", env!("CARGO_BIN_EXE_dionysus-compass-gallery"), "expanded-light"),
     // DigitalRust #97, #99–#104: models and dependencies, one reference each. Wire-heavy figures
     // in the light theme: on dark, lavapipe and a GPU antialias line edges past the tolerance.
     ("class-er", env!("CARGO_BIN_EXE_dionysus-class-gallery"), "er"),

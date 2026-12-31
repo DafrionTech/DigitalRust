@@ -106,6 +106,7 @@ These are widgets of their own rather than catalogue notations.
 |---|---|
 | GalaxyView, a whole graph as clusters (`galaxy`, #61) | ![GalaxyView](../../evidence/galaxy/galaxy-small.png) |
 | ImpactView, dependency traversal (`impact`, #62) | ![ImpactView](../../evidence/impact-gallery/api-both.png) |
+| SemanticCompass, one focus and its neighbours by direction (`compass`, #60) | ![SemanticCompass](../../evidence/compass-gallery/relationship.png) |
 | MatrixView (`matrix`, #78) | ![MatrixView](../../evidence/matrix/security.png) |
 | Crate map (`crate_map`, #177) | ![Crate map](../../evidence/crate-map/crate.png) |
 | ArchitectureCanvas creation from a toolbox (`canvas`, #63) | ![ArchitectureCanvas creation](../../evidence/architecture/create.png) |
