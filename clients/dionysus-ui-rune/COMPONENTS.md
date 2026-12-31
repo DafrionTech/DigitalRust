@@ -151,7 +151,7 @@ which have no way to show it.
 ## The rest of the catalogue
 
 What the UI kit's specification (§3) lists and affectUI has not, decided in
-[ADR-038](../../docs/adr/ADR-038-catalogue-controls.md), proposed. They are in the same gallery.
+[ADR-038](../../docs/adr/ADR-038-catalogue-controls.md), adopted. They are in the same gallery.
 
 | Item | Here | Built on | What it does |
 |---|---|---|---|

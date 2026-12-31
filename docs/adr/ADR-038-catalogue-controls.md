@@ -3,8 +3,8 @@
 - **ID:** ADR-038
 - **Date:** 2026-12-31
 - **Last reviewed revision:** `438af68`
-- **Owner/approver:** Repository owner
-- **Decision status:** Proposed
+- **Owner/approver:** maintainer (approved 2026-12-31)
+- **Decision status:** Adopted, owner approved 2026-12-31
 - **Implementation status:** Implemented in the Rune client; not verified. Paging a server's list and
   choosing a control from the model's type are not decided here (see *Open for the owner*)
 
