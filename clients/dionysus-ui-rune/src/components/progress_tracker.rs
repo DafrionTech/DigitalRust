@@ -210,6 +210,8 @@ impl<'a, S: 'static> ProgressTracker<'a, S> {
         let e = row().key("step").w_full().gap(if roomy { 12.0 } else { 10.0 }).px(10.0).py(if roomy { 8.0 } else { 6.0 }).center_y().radius((k.geometry.radius * 0.6).round());
         let e = super::ring(pressable(e, k, s.label.clone()), k, -k.geometry.focus_width).hover(wash(k)).role("checkbox").checked(s.done);
         let e = e.on_press_tx(move |host: &mut S, tx| {
+            // A press through a screen reader reaches neither observer of the card.
+            at(host).stop();
             let Some(step) = at(host).steps.iter_mut().find(|s| s.id == id) else { return };
             step.done = !step.done;
             let done = step.done;

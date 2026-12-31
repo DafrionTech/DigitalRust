@@ -180,7 +180,9 @@ impl<'a, S: 'static> DecisionInbox<'a, S> {
             Stage::Answered(answer, _) => {
                 let words = if *answer == Answer::Primary { &d.primary } else { &d.secondary };
                 let ink = k.c.success.fg;
-                row().key("answer").min_h(28.0).pl(8.0).pr(10.0).py(4.0).gap(6.0).center_y().radius((k.geometry.radius - 2.0).max(4.0)).fill(soft(k, ink)).transition(rise(k, 3.0)).role("status").live_region(LiveRegion::Polite).label(words.clone()).child(glyph(&icons::DONE, 16.0, ink)).child(text(words.clone()).font(ui(500.0)).color(ink).a11y_hidden())
+                // It takes the keyboard's focus from the button it replaces, so a second Return does not
+                // answer the next decision.
+                row().key(self.answer_key(&d.id)).focusable(true).tab_index(-1).no_focus_ring().min_h(28.0).pl(8.0).pr(10.0).py(4.0).gap(6.0).center_y().radius((k.geometry.radius - 2.0).max(4.0)).fill(soft(k, ink)).transition(rise(k, 3.0)).role("status").live_region(LiveRegion::Polite).label(words.clone()).child(glyph(&icons::DONE, 16.0, ink)).child(text(words.clone()).font(ui(500.0)).color(ink).a11y_hidden())
             }
             _ => row().key("answers").flex_wrap().gap(8.0).child(self.button(d, Answer::Primary, k)).child(self.button(d, Answer::Secondary, k)),
         };
@@ -197,17 +199,21 @@ impl<'a, S: 'static> DecisionInbox<'a, S> {
             .child(fold(k, "body", true, || col().w_full().gap(12.0).children(detail).child(row().child(actions))))
     }
 
+    fn answer_key(&self, id: &str) -> String {
+        format!("{}-{id}-answer", self.key)
+    }
+
     fn button(&self, d: &Decision, answer: Answer, k: &Skin) -> El {
         let (words, weight) = match answer {
             Answer::Primary => (&d.primary, Weight::Primary),
             Answer::Secondary => (&d.secondary, Weight::Secondary),
         };
-        let (at, id, told) = (self.at.clone(), d.id.clone(), self.on_decide.clone());
+        let (at, id, told, shown) = (self.at.clone(), d.id.clone(), self.on_decide.clone(), self.answer_key(&d.id));
         // The question goes with the answer, so "Renew" alone is never all a screen reader says.
         small_button(k, words, None, weight).description(d.title.clone()).on_press_tx(move |s: &mut S, tx| {
-            if let Some(d) = at(s).answer(&id, answer, tx)
-                && let Some(f) = &told
-            {
+            let Some(d) = at(s).answer(&id, answer, tx) else { return };
+            tx.focus_when_shown(shown.clone(), tx.focus_visible());
+            if let Some(f) = &told {
                 f(s, &d, answer, tx);
             }
         })
@@ -264,5 +270,16 @@ mod tests {
         assert_eq!(w.rt.state.told.iter().map(|(id, a)| (id.as_str(), *a)).collect::<Vec<_>>(), [("roll", Answer::Secondary), ("renew", Answer::Secondary), ("access", Answer::Secondary)]);
         w.wait(2.0);
         assert!(w.shows("All caught up") && w.shows("Nothing waiting on you"), "{:?}", w.read());
+    }
+
+    #[test]
+    fn a_second_return_does_not_answer_the_next_decision() {
+        let mut w = open();
+        w.tab_to("Roll out");
+        w.key(Key::Enter);
+        w.key(Key::Enter);
+        assert_eq!(w.rt.state.told.len(), 1, "{:?}", w.rt.state.told);
+        w.key(Key::Tab);
+        assert_eq!(w.focused(), "Renew", "Tab goes on from the answer");
     }
 }

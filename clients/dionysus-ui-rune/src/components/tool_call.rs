@@ -9,8 +9,9 @@ use crate::render::Skin;
 use rune::{El, Icon, ScrollSpec, Tx, col, el, rich, row, text};
 use std::rc::Rc;
 
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, Default, PartialEq)]
 pub enum ToolStatus {
+    #[default]
     Running,
     Success,
     /// Why it failed, in words for the person.
@@ -37,7 +38,7 @@ impl Payload {
 
 /// One call, as the host reports it, and whether its card is open. Times are the frame clock's
 /// ([`Tx::clock`]).
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, Default)]
 pub struct ToolCall {
     /// As the agent calls it: `search_web`.
     pub name: String,
@@ -58,7 +59,7 @@ pub struct ToolCall {
 impl ToolCall {
     /// A call that runs now; the first poll starts its timer.
     pub fn running(name: &str, summary: &str) -> ToolCall {
-        ToolCall { name: name.into(), summary: summary.into(), icon: None, status: ToolStatus::Running, args: None, result: None, since: None, seconds: None, open: false, opened_itself: false }
+        ToolCall { name: name.into(), summary: summary.into(), ..ToolCall::default() }
     }
 
     /// A call from a history that took `seconds`.
@@ -340,17 +341,38 @@ fn tile(k: &Skin, icon: Option<&'static Icon>, style: Style, size: f32) -> El {
 /// Several calls folded into one line: "Used 3 tools · 1 failed · 2.4s".
 #[derive(Clone, Debug, Default)]
 pub struct ToolGroup {
-    pub calls: Vec<ToolCall>,
+    calls: Vec<ToolCall>,
     pub open: bool,
     /// Seconds spent with a tool running, over all stretches.
     busy: f64,
     last: Option<f64>,
+    /// Takes what an earlier frame's card still says after the host dropped its call.
+    dropped: ToolCall,
 }
 
 impl ToolGroup {
     pub fn new(calls: Vec<ToolCall>) -> ToolGroup {
         let busy = calls.iter().filter_map(|c| c.seconds).sum();
-        ToolGroup { calls, open: false, busy, last: None }
+        ToolGroup { calls, busy, ..ToolGroup::default() }
+    }
+
+    pub fn calls(&self) -> &[ToolCall] {
+        &self.calls
+    }
+
+    /// Call `i`, to say how it goes on.
+    pub fn call_mut(&mut self, i: usize) -> Option<&mut ToolCall> {
+        self.calls.get_mut(i)
+    }
+
+    pub fn push(&mut self, call: ToolCall) {
+        self.busy += call.seconds.unwrap_or(0.0);
+        self.calls.push(call);
+    }
+
+    /// Drops the calls and their time, for the next run.
+    pub fn clear(&mut self) {
+        *self = ToolGroup { open: self.open, ..ToolGroup::default() };
     }
 
     fn running(&self) -> bool {
@@ -359,7 +381,8 @@ impl ToolGroup {
 
     pub fn poll(&mut self, now: f64, tx: &mut Tx) -> bool {
         let running = self.running();
-        if let (true, Some(last)) = (running, self.last) {
+        // Also when the last call has just ended: it ran since the poll before.
+        if let Some(last) = self.last {
             self.busy += now - last;
         }
         self.last = running.then_some(now);
@@ -433,9 +456,18 @@ impl<'a, S: 'static> ToolCallGroup<'a, S> {
         let list = fold(k, list_key, g.open, || {
             col().key("cards").w_full().gap(8.0).pt(8.0).children(g.calls.iter().enumerate().map(|(i, c)| {
                 let at = self.at.clone();
-                let mut card = ToolCallCard::new(format!("{}-{i}", self.key), c, move |s: &mut S| &mut at(s).calls[i]).style(self.style);
+                let mut card = ToolCallCard::new(format!("{}-{i}", self.key), c, move |s: &mut S| {
+                    let g = at(s);
+                    g.calls.get_mut(i).unwrap_or(&mut g.dropped)
+                })
+                .style(self.style);
                 if let Some(f) = self.on_retry.clone() {
-                    card = card.on_retry(move |s, tx| f(s, i, tx));
+                    let at = self.at.clone();
+                    card = card.on_retry(move |s, tx| {
+                        if i < at(s).calls.len() {
+                            f(s, i, tx);
+                        }
+                    });
                 }
                 card.build(k)
             }))
@@ -462,6 +494,8 @@ enum Want {
 /// tool's words in brackets must stay as they came. Only the space between tokens changes, so every
 /// number and escape stays as the tool wrote it.
 fn pretty_json(text: &str) -> Option<String> {
+    // Each level widens every line in it, so text nested deeper than people read stays as it is.
+    const DEEPEST: usize = 128;
     let t = text.trim();
     if !t.starts_with(['{', '[']) {
         return None;
@@ -503,6 +537,7 @@ fn pretty_json(text: &str) -> Option<String> {
                     new_line(&mut out, open.len());
                 }
                 if c == '{' || c == '[' {
+                    (open.len() < DEEPEST).then_some(())?;
                     out.push(c);
                     open.push(if c == '{' { '}' } else { ']' });
                     want = if c == '{' { Want::FirstName } else { Want::First };
@@ -580,6 +615,8 @@ mod tests {
         for not in not {
             assert_eq!(pretty_json(not), None, "{not}");
         }
+        assert!(pretty_json(&("[".repeat(100) + &"]".repeat(100))).is_some());
+        assert_eq!(pretty_json(&"[".repeat(50_000)), None, "and at once");
         let words = "[hello   world]";
         assert_eq!(Payload::new(words).text, words, "what is copied is what the tool wrote");
     }
@@ -590,7 +627,7 @@ mod tests {
         w.wait(1.25);
         assert!(w.shows("1.2s") && w.shows("Using tools…"), "{:?}", w.drawn());
         let now = w.now;
-        w.rt.update(|s, _| s.group.calls[0].succeed("found", now));
+        w.rt.update(|s, _| s.group.call_mut(0).unwrap().succeed("found", now));
         w.wait(0.5);
         assert!(w.shows("Used 1 tool") && w.shows("search_web finished"), "{:?}", w.read());
         let shown = w.drawn();
@@ -603,12 +640,12 @@ mod tests {
         let mut w = open(vec![ToolCall::running("fetch_page", "Reading").args(r#"{"url":"example.com"}"#)]);
         w.wait(0.2);
         let now = w.now;
-        w.rt.update(|s, _| s.group.calls[0].fail("Timed out after 8s", now));
+        w.rt.update(|s, _| s.group.call_mut(0).unwrap().fail("Timed out after 8s", now));
         w.wait(0.6);
         assert!(w.shows("Timed out after 8s") && w.shows("Arguments") && w.shows("1 failed"), "{:?}", w.read());
         w.press("Retry");
         assert_eq!(w.rt.state.retried, [0]);
-        w.rt.update(|s, tx| s.group.calls[0].restart(tx.clock()));
+        w.rt.update(|s, tx| s.group.call_mut(0).unwrap().restart(tx.clock()));
         w.wait(0.6);
         assert!(!w.shows("Arguments"), "it opened itself, so it closes itself");
     }
@@ -636,5 +673,36 @@ mod tests {
         assert!(w.shows("Copied"));
         w.wait(1.6);
         assert!(!w.shows("Copied"), "the tick goes after a moment");
+    }
+
+    #[test]
+    fn a_groups_time_is_that_of_its_calls() {
+        let mut g = ToolGroup::default();
+        g.push(ToolCall::finished("search", "", 2.4, "found"));
+        assert_eq!((g.busy, g.calls().len()), (2.4, 1));
+        g.clear();
+        assert_eq!((g.busy, g.calls().len()), (0.0, 0));
+        let mut w = open(vec![ToolCall::running("search", "")]);
+        w.wait(0.05);
+        // No poll for a while, as with a look that animates nothing; then the call ends.
+        w.now += 0.4;
+        let now = w.now;
+        w.rt.update(|s, _| s.group.call_mut(0).unwrap().succeed("found", now));
+        w.wait(0.01);
+        let (all, one) = (w.rt.state.group.busy, w.rt.state.group.calls()[0].seconds.unwrap());
+        assert!((all - one).abs() < 0.1, "{all} for a call of {one}");
+    }
+
+    #[test]
+    fn a_press_on_a_call_the_host_drops_meanwhile_does_nothing() {
+        let mut w = open(vec![ToolCall::finished("search", "", 2.4, "found"), ToolCall::finished("read", "", 1.0, "text")]);
+        let r = w.rt.elements().into_iter().rfind(|e| e.label.as_deref().is_some_and(|l| l.starts_with("read"))).expect("the second card").rect;
+        let (x, y) = (r[0] + r[2] / 2.0, r[1] + r[3] / 2.0);
+        w.rt.pointer_move(x, y);
+        w.rt.pointer_down(x, y);
+        w.rt.pointer_up(x, y);
+        w.rt.update(|s, _| s.group = ToolGroup::default());
+        w.rt.frame(0.0);
+        assert!(w.rt.state.group.calls().is_empty());
     }
 }

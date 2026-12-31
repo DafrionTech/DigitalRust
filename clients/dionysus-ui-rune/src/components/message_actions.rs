@@ -216,6 +216,8 @@ impl<'a, S: 'static> MessageActions<'a, S> {
     }
 
     /// Ends Read aloud by itself after `seconds`, for a host whose player does not say when it ended.
+    /// A poll ends it, which cannot call [`MessageActions::on_speak`]: a host whose player may still
+    /// run then looks at [`MessageActionsState::speaking`] after the poll and stops it.
     pub fn speak_for(mut self, seconds: f64) -> Self {
         self.speak_for = Some(seconds);
         self
@@ -280,7 +282,10 @@ impl<'a, S: 'static> MessageActions<'a, S> {
         let mark = glyph(&REDO, 16.0, if busy { k.c.text_strong } else { k.c.text_weak });
         let mark = if busy && k.motion.continuous { mark.key("busy").looping(LoopSpec::rotation(0.9)) } else { play(mark, k, st.spins, SPIN, 0.0) };
         let (at, ask) = (self.at.clone(), self.on_regenerate.clone());
-        let b = button(k, "regenerate", "Regenerate response", if busy { "Writing…" } else { "Regenerate" }, false).busy(busy).child(mark).on_press_tx(move |s: &mut S, tx| {
+        let b = button(k, "regenerate", "Regenerate response", if busy { "Writing…" } else { "Regenerate" }, false).busy(busy).aria_disabled(busy).child(mark).on_press_tx(move |s: &mut S, tx| {
+            if at(s).regenerating {
+                return;
+            }
             at(s).spins += 1;
             tx.announce("Regenerating", LiveRegion::Polite);
             if let Some(f) = &ask {
@@ -489,13 +494,17 @@ mod tests {
         told: Vec<Feedback>,
         versions: Vec<usize>,
         spoke: Vec<bool>,
+        asked: usize,
     }
 
     fn view(s: &Host, _: &mut Cx<Host>) -> El {
         let k = &skin();
         let bar = MessageActions::new("bar", "Two words", &s.bar, |s: &mut Host| &mut s.bar)
             .speak_for(reading_time("Two words"))
-            .on_regenerate(|s, _| s.bar.set_regenerating(true))
+            .on_regenerate(|s, _| {
+                s.asked += 1;
+                s.bar.set_regenerating(true);
+            })
             .on_version(|s, v, _| s.versions.push(v))
             .on_feedback(|s, f, _| s.told.push(f))
             .on_speak(|s, on, _| s.spoke.push(on));
@@ -512,6 +521,8 @@ mod tests {
         assert!(!w.shows("Next version"), "one version needs no switcher");
         w.press("Good response");
         w.press("Regenerate response");
+        w.press("Regenerate response");
+        assert_eq!(w.rt.state.asked, 1, "nothing more is asked for while one is written");
         w.rt.update(|s, _| s.bar.add_version());
         w.wait(1.0);
         assert!(w.shows("Version 2 of 2") && w.drawn().contains(&"Answer 2".to_owned()), "{:?}", w.drawn());

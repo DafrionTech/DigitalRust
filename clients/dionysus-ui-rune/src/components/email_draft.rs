@@ -99,9 +99,11 @@ pub struct EmailDraftState {
 }
 
 impl EmailDraftState {
-    /// To the first of `contacts`, in the first of `tones`.
+    /// To the first of `contacts` that has an address, in the first of `tones`.
     pub fn new(contacts: impl IntoIterator<Item = Contact>, tones: impl IntoIterator<Item = Tone>) -> EmailDraftState {
-        EmailDraftState { contacts: contacts.into_iter().collect(), tones: tones.into_iter().collect(), ..EmailDraftState::default() }
+        let contacts: Vec<Contact> = contacts.into_iter().collect();
+        let to = contacts.iter().position(|c| !c.email.is_empty()).unwrap_or(0);
+        EmailDraftState { contacts, to, tones: tones.into_iter().collect(), ..EmailDraftState::default() }
     }
 
     pub fn attachment(mut self, file: &str) -> Self {
@@ -167,7 +169,7 @@ impl EmailDraftState {
 
     /// Sends to contact `i`; in text the person changed, the old names become the new ones.
     fn pick_contact(&mut self, i: usize) {
-        let Some(new) = self.contacts.get(i).cloned() else { return };
+        let Some(new) = self.contacts.get(i).filter(|c| !c.email.is_empty()).cloned() else { return };
         if self.is_own() {
             let old = self.contacts[self.to].clone();
             self.typed = TextEdit::new(rename(&self.typed.text, &old, &new));
@@ -363,8 +365,9 @@ impl<'a, S: 'static> EmailDraft<'a, S> {
             .children(address.map(El::a11y_hidden))
             .child(super::chevron(k, st.choosing));
         let options = st.contacts.iter().enumerate().map(|(i, c)| {
-            let on = i == st.to;
+            let (on, off) = (i == st.to, c.email.is_empty());
             let at = self.at.clone();
+            let address = if off { "No address" } else { &c.email };
             row()
                 .key(format!("contact{i}"))
                 .w_full()
@@ -374,16 +377,18 @@ impl<'a, S: 'static> EmailDraft<'a, S> {
                 .center_y()
                 .radius(6.0)
                 .role("option")
-                .label(format!("{}, {}", c.name, c.email))
+                .label(format!("{}, {address}", c.name))
                 .checked(on)
+                .disabled(off)
+                .opacity(if off { 0.5 } else { 1.0 })
                 .position_in_set(i + 1, st.contacts.len())
-                .focusable(true)
+                .focusable(!off)
                 .focus_selected(on)
                 .press_on_return()
                 .focus_highlight(wash(k))
                 .on_press(move |s: &mut S| at(s).pick_contact(i))
                 .child(el().size(28.0, 28.0).center().radius(6.0).fill(k.c.text_strong.alpha(0.08)).a11y_hidden().child(text(initials(&c.name)).font(TextStyle::new(10.0, 600.0)).color(k.c.text_weak)))
-                .child(col().grow(1.0).min_w(0.0).a11y_hidden().child(text(c.name.clone()).font(ui(400.0)).color(k.c.text_strong).wrap()).child(text(c.email.clone()).font(small(400.0)).color(k.c.text_weak).truncate()))
+                .child(col().grow(1.0).min_w(0.0).a11y_hidden().child(text(c.name.clone()).font(ui(400.0)).color(k.c.text_strong).wrap()).child(text(address.to_owned()).font(small(400.0)).color(k.c.text_weak).truncate()))
                 .children(on.then(|| glyph(&TICK, 16.0, k.accent)))
         });
         // A kit popover leaves the focus where it was; a menu takes it, and gives it back.
@@ -659,5 +664,19 @@ mod tests {
         let (old, new) = (Contact::new("Jo Lee", ""), Contact::new("Émile Roy", ""));
         assert_eq!(rename("Jo, John and Jo Lee met Joe. Jo", &old, &new), "Émile, John and Émile Roy met Joe. Émile");
         assert_eq!(rename("Hi all", &Contact::default(), &new), "Hi all");
+    }
+
+    #[test]
+    fn a_contact_without_an_address_is_never_the_recipient() {
+        let mut w = open(&[("No Mail", ""), ("Jonas Weber", "jonas@example.com")]);
+        w.press("Recipient: Jonas Weber");
+        w.wait(0.3);
+        assert!(w.shows("No Mail, No address"), "{:?}", w.read());
+        w.press("No Mail, No address");
+        w.key(Key::Escape);
+        w.wait(0.3);
+        assert!(w.shows("Recipient: Jonas Weber"), "{:?}", w.read());
+        w.press("Send email");
+        assert_eq!(w.rt.state.sent[0].to.email, "jonas@example.com");
     }
 }
