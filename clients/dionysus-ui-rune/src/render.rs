@@ -171,6 +171,7 @@ pub fn poll(s: &mut Ui, now: f64, tx: &mut Tx) -> bool {
 }
 
 /// A [`Look`] mapped onto rune-kit's token schema (`Kit`), with what the kit has no slot for.
+#[derive(Clone)]
 pub struct Skin {
     pub kit: Kit,
     pub look: Look,

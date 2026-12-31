@@ -55,6 +55,7 @@ A standalone project that uses this crate from crates.io is in [`examples/dionys
 - **Editing:** presentation edits stay local. Semantic changes are typed proposals that your host accepts, refuses or reports as stale, and undo is the inverse proposal. The class model and ArchitectureCanvas edit this way, and `editing::DiagramEditor` gives catalogue diagrams linked to model elements one editing interface (ADR-023). The [editing matrix](https://github.com/DafrionTech/DigitalRust/blob/main/clients/dionysus-ui-rune/crates/dionysus-visualization/EDITING.md) says what each type supports and what is partial or read-only.
 - **Catalogue:** 51 notations across structure and architecture, models and dependencies, flow and process, hierarchy and sets, planning and time, data charts, and strategy and spatial. Each figure reports in `notes` where it exceeds its notation's budget or left something out.
 - **Views:** GalaxyView for large graphs, ImpactView for dependency traversal and comparison, MatrixView, and the crate map.
+- **Situational awareness:** a map camera that needs no map engine and no network, and a team's picture put in order: calls for help first, then where everyone is and how old each report is. No map data is included.
 
 ## Limitations
 
