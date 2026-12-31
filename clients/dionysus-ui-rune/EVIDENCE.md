@@ -1022,7 +1022,7 @@ frames in four minutes; the figure now finds cycles once and looks cells up by p
 drawing only the cells on screen, which would change the canvas's tab order and accessibility tree
 for every figure.
 
-## Components after affectUI (ADR-033, proposed)
+## Components after affectUI (ADR-033)
 
 `cargo run --bin dionysus-components-gallery` shows every item with its states in every theme;
 `COMPONENTS.md` maps the items and says what differs from the original. `bash evidence.sh` captures

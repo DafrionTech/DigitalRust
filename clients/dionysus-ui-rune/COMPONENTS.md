@@ -3,7 +3,7 @@
 `dionysus_ui_rune::components` rebuilds the free items of [affectUI](https://github.com/flohoeller/affectui)
 (React, MIT, Copyright (c) 2026 Florian Höller, adfects) as native Rune widgets, read at revision
 `c4ca5e1f`. The notice is in `src/components/AFFECTUI-LICENSE`. The decision is
-[ADR-033](../../docs/adr/ADR-033-affectui-components.md), proposed.
+[ADR-033](../../docs/adr/ADR-033-affectui-components.md), adopted.
 
 - **What follows the original:** what an item shows, its states, keys, timings and icon drawings.
 - **What comes from Dionysus:** colours, radii and type, through `Skin` from `dionysus-theme`, so every
