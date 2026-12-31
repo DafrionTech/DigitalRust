@@ -162,8 +162,9 @@ editing and exchange on the map (#190)". The first is ticked when all of this is
 
 **Not verified by this ADR:** any of the above. In particular frame times, memory, the size of a schema 4 pack
 (Protomaps' server is not reachable from the machine this was written on, so none was read), the build
-with `pmtiles` added, Windows and Android, and whether one pack really serves both applications. Reticulum Mobile's plan was read, the discussion
-under its #243 was not (GitHub's page could not be fetched), so a later decision there may be missing.
+with `pmtiles` added, Windows and Android, and whether one pack really serves both applications. Reticulum Mobile's plan
+was read; the discussion under its #243 was not (GitHub's page could not be fetched), so a later decision
+there may be missing.
 
 ## Owner decisions
 
