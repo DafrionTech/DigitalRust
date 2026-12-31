@@ -53,6 +53,7 @@
 //! - Interaction: [`hit`], [`Selection`], [`Viewport`], [`select`] for multi-selection and
 //!   keyboard navigation, [`edit`] and [`editing`] for edits the host answers.
 //! - Large graphs and analysis: [`galaxy`], [`impact`], [`matrix`], [`crate_map`].
+//! - Maps and situational awareness: [`map`], [`situation`].
 //!
 //! # The public API
 //!
@@ -78,6 +79,7 @@
 //! | Quadrant, Wardley map, exploded and plan axonometrics | [`strategy::Quadrant`], [`strategy::Wardley`], [`strategy::Exploded`], [`strategy::Plan`] | [`strategy`] |
 //! | Two sets compared cell by cell | [`matrix::MatrixData`] | [`matrix::figure`] |
 //! | A workspace's crates | [`crate_map::CrateMap`] | [`crate_map::figure`] |
+//! | A team, events and markers on a map | [`situation::Situation`], [`map::BaseMap`] | [`map::Camera::fit`], [`situation::marks`] |
 //! | A saved diagram of model elements | [`linked::Roles`] and [`linked::Model`], or [`flow_edit::FlowBinding`] | [`linked::build`], [`flow_edit::FlowEditor`] |
 //!
 //! The catalogue's builders check what they are given and return `Err` with a reason a person can
@@ -265,6 +267,8 @@ pub mod charts;
 pub mod strategy;
 pub mod crate_map;
 pub mod matrix;
+pub mod map;
+pub mod situation;
 
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
 /// A point: world points in a [`Layout`], screen points after [`Viewport::to_screen`].

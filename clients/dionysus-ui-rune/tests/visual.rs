@@ -204,6 +204,9 @@ const COMPONENTS: [&str; 77] = [
     "tree-view",
 ];
 
+/// The Situational Awareness template (ADR-036), its clock held at the exercise's moment.
+const SITUATIONS: [&str; 6] = ["exercise", "exercise-r3akt", "mayday-r3akt", "out-of-reach", "drone", "empty"];
+
 fn capture(exe: &str, args: &[&str], out: &Path) {
     // An empty configuration directory of its own: no saved setting of the person running the
     // tests changes a capture, and no capture writes into theirs.
@@ -254,6 +257,7 @@ fn reference_screenshots_are_stable() {
     let fresh: PathBuf = std::env::temp_dir().join(format!("duk-visual-{}", std::process::id()));
     std::fs::create_dir_all(if bless { &committed } else { &fresh }).unwrap();
     let galleries = GALLERIES.iter().map(|&(name, exe, scene)| (name.to_owned(), exe, vec!["--scene", scene]));
+    let situations = SITUATIONS.iter().map(|&scene| (format!("situation-{scene}"), env!("CARGO_BIN_EXE_dionysus-situation-gallery"), vec!["--scene", scene, "--bare", "--still"]));
     let components = COMPONENTS.iter().map(|&item| {
         let mut args = vec!["--item", item, "--look", "enterprise", "--light", "--still", "--size", "640x900"];
         // These two are nothing until they are open.
@@ -264,7 +268,7 @@ fn reference_screenshots_are_stable() {
         }
         (format!("component-{item}-light"), env!("CARGO_BIN_EXE_dionysus-components-gallery"), args)
     });
-    let all: Vec<(String, &str, Vec<&str>)> = set().into_iter().map(|(name, args)| (name, CLIENT, args)).chain(galleries).chain(components).collect();
+    let all: Vec<(String, &str, Vec<&str>)> = set().into_iter().map(|(name, args)| (name, CLIENT, args)).chain(galleries).chain(situations).chain(components).collect();
     // Each capture is a process of its own, so as many run at once as there are processors.
     let (next, report) = (AtomicUsize::new(0), Mutex::new(Vec::new()));
     std::thread::scope(|s| {

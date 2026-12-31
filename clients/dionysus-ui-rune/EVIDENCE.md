@@ -1052,6 +1052,25 @@ one open.
 | Deletes of the client itself with undo; the palette in the client | **Shown** | `src/tests/told.rs`, `removed_and_deleted_entities_come_back_over_http`; `work-undo.png`, `palette.png` (ADR-035) |
 | A real screen reader, touch, macOS and Windows, use in a product | **Not checked** | |
 
+## Situational Awareness (ADR-036)
+
+`cargo run --bin dionysus-situation-gallery` shows an invented exercise on an invented island; its
+bar cuts the link, lets time pass and changes the theme. `bash evidence.sh` captures its scenes.
+
+| Check | Result | Evidence |
+|---|---|---|
+| Calls for help stand first and no layer switch, search or group hides one | **Shown** | `exercise.png`, `layers.png`; test `no_switch_or_search_hides_a_call_for_help` |
+| Earlier data is marked with its time and never shown as current (rule 4.3) | **Shown** | `out-of-reach.png`, `silent.png`; test `an_earlier_picture_is_never_shown_as_the_present_one` |
+| Waiting, empty and "nothing matches" read differently | **Shown** | `waiting.png`, `empty.png`; test `nothing_received_yet_is_not_an_empty_picture` |
+| Only what is known to be allowed is offered | **Shown** | Test `a_picked_report_shows_its_age_and_only_what_is_allowed` |
+| Works with no base map and no network | **Shown** | `grid.png` |
+| Marks, switches and lists by keyboard; controls of at least 44 points | **Shown** | Tests in `src/map_view.rs` and `src/situation_view/tests.rs`, headless |
+| A narrow window | **Shown** | `exercise-narrow.png`, `out-of-reach-narrow.png` |
+| 400 people more than fit are grouped, none lost | **Shown** | `crowd.png`; test `two_thousand_items_are_grouped_without_losing_one` |
+| Screenshot regression reference | **Shown** | `tests/visual.rs`, six scenes |
+| Time to build and lay out a frame while the map zooms, without drawing | **Measured** | Median 2 ms for the exercise, 10 ms with 400 more people, 28 ms with 2,000; release build, headless, cloud machine, 120 frames each |
+| Live data, a real base map, frame times in a window, touch, a real screen reader, a design review | **Not checked** | |
+
 ## Known limits in this client (marked `shortcut:` in the code)
 
 - GalaxyView: every star of the frame it is given is an element (`galaxy_view.rs`); a host with a large graph passes `Frame::visible`; a cluster's slots are never reused, so heavy churn grows its rim (`galaxy.rs`).

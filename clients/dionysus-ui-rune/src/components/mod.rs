@@ -148,13 +148,15 @@ pub enum Style {
     Tray,
 }
 
-/// How tall a control is: a button is 24, 28 or 32 points, a field 4 more.
+/// How tall a control is: a button is 24, 28, 32 or, for a finger, 44 points; a field 4 more.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum Size {
     Small,
     #[default]
     Medium,
     Large,
+    /// The theme's touch target, for a screen used in the field, with a gloved hand too.
+    Touch,
 }
 
 impl Size {
@@ -164,6 +166,7 @@ impl Size {
             Size::Small => (24.0, 8.0, 14.0),
             Size::Medium => (28.0, 10.0, 16.0),
             Size::Large => (32.0, 12.0, 16.0),
+            Size::Touch => (dionysus_theme::TOUCH_TARGET, 16.0, 18.0),
         }
     }
 

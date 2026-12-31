@@ -37,6 +37,8 @@ mod http;
 pub mod impact_view;
 /// MatrixView: two sets of elements compared cell by cell (#78).
 pub mod matrix_view;
+/// MapCanvas: a map of host data on host ground (ADR-036).
+pub mod map_view;
 mod lookup;
 pub mod picture;
 #[cfg(test)]
@@ -45,6 +47,8 @@ mod pressed;
 pub mod render;
 pub mod settings;
 mod settings_page;
+/// The Situational Awareness template: a map, what calls for help and how old each report is (ADR-036).
+pub mod situation_view;
 pub mod transport;
 pub mod validation;
 #[cfg(test)]

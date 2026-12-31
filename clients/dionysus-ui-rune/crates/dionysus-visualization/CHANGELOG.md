@@ -4,6 +4,11 @@ Releases of `dionysus-visualization` on crates.io. While the version is 0.x, a b
 
 ## Unreleased
 
+### Added
+
+- `map`: a Web Mercator camera with pan, zoom, fit, scale bar, grid and tile addresses, clipping of areas and lines to the window, across the date line too, and `BaseMap`, the ground of a map as shapes. No map data is included.
+- `situation`: a host's picture of a team, events, markers and zones, put in order for a view: calls for help first, how old each report is, what lies together at a zoom, and which names fit. `situation::example` is an invented exercise on an invented island. ADR-036 describes both modules.
+
 ### Fixed
 
 - In a linked diagram, an element that lacks a value or link its type needs no longer leaves the whole figure undrawn. The rest is drawn, the element is a dashed box under it that can be selected and completed, and `Figure::notes` says what it lacks. `linked::build` returns that figure where it returned an error. This applies to the 21 types with note 4 in `EDITING.md`.

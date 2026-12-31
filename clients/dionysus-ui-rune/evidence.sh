@@ -125,6 +125,14 @@ for item in $(target/debug/dionysus-components-gallery --list); do
     env -u DISPLAY -u WAYLAND_DISPLAY target/debug/dionysus-components-gallery --item $item --look ${look%%:*} $( [ "${look##*:}" ] && echo --light ) $more --size 640x900 --settle --snap $e/components/$item${look##*:}.png > /dev/null
   done
 done
+# Situational Awareness (ADR-036): every scene of the invented exercise, and two in a narrow window.
+mkdir -p $e/situation
+for scene in exercise exercise-r3akt exercise-dafrion mayday mayday-r3akt silent drone out-of-reach out-of-reach-r3akt waiting empty grid layers search crowd; do
+  env -u DISPLAY -u WAYLAND_DISPLAY target/debug/dionysus-situation-gallery --scene $scene --bare --still --settle --snap $e/situation/$scene.png > /dev/null
+done
+for scene in exercise out-of-reach; do
+  env -u DISPLAY -u WAYLAND_DISPLAY target/debug/dionysus-situation-gallery --scene $scene --bare --still --size 420x860 --settle --snap $e/situation/$scene-narrow.png > /dev/null
+done
 # Visual certification (Phase 5): the reference screenshots in evidence/visual/ (tests/visual.rs).
 DUK_BLESS=1 cargo test --test visual
 cargo test 2>&1 | grep -E '^test |test result' > $e/tests.txt
