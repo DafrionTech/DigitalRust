@@ -1,17 +1,14 @@
 //! The component gallery: every component rebuilt from affectUI (`COMPONENTS.md`) with its states,
 //! live, in every theme. Sample content is invented.
 //! `cargo run --bin dionysus-components-gallery`; headless: `-- --item tool-call-card --snap out.png`,
-//! with `--look yara|enterprise|dafrion|…`, `--light`, `--tray`, `--still` and `--at SECONDS`.
+//! with `--look yara|enterprise|dafrion|…`, `--light`, `--tray`, `--still` and `--at SECONDS`;
+//! `-- --list` prints the items.
 
 #![forbid(unsafe_code)]
 
 mod agent;
-mod controls;
 mod conversation;
-mod display;
 mod feedback;
-mod moving;
-mod overlays;
 
 use dionysus_theme::{Appearance, Look, ThemeId};
 use dionysus_ui_rune::components::{Style, small, ui};
@@ -34,10 +31,6 @@ const GROUPS: &[(&str, &[Item])] = &[
     ("Agent", agent::ITEMS),
     ("Reports", feedback::ITEMS),
     ("Conversation", conversation::ITEMS),
-    ("Controls", controls::ITEMS),
-    ("Display", display::ITEMS),
-    ("Overlays", overlays::ITEMS),
-    ("Motion and pictures", moving::ITEMS),
 ];
 
 pub struct Gallery {
@@ -49,10 +42,6 @@ pub struct Gallery {
     agent: agent::Demo,
     feedback: feedback::Demo,
     conversation: conversation::Demo,
-    controls: controls::Demo,
-    display: display::Demo,
-    overlays: overlays::Demo,
-    moving: moving::Demo,
 }
 
 fn items() -> impl Iterator<Item = &'static Item> {
@@ -67,12 +56,12 @@ fn init() -> Gallery {
     let mut look = Look::new(theme, if on("--light") { Appearance::Light } else { Appearance::Dark });
     look.motion.energy_saving = on("--still");
     let item = value("--item").map(|want| items().find(|i| i.slug == want).unwrap_or_else(|| panic!("no item {want}")).slug);
-    Gallery { look, style: if on("--tray") { Style::Tray } else { Style::Clean }, item: item.unwrap_or(GROUPS[0].1[0].slug), bare: item.is_some(), agent: agent::Demo::default(), feedback: feedback::Demo::default(), conversation: conversation::Demo::default(), controls: controls::Demo::default(), display: display::Demo::default(), overlays: overlays::Demo::default(), moving: moving::Demo::default() }
+    Gallery { look, style: if on("--tray") { Style::Tray } else { Style::Clean }, item: item.unwrap_or(GROUPS[0].1[0].slug), bare: item.is_some(), agent: agent::Demo::default(), feedback: feedback::Demo::default(), conversation: conversation::Demo::default() }
 }
 
 fn poll(s: &mut Gallery, now: f64, tx: &mut Tx) -> bool {
     // `|`, so every group is told the time.
-    s.agent.poll(now, tx) | s.feedback.poll(now, tx) | s.conversation.poll(now, tx) | s.controls.poll(now, tx) | s.display.poll(now, tx) | s.overlays.poll(now, tx) | s.moving.poll(now, tx)
+    s.agent.poll(now, tx) | s.feedback.poll(now, tx) | s.conversation.poll(now, tx)
 }
 
 /// A labelled state on an item's page.
@@ -101,7 +90,7 @@ fn view(s: &Gallery, cx: &mut Cx<Gallery>) -> El {
 
 fn list(s: &Gallery, k: &Skin) -> El {
     let mut e = col().key("items").w_full().gap(2.0).padding(k.s(12.0));
-    for (group, items) in GROUPS.iter().filter(|(_, items)| !items.is_empty()) {
+    for (group, items) in GROUPS {
         e = e.child(k.overline(group, k.c.text_weak).px(10.0).pt(12.0).pb(4.0));
         for i in *items {
             let current = i.slug == s.item;
@@ -125,6 +114,10 @@ fn list(s: &Gallery, k: &Skin) -> El {
 }
 
 fn main() {
+    if std::env::args().any(|a| a == "--list") {
+        items().for_each(|i| println!("{}", i.slug));
+        return;
+    }
     let spec = AppSpec { poll: Some(poll), ..AppSpec::new("Dionysus components", (1080.0, 820.0), init, view) };
     rune::App::new(spec).run();
 }

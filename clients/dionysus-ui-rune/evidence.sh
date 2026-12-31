@@ -104,6 +104,12 @@ for scene in security heatmap dependencies transposed; do
   done
 done
 target/debug/examples/matrix --svg $e/matrix/dependencies.svg
+# Components after affectUI (ADR-033, COMPONENTS.md): every item's states, dark (Yara) and light (Enterprise).
+mkdir -p $e/components
+for item in $(target/debug/dionysus-components-gallery --list); do
+  env -u DISPLAY -u WAYLAND_DISPLAY target/debug/dionysus-components-gallery --item $item --size 640x900 --settle --snap $e/components/$item.png > /dev/null
+  env -u DISPLAY -u WAYLAND_DISPLAY target/debug/dionysus-components-gallery --item $item --look enterprise --light --size 640x900 --settle --snap $e/components/$item-light.png > /dev/null
+done
 # Visual certification (Phase 5): the reference screenshots in evidence/visual/ (tests/visual.rs).
 DUK_BLESS=1 cargo test --test visual
 cargo test 2>&1 | grep -E '^test |test result' > $e/tests.txt

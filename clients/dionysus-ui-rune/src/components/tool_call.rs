@@ -368,13 +368,16 @@ impl ToolGroup {
     }
 }
 
+/// Retry of the call at a place in the group.
+type RetryAt<S> = Rc<dyn Fn(&mut S, usize, &mut Tx)>;
+
 /// The line for a [`ToolGroup`], and its cards when open.
 pub struct ToolCallGroup<'a, S> {
     key: String,
     group: &'a ToolGroup,
     at: Lens<S, ToolGroup>,
     style: Style,
-    on_retry: Option<Rc<dyn Fn(&mut S, usize, &mut Tx)>>,
+    on_retry: Option<RetryAt<S>>,
 }
 
 impl<'a, S: 'static> ToolCallGroup<'a, S> {

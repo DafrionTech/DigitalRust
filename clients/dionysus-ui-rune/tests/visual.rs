@@ -116,6 +116,24 @@ const GALLERIES: [(&str, &str, &str); 46] = [
     ("catalogue-plan-light", env!("CARGO_BIN_EXE_dionysus-architecture-gallery"), "plan-light"),
 ];
 
+/// The components rebuilt from affectUI (`COMPONENTS.md`), one page of states each, in the light
+/// theme for the same antialiasing reason, with loops held still.
+const COMPONENTS: [&str; 13] = [
+    "change-summary",
+    "comment-thread",
+    "decision-inbox",
+    "email-draft",
+    "message-actions",
+    "notification-stack",
+    "progress-tracker",
+    "rating",
+    "reaction-bar",
+    "smart-recommendation",
+    "thinking-loader",
+    "tips-panel",
+    "tool-call-card",
+];
+
 fn capture(exe: &str, args: &[&str], out: &Path) {
     // An empty configuration directory of its own: no saved setting of the person running the
     // tests changes a capture, and no capture writes into theirs.
@@ -153,7 +171,10 @@ fn reference_screenshots_are_stable() {
     std::fs::create_dir_all(if bless { &committed } else { &fresh }).unwrap();
     let mut report = Vec::new();
     let galleries = GALLERIES.iter().map(|&(name, exe, scene)| (name.to_owned(), exe, vec!["--scene", scene]));
-    for (name, exe, args) in set().into_iter().map(|(name, args)| (name, CLIENT, args)).chain(galleries) {
+    let components = COMPONENTS.iter().map(|&item| {
+        (format!("component-{item}-light"), env!("CARGO_BIN_EXE_dionysus-components-gallery"), vec!["--item", item, "--look", "enterprise", "--light", "--still", "--size", "640x900"])
+    });
+    for (name, exe, args) in set().into_iter().map(|(name, args)| (name, CLIENT, args)).chain(galleries).chain(components) {
         let file = format!("{name}.png");
         if bless {
             capture(exe, &args, &committed.join(&file));
