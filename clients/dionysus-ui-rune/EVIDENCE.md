@@ -1030,7 +1030,7 @@ each in Yara dark and Enterprise light. Sample content is invented.
 
 | Check | Result | Evidence |
 |---|---|---|
-| Each of the 13 items shows its states in a dark and a light theme | **Shown** | `evidence/components/*.png` |
+| Each of the 29 items shows its states in a dark and a light theme | **Shown** | `evidence/components/*.png` |
 | Each works by pointer and by keyboard, with what it asks handed to the host | **Shown** | Tests at the foot of each file in `src/components/`, headless |
 | Timed states (a running call, a copied mark, a folding answer) follow the host's clock | **Shown** | Same tests, on virtual time |
 | Text on soft coloured grounds keeps the theme's contrast floor in every theme | **Shown** | Contrast test in `src/components/mod.rs` |

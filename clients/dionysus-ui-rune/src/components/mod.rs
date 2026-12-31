@@ -23,35 +23,68 @@
 //! Reduced motion: Rune lands every travel at once and keeps short fades. Loops run only while
 //! [`dionysus_theme::Motion::continuous`] allows them.
 
+pub mod button;
 pub mod change_summary;
+pub mod checkbox;
+pub mod color_picker;
 pub mod colorizer;
 pub mod comment_thread;
+pub mod date_picker;
 pub mod decision_inbox;
 pub mod email_draft;
+pub mod form_field;
+pub mod icon_button;
 pub mod icons;
 pub mod message_actions;
 pub mod notification_stack;
+pub mod number_input;
+pub mod otp_input;
 pub mod progress_tracker;
 pub mod rating;
 pub mod reaction_bar;
 pub mod recommendation;
+pub mod segmented_control;
+pub mod select;
+pub mod switch;
+pub mod tag_input;
+pub mod text_area;
+pub mod text_field;
 pub mod thinking;
+pub mod time_picker;
 pub mod tips_panel;
+pub mod toggle_group;
 pub mod tool_call;
 
+pub use button::{Button, ButtonKind};
 pub use change_summary::{ChangeSummary, MetricChange};
+pub use checkbox::Checkbox;
+pub use color_picker::{ColorPicker, ColorPickerState};
 pub use comment_thread::{CommentThread, CommentThreadState, ThreadAuthor, ThreadMessage};
+pub use date_picker::{DatePicker, DatePickerState};
 pub use decision_inbox::{Answer, Decision, DecisionInbox, DecisionInboxState};
 pub use email_draft::{Contact, Email, EmailDraft, EmailDraftState, EmailRecord, Tone};
+pub use form_field::FormField;
+pub use icon_button::{IconButton, IconButtonKind};
 pub use message_actions::{Feedback, MessageAction, MessageActions, MessageActionsState, message_text, reading_time};
 pub use notification_stack::{Notice, NoticeArt, NotificationStack};
+pub use number_input::{NumberInput, NumberInputState};
+pub use otp_input::{OtpInput, OtpInputState};
 pub use progress_tracker::{ProgressStep, ProgressTracker, ProgressTrackerState};
 pub use rating::{RatingSize, StarRating, StarRatingState, ThumbRating, ThumbRatingState, Vote, stars_shown, thumbs_shown};
 pub use reaction_bar::{Reaction, ReactionBar, ReactionBarState, ReactionCount};
 pub use recommendation::{Recommendation, RecommendationState, Signal, SmartRecommendation};
+pub use segmented_control::{Segment, SegmentLook, SegmentedControl};
+pub use select::{Select, SelectOption, SelectState};
+pub use switch::Switch;
+pub use tag_input::{TagInput, TagInputState};
+pub use text_area::{TextArea, TextAreaState};
+pub use text_field::{Affix, TextField, TextFieldState};
 pub use thinking::{ThinkingLoader, ThinkingState};
+pub use time_picker::{Time, TimePicker, TimePickerState};
 pub use tips_panel::{Tip, TipsPanel};
+pub use toggle_group::ToggleGroup;
 pub use tool_call::{ToolCall, ToolCallCard, ToolCallGroup, ToolGroup, ToolStatus};
+
 
 use crate::render::Skin;
 use dionysus_theme::{Appearance, TYPE};
@@ -66,6 +99,36 @@ pub enum Style {
     Clean,
     /// A card on a quiet tray that carries the heading and the footer ("classic").
     Tray,
+}
+
+/// How tall a control is: a button is 24, 28 or 32 points, a field 4 more.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum Size {
+    Small,
+    #[default]
+    Medium,
+    Large,
+}
+
+impl Size {
+    /// A button's height, its side padding and its icon.
+    pub(crate) fn button(self) -> (f32, f32, f32) {
+        match self {
+            Size::Small => (24.0, 8.0, 14.0),
+            Size::Medium => (28.0, 10.0, 16.0),
+            Size::Large => (32.0, 12.0, 16.0),
+        }
+    }
+
+    /// The text in it.
+    pub(crate) fn font(self, weight: f32) -> TextStyle {
+        if self == Size::Small { small(weight) } else { ui(weight) }
+    }
+
+    /// The theme's control corners, rounder than a quarter of the height only in a taller control.
+    pub(crate) fn radius(self, k: &Skin) -> f32 {
+        k.geometry.radius.min(self.button().0 * 0.27).round()
+    }
 }
 
 /// From the host to one component's state.
@@ -148,6 +211,16 @@ pub fn card(k: &Skin, key: impl Into<String>) -> El {
 /// The tray a classic card sits on: a wash with the card's corners, 4 points wider.
 pub fn tray(k: &Skin, key: impl Into<String>) -> El {
     col().key(key).radius(k.geometry.card_radius + 4.0).fill(wash(k)).border(1.0, k.divider.alpha(0.5)).padding(4.0)
+}
+
+/// The groove options lie in, as rune-kit's segmented control draws it.
+pub(crate) fn track(k: &Skin, e: El, radius: f32) -> El {
+    e.padding(2.0).gap(2.0).radius(radius).fill(k.c.layer_01).border(1.0, k.divider)
+}
+
+/// The option that stands up from its [`track`].
+pub(crate) fn raised(k: &Skin, e: El, radius: f32) -> El {
+    e.radius(radius).fill(k.c.bg_base).border(1.0, k.c.border_strong)
 }
 
 /// The heading and body of a framed card in either [`Style`]: over a hairline inside one card, or
