@@ -4,6 +4,7 @@ mod buttons;
 mod choices;
 mod codes;
 mod fields;
+mod finders;
 mod pickers;
 
 use super::Item;
@@ -25,6 +26,11 @@ pub const ITEMS: &[Item] = &[
     Item { slug: "select", name: "Select", draw: pickers::select },
     Item { slug: "date-picker", name: "Date picker", draw: pickers::date_picker },
     Item { slug: "time-picker", name: "Time picker", draw: pickers::time_picker },
+    Item { slug: "date-time-picker", name: "Date and time picker", draw: finders::date_time_picker },
+    Item { slug: "multi-select", name: "Multi select", draw: finders::multi_select },
+    Item { slug: "search-field", name: "Search field", draw: finders::search_field },
+    Item { slug: "filter-bar", name: "Filter bar", draw: finders::filter_bar },
+    Item { slug: "rich-text", name: "Rich text", draw: finders::rich },
     Item { slug: "color-picker", name: "Color picker", draw: pickers::color_picker },
 ];
 
@@ -34,11 +40,12 @@ pub struct Demo {
     choices: choices::Demo,
     codes: codes::Demo,
     fields: fields::Demo,
+    finders: finders::Demo,
     pickers: pickers::Demo,
 }
 
 impl Demo {
     pub fn poll(&mut self, now: f64, tx: &mut Tx) -> bool {
-        self.buttons.poll(now, tx) | self.codes.poll(now, tx) | self.fields.poll(now, tx)
+        self.buttons.poll(now, tx) | self.codes.poll(now, tx) | self.fields.poll(now, tx) | self.finders.poll(now, tx)
     }
 }

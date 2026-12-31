@@ -15,6 +15,7 @@ pub struct FormField {
     optional: bool,
     bare: bool,
     disabled: bool,
+    marked: bool,
     /// The count, and whether it is over its limit.
     counter: Option<(String, bool)>,
 }
@@ -79,7 +80,13 @@ impl FormField {
     }
 
     pub fn is_invalid(&self) -> bool {
-        !self.error.is_empty()
+        self.marked || !self.error.is_empty()
+    }
+
+    /// Looks wrong without saying why: a part of a field that says it.
+    pub(crate) fn marked(mut self, on: bool) -> Self {
+        self.marked = on;
+        self
     }
 
     pub fn is_disabled(&self) -> bool {

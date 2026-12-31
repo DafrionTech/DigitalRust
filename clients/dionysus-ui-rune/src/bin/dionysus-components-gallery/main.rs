@@ -64,6 +64,12 @@ pub struct Gallery {
     illustrations: illustrations::Demo,
 }
 
+/// What `--open` asks for, for a picture of something open.
+fn asked() -> String {
+    let args = rune::extra_args();
+    args.iter().position(|a| a == "--open").and_then(|i| args.get(i + 1)).cloned().unwrap_or_default()
+}
+
 fn items() -> impl Iterator<Item = &'static Item> {
     GROUPS.iter().flat_map(|(_, items)| items.iter())
 }

@@ -1053,6 +1053,26 @@ one open.
 | Deletes of the client itself with undo; the palette in the client | **Shown** | `src/tests/told.rs`, `removed_and_deleted_entities_come_back_over_http`; `work-undo.png`, `palette.png` (ADR-035) |
 | A real screen reader, touch, macOS and Windows, use in a product | **Not checked** | |
 
+## The rest of the catalogue (ADR-038, proposed)
+
+Gallery pages `accordion`, `tabs`, `search-field`, `filter-bar`, `multi-select`, `date-time-picker`,
+`rich-text`, `virtual-list`, `entity-card`, `entity-tree` and `dock-area`; `--open sites|float` starts with
+a list open or a panel floating.
+
+| Check | Result | Evidence |
+|---|---|---|
+| Each shows its states in a dark and a light theme | **Shown** | `evidence/components/*.png` |
+| Each works by pointer and by keyboard; a panel is moved, floated and closed without a drag | **Shown** | Tests at the foot of each file in `src/components/`, headless |
+| Formatted text goes to a server and comes back the same; text without formatting is stored as typed | **Shown** | `rich_text_keeps_its_formatting`, over HTTP; `rich_text.rs` tests |
+| A link of any other kind than http, https, mailto and tel does not open | **Shown** | `rich_text.rs` tests |
+| A saved arrangement that is broken is put right | **Shown** | `a_broken_layout_is_put_right` |
+| The List Report with 10,000 entities builds the rows in sight and reaches the last one | **Shown** | `a_list_report_of_ten_thousand_builds_the_rows_in_sight` |
+| Time for it, debug build, headless, cloud machine | **Measured** | 0.4 s from the answer to the settled page, 13 ms for a change, 7 ms for a frame |
+| A list of 100,000 rows costs no more than one of 1,000, with a `version` | **Measured** | 30 frames in 0.31 s against 0.32 s, debug build; without a `version` 1.30 s. Test `with_a_version_only_rows_in_sight_are_asked_for_their_id` |
+| A server's list in pages | **Not possible yet** | `list_*` answers with everything |
+| Switch, number and date-time chosen from the model | **Not possible yet** | The model has Text and Integer |
+| A real screen reader, touch, a design review, use in a product | **Not checked** | |
+
 ## Situational Awareness (ADR-036)
 
 `cargo run --bin dionysus-situation-gallery` shows an invented exercise on an invented island; its
