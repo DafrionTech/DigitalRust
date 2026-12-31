@@ -23,14 +23,24 @@
 //! Reduced motion: Rune lands every travel at once and keeps short fades. Loops run only while
 //! [`dionysus_theme::Motion::continuous`] allows them.
 
+pub mod change_summary;
 pub mod colorizer;
 pub mod decision_inbox;
 pub mod icons;
+pub mod notification_stack;
+pub mod progress_tracker;
+pub mod recommendation;
 pub mod thinking;
+pub mod tips_panel;
 pub mod tool_call;
 
+pub use change_summary::{ChangeSummary, MetricChange};
 pub use decision_inbox::{Answer, Decision, DecisionInbox, DecisionInboxState};
+pub use notification_stack::{Notice, NoticeArt, NotificationStack};
+pub use progress_tracker::{ProgressStep, ProgressTracker, ProgressTrackerState};
+pub use recommendation::{Recommendation, RecommendationState, Signal, SmartRecommendation};
 pub use thinking::{ThinkingLoader, ThinkingState};
+pub use tips_panel::{Tip, TipsPanel};
 pub use tool_call::{ToolCall, ToolCallCard, ToolCallGroup, ToolGroup, ToolStatus};
 
 use crate::render::Skin;
@@ -102,6 +112,11 @@ pub fn ui(weight: f32) -> TextStyle {
 /// The size under it: 12 points on 16.
 pub fn small(weight: f32) -> TextStyle {
     TextStyle::new(TYPE.caption.size, weight).lh(16.0)
+}
+
+/// A card's title where it is more than a row's words: the type scale's body step on 22 points.
+pub fn title_font() -> TextStyle {
+    TextStyle::new(TYPE.body.size, 600.0).lh(22.0)
 }
 
 /// Figures of one width, so a running number does not shake.
@@ -220,15 +235,15 @@ pub enum Weight {
     Quiet,
 }
 
-/// A card's small button: 28 points tall, an optional icon before its words. Add the handler with
-/// [`El::on_press`] or [`El::on_press_tx`].
+/// A card's small button: 28 points tall, taller where long words wrap, an optional icon before
+/// them. Add the handler with [`El::on_press`] or [`El::on_press_tx`].
 pub fn small_button(k: &Skin, words: &str, before: Option<&'static Icon>, weight: Weight) -> El {
     let ink = match weight {
         Weight::Primary => k.c.text_contrast,
         Weight::Secondary => k.c.text_strong,
         Weight::Quiet => k.c.text_weak,
     };
-    let e = row().key(words.to_owned()).min_h(28.0).px(10.0).py(4.0).gap(5.0).center().radius((k.geometry.radius - 2.0).max(4.0)).press_scale(0.97);
+    let e = row().key(words.to_owned()).shrink().min_w(0.0).min_h(28.0).px(10.0).py(4.0).gap(5.0).center().radius((k.geometry.radius - 2.0).max(4.0)).press_scale(0.97);
     let e = match weight {
         Weight::Primary => e.fill(k.accent),
         Weight::Secondary => e.fill(k.raised).border(1.0, k.divider),
@@ -236,7 +251,7 @@ pub fn small_button(k: &Skin, words: &str, before: Option<&'static Icon>, weight
     };
     let e = e.role("button").label(words.to_owned()).focusable(true).press_on_return();
     let e = if weight == Weight::Primary { k.interactive_with(e, k.c.text_contrast.alpha(0.12), k.c.text_contrast.alpha(0.2)) } else { k.interactive_with(e, wash(k), k.c.text_strong.alpha(0.1)) };
-    ring(e, k, k.geometry.focus_offset).children(before.map(|i| glyph(i, 14.0, ink))).child(text(words.to_owned()).font(ui(500.0)).color(ink).a11y_hidden())
+    ring(e, k, k.geometry.focus_offset).children(before.map(|i| glyph(i, 14.0, ink))).child(text(words.to_owned()).font(ui(500.0)).color(ink).wrap().wrap_anywhere().shrink().min_w(0.0).a11y_hidden())
 }
 
 /// A square button that is only an icon, `size` points wide; `label` names it and is its tooltip.
