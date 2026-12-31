@@ -65,3 +65,4 @@ reader, a design review, touch devices, use in a product.
 
 - 2026-12-31: Proposed, with the module and its first 13 items.
 - 2026-12-31: The 16 controls (buttons, choices, fields, date, time and colour pickers), 29 of 75 items. The client's own date fields take their key movement from the new date picker, so they also move by Home, End and Shift with Page Up or Down.
+- 2026-12-31: The 22 display items and overlays (cards, code, menus, dialogs, popovers, tree, panes), 51 of 75 items. Scroll area and spinner need no component of their own.

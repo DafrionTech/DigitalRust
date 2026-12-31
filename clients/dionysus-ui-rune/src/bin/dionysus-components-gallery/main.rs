@@ -9,7 +9,9 @@
 mod agent;
 mod controls;
 mod conversation;
+mod display;
 mod feedback;
+mod overlays;
 
 use dionysus_theme::{Appearance, Look, ThemeId};
 use dionysus_ui_rune::components::{Style, small, ui};
@@ -33,6 +35,8 @@ const GROUPS: &[(&str, &[Item])] = &[
     ("Reports", feedback::ITEMS),
     ("Conversation", conversation::ITEMS),
     ("Controls", controls::ITEMS),
+    ("Display", display::ITEMS),
+    ("Overlays", overlays::ITEMS),
 ];
 
 pub struct Gallery {
@@ -45,6 +49,8 @@ pub struct Gallery {
     feedback: feedback::Demo,
     conversation: conversation::Demo,
     controls: controls::Demo,
+    display: display::Demo,
+    overlays: overlays::Demo,
 }
 
 fn items() -> impl Iterator<Item = &'static Item> {
@@ -59,12 +65,12 @@ fn init() -> Gallery {
     let mut look = Look::new(theme, if on("--light") { Appearance::Light } else { Appearance::Dark });
     look.motion.energy_saving = on("--still");
     let item = value("--item").map(|want| items().find(|i| i.slug == want).unwrap_or_else(|| panic!("no item {want}")).slug);
-    Gallery { look, style: if on("--tray") { Style::Tray } else { Style::Clean }, item: item.unwrap_or(GROUPS[0].1[0].slug), bare: item.is_some(), agent: agent::Demo::default(), feedback: feedback::Demo::default(), conversation: conversation::Demo::default(), controls: controls::Demo::default() }
+    Gallery { look, style: if on("--tray") { Style::Tray } else { Style::Clean }, item: item.unwrap_or(GROUPS[0].1[0].slug), bare: item.is_some(), agent: agent::Demo::default(), feedback: feedback::Demo::default(), conversation: conversation::Demo::default(), controls: controls::Demo::default(), display: display::Demo::default(), overlays: overlays::Demo::default() }
 }
 
 fn poll(s: &mut Gallery, now: f64, tx: &mut Tx) -> bool {
     // `|`, so every group is told the time.
-    s.agent.poll(now, tx) | s.feedback.poll(now, tx) | s.conversation.poll(now, tx) | s.controls.poll(now, tx)
+    s.agent.poll(now, tx) | s.feedback.poll(now, tx) | s.conversation.poll(now, tx) | s.controls.poll(now, tx) | s.display.poll(now, tx) | s.overlays.poll(now, tx)
 }
 
 /// A labelled state on an item's page.
@@ -82,6 +88,7 @@ fn view(s: &Gallery, cx: &mut Cx<Gallery>) -> El {
     look.motion.reduced |= cx.system_reduced_motion();
     cx.reduced_motion(look.motion.reduced || look.motion.energy_saving);
     let k = &Skin::new(look);
+    cx.help_look(dionysus_ui_rune::components::tooltip_look(k, s.style));
     let mut layer = Vec::new();
     let item = items().find(|i| i.slug == s.item).expect("the item is one of the list's");
     let page = col().key(item.slug).w_full().padding(k.s(32.0)).gap(k.s(24.0)).child(heading(item.name, k)).child((item.draw)(s, k, &mut layer));

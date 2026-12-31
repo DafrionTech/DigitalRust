@@ -3,6 +3,7 @@
 //! conversation scrolls up in it; while the assistant works, "Thinking" shows with a light passing.
 
 use super::icons::icon;
+use super::avatar::initials;
 use super::message_actions::CLOSE;
 use super::{Ask, Lens, Style, card, ease, fold, glide, glyph, grouped, icons, line, pressable, rise, shimmer, small, tray, ui, wash};
 use crate::render::Skin;
@@ -177,11 +178,6 @@ fn ago(seconds: f64) -> String {
         _ if d < 365.0 => format!("{}mo ago", (d / 30.0).round()),
         _ => format!("{}y ago", (d / 365.0).round()),
     }
-}
-
-/// The first letter or digit of a name's first two words: "🦊 Fox" is "F".
-pub(super) fn initials(name: &str) -> String {
-    name.split_whitespace().filter_map(|w| w.chars().find(|c| c.is_alphanumeric())).take(2).flat_map(char::to_uppercase).collect()
 }
 
 type Replied<S> = Rc<dyn Fn(&mut S, &str, &mut Tx)>;
@@ -437,12 +433,11 @@ mod tests {
     }
 
     #[test]
-    fn times_and_initials_are_short() {
+    fn times_are_short() {
         let want = [(-5.0, "just now"), (44.0, "just now"), (50.0, "1 min ago"), (59.4 * 60.0, "59 min ago"), (7200.0, "2h ago"), (3.0 * 86400.0, "3d ago"), (60.0 * 86400.0, "2mo ago"), (800.0 * 86400.0, "2y ago")];
         for (s, w) in want {
             assert_eq!(ago(s), w, "{s}");
         }
-        assert_eq!(["Sam Reed", "🦊 fox", "", "Anna Maria Lind"].map(initials), ["SR", "F", "", "AM"]);
     }
 
     #[test]
