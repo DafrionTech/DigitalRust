@@ -17,7 +17,9 @@ Most affectUI items have two looks. `Style::Clean`, one card, is the default; `S
 See them live with `cargo run --bin dionysus-components-gallery`; pictures of every item are in
 `evidence/components/`. How a component is held by a host is in the module's documentation.
 
-## Built (51 of 75)
+## The items
+
+All 75 are built.
 
 ### Agent, reports and conversation
 
@@ -36,6 +38,8 @@ See them live with `cargo run --bin dionysus-components-gallery`; pictures of ev
 | Rating | `rating::{StarRating, ThumbRating}` | own | Stars and thumbs redrawn for the same reason; arrow keys do not turn round in right-to-left text |
 | Comment Thread | `comment_thread::CommentThread` | rune-kit's text input | An assistant's first reply appears with the others, not after them |
 | Email Draft | `email_draft::EmailDraft` | rune-kit's text area and popover | |
+
+#
 
 #
 
@@ -87,13 +91,36 @@ See them live with `cargo run --bin dionysus-components-gallery`; pictures of ev
 | Tooltip | `tooltip::tooltip_look` | a look for Rune's own tooltips | |
 | Tree View | `tree_view::TreeView` | rune-kit's tree | No disabled rows |
 
+### Blocks, motion and illustrations
+
+| affectUI item | Here | Built on | What differs, and why |
+|---|---|---|---|
+| Logo Marquee | `blocks::LogoMarquee` | own | Marks and names from the host, no image files |
+| Testimonial Wall | `blocks::TestimonialWall` | own, `avatar` and `card` | |
+| Grid Background | `motion::GridBackground` | own | The host names the ground's colour, as Rune cannot fade by a mask |
+| Number Ticker | `motion::NumberTicker` | rune-kit's rolling text | A digit rolls to its new value once, not through those between |
+| Shimmer Loader | `motion::ShimmerLoader` | own | |
+| Text Reveal | `motion::TextReveal` | own | Letter by letter comes without the blur |
+| Agent Team | `illustrations::AgentTeam` | own, `avatar` | Product logos became marks the host names |
+| Cover Flow | `illustrations::CoverFlow` | own | Rune has no 3D: drawn covers are projected, a picture is only narrowed; no click sound |
+| Empty Calendar | `illustrations::EmptyCalendar` | own, `skeleton` | Bars have the passing light of a skeleton instead of a pulse |
+| Enrichment Orbit | `illustrations::EnrichmentOrbit` | own | |
+| Frost Cloud | `illustrations::FrostCloud` | own | The outline is computed, as Rune has no filters |
+| Ghosted Chat | `illustrations::GhostedChat` | own | A drawn thumb for the emoji; bubbles come without a blur |
+| Glow Cloud | `illustrations::GlowCloud` | own | As Frost Cloud |
+| Integration Beam | `illustrations::IntegrationBeam` | own | Turning to its narrow layout, it jumps instead of moving there |
+| Integration Grid | `illustrations::IntegrationGrid` | own | A mark under the pointer does not grow |
+| Layer Stack | `illustrations::LayerStack` | own | |
+| Lead Sourcing | `illustrations::LeadSourcing` | own | Corner tiles fade from two sides |
+| Logo Cluster | `illustrations::LogoCluster` | own | Plays when it is built, not when it scrolls into view |
+| Model Orbit | `illustrations::ModelOrbit` | own | Tiles lie flat, the marks on them stand |
+| Model Wheel | `illustrations::ModelWheel` | own | Rows shrink and fade instead of bending away |
+| Region DACH | `illustrations::RegionDach` | own, `menu` | Outlines from Natural Earth, public domain. The China and India maps are left out, because the original draws their shared border from two sources that disagree; a host can add any map |
+| Side Folder | `illustrations::SideFolder` | own | The frosted front does not blur at its slanted notch |
+| Tab Overload | `illustrations::TabOverload` | own, `skeleton` | |
+| Team Invite | `illustrations::TeamInvite` | own, `avatar` | |
+
 For every item: controls keep one size, where the original makes them larger for touch.
-
-## Next (24 of 75)
-
-| Group | Items |
-|---|---|
-| Blocks, motion and illustrations (24) | Logo Marquee, Testimonial Wall, Grid Background, Number Ticker, Shimmer Loader, Text Reveal, Agent Team, Cover Flow, Empty Calendar, Enrichment Orbit, Frost Cloud, Ghosted Chat, Glow Cloud, Integration Beam, Integration Grid, Layer Stack, Lead Sourcing, Logo Cluster, Model Orbit, Model Wheel, Region DACH, Side Folder, Tab Overload, Team Invite |
 
 Where rune-kit already has the control, the component is a thin layer over it or only a page in the
 gallery; nothing rune-kit does is written twice.

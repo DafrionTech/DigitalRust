@@ -25,6 +25,7 @@
 
 pub mod avatar;
 pub mod badge;
+pub mod blocks;
 pub mod breadcrumb;
 pub mod button;
 pub mod card;
@@ -44,9 +45,11 @@ pub mod form_field;
 pub mod hover_card;
 pub mod icon_button;
 pub mod icons;
+pub mod illustrations;
 pub mod kbd;
 pub mod menu;
 pub mod message_actions;
+pub mod motion;
 pub mod notification_stack;
 pub mod number_input;
 pub mod otp_input;
