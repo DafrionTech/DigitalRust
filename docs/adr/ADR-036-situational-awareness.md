@@ -102,8 +102,10 @@ gloves and sunlight on a device; a real screen reader; a design review; use by a
 2. Open: the real base map. Recommended: the offline packs planned for Reticulum Mobile (PMTiles made with
    Protomaps from OpenStreetMap, ODbL, credit shown), so one pack serves phone and desktop. It needs a
    reader, thus a dependency and an ADR of its own. Until then a host can give its own pictures or shapes.
+   Proposed answer: [ADR-037](ADR-037-base-map.md), owner approval pending.
 
 ## Change history
 
 - 2026-12-31: Proposed, with the two modules, the two Rune views, the gallery and the evidence.
 - 2026-12-31: Owner approved the ADR. Decision status Adopted; implementation status unchanged. Owner decision 2, the real base map, is still open.
+- 2026-12-31: ADR-037 proposed as the answer to owner decision 2. Nothing here changes until it is approved.
