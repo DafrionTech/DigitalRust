@@ -98,7 +98,7 @@ Rules of Dionysus step 2:
 
 | Rule | Result | Evidence |
 |---|---|---|
-| 2.1 Every allowed operation can be performed | **Shown** | Every Filmology operation is reachable: create, update and delete for the four types (forms and Delete), `add_cast`, `remove_cast`, `set_premiere_date`, `clear_premiere_date`, and `update_movie`'s three roles (relationship widgets), `read_movie_director` (*Director*). On a server that restricts the component the client asks what this person may do (ADR-035, proposed): test `permissions_are_known_before_a_call_and_follow_the_server`. |
+| 2.1 Every allowed operation can be performed | **Shown** | Every Filmology operation is reachable: create, update and delete for the four types (forms and Delete), `add_cast`, `remove_cast`, `set_premiere_date`, `clear_premiere_date`, and `update_movie`'s three roles (relationship widgets), `read_movie_director` (*Director*). On a server that restricts the component the client asks what this person may do (ADR-035): test `permissions_are_known_before_a_call_and_follow_the_server`. |
 | 2.2 Forbidden not offered; "not allowed" shown | **Shown** | PermissionGuard: an action shows only when its operation is known to be allowed; unknown fails closed. 2.a, 2.b. |
 | 2.3 One request per change | **Shown** | `sent_once` in the scenario: Save is one `update_movie`, Select one `set_premiere_date`, Delete one `delete_movie`; a picker's list is a read. |
 | 2.4 Early checks, the server decides | **Shown** | Step 2; `alias` and `year` restrictions and whole-number types come from the model through `EntityController::raise`. Turning the early check off is a switch for this check only (`State::early_checks`). |
@@ -137,7 +137,7 @@ Rules of Dionysus step 3:
 
 ## Stay current checks (Dionysus step 4)
 
-The server tells what changed (ADR-035, proposed). In process each `State` watches the component
+The server tells what changed (ADR-035). In process each `State` watches the component
 (`InProcess::signals`); over HTTP a stream carries the same (`http.rs`). Without a stream, on an older
 server or a broken line, the client reads the view again every 5 s (`POLL`) while nothing it waits
 for is in flight.
@@ -840,7 +840,7 @@ per side, so Both may show twice the limit.
 
 ## Permissions: what this client does
 
-ADR-035 proposes the answer that Dionysus leaves open (DUK §10, open decision 3). The client asks at the
+ADR-035 gives the answer that Dionysus leaves open (DUK §10, open decision 3). The client asks at the
 start, when its stream opens, and when the server says that it changed; what the answer does not name is
 forbidden. From a server without that route it uses only what the server already says:
 
@@ -1049,7 +1049,7 @@ one open.
 | 5,000 commands answer a letter within 0.1 seconds | **Shown** in an optimised build; the test of a debug build allows 0.3 | `five_thousand_commands_answer_in_a_tenth_of_a_second` |
 | Tree rows and the elements of a drawn diagram answer while held | **Not met** | They change when the press ends |
 | The rows of the palette answer while held | **Not met** | rune-kit's popup list lights the row under the pointer and has no way to show the press |
-| Deletes of the client itself with undo; the palette in the client | **Shown** | `src/tests/told.rs`, `removed_and_deleted_entities_come_back_over_http`; `work-undo.png`, `palette.png` (ADR-035, proposed) |
+| Deletes of the client itself with undo; the palette in the client | **Shown** | `src/tests/told.rs`, `removed_and_deleted_entities_come_back_over_http`; `work-undo.png`, `palette.png` (ADR-035) |
 | A real screen reader, touch, macOS and Windows, use in a product | **Not checked** | |
 
 ## Known limits in this client (marked `shortcut:` in the code)

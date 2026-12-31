@@ -141,7 +141,7 @@ Two items and a rule for every button, decided in
 **Delete with undo.** The toast keeps no data. The host hides the item and marks it deleted, removes
 the mark on Undo, does nothing when the toast goes, and erases what has been marked for 30 days. So an
 undo brings back the attachments too. A DigitalRust server does this for a type switched over with
-`Controller::undoable_delete` (ADR-035, proposed), and the client's own screens use it. `toast.rs` says it step by step.
+`Controller::undoable_delete` (ADR-035), and the client's own screens use it. `toast.rs` says it step by step.
 
 **Pressed.** Every control changes colour while it is held. One that shows the pointer in a way of its
 own takes `Skin::held`. The gallery's test presses all of them; rune-kit's tree rows and the elements

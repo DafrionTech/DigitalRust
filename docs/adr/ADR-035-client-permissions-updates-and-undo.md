@@ -3,8 +3,8 @@
 - **ID:** ADR-035
 - **Date:** 2026-12-31
 - **Last reviewed revision:** `2b8a2b1` (PR #233)
-- **Owner/approver:** maintainer (approval pending)
-- **Decision status:** Proposed
+- **Owner/approver:** maintainer (approved 2026-12-31)
+- **Decision status:** Adopted
 - **Implementation status:** Implemented, not verified by a product; see Acceptance
 - **Requirement:** Dionysus 2.1, 2.2, 4.1 and 4.2; DUK-06, DUK-08; Aphrodites 2.7, 2.9, 2.13; ADR-034 owner decision 2; #36, #49 (discovery), #234
 - **Related:** ADR-004 (events), ADR-005 (delivery between machines), ADR-006 (access), ADR-014 and ADR-019 (Rune client), ADR-034 (undo)
@@ -149,6 +149,8 @@ it does not.
 
 ## Owner decisions
 
+Both approved 2026-12-31.
+
 1. The three contracts above: route and shape of the permission answer, SSE with CloudEvents, and
    `delete_<type>` that sets aside with `undelete_<type>` that brings back.
 2. The client's own palette and Undo (ADR-034 decision 2): built here, because the owner asked for the
@@ -175,3 +177,4 @@ No conformance step is judged again by this change.
 ## Change history
 
 - 2026-12-31: Proposed, with its implementation in the server crates, the HTTP client and the Rune client.
+- 2026-12-31: Owner approved the ADR. Decision status Adopted; implementation status unchanged.

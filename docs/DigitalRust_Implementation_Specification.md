@@ -111,8 +111,8 @@ The list starts from the DigitalPy catalogue, because it names the parts a frame
 | Identity and access management (IAM) | 2 | Access filter with a local identity provider. Unrestricted while no permission is configured. | `runtime::AccessFilter` | 2.13 |
 | Telemetry | 3 | Technical traces and metrics to the deployer's collector | `host::TelemetryExporter` | 4.7 |
 | Security | 3 | Trusted twin-host key and component credentials in the host's store. Verifies change-package proofs. | `host::CredentialManager` | 2.12, 5.3 |
-| Client updates | 2 | Proposed (ADR-035): what one caller may do, and a stream of what changed for whoever is connected. | `runtime::ComponentManager`, `digitalrust-axum` | supports 2.13; Dionysus 2.1, 4.1 |
-| Undoable deletes | 1 | Proposed (ADR-035), switched on per type: a delete sets the entity aside, `undelete_<type>` brings it back, and the host erases it after 30 days. | `runtime::Controller`, `host::upkeep` | supports 1.8 |
+| Client updates | 2 | ADR-035: what one caller may do, and a stream of what changed for whoever is connected. | `runtime::ComponentManager`, `digitalrust-axum` | supports 2.13; Dionysus 2.1, 4.1 |
+| Undoable deletes | 1 | ADR-035, switched on per type: a delete sets the entity aside, `undelete_<type>` brings it back, and the host erases it after 30 days. | `runtime::Controller`, `host::upkeep` | supports 1.8 |
 | Installation | 3 | Stage, verify, activate and recover a replacement build | `host::InstallationManager` | 7.1–7.5 |
 | Service management | 4 | Start and stop services at run time. Until then, services start at boot. | `runtime::ServiceSupervisor` | Aphrodites §14 |
 | Health | 4 | Health and threshold notices for operators | `host::HealthMonitor` | Aphrodites §14 |
