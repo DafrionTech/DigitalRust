@@ -5,7 +5,7 @@
 
 use crate::app::{AppClock, FormField, Kind, News, Offer, Pick, State, editor_words, is_change};
 use crate::civil::{self, Date};
-use crate::components::{Busy, CommandPalette, CommandPaletteState, Kbd, Toast, Toasts, ToastsState, icons, pressable};
+use crate::components::{Busy, LinkEntry, RichText, RichTextEditor, rich_text, CommandPalette, CommandPaletteState, Kbd, Toast, Toasts, ToastsState, icons, pressable};
 use digitalrust_client_core::Clock;
 use crate::description::{AppDescription, Display, Editor, Hint, noun, words};
 use crate::picture::{Pictures, Shown};
@@ -44,6 +44,8 @@ pub struct Ui {
     pub diagram_saving: crate::diagram_saving::Saving,
     /// The form input whose choice list is open.
     pub open_select: Option<String>,
+    /// The address being given to a link in a rich text field.
+    link: LinkEntry,
     /// The date field whose calendar is open.
     pub calendar: Option<Calendar>,
     /// The Settings standard function: whether its page is open, and the saved choices. Like
@@ -91,6 +93,7 @@ impl Ui {
             diagram,
             diagram_saving: Default::default(),
             open_select: None,
+            link: LinkEntry::default(),
             calendar: None,
             settings,
             pictures: Pictures::default(),
@@ -193,8 +196,13 @@ impl Ui {
 
     /// Types `text` into the form's input `name`, as the keyboard does.
     pub fn type_text(&mut self, name: &str, text: &str) {
-        self.fields.insert(name.to_owned(), TextEdit::new(text));
+        self.fields.insert(name.to_owned(), self.input(name, text));
         self.app.set_text(name, text);
+    }
+
+    /// An attribute's value as its input holds it: with its formatting where the hint says rich text.
+    fn input(&self, name: &str, value: &str) -> TextEdit {
+        if is_rich(self.app.desc, self.app.kind().ty, name) { rich_text::read(value) } else { TextEdit::new(value) }
     }
 
     /// Keeps each input's text equal to the server's value, or in a form to what was typed (its
@@ -204,11 +212,13 @@ impl Ui {
         let at = self.app.location();
         let here = self.filled_at.as_ref() == Some(at);
         let other = self.fields.len() != shown.len() || shown.keys().any(|k| !self.fields.contains_key(k));
-        let differs = shown.iter().any(|(k, v)| self.fields.get(k).is_none_or(|e| e.text.as_str() != v));
+        // Rich text is the same when it is written the same; how a server spells it may differ.
+        let same = |e: &TextEdit, v: &str| if e.is_rich() { rich_text::write(e) == v || rich_text::write(e) == rich_text::write(&rich_text::read(v)) } else { e.text.as_str() == v };
+        let differs = shown.iter().any(|(k, v)| self.fields.get(k).is_none_or(|e| !same(e, v)));
         let stale = other || (!here && !shown.is_empty()) || (differs && !(here && at.view == ViewKind::Edit));
         if stale {
             self.filled_at = (!shown.is_empty()).then(|| at.clone());
-            self.fields = shown.into_iter().map(|(k, v)| (k, TextEdit::new(v))).collect();
+            self.fields = shown.into_iter().map(|(k, v)| (k.clone(), self.input(&k, &v))).collect();
         }
         stale
     }
@@ -941,6 +951,11 @@ pub(crate) fn list_columns(desc: &AppDescription, v: &ViewDescriptor) -> Vec<(St
     cols
 }
 
+/// Whether an attribute holds rich text: the markup [`rich_text`] reads and writes.
+fn is_rich(desc: &AppDescription, ty: &str, name: &str) -> bool {
+    desc.hint_of(ty, name).and_then(|h| h.editor.as_ref()) == Some(&Editor::RichText)
+}
+
 fn cell_text(record: &Record, column: &str) -> String {
     match column.strip_prefix('@') {
         Some(role) => related(record, role).unwrap_or_default().into_iter().map(|(_, l)| l).collect::<Vec<_>>().join(", "),
@@ -1044,9 +1059,10 @@ fn list_report(s: &Ui, k: &Skin) -> El {
             Cell::el(picture(s, &text, column, [side * 1.5, side], Caption::Beside, &Skin::new(s.look)))
         } else if column == first {
             // The entity's own name, as the List Report's first column sets it.
+            let text = if is_rich(desc, ty, column) { rich_text::plain(&text) } else { text };
             Cell::el(rune::text(text.clone()).font(strong).color(ink).truncate().shrink().min_w(0.0).help_when_truncated(text))
         } else {
-            Cell::text(text)
+            Cell::text(if is_rich(desc, ty, column) { rich_text::plain(&text) } else { text })
         }
     });
     let rows = n as f32;
@@ -1170,6 +1186,10 @@ fn property(s: &Ui, ty: &str, w: &Widget, hint: Option<&Hint>, k: &Skin) -> El {
         link(edit.text.as_str(), name, k)
     } else if display == Display::Image {
         picture(s, edit.text.as_str(), name, [240.0, 180.0], Caption::Under, k)
+    } else if editor == Some(&Editor::RichText) {
+        // Read as it is formatted; the words can be selected and its links followed.
+        let value = rich_text::write(&edit);
+        if value.is_empty() { text("—").font(k.ty(TYPE.body)).color(k.c.text_weak) } else { RichText::new(&value).font(k.ty(TYPE.body)).build::<Ui>(k) }.role("group").label(name).description(what)
     } else if multiline {
         TextArea::new(&edit).label(name).description(what).placeholder("—").read_only(true).plain().auto_grow(1, 8).width(None).on_edit(move |s: &mut Ui| s.fields.entry(name.to_owned()).or_default()).build(k)
     } else {
@@ -1189,7 +1209,8 @@ fn property(s: &Ui, ty: &str, w: &Widget, hint: Option<&Hint>, k: &Skin) -> El {
     // shortcut: a plain field still pads its text by the field padding; pulled back so the value
     // lines up with its label. Drop once rune-kit's plain field takes its own padding.
     let plain = display == Display::Text;
-    let shown = if plain { shown.ml(-12.0) } else { shown };
+    let pads = plain && editor != Some(&Editor::RichText);
+    let shown = if pads { shown.ml(-12.0) } else { shown };
     let item = col().key(format!("prop-{name}")).gap(4.0).min_w(0.0).child(k.overline(&s.app.desc.caption(ty, name), k.c.text_weak)).child(shown);
     // Two per line where there is room; long text, links and images across the panel.
     if multiline || !plain { item.w_full() } else { item.w(120.0).min_w(120.0).grow(1.0).mr(k.s(16.0)) }
@@ -1471,7 +1492,7 @@ fn validation_summary(s: &Ui, k: &Skin) -> Option<El> {
             .child(text(format!("{n} {} before this can be sent", if n == 1 { "problem" } else { "problems" })).font(TextStyle::new(TYPE.body.size, 600.0)).color(k.c.text_strong));
         for p in problems {
             let words = format!("{}: {}", s.app.desc.caption(ty, &p.field), p.message);
-            let target = format!("field-{}", p.field);
+            let target = if is_rich(s.app.desc, ty, &p.field) { rich_text::words_key(&format!("input-{}", p.field)) } else { format!("field-{}", p.field) };
             let entry = quiet(words.clone(), words, k).help(format!("Go to {}", p.field)).on_press_tx(move |_: &mut Ui, tx: &mut Tx| tx.focus(target.clone(), true)).build(k).press_on_return();
             panel = panel.child(row().w_full().child(entry));
         }
@@ -1669,8 +1690,20 @@ fn form_field(s: &Ui, f: &FormField, message: Option<String>, k: &Skin, layer: &
         choice(s, f, values, invalid, k, layer)
     } else if editor == Some(&Editor::File) {
         file_field(s, f, about, invalid, k)
-    } else if let Some(Editor::Multiline | Editor::RichText) = editor {
-        // Rich text is edited and shown as plain multi-line text for now (ADR-019).
+    } else if editor == Some(&Editor::RichText) {
+        let empty = TextEdit::default();
+        let edit = s.fields.get(&f.name).unwrap_or(&empty);
+        let (name, typed) = (f.name.clone(), f.name.clone());
+        RichTextEditor::new(format!("input-{}", f.name), crate::components::FormField::new(f.name.clone()).bare().marked(invalid), edit, move |s: &mut Ui| s.fields.entry(name.clone()).or_default(), &s.link, |s: &mut Ui| &mut s.link)
+            .about(about)
+            .placeholder("empty")
+            .rows(3, 8)
+            .on_change(move |s: &mut Ui, _: &mut Tx| {
+                let value = s.fields.get(&typed).map(rich_text::write).unwrap_or_default();
+                s.app.set_text(&typed, &value);
+            })
+            .build(k, layer)
+    } else if editor == Some(&Editor::Multiline) {
         let edit = s.fields.get(&f.name).cloned().unwrap_or_default();
         let (name, typed) = (f.name.clone(), f.name.clone());
         let area = TextArea::new(&edit)
