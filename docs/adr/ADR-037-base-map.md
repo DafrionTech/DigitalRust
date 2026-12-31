@@ -1,23 +1,35 @@
-# ADR-037: The real base map: offline OpenStreetMap packs drawn by Rune
+# ADR-037: The real base map: Galileo draws offline OpenStreetMap packs inside Rune
 
 - **ID:** ADR-037
 - **Date:** 2026-12-31
 - **Last reviewed revision:** `438af68`
-- **Owner/approver:** maintainer (approval pending)
-- **Decision status:** Proposed
-- **Implementation status:** Not started; this ADR adds no code and no dependency
+- **Owner/approver:** maintainer
+- **Decision status:** Galileo as the renderer: Adopted, owner decision 2026-12-31 ("use galileo"; then "find a
+  solution how to use galileo, for sure we can solve it"). Everything else here: Proposed, approval pending
+- **Implementation status:** Not started in the product. A test outside it draws the map (see Evidence)
 - **Requirement:** DUK §1 (Rust-native, no web view or C++ engine), §8 (MapCanvas), DUK-01, DUK-02, DUK-12; [#190](https://github.com/DafrionTech/DigitalRust/issues/190) MAP-01
-- **Related:** ADR-036 (answers its owner decision 2), ADR-014 (Rune client), ADR-026 (published crate); checklist [#234](https://github.com/DafrionTech/DigitalRust/issues/234), [#158](https://github.com/DafrionTech/DigitalRust/issues/158) (benchmarks), [#159](https://github.com/DafrionTech/DigitalRust/issues/159) (licensing)
+- **Related:** ADR-036 (answers its owner decision 2 and corrects its option 2), ADR-014 (Rune client), ADR-026 (published crate); checklist [#234](https://github.com/DafrionTech/DigitalRust/issues/234), [#158](https://github.com/DafrionTech/DigitalRust/issues/158) (benchmarks), [#159](https://github.com/DafrionTech/DigitalRust/issues/159) (licensing)
 
 ## Problem and constraints
 
-MapCanvas has a camera, a grid and places for a ground, but no real map. Two records disagree on how to
-get one: #190 selects Galileo as the renderer, ADR-036 sets it aside for now.
+MapCanvas has a camera, a grid and places for a ground, but no real map. #190 selects Galileo to draw it.
+Galileo's release 0.2.1 (2025-07-11) needs wgpu 24, and the Rune revision this product keeps, `c8424ac`, has
+wgpu 30. Two wgpu versions cannot share a GPU device, so the release cannot draw into a Rune window.
 
-The map must work with no network, on the pinned Rune revision `c8424ac`, in Rust, and follow the theme
-at night and in sunlight. A person must never read "we have no map here" as "there is nothing here".
+The map must also work with no network, follow the theme at night and in sunlight, and never let a person
+read "we have no map here" as "there is nothing here".
 
 ## Options considered
+
+**Bringing Galileo and Rune together**
+
+| Route | Finding |
+|---|---|
+| **1. A pinned commit of Galileo's main branch, drawing into a texture on Rune's own device, shown in one of Rune's effect slots (chosen)** | Main moved to wgpu 30 by itself. Cargo settles on one wgpu, 30.0.2, with Rune's patches. `WgpuRenderer::new_with_device_and_texture` takes a device it did not make, and `El::effect` keeps the map's place among Rune's elements. Works, see Evidence |
+| 2. Galileo's surface renderer on the window | Rejected: Rune owns the window's surface, and one of the two would paint over the other |
+| 3. Galileo on a device of its own, handed over as a shared texture (`NativeSurface`) | Rejected: one importer for each operating system and a copy on Linux and Windows, to solve what route 1 does not have |
+| 4. Galileo to a picture in memory, shown as `El::pixels` | Kept as the fallback for a machine where route 1 fails: portable, but every frame crosses from the GPU and back |
+| 5. Release 0.2.1 patched to wgpu 30 | Rejected: it repeats what main already did, and we would own the patch |
 
 **Map data**
 
@@ -27,65 +39,45 @@ at night and in sunlight. A person must never read "we have no map here" as "the
    Reticulum Mobile's [plan for its #243](https://github.com/FreeTAKTeam/reticulum_mobile_emergency_management/blob/1410f21/docs/plans/offline-vector-maps-243.md)
    chooses the same, so one pack can serve phone and desktop. It is a plan: at `1410f21` that
    application has no code for packs and its base maps are online.
-2. The same data as MBTiles. Rejected as the format: it needs SQLite in the client. `pmtiles convert`
-   turns such a file into PMTiles.
-3. Picture tiles. Rejected as the main form: larger, one look for each theme, blurred between levels.
-   The host can already give them (ADR-036).
-4. OpenFreeMap. Rejected: whole-planet files only, and its tile service limits downloads for offline
-   use (both from Reticulum Mobile's plan, not checked again here).
-5. Satellite pictures. Not decided here: the provider's terms decide whether they may be kept offline.
+2. MBTiles. Rejected as the format: it needs SQLite in the client. `pmtiles convert` turns such a file
+   into PMTiles.
+3. Picture tiles. Not first: larger, and one look for each theme. Galileo and the host can both give them.
+4. Galileo's own offline mode. Not enough: it replays tiles it once downloaded from a server.
 
-**Drawing**
-
-1. **Rune draws the tiles (chosen).** The pinned revision has what a map needs: `Area`, a filled outline
-   with holes that is triangulated once and then "redraws (pans, zooms, repaints) without triangulating
-   again", and `Shape::view_box`, which stretches a tile's own units to its place on screen. No second
-   renderer, one text engine, one theme, and marks and ground move in the same frame.
-2. Galileo (#190). Its release, 0.2.1 of 2025-07-11, needs wgpu 24, and Rune has wgpu 30. Its main branch
-   moved to wgpu 30 (last commit 2026-11-06), unreleased. It could then draw into Rune's device through
-   Rune's `Compositor`, which takes over every frame of the window; nobody has tried. It has no PMTiles
-   reader, its readme calls touch "WIP" and basic styling is still on its roadmap. It brings lyon,
-   nalgebra, geozero, font-kit, reqwest and a multi-threaded Tokio with it. It is alive and may fit later.
-3. MapLibre Native (`maplibre_native` 0.10.0). Rejected: a C++ engine (DUK §1, DUK-02).
-4. Walkers 0.68.0. Rejected: made for egui. Its optional features read PMTiles and draw vector tiles in a Rust UI toolkit,
-   the same approach as here.
-5. `maplibre` in Rust. Rejected: last release 0.0.3, February 2023.
-
-**Reading a pack**
-
-1. **The `pmtiles` crate without its features, and a small decoder of our own for the tiles (chosen).**
-2. `pmtiles` with `fast-mvt` 0.8.1 (four new crates: itself, `geo-types`, `buffa`, `usize_cast`) or
-   `mvt-reader` 2.5.0 (seven, with `prost` and its macros). Sound, and the second choice. The tile format
-   is four messages and has stayed at version 2.1 since 2016; the decoder written in Python for the
-   figures below took about 40 lines.
-3. Our own reader for the archive too. Rejected: its directories, compression and hostile files are
-   what the crate already tests and fuzzes.
+**Drawing the map with Rune's own shapes** was this ADR's first proposal, the author's and not the owner's.
+The owner chose Galileo. It stays recorded as an alternative: `Area` and `view_box` in the pinned Rune can
+draw a tile, but Rune sends each triangle and line piece as 128 bytes every frame. Central Florence at
+level 14 has about 361,000 of them in a 1440 × 900 window, 46 MB a frame. Galileo keeps them on the GPU.
 
 ## Decision
 
-1. **Data.** Region packs in PMTiles version 3, vector tiles, Protomaps basemap schema 4, levels 0 to 15
-   or fewer. Another schema is refused by name, not drawn wrongly.
-2. **Drawing.** Rune, through MapCanvas. ADR-036 holds; Galileo stays the named fallback if the frame
-   budget below cannot be met. Issue #190 needs its architecture section reworded (text below).
-3. **A new crate, `dionysus-map-pack`,** in the client workspace, not published, with no renderer in it. It
-   opens a file, says what it is (area, levels, date where the metadata has one, credit) and answers a
-   `Tile` with its ground. It blocks, so the host calls it off the UI thread. It never opens a socket.
-   Reticulum Mobile weighs a Rust reader with the same `pmtiles` crate and could share it later.
-4. **A third form of ground.** `dionysus_visualization::map` gets a tile of ground in tile units: areas with
-   holes, lines and names, each with its `Ground`. `BaseMap` stays for small maps: it holds degrees and
-   outlines without holes. MapCanvas gets a function of the host's that answers with such a tile, as
-   `tiles` does for pictures. Both are additive, and the first is in the published crate (ADR-026).
-5. **What is drawn,** chosen by level and kind before triangulation: sea, land, woods, built areas, water,
-   roads by class, tracks, borders and names. Buildings from level 15 on. Points of interest are left
-   out: "nearest hospital" needs a searchable list, not a picture.
+1. **Galileo draws the ground,** pinned to `6bd45868da9ba97a4a117b491714a01f1a842da6` (main, 2026-11-06), with
+   `default-features = false` and the features `wgpu`, `rustybuzz`, `image` and `fontconfig-dlopen`. Rune stays
+   at `c8424ac`. When Galileo releases on wgpu 30, the pin moves to that release.
+2. **Two new crates in the client workspace,** neither published:
+   - `dionysus-map-pack` opens a pack, says what it is and answers a tile's bytes. No renderer, no socket.
+   - `dionysus-map-galileo` is the adapter #190 asks for: Galileo's `VectorTileLoader` over packs, its style
+     from the Dionysus theme, and Rune's `Compositor` that fills the slot.
+
+   The Rune client uses them behind a cargo feature that is off by default, so an application without a
+   map does not get the dependency.
+3. **Who does what.** Dionysus's `Camera` decides where the map looks, and Galileo follows it; Galileo's own
+   input handling is not used. Marks, names of people, calls for help, buttons and credit stay Rune
+   elements over the ground, so ADR-036's touch sizes, keyboard and screen reader rules hold. Galileo
+   draws again only when the camera, the tiles, the style or the size changed.
+   No Galileo type appears in `dionysus-visualization` or in MapCanvas's interface.
+4. **Data.** PMTiles version 3, vector tiles, Protomaps basemap schema 4, levels 0 to 15 or fewer. Another
+   schema is refused by name, not drawn wrongly.
+5. **What is drawn:** sea, land, woods, built areas, water, roads by class, tracks, borders and place names.
+   Buildings close in. Points of interest are left out: "nearest hospital" needs a searchable list.
 6. **No map is said, never implied.** Today MapCanvas fills its background with the colour of water, so a
    place without a map looks like open sea. That changes with this decision:
 
    | Where | What is shown |
    |---|---|
    | No pack | Neutral ground, grid and coordinates, "No map on this device" |
-   | Outside every pack | The same, with "No map here"; the pack's edge is a line |
-   | Closer in than the pack goes | Its deepest tiles, larger, as `Camera::tiles` does now |
+   | Outside every pack | The same, with "No map here" |
+   | Closer in than the pack goes | Its deepest tiles, larger |
    | A tile not read yet | The coarser one it lies in, or neutral ground |
    | A damaged pack or another schema | Refused with its name and reason; other packs go on |
 
@@ -95,9 +87,9 @@ at night and in sunlight. A person must never read "we have no map here" as "the
    and the application copies it to its data folder, checks it and lists its area, date and size, with
    a way to remove it. The first version has no catalogue, no download and no transfer over Reticulum.
    The framework ships no pack; an application may bundle a small world overview.
-8. **Storage.** The file is read in place, piece by piece, and never unpacked. Memory holds the tiles on
-   screen and a bounded number around them. Packs are public data and not encrypted; which packs a
-   device carries does show where a team works, so removing one deletes the file.
+8. **Storage.** The file is read in place, piece by piece, and never unpacked. Galileo bounds the tiles it
+   keeps in memory. Packs are public data and not encrypted; which packs a device carries does show where
+   a team works, so removing one deletes the file.
 9. **Credit and licence.** "© OpenStreetMap contributors" stays on the map, readable, and leads to a page with
    openstreetmap.org/copyright, the ODbL and Protomaps. Where woods and fields come from the landcover
    layer (levels 0 to 7), the credit adds "© ESA WorldCover project / Contains modified Copernicus Sentinel
@@ -106,83 +98,80 @@ at night and in sunlight. A person must never read "we have no map here" as "the
    passes a pack on adds the ODbL notice, the build's date and the command that made it. This is a
    reading of public pages, not legal advice; #159 keeps the review.
 
-## The dependency
+## What it adds
 
-| | `pmtiles` |
+| | Galileo at the pinned commit | `pmtiles` |
+|---|---|---|
+| Version | 0.2.1 plus unreleased work | 0.28.1, `default-features = false` |
+| Licence | MIT or Apache-2.0 | MIT or Apache-2.0 |
+| The client's lockfile | 197 more entries on 509, for all platforms together | 3 more: itself, `fast_hilbert`, `integer-encoding` |
+| Licences below it | MIT, Apache-2.0, BSD, Zlib and Unlicense; MPL-2.0 for `dwrote` (Windows) and `option-ext` | MIT |
+| Native code | **FreeType, a C library,** through `font-kit` on Linux and Android; OpenSSL's C source on Android through `reqwest` | none |
+| Network | `reqwest` is compiled in and not used | none |
+| Maintenance | One main author; last commit 2026-11-06, last release July 2025, style types marked experimental | Stadia Maps; last commit 2026-11-16, fuzzed in its CI |
+
+**The C code is the one conflict with our rules** (DUK-01 asks for a Rust-native audit with an exception list).
+It is not needed: Galileo already has a second font source in Rust, `fontdb`, for the web, and an offline map
+needs no HTTP. Proposed: FreeType goes on the exception list for desktop now, and we offer Galileo two
+small changes, `fontdb` on every platform and `reqwest` as an option. Android waits for both.
+
+## Evidence
+
+A test program outside the product, run on 2026-12-31 on Linux with Rust 1.100.1: Rune at `c8424ac`, Galileo at
+the pinned commit, this repository's lockfile as the base, Dionysus's own `Camera`, and the tiles of
+Florence from pmtiles-rs's test file `protomaps(vector)ODbL_firenze.pmtiles` (older schema, 3.9 MB).
+
+| Question | Result |
 |---|---|
-| Version | 0.28.1, 2026-11-13; `default-features = false` |
-| Licence | MIT or Apache-2.0, compatible with EPL-2.0 |
-| New crates in the client's lockfile | three: `pmtiles`, `fast_hilbert` 2.1.0 (MIT), `integer-encoding` 4.1.0 (MIT). `bytes`, `flate2`, `zlib-rs` and `thiserror` 2 are there already |
-| Native code, async runtime, network | none in this configuration: `PmTilesReader` reads files or bytes synchronously |
-| Minimum Rust | 1.88, the same as `dionysus-visualization`; the portable core (1.85) does not get it |
-| Size | 113 kB package; effect on the built client not measured |
-| Maintenance | Stadia Maps; 47 releases, last commit 2026-11-16, fuzzed in its CI, 298,000 downloads in 90 days |
-| Fit with Rune `c8424ac` | no shared type and no change to Rune or its patches; not built here |
+| Do both build with one wgpu? | Yes, 30.0.2. Two feature settings are required: `fontconfig-dlopen`, because Rune loads fontconfig at run time and `font-kit` fails to compile otherwise, and `image`, without which Galileo's main does not compile |
+| Does the map appear among Rune's elements? | Yes, in light and dark styles, clipped to its slot, with Rune's text, ring and panel over and beside it |
+| Do Rune's marks and Galileo's ground agree? | Within one device pixel at levels 13.4 and 16.3 |
+| And close in? | At level 19 the ground moves up to 3 points against the marks while panning, as Galileo places tiles in 32-bit numbers. That halves with each level out |
+| Without a network? | Yes, run with the network cut off |
+| Outside the pack? | Neutral ground, by the style's background |
+| Galileo's own time for a frame, 1760 × 1400 device pixels, moving and zooming over central Florence | 1.5 ms of processor time (median), 1.8 ms at the 95th percentile |
 
-Read on 2026-12-31 at crates.io and in the repositories of [pmtiles-rs](https://github.com/stadiamaps/pmtiles-rs),
-[Galileo](https://github.com/galileo-map/galileo) and Rune at `c8424ac`.
+**Not verified:** a window on a real screen, since the test ran headless, through the same compositor call that
+a window uses. Speed on a real GPU: this machine has none, and its software renderer took 100 to 160 ms a
+frame. Windows, macOS and Android. On macOS Rune's own Metal backend carries only the part of wgpu that Rune
+uses, so the map likely needs `GpuBackend::Wgpu` there. Also not verified: `pmtiles` in this build (the tiles
+were unpacked first), a schema 4 pack and its size, a lost GPU device, memory over hours, and one pack in
+both applications. The discussion under Reticulum Mobile's #243 was not read, only its plan.
 
 ## Consequences, risks, compatibility
 
-- **The main risk is drawing speed.** Rune sends each triangle and each piece of line as 128 bytes, every
-  frame. Counted in a real pack, Florence, in an older schema (the test file
-  `protomaps(vector)ODbL_firenze.pmtiles` of pmtiles-rs), for 4 × 3 tiles, the most that a window
-  of 1440 × 900 points touches at a whole level (triangles are a lower estimate, lines count once):
+- We depend on an unreleased commit. A git dependency cannot go to crates.io, so both crates stay
+  unpublished, as `dionysus-ui-rune` is. Moving Rune to another wgpu means moving Galileo with it.
+- An application has one Rune compositor. The client installs the map's; one with its own must call it.
+- The closest level becomes 17 when a pack is the ground, unless Galileo's precision is improved.
+- A pack is as old as its date, and someone has to make and renew packs. Protomaps keeps daily builds for a
+  week and asks not to be hotlinked, so a build used for packs is copied to our own storage.
+- ADR-036's camera, contract, rules and template stay. Existing `BaseMap` and `tiles` hosts keep working,
+  except for the neutral background. No wire contract, server or generated application changes.
+- #190 keeps its architecture section. This covers MAP-01's offline vector base map; its raster base maps,
+  drawing, editing, live features and exchange formats stay open there.
 
-  | Level | All pieces | Without buildings |
-  |---|---|---|
-  | 12 | 61,500 (7.9 MB a frame) | 52,100 (6.7 MB) |
-  | 13 | 121,800 (15.6 MB) | 70,000 (9.0 MB) |
-  | 14 | 361,000 (46.2 MB) | 132,400 (17.0 MB) |
+## Order of work and acceptance: what ticks MapCanvas in #234
 
-  A dense city cannot be drawn as it comes. Hence rule 5, lines simplified to half a point, and a budget
-  for each tile. Whether that is enough is only known once it is built, so the first step of the work is
-  that measurement.
-- If it is not enough, in this order: tiles drawn once to pictures off the UI thread and shown through the
-  existing `tiles` (names stay live; some blur between levels), then Galileo. Either comes back here.
-- Size: the Florence pack, about 14 × 12 km to level 14, is 3.9 MB. Each further level about doubles a pack.
-- Someone has to make packs and renew them. Protomaps keeps daily builds for a week and asks not to be
-  hotlinked, so a build used for packs is copied to our own storage.
-- A pack is as old as its date. The map shows roads as they were, not whether they are open.
-- The new ground and the crate are interfaces for review. No wire contract, server or generated
-  application changes. Existing `BaseMap` and `tiles` hosts keep working, except for the neutral background.
+1. **First the proof on a real machine:** the test above in a window on a named laptop with a GPU. Panning and
+   zooming a dense city at levels 8, 12, 14 and 16 stay within 16.7 ms for 95 of 100 frames, with 200 people on
+   the map. If it fails, stop and come back here.
+2. The pack reader. Damaged, cut and hostile packs end in a refusal: no panic, no unbounded memory.
+3. The adapter in MapCanvas and Situational Awareness: a schema 4 pack, network off, light, dark and sunlight
+   themes, with reference pictures. Every row of the table in decision 6 has a test and a picture. The credit is
+   on the map down to a phone's width. It runs on Linux and Windows; Android stays marked as not verified.
 
-## Acceptance: what ticks MapCanvas in #234
-
-The #234 line holds two things. Proposed: split it into "MapCanvas: a real base map (ADR-037)" and "Drawing,
-editing and exchange on the map (#190)". The first is ticked when all of this is merged:
-
-1. Measured first, on a named laptop, in a window, with a dense city pack and 200 people on the map:
-   panning and zooming at levels 8, 12, 14 and 16 stay within 16.7 ms for 95 of 100 frames.
-2. A schema 4 pack is drawn with the network off, in light, dark and sunlight themes, with reference pictures.
-3. Every row of the table in decision 6 has a test and a picture, and none of them looks like sea.
-4. Damaged, cut and hostile packs end in a refusal: no panic, no unbounded memory.
-5. The credit is on the map at every size, down to a phone's width.
-6. It runs on Linux and Windows. Android is not needed for the tick and stays marked as not verified.
-
-**Not verified by this ADR:** any of the above. In particular frame times, memory, the size of a schema 4 pack
-(Protomaps' server is not reachable from the machine this was written on, so none was read), the build
-with `pmtiles` added, Windows and Android, and whether one pack really serves both applications. Reticulum Mobile's plan
-was read; the discussion under its #243 was not (GitHub's page could not be fetched), so a later decision
-there may be missing.
+The #234 line holds two things. Proposed: split it into "MapCanvas: a real base map (ADR-037)", ticked when
+these three are merged, and "Drawing, editing and exchange on the map (#190)".
 
 ## Owner decisions
 
-1. Approve the data and format, Rune as the renderer, the `pmtiles` dependency and the two new interfaces.
-2. A tile decoder of our own (recommended) or `fast-mvt`.
-3. Reword #190. Proposed text for its "Architecture decision" section:
-
-   > **The base map is drawn by Rune from offline PMTiles packs of OpenStreetMap (ADR-037).** Galileo is the
-   > fallback: it is reconsidered if ADR-037's frame budget cannot be met, once it has a release on
-   > Rune's wgpu version. MapLibre GL JS stays the functional and performance baseline for REM and RCH,
-   > not a dependency.
-
-   With it, the title drops "with Galileo", "Implement a Galileo adapter" becomes "Implement the pack reader
-   and MapCanvas's ground tiles", and the acceptance line "Native reusable Galileo map" becomes "Native
-   reusable map". Raster packs move from the first increment to a later one. Everything else in #190,
-   such as editing, live features and exchange formats, stays open and is not decided here.
-4. Later, not needed to start: which regions first, and where packs are kept.
+1. Galileo draws the map: decided 2026-12-31.
+2. Open: the rest of this ADR, which includes the pinned commit, the `pmtiles` dependency and FreeType as an
+   exception on desktop until Galileo can do without it.
+3. Later, not needed to start: which regions first, and where packs are kept.
 
 ## Change history
 
-- 2026-12-31: Proposed at the owner's request ("Draft the map ADR"). Documents only.
+- 2026-12-31: Proposed at the owner's request ("Draft the map ADR"), with Rune's own shapes as the renderer.
+- 2026-12-31: Owner decided for Galileo. Rewritten on what a test of Galileo inside Rune showed. Documents only.
