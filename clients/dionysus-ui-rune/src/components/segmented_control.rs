@@ -59,6 +59,10 @@ impl Segment {
         self.icon_only
     }
 
+    pub(crate) fn label(&self) -> &str {
+        &self.label
+    }
+
     /// Its name for a screen reader, the number and tag after it.
     pub(crate) fn name(&self) -> String {
         let count = self.count.map(super::grouped).unwrap_or_default();
