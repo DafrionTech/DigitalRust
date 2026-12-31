@@ -85,6 +85,10 @@ impl Avatar {
         self
     }
 
+    pub(super) fn name(&self) -> &str {
+        self.name.trim()
+    }
+
     fn radius(&self) -> f32 {
         if self.square { self.size / 4.0 } else { self.size / 2.0 }
     }
