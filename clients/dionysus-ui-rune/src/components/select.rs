@@ -9,14 +9,14 @@ use rune::{Align, El, HasPopup, Icon, Key, KeyEvent, Side, Tx, col, row, text};
 use rune_kit::{PopupItem, PopupList, PopupRowMetrics, SelectAppearance};
 use std::rc::Rc;
 
-/// One option of a [`Select`].
+/// One option of a [`Select`] or a [`super::MultiSelect`].
 #[derive(Clone, Debug)]
 pub struct SelectOption {
-    id: String,
-    label: String,
-    about: String,
-    icon: Option<&'static Icon>,
-    disabled: bool,
+    pub(super) id: String,
+    pub(super) label: String,
+    pub(super) about: String,
+    pub(super) icon: Option<&'static Icon>,
+    pub(super) disabled: bool,
 }
 
 impl SelectOption {

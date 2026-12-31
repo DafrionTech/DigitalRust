@@ -3,7 +3,7 @@
 
 use super::form_field::FormField;
 use super::icons::icon;
-use super::{Ask, COPIED, Lens, Moment, Size, copy_button, glyph, pop, pressable, ui};
+use super::{Ask, COPIED, Lens, Moment, Size, copy_button, glyph, pop, pressable, spinner, ui};
 use crate::render::Skin;
 use rune::{El, Icon, Key, KeyEvent, LiveRegion, TextEdit, Tx, el, row, text};
 use rune_kit::TextInput;
@@ -80,6 +80,8 @@ pub enum Affix {
     /// Quiet words right against the value: "https://", "EUR".
     Words(String),
     Icon(&'static Icon),
+    /// A turning arc in an icon's place: what was typed is at work.
+    Busy,
 }
 
 impl From<&str> for Affix {
@@ -198,6 +200,7 @@ impl<'a, S: 'static> TextField<'a, S> {
         let affix = |e: &Affix| match e {
             Affix::Words(words) => text(words.clone()).font(font).color(k.c.text_weak),
             Affix::Icon(i) => glyph(i, 16.0, k.c.text_weak),
+            Affix::Busy => spinner(k, 14.0, k.c.text_weak),
         };
         let side = (h - 8.0).min(24.0);
         let button = |e: El, label: &str| pressable(e.size(side, side).center().radius((k.geometry.radius * 0.6).round()), k, label).preserve_focus_on_press(true).help(label.to_owned());
@@ -281,7 +284,7 @@ impl<'a, S: 'static> TextField<'a, S> {
             let pad = 12.0;
             let (w, gap) = match before {
                 Affix::Words(words) => (rune::text::measure(words, &[], font, None).0.min(LONGEST), 0.0),
-                Affix::Icon(_) => (16.0, 6.0),
+                Affix::Icon(_) | Affix::Busy => (16.0, 6.0),
             };
             boxed = boxed.pl(w + gap).child(row().key("prefix").pin(Some(pad), Some(0.0), None, Some(0.0)).w(w).center_y().a11y_hidden().child(affix(before).truncate_head()));
         }

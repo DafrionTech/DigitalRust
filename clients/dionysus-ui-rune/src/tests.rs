@@ -1420,3 +1420,19 @@ fn a_form_is_sent_once_and_its_button_says_it_is_busy() {
     }
     assert!(!rt.state.app.sending() && here(&rt).1 == ViewKind::Detail && shows(&rt, "30"), "{:#?}", names(&rt));
 }
+
+/// The List Report with ten thousand entities: the table builds the rows in sight and the keys reach the last.
+/// How long that takes is in EVIDENCE.md.
+#[test]
+fn a_list_report_of_ten_thousand_builds_the_rows_in_sight() {
+    let mut rt = runtime(|_| {});
+    let record = |i: usize| digitalrust_client_core::transport::Record { id: Id::from_text(format!("actor-{i}")), entity_type: "Actor".into(), values: [("name".to_owned(), Value::text(format!("Actor {i:05}")))].into(), related: BTreeMap::new() };
+    rt.state.app.server.prepare(Outcome::Found(Answer::Many((0..10_000).map(record).collect())));
+    list(&mut rt, "ActorClient");
+    let built = |rt: &Runtime<Ui>| names(rt).iter().filter(|n| n.contains("Actor 0")).count();
+    assert!(shows(&rt, "10000 actors") && shows(&rt, "Actor 00000") && built(&rt) < 200, "{} built", built(&rt));
+    tab_to(&mut rt, "grid Actors");
+    press(&mut rt, Key::End);
+    settle(&mut rt);
+    assert!(shows(&rt, "Actor 09999") && !shows(&rt, "Actor 00000") && built(&rt) < 200, "{} built: {:#?}", built(&rt), names(&rt).last());
+}

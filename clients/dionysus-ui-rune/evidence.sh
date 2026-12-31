@@ -118,6 +118,8 @@ for item in $(target/debug/dionysus-components-gallery --list); do
     dropdown-menu) more="--open menu" ;;
     hover-card) more="--open card" ;;
     popover) more="--open popover" ;;
+    multi-select) more="--open sites" ;;
+    dock-area) more="--open float" ;;
     logo-marquee|testimonial-wall|grid-background|number-ticker|shimmer-loader|text-reveal|integration-beam|logo-cluster|model-orbit|agent-team|ghosted-chat) more="--at 4" ;;
     *) more="" ;;
   esac

@@ -149,7 +149,7 @@ pub enum Editor {
     Text,
     /// A multi-line text field.
     Multiline,
-    /// Edited and shown as plain multi-line text for now (ADR-019): no formatting is kept.
+    /// Text with formatting, stored in the text value as simple HTML (`components::rich_text`, ADR-038).
     RichText,
     /// An ISO date, `YYYY-MM-DD`, checked before sending.
     Date,
