@@ -397,7 +397,7 @@ impl<'a, S: 'static> SituationView<'a, S> {
         let label = [format!("Zone {}", z.name), z.severity.word().to_owned(), z.summary.clone()].into_iter().filter(|t| !t.is_empty()).collect::<Vec<_>>().join(", ");
         // Its box to a finger is taller than its name; marks lie over it and are pressed first.
         let wide = r.w.max(MARK);
-        let e = row().key(format!("zone-{}", z.id)).absolute(r.x - (wide - r.w) / 2.0, r.y - (MARK - r.h) / 2.0).size(wide, MARK).center();
+        let e = row().key(format!("zone-{}", z.id)).absolute(r.x - (wide - r.w) / 2.0, r.y - (MARK - r.h) / 2.0).size(wide, MARK).center().radius(k.geometry.radius).press(held(k));
         let e = ring(e.role("button").label(label).focusable(true).press_on_return(), k, -4.0);
         let name = row().size(r.w, r.h).center().radius(4.0).fill(k.surface).border(1.5, ink).a11y_hidden();
         e.child(name.child(text(z.name.clone()).font(font).color(k.c.text_strong))).on_press(move |s: &mut S| at(s).selected = Some(id.clone()))
@@ -429,7 +429,7 @@ impl<'a, S: 'static> SituationView<'a, S> {
         const DRAW: f32 = 68.0;
         let mid = pt(DRAW / 2.0, DRAW / 2.0);
         let ink = tone(k, m.severity);
-        let place = |e: El| e.absolute(m.at.x - MARK / 2.0, m.at.y - MARK / 2.0).size(MARK, MARK).center().role("button").focusable(true).press_on_return();
+        let place = |e: El| e.absolute(m.at.x - MARK / 2.0, m.at.y - MARK / 2.0).size(MARK, MARK).center().radius(MARK / 2.0).press(held(k)).role("button").focusable(true).press_on_return();
         let picture = |s: Shape| canvas(s).absolute((MARK - DRAW) / 2.0, (MARK - DRAW) / 2.0).size(DRAW, DRAW).a11y_hidden();
         let at = self.at.clone();
         let &[i] = &m.items[..] else {
@@ -526,6 +526,11 @@ impl<'a, S: 'static> SituationView<'a, S> {
         let close = small_button(k, "Close the layers", None, Weight::Quiet).min_h(MARK).on_press(move |s: &mut S| at(s).switches = false);
         bar.pin(Some(12.0), Some(12.0), Some(68.0), None).padding(5.0).child(col().grow(1.0).w(0.0).gap(4.0).child(group.build(k)).child(row().child(close)))
     }
+}
+
+/// What shows round a mark or a name while it is held (ADR-034), strong enough on any ground.
+fn held(k: &Skin) -> Color {
+    k.c.text_strong.alpha(0.35)
 }
 
 /// The box a mark covers.

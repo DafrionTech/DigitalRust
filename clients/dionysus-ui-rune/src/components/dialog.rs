@@ -6,7 +6,7 @@
 //! Focus, Escape and the still page behind are Rune's own modal. rune-kit's `Dialog` has a fixed
 //! body and no footer, no alert role and no tray, so the panel is drawn here.
 
-use super::{Ask, Lens, Moment, Style, Weight, card, ease, icon_button, icons::icon, small_button, soft, spinner, tray, ui};
+use super::{Ask, Busy, Lens, Moment, Style, Weight, card, ease, icon_button, icons::icon, small_button, soft, spinner, tray, ui};
 use crate::render::Skin;
 use rune::{El, Icon, LiveRegion, ScrollSpec, TextStyle, Transition, Tx, col, el, row, text};
 use std::rc::Rc;
@@ -18,6 +18,8 @@ icon!(CLOSE, "1.5", r#"<path d="M12 4 4 12M12 12 4 4"/>"#);
 pub struct DialogState {
     open: bool,
     busy: bool,
+    /// How long it has been busy.
+    work: Busy,
     /// A press outside that cannot close it makes it swell for a moment.
     nudge: Moment,
     /// The content's height and the height it shows in, as laid out.
@@ -34,19 +36,27 @@ impl DialogState {
     }
 
     pub fn close(&mut self) {
-        (self.open, self.busy) = (false, false);
+        self.open = false;
+        self.set_busy(false);
     }
 
-    /// While busy the dialog cannot be dismissed and its confirm button turns a spinner. Set it in
-    /// the confirm handler to keep the dialog open, then [`close`](DialogState::close) it when the
-    /// work is done, or set it back to let the person try again.
+    /// While busy the dialog cannot be dismissed, and after a second its confirm button turns a
+    /// spinner. Set it in the confirm handler to keep the dialog open, then
+    /// [`close`](DialogState::close) it when the work is done, or set it back to let the person try
+    /// again.
     pub fn set_busy(&mut self, busy: bool) {
         self.busy = busy;
+        if !busy {
+            self.work.done();
+        }
     }
 
-    /// Ends a nudge.
+    /// Ends a nudge, and tells when its work is slow.
     pub fn poll(&mut self, now: f64, tx: &mut Tx) -> bool {
-        self.nudge.poll(now, tx)
+        if self.busy {
+            self.work.start(tx);
+        }
+        self.nudge.poll(now, tx) | self.work.poll(now, tx)
     }
 }
 
@@ -262,7 +272,7 @@ impl<'a, S: 'static> Dialog<'a, S> {
     }
 
     fn answers(&self, k: &Skin, c: &Confirm<S>, dismiss: &Ask<S>) -> El {
-        let busy = self.state.busy;
+        let (busy, slow) = (self.state.busy, self.state.work.is_slow());
         let (no, at, f) = (dismiss.clone(), self.at.clone(), c.f.clone());
         let cancel = small_button(k, &c.cancel, None, Weight::Secondary).autofocus().opacity(if busy { 0.4 } else { 1.0 }).disabled(busy).on_press_tx(move |s: &mut S, tx| no(s, tx));
         let ink = if c.danger { k.c.danger.fg } else { k.c.text_contrast };
@@ -270,7 +280,7 @@ impl<'a, S: 'static> Dialog<'a, S> {
         let yes = row().key("confirm").min_h(28.0).px(10.0).center().radius((k.geometry.radius - 2.0).max(4.0)).fill(ground).press_scale(if busy { 1.0 } else { 0.97 });
         let yes = super::ring(k.interactive_with(yes, ink.alpha(0.12), ink.alpha(0.2)), k, k.geometry.focus_offset).role("button").label(c.words.clone()).focusable(true).press_on_return().busy(busy).aria_disabled(busy);
         // The words keep the button's width while the spinner turns in their place.
-        let yes = yes.child(text(c.words.clone()).font(ui(500.0)).color(ink).opacity(if busy { 0.0 } else { 1.0 }).a11y_hidden()).children(busy.then(|| el().key("busy").pin(Some(0.0), Some(0.0), Some(0.0), Some(0.0)).center().child(spinner(k, 14.0, ink))));
+        let yes = yes.child(text(c.words.clone()).font(ui(500.0)).color(ink).opacity(if slow { 0.0 } else { 1.0 }).a11y_hidden()).children(slow.then(|| el().key("busy").pin(Some(0.0), Some(0.0), Some(0.0), Some(0.0)).center().child(spinner(k, 14.0, ink))));
         let yes = yes.on_press_tx(move |s: &mut S, tx| {
             if at(s).busy {
                 return;
@@ -281,7 +291,7 @@ impl<'a, S: 'static> Dialog<'a, S> {
                 d.close();
             }
         });
-        let waits = busy.then(|| el().key("says").size(0.0, 0.0).role("status").live_region(LiveRegion::Polite).label("Working"));
+        let waits = slow.then(|| el().key("says").size(0.0, 0.0).role("status").live_region(LiveRegion::Polite).label("Working"));
         row().gap(8.0).child(cancel).child(yes).children(waits)
     }
 }
@@ -370,8 +380,12 @@ mod tests {
     #[test]
     fn a_busy_alert_waits_and_answers_once() {
         let mut w = open(Host { slow: true, ..Host::default() }, "Delete");
+        let turns = |w: &Window<Host>| w.rt.elements().iter().any(|e| e.key.as_deref() == Some("spinner"));
         w.press("Delete agent");
         w.wait(0.2);
+        assert!(!turns(&w));
+        w.wait(1.0);
+        assert!(turns(&w), "it says it is busy after a second");
         w.press("Delete agent");
         w.press("Keep it");
         w.key(Key::Escape);

@@ -172,7 +172,7 @@ impl<'a, S: 'static> SmartRecommendation<'a, S> {
         let at = self.at.clone();
         let radius = k.geometry.card_radius;
         let head = row().key("head").w_full().min_h(44.0).pl(16.0).pr(12.0).gap(8.0).center_y().radius(radius).role("button").label(self.title.clone()).focusable(true).press_on_return();
-        let mut head = ring(k.interactive_with(head, wash(k), wash(k)), k, -k.geometry.focus_width)
+        let mut head = ring(k.interactive_with(head, wash(k), k.c.text_strong.alpha(0.1)), k, -k.geometry.focus_width)
             .expanded(self.state.open)
             .controls(body_key.clone())
             .on_press(move |s: &mut S| {

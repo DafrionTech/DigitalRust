@@ -343,8 +343,8 @@ impl<'a, S: 'static> CoverFlow<'a, S> {
                 let (at, on) = (self.at.clone(), i == front);
                 let name = if c.title.is_empty() { format!("Show cover {}", i + 1) } else { format!("Show {}", c.title) };
                 let mark = el().key("mark").size(if on { 14.0 } else { 5.0 }, 5.0).radius(2.5).fill(if on { k.c.text_strong } else { k.c.text_weak.alpha(0.5) }).frame_motion(ease(k, 0.32));
-                let e = el().key(format!("mark{i}")).size(16.0, 16.0).center().role("button").label(name).child(mark);
-                let e = if on { e.current(rune::Current::True) } else { e };
+                let e = el().key(format!("mark{i}")).size(16.0, 16.0).radius(8.0).center().role("button").label(name).child(mark);
+                let e = if on { k.held(e).current(rune::Current::True) } else { k.held(e) };
                 e.on_press_tx(move |s: &mut S, tx| {
                     at(s).show(i);
                     tx.request_poll();

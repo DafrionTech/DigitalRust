@@ -29,4 +29,4 @@ digitalrust-conformance.workspace = true
 digitalrust-runtime.workspace = true
 digitalrust-client-runtime = { path = "../digitalrust-client-runtime" }
 axum = { version = "0.8", default-features = false, features = ["http1", "tokio"] }
-tokio = { version = "1", features = ["macros", "net", "rt"] }
+tokio = { version = "1", features = ["io-util", "macros", "net", "rt", "sync"] }

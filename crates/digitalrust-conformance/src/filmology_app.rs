@@ -106,6 +106,17 @@ pub fn dispatcher<S: Outbox>(store: S) -> Dispatcher<S> {
     controllers(store).rules(|before, after| rules::evaluate(&RULES, before, after))
 }
 
+/// [`dispatcher`], where every delete can be undone (ADR-035): the reference's operations, and an
+/// `undelete_` for each of its `delete_`. The reference itself names no such operation.
+pub fn undoable_dispatcher<S: Outbox>(store: S) -> Dispatcher<S> {
+    let movies = movie_controller().undoable_delete("Movie");
+    let catalogue = ["Date", "Director", "Actor"]
+        .into_iter()
+        .fold(catalogue_controller(), Controller::undoable_delete);
+    assembled(store, movies, catalogue)
+        .rules(|before, after| rules::evaluate(&RULES, before, after))
+}
+
 /// Filmology on `store`, with the rules in effect in `live` (6.1). Each request takes the rules
 /// once, so it sees one rule version even while the twin changes one.
 pub fn live_dispatcher<S: Outbox>(store: S, live: Arc<LiveSettings>) -> Dispatcher<S> {
@@ -113,8 +124,12 @@ pub fn live_dispatcher<S: Outbox>(store: S, live: Arc<LiveSettings>) -> Dispatch
 }
 
 fn controllers<S: Outbox>(store: S) -> Dispatcher<S> {
+    assembled(store, movie_controller(), catalogue_controller())
+}
+
+fn assembled<S: Outbox>(store: S, movies: Controller, catalogue: Controller) -> Dispatcher<S> {
     Dispatcher::new(store)
-        .controller(movie_controller())
-        .controller(catalogue_controller())
+        .controller(movies)
+        .controller(catalogue)
         .action_key(READ_DIRECTOR)
 }

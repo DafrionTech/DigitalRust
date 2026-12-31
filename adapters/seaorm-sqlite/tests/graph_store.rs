@@ -199,3 +199,47 @@ fn concurrent_writers_on_a_file_database_both_commit() {
     });
     assert!(results.iter().all(Result::is_ok), "{results:?}");
 }
+
+/// ADR-035: what was deleted is kept in a table of its own, across a restart.
+#[tokio::test]
+async fn a_delete_is_undone_after_a_reopen_and_erased_in_time() {
+    use digitalrust_core::clock::now_ms;
+    let (db, store) = Db::new().await;
+    let (_, _, p1, a1, m2) = scenario::filmology(&store).await;
+    store
+        .transaction(|g| Ok(g.attach(&m2, "cast", &a1)?))
+        .await
+        .unwrap();
+    let whole = |g: &mut digitalrust_core::graph::Graph| {
+        let mut entities: Vec<_> = g.entities().cloned().collect();
+        entities.sort_by_key(|e| e.id().clone());
+        Ok((entities, g.links().cloned().collect::<Vec<_>>()))
+    };
+    let before = store.transaction(whole).await.unwrap();
+    store
+        .transaction(|g| Ok(g.set_aside(&m2, now_ms())?))
+        .await
+        .unwrap();
+    drop(store);
+
+    let store = db.open().await;
+    let gone = store
+        .transaction(|g| Ok((g.read(&m2).is_none(), g.related(&p1, "movies")?.len())))
+        .await;
+    assert_eq!(gone, Ok((true, 0)));
+    store.transaction(|g| Ok(g.bring_back(&m2)?)).await.unwrap();
+    assert_eq!(store.transaction(whole).await.unwrap(), before);
+
+    store
+        .transaction(|g| Ok(g.set_aside(&m2, 1)?))
+        .await
+        .unwrap();
+    // What no longer fits the model is not offered, and is still erased.
+    db.sql("UPDATE digitalrust_deleted SET content = '{\"entities\": [{\"type\": \"Gone\"}]}'")
+        .await;
+    let refused = store.transaction(|g| Ok(g.bring_back(&m2)?)).await;
+    assert!(matches!(refused, Err(WorkError::Refused(_))), "{refused:?}");
+    let erased = store.transaction(|g| Ok(g.erase_deleted(2))).await.unwrap();
+    assert_eq!(erased.len(), 1);
+    assert_eq!(store.transaction(|g| Ok(g.deleted().count())).await, Ok(0));
+}

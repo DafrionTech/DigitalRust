@@ -81,7 +81,7 @@ impl Card {
             let e = el().key("target").pin(Some(0.0), Some(0.0), Some(0.0), Some(0.0)).radius(radius).border(1.0, Color::TRANSPARENT).hover_border(k.c.border_strong);
             let e = e.role("button").label(self.title.clone()).description(self.description.clone()).focusable(true).press_on_return();
             let e = if self.selected { e.current(Current::True) } else { e };
-            press(ring(e, k, k.geometry.focus_offset))
+            press(ring(k.held(e), k, k.geometry.focus_offset))
         });
         let foot = self.foot.take().map(|f| row().key("foot").w_full().min_h(28.0).child(f));
         let head = self.head(k, pressed);

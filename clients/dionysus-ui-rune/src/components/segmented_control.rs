@@ -225,7 +225,7 @@ impl<S: 'static> SegmentedControl<S> {
                 b.disabled(true).layer_opacity(0.4)
             } else {
                 let (pressed, dragged, group) = (pick.clone(), pick.clone(), self.key.clone());
-                b.press_on_return().on_press_tx(move |s: &mut S, tx| pressed(s, i, tx)).on_drag(move |_: &mut S, d: &mut Drag, tx| {
+                k.held(b).press_on_return().on_press_tx(move |s: &mut S, tx| pressed(s, i, tx)).on_drag(move |_: &mut S, d: &mut Drag, tx| {
                     if d.phase == Phase::Move && d.dx.hypot(d.dy) > 3.0 {
                         let (pick, [x, y]) = (dragged.clone(), d.window_point());
                         tx.element_at_in(group.clone(), x, y, move |s: &mut S, at, tx| {
@@ -237,7 +237,7 @@ impl<S: 'static> SegmentedControl<S> {
                 })
             };
             if !under && !track && !on && !o.disabled {
-                b = k.interactive_with(b, wash(k), wash(k));
+                b = k.interactive_with(b, wash(k), k.c.text_strong.alpha(0.1));
             }
             e = e.child(b.children(mark).child(o.content(k, self.size, on)));
         }

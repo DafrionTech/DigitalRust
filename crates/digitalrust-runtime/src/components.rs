@@ -9,12 +9,13 @@ use crate::dispatcher::Dispatcher;
 use crate::iam::{AccessFilter, Caller};
 use crate::network::{Answer, Call, Network, Unreachable};
 use crate::persistence::Outbox;
+use crate::watch::{Change, Observers, Signal, Watcher, Watchers};
 use digitalrust_core::concept::Value;
 use digitalrust_core::graph::Graph;
 use digitalrust_core::id::Id;
 use digitalrust_core::manifest::{Binding, Level, Manifest};
-use digitalrust_core::operation::{Ending, Input, Operation, Refused};
-use std::collections::BTreeMap;
+use digitalrust_core::operation::{Ending, Input, Operation, OutputType, Refused};
+use std::collections::{BTreeMap, BTreeSet};
 use std::future::Future;
 use std::pin::Pin;
 use std::sync::{Arc, RwLock};
@@ -38,6 +39,10 @@ pub trait Component: Send + Sync {
     fn retry_after(&self, _ending: &Ending) -> Option<u64> {
         None
     }
+
+    /// Called when the component is installed: what its requests change goes to `observers` from
+    /// then on (ADR-035). One that does nothing here has no live updates.
+    fn observe(&self, _observers: Observers) {}
 }
 
 impl<S: Outbox + Send + Sync + 'static> Component for Dispatcher<S> {
@@ -51,6 +56,10 @@ impl<S: Outbox + Send + Sync + 'static> Component for Dispatcher<S> {
         input: Input,
     ) -> Pin<Box<dyn Future<Output = Ending> + Send + 'a>> {
         Box::pin(self.dispatch(operation, input))
+    }
+
+    fn observe(&self, observers: Observers) {
+        self.observed_by(observers);
     }
 }
 
@@ -85,6 +94,24 @@ impl Listing {
     /// Unbound when false: it reports nothing to the twin (3.3).
     pub fn bound(&self) -> bool {
         self.manifest.binding.is_some()
+    }
+}
+
+/// What one caller may do with an installed component now (2.13, ADR-035).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Permissions {
+    /// No permission of the component is configured, so every public operation is allowed.
+    pub unrestricted: bool,
+    /// The public operations the caller may perform, in the manifest's order. No other is allowed.
+    pub operations: Vec<String>,
+    /// The entity types those operations return, which are the ones the caller learns changes of.
+    pub reads: BTreeSet<&'static str>,
+}
+
+impl Permissions {
+    /// Whether the caller may learn that `change` happened: it may read entities of that type.
+    pub fn sees(&self, change: &Change) -> bool {
+        change.types.iter().any(|ty| self.reads.contains(ty))
     }
 }
 
@@ -134,6 +161,7 @@ pub struct ComponentManager {
     access: RwLock<AccessFilter>,
     deployment: String,
     warnings: RwLock<Option<Warnings>>,
+    watchers: Arc<Watchers>,
 }
 
 impl ComponentManager {
@@ -178,6 +206,7 @@ impl ComponentManager {
             if installed.contains_key(&manifest.id) {
                 return Err(NotInstalled::Taken(manifest.id));
             }
+            component.observe(Observers::new(&manifest.id, self.watchers.clone()));
             installed.insert(
                 manifest.id.clone(),
                 Installed {
@@ -214,6 +243,9 @@ impl ComponentManager {
             let Some(entry) = installed.get_mut(&manifest.id) else {
                 return Err(NotInstalled::Absent(manifest.id));
             };
+            component.observe(Observers::new(&manifest.id, self.watchers.clone()));
+            // Whoever watched the old build asks again: the new one may differ in anything.
+            self.watchers.drop_of(&manifest.id);
             *entry = Installed {
                 manifest,
                 component,
@@ -275,7 +307,9 @@ impl ComponentManager {
 
     /// Releases the component's registration. Requests already running in it finish.
     pub fn remove(&self, id: &str) -> bool {
-        write(&self.installed).remove(id).is_some()
+        let mut installed = write(&self.installed);
+        self.watchers.drop_of(id);
+        installed.remove(id).is_some()
     }
 
     pub fn list(&self) -> Vec<Listing> {
@@ -294,6 +328,50 @@ impl ComponentManager {
     /// Replaces who may perform which public operation (2.13). Until set, every component is unrestricted.
     pub fn set_access(&self, filter: AccessFilter) {
         *write(&self.access) = filter;
+        self.watchers.tell_all(&Signal::Permissions);
+    }
+
+    /// What `caller` may do with an installed `component`, by the filter that decides each call.
+    pub fn permissions(&self, caller: &Caller, component: &str) -> Option<Permissions> {
+        let found = read(&self.installed).get(component)?.clone();
+        let access = read(&self.access);
+        let operations: Vec<String> = found
+            .manifest
+            .operations
+            .iter()
+            .filter(|o| access.check(caller, component, o).is_ok())
+            .cloned()
+            .collect();
+        let reads = found
+            .component
+            .operations()
+            .iter()
+            .filter(|o| operations.contains(&o.name))
+            .filter_map(|o| match o.output {
+                OutputType::Entity(ty) | OutputType::Entities(ty) => Some(ty),
+                OutputType::Nothing | OutputType::Id => None,
+            })
+            .collect();
+        Some(Permissions {
+            unrestricted: access.unrestricted(component),
+            operations,
+            reads,
+        })
+    }
+
+    /// Tells `watcher` what changes in the installed `component`, until it takes no more or the
+    /// component is removed or replaced (ADR-035). It is told every change; what its caller may
+    /// see is [`Permissions::sees`]. False when the component is not installed or watching has ended.
+    pub fn watch(&self, component: &str, watcher: Watcher) -> bool {
+        // Held while adding, so that a removal in between cannot leave the watcher behind.
+        let installed = read(&self.installed);
+        installed.contains_key(component) && self.watchers.add(component, watcher)
+    }
+
+    /// Ends every watch and takes no new one. A host calls it when it shuts down, or the open
+    /// connections of its clients hold the shutdown up.
+    pub fn end_watches(&self) {
+        self.watchers.end();
     }
 
     /// Calls with this `decorator` go over `network` (2.5).

@@ -202,3 +202,20 @@ fn a_long_list_draws_only_what_is_near() {
     w.wait(0.1);
     assert_eq!(on_map(&w, "list-"), ["Walker 2999, No position, now"]);
 }
+
+/// ADR-034: every control answers a press while it is held, the marks on the map too.
+#[test]
+fn every_control_changes_colour_while_it_is_pressed() {
+    for wide in [true, false] {
+        let mut w = open(exercise(), wide);
+        if !wide {
+            // Close enough that no mark lies over the middle of another, whose press it would take.
+            w.rt.state.state.map.zoom(2.0);
+            w.wait(0.1);
+        }
+        assert_eq!(crate::pressed::silent(&mut w.rt), Vec::<String>::new());
+        w.rt.state.state.select(&exercise(), Some("t-wren"));
+        w.wait(0.1);
+        assert_eq!(crate::pressed::silent(&mut w.rt), Vec::<String>::new());
+    }
+}

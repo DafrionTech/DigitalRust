@@ -173,7 +173,7 @@ impl<'a, S: 'static> DecisionInbox<'a, S> {
         if !open {
             let (at, id) = (self.at.clone(), d.id.clone());
             let e = row().key("folded").w_full().px(16.0).py(14.0).role("button").expanded(false).label(d.title.clone()).focusable(true).press_on_return();
-            let e = super::ring(k.interactive_with(e, wash(k), wash(k)), k, -k.geometry.focus_width);
+            let e = super::ring(k.interactive_with(e, wash(k), k.c.text_strong.alpha(0.1)), k, -k.geometry.focus_width);
             return e.on_press(move |s: &mut S| at(s).open(&id)).child(title.truncate().a11y_hidden());
         }
         let actions = match stage {

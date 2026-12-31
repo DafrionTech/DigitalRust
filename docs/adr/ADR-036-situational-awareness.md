@@ -6,7 +6,7 @@
 - **Owner/approver:** maintainer (approved 2026-12-31)
 - **Decision status:** Adopted, owner approved 2026-12-31
 - **Implementation status:** Implemented, not verified; no application uses it yet (see Acceptance)
-- **Related:** ADR-014 (Rune client), ADR-020 (theme model), ADR-026 (published crate), ADR-033 (components), ADR-034 (unknown permission is not offered; pull request #233); DUK §4, §8; checklist [#234](https://github.com/DafrionTech/DigitalRust/issues/234)
+- **Related:** ADR-014 (Rune client), ADR-020 (theme model), ADR-026 (published crate), ADR-033 (components), ADR-034 (unknown permission is not offered; every control answers a press); DUK §4, §8; checklist [#234](https://github.com/DafrionTech/DigitalRust/issues/234)
 
 ## Problem and constraints
 

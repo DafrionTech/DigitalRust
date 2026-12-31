@@ -39,7 +39,7 @@ pub fn checkbox(s: &Gallery, k: &Skin, _: &mut Vec<El>) -> El {
         k,
         [
             state(k, "Some of them, and each", list(8.0, [all.build(k), col().pl(26.0).gap(8.0).children(pumps)])),
-            state(k, "With a second line", Checkbox::<Gallery>::new("weekly", "Weekly summary", true).about("Sent on Mondays at 08:00 to everyone who follows this site").build(k)),
+            state(k, "With a second line", Checkbox::<Gallery>::new("weekly", "Weekly summary", true).about("Sent on Mondays at 08:00 to everyone who follows this site").on_toggle(|_, _| {}).build(k)),
             state(k, "Cards", list(8.0, cards)),
             state(k, "With an error", Checkbox::new("agreed", "I have read the maintenance plan", d.agreed).error(error).on_toggle(|s: &mut Gallery, _| s.controls.choices.agreed ^= true).build(k)),
             state(k, "Disabled", list(8.0, [Checkbox::<Gallery>::new("off0", "Included in your plan", true).disabled(true).build(k), Checkbox::<Gallery>::new("off1", "Oil analysis", false).about("Needs a sensor").card().disabled(true).build(k)])),
