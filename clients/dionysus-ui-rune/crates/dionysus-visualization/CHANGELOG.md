@@ -8,7 +8,7 @@ Releases of `dionysus-visualization` on crates.io. While the version is 0.x, a b
 
 - `map`: a Web Mercator camera with pan, zoom, fit, scale bar, grid and tile addresses, clipping of areas and lines to the window, across the date line too, and `BaseMap`, the ground of a map as shapes. No map data is included.
 - `situation`: a host's picture of a team, events, markers and zones, put in order for a view: calls for help first, how old each report is, what lies together at a zoom, and which names fit. `situation::example` is an invented exercise on an invented island. ADR-036 describes both modules.
-- `study`: a host's system dynamics study (scenarios over time with P10–P90 bands, KPIs bound to a stock and flow model, evidence for each value) drawn as one `Figure` with a time cursor: `study::compare` for the scenarios, `study::treatment` for each of 16 concepts of complexity. Two examples, `study::licensing` and `study::reservoir`. ADR-037 (proposed) describes it.
+- `study`: a host's system dynamics study (scenarios over time with P10–P90 bands, KPIs bound to a stock and flow model, evidence for each value) drawn as one `Figure` with a time cursor: `study::compare` for the scenarios, `study::treatment` for each of 16 concepts of complexity. Two examples, `study::licensing` and `study::reservoir`. ADR-039 (proposed) describes it.
 
 ### Fixed
 

@@ -1,6 +1,6 @@
-# ADR-037: System dynamics study contract and KPI to model binding
+# ADR-039: System dynamics study contract and KPI to model binding
 
-- **ID:** ADR-037
+- **ID:** ADR-039
 - **Date:** 2026-12-31
 - **Last reviewed revision:** `438af68`
 - **Owner/approver:** maintainer (approval pending)

@@ -1,4 +1,4 @@
-//! System dynamics studies: scenario results over time linked to the model behind them (#237, ADR-037).
+//! System dynamics studies: scenario results over time linked to the model behind them (#237, ADR-039).
 //!
 //! A host gives one [`Study`]: scenarios, KPI series with medians and P10–P90 bands, the stock and
 //! flow model as a [`Landscape`], which KPI is bound to which model element, the equations and
