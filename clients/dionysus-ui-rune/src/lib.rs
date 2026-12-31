@@ -20,6 +20,8 @@ pub mod class_editor;
 pub mod crate_map_view;
 pub mod bench;
 pub mod civil;
+/// Agent and application components, rebuilt from affectUI (ADR-033).
+pub mod components;
 pub mod description;
 pub mod diagram;
 pub mod diagram_saving;

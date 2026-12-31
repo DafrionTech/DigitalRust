@@ -1022,6 +1022,22 @@ frames in four minutes; the figure now finds cycles once and looks cells up by p
 drawing only the cells on screen, which would change the canvas's tab order and accessibility tree
 for every figure.
 
+## Components after affectUI (ADR-033, proposed)
+
+`cargo run --bin dionysus-components-gallery` shows every item with its states in every theme;
+`COMPONENTS.md` maps the items and says what differs from the original. `bash evidence.sh` captures
+each in Yara dark and Enterprise light. Sample content is invented.
+
+| Check | Result | Evidence |
+|---|---|---|
+| Each of the 13 items shows its states in a dark and a light theme | **Shown** | `evidence/components/*.png` |
+| Each works by pointer and by keyboard, with what it asks handed to the host | **Shown** | Tests at the foot of each file in `src/components/`, headless |
+| Timed states (a running call, a copied mark, a folding answer) follow the host's clock | **Shown** | Same tests, on virtual time |
+| Text on soft coloured grounds keeps the theme's contrast floor in every theme | **Shown** | Contrast test in `src/components/mod.rs` |
+| Reduced motion lands travels at once; loops stop under energy saving | **Shown** | `evidence/visual/component-*-light.png` are taken with loops held still |
+| Screenshot regression reference | **Shown** | `tests/visual.rs`, one per item |
+| A real screen reader, a design review, touch, use in a product | **Not checked** | |
+
 ## Known limits in this client (marked `shortcut:` in the code)
 
 - GalaxyView: every star of the frame it is given is an element (`galaxy_view.rs`); a host with a large graph passes `Frame::visible`; a cluster's slots are never reused, so heavy churn grows its rim (`galaxy.rs`).

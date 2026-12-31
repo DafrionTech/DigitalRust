@@ -7,10 +7,13 @@
 
 use std::path::{Path, PathBuf};
 use std::process::Command;
+use std::sync::Mutex;
+use std::sync::atomic::{AtomicUsize, Ordering};
 
 /// Share of RGBA bytes that may differ. Phase 0 measured 89 of 4.66 M (0.002 %) between lavapipe
 /// and an Intel GPU on flat fills; Dafrion's gradients and blurred shadows measure up to 0.038 %
-/// between lavapipe and a GPU, so this allows 0.1 %.
+/// between lavapipe and a GPU, so this allows 0.1 %. A byte off by one level is rounding between
+/// rasterizers, not a difference: the component pages have up to 0.42 % of those and nothing larger.
 const TOLERANCE: f64 = 0.001;
 
 const STATES: [(&str, &str); 7] = [
@@ -116,6 +119,24 @@ const GALLERIES: [(&str, &str, &str); 46] = [
     ("catalogue-plan-light", env!("CARGO_BIN_EXE_dionysus-architecture-gallery"), "plan-light"),
 ];
 
+/// The components rebuilt from affectUI (`COMPONENTS.md`), one page of states each, in the light
+/// theme for the same antialiasing reason, with loops held still.
+const COMPONENTS: [&str; 13] = [
+    "change-summary",
+    "comment-thread",
+    "decision-inbox",
+    "email-draft",
+    "message-actions",
+    "notification-stack",
+    "progress-tracker",
+    "rating",
+    "reaction-bar",
+    "smart-recommendation",
+    "thinking-loader",
+    "tips-panel",
+    "tool-call-card",
+];
+
 fn capture(exe: &str, args: &[&str], out: &Path) {
     // An empty configuration directory of its own: no saved setting of the person running the
     // tests changes a capture, and no capture writes into theirs.
@@ -145,36 +166,53 @@ fn rgba(path: &Path) -> (u32, u32, Vec<u8>) {
     (info.width, info.height, buf)
 }
 
+/// What to report when `new` differs from `old` by more than [`TOLERANCE`].
+fn compare(name: &str, old: &Path, new: &Path) -> Option<String> {
+    if std::fs::read(new).ok() == std::fs::read(old).ok() {
+        println!("{name}: same bytes");
+        return None;
+    }
+    let ((w0, h0, a), (w1, h1, b)) = (rgba(old), rgba(new));
+    assert_eq!((w0, h0), (w1, h1), "{name}: size changed");
+    let differing = a.iter().zip(&b).filter(|(x, y)| x.abs_diff(**y) > 1).count();
+    let share = differing as f64 / a.len() as f64;
+    println!("{name}: {differing} of {} bytes differ ({:.4} %)", a.len(), share * 100.0);
+    (share > TOLERANCE).then(|| format!("{name}: {:.4} % of bytes differ (new capture: {})", share * 100.0, new.display()))
+}
+
 #[test]
 fn reference_screenshots_are_stable() {
     let committed = Path::new(env!("CARGO_MANIFEST_DIR")).join("evidence/visual");
     let bless = std::env::var_os("DUK_BLESS").is_some();
     let fresh: PathBuf = std::env::temp_dir().join(format!("duk-visual-{}", std::process::id()));
     std::fs::create_dir_all(if bless { &committed } else { &fresh }).unwrap();
-    let mut report = Vec::new();
     let galleries = GALLERIES.iter().map(|&(name, exe, scene)| (name.to_owned(), exe, vec!["--scene", scene]));
-    for (name, exe, args) in set().into_iter().map(|(name, args)| (name, CLIENT, args)).chain(galleries) {
-        let file = format!("{name}.png");
-        if bless {
-            capture(exe, &args, &committed.join(&file));
-            continue;
+    let components = COMPONENTS.iter().map(|&item| {
+        (format!("component-{item}-light"), env!("CARGO_BIN_EXE_dionysus-components-gallery"), vec!["--item", item, "--look", "enterprise", "--light", "--still", "--size", "640x900"])
+    });
+    let all: Vec<(String, &str, Vec<&str>)> = set().into_iter().map(|(name, args)| (name, CLIENT, args)).chain(galleries).chain(components).collect();
+    // Each capture is a process of its own, so as many run at once as there are processors.
+    let (next, report) = (AtomicUsize::new(0), Mutex::new(Vec::new()));
+    std::thread::scope(|s| {
+        for _ in 0..std::thread::available_parallelism().map_or(1, usize::from) {
+            s.spawn(|| {
+                while let Some((name, exe, args)) = all.get(next.fetch_add(1, Ordering::Relaxed)) {
+                    let file = format!("{name}.png");
+                    let old = committed.join(&file);
+                    if bless {
+                        capture(exe, args, &old);
+                        continue;
+                    }
+                    let new = fresh.join(&file);
+                    capture(exe, args, &new);
+                    if let Some(changed) = compare(name, &old, &new) {
+                        report.lock().unwrap().push(changed);
+                    }
+                }
+            });
         }
-        let new = fresh.join(&file);
-        capture(exe, &args, &new);
-        let old = committed.join(&file);
-        if std::fs::read(&new).ok() == std::fs::read(&old).ok() {
-            println!("{name}: same bytes");
-            continue;
-        }
-        let ((w0, h0, a), (w1, h1, b)) = (rgba(&old), rgba(&new));
-        assert_eq!((w0, h0), (w1, h1), "{name}: size changed");
-        let differing = a.iter().zip(&b).filter(|(x, y)| x != y).count();
-        let share = differing as f64 / a.len() as f64;
-        println!("{name}: {differing} of {} bytes differ ({:.4} %)", a.len(), share * 100.0);
-        if share > TOLERANCE {
-            report.push(format!("{name}: {:.4} % of bytes differ (new capture: {})", share * 100.0, new.display()));
-        }
-    }
+    });
+    let report = report.into_inner().unwrap();
     assert!(report.is_empty(), "screenshots changed beyond tolerance; rerun with DUK_BLESS=1 if intended:\n{}", report.join("\n"));
     let _ = std::fs::remove_dir_all(&fresh);
 }
