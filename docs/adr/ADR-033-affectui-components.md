@@ -46,7 +46,8 @@ revision stays; no wire contract, controller or portable crate changes; the §5 
 
 ## Consequences, risks, compatibility
 
-- Additive: no existing screen, wire contract, controller or key changes.
+- Additive: no existing screen, wire contract or controller changes. The one change of an existing
+  part is that the client's date fields share the date picker's key movement and gain four keys.
 - New public interface of the unpublished Rune client, for review: the `components` module.
 - affectUI moves on; this follows revision `c4ca5e1f` and is not synchronised with it.
 - Rune has no blur on an entering element, no larger control size for touch and no right-to-left key
@@ -62,4 +63,5 @@ reader, a design review, touch devices, use in a product.
 
 ## Change history
 
-- 2026-12-31: Proposed, with the module and its first 13 items. 62 items follow.
+- 2026-12-31: Proposed, with the module and its first 13 items.
+- 2026-12-31: The 16 controls (buttons, choices, fields, date, time and colour pickers), 29 of 75 items. The client's own date fields take their key movement from the new date picker, so they also move by Home, End and Shift with Page Up or Down.

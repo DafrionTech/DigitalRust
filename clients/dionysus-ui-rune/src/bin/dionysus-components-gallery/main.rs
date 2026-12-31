@@ -7,6 +7,7 @@
 #![forbid(unsafe_code)]
 
 mod agent;
+mod controls;
 mod conversation;
 mod feedback;
 
@@ -31,6 +32,7 @@ const GROUPS: &[(&str, &[Item])] = &[
     ("Agent", agent::ITEMS),
     ("Reports", feedback::ITEMS),
     ("Conversation", conversation::ITEMS),
+    ("Controls", controls::ITEMS),
 ];
 
 pub struct Gallery {
@@ -42,6 +44,7 @@ pub struct Gallery {
     agent: agent::Demo,
     feedback: feedback::Demo,
     conversation: conversation::Demo,
+    controls: controls::Demo,
 }
 
 fn items() -> impl Iterator<Item = &'static Item> {
@@ -56,12 +59,12 @@ fn init() -> Gallery {
     let mut look = Look::new(theme, if on("--light") { Appearance::Light } else { Appearance::Dark });
     look.motion.energy_saving = on("--still");
     let item = value("--item").map(|want| items().find(|i| i.slug == want).unwrap_or_else(|| panic!("no item {want}")).slug);
-    Gallery { look, style: if on("--tray") { Style::Tray } else { Style::Clean }, item: item.unwrap_or(GROUPS[0].1[0].slug), bare: item.is_some(), agent: agent::Demo::default(), feedback: feedback::Demo::default(), conversation: conversation::Demo::default() }
+    Gallery { look, style: if on("--tray") { Style::Tray } else { Style::Clean }, item: item.unwrap_or(GROUPS[0].1[0].slug), bare: item.is_some(), agent: agent::Demo::default(), feedback: feedback::Demo::default(), conversation: conversation::Demo::default(), controls: controls::Demo::default() }
 }
 
 fn poll(s: &mut Gallery, now: f64, tx: &mut Tx) -> bool {
     // `|`, so every group is told the time.
-    s.agent.poll(now, tx) | s.feedback.poll(now, tx) | s.conversation.poll(now, tx)
+    s.agent.poll(now, tx) | s.feedback.poll(now, tx) | s.conversation.poll(now, tx) | s.controls.poll(now, tx)
 }
 
 /// A labelled state on an item's page.

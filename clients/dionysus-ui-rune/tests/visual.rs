@@ -121,19 +121,35 @@ const GALLERIES: [(&str, &str, &str); 46] = [
 
 /// The components rebuilt from affectUI (`COMPONENTS.md`), one page of states each, in the light
 /// theme for the same antialiasing reason, with loops held still.
-const COMPONENTS: [&str; 13] = [
+const COMPONENTS: [&str; 29] = [
+    "button",
     "change-summary",
+    "checkbox",
+    "color-picker",
     "comment-thread",
+    "date-picker",
     "decision-inbox",
     "email-draft",
+    "form-field",
+    "icon-button",
     "message-actions",
     "notification-stack",
+    "number-input",
+    "otp-input",
     "progress-tracker",
     "rating",
     "reaction-bar",
+    "segmented-control",
+    "select",
     "smart-recommendation",
+    "switch",
+    "tag-input",
+    "text-area",
+    "text-field",
     "thinking-loader",
+    "time-picker",
     "tips-panel",
+    "toggle-group",
     "tool-call-card",
 ];
 

@@ -16,7 +16,7 @@ use digitalrust_core::operation::FieldType;
 use digitalrust_client_runtime::{Ending, Location, Reachability, Status};
 use digitalrust_core::entity::Kind as RelKind;
 use digitalrust_core::id::Id;
-use rune::{Color, Current, Cx, El, FileDialogOptions, FileDialogResult, Key, KeyEvent, Link, LiveRegion, ScrollSpec, SurfaceFit, TextEdit, TextStyle, Tx, col, icon, row, text};
+use rune::{Color, Current, Cx, El, FileDialogOptions, FileDialogResult, KeyEvent, Link, LiveRegion, ScrollSpec, SurfaceFit, TextEdit, TextStyle, Tx, col, icon, row, text};
 use rune_kit::{BySize, Button, ButtonMetrics, ButtonVariant, Cell, ControlSize, Dialog, DialogMetrics, FieldMetrics, Kit, PaletteFocus, PaletteSeed, Placement, PopupRowMetrics, Select, SelectAppearance, Spinner, Table, TableColumn, TableState, TableStyle, TextArea, TextAreaMetrics, TextInput};
 use crate::settings::{Choice, Settings};
 use dionysus_theme::{Density, Depth, Geometry, Look, Motion, TOUCH_TARGET, TYPE, TypeStep};
@@ -1761,15 +1761,8 @@ fn calendar(s: &Ui, name: &str, k: &Skin, layer: &mut Vec<El>) {
     let weekdays = row().w_full().justify_between().a11y_hidden().children(civil::WEEKDAYS.iter().map(|d| cell(row().center().child(text(&d[..1]).font(k.ty(TYPE.caption)).color(k.c.text_weak)))));
     let mut weeks = col().key("days").role("grid").label(month).gap(2.0).on_key(|s: &mut Ui, ev: &KeyEvent, tx: &mut Tx| {
         let Some(c) = s.calendar.as_mut() else { return false };
-        c.cursor = match ev.key {
-            Key::Left => c.cursor.add_days(-1),
-            Key::Right => c.cursor.add_days(1),
-            Key::Up => c.cursor.add_days(-7),
-            Key::Down => c.cursor.add_days(7),
-            Key::PageUp => c.cursor.add_months(-1),
-            Key::PageDown => c.cursor.add_months(1),
-            _ => return false,
-        };
+        let Some(cursor) = crate::components::date_picker::moved(c.cursor, ev, false) else { return false };
+        c.cursor = cursor;
         tx.focus_when_shown(day_key(c.cursor), true);
         true
     });
