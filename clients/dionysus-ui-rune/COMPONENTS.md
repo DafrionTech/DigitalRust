@@ -147,3 +147,24 @@ undo brings back the attachments too. A DigitalRust server does this for a type 
 own takes `Skin::held`. The gallery's test presses all of them; rune-kit's tree rows and the elements
 of a drawn diagram are left out, because they change when the press ends, and so are the palette's rows,
 which have no way to show it.
+
+## The rest of the catalogue
+
+What the UI kit's specification (§3) lists and affectUI has not, decided in
+[ADR-038](../../docs/adr/ADR-038-catalogue-controls.md), proposed. They are in the same gallery.
+
+| Item | Here | Built on | What it does |
+|---|---|---|---|
+| Accordion | `accordion::Accordion` | `fold` | Sections that fold, any number or one at a time; arrow keys go from heading to heading |
+| Tabs | `tabs::Tabs` | `segmented_control` | Shows one of several pages; only that one is built |
+| Search field | `search_field::SearchField` | `text_field` | Says what to look for once typing pauses, or at once on Return; says how many were found |
+| Filter bar | `filter_bar::FilterBar` | `search_field`, `multi_select` | A search and up to a few filters over a list, with how many are left and one Clear |
+| Multi select | `multi_select::MultiSelect` | `popover` | Several of a list, as a form field or a small button; a field to find in it from nine options on; a largest number |
+| Date and time picker | `date_time_picker::DateTimePicker` | `date_picker`, `time_picker` | A day and a time as one value, with an earliest and a latest to the minute and words for whose clock it is |
+| Rich text | `rich_text::{RichText, RichTextEditor}` | Rune's rich text editing | Shows and edits formatted text. The value is a text with simple HTML; `rich_text::plain` gives its words |
+| Virtual list | `virtual_list::VirtualList` | Rune's virtual rows | Builds the rows in sight and asks for more near the end. Give it a height, and a `version` for thousands of rows |
+| Entity card | `entity_card::EntityCard` | `card` | A record with its name, type and at most four facts, chosen from the application description |
+| Entity tree | `entity_tree::EntityTree` | `tree_view` | Records by the one they belong to; one whose parent is missing, or a ring of parents, stays visible |
+| Dock area | `dock_area::DockArea` | own | Panels a person arranges: tabs, side by side, floating, filling the area. By drag, or by the menu of each group |
+
+DUK's Switch and NumericField are `switch` and `number_input` above, and FilterBar's single filter is `filter_menu`.

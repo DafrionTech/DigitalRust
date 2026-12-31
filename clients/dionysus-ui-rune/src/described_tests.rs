@@ -501,6 +501,41 @@ fn note_form() -> Runtime<Ui> {
     rt
 }
 
+/// Rich text is shown formatted, edited formatted and stored as markup; another field's edit leaves
+/// it as the server had it.
+#[test]
+fn rich_text_keeps_its_formatting() {
+    let mut rt = note_form();
+    act(&mut rt, |s| {
+        s.type_text("title", "Seal");
+        s.type_text("summary", "Worn on the <b>drive side</b>\r\nOrder two");
+    });
+    assert_eq!(rt.state.fields["summary"].text.as_str(), "Worn on the drive side\nOrder two");
+    submit_and_wait(&mut rt, "the create");
+    wait(&mut rt, "the note", |rt| shows(rt, "Seal"));
+    let note = rt.state.app.location().entity.clone().unwrap();
+    let stored = |rt: &Runtime<Ui>| rt.state.app.client.entity(&note).map(|r| crate::transport::show(&r.data.values["summary"])).unwrap_or_default();
+    assert_eq!(stored(&rt), "Worn on the <b>drive side</b>\r\nOrder two");
+    assert!(shows(&rt, "Worn on the drive side") && !shows(&rt, "<b>"), "{:#?}", names(&rt));
+
+    // Edited: marked in the form, the bar's Bold is lit where the caret is in bold words.
+    act(&mut rt, |s| s.app.gesture("NoteClient", Gesture::Choose { action: "edit", entity: Some(note.clone()) }));
+    wait(&mut rt, "the form", |rt| here(rt) == ("NoteClient", ViewKind::Edit) && shows(rt, "Bulleted list"));
+    let before = rt.state.fields["summary"].clone();
+    act(&mut rt, |_| {});
+    assert!(rt.state.fields["summary"].marks() == before.marks() && !before.marks().is_empty());
+    act(&mut rt, |s| {
+        let e = s.fields.get_mut("summary").unwrap();
+        e.set_selection(0, e.text.len());
+    });
+    click(&mut rt, "Italic");
+    submit_and_wait(&mut rt, "the update");
+    wait(&mut rt, "italic words", |rt| stored(rt).contains("<em>"));
+    let kept = crate::components::rich_text::read(&stored(&rt));
+    assert_eq!(kept.text.as_str(), "Worn on the drive side\nOrder two");
+    assert!(stored(&rt).contains("<strong>"), "{}", stored(&rt));
+}
+
 /// The client checks every editable value before sending: a field shows its problem once edited
 /// or after a Save attempt, the summary lists them and moves focus, Save waits while one shows,
 /// and with them fixed the form is sent.

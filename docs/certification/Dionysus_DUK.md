@@ -146,3 +146,85 @@ Needs a person or a device:
 | DUK-12 | Windowed frame intervals at a named resolution and workload on real displays; Raspberry Pi and Android |
 | Phase 0 condition 2 | Build and run on Windows and Android |
 | DUK-13 (caveat) | Capture on lavapipe or a second GPU to confirm the tolerance |
+
+## DUK-6: advanced visualization and the diagram editor (issue #12)
+
+- **Recorded 31 December 2026 against `438af68`** (`origin/main`). No code was changed for this section; the dependency audit in `clients/dionysus-ui-rune/evidence/audit/` was refreshed. It covers DUK phase 6 (specification §8), not the matrix row DUK-06 above, and does not change the verdict of the sheet above.
+- **Not an independent review.** The agent that closed out issue #12 wrote this section, from the code and its own test run. It is evidence, not a certification.
+- **Implemented** says where the code is. **Verified** says what a run on this commit showed: *pass*, *fail*, or *unchecked*. Paths are under `clients/dionysus-ui-rune/`; `vis/` is `crates/dionysus-visualization/src/`.
+
+### Issue #12, clause by clause
+
+| Clause | Implemented | Proven by | Verified |
+|---|---|---|---|
+| Renderer-independent models | `vis/lib.rs:515` `Graph`, `:555` `Graph::from_model` (from the DAF model descriptors); `vis/class.rs`; `vis/edit.rs:23` `Snapshot` | `filmology_becomes_nine_nodes_six_inheritance_and_five_relationship_edges`, `the_order_model_becomes_class_boxes_and_uml_edges`; the crate's dependency tree | Pass |
+| Layout | `vis/lib.rs:702` `layout`, over the shared `digitalrust-view` layout (ADR-023) | `layout_is_deterministic_and_survives_a_cycle`, `layers_put_supertypes_and_composition_parents_above`, `shared_layout_crosses_no_more_than_the_layouts_it_replaced` | Pass |
+| Hit-testing | `vis/lib.rs:802` `hit`; `vis/select.rs:77` `rubber_band` | `hit_testing_finds_nodes_then_edges_then_nothing`, `selection_follows_presses_at_any_zoom` | Pass |
+| Commands | `vis/edit.rs:130` `Proposal`, `:298` `Proposals`; `vis/class.rs:254` `ClassEdit`; `vis/canvas.rs` `CanvasEdit` | `answers_update_state_and_log`, `edits_apply_with_uml_rules_and_undo_restores_the_text`, `ill_formed_edits_are_refused_and_change_nothing` | Pass |
+| DAF diagram editor: zoom and pan | `vis/lib.rs:962` `Viewport`; `src/class_editor.rs:678` keys, `:733` wheel, `:745` drag | `the_mouse_selects_pans_and_zooms`, `keyboard_drives_the_diagram_and_its_command`, `panning_never_loses_the_diagram` | Pass |
+| Select nodes and edges | `vis/select.rs:19` `MultiSelection`; `src/class_editor.rs:270` | The same two UI tests; `the_diagram_shows_filmologys_model_as_named_focusable_elements`, `the_list_alternative_names_every_node_and_edge` | Pass |
+| Property inspector | `src/diagram.rs:89` `inspector`; rows from `vis/lib.rs:670` | `the_property_view_model_shows_own_and_inherited_values`; the UI tests read the inspector | Pass |
+| Model-driven actions | `src/diagram.rs:104-115` through `src/app.rs:48` `DiagramController`, routed by action key | `keyboard_drives_the_diagram_and_its_command` opens the movies list and comes back | Pass |
+| Evaluate reuse of Dafrion/R3AKT graph, map, chart and impact logic | Written below | Read from source | Done; a reading, not a test |
+| Custom views outside generated files | The views are handwritten library modules. The only generated source in the client is the icon data `vis/daf_icons.rs` | Search for generated markers | Pass by inspection. That a custom view survives regeneration (DUK-15) is **unchecked** here: this repository has no generator |
+| No new specialized renderer without a dependency audit | None added: every view draws on the pinned Rune. `evidence/audit/` | `audit.sh`, re-run | Pass for a name scan of four targets; only Linux x86_64 is built |
+
+### Specification §8 and the matrix rows it touches
+
+| Rule | Evidence | Verified |
+|---|---|---|
+| Shared algorithms and renderer-independent data | `dionysus-visualization` has no renderer in its dependency tree | Pass |
+| First prove a DAF diagram editor | The four editor clauses above, on Filmology's model. That diagram is read-only for the model by design; moves, sizes and collapse are saved as view state | Pass |
+| Reuse after checking interfaces | Evaluation below | Done |
+| Handwritten views obey controller rules (DUK-04) | The model diagram: `the_diagram_has_one_controller_and_changes_nothing`. **The linked diagram editor does not:** `src/flow_editor.rs:382` calls the server itself, with no controller, and over HTTP blocks the UI thread (`shortcut:` at `:95`). Only two examples use it | Model diagram: Pass. Linked editor: **fail** |
+| Server authority | Edits are proposals; the host answers. In process: `the_host_answers_every_model_change`. Over HTTP: `a_diagram_links_to_the_model_and_the_host_answers_changes` (a stale writer, an unknown element and a viewer are refused). In the editor: `model_edits_wait_for_the_host`, `a_stale_save_reopens_instead_of_overwriting` | Pass |
+| No WebView, JS runtime or non-Rust renderer (DUK-02) | Name scan of the dependency tree: only `tiny-skia`, a Rust port. No WebView or script engine in the sources | Pass for a name scan of four targets; only Linux x86_64 is built |
+| Keyboard (DUK-10, first half) | `keyboard_drives_the_diagram_and_its_command` | Pass |
+| Screen reader (DUK-10, second half) | Names and roles are exposed. No person has used one on the diagram | **Unchecked** |
+| 60 FPS (DUK-12) | Not measured in this run. Older gallery figures and their limits are in `EVIDENCE.md`; frame times belong to issue #58 | **Unchecked** |
+| Screenshot regression (DUK-13) | `reference_screenshots_are_stable`, four diagram references included | Pass on this machine only |
+| Other §8 names | BPMN ProcessCanvas and SimulationPlayer do not exist here. The issue asks only for the diagram editor first | Not in scope |
+
+### Reuse of Dafrion and R3AKT logic: the evaluation
+
+This replaces the "Not checked" on reuse in `EVIDENCE.md`, "Advanced visualization (DUK Phase 6)". Read at Dafrion `69bab3f` and Reticulum Community Hub `86120f4`; neither was built or run.
+
+| Logic | What exists | Decision, and why |
+|---|---|---|
+| Graph layout and diagram state | Dafrion's `dafrion-view` | **Reused.** Moved here as `digitalrust-view`; one layout for both products, and Dafrion depends on it (ADR-023) |
+| Impact | Dafrion's `dafrion-query` follows incoming relationships over its own semantic state | **Not taken; joined at the data.** It needs Dafrion's store. `vis/impact.rs` explores a graph and leaves what is affected to the host. Dafrion Studio already feeds Core's answer into it |
+| Charts | Dafrion's server draws charts from its semantic state into its own scene type | **Not taken.** Input and output are both Dafrion types, so it is not a renderer-independent library. `vis/charts.rs` takes plain typed data |
+| Map | The hub's base map is MapLibre in a web page. Its `r3akt-map-core` holds markers, symbols, zones and sensor geometry, with wire and storage code | **Symbol ids shared, code not.** A web map breaks DUK §1. The crate has no camera or projection, which is what MapCanvas needed, and would be a new dependency (ADR-036) |
+
+Two reasons hold for all of them: Dafrion depends on DigitalRust, so the reverse would be a cycle; and Dafrion is proprietary while these crates are EPL-2.0, so moving code needs the owner's decision, as `dafrion-view` had. `R3AKT` and `R3AKTClient` were only searched for graph, chart and map libraries; none was found.
+
+### Revisions
+
+| What | Revision |
+|---|---|
+| DigitalRust | `438af68` |
+| Toolchain | Rust 1.99.1 |
+| `rune`, `rune-kit` | 0.0.1, git `c8424ac797a2a7097a3530607c9ecadef37deec6` |
+| Patched forks, same revision | `winit` 0.30.13, `sctk-adwaita` 0.10.1, `parley_engine` 0.12.0, `wgpu-hal` 30.0.1, `naga` 30.0.1, `accesskit_atspi_common` 0.21.1, `accesskit_windows` 0.35.2, `accesskit_macos` 0.27.2 |
+| From crates.io | `wgpu` 30.0.2, `accesskit` 0.25.2, `tiny-skia` 0.11.4, `parley` 0.12.0, `serde` 1.0.229, `serde_json` 1.0.154 |
+| This repository | `dionysus-visualization` 0.2.0, `digitalrust-core` and `digitalrust-view` 0.1.0 |
+
+### Commands run
+
+| Command | Where | Result |
+|---|---|---|
+| `cargo test --locked --all-targets --no-fail-fast` | `clients/dionysus-ui-rune` | Exit 0. 662 passed, 0 failed, 0 ignored; `dionysus-visualization`'s own unit tests: 175 |
+| `cargo test --locked -p digitalrust-view -p digitalrust-client-http --no-fail-fast` | repository root | Exit 0, 0 failed. Holds the two server-side tests named above |
+| `cargo clippy --locked --all-targets -- -D warnings` | `clients/dionysus-ui-rune` | Exit 0 |
+| `cargo tree --offline --locked -p dionysus-visualization -e normal,build` | same | Only `digitalrust-core`, `digitalrust-view`, `serde`, `serde_json` and what they need |
+| `CARGO_NET_OFFLINE=true bash ../dionysus-rune-spike/audit.sh ../dionysus-ui-rune` | same | Exit 0. The committed audit was out of date and is replaced: Linux 343 → 348 crates, Windows 256 → 263, Android 270 → 276. New on Linux: `digitalrust-view`, `oxiri`, `regex`, `regex-automata`, `regex-syntax`; on Windows also `rfd` and `serde_derive`. No new `cc` build dependency and no new engine name |
+
+Each ran with `CARGO_BUILD_JOBS=4`. Not run: the rest of the main workspace's tests, `evidence.sh`, any windowed measurement, and the "break the code" experiments of the sheet above.
+
+### Known gaps
+
+- The linked diagram editor bypasses controllers and blocks the UI thread over HTTP, as said above. Move its calls to a worker, as `src/diagram_saving.rs` does, before an application uses it.
+- The class editor's model edits have only an in-memory host (`vis/class.rs:1018`). No server operation accepts a `ClassEdit`.
+- The model diagram's drawing is a fixed 600 × 480 points (`src/diagram.rs:24`), and only Filmology gets the server's property rows (`:43`).
+- Linked catalogue diagrams have no undo. A long edge may pass under a node (`vis/lib.rs:700`).
+- Not done: an independent review, a design review, a screen-reader run, and builds on Windows, Android or a second GPU. DUK-01's open `psm` exception applies to this view too.

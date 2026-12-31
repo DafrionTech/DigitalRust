@@ -22,7 +22,7 @@ pub struct Demo {
 }
 
 /// The gallery's days are fixed, so its pictures are too.
-fn date(day: &str) -> Date {
+pub(super) fn date(day: &str) -> Date {
     Date::parse(day).expect("a real day")
 }
 

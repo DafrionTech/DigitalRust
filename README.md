@@ -115,7 +115,7 @@ An application description produces these views, with no screen written by hand.
 
 ### Agent components
 
-These show a person what an AI agent does and asks. The host application answers. They are rebuilt from [affectUI](https://github.com/flohoeller/affectui) under [ADR-033](docs/adr/ADR-033-affectui-components.md); [COMPONENTS.md](clients/dionysus-ui-rune/COMPONENTS.md) maps all 75 and says how each differs from the original. To try them, run `cargo run --bin dionysus-components-gallery` in the same folder.
+These show a person what an AI agent does and asks. The host application answers. They are rebuilt from [affectUI](https://github.com/flohoeller/affectui) under [ADR-033](docs/adr/ADR-033-affectui-components.md); [COMPONENTS.md](clients/dionysus-ui-rune/COMPONENTS.md) maps all 75 and says how each differs from the original. To try them, run `cargo run --bin dionysus-components-gallery` in the same folder. The same gallery shows the rest of the kit's controls, among them tabs, an accordion, a filter bar, rich text, long lists and a dock area ([ADR-038](docs/adr/ADR-038-catalogue-controls.md), proposed).
 
 <table>
   <tr>

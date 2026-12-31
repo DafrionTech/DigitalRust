@@ -8,7 +8,7 @@ mod menus;
 mod panels;
 mod quick;
 
-use super::{Gallery, Item};
+use super::{Gallery, Item, asked};
 use dionysus_ui_rune::components::{DialogState, FilterState, HoverCardState, MenuState, PopoverState};
 use rune::Tx;
 
@@ -24,12 +24,6 @@ pub const ITEMS: &[Item] = &[
     Item { slug: "toast", name: "Toast", draw: quick::toasts },
     Item { slug: "tooltip", name: "Tooltip", draw: floating::tooltips },
 ];
-
-/// What `--open` asks for.
-fn asked() -> String {
-    let args = rune::extra_args();
-    args.iter().position(|a| a == "--open").and_then(|i| args.get(i + 1)).cloned().unwrap_or_default()
-}
 
 pub struct Demo {
     dialogs: [DialogState; 3],
