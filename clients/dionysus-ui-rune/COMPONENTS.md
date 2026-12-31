@@ -17,7 +17,7 @@ Most affectUI items have two looks. `Style::Clean`, one card, is the default; `S
 See them live with `cargo run --bin dionysus-components-gallery`; pictures of every item are in
 `evidence/components/`. How a component is held by a host is in the module's documentation.
 
-## Built (29 of 75)
+## Built (51 of 75)
 
 ### Agent, reports and conversation
 
@@ -36,6 +36,8 @@ See them live with `cargo run --bin dionysus-components-gallery`; pictures of ev
 | Rating | `rating::{StarRating, ThumbRating}` | own | Stars and thumbs redrawn for the same reason; arrow keys do not turn round in right-to-left text |
 | Comment Thread | `comment_thread::CommentThread` | rune-kit's text input | An assistant's first reply appears with the others, not after them |
 | Email Draft | `email_draft::EmailDraft` | rune-kit's text area and popover | |
+
+#
 
 ### Controls
 
@@ -58,13 +60,39 @@ See them live with `cargo run --bin dionysus-components-gallery`; pictures of ev
 | Time Picker | `time_picker::TimePicker` | rune-kit's list and text input | 24 or 12 hours as the host says, not from the language |
 | Toggle Group | `toggle_group::ToggleGroup` | own | |
 
+### Display and overlays
+
+| affectUI item | Here | Built on | What differs, and why |
+|---|---|---|---|
+| Avatar | `avatar::{Avatar, AvatarGroup}` | own | |
+| Badge | `badge::Badge` | own | |
+| Breadcrumb | `breadcrumb::Breadcrumb` | own, `menu` for the folded part | |
+| Card | `card::Card` | own | |
+| Code Block | `code_block::CodeBlock` | `colorizer`, rune-kit's scroll bar | Colours Rust, TypeScript, JavaScript, Python, JSON and shell; other languages are plain |
+| Context Menu | `menu::ActionMenu::context` | rune-kit's menu | No long press; the highlight does not glide |
+| Dialog | `dialog::Dialog` | own, on Rune's modal layer | |
+| Dropdown Menu | `menu::ActionMenu::dropdown` | rune-kit's menu | A dangerous row has no red highlight; one of several choices shows a tick, not a dot |
+| Empty State | `empty_state::EmptyState` | own | |
+| Filter Menu | `filter_menu::FilterMenu` | rune-kit's checkbox | |
+| Hover Card | `hover_card::HoverCard` | rune-kit's hover card | A pointer that crosses other parts on its way to the card may close it |
+| Kbd | `kbd::Kbd` | own | |
+| Pagination | `pagination::Pagination` | own, `menu` for the page size | |
+| Popover | `popover::Popover` | rune-kit's popover surface | |
+| Profile Menu | `profile_menu::ProfileMenu` | own, `avatar` and `badge` | |
+| Resizable | `resizable::Resizable` | own | |
+| Scroll Area | gallery page only | rune-kit's scroll bar and Rune's scrolling do all of it | |
+| Separator | `separator::Separator` | own | |
+| Skeleton | `skeleton::Skeleton` | own | |
+| Spinner | gallery page only | `components::spinner`, which the other items use | |
+| Tooltip | `tooltip::tooltip_look` | a look for Rune's own tooltips | |
+| Tree View | `tree_view::TreeView` | rune-kit's tree | No disabled rows |
+
 For every item: controls keep one size, where the original makes them larger for touch.
 
-## Next (46 of 75)
+## Next (24 of 75)
 
 | Group | Items |
 |---|---|
-| Display and overlays (22) | Avatar, Badge, Breadcrumb, Card, Code Block, Context Menu, Dialog, Dropdown Menu, Empty State, Filter Menu, Hover Card, Kbd, Pagination, Popover, Profile Menu, Resizable, Scroll Area, Separator, Skeleton, Spinner, Tooltip, Tree View |
 | Blocks, motion and illustrations (24) | Logo Marquee, Testimonial Wall, Grid Background, Number Ticker, Shimmer Loader, Text Reveal, Agent Team, Cover Flow, Empty Calendar, Enrichment Orbit, Frost Cloud, Ghosted Chat, Glow Cloud, Integration Beam, Integration Grid, Layer Stack, Lead Sourcing, Logo Cluster, Model Orbit, Model Wheel, Region DACH, Side Folder, Tab Overload, Team Invite |
 
 Where rune-kit already has the control, the component is a thin layer over it or only a page in the

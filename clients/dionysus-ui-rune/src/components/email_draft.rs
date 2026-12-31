@@ -3,7 +3,7 @@
 //! and the text, which a press opens for editing. Sending or discarding folds the email into one line
 //! with Undo. Nothing is sent here: the host is handed the email, and says when it went.
 
-use super::comment_thread::initials;
+use super::avatar::initials;
 use super::icons::icon;
 use super::message_actions::{CLOSE, toggle};
 use super::{Ask, Lens, Style, Weight, card, ease, figures, glide, glyph, line, pressable, ring, rise, small, small_button, soft, spinner, tray, ui, wash};
