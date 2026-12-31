@@ -83,7 +83,9 @@ impl ThinkingState {
             return false;
         }
         if self.since.is_none() {
-            self.restart(now);
+            // Not `restart`: the host may have chosen a phase already.
+            self.since = Some(now);
+            self.next = now + self.interval.unwrap_or(0.0);
         }
         let Some(interval) = self.interval else { return false };
         let last = self.step + 1 >= self.phases.len();
@@ -209,6 +211,14 @@ mod tests {
         w.rt.update(|s, _| s.show(9));
         w.wait(3.0);
         assert_eq!(w.rt.state.label(), "B", "past the end is the last phase");
+        let mut chosen = ThinkingState::new(["A", "B"]);
+        chosen.show(1);
+        let mut w = window(chosen, view, ThinkingState::poll);
+        w.wait(1.2);
+        assert_eq!(w.rt.state.label(), "B", "a phase chosen before the first poll holds");
+        let now = w.now;
+        w.rt.update(|s, _| s.finish(now));
+        assert_eq!(w.rt.state.label(), "Thought for 1s");
     }
 
     #[test]

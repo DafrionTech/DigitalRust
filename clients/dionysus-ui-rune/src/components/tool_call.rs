@@ -444,8 +444,23 @@ impl<'a, S: 'static> ToolCallGroup<'a, S> {
     }
 }
 
-/// JSON objects and arrays set out over lines, two spaces a level; `None` for any other text. Only
-/// the space between tokens changes, so every number and escape stays as the tool wrote it.
+/// What may come next in JSON.
+#[derive(Clone, Copy, PartialEq)]
+enum Want {
+    Value,
+    /// A value, or the end of an array just begun.
+    First,
+    Name,
+    /// A name, or the end of an object just begun.
+    FirstName,
+    Colon,
+    /// A comma or the end of what is open.
+    More,
+}
+
+/// JSON objects and arrays set out over lines, two spaces a level; `None` for any other text, as a
+/// tool's words in brackets must stay as they came. Only the space between tokens changes, so every
+/// number and escape stays as the tool wrote it.
 fn pretty_json(text: &str) -> Option<String> {
     let t = text.trim();
     if !t.starts_with(['{', '[']) {
@@ -457,51 +472,82 @@ fn pretty_json(text: &str) -> Option<String> {
         out.push('\n');
         out.push_str(&"  ".repeat(depth));
     };
-    let mut chars = t.chars().peekable();
-    while let Some(c) = chars.next() {
+    let (mut rest, mut want) = (t, Want::Value);
+    while let Some(c) = rest.chars().next() {
+        let value = matches!(want, Want::Value | Want::First);
+        let mut token = c.len_utf8();
         match c {
-            '"' => {
-                out.push('"');
-                loop {
-                    let c = chars.next()?;
-                    out.push(c);
-                    match c {
-                        '\\' => out.push(chars.next()?),
-                        '"' => break,
-                        _ => {}
-                    }
-                }
-            }
-            '{' | '[' => {
-                out.push(c);
-                let close = if c == '{' { '}' } else { ']' };
-                while chars.next_if(|c| c.is_whitespace()).is_some() {}
-                if chars.next_if_eq(&close).is_some() {
-                    out.push(close);
-                } else {
-                    open.push(close);
+            ' ' | '\t' | '\n' | '\r' => {}
+            // A second value after the first is not JSON.
+            _ if want == Want::More && open.is_empty() => return None,
+            '}' | ']' if want == Want::More || (c == ']' && want == Want::First) || (c == '}' && want == Want::FirstName) => {
+                (open.pop()? == c).then_some(())?;
+                if want == Want::More {
                     new_line(&mut out, open.len());
                 }
-            }
-            '}' | ']' => {
-                (open.pop()? == c).then_some(())?;
-                new_line(&mut out, open.len());
                 out.push(c);
+                want = Want::More;
             }
-            ',' => {
+            ',' if want == Want::More => {
                 out.push(c);
                 new_line(&mut out, open.len());
+                want = if open.last() == Some(&'}') { Want::Name } else { Want::Value };
             }
-            ':' => out.push_str(": "),
-            c if c.is_whitespace() => {}
-            c => out.push(c),
+            ':' if want == Want::Colon => {
+                out.push_str(": ");
+                want = Want::Value;
+            }
+            _ if !value && (c != '"' || matches!(want, Want::Colon | Want::More)) => return None,
+            _ => {
+                if matches!(want, Want::First | Want::FirstName) {
+                    new_line(&mut out, open.len());
+                }
+                if c == '{' || c == '[' {
+                    out.push(c);
+                    open.push(if c == '{' { '}' } else { ']' });
+                    want = if c == '{' { Want::FirstName } else { Want::First };
+                } else {
+                    token = if c == '"' { json_string(rest)? } else { json_word(rest)? };
+                    out.push_str(&rest[..token]);
+                    want = if value { Want::More } else { Want::Colon };
+                }
+            }
         }
-        // A second value after the first is not JSON.
-        if open.is_empty() && chars.peek().is_some() {
-            return None;
+        rest = &rest[token..];
+    }
+    (want == Want::More && open.is_empty()).then_some(out)
+}
+
+/// The bytes of the JSON string that `t` begins with, its quotes among them.
+fn json_string(t: &str) -> Option<usize> {
+    let mut chars = t.char_indices().skip(1);
+    while let Some((at, c)) = chars.next() {
+        match c {
+            '"' => return Some(at + 1),
+            '\\' => match chars.next()?.1 {
+                'u' => (0..4).all(|_| chars.next().is_some_and(|(_, c)| c.is_ascii_hexdigit())).then_some(())?,
+                '"' | '\\' | '/' | 'b' | 'f' | 'n' | 'r' | 't' => {}
+                _ => return None,
+            },
+            '\0'..='\u{1f}' => return None,
+            _ => {}
         }
     }
-    open.is_empty().then_some(out)
+    None
+}
+
+/// The bytes of the number, `true`, `false` or `null` that `t` begins with.
+fn json_word(t: &str) -> Option<usize> {
+    let word = &t[..t.find([',', ']', '}', ':', ' ', '\t', '\n', '\r']).unwrap_or(t.len())];
+    if matches!(word, "true" | "false" | "null") {
+        return Some(word.len());
+    }
+    let digits = |t: &str| !t.is_empty() && t.bytes().all(|b| b.is_ascii_digit());
+    let (number, exponent) = word.split_once(['e', 'E']).map_or((word, None), |(n, e)| (n, Some(e)));
+    let (whole, part) = number.split_once('.').map_or((number, None), |(w, p)| (w, Some(p)));
+    let whole = whole.strip_prefix('-').unwrap_or(whole);
+    let ok = digits(whole) && (whole == "0" || !whole.starts_with('0')) && part.is_none_or(digits) && exponent.is_none_or(|e| digits(e.strip_prefix(['+', '-']).unwrap_or(e)));
+    ok.then_some(word.len())
 }
 
 #[cfg(test)]
@@ -529,9 +575,13 @@ mod tests {
     #[test]
     fn json_is_set_out_and_other_text_is_left_alone() {
         assert_eq!(pretty_json(r#"{"q":"a, b: {c}","n":[1.50,2],"e":{},"s":"\"x\\"}"#).unwrap(), "{\n  \"q\": \"a, b: {c}\",\n  \"n\": [\n    1.50,\n    2\n  ],\n  \"e\": {},\n  \"s\": \"\\\"x\\\\\"\n}");
-        for not in ["plain words", "{ \"a\": 1", "[1] trailing", "{\"a\": 1]", "\"text\""] {
+        assert_eq!(pretty_json(r#" [ -0.5e+3 , true,null,"\u00e9", [ ] ] "#).unwrap(), "[\n  -0.5e+3,\n  true,\n  null,\n  \"\\u00e9\",\n  []\n]");
+        let not = ["plain words", "{ \"a\": 1", "[1] trailing", "{\"a\": 1]", "\"text\"", "[hello world]", "[1 2]", "[1,]", "[,1]", "{\"a\"}", "{a: 1}", "{\"a\":1,}", "[01]", "[1.]", "[nul]", "[\"\\x\"]", "[\"\n\"]", "[\"a\":1]"];
+        for not in not {
             assert_eq!(pretty_json(not), None, "{not}");
         }
+        let words = "[hello   world]";
+        assert_eq!(Payload::new(words).text, words, "what is copied is what the tool wrote");
     }
 
     #[test]
