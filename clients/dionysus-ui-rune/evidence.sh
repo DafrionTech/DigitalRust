@@ -107,8 +107,18 @@ target/debug/examples/matrix --svg $e/matrix/dependencies.svg
 # Components after affectUI (ADR-033, COMPONENTS.md): every item's states, dark (Yara) and light (Enterprise).
 mkdir -p $e/components
 for item in $(target/debug/dionysus-components-gallery --list); do
-  env -u DISPLAY -u WAYLAND_DISPLAY target/debug/dionysus-components-gallery --item $item --size 640x900 --settle --snap $e/components/$item.png > /dev/null
-  env -u DISPLAY -u WAYLAND_DISPLAY target/debug/dionysus-components-gallery --item $item --look enterprise --light --size 640x900 --settle --snap $e/components/$item-light.png > /dev/null
+  # What opens is shown open, and what moves some seconds in.
+  case $item in
+    dialog) more="--open dialog" ;;
+    dropdown-menu) more="--open menu" ;;
+    hover-card) more="--open card" ;;
+    popover) more="--open popover" ;;
+    logo-marquee|testimonial-wall|grid-background|number-ticker|shimmer-loader|text-reveal|integration-beam|logo-cluster|model-orbit|agent-team|ghosted-chat) more="--at 4" ;;
+    *) more="" ;;
+  esac
+  for look in "yara:" "enterprise:-light"; do
+    env -u DISPLAY -u WAYLAND_DISPLAY target/debug/dionysus-components-gallery --item $item --look ${look%%:*} $( [ "${look##*:}" ] && echo --light ) $more --size 640x900 --settle --snap $e/components/$item${look##*:}.png > /dev/null
+  done
 done
 # Visual certification (Phase 5): the reference screenshots in evidence/visual/ (tests/visual.rs).
 DUK_BLESS=1 cargo test --test visual
