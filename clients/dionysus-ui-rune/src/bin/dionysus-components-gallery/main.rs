@@ -1,4 +1,4 @@
-//! The component gallery: every component rebuilt from affectUI (`COMPONENTS.md`) with its states,
+//! The component gallery: every component of `COMPONENTS.md` with its states,
 //! live, in every theme. Sample content is invented.
 //! `cargo run --bin dionysus-components-gallery`; headless: `-- --item tool-call-card --snap out.png`,
 //! with `--look yara|enterprise|dafrion|…`, `--light`, `--tray`, `--still` and `--at SECONDS`;
@@ -15,6 +15,8 @@ mod feedback;
 mod illustrations;
 mod moving;
 mod overlays;
+#[cfg(test)]
+mod pressed;
 
 use dionysus_theme::{Appearance, Look, ThemeId};
 use dionysus_ui_rune::components::{Style, small, ui};
@@ -82,6 +84,11 @@ fn poll(s: &mut Gallery, now: f64, tx: &mut Tx) -> bool {
     s.agent.poll(now, tx) | s.feedback.poll(now, tx) | s.conversation.poll(now, tx) | s.controls.poll(now, tx) | s.display.poll(now, tx) | s.overlays.poll(now, tx) | s.illustrations.poll(now, tx) | s.connections.poll(now, tx) | s.moving.poll(now, tx)
 }
 
+/// The keys of the page that has any.
+fn key(s: &mut Gallery, ev: &rune::KeyEvent, tx: &mut Tx) -> bool {
+    matches!(s.item, "toast" | "command-palette") && s.overlays.quick.key(ev, tx)
+}
+
 /// A labelled state on an item's page.
 pub fn state(k: &Skin, words: &str, e: El) -> El {
     col().key(words.to_owned()).w_full().gap(k.s(8.0)).child(text(words.to_owned()).font(small(500.0)).color(k.c.text_weak)).child(e)
@@ -137,6 +144,24 @@ fn main() {
         items().for_each(|i| println!("{}", i.slug));
         return;
     }
-    let spec = AppSpec { poll: Some(poll), ..AppSpec::new("Dionysus components", (1080.0, 820.0), init, view) };
+    let spec = AppSpec { poll: Some(poll), on_key: Some(key), ..AppSpec::new("Dionysus components", (1080.0, 820.0), init, view) };
     rune::App::new(spec).run();
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn every_control_changes_colour_while_it_is_pressed() {
+        let mut silent = Vec::new();
+        for item in items() {
+            let mut s = init();
+            (s.item, s.bare, s.look.motion.reduced) = (item.slug, true, true);
+            let mut rt = rune::Runtime::new(s, view, (640.0, 3000.0), rune::Env { system_dark: true, scale: 1.0 });
+            rt.frame(0.0);
+            silent.extend(pressed::silent(&mut rt).into_iter().map(|c| format!("{}: {c}", item.slug)));
+        }
+        assert!(silent.is_empty(), "{silent:#?}");
+    }
 }

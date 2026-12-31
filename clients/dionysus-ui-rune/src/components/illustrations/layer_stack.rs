@@ -163,7 +163,7 @@ impl<'a, S: 'static> LayerStack<'a, S> {
         let rows = t.layers.iter().enumerate().map(|(i, l)| {
             let (on, at, told) = (i == t.chosen, self.at.clone(), self.on_change.clone());
             let e = row().key(format!("{}-{i}", self.key)).role("tab").label(l.title.clone()).description(l.hint.clone()).position_in_set(i + 1, n).focusable(true).focus_selected(on).press_on_return();
-            let e = ring(e.w_full().h(ROW).px(14.0).gap(10.0).center_y().justify_between().radius(12.0), k, -k.geometry.focus_width);
+            let e = ring(k.held(e).w_full().h(ROW).px(14.0).gap(10.0).center_y().justify_between().radius(12.0), k, -k.geometry.focus_width);
             let e = e.on_press_tx(move |s: &mut S, tx| {
                 let t = at(s);
                 let other = t.chosen != i;

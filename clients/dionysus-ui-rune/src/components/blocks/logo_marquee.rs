@@ -224,7 +224,7 @@ impl<'a, S: 'static> LogoMarquee<'a, S> {
         if l.url.is_empty() {
             return el().key(key).role("listitem").child(body.role("img"));
         }
-        let link = ring(body.role("link").href(l.url), k, 2.0);
+        let link = ring(k.held(body).role("link").href(l.url), k, 2.0);
         let link = match lane {
             Some((i, at, true)) => {
                 let (next, before) = (self.neighbour(&key, l, true), self.neighbour(&key, l, false));

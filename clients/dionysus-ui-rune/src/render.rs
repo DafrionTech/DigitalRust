@@ -3,8 +3,9 @@
 //! (sidebar, breadcrumb, status bar), with the request boundary's distinct states. Views only emit gestures to their governing controller
 //! through [`State::gesture`]; nothing Rune-native crosses into the controller contracts.
 
-use crate::app::{AppClock, FormField, Kind, Offer, Pick, State, editor_words, is_change};
+use crate::app::{AppClock, FormField, Kind, News, Offer, Pick, State, editor_words, is_change};
 use crate::civil::{self, Date};
+use crate::components::{Busy, CommandPalette, CommandPaletteState, Kbd, Toast, Toasts, ToastsState, icons, pressable};
 use digitalrust_client_core::Clock;
 use crate::description::{AppDescription, Display, Editor, Hint, noun, words};
 use crate::picture::{Pictures, Shown};
@@ -54,6 +55,12 @@ pub struct Ui {
     pub chooser: FileChooser,
     /// The file field whose chooser could not open, and why.
     pub file_problem: Option<(String, String)>,
+    /// How long the form on screen has waited for its answer; its button says so after a second.
+    saving: Busy,
+    /// What was just done, at the foot of the window, with Undo where the server has it (ADR-034).
+    pub toasts: ToastsState,
+    /// ⌘K, or Ctrl K: the pages and actions of [`crate::commands`].
+    pub palette: CommandPaletteState,
 }
 
 /// Opens a file chooser for the form input named by the `&str`; its answer goes to
@@ -89,6 +96,9 @@ impl Ui {
             pictures: Pictures::default(),
             chooser: native_chooser,
             file_problem: None,
+            saving: Busy::default(),
+            toasts: ToastsState::default(),
+            palette: CommandPaletteState::default(),
         };
         ui.sync();
         ui
@@ -113,6 +123,52 @@ impl Ui {
             Ok(None) => {}
             Err(e) => self.file_problem = Some((field.to_owned(), e.to_string())),
         }
+    }
+
+    /// Closes what covers the client's views: Settings, a lookup.
+    pub(crate) fn leave_functions(&mut self) {
+        self.settings.open = false;
+        if let Some(lookup) = &mut self.lookup {
+            lookup.open = false;
+        }
+    }
+
+    /// The list that `controller` governs; the shell raises "list" on it.
+    pub(crate) fn go_to_list(&mut self, controller: &'static str) {
+        self.leave_functions();
+        self.app.gesture(controller, Gesture::Choose { action: "list", entity: None });
+    }
+
+    pub(crate) fn go_to_model(&mut self) {
+        self.leave_functions();
+        self.app.gesture(crate::app::DIAGRAM, Gesture::Choose { action: "show", entity: None });
+    }
+
+    pub(crate) fn go_to_inquiry(&mut self) {
+        self.settings.open = false;
+        if let Some(lookup) = &mut self.lookup {
+            lookup.open = true;
+        }
+    }
+
+    /// Back to the view before, or from Settings to the view it was opened over.
+    pub(crate) fn go_back(&mut self) {
+        if self.settings.open { self.settings.open = false } else { self.app.back() }
+    }
+
+    /// Says what became of a delete, or of the undo of one.
+    fn tell(&mut self, news: News, tx: &mut Tx) {
+        let toast = match news {
+            News::Deleted(gone) => {
+                let with = gone.with.iter().map(|w| format!("{w} went with it.")).collect::<Vec<_>>().join(" ");
+                Toast::undo(gone.id.as_str(), format!("{} deleted", gone.name)).detail(with)
+            }
+            News::StillGone(gone, why, again) => {
+                let toast = Toast::failed(gone.id.as_str(), format!("{} was not brought back", gone.name)).detail(why);
+                if again { toast.action("Try again") } else { toast }
+            }
+        };
+        self.toasts.show(toast, tx);
     }
 
     /// The person's choice on the Settings page: applied to the whole window at once, and saved
@@ -161,13 +217,23 @@ impl Ui {
 /// Delivers due answers before input routes, and wakes for the next one.
 pub fn poll(s: &mut Ui, now: f64, tx: &mut Tx) -> bool {
     let delivered = s.app.deliver(now);
+    for news in std::mem::take(&mut s.app.news) {
+        s.tell(news, tx);
+    }
+    let shown = s.toasts.poll(now, tx) | s.palette.poll(now, tx);
     let (saved, look_again) = crate::diagram_saving::keep_saved(s);
     let lookup = crate::lookup::poll(s);
     let changed = s.sync();
+    if s.app.sending() {
+        s.saving.start(tx);
+    } else {
+        s.saving.done();
+    }
+    let slow = s.saving.poll(now, tx);
     for due in s.app.next_due().into_iter().chain(look_again) {
         tx.wake_at(due);
     }
-    delivered || changed || lookup || saved
+    delivered || changed || lookup || saved || slow || shown
 }
 
 /// A [`Look`] mapped onto rune-kit's token schema (`Kit`), with what the kit has no slot for.
@@ -329,6 +395,12 @@ impl Skin {
             .box_shadow(Shadow { x: 3.0 * x, y: 3.0 * y, blur: 12.0, color: cast, ..Shadow::default() })
     }
 
+    /// The press alone, for a control that shows the pointer in a way of its own or not at all: a
+    /// tint while it is held, at once and in every look. [`Kit::interactive`] has it already.
+    pub fn held(&self, e: El) -> El {
+        e.press(self.c.text_strong.alpha(0.1))
+    }
+
     /// A gap or padding at the look's density.
     pub fn s(&self, points: f32) -> f32 {
         self.look.density.space(points)
@@ -452,7 +524,10 @@ pub fn kit(look: &Look) -> Kit {
     }
     // A lit theme's hover is the accent, fading in and out as desktop's 180 ms transitions do.
     if look.depth() != Depth::Flat {
-        k.c.hover = k.alpha(accent, if look.depth() == Depth::Glow { 0.12 } else { 0.08 });
+        // Pressed is a step stronger: rune-kit's own is fainter than this hover, so a press under the
+        // pointer showed nothing.
+        let hover = if look.depth() == Depth::Glow { 0.12 } else { 0.08 };
+        (k.c.hover, k.c.pressed) = (k.alpha(accent, hover), k.alpha(accent, hover * 2.0));
         if m.control > 0.0 {
             let ease = |s: f32| rune::Anim::from(rune::Curve::tween(s, rune::Easing::EASE_OUT));
             k.motion.hover = Some((ease(0.12), ease(0.18)));
@@ -507,6 +582,8 @@ pub fn view(s: &Ui, cx: &mut Cx<Ui>) -> El {
         .child(row().key("frame").w_full().grow(1.0).shrink().min_h(0.0).items_stretch().child(sidebar(s, k)).child(main))
         .child(status_bar(s, k));
     delete_dialog(s, k, &mut layer);
+    CommandPalette::new("commands", &s.palette, |s: &mut Ui| &mut s.palette, || crate::commands::commands(s)).on_run(|s, id, _| crate::commands::run(s, id)).build(k, &mut layer);
+    Toasts::new("toasts", &s.toasts, |s: &mut Ui| &mut s.toasts).on_action(|s, id, _| s.app.undo(id)).with_keys().build(k, &mut layer);
     rune_kit::root(body, layer)
 }
 
@@ -556,7 +633,7 @@ fn quiet(label: String, shown: String, k: &Skin) -> Button {
     Button::new(label).variant(ButtonVariant::Ghost).control_size(ControlSize::Small).label_with(move |_, _| text(shown).font(font).color(ink))
 }
 
-/// The top bar: the application's name.
+/// The top bar: the application's name, and the way to the command palette.
 fn top_bar(s: &Ui, k: &Skin) -> El {
     row()
         .key("top")
@@ -569,6 +646,15 @@ fn top_bar(s: &Ui, k: &Skin) -> El {
         .border_sides([0.0, 0.0, 1.0, 0.0], k.divider)
         .child(text(s.app.desc.title).font(TextStyle { tracking: -0.15, ..TextStyle::new(15.0, 700.0) }).color(k.c.text_strong))
         .child(k.caption("Dionysus client"))
+        .child(spacer())
+        .child(
+            pressable(row().key("find").h(28.0).px(10.0).gap(8.0).center().radius(k.geometry.field_radius).border(1.0, k.divider), k, "Find a page or an action")
+                .shortcut_hint(if cfg!(target_os = "macos") { "⌘K" } else { "Ctrl+K" })
+                .child(crate::components::glyph(&icons::SEARCH, 14.0, k.c.text_weak))
+                .child(k.caption("Find…").a11y_hidden())
+                .child(Kbd::new(crate::components::command_palette::KEYS).build(k).a11y_hidden())
+                .on_press(|s: &mut Ui| s.palette.open()),
+        )
 }
 
 /// One sidebar entry: a button with the selected state as a fill, and a count when known.
@@ -589,7 +675,7 @@ fn nav_item(label: &str, count: Option<usize>, current: bool, k: &Skin) -> El {
     if let Some(n) = count {
         e = e.description(format!("{n} on the server")).child(k.caption(n.to_string()).a11y_hidden());
     }
-    if current { e.fill(k.selection).current(Current::Page) } else { k.interactive(e) }
+    if current { k.held(e.fill(k.selection)).current(Current::Page) } else { k.interactive(e) }
 }
 
 /// The sidebar: one entry per entity type of the description, in its order, with the number of
@@ -611,34 +697,23 @@ fn sidebar(s: &Ui, k: &Skin) -> El {
         .scroll(ScrollSpec { stick_bottom: false })
         .child(k.overline("Entities", k.c.text_weak).px(k.s(12.0)).py(6.0));
     if let Some(lookup) = &s.lookup {
-        nav = nav.child(nav_item("Inquiry", None, !s.settings.open && lookup.open, k).key("inquiry").on_press(|s: &mut Ui| {
-            s.settings.open = false;
-            if let Some(lookup) = &mut s.lookup { lookup.open = true; }
-        }));
+        nav = nav.child(nav_item("Inquiry", None, !s.settings.open && lookup.open, k).key("inquiry").on_press(Ui::go_to_inquiry));
     }
     for kind in &s.app.desc.kinds {
         let list = Location { controller: kind.client, view: ViewKind::List, entity: None };
         let count = s.app.client.list(&list).map(|l| l.data.len());
-        // The shell's navigation raises "list" on the controller that governs each list.
         let client = kind.client;
         nav = nav.child(
             nav_item(kind.plural, count, !s.settings.open && here.controller == client, k)
                 .key(format!("type-{}", kind.ty))
-                .on_press(move |s: &mut Ui| {
-                    s.settings.open = false;
-                    s.app.gesture(client, Gesture::Choose { action: "list", entity: None })
-                }),
+                .on_press(move |s: &mut Ui| s.go_to_list(client)),
         );
     }
     nav = nav.child(k.overline("Diagrams", k.c.text_weak).px(k.s(12.0)).pt(k.s(16.0)).pb(6.0)).child(
         nav_item("Model", None, !s.settings.open && here.view == ViewKind::Diagram && s.lookup.as_ref().is_none_or(|lookup| !lookup.open), k)
             .key("model")
             .help("The model diagram: entity types and relationships")
-            .on_press(|s: &mut Ui| {
-                s.settings.open = false;
-                if let Some(lookup) = &mut s.lookup { lookup.open = false; }
-                s.app.gesture(crate::app::DIAGRAM, Gesture::Choose { action: "show", entity: None })
-            }),
+            .on_press(Ui::go_to_model),
     );
     // The standard functions, the same in every application, below the model's entries.
     if !s.settings.enabled {
@@ -676,13 +751,13 @@ fn breadcrumb(s: &Ui, k: &Skin) -> El {
     let mut bar = row().key("crumbs").role("navigation").label("Breadcrumb").gap(k.s(10.0)).center_y().min_h(32.0);
     if s.settings.open {
         // Settings sits over the view it was opened from; Back returns there.
-        return bar.child(back(|s: &mut Ui| s.settings.open = false, k)).child(text("Settings").font(TextStyle::new(13.0, 600.0)).color(k.c.text_strong).current(Current::Location));
+        return bar.child(back(Ui::go_back, k)).child(text("Settings").font(TextStyle::new(13.0, 600.0)).color(k.c.text_strong).current(Current::Location));
     }
     if !s.app.client.can_go_back() {
         // The first view: nothing to go back to, and its title says where this is.
         return bar;
     }
-    bar = bar.child(back(|s: &mut Ui| s.app.back(), k));
+    bar = bar.child(back(Ui::go_back, k));
     if path.len() > shown.len() {
         bar = bar.child(k.caption("…"));
     }
@@ -1060,11 +1135,13 @@ fn actions(s: &Ui, v: &ViewDescriptor, record: &Record, k: &Skin) -> El {
         );
     }
     if s.app.client.permission(controller, "delete").offered() {
+        let at_once = s.app.delete_can_be_undone();
         bar = bar.child(spacer()).child(
             Button::new("Delete")
                 .variant(ButtonVariant::Danger)
-                .label_with(|font, ink| text("Delete…").font(font).color(ink))
-                .on_press(|s: &mut Ui| s.app.ask_delete())
+                // Three dots: it asks first.
+                .label_with(move |font, ink| text(if at_once { "Delete" } else { "Delete…" }).font(font).color(ink))
+                .on_press(|s: &mut Ui| s.app.delete())
                 .build(k)
                 .press_on_return(),
         );
@@ -1223,7 +1300,7 @@ fn relationship(s: &Ui, controller: &'static str, w: &Widget, record: &Record, k
                         let (font, ink) = (k.ty(TYPE.body), k.link);
                         // An entity known by an image's location shows the file's name beside the
                         // image; its whole location stays its accessible name and help.
-                        let shown = short_label(s.app.desc, far.entity_type, &l);
+                        let shown = s.app.desc.short_label(far.entity_type, &l);
                         let button = Button::new(l.clone())
                             .variant(ButtonVariant::Ghost)
                             .control_size(ControlSize::Small)
@@ -1254,7 +1331,7 @@ fn relationship(s: &Ui, controller: &'static str, w: &Widget, record: &Record, k
                     e = e.child(quiet(format!("Detach {l}"), "Detach".into(), k).on_press(move |s: &mut Ui| s.app.relate(role, Offer::Detach, Some(id.clone()))).build(k).press_on_return());
                 } else if offered(Offer::Remove) {
                     // A composed child is deleted, not detached: it does not outlive its parent link.
-                    e = e.child(quiet(format!("Remove {l}"), "Remove…".into(), k).help(format!("Delete {l}")).on_press(move |s: &mut Ui| s.app.ask_remove(role, id.clone())).build(k).press_on_return());
+                    e = e.child(quiet(format!("Remove {l}"), if s.app.remove_can_be_undone(role) { "Remove" } else { "Remove…" }.into(), k).help(format!("Delete {l}")).on_press(move |s: &mut Ui| s.app.remove(role, id.clone())).build(k).press_on_return());
                 }
                 e
             })
@@ -1429,7 +1506,7 @@ fn form(s: &Ui, k: &Skin, layer: &mut Vec<El>) -> El {
         (Some(_), None) => format!("Edit {}", noun(kind.ty)),
     };
     let status = s.app.client.status(at);
-    let sending = matches!(status, Status::Pending(p) if is_change(p.call.operation.method));
+    let sending = s.app.sending();
     let step = if at.entity.is_some() { "edit" } else { "create" };
     let mut page = col()
         .key("form")
@@ -1483,13 +1560,23 @@ fn form(s: &Ui, k: &Skin, layer: &mut Vec<El>) -> El {
         let names: Vec<String> = problems.iter().map(|p| s.app.desc.caption(kind.ty, &p.field)).collect();
         format!("{action} is unavailable until {n} {} fixed: {}.", if n == 1 { "problem is" } else { "problems are" }, names.join(", "))
     });
-    let submit = Button::new(action)
+    // From the press on it takes no second one; after a second it says that it is still busy.
+    let submit = if s.saving.is_slow() {
+        let k = Skin::new(k.look);
+        let words = if at.entity.is_some() { "Saving" } else { "Creating" };
+        Button::new(words).label_with(move |font, ink| row().gap(8.0).center_y().child(crate::components::spinner(&k, 16.0, ink)).child(text(words).font(font).color(ink)))
+    } else {
+        Button::new(action)
+    };
+    let submit = submit
         .variant(PRIMARY)
         .control_size(ControlSize::Large)
         .help(blocked.clone().unwrap_or_else(|| format!("One request to {what} this {}", noun(kind.ty))))
-        .disabled(sending || blocked.is_some())
+        .disabled(blocked.is_some())
         .on_press(|s: &mut Ui| s.app.submit())
         .build(k)
+        .key("submit")
+        .busy(sending)
         .press_on_return();
     let cancel = Button::new("Cancel").control_size(ControlSize::Large).on_press(|s: &mut Ui| s.app.back()).build(k).press_on_return();
     let note = match (at.entity.is_some(), immediate, parts) {
@@ -1840,23 +1927,13 @@ fn choice(s: &Ui, f: &FormField, values: &[&'static str], invalid: bool, k: &Ski
     col().w_full().child(select.h(40.0).radius(k.geometry.field_radius))
 }
 
-/// How an entity of `ty` known by `label` is named in a sentence or a narrow row: the file's name
-/// when the type is known by an image's location, else the label.
-fn short_label(desc: &AppDescription, ty: &str, label: &str) -> String {
-    let by_image = desc.label_attribute(ty).is_some_and(|a| desc.display_of(ty, a) == Display::Image);
-    if by_image { label.rsplit('/').next().unwrap_or(label).to_owned() } else { label.to_owned() }
-}
-
 /// Dialog: Remove on a composed child waits for confirmation, and says the child is deleted, not
 /// detached, because it does not outlive its parent link.
 fn remove_dialog(s: &Ui, k: &Skin, layer: &mut Vec<El>) {
     let Some((role, child)) = &s.app.removing else { return };
     let owner = noun(s.app.kind().ty);
     let ty = s.app.desc.model.side(s.app.kind().ty, role).map(|side| side.far.entity_type).unwrap_or(role);
-    // Its label as the parent's panel lists it.
-    let on_screen = s.app.location().entity.as_ref().and_then(|id| s.app.client.entity(id));
-    let listed = on_screen.and_then(|r| related(&r.data, role)).and_then(|l| l.into_iter().find(|(id, _)| id == child)).map(|(_, l)| l);
-    let name = listed.map_or_else(|| noun(ty), |l| short_label(s.app.desc, ty, &l));
+    let name = s.app.related_label(role, child).unwrap_or_else(|| noun(ty));
     let actions = row()
         .w_full()
         .gap(k.s(8.0))
@@ -1887,19 +1964,11 @@ fn delete_dialog(s: &Ui, k: &Skin, layer: &mut Vec<El>) {
     let record = s.app.client.entity(id).map(|r| &r.data);
     let name = record.and_then(|r| s.app.desc.label(r)).unwrap_or_else(|| noun(kind.ty));
     let mut body = col().gap(k.s(12.0)).padding(k.s(22.0)).w_full();
-    for role in s.app.cascade() {
-        // A composition: the server deletes the children with their parent. Their number when
-        // the answer has them; none to say when it shows there are none.
-        let listed = record.and_then(|r| related(r, role));
-        let far = s.app.desc.model.side(kind.ty, role).map_or(role, |side| side.far.entity_type);
-        let children: Vec<String> = listed.clone().unwrap_or_default().into_iter().map(|(_, l)| short_label(s.app.desc, far, &l)).collect();
-        let owner = noun(kind.ty);
-        let warning = match (listed.is_some(), children.len()) {
-            (true, 0) => continue,
-            (false, _) => format!("Its {role} is deleted with it: the {owner} owns it by composition."),
-            (true, 1) => format!("Its {} {} is deleted with it: the {owner} owns it by composition.", noun(far), children[0]),
-            (true, n) => format!("Its {n} {} ({}) are deleted with it: the {owner} owns them by composition.", s.app.desc.caption(kind.ty, role).to_lowercase(), children.join(", ")),
-        };
+    let owner = noun(kind.ty);
+    for (owned, several) in s.app.owned() {
+        // A composition: the server deletes the children with their parent.
+        let (are, them) = if several { ("are", "them") } else { ("is", "it") };
+        let warning = format!("{owned} {are} deleted with it: the {owner} owns {them} by composition.");
         body = body.child(
             text(warning)
                 .color(k.c.warning.fg)

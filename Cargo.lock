@@ -264,6 +264,7 @@ dependencies = [
  "digitalrust-host",
  "digitalrust-runtime",
  "digitalrust-view",
+ "futures-core",
  "opentelemetry",
  "opentelemetry-http",
  "serde_json",

@@ -10,7 +10,7 @@ use rune_kit::{Checkbox, Placement};
 /// A name to rest on, as a link.
 fn link(k: &Skin, name: &'static str) -> El {
     let e = row().key("link").radius(3.0).role("link").label(name).focusable(true).press_on_return().focus_ring(k.geometry.focus_width, k.geometry.focus_offset, k.c.border_focus);
-    e.on_press(move |s: &mut Gallery| at(s).did = format!("Went to {name}")).child(text(name).font(ui(500.0)).color(k.link).a11y_hidden())
+    k.held(e).on_press(move |s: &mut Gallery| at(s).did = format!("Went to {name}")).child(text(name).font(ui(500.0)).color(k.link).a11y_hidden())
 }
 
 fn words(k: &Skin, t: &str) -> El {

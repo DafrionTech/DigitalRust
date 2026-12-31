@@ -1,17 +1,19 @@
 //! What opens over the page: menus, dialogs, hover cards. For a picture, `--open NAME` starts with
-//! one of them open: `dialog`, `alert`, `long`, `menu`, `columns`, `empty`, `card`, `report`, `popover`
-//! and `about`.
+//! one of them open: `dialog`, `alert`, `long`, `menu`, `columns`, `empty`, `card`, `report`, `popover`,
+//! `about`, `palette`, `search`, `undo` and `toasts`.
 
 mod cards;
 mod floating;
 mod menus;
 mod panels;
+mod quick;
 
 use super::{Gallery, Item};
 use dionysus_ui_rune::components::{DialogState, FilterState, HoverCardState, MenuState, PopoverState};
 use rune::Tx;
 
 pub const ITEMS: &[Item] = &[
+    Item { slug: "command-palette", name: "Command palette", draw: quick::palette },
     Item { slug: "context-menu", name: "Context menu", draw: menus::context },
     Item { slug: "dialog", name: "Dialog", draw: panels::dialogs },
     Item { slug: "dropdown-menu", name: "Dropdown menu", draw: menus::dropdowns },
@@ -19,6 +21,7 @@ pub const ITEMS: &[Item] = &[
     Item { slug: "hover-card", name: "Hover card", draw: floating::hover_cards },
     Item { slug: "popover", name: "Popover", draw: floating::popovers },
     Item { slug: "profile-menu", name: "Profile menu", draw: cards::profiles },
+    Item { slug: "toast", name: "Toast", draw: quick::toasts },
     Item { slug: "tooltip", name: "Tooltip", draw: floating::tooltips },
 ];
 
@@ -43,6 +46,7 @@ pub struct Demo {
     steps: usize,
     /// The last thing a menu did.
     did: String,
+    pub quick: quick::Demo,
 }
 
 impl Default for Demo {
@@ -75,13 +79,14 @@ impl Default for Demo {
             ],
             steps: 1,
             did: "Nothing yet".into(),
+            quick: quick::Demo::new(&ask),
         }
     }
 }
 
 impl Demo {
     pub fn poll(&mut self, now: f64, tx: &mut Tx) -> bool {
-        let mut changed = self.dialogs.iter_mut().fold(self.hover.poll(now, tx), |changed, d| changed | d.poll(now, tx));
+        let mut changed = self.dialogs.iter_mut().fold(self.hover.poll(now, tx) | self.quick.poll(now, tx), |changed, d| changed | d.poll(now, tx));
         if let Some(due) = self.done {
             if now >= due {
                 self.done = None;

@@ -11,7 +11,7 @@ use digitalrust_client_core::transport::{
 use digitalrust_client_core::view::ViewKind;
 use digitalrust_core::concept::Fields;
 use digitalrust_core::id::Id;
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::{BTreeMap, VecDeque};
 use std::time::SystemTime;
 
 /// Where the person is: one view of one client controller, optionally on one entity.
@@ -114,6 +114,10 @@ impl Permission {
     }
 }
 
+/// How many events the client knows again. A repeat follows its original closely, so an older one
+/// that comes again costs one more read and nothing else.
+const EVENTS_KEPT: usize = 1024;
+
 pub struct Client<C> {
     clock: C,
     keys: Keys,
@@ -128,8 +132,8 @@ pub struct Client<C> {
     // shortcut: one answer per operation for this caller, not per entity (Dionysus open decision 3).
     permissions: BTreeMap<OperationRef, bool>,
     reachability: Reachability,
-    // shortcut: grows without bound; prune by age when clients run for days.
-    seen_events: BTreeSet<(String, String)>,
+    /// The last [`EVENTS_KEPT`] events, oldest first.
+    seen_events: VecDeque<(String, String)>,
 }
 
 impl<C: Clock> Client<C> {
@@ -146,7 +150,7 @@ impl<C: Clock> Client<C> {
             endings: BTreeMap::new(),
             permissions: BTreeMap::new(),
             reachability: Reachability::Reachable,
-            seen_events: BTreeSet::new(),
+            seen_events: VecDeque::new(),
         }
     }
 
@@ -349,6 +353,16 @@ impl<C: Clock> Client<C> {
         self.permissions.insert(operation, allowed);
     }
 
+    /// Takes the server's whole answer on what this person may do: `allowed` says it of each
+    /// operation by its method, and what it does not name is forbidden (ADR-035).
+    pub fn set_permissions(&mut self, allowed: impl Fn(&str) -> bool) {
+        let operations = self.keys.values().filter_map(|target| match target {
+            Target::Server { operation, .. } => Some(*operation),
+            Target::Client(_) => None,
+        });
+        self.permissions = operations.map(|o| (o, allowed(o.method))).collect();
+    }
+
     /// Whether the action may be offered. Only server calls need a permission.
     pub fn permission(&self, controller: &'static str, action: &'static str) -> Permission {
         match self.keys.get(&(controller, action)) {
@@ -364,7 +378,18 @@ impl<C: Clock> Client<C> {
     /// True the first time an event arrives; a repeat by source and identifier is false (Dionysus 4.1).
     /// On true the application rereads the entity from its owner (4.2).
     pub fn event(&mut self, source: &str, event_id: &str) -> bool {
+        if self
+            .seen_events
+            .iter()
+            .any(|(s, e)| s == source && e == event_id)
+        {
+            return false;
+        }
+        if self.seen_events.len() == EVENTS_KEPT {
+            self.seen_events.pop_front();
+        }
         self.seen_events
-            .insert((source.to_owned(), event_id.to_owned()))
+            .push_back((source.to_owned(), event_id.to_owned()));
+        true
     }
 }

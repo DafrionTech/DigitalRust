@@ -22,6 +22,8 @@ pub mod bench;
 pub mod civil;
 /// Agent and application components, rebuilt from affectUI (ADR-033).
 pub mod components;
+/// The commands of the client's palette, and the window's keys.
+pub mod commands;
 pub mod description;
 pub mod diagram;
 pub mod diagram_saving;
@@ -37,6 +39,9 @@ pub mod impact_view;
 pub mod matrix_view;
 mod lookup;
 pub mod picture;
+#[cfg(test)]
+#[path = "bin/dionysus-components-gallery/pressed.rs"]
+mod pressed;
 pub mod render;
 pub mod settings;
 mod settings_page;
@@ -76,7 +81,7 @@ fn init() -> Ui {
         start_look(&mut ui, value(args, "--config-dir").map(PathBuf::from), None);
         return ui;
     }
-    let server = InProcess::seeded();
+    let server = InProcess::seeded_undoable();
     let caller = args.iter().position(|a| a == "--as").and_then(|i| args.get(i + 1));
     if let Some(name) = caller {
         server.restrict();
@@ -234,7 +239,20 @@ pub const SCENES: &[(&str, Scene)] = &[
     // Work: scenario step 13, the delete's confirmation names the poster that goes with it.
     ("delete-confirm", |s| {
         open_movie(s, "Film One");
-        s.app.ask_delete();
+        s.app.confirm = s.app.location().entity.clone();
+    }),
+    // Work: a delete the server can undo is done at once, with Undo at the foot of the window.
+    ("undo", |s| {
+        s.reset(State::new(InProcess::seeded_undoable()));
+        open_movie(s, "Film One");
+        s.app.delete();
+        settle(s);
+    }),
+    // The command palette over a movie.
+    ("palette", |s| {
+        s.reset(State::new(InProcess::seeded_undoable()));
+        open_movie(s, "Film One");
+        s.palette.open();
     }),
     ("create-movie", |s| {
         s.app.gesture("MovieClient", Gesture::Choose { action: "add", entity: None });
@@ -404,6 +422,7 @@ pub fn run(description: AppDescription, options: Options) -> Result<(), RunError
     RUN.set((desc, authority, options)).map_err(|_| RunError::AlreadyRunning)?;
     rune::run(AppSpec {
         poll: Some(render::poll),
+        on_key: Some(commands::key),
         setup: Some(|s: &mut Ui, waker| {
             s.app.set_wake(waker.clone());
             s.pictures = picture::Pictures::new(waker);
@@ -426,6 +445,7 @@ pub fn spec(gallery: bool) -> AppSpec<Ui> {
     AppSpec {
         scenes: SCENES,
         poll: Some(render::poll),
+        on_key: Some(commands::key),
         // HTTP answers arrive on the worker thread, which wakes the window to deliver them.
         setup: Some(|s: &mut Ui, waker| {
             s.app.set_wake(waker.clone());

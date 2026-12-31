@@ -1,9 +1,11 @@
-# Components after affectUI
+# Components
 
 `dionysus_ui_rune::components` rebuilds the free items of [affectUI](https://github.com/flohoeller/affectui)
 (React, MIT, Copyright (c) 2026 Florian Höller, adfects) as native Rune widgets, read at revision
 `c4ca5e1f`. The notice is in `src/components/AFFECTUI-LICENSE`. The decision is
 [ADR-033](../../docs/adr/ADR-033-affectui-components.md), adopted.
+
+The components that are Dionysus's own are at the [end](#not-from-affectui).
 
 - **What follows the original:** what an item shows, its states, keys, timings and icon drawings.
 - **What comes from Dionysus:** colours, radii and type, through `Skin` from `dionysus-theme`, so every
@@ -74,7 +76,7 @@ All 75 are built.
 | Card | `card::Card` | own | |
 | Code Block | `code_block::CodeBlock` | `colorizer`, rune-kit's scroll bar | Colours Rust, TypeScript, JavaScript, Python, JSON and shell; other languages are plain |
 | Context Menu | `menu::ActionMenu::context` | rune-kit's menu | No long press; the highlight does not glide |
-| Dialog | `dialog::Dialog` | own, on Rune's modal layer | |
+| Dialog | `dialog::Dialog` | own, on Rune's modal layer | A confirm button that works turns its spinner after a second, not at once |
 | Dropdown Menu | `menu::ActionMenu::dropdown` | rune-kit's menu | A dangerous row has no red highlight; one of several choices shows a tick, not a dot |
 | Empty State | `empty_state::EmptyState` | own | |
 | Filter Menu | `filter_menu::FilterMenu` | rune-kit's checkbox | |
@@ -124,3 +126,24 @@ For every item: controls keep one size, where the original makes them larger for
 
 Where rune-kit already has the control, the component is a thin layer over it or only a page in the
 gallery; nothing rune-kit does is written twice.
+
+## Not from affectUI
+
+Two items and a rule for every button, decided in
+[ADR-034](../../docs/adr/ADR-034-immediate-feedback.md), adopted. They are in the same gallery.
+
+| Item | Here | Built on | What it does |
+|---|---|---|---|
+| Toast | `toast::{Toast, Toasts}` | rune-kit's toast stack | Says what was done, with Undo for 5 seconds by button or ⌘Z (Ctrl Z); the time stands still under the pointer or the focus; a failure stays until it is closed |
+| Command palette | `command_palette::CommandPalette` | rune-kit's list, text input and search | ⌘K or Ctrl K finds the pages and actions the host allows, shows each one's keys and makes them work, and asks before what cannot be undone |
+| Working button | `busy::Busy`, `Button::works` | `button` | Takes one press until its work has ended, turns a spinner after a second, can be pressed again after a failure |
+
+**Delete with undo.** The toast keeps no data. The host hides the item and marks it deleted, removes
+the mark on Undo, does nothing when the toast goes, and erases what has been marked for 30 days. So an
+undo brings back the attachments too. A DigitalRust server does this for a type switched over with
+`Controller::undoable_delete` (ADR-035), and the client's own screens use it. `toast.rs` says it step by step.
+
+**Pressed.** Every control changes colour while it is held. One that shows the pointer in a way of its
+own takes `Skin::held`. The gallery's test presses all of them; rune-kit's tree rows and the elements
+of a drawn diagram are left out, because they change when the press ends, and so are the palette's rows,
+which have no way to show it.

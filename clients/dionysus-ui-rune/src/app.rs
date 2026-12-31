@@ -1,30 +1,30 @@
 //! The client of one application description: its controllers, action keys and the request
 //! queue between the runtime and the transport. Renderer-free: nothing here names the renderer.
 
+use crate::description::{UNDO, noun};
 pub use crate::description::{AppDescription, Editor, Hint, Kind, Offer, RoleAction};
-use crate::http::{DiagramAnswer, DiagramJob, Remote, Wake};
+use crate::http::{DiagramAnswer, DiagramJob, Remote, Told, Wake};
 use digitalrust_view::{DiagramStore, MemoryDiagramStore, read_diagram_state, update_diagram_state};
 use digitalrust_client_http::DiagramCallError;
-use crate::transport::{InProcess, MOVIE_CHANGED, related, show};
+use crate::transport::{COMPONENT, InProcess, related, show};
 use digitalrust_client_core::Clock;
 use digitalrust_client_core::controller::{Action, Controller, EntityController, Gesture};
 use digitalrust_client_core::transport::{Answer, Call, Invalid, Outcome, Refused, Transport, Unreachable};
 use digitalrust_client_core::view::{Component, Source, ViewDescriptor, ViewKind, Widget, views};
-use digitalrust_client_runtime::{Client, Dispatched, Keys, Location, RequestId, Target};
+use digitalrust_client_runtime::{Client, Dispatched, Keys, Location, RequestId, Status};
 use digitalrust_core::concept::{Fields, Value};
 use digitalrust_core::entity::Restriction;
 use digitalrust_core::id::Id;
 use digitalrust_core::operation::{FieldType, Operation};
 use std::collections::{BTreeMap, BTreeSet};
-use digitalrust_runtime::events::Event;
+use digitalrust_runtime::watch::Signal;
 use std::ops::Deref;
 use std::sync::{Arc, mpsc};
 
 pub use crate::filmology::KINDS;
 
-/// HTTP mode has no event wire: it reads the view again this often, in app seconds.
-// shortcut: poll instead of events over HTTP; Dionysus specifies no client event wire. Replace
-// with a subscription once Aphrodites names one (SSE, WebSocket or the mesh).
+/// How often the view is read again, in app seconds, while the server does not tell what changes:
+/// it is older than ADR-035, or the stream is broken.
 pub const POLL: f64 = 5.0;
 
 /// The wall clock, or the Unix second in `DIONYSUS_CLOCK` when set: reference screenshots of
@@ -107,6 +107,36 @@ pub struct Problem {
     pub message: String,
 }
 
+/// What the server says this person may do.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum May {
+    /// These operations and no other (ADR-035).
+    Only(BTreeSet<String>),
+    /// Every operation, by a server that says only that no permission is configured.
+    Everything,
+    /// It did not say. An operation is offered once a call shows that the server allowed it.
+    Unknown,
+}
+
+/// A delete the server can undo, from the press on.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Gone {
+    pub id: Id,
+    /// The controller of its type.
+    client: &'static str,
+    pub name: String,
+    /// What the server deleted with it, in words: "Its poster film-one.png".
+    pub with: Vec<String>,
+}
+
+/// What became of a delete or of its undo, for the window to say.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum News {
+    Deleted(Gone),
+    /// Undo did not bring this back, why, and whether it can be tried again.
+    StillGone(Gone, String, bool),
+}
+
 /// The server this process started, in process or behind `--http`; none with `--server`.
 pub struct Local(Option<Arc<InProcess>>);
 
@@ -155,10 +185,18 @@ pub struct State {
     /// A create form's identifier input set from the parent it is created for, by composition:
     /// (the form, the input). It shows the parent and cannot be changed there.
     pub fixed: Option<(Location, String)>,
-    /// Events from the in-process server's bus, taken at the next delivery. None over HTTP.
-    events: Option<mpsc::Receiver<Event>>,
-    /// Over HTTP: when the view is read again next (see [`POLL`]).
+    /// What the in-process server tells, taken at the next delivery. None over HTTP.
+    signals: Option<mpsc::Receiver<Signal>>,
+    /// Over HTTP: the server's stream of changes is open.
+    pub live: bool,
+    /// Over HTTP and not [`State::live`]: when the view is read again next (see [`POLL`]).
     pub next_poll: f64,
+    /// What the view shows has changed on the server since it was last asked for.
+    stale: bool,
+    /// The deletes that can be undone, by what they deleted.
+    gone: BTreeMap<Id, Gone>,
+    /// What the window has not said yet.
+    pub news: Vec<News>,
     /// The form the person is filling: its inputs edited so far, and whether Save was tried.
     /// A field shows its problem only once edited, or after a Save attempt.
     pub checks: Option<(Location, BTreeSet<String>, bool)>,
@@ -172,12 +210,11 @@ impl State {
     }
 
     /// A client of `server` in this process with the action keys `keys`. Several may share one
-    /// server: each subscribes to its events (reference check 4.a).
+    /// server: each watches it (reference check 4.a).
     pub fn in_process(server: Arc<InProcess>, keys: Keys) -> Self {
-        let (tx, rx) = mpsc::channel();
-        server.bus.subscribe(MOVIE_CHANGED, move |e| tx.send(e.clone()).map_err(|_| "client closed".to_owned()));
+        let signals = server.signals();
         let mut s = Self::with(crate::filmology::description(), Local(Some(server)), None, keys);
-        s.events = Some(rx);
+        s.signals = Some(signals);
         s.diagram_store = Some(Arc::new(MemoryDiagramStore::default()));
         s
     }
@@ -204,21 +241,8 @@ impl State {
             // standard functions.
             None => Location { controller: DIAGRAM, view: ViewKind::Diagram, entity: None },
         };
-        let mut client = Client::new(AppClock, keys.clone(), start);
-        // The only permission answer the server gives: no permission is configured for the
-        // component, so every operation is allowed. Otherwise each stays unknown, offered only
-        // once a call shows the server allowed it (the answer's shape is Dionysus open decision 3).
-        let unrestricted = match &remote {
-            Some(r) => r.unrestricted == Ok(true),
-            None => server.unrestricted(),
-        };
-        if unrestricted {
-            for target in keys.values() {
-                if let Target::Server { operation, .. } = target {
-                    client.set_permission(*operation, true);
-                }
-            }
-        }
+        let mut client = Client::new(AppClock, keys, start);
+        permit(&mut client, &remote.as_ref().map_or_else(|| server.may(), |r| r.may.clone()));
         let mut all = Vec::new();
         let mut controllers = Vec::new();
         for k in &desc.kinds {
@@ -248,8 +272,12 @@ impl State {
             confirm: None,
             removing: None,
             fixed: None,
-            events: None,
+            signals: None,
+            live: false,
             next_poll: POLL,
+            stale: false,
+            gone: BTreeMap::new(),
+            news: Vec::new(),
             checks: None,
             patterns,
         };
@@ -355,6 +383,7 @@ impl State {
 
     /// Reads what the view shows again, leaving open pickers and dialogs as they are.
     fn reread(&mut self) {
+        self.stale = false;
         let at = self.location().clone();
         let action = match (at.view, &at.entity) {
             (ViewKind::List, _) => "load",
@@ -387,34 +416,79 @@ impl State {
         for (id, answer) in remote {
             self.answered(id, answer);
         }
-        let events: Vec<Event> = self.events.as_ref().map(|rx| rx.try_iter().collect()).unwrap_or_default();
-        for event in &events {
-            self.take_event(event);
+        let signals: Vec<Signal> = self.signals.as_ref().map(|rx| rx.try_iter().collect()).unwrap_or_default();
+        delivered |= !signals.is_empty();
+        for signal in signals {
+            match signal {
+                Signal::Changed(change) if self.server.sees(&change) => {
+                    let event = change.event(COMPONENT);
+                    self.changed(&event.source, event.id.as_str(), &change.id, change.types.first().copied().unwrap_or_default());
+                }
+                Signal::Changed(_) => {}
+                Signal::Permissions => self.permitted(&self.server.may()),
+            }
         }
-        if self.remote.is_some() && now >= self.next_poll {
+        let told: Vec<_> = self.remote.as_ref().map(Remote::told).unwrap_or_default();
+        delivered |= !told.is_empty();
+        for told in told {
+            match told {
+                Told::Changed { source, event, id, entity_type } => self.changed(&source, &event, &Id::from_text(id), &entity_type),
+                Told::May(may) => self.permitted(&may),
+                // It says nothing of what changed before, so the view is read once more.
+                Told::Live => (self.live, self.stale) = (true, true),
+                Told::Broken => (self.live, self.next_poll) = (false, now + POLL),
+            }
+        }
+        if self.polls() && now >= self.next_poll {
             self.next_poll = now + POLL;
-            // Not an Edit Form: a reread would replace a server refusal's message under the draft.
             if self.client.pending().values().all(|p| p.lost) && self.location().view != ViewKind::Edit {
                 self.reread();
             }
         }
-        delivered || !events.is_empty()
+        // Not while a request of this view is on its way: a read may have been answered before the
+        // change, so one follows it; however many changes came, one is enough. And not over a
+        // refusal, whose message would go from under what the person typed.
+        let at = self.location();
+        if self.stale && self.refusal().is_none() && !self.client.pending().values().any(|p| p.origin == *at && !p.lost) {
+            self.reread();
+            delivered = true;
+        }
+        delivered
     }
 
-    /// An event from the server: taken once per source and identifier (Dionysus 4.1). It says only
-    /// that a movie changed, so the client reads what it shows of that movie again from its owner,
-    /// the server, and ignores the event's data otherwise (4.2).
-    pub fn take_event(&mut self, event: &Event) {
-        if !self.client.event(&event.source, event.id.as_str()) {
-            return;
+    /// Whether the client has to look for changes itself.
+    fn polls(&self) -> bool {
+        self.remote.is_some() && !self.live
+    }
+
+    /// The server's new answer on what this person may do. What is on screen is asked for again:
+    /// it may have been refused before, or be no longer theirs to see.
+    fn permitted(&mut self, may: &May) {
+        permit(&mut self.client, may);
+        self.stale = true;
+    }
+
+    /// The server told that the entity `id`, of type `ty`, changed: taken once per source and
+    /// identifier (Dionysus 4.1). It says only that; the client reads what it shows of the entity
+    /// from its owner, the server (4.2).
+    pub fn changed(&mut self, source: &str, event: &str, id: &Id, ty: &str) {
+        if self.client.event(source, event) && self.shows(id, ty) {
+            self.stale = true;
         }
-        let Some(Value::Text(movie)) = event.data.get("id") else { return };
-        let at = self.location().clone();
-        let shown = at.controller == "MovieClient" && (at.view == ViewKind::List || at.entity.as_ref().is_some_and(|e| e.as_str() == movie));
-        // A read already on its way answers with the change too.
-        let reading = self.client.pending().values().any(|p| p.origin == at && !p.lost && !is_change(p.call.operation.method));
-        if shown && !reading {
-            self.reread();
+    }
+
+    /// Whether the view on screen shows the entity `id` of type `ty`: itself, or its label in
+    /// another that is related to it.
+    fn shows(&self, id: &Id, ty: &str) -> bool {
+        let at = self.location();
+        let relates = |shown: &Id| shown == id || self.client.entity(shown).is_some_and(|r| r.data.related.values().flatten().any(|far| far == id));
+        match at.view {
+            ViewKind::Diagram => false,
+            ViewKind::List => {
+                let kind = self.kind().ty;
+                self.desc.model.lineage(ty).any(|t| t.name == kind) || self.client.list(at).is_some_and(|l| l.data.iter().any(relates))
+            }
+            ViewKind::Detail | ViewKind::Edit => at.entity.as_ref().is_some_and(relates),
         }
     }
 
@@ -433,6 +507,7 @@ impl State {
         let before = self.location().clone();
         let changed = is_change(operation.method) && matches!(answer, Ok(Outcome::Found(_)));
         let lost_read = !is_change(operation.method) && answer == Err(Unreachable);
+        let undone = self.tell_of_delete(id, &answer);
         self.client.complete(id, answer);
         // A lost read is given up: its view shows its earlier data, marked. A lost change stays
         // waiting and is never sent again (Dionysus 4.4).
@@ -452,14 +527,53 @@ impl State {
             return;
         }
         // After a change the client shows the entity as the server has it: it reads it again (2.5).
-        if *self.location() != before || changed {
-            self.refresh();
+        match undone {
+            // The person may be anywhere by now, a picker or a form open: only the data is read again.
+            Some(true) => self.stale = true,
+            // The window says why; the view it was asked for from shows its data again.
+            Some(false) => self.reread(),
+            None if *self.location() != before || changed => self.refresh(),
+            None => {}
         }
+    }
+
+    /// Keeps for [`State::news`] how a delete that can be undone, or the undo of one, ended.
+    /// For an undo that was answered: whether it brought the entity back.
+    fn tell_of_delete(&mut self, id: RequestId, answer: &Result<Outcome, Unreachable>) -> Option<bool> {
+        let call = &self.client.pending().get(&id)?.call;
+        let (method, entity) = (call.operation.method, call.entity.clone()?);
+        // A lost answer: neither done nor not done (Dionysus 4.4). The view it was sent from says so.
+        let answer = answer.as_ref().ok()?;
+        if self.desc.kinds.iter().any(|k| k.delete == method) {
+            match answer {
+                Outcome::Found(_) => self.news.extend(self.gone.get(&entity).cloned().map(News::Deleted)),
+                _ => drop(self.gone.remove(&entity)),
+            }
+            return None;
+        }
+        let undoes = |k: &Kind| method.strip_prefix(UNDO) == Some(k.delete);
+        self.desc.kinds.iter().find(|k| undoes(k))?;
+        let gone = self.gone.remove(&entity)?;
+        let (why, again) = match answer {
+            Outcome::Found(_) => return Some(true),
+            Outcome::NotFound => ("The server no longer has it.".to_owned(), false),
+            Outcome::Refused(Refused::InvalidInput(invalid)) if invalid.check == "no_such_entity" => ("The server no longer has it, or it is back already.".to_owned(), false),
+            // What it needs may be brought back first: a movie's director, deleted after it.
+            Outcome::Refused(Refused::InvalidInput(invalid)) => (invalid.message.clone(), true),
+            Outcome::Refused(Refused::NotAllowed) => ("You are not allowed to bring it back.".to_owned(), false),
+            Outcome::Refused(Refused::UnknownOperation) => ("The server cannot bring it back.".to_owned(), false),
+            Outcome::Failed => ("The server failed.".to_owned(), true),
+        };
+        if again {
+            self.gone.insert(entity, gone.clone());
+        }
+        self.news.push(News::StillGone(gone, why, again));
+        Some(false)
     }
 
     /// When the next answer is due, if one is awaited.
     pub fn next_due(&self) -> Option<f64> {
-        let poll = self.remote.is_some().then_some(self.next_poll);
+        let poll = self.polls().then_some(self.next_poll);
         self.inflight.iter().map(|(_, _, at)| *at).chain(poll).reduce(f64::min)
     }
 
@@ -616,7 +730,7 @@ impl State {
                     let far = self.desc.model.side(ty, &f.name).ok().filter(|s| self.desc.choose_required && s.far.min >= 1)?.far;
                     let chosen = self.client.draft(at).is_some_and(|d| d.get(&f.name).is_some_and(|v| *v != Value::text("")));
                     let current = at.entity.as_ref().and_then(|id| self.client.entity(id)).and_then(|r| related(&r.data, &f.name)).is_some_and(|l| !l.is_empty());
-                    let what = crate::description::noun(far.entity_type);
+                    let what = noun(far.entity_type);
                     let article = if what.starts_with(['a', 'e', 'i', 'o', 'u']) { "an" } else { "a" };
                     return (!chosen && !current).then(|| Problem { field: f.name, check: "required", message: format!("Choose {article} {what}") });
                 }
@@ -643,8 +757,17 @@ impl State {
         self.problems().into_iter().filter(|p| *attempted || edited.contains(&p.field)).collect()
     }
 
-    /// Sends the form: one request to one public operation (Dionysus 2.3).
+    /// Whether a change sent from the view on screen has no answer yet.
+    pub fn sending(&self) -> bool {
+        matches!(self.client.status(self.location()), Status::Pending(p) if is_change(p.call.operation.method))
+    }
+
+    /// Sends the form: one request to one public operation (Dionysus 2.3). While one is under way
+    /// another press sends nothing.
     pub fn submit(&mut self) {
+        if self.sending() {
+            return;
+        }
         let at = self.location().clone();
         let fields = self.form_fields();
         let mut draft: Fields = self.client.draft(&at).cloned().unwrap_or_default();
@@ -696,17 +819,55 @@ impl State {
         self.gesture(at.controller, Gesture::Submit { action: a.action, entity, draft });
     }
 
-    /// Remove on the composed child `child` of the parent's end `role`: waits for confirmation.
-    pub fn ask_remove(&mut self, role: &'static str, child: Id) {
-        self.removing = Some((role, child));
+    /// Whether the server lets this person undo a delete of the type whose delete is `method`.
+    fn undoes(&self, method: &str) -> Option<&'static Kind> {
+        self.desc.kinds.iter().find(|k| k.delete == method).filter(|k| self.client.permission(k.client, "undelete").offered())
     }
 
-    /// The confirmed Remove: one request, the far type's delete of the child (Dionysus 2.6).
+    /// Whether [`State::delete`] of the entity on screen is done at once, because it can be undone.
+    pub fn delete_can_be_undone(&self) -> bool {
+        self.undoes(self.kind().delete).is_some()
+    }
+
+    /// Whether [`State::remove`] in `role` is done at once, because it can be undone.
+    pub fn remove_can_be_undone(&self, role: &str) -> bool {
+        self.remove_action(role).is_some_and(|a| self.undoes(a.operation.method).is_some())
+    }
+
+    fn remove_action(&self, role: &str) -> Option<&'static RoleAction> {
+        self.desc.role_action(self.location().controller, role, Offer::Remove)
+    }
+
+    /// Remove on the composed child `child` of the parent's end `role`: at once when it can be
+    /// undone, else once the person confirms.
+    pub fn remove(&mut self, role: &'static str, child: Id) {
+        if self.remove_can_be_undone(role) { self.send_remove(role, child) } else { self.removing = Some((role, child)) }
+    }
+
+    /// The confirmed Remove.
     pub fn confirm_remove(&mut self) {
-        let Some((role, child)) = self.removing.take() else { return };
-        let at = self.location().clone();
-        let Some(a) = self.desc.role_action(at.controller, role, Offer::Remove) else { return };
-        self.gesture(at.controller, Gesture::Choose { action: a.action, entity: Some(child) });
+        if let Some((role, child)) = self.removing.take() {
+            self.send_remove(role, child);
+        }
+    }
+
+    /// One request, the far type's delete of the child (Dionysus 2.6).
+    fn send_remove(&mut self, role: &'static str, child: Id) {
+        let Some(a) = self.remove_action(role) else { return };
+        if let Some(kind) = self.undoes(a.operation.method) {
+            // What it is called, as the parent's panel lists it.
+            let name = self.related_label(role, &child).unwrap_or_else(|| noun(kind.ty));
+            self.gone.insert(child.clone(), Gone { id: child.clone(), client: kind.client, name, with: Vec::new() });
+        }
+        self.gesture(self.location().controller, Gesture::Choose { action: a.action, entity: Some(child) });
+    }
+
+    /// What the entity `far` is called in the role `role` of the entity on screen.
+    pub fn related_label(&self, role: &str, far: &Id) -> Option<String> {
+        let record = &self.client.entity(self.location().entity.as_ref()?)?.data;
+        let label = related(record, role)?.into_iter().find(|(id, _)| id == far)?.1;
+        let ty = self.desc.model.side(self.kind().ty, role).ok()?.far.entity_type;
+        Some(self.desc.short_label(ty, &label))
     }
 
     /// What a delete of the entity on screen takes with it: each child it owns by composition.
@@ -721,14 +882,53 @@ impl State {
             .collect()
     }
 
-    pub fn ask_delete(&mut self) {
-        self.confirm = self.location().entity.clone();
+    /// [`State::cascade`] in words, a line for each role that has children or may have, and whether
+    /// it speaks of several: "Its poster film-one.png", "Its 2 notes (first, second)". "Its poster"
+    /// alone when the server's answer does not say.
+    pub fn owned(&self) -> Vec<(String, bool)> {
+        let ty = self.kind().ty;
+        let record = self.location().entity.as_ref().and_then(|id| self.client.entity(id)).map(|r| &r.data);
+        let words = |role: &'static str| {
+            let far = self.desc.model.side(ty, role).map_or(role, |side| side.far.entity_type);
+            let Some(children) = record.and_then(|r| related(r, role)) else { return Some((format!("Its {role}"), false)) };
+            let children: Vec<String> = children.into_iter().map(|(_, l)| self.desc.short_label(far, &l)).collect();
+            match children.len() {
+                0 => None,
+                1 => Some((format!("Its {} {}", noun(far), children[0]), false)),
+                n => Some((format!("Its {n} {} ({})", self.desc.caption(ty, role).to_lowercase(), children.join(", ")), true)),
+            }
+        };
+        self.cascade().into_iter().filter_map(words).collect()
     }
 
+    /// Deletes the entity on screen: at once when it can be undone (ADR-034), else once the person
+    /// confirms (Dionysus 2.8).
+    pub fn delete(&mut self) {
+        let id = self.location().entity.clone();
+        if self.delete_can_be_undone() { self.send_delete(id) } else { self.confirm = id }
+    }
+
+    /// The confirmed delete.
     pub fn confirm_delete(&mut self) {
-        if let Some(id) = self.confirm.take() {
-            let controller = self.location().controller;
-            self.gesture(controller, Gesture::Choose { action: "delete", entity: Some(id) });
+        let id = self.confirm.take();
+        self.send_delete(id);
+    }
+
+    fn send_delete(&mut self, id: Option<Id>) {
+        let Some(id) = id else { return };
+        let kind = self.kind();
+        if self.delete_can_be_undone() {
+            let name = self.client.entity(&id).and_then(|r| self.desc.label(&r.data)).map_or_else(|| noun(kind.ty), |l| self.desc.short_label(kind.ty, &l));
+            let with = self.owned().into_iter().map(|(words, _)| words).collect();
+            self.gone.insert(id.clone(), Gone { id: id.clone(), client: kind.client, name, with });
+        }
+        self.gesture(self.location().controller, Gesture::Choose { action: "delete", entity: Some(id) });
+    }
+
+    /// Undo: one request that brings back what the delete of `id` took away.
+    pub fn undo(&mut self, id: &str) {
+        if let Some(gone) = self.gone.get(&Id::from_text(id)) {
+            self.gesture(gone.client, Gesture::Choose { action: "undelete", entity: Some(gone.id.clone()) });
         }
     }
 
@@ -783,6 +983,16 @@ impl State {
 
     pub fn open(&mut self, controller: &'static str, kind: &Kind, entity: Id) {
         self.gesture(controller, Gesture::Choose { action: kind.open, entity: Some(entity) });
+    }
+}
+
+/// Takes the server's answer on what the person may do.
+fn permit(client: &mut Client<AppClock>, may: &May) {
+    match may {
+        May::Only(operations) => client.set_permissions(|method| operations.contains(method)),
+        // A server that says no more has no operation that undoes a delete.
+        May::Everything => client.set_permissions(|method| !method.starts_with("undelete_")),
+        May::Unknown => {}
     }
 }
 

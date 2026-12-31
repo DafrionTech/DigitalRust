@@ -72,8 +72,11 @@ impl<'a, S: 'static> ToggleGroup<'a, S> {
             if !self.track {
                 e = e.border(1.0, k.divider);
                 if !pressed && !item.disabled {
-                    e = k.interactive_with(e, wash(k), wash(k));
+                    e = k.interactive_with(e, wash(k), k.c.text_strong.alpha(0.1));
                 }
+            }
+            if self.track || pressed {
+                e = k.held(e);
             }
             let (single, before, told) = (self.single, on.clone(), self.on_change.clone());
             e = if item.disabled {

@@ -64,6 +64,10 @@ fn former_keys() -> Keys {
         keys.insert((c, action), Target::Server { operation: movie(method), then: None });
     }
     keys.insert(("MovieClient", "show_director"), Target::Server { operation: movie("read_movie_director"), then: Some(ClientTarget { controller: "DirectorClient", view: ViewKind::Detail }) });
+    // Not former: the undo of each delete (ADR-035).
+    for (client, controller, method) in [("MovieClient", "MovieController", "undelete_movie"), ("DateClient", "CatalogueController", "undelete_date"), ("DirectorClient", "CatalogueController", "undelete_director"), ("ActorClient", "CatalogueController", "undelete_actor")] {
+        keys.insert((client, "undelete"), Target::Server { operation: OperationRef { controller, method }, then: None });
+    }
     keys
 }
 
@@ -371,7 +375,7 @@ fn a_described_client_does_crud_on_an_external_server() {
     act(&mut rt, |s| s.app.open("NoteClient", s.app.desc.kind_of_type("Note").unwrap(), note.clone()));
     wait(&mut rt, "the note again", |rt| shows(rt, "Plan"));
     act(&mut rt, |s| {
-        s.app.ask_delete();
+        s.app.delete();
         s.app.confirm_delete();
     });
     wait(&mut rt, "the delete", |rt| idle(rt) && shows(rt, "No notes on the server"));
@@ -1071,17 +1075,28 @@ fn albums() -> &'static AppDescription {
 
 /// The server Dafrion's DigitalRust cartridge generates for `ALBUMS`: the generic CRUD only.
 fn serve_albums() -> String {
+    serve_albums_as(false)
+}
+
+/// [`serve_albums`]; `newer` with what ADR-035 adds: deletes that can be undone, and the stream.
+fn serve_albums_as(newer: bool) -> String {
     let (tx, rx) = std::sync::mpsc::channel();
     std::thread::spawn(move || {
         let rt = tokio::runtime::Builder::new_current_thread().enable_all().build().unwrap();
         rt.block_on(async move {
-            let controller = ["Album", "Cover", "Shelf", "Artist"].iter().fold(Controller::new("AlbumsController"), |c, ty| c.crud(&ALBUMS, ty));
+            let controller = ["Album", "Cover", "Shelf", "Artist"].iter().fold(Controller::new("AlbumsController"), |c, ty| {
+                let c = c.crud(&ALBUMS, ty);
+                if newer { c.undoable_delete(ty) } else { c }
+            });
             let server = Arc::new(Dispatcher::new(MemoryStore::new(&ALBUMS)).controller(controller));
             let manifest = Manifest { id: "albums".into(), name: "Albums".into(), version: "1".into(), needs: Needs { specification: "3.0".into(), level: Level::C }, operations: server.operations().map(|o| o.name.clone()).collect(), binding: None };
             let manager = Arc::new(ComponentManager::default());
             manager.install(manifest, server).unwrap();
             let codecs = Arc::new(digitalrust_codecs::CodecRegistry::default().with(digitalrust_codecs::JsonCodec));
-            let router: axum::Router = digitalrust_axum::components(manager, codecs, 64);
+            let mut router: axum::Router = digitalrust_axum::components(manager.clone(), codecs, 64);
+            if newer {
+                router = router.merge(digitalrust_axum::updates(manager, 8));
+            }
             let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
             tx.send(listener.local_addr().unwrap().to_string()).unwrap();
             axum::serve(listener, router).await.unwrap();
@@ -1163,7 +1178,7 @@ fn a_composition_is_owned_from_the_parent_and_deleted_with_it() {
 
     // Remove deletes the cover, after the confirmation that says so.
     let back = rt.state.app.client.entity(&blue).and_then(|r| crate::transport::related(&r.data, "covers")).unwrap().into_iter().find(|(_, l)| l == "back.png").unwrap().0;
-    act(&mut rt, |s| s.app.ask_remove("covers", back.clone()));
+    act(&mut rt, |s| s.app.remove("covers", back.clone()));
     assert!(shows(&rt, "Remove and delete back.png?") && shows(&rt, "removing it deletes it"), "{:#?}", names(&rt));
     act(&mut rt, |s| s.app.confirm_remove());
     wait(&mut rt, "the removed cover", |rt| idle(rt) && !shows(rt, "Remove back.png") && shows(rt, "Remove front.png"));
@@ -1181,7 +1196,7 @@ fn a_composition_is_owned_from_the_parent_and_deleted_with_it() {
     submit_and_wait(&mut rt, "the third cover");
     act(&mut rt, |s| s.app.open("CoverClient", s.app.desc.kind_of_type("Album").unwrap(), blue.clone()));
     wait(&mut rt, "two covers again", |rt| shows(rt, "Remove inlay.png") && shows(rt, "Remove front.png"));
-    act(&mut rt, |s| s.app.ask_delete());
+    act(&mut rt, |s| s.app.delete());
     assert!(names(&rt).iter().any(|n| n.contains("Its 2 covers (") && n.contains("are deleted with it: the album owns them by composition")), "{:#?}", names(&rt));
     act(&mut rt, |s| s.app.confirm_delete());
     wait(&mut rt, "the album list", |rt| idle(rt) && here(rt) == ("AlbumClient", ViewKind::List) && shows(rt, "No albums on the server"));
@@ -1209,6 +1224,56 @@ fn a_delete_without_composed_children_says_nothing_about_them() {
     act(&mut rt, |s| s.app.picked(low.clone()));
     submit_and_wait(&mut rt, "the album");
     wait(&mut rt, "the album's page", |rt| shows(rt, "Button New cover…"));
-    act(&mut rt, |s| s.app.ask_delete());
+    act(&mut rt, |s| s.app.delete());
     assert!(shows(&rt, "Delete Red?") && !shows(&rt, "deleted with it"), "{:#?}", names(&rt));
+}
+
+/// Over HTTP against the generic CRUD with deletes that can be undone (ADR-035): Remove and Delete
+/// are done at once and named with what went with them, and Undo brings all of it back. A second
+/// window shows each change without looking for it.
+#[test]
+fn removed_and_deleted_entities_come_back_over_http() {
+    let authority = crate::authority(&format!("http://{}", serve_albums_as(true))).unwrap();
+    let mut rt = Runtime::new(Ui::new(State::external(albums(), &authority)), render::view, (1000.0, 1300.0), Env { system_dark: true, scale: 1.0 });
+    let mut other = on(State::external(albums(), &authority));
+    wait(&mut rt, "the empty album list", |rt| shows(rt, "No albums on the server"));
+    wait(&mut other, "the other window's stream", |rt| rt.state.app.live && idle(rt));
+    act(&mut rt, |s| s.app.gesture("ShelfClient", Gesture::Choose { action: "add", entity: None }));
+    act(&mut rt, |s| s.type_text("name", "Top"));
+    submit_and_wait(&mut rt, "the shelf");
+    let shelf = rt.state.app.location().entity.clone().unwrap();
+    act(&mut rt, |s| s.app.gesture("AlbumClient", Gesture::Choose { action: "add", entity: None }));
+    act(&mut rt, |s| s.type_text("title", "Blue"));
+    act(&mut rt, |s| s.app.picking = Some(app::Pick::Field("shelf".into())));
+    act(&mut rt, |s| s.app.picked(shelf));
+    submit_and_wait(&mut rt, "the album");
+    let blue = rt.state.app.location().entity.clone().unwrap();
+    wait(&mut other, "the new album in the other window", |rt| shows(rt, "Blue"));
+    let cover = d_kind(&rt, "Cover");
+    for file in ["front.png", "back.png"] {
+        wait(&mut rt, "the album's page", |rt| here(rt) == ("AlbumClient", ViewKind::Detail) && shows(rt, "Button New cover…"));
+        act(&mut rt, |s| s.app.new_child("covers", cover));
+        act(&mut rt, |s| s.type_text("file", file));
+        submit_and_wait(&mut rt, "the cover");
+        act(&mut rt, |s| s.app.open("CoverClient", s.app.desc.kind_of_type("Album").unwrap(), blue.clone()));
+    }
+    wait(&mut rt, "both covers", |rt| idle(rt) && shows(rt, "Remove front.png") && shows(rt, "Remove back.png"));
+
+    click(&mut rt, "Remove back.png");
+    wait(&mut rt, "the removed cover", |rt| shows(rt, "back.png deleted") && !shows(rt, "Remove back.png"));
+    assert!(!shows(&rt, "Remove and delete"), "no question");
+    click(&mut rt, "Undo");
+    wait(&mut rt, "the cover back", |rt| idle(rt) && shows(rt, "Remove back.png"));
+
+    click(&mut rt, "Delete");
+    wait(&mut rt, "the album deleted", |rt| here(rt) == ("AlbumClient", ViewKind::List) && shows(rt, "No albums on the server"));
+    assert!(shows(&rt, "Blue deleted"), "{:#?}", names(&rt));
+    let with = node(&rt, "Blue deleted");
+    assert!(with.contains("Its 2 covers (") && with.contains("went with it."), "{with}");
+    wait(&mut other, "the album gone from the other window", |rt| shows(rt, "No albums on the server"));
+    click(&mut rt, "Undo");
+    wait(&mut rt, "the album back", |rt| idle(rt) && shows(rt, "Blue") && !shows(rt, "Blue deleted"));
+    wait(&mut other, "the album back in the other window", |rt| shows(rt, "Blue"));
+    act(&mut rt, |s| s.app.open("AlbumClient", s.app.desc.kind_of_type("Album").unwrap(), blue.clone()));
+    wait(&mut rt, "its covers with it", |rt| idle(rt) && shows(rt, "Remove front.png") && shows(rt, "Remove back.png"));
 }

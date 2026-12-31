@@ -28,6 +28,9 @@ snap --script $e/keyboard.json --snap $e/keyboard-end.png --tree $e/tree-keyboar
 snap --scene refused-field --snap $e/work-refused-field.png --tree $e/tree-work-refused-field.json
 snap --scene refused-early --snap $e/work-refused-early.png
 snap --scene delete-confirm --snap $e/work-delete-confirm.png --tree $e/tree-work-delete-confirm.json
+# ADR-034, ADR-035: a delete the server can undo, and the command palette.
+snap --scene undo --snap $e/work-undo.png --tree $e/tree-work-undo.json
+snap --scene palette --snap $e/palette.png --tree $e/tree-palette.json
 snap --scene saved --snap $e/work-saved.png
 snap --scene create-movie --snap $e/work-create-movie.png --tree $e/tree-work-form.json
 snap --scene reader --snap $e/work-reader.png
@@ -44,7 +47,7 @@ snap --scene lost-change --snap $e/lost-change.png
 # screenshots (evidence/visual/dafrion-dark-diagram*.png); here the edge in dark and the list alternative.
 snap --scene diagram-edge --snap $e/diagram-edge.png --tree $e/tree-diagram-edge.json
 snap --scene diagram-list --snap $e/diagram-list.png --tree $e/tree-diagram-list.json
-# Keyboard only: Model -> 11 Tab to Movie, Return selects -> + + zooms, Up pans -> 15 Tab to R4, Space selects.
+# Keyboard only: Model -> 15 Tab to Movie, Return selects -> + + zooms, Up pans -> 15 Tab to R4, Space selects.
 snap --script $e/keyboard-diagram.json --snap $e/keyboard-diagram-end.png --tree $e/tree-keyboard-diagram-end.json
 # Graph engine gallery (DigitalRust #58): generic fixtures through the shared graph renderer.
 mkdir -p $e/graph-gallery
@@ -104,12 +107,14 @@ for scene in security heatmap dependencies transposed; do
   done
 done
 target/debug/examples/matrix --svg $e/matrix/dependencies.svg
-# Components after affectUI (ADR-033, COMPONENTS.md): every item's states, dark (Yara) and light (Enterprise).
+# Components (ADR-033 after affectUI, ADR-034, COMPONENTS.md): every item's states, dark (Yara) and light (Enterprise).
 mkdir -p $e/components
 for item in $(target/debug/dionysus-components-gallery --list); do
   # What opens is shown open, and what moves some seconds in.
   case $item in
     dialog) more="--open dialog" ;;
+    command-palette) more="--open palette" ;;
+    toast) more="--open toasts" ;;
     dropdown-menu) more="--open menu" ;;
     hover-card) more="--open card" ;;
     popover) more="--open popover" ;;

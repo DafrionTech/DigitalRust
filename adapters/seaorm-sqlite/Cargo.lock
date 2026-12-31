@@ -248,6 +248,7 @@ dependencies = [
  "digitalrust-core",
  "digitalrust-runtime",
  "digitalrust-view",
+ "futures-core",
  "serde_json",
  "tokio",
  "tower",

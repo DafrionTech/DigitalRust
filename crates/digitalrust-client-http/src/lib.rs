@@ -4,6 +4,11 @@
 //! The answer's body decides the ending, not its status. A body that is not one of the wire's
 //! endings (a 503 from admission, a proxy's page) is [`Outcome::Failed`]. No answer, or none in
 //! time, is [`Unreachable`]. Nothing is retried: the runtime keeps a lost mutation pending.
+//!
+//! [`Http::permissions`] and [`Http::updates`] ask what the caller may do and follow what changes.
+
+mod updates;
+pub use updates::{NotTold, Permissions, SILENCE, Update, Updates};
 
 use digitalrust_client_core::transport::{
     Answer, Call, Invalid, Outcome, Record, Refused, Transport, Unreachable,
@@ -16,9 +21,9 @@ use digitalrust_view::{
     ModelProposalAnswer, ModelProposalRequest, ModelSearchResult,
 };
 use http_body_util::{BodyExt, Full};
-use hyper::body::Bytes;
+use hyper::body::{Bytes, Incoming};
 use hyper::client::conn::http1;
-use hyper::{Request, header};
+use hyper::{Request, Response, header};
 use hyper_util::rt::TokioIo;
 use serde_json::{Map, Value as Json, json};
 use std::collections::BTreeMap;
@@ -26,6 +31,7 @@ use std::future::Future;
 use std::time::Duration;
 use tokio::net::TcpStream;
 
+#[derive(Clone)]
 pub struct Http {
     authority: String,
     base: String,
@@ -356,15 +362,20 @@ fn encode_query(s: &str) -> String {
 }
 
 async fn exchange_status(authority: &str, request: Request<Full<Bytes>>) -> Option<(u16, Bytes)> {
-    let stream = TcpStream::connect(authority).await.ok()?;
-    let (mut sender, connection) = http1::handshake(TokioIo::new(stream)).await.ok()?;
-    tokio::spawn(connection);
-    let response = sender.send_request(request).await.ok()?;
+    let response = response(authority, request).await?;
     let status = response.status().as_u16();
     Some((
         status,
         response.into_body().collect().await.ok()?.to_bytes(),
     ))
+}
+
+/// The head of the answer; its body is still to be read.
+async fn response(authority: &str, request: Request<Full<Bytes>>) -> Option<Response<Incoming>> {
+    let stream = TcpStream::connect(authority).await.ok()?;
+    let (mut sender, connection) = http1::handshake(TokioIo::new(stream)).await.ok()?;
+    tokio::spawn(connection);
+    sender.send_request(request).await.ok()
 }
 
 async fn exchange(authority: &str, request: Request<Full<Bytes>>) -> Option<Bytes> {
@@ -377,10 +388,7 @@ async fn exchange_with_retry(
     authority: &str,
     request: Request<Full<Bytes>>,
 ) -> Option<(Bytes, Option<u64>)> {
-    let stream = TcpStream::connect(authority).await.ok()?;
-    let (mut sender, connection) = http1::handshake(TokioIo::new(stream)).await.ok()?;
-    tokio::spawn(connection);
-    let response = sender.send_request(request).await.ok()?;
+    let response = response(authority, request).await?;
     let retry = response
         .headers()
         .get(header::RETRY_AFTER)

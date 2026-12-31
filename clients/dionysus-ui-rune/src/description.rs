@@ -33,6 +33,9 @@ pub struct Kind {
     pub plural: &'static str,
 }
 
+/// What the name of the operation that undoes a delete puts before the delete's own (ADR-035).
+pub(crate) const UNDO: &str = "un";
+
 impl Kind {
     /// The CRUD naming convention, the one `Controller::crud` of `digitalrust-runtime` serves:
     /// for type `MovieStar` (snake `movie_star`) the client controller is `MovieStarClient`, the
@@ -408,6 +411,13 @@ impl AppDescription {
         self.label_of(&record.entity_type, &record.values)
     }
 
+    /// How an entity of `ty` known by `label` is named in a sentence or a narrow row: the file's
+    /// name when the type is known by an image's location, else the label.
+    pub(crate) fn short_label(&self, ty: &str, label: &str) -> String {
+        let by_image = self.label_attribute(ty).is_some_and(|a| self.display_of(ty, a) == Display::Image);
+        if by_image { label.rsplit('/').next().unwrap_or(label).to_owned() } else { label.to_owned() }
+    }
+
     /// The action keys: each kind's views and operations, the model diagram, the relationship
     /// offers and the page actions (Dionysus 3.3).
     pub fn keys(&self) -> Keys {
@@ -425,6 +435,9 @@ impl AppDescription {
             keys.insert((k.client, "save"), server(k.update, detail));
             keys.insert((k.client, "create"), server(k.create, detail));
             keys.insert((k.client, "delete"), server(k.delete, Some(ClientTarget { controller: k.client, view: ViewKind::List })));
+            // A server that can undo this type's deletes has this operation (ADR-035); the client
+            // offers it only where the server's permission answer names it.
+            keys.insert((k.client, "undelete"), server(leak(format!("{UNDO}{}", k.delete)), None));
             // Any view may open an entity of this type, or list them to pick one.
             for from in &self.kinds {
                 keys.insert((from.client, k.open), client(k.client, ViewKind::Detail));

@@ -4,9 +4,10 @@
 //! server's endings onto the client's outcomes the way a wire adapter would. `crate::http` serves
 //! the same component over HTTP.
 
+use crate::app::May;
 use digitalrust_client_core::transport::{Answer, Call, Invalid, Outcome, Record, Refused, Transport, Unreachable};
 use digitalrust_conformance::filmology::MODEL;
-use digitalrust_conformance::filmology_app::dispatcher;
+use digitalrust_conformance::filmology_app::{dispatcher, undoable_dispatcher};
 use digitalrust_core::concept::{Fields, Value};
 use digitalrust_core::graph::Graph;
 use digitalrust_core::id::Id;
@@ -14,14 +15,14 @@ use digitalrust_core::manifest::{Level, Manifest, Needs};
 use digitalrust_core::operation::{Ending, FieldType, Input, Output, View};
 use digitalrust_runtime::components::ComponentManager;
 use digitalrust_runtime::dispatcher::Dispatcher;
-use digitalrust_runtime::events::{Bus, Event};
 use digitalrust_runtime::iam::{AccessFilter, Caller};
 use digitalrust_runtime::persistence::{MemoryStore, StorageFailure, Store};
+use digitalrust_runtime::watch::{Change, Signal};
 use std::collections::BTreeMap;
 use std::future::Future;
 use std::pin::pin;
 use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::{Arc, Mutex};
+use std::sync::{Arc, Mutex, mpsc};
 use std::task::{Context, Poll, Waker};
 
 /// The component Filmology is installed as.
@@ -46,18 +47,23 @@ pub struct InProcess {
     caller: Mutex<Caller>,
     /// Answers the next call with this instead of asking the server (reference check 1.e).
     prepared: Mutex<Option<Outcome>>,
-    /// The server's in-process event bus; clients in this process subscribe to it (Dionysus 4.1).
-    pub bus: Arc<Bus>,
     /// The network is cut: no call reaches the server and none is answered (reference check 4.c).
     cut: AtomicBool,
 }
 
-/// The event the test device publishes when a movie changed, with the movie's `id`.
-pub const MOVIE_CHANGED: &str = "movie_changed";
-
 impl InProcess {
+    /// The Filmology reference, where a delete is final.
     pub fn empty() -> Self {
-        let server = Arc::new(dispatcher(MemoryStore::new(&MODEL)));
+        Self::serving(dispatcher(MemoryStore::new(&MODEL)))
+    }
+
+    /// Filmology with deletes that can be undone (ADR-035).
+    pub fn undoable() -> Self {
+        Self::serving(undoable_dispatcher(MemoryStore::new(&MODEL)))
+    }
+
+    fn serving(server: Dispatcher<MemoryStore>) -> Self {
+        let server = Arc::new(server);
         let manifest = Manifest {
             id: COMPONENT.into(),
             name: "Filmology".into(),
@@ -68,8 +74,7 @@ impl InProcess {
         };
         let manager = Arc::new(ComponentManager::default());
         manager.install(manifest, server.clone()).expect("Filmology installs");
-        let bus = Arc::new(Bus::new(|w| eprintln!("event bus: {w}")));
-        Self { server, manager, caller: Mutex::new(Caller::Anonymous), prepared: Mutex::new(None), bus, cut: AtomicBool::new(false) }
+        Self { server, manager, caller: Mutex::new(Caller::Anonymous), prepared: Mutex::new(None), cut: AtomicBool::new(false) }
     }
 
     /// Cuts the network (true) or restores it (false).
@@ -77,29 +82,8 @@ impl InProcess {
         self.cut.store(cut, Ordering::SeqCst);
     }
 
-    /// Test device, not Filmology: after a committed change through MovieController, publish
-    /// `movie_changed` on the server's bus, as Filmology would with `Work::publish`.
-    // shortcut: Filmology's methods publish no event, and the server crates are not this client's to
-    // change; move the publish into Filmology's methods once the server reference names its events.
-    // Only changes made through this transport publish; seeding and other components do not.
-    fn publish_change(&self, call: &Call, outcome: &Outcome) {
-        if call.operation.controller != "MovieController" || call.operation.method.starts_with("read") || call.operation.method.starts_with("list_") {
-            return;
-        }
-        let movie = match outcome {
-            Outcome::Found(Answer::Id(id)) => id.clone(),
-            Outcome::Found(_) => match &call.entity {
-                Some(id) => id.clone(),
-                None => return,
-            },
-            _ => return,
-        };
-        let data = Fields::from([("id".to_owned(), Value::text(movie.as_str()))]);
-        self.bus.publish(&Event::new(COMPONENT, MOVIE_CHANGED, data));
-    }
-
     /// Reference section 6: Editor may perform every public operation, Reader only the reads.
-    /// From then on the component is restricted, and the client is told nothing more (see `App`).
+    /// From then on the component is restricted.
     pub fn restrict(&self) {
         let mut access = AccessFilter::new();
         for op in self.server.operations() {
@@ -115,9 +99,23 @@ impl InProcess {
         *self.caller.lock().unwrap_or_else(|e| e.into_inner()) = Caller::named(caller);
     }
 
-    /// The server's own word that no permission is configured, so every operation is allowed.
-    pub fn unrestricted(&self) -> bool {
-        self.manager.list().iter().any(|l| l.manifest.id == COMPONENT && l.unrestricted)
+    /// What the server says the caller may do (ADR-035).
+    pub fn may(&self) -> May {
+        let caller = self.caller.lock().unwrap_or_else(|e| e.into_inner()).clone();
+        self.manager.permissions(&caller, COMPONENT).map_or(May::Unknown, |p| May::Only(p.operations.into_iter().collect()))
+    }
+
+    /// Whether the caller may learn of `change`.
+    pub fn sees(&self, change: &Change) -> bool {
+        let caller = self.caller.lock().unwrap_or_else(|e| e.into_inner()).clone();
+        self.manager.permissions(&caller, COMPONENT).is_some_and(|p| p.sees(change))
+    }
+
+    /// What the server tells from now on.
+    pub fn signals(&self) -> mpsc::Receiver<Signal> {
+        let (tell, signals) = mpsc::channel();
+        self.manager.watch(COMPONENT, Box::new(move |signal| tell.send(signal.clone()).is_ok()));
+        signals
     }
 
     /// The server's public operations, as their descriptors give them.
@@ -137,7 +135,16 @@ impl InProcess {
     /// The step 1 data of the Filmology client reference (section 6), loaded through the server's
     /// own operations so its rules run (M1's colour comes from a rule).
     pub fn seeded() -> Self {
-        let t = Self::empty();
+        Self::empty().with_films()
+    }
+
+    /// [`InProcess::seeded`] on [`InProcess::undoable`].
+    pub fn seeded_undoable() -> Self {
+        Self::undoable().with_films()
+    }
+
+    fn with_films(self) -> Self {
+        let t = self;
         let d1 = t.create("create_date", &[("year", Value::Int(1927))]);
         let d2 = t.create("create_date", &[("year", Value::Int(1984))]);
         let p1 = t.create("create_director", &[("name", Value::text("Director One"))]);
@@ -227,11 +234,7 @@ impl Transport for InProcess {
         let prepared = self.prepared.lock().unwrap_or_else(|e| e.into_inner()).take();
         Ok(match prepared {
             Some(outcome) => outcome,
-            None => {
-                let outcome = self.answer(call.clone()).await;
-                self.publish_change(&call, &outcome);
-                outcome
-            }
+            None => self.answer(call).await,
         })
     }
 }

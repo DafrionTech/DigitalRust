@@ -28,30 +28,27 @@
                   0.0,
                   0.0,
                   1000.0,
-                  44.0
+                  52.0
                 ],
                 "children": [
                   {
                     "bounds": [
-                      10.0,
-                      10.0,
-                      54.7,
-                      24.0
+                      20.0,
+                      16.6,
+                      69.2,
+                      18.8
                     ],
-                    "name": "Back",
-                    "role": "button",
-                    "states": [
-                      "disabled"
-                    ]
+                    "name": "Filmology",
+                    "role": "label"
                   },
                   {
                     "bounds": [
-                      70.7,
-                      11.5,
-                      84.9,
-                      21.0
+                      105.2,
+                      18.5,
+                      86.3,
+                      15.0
                     ],
-                    "name": "Filmology",
+                    "name": "Dionysus client",
                     "role": "label"
                   },
                   {
@@ -60,97 +57,39 @@
                       "focus"
                     ],
                     "bounds": [
-                      161.6,
-                      10.0,
-                      68.9,
-                      24.0
+                      858.8,
+                      12.0,
+                      121.2,
+                      28.0
                     ],
-                    "name": "Movies",
-                    "role": "button"
-                  },
-                  {
-                    "actions": [
-                      "click",
-                      "focus"
-                    ],
-                    "bounds": [
-                      236.5,
-                      10.0,
-                      59.7,
-                      24.0
-                    ],
-                    "name": "Dates",
-                    "role": "button"
-                  },
-                  {
-                    "actions": [
-                      "click",
-                      "focus"
-                    ],
-                    "bounds": [
-                      302.2,
-                      10.0,
-                      80.8,
-                      24.0
-                    ],
-                    "name": "Directors",
-                    "role": "button"
-                  },
-                  {
-                    "actions": [
-                      "click",
-                      "focus"
-                    ],
-                    "bounds": [
-                      388.9,
-                      10.0,
-                      64.8,
-                      24.0
-                    ],
-                    "name": "Actors",
-                    "role": "button"
-                  },
-                  {
-                    "actions": [
-                      "click",
-                      "focus"
-                    ],
-                    "bounds": [
-                      459.7,
-                      10.0,
-                      62.7,
-                      24.0
-                    ],
-                    "description": "The model diagram: entity types and relationships",
-                    "name": "Model",
-                    "role": "button"
+                    "key": "find",
+                    "name": "Find a page or an action",
+                    "role": "button",
+                    "shortcut": "Ctrl+K"
                   }
                 ],
-                "key": "nav",
+                "key": "top",
                 "role": "group"
               },
               {
-                "actions": [
-                  "scroll-up",
-                  "scroll-down",
-                  "set-scroll-offset"
-                ],
                 "bounds": [
                   0.0,
-                  44.0,
+                  52.0,
                   1000.0,
-                  692.0
+                  677.0
                 ],
                 "children": [
                   {
                     "actions": [
-                      "scroll-into-view"
+                      "scroll-up",
+                      "scroll-down",
+                      "set-scroll-offset"
                     ],
                     "bounds": [
-                      20.0,
-                      64.0,
-                      960.0,
-                      256.3
+                      0.0,
+                      52.0,
+                      220.0,
+                      677.0
                     ],
                     "children": [
                       {
@@ -158,13 +97,13 @@
                           "scroll-into-view"
                         ],
                         "bounds": [
-                          20.0,
-                          64.0,
-                          857.8,
-                          25.0
+                          12.0,
+                          68.0,
+                          196.0,
+                          25.8
                         ],
-                        "name": "Movies",
-                        "role": "heading"
+                        "name": "ENTITIES",
+                        "role": "label"
                       },
                       {
                         "actions": [
@@ -173,12 +112,63 @@
                           "scroll-into-view"
                         ],
                         "bounds": [
-                          889.8,
-                          64.5,
-                          90.2,
-                          24.0
+                          12.0,
+                          95.8,
+                          196.0,
+                          38.0
                         ],
-                        "name": "Add movie",
+                        "current": "page",
+                        "description": "2 on the server",
+                        "key": "type-Movie",
+                        "name": "Movies",
+                        "role": "button"
+                      },
+                      {
+                        "actions": [
+                          "click",
+                          "focus",
+                          "scroll-into-view"
+                        ],
+                        "bounds": [
+                          12.0,
+                          135.8,
+                          196.0,
+                          38.0
+                        ],
+                        "key": "type-Date",
+                        "name": "Dates",
+                        "role": "button"
+                      },
+                      {
+                        "actions": [
+                          "click",
+                          "focus",
+                          "scroll-into-view"
+                        ],
+                        "bounds": [
+                          12.0,
+                          175.8,
+                          196.0,
+                          38.0
+                        ],
+                        "key": "type-Director",
+                        "name": "Directors",
+                        "role": "button"
+                      },
+                      {
+                        "actions": [
+                          "click",
+                          "focus",
+                          "scroll-into-view"
+                        ],
+                        "bounds": [
+                          12.0,
+                          215.8,
+                          196.0,
+                          38.0
+                        ],
+                        "key": "type-Actor",
+                        "name": "Actors",
                         "role": "button"
                       },
                       {
@@ -186,55 +176,97 @@
                           "scroll-into-view"
                         ],
                         "bounds": [
-                          20.0,
-                          103.0,
-                          960.0,
-                          69.3
+                          12.0,
+                          255.8,
+                          196.0,
+                          35.8
                         ],
-                        "children": [
-                          {
-                            "actions": [
-                              "scroll-into-view"
-                            ],
-                            "bounds": [
-                              34.0,
-                              117.0,
-                              932.0,
-                              21.0
-                            ],
-                            "name": "Earlier data, received at 12:00:00 UTC",
-                            "role": "label"
-                          },
-                          {
-                            "actions": [
-                              "scroll-into-view"
-                            ],
-                            "bounds": [
-                              34.0,
-                              142.0,
-                              932.0,
-                              16.3
-                            ],
-                            "name": "The server is out of reach since 12:00:00 UTC. This is what it last sent; it may have changed since.",
-                            "role": "label"
-                          }
-                        ],
-                        "key": "earlier",
-                        "role": "group",
-                        "states": [
-                          "live-polite"
-                        ]
+                        "name": "DIAGRAMS",
+                        "role": "label"
                       },
                       {
                         "actions": [
+                          "click",
                           "focus",
                           "scroll-into-view"
                         ],
                         "bounds": [
-                          20.0,
-                          186.3,
-                          960.0,
-                          108.0
+                          12.0,
+                          293.5,
+                          196.0,
+                          38.0
+                        ],
+                        "description": "The model diagram: entity types and relationships",
+                        "key": "model",
+                        "name": "Model",
+                        "role": "button"
+                      },
+                      {
+                        "actions": [
+                          "click",
+                          "focus",
+                          "scroll-into-view"
+                        ],
+                        "bounds": [
+                          12.0,
+                          675.0,
+                          196.0,
+                          38.0
+                        ],
+                        "description": "Theme, appearance and density of this application",
+                        "key": "settings",
+                        "name": "Settings",
+                        "role": "button"
+                      }
+                    ],
+                    "key": "nav",
+                    "name": "Main",
+                    "role": "navigation",
+                    "scroll": [
+                      0.0,
+                      0.0,
+                      0.0
+                    ],
+                    "states": [
+                      "clips"
+                    ]
+                  },
+                  {
+                    "actions": [
+                      "scroll-up",
+                      "scroll-down",
+                      "set-scroll-offset"
+                    ],
+                    "bounds": [
+                      220.0,
+                      52.0,
+                      780.0,
+                      677.0
+                    ],
+                    "children": [
+                      {
+                        "actions": [
+                          "scroll-into-view"
+                        ],
+                        "bounds": [
+                          252.0,
+                          76.0,
+                          716.0,
+                          32.0
+                        ],
+                        "key": "crumbs",
+                        "name": "Breadcrumb",
+                        "role": "navigation"
+                      },
+                      {
+                        "actions": [
+                          "scroll-into-view"
+                        ],
+                        "bounds": [
+                          252.0,
+                          128.0,
+                          716.0,
+                          361.5
                         ],
                         "children": [
                           {
@@ -242,10 +274,10 @@
                               "scroll-into-view"
                             ],
                             "bounds": [
-                              20.0,
-                              186.3,
-                              960.0,
-                              30.0
+                              252.0,
+                              128.0,
+                              716.0,
+                              57.8
                             ],
                             "children": [
                               {
@@ -253,138 +285,55 @@
                                   "scroll-into-view"
                                 ],
                                 "bounds": [
-                                  20.0,
-                                  186.3,
-                                  313.3,
-                                  30.0
+                                  252.0,
+                                  128.0,
+                                  598.3,
+                                  13.8
                                 ],
-                                "children": [
-                                  {
-                                    "actions": [
-                                      "scroll-into-view"
-                                    ],
-                                    "bounds": [
-                                      328.3,
-                                      192.3,
-                                      9.0,
-                                      18.0
-                                    ],
-                                    "key": "resize",
-                                    "name": "Resize name",
-                                    "role": "splitter"
-                                  }
-                                ],
-                                "key": "name",
-                                "name": "name",
-                                "role": "column-header"
+                                "name": "MOVIECLIENT · LIST",
+                                "role": "label"
                               },
                               {
                                 "actions": [
                                   "scroll-into-view"
                                 ],
                                 "bounds": [
-                                  333.3,
-                                  186.3,
-                                  215.6,
-                                  30.0
+                                  252.0,
+                                  145.8,
+                                  598.3,
+                                  40.0
                                 ],
-                                "children": [
-                                  {
-                                    "actions": [
-                                      "scroll-into-view"
-                                    ],
-                                    "bounds": [
-                                      543.9,
-                                      192.3,
-                                      9.0,
-                                      18.0
-                                    ],
-                                    "key": "resize",
-                                    "name": "Resize directorName",
-                                    "role": "splitter"
-                                  }
-                                ],
-                                "key": "directorName",
-                                "name": "directorName",
-                                "role": "column-header"
+                                "name": "Movies",
+                                "role": "heading"
                               },
                               {
                                 "actions": [
+                                  "click",
+                                  "focus",
                                   "scroll-into-view"
                                 ],
                                 "bounds": [
-                                  548.9,
-                                  186.3,
-                                  215.6,
-                                  30.0
+                                  866.3,
+                                  145.8,
+                                  101.7,
+                                  40.0
                                 ],
-                                "children": [
-                                  {
-                                    "actions": [
-                                      "scroll-into-view"
-                                    ],
-                                    "bounds": [
-                                      759.4,
-                                      192.3,
-                                      9.0,
-                                      18.0
-                                    ],
-                                    "key": "resize",
-                                    "name": "Resize releaseDate",
-                                    "role": "splitter"
-                                  }
-                                ],
-                                "key": "@releaseDate",
-                                "name": "releaseDate",
-                                "role": "column-header"
-                              },
-                              {
-                                "actions": [
-                                  "scroll-into-view"
-                                ],
-                                "bounds": [
-                                  764.4,
-                                  186.3,
-                                  215.6,
-                                  30.0
-                                ],
-                                "children": [
-                                  {
-                                    "actions": [
-                                      "scroll-into-view"
-                                    ],
-                                    "bounds": [
-                                      975.0,
-                                      192.3,
-                                      9.0,
-                                      18.0
-                                    ],
-                                    "key": "resize",
-                                    "name": "Resize premiereDate",
-                                    "role": "splitter"
-                                  }
-                                ],
-                                "key": "@premiereDate",
-                                "name": "premiereDate",
-                                "role": "column-header"
+                                "name": "New movie",
+                                "role": "button"
                               }
                             ],
-                            "key": "header",
-                            "name": "name directorName releaseDate premiereDate",
-                            "role": "row"
+                            "key": "heading",
+                            "role": "group"
                           },
                           {
                             "actions": [
-                              "scroll-into-view",
-                              "scroll-up",
-                              "scroll-down",
-                              "set-scroll-offset"
+                              "scroll-into-view"
                             ],
                             "bounds": [
-                              20.0,
-                              216.3,
-                              960.0,
-                              78.0
+                              252.0,
+                              205.8,
+                              716.0,
+                              71.8
                             ],
                             "children": [
                               {
@@ -392,22 +341,79 @@
                                   "scroll-into-view"
                                 ],
                                 "bounds": [
-                                  20.0,
-                                  216.3,
-                                  960.0,
-                                  56.0
+                                  268.0,
+                                  221.8,
+                                  684.0,
+                                  17.5
+                                ],
+                                "name": "Earlier data, received at 12:00:00 UTC",
+                                "role": "label"
+                              },
+                              {
+                                "actions": [
+                                  "scroll-into-view"
+                                ],
+                                "bounds": [
+                                  268.0,
+                                  245.3,
+                                  684.0,
+                                  16.3
+                                ],
+                                "name": "The server is out of reach since 12:00:00 UTC. This is what it last sent; it may have changed since.",
+                                "role": "label"
+                              }
+                            ],
+                            "key": "earlier",
+                            "role": "group",
+                            "states": [
+                              "live-polite"
+                            ]
+                          },
+                          {
+                            "actions": [
+                              "scroll-into-view"
+                            ],
+                            "bounds": [
+                              916.8,
+                              297.5,
+                              51.2,
+                              15.0
+                            ],
+                            "name": "2 movies",
+                            "role": "label"
+                          },
+                          {
+                            "actions": [
+                              "scroll-into-view"
+                            ],
+                            "bounds": [
+                              252.0,
+                              332.5,
+                              716.0,
+                              122.0
+                            ],
+                            "children": [
+                              {
+                                "actions": [
+                                  "focus",
+                                  "scroll-into-view"
+                                ],
+                                "bounds": [
+                                  253.0,
+                                  333.5,
+                                  714.0,
+                                  120.0
                                 ],
                                 "children": [
                                   {
                                     "actions": [
-                                      "click",
                                       "scroll-into-view"
                                     ],
                                     "bounds": [
-                                      20.0,
-                                      216.3,
-                                      960.0,
-                                      28.0
+                                      253.0,
+                                      333.5,
+                                      714.0,
+                                      40.0
                                     ],
                                     "children": [
                                       {
@@ -415,10 +421,10 @@
                                           "scroll-into-view"
                                         ],
                                         "bounds": [
-                                          20.0,
-                                          216.3,
-                                          313.3,
-                                          28.0
+                                          253.0,
+                                          333.5,
+                                          227.3,
+                                          40.0
                                         ],
                                         "children": [
                                           {
@@ -426,28 +432,29 @@
                                               "scroll-into-view"
                                             ],
                                             "bounds": [
-                                              30.0,
-                                              220.5,
-                                              54.2,
-                                              19.5
+                                              475.3,
+                                              339.5,
+                                              9.0,
+                                              28.0
                                             ],
-                                            "name": "Film One",
-                                            "role": "label"
+                                            "key": "resize",
+                                            "name": "Resize Name",
+                                            "role": "splitter"
                                           }
                                         ],
                                         "key": "name",
-                                        "name": "Film One",
-                                        "role": "grid-cell"
+                                        "name": "Name",
+                                        "role": "column-header"
                                       },
                                       {
                                         "actions": [
                                           "scroll-into-view"
                                         ],
                                         "bounds": [
-                                          333.3,
-                                          216.3,
-                                          215.6,
-                                          28.0
+                                          480.3,
+                                          333.5,
+                                          162.2,
+                                          40.0
                                         ],
                                         "children": [
                                           {
@@ -455,28 +462,29 @@
                                               "scroll-into-view"
                                             ],
                                             "bounds": [
-                                              343.3,
-                                              220.5,
-                                              77.9,
-                                              19.5
+                                              637.6,
+                                              339.5,
+                                              9.0,
+                                              28.0
                                             ],
-                                            "name": "Director One",
-                                            "role": "label"
+                                            "key": "resize",
+                                            "name": "Resize Director name",
+                                            "role": "splitter"
                                           }
                                         ],
                                         "key": "directorName",
-                                        "name": "Director One",
-                                        "role": "grid-cell"
+                                        "name": "Director name",
+                                        "role": "column-header"
                                       },
                                       {
                                         "actions": [
                                           "scroll-into-view"
                                         ],
                                         "bounds": [
-                                          548.9,
-                                          216.3,
-                                          215.6,
-                                          28.0
+                                          642.6,
+                                          333.5,
+                                          162.2,
+                                          40.0
                                         ],
                                         "children": [
                                           {
@@ -484,28 +492,29 @@
                                               "scroll-into-view"
                                             ],
                                             "bounds": [
-                                              558.9,
-                                              220.5,
-                                              28.7,
-                                              19.5
+                                              799.8,
+                                              339.5,
+                                              9.0,
+                                              28.0
                                             ],
-                                            "name": "1927",
-                                            "role": "label"
+                                            "key": "resize",
+                                            "name": "Resize Release date",
+                                            "role": "splitter"
                                           }
                                         ],
                                         "key": "@releaseDate",
-                                        "name": "1927",
-                                        "role": "grid-cell"
+                                        "name": "Release date",
+                                        "role": "column-header"
                                       },
                                       {
                                         "actions": [
                                           "scroll-into-view"
                                         ],
                                         "bounds": [
-                                          764.4,
-                                          216.3,
-                                          215.6,
-                                          28.0
+                                          804.8,
+                                          333.5,
+                                          162.2,
+                                          40.0
                                         ],
                                         "children": [
                                           {
@@ -513,35 +522,37 @@
                                               "scroll-into-view"
                                             ],
                                             "bounds": [
-                                              774.4,
-                                              220.5,
-                                              30.8,
-                                              19.5
+                                              962.0,
+                                              339.5,
+                                              9.0,
+                                              28.0
                                             ],
-                                            "name": "none",
-                                            "role": "label"
+                                            "key": "resize",
+                                            "name": "Resize Premiere date",
+                                            "role": "splitter"
                                           }
                                         ],
                                         "key": "@premiereDate",
-                                        "name": "none",
-                                        "role": "grid-cell"
+                                        "name": "Premiere date",
+                                        "role": "column-header"
                                       }
                                     ],
-                                    "key": "18ec57dea6f74d30-5",
-                                    "name": "Film One Director One 1927 none",
-                                    "position": 1,
+                                    "key": "header",
+                                    "name": "Name Director name Release date Premiere date",
                                     "role": "row"
                                   },
                                   {
                                     "actions": [
-                                      "click",
-                                      "scroll-into-view"
+                                      "scroll-into-view",
+                                      "scroll-up",
+                                      "scroll-down",
+                                      "set-scroll-offset"
                                     ],
                                     "bounds": [
-                                      20.0,
-                                      244.3,
-                                      960.0,
-                                      28.0
+                                      253.0,
+                                      373.5,
+                                      714.0,
+                                      80.0
                                     ],
                                     "children": [
                                       {
@@ -549,194 +560,379 @@
                                           "scroll-into-view"
                                         ],
                                         "bounds": [
-                                          20.0,
-                                          244.3,
-                                          313.3,
-                                          28.0
+                                          253.0,
+                                          373.5,
+                                          714.0,
+                                          80.0
                                         ],
                                         "children": [
                                           {
                                             "actions": [
+                                              "click",
                                               "scroll-into-view"
                                             ],
                                             "bounds": [
-                                              30.0,
-                                              248.5,
-                                              54.8,
-                                              19.5
+                                              253.0,
+                                              373.5,
+                                              714.0,
+                                              40.0
                                             ],
-                                            "name": "Film Two",
-                                            "role": "label"
-                                          }
-                                        ],
-                                        "key": "name",
-                                        "name": "Film Two",
-                                        "role": "grid-cell"
-                                      },
-                                      {
-                                        "actions": [
-                                          "scroll-into-view"
-                                        ],
-                                        "bounds": [
-                                          333.3,
-                                          244.3,
-                                          215.6,
-                                          28.0
-                                        ],
-                                        "children": [
+                                            "children": [
+                                              {
+                                                "actions": [
+                                                  "scroll-into-view"
+                                                ],
+                                                "bounds": [
+                                                  253.0,
+                                                  373.5,
+                                                  227.3,
+                                                  40.0
+                                                ],
+                                                "children": [
+                                                  {
+                                                    "actions": [
+                                                      "scroll-into-view"
+                                                    ],
+                                                    "bounds": [
+                                                      269.0,
+                                                      384.8,
+                                                      59.3,
+                                                      17.5
+                                                    ],
+                                                    "name": "Film One",
+                                                    "role": "label"
+                                                  }
+                                                ],
+                                                "key": "name",
+                                                "name": "Film One",
+                                                "role": "grid-cell"
+                                              },
+                                              {
+                                                "actions": [
+                                                  "scroll-into-view"
+                                                ],
+                                                "bounds": [
+                                                  480.3,
+                                                  373.5,
+                                                  162.2,
+                                                  40.0
+                                                ],
+                                                "children": [
+                                                  {
+                                                    "actions": [
+                                                      "scroll-into-view"
+                                                    ],
+                                                    "bounds": [
+                                                      496.3,
+                                                      384.8,
+                                                      83.9,
+                                                      17.5
+                                                    ],
+                                                    "name": "Director One",
+                                                    "role": "label"
+                                                  }
+                                                ],
+                                                "key": "directorName",
+                                                "name": "Director One",
+                                                "role": "grid-cell"
+                                              },
+                                              {
+                                                "actions": [
+                                                  "scroll-into-view"
+                                                ],
+                                                "bounds": [
+                                                  642.6,
+                                                  373.5,
+                                                  162.2,
+                                                  40.0
+                                                ],
+                                                "children": [
+                                                  {
+                                                    "actions": [
+                                                      "scroll-into-view"
+                                                    ],
+                                                    "bounds": [
+                                                      658.6,
+                                                      384.8,
+                                                      30.8,
+                                                      17.5
+                                                    ],
+                                                    "name": "1927",
+                                                    "role": "label"
+                                                  }
+                                                ],
+                                                "key": "@releaseDate",
+                                                "name": "1927",
+                                                "role": "grid-cell"
+                                              },
+                                              {
+                                                "actions": [
+                                                  "scroll-into-view"
+                                                ],
+                                                "bounds": [
+                                                  804.8,
+                                                  373.5,
+                                                  162.2,
+                                                  40.0
+                                                ],
+                                                "children": [
+                                                  {
+                                                    "actions": [
+                                                      "scroll-into-view"
+                                                    ],
+                                                    "bounds": [
+                                                      820.8,
+                                                      384.8,
+                                                      14.0,
+                                                      17.5
+                                                    ],
+                                                    "name": "—",
+                                                    "role": "label"
+                                                  }
+                                                ],
+                                                "key": "@premiereDate",
+                                                "name": "—",
+                                                "role": "grid-cell"
+                                              }
+                                            ],
+                                            "key": "01a2cd4f-8374-7005-ae78-398f61993988",
+                                            "name": "Film One Director One 1927 —",
+                                            "position": 1,
+                                            "role": "row"
+                                          },
                                           {
                                             "actions": [
+                                              "click",
                                               "scroll-into-view"
                                             ],
                                             "bounds": [
-                                              343.3,
-                                              248.5,
-                                              77.9,
-                                              19.5
+                                              253.0,
+                                              413.5,
+                                              714.0,
+                                              40.0
                                             ],
-                                            "name": "Director One",
-                                            "role": "label"
+                                            "children": [
+                                              {
+                                                "actions": [
+                                                  "scroll-into-view"
+                                                ],
+                                                "bounds": [
+                                                  253.0,
+                                                  413.5,
+                                                  227.3,
+                                                  40.0
+                                                ],
+                                                "children": [
+                                                  {
+                                                    "actions": [
+                                                      "scroll-into-view"
+                                                    ],
+                                                    "bounds": [
+                                                      269.0,
+                                                      424.8,
+                                                      60.1,
+                                                      17.5
+                                                    ],
+                                                    "name": "Film Two",
+                                                    "role": "label"
+                                                  }
+                                                ],
+                                                "key": "name",
+                                                "name": "Film Two",
+                                                "role": "grid-cell"
+                                              },
+                                              {
+                                                "actions": [
+                                                  "scroll-into-view"
+                                                ],
+                                                "bounds": [
+                                                  480.3,
+                                                  413.5,
+                                                  162.2,
+                                                  40.0
+                                                ],
+                                                "children": [
+                                                  {
+                                                    "actions": [
+                                                      "scroll-into-view"
+                                                    ],
+                                                    "bounds": [
+                                                      496.3,
+                                                      424.8,
+                                                      83.9,
+                                                      17.5
+                                                    ],
+                                                    "name": "Director One",
+                                                    "role": "label"
+                                                  }
+                                                ],
+                                                "key": "directorName",
+                                                "name": "Director One",
+                                                "role": "grid-cell"
+                                              },
+                                              {
+                                                "actions": [
+                                                  "scroll-into-view"
+                                                ],
+                                                "bounds": [
+                                                  642.6,
+                                                  413.5,
+                                                  162.2,
+                                                  40.0
+                                                ],
+                                                "children": [
+                                                  {
+                                                    "actions": [
+                                                      "scroll-into-view"
+                                                    ],
+                                                    "bounds": [
+                                                      658.6,
+                                                      424.8,
+                                                      32.1,
+                                                      17.5
+                                                    ],
+                                                    "name": "1984",
+                                                    "role": "label"
+                                                  }
+                                                ],
+                                                "key": "@releaseDate",
+                                                "name": "1984",
+                                                "role": "grid-cell"
+                                              },
+                                              {
+                                                "actions": [
+                                                  "scroll-into-view"
+                                                ],
+                                                "bounds": [
+                                                  804.8,
+                                                  413.5,
+                                                  162.2,
+                                                  40.0
+                                                ],
+                                                "children": [
+                                                  {
+                                                    "actions": [
+                                                      "scroll-into-view"
+                                                    ],
+                                                    "bounds": [
+                                                      820.8,
+                                                      424.8,
+                                                      30.8,
+                                                      17.5
+                                                    ],
+                                                    "name": "1927",
+                                                    "role": "label"
+                                                  }
+                                                ],
+                                                "key": "@premiereDate",
+                                                "name": "1927",
+                                                "role": "grid-cell"
+                                              }
+                                            ],
+                                            "key": "01a2cd4f-8374-7007-84d5-67c6a7a03540",
+                                            "name": "Film Two Director One 1984 1927",
+                                            "position": 2,
+                                            "role": "row"
                                           }
                                         ],
-                                        "key": "directorName",
-                                        "name": "Director One",
-                                        "role": "grid-cell"
-                                      },
-                                      {
-                                        "actions": [
-                                          "scroll-into-view"
-                                        ],
-                                        "bounds": [
-                                          548.9,
-                                          244.3,
-                                          215.6,
-                                          28.0
-                                        ],
-                                        "children": [
-                                          {
-                                            "actions": [
-                                              "scroll-into-view"
-                                            ],
-                                            "bounds": [
-                                              558.9,
-                                              248.5,
-                                              29.8,
-                                              19.5
-                                            ],
-                                            "name": "1984",
-                                            "role": "label"
-                                          }
-                                        ],
-                                        "key": "@releaseDate",
-                                        "name": "1984",
-                                        "role": "grid-cell"
-                                      },
-                                      {
-                                        "actions": [
-                                          "scroll-into-view"
-                                        ],
-                                        "bounds": [
-                                          764.4,
-                                          244.3,
-                                          215.6,
-                                          28.0
-                                        ],
-                                        "children": [
-                                          {
-                                            "actions": [
-                                              "scroll-into-view"
-                                            ],
-                                            "bounds": [
-                                              774.4,
-                                              248.5,
-                                              28.7,
-                                              19.5
-                                            ],
-                                            "name": "1927",
-                                            "role": "label"
-                                          }
-                                        ],
-                                        "key": "@premiereDate",
-                                        "name": "1927",
-                                        "role": "grid-cell"
+                                        "key": "rows",
+                                        "role": "group",
+                                        "setSize": 2
                                       }
                                     ],
-                                    "key": "18ec57dea6f74d30-7",
-                                    "name": "Film Two Director One 1984 1927",
-                                    "position": 2,
-                                    "role": "row"
+                                    "key": "viewport",
+                                    "role": "scroll-view",
+                                    "scroll": [
+                                      0.0,
+                                      0.0,
+                                      0.0
+                                    ],
+                                    "states": [
+                                      "clips"
+                                    ]
                                   }
                                 ],
-                                "key": "rows",
-                                "role": "group",
-                                "setSize": 2
+                                "key": "list",
+                                "name": "Movies",
+                                "role": "grid"
                               }
                             ],
-                            "key": "viewport",
-                            "role": "scroll-view",
-                            "scroll": [
-                              0.0,
-                              0.0,
-                              0.0
+                            "key": "table-frame",
+                            "role": "group"
+                          },
+                          {
+                            "actions": [
+                              "scroll-into-view"
                             ],
-                            "states": [
-                              "clips"
-                            ]
+                            "bounds": [
+                              252.0,
+                              474.5,
+                              716.0,
+                              15.0
+                            ],
+                            "name": "Arrow keys move, Return opens.",
+                            "role": "label"
                           }
                         ],
-                        "key": "list",
-                        "name": "Movies",
-                        "role": "grid"
-                      },
-                      {
-                        "actions": [
-                          "scroll-into-view"
-                        ],
-                        "bounds": [
-                          20.0,
-                          308.3,
-                          960.0,
-                          12.0
-                        ],
-                        "name": "Arrow keys move, Return opens.",
-                        "role": "label"
+                        "key": "list-report",
+                        "role": "group"
                       }
                     ],
-                    "key": "list-report",
-                    "role": "group"
+                    "key": "main",
+                    "role": "scroll-view",
+                    "scroll": [
+                      0.0,
+                      0.0,
+                      0.0
+                    ],
+                    "states": [
+                      "clips"
+                    ]
                   }
                 ],
-                "key": "main",
-                "role": "scroll-view",
-                "scroll": [
-                  0.0,
-                  0.0,
-                  0.0
-                ],
-                "states": [
-                  "clips"
-                ]
+                "key": "frame",
+                "role": "group"
               },
               {
                 "bounds": [
                   0.0,
-                  736.0,
+                  729.0,
                   1000.0,
-                  24.0
+                  31.0
                 ],
                 "children": [
                   {
                     "bounds": [
-                      14.0,
-                      742.0,
-                      696.4,
-                      12.0
+                      34.0,
+                      737.0,
+                      389.8,
+                      15.0
                     ],
-                    "name": "Server: in-process Filmology. Out of reach since 12:00:00 UTC. Earlier data is marked with its time. 0 request(s) waiting for an answer.",
+                    "name": "Out of reach since 12:00:00 UTC. Earlier data is marked with its time.",
+                    "role": "label"
+                  },
+                  {
+                    "bounds": [
+                      459.8,
+                      737.0,
+                      108.0,
+                      15.0
+                    ],
+                    "name": "No request in flight",
                     "role": "label",
                     "states": [
                       "live-polite"
                     ]
+                  },
+                  {
+                    "bounds": [
+                      816.7,
+                      737.0,
+                      163.3,
+                      15.0
+                    ],
+                    "name": "Server: in-process Filmology",
+                    "role": "label"
                   }
                 ],
                 "key": "status",
@@ -745,6 +941,29 @@
             ],
             "key": "shell",
             "role": "group"
+          },
+          {
+            "bounds": [
+              0.0,
+              736.0,
+              1000.0,
+              24.0
+            ],
+            "children": [
+              {
+                "bounds": [
+                  584.0,
+                  736.0,
+                  400.0,
+                  0.0
+                ],
+                "key": "list",
+                "role": "group"
+              }
+            ],
+            "key": "toasts",
+            "name": "Notifications",
+            "role": "region"
           }
         ],
         "key": "kit-root",
@@ -796,7 +1015,7 @@
     {
       "backdropBlur": 0.0,
       "blur": 0.0,
-      "fill": "#111827ff",
+      "fill": "#071019ff",
       "focusVisible": false,
       "focusable": false,
       "focused": false,
@@ -819,22 +1038,749 @@
     {
       "backdropBlur": 0.0,
       "blur": 0.0,
-      "fill": "#1a2131ff",
+      "borderColor": "#284158ff",
+      "fill": "#0b1c2bff",
       "focusVisible": false,
       "focusable": false,
       "focused": false,
       "inert": false,
-      "key": "nav",
+      "key": "top",
       "layerOpacity": 1.0,
       "loopPhase": null,
       "opacity": 1.0,
-      "path": "kit-root/shell/nav",
+      "path": "kit-root/shell/top",
       "radius": 0.0,
       "rect": [
         0.0,
         0.0,
         1000.0,
-        44.0
+        52.0
+      ],
+      "role": "group",
+      "scale": 1.0
+    },
+    {
+      "backdropBlur": 0.0,
+      "blur": 0.0,
+      "color": "#f1f5f9ff",
+      "fill": "#00000000",
+      "focusVisible": false,
+      "focusable": false,
+      "focused": false,
+      "inert": false,
+      "layerOpacity": 1.0,
+      "loopPhase": null,
+      "opacity": 1.0,
+      "path": "kit-root/shell/top/#0",
+      "radius": 0.0,
+      "rect": [
+        20.0,
+        16.63,
+        69.23,
+        18.75
+      ],
+      "role": "text",
+      "scale": 1.0,
+      "text": "Filmology",
+      "textStyle": {
+        "family": "Inter",
+        "italic": false,
+        "lineHeight": 18.75,
+        "size": 15.0,
+        "tracking": -0.15,
+        "weight": 700.0
+      }
+    },
+    {
+      "backdropBlur": 0.0,
+      "blur": 0.0,
+      "color": "#94a8bdff",
+      "fill": "#00000000",
+      "focusVisible": false,
+      "focusable": false,
+      "focused": false,
+      "inert": false,
+      "layerOpacity": 1.0,
+      "loopPhase": null,
+      "opacity": 1.0,
+      "path": "kit-root/shell/top/#1",
+      "radius": 0.0,
+      "rect": [
+        105.23,
+        18.5,
+        86.24,
+        15.0
+      ],
+      "role": "text",
+      "scale": 1.0,
+      "text": "Dionysus client",
+      "textStyle": {
+        "family": "Inter",
+        "italic": false,
+        "lineHeight": 15.0,
+        "size": 12.0,
+        "tracking": 0.0,
+        "weight": 400.0
+      }
+    },
+    {
+      "backdropBlur": 0.0,
+      "blur": 0.0,
+      "fill": "#00000000",
+      "focusVisible": false,
+      "focusable": false,
+      "focused": false,
+      "inert": false,
+      "layerOpacity": 1.0,
+      "loopPhase": null,
+      "opacity": 1.0,
+      "path": "kit-root/shell/top/#2",
+      "radius": 0.0,
+      "rect": [
+        207.47,
+        26.0,
+        635.36,
+        0.0
+      ],
+      "role": "group",
+      "scale": 1.0
+    },
+    {
+      "backdropBlur": 0.0,
+      "blur": 0.0,
+      "borderColor": "#284158ff",
+      "fill": "#00000000",
+      "focusVisible": false,
+      "focusable": true,
+      "focused": false,
+      "inert": false,
+      "key": "find",
+      "label": "Find a page or an action",
+      "layerOpacity": 1.0,
+      "loopPhase": null,
+      "opacity": 1.0,
+      "path": "kit-root/shell/top/find",
+      "radius": 6.0,
+      "rect": [
+        858.83,
+        12.0,
+        121.17,
+        28.0
+      ],
+      "role": "button",
+      "scale": 1.0
+    },
+    {
+      "backdropBlur": 0.0,
+      "blur": 0.0,
+      "color": "#94a8bdff",
+      "fill": "#00000000",
+      "focusVisible": false,
+      "focusable": false,
+      "focused": false,
+      "inert": false,
+      "layerOpacity": 1.0,
+      "loopPhase": null,
+      "opacity": 1.0,
+      "path": "kit-root/shell/top/find/#0",
+      "radius": 0.0,
+      "rect": [
+        868.83,
+        19.0,
+        14.0,
+        14.0
+      ],
+      "role": "icon",
+      "scale": 1.0
+    },
+    {
+      "backdropBlur": 0.0,
+      "blur": 0.0,
+      "color": "#94a8bdff",
+      "fill": "#00000000",
+      "focusVisible": false,
+      "focusable": false,
+      "focused": false,
+      "inert": false,
+      "layerOpacity": 1.0,
+      "loopPhase": null,
+      "opacity": 1.0,
+      "path": "kit-root/shell/top/find/#1",
+      "radius": 0.0,
+      "rect": [
+        890.83,
+        18.5,
+        34.8,
+        15.0
+      ],
+      "role": "text",
+      "scale": 1.0,
+      "text": "Find…",
+      "textStyle": {
+        "family": "Inter",
+        "italic": false,
+        "lineHeight": 15.0,
+        "size": 12.0,
+        "tracking": 0.0,
+        "weight": 400.0
+      }
+    },
+    {
+      "backdropBlur": 0.0,
+      "blur": 0.0,
+      "borderColor": "#284158ff",
+      "fill": "#f1f5f90f",
+      "focusVisible": false,
+      "focusable": false,
+      "focused": false,
+      "inert": false,
+      "label": "Control K",
+      "layerOpacity": 1.0,
+      "loopPhase": null,
+      "opacity": 1.0,
+      "path": "kit-root/shell/top/find/#2",
+      "radius": 4.0,
+      "rect": [
+        933.63,
+        18.0,
+        36.37,
+        16.0
+      ],
+      "role": "group",
+      "scale": 1.0
+    },
+    {
+      "backdropBlur": 0.0,
+      "blur": 0.0,
+      "color": "#94a8bdff",
+      "fill": "#00000000",
+      "focusVisible": false,
+      "focusable": false,
+      "focused": false,
+      "inert": false,
+      "key": "key0",
+      "layerOpacity": 1.0,
+      "loopPhase": null,
+      "opacity": 1.0,
+      "path": "kit-root/shell/top/find/#2/key0",
+      "radius": 0.0,
+      "rect": [
+        937.63,
+        19.0,
+        18.15,
+        14.0
+      ],
+      "role": "text",
+      "scale": 1.0,
+      "text": "Ctrl",
+      "textStyle": {
+        "family": "Inter",
+        "italic": false,
+        "lineHeight": 14.0,
+        "size": 10.5,
+        "tracking": 0.0,
+        "weight": 500.0
+      }
+    },
+    {
+      "backdropBlur": 0.0,
+      "blur": 0.0,
+      "color": "#94a8bdff",
+      "fill": "#00000000",
+      "focusVisible": false,
+      "focusable": false,
+      "focused": false,
+      "inert": false,
+      "key": "key1",
+      "layerOpacity": 1.0,
+      "loopPhase": null,
+      "opacity": 1.0,
+      "path": "kit-root/shell/top/find/#2/key1",
+      "radius": 0.0,
+      "rect": [
+        958.78,
+        19.0,
+        7.22,
+        14.0
+      ],
+      "role": "text",
+      "scale": 1.0,
+      "text": "K",
+      "textStyle": {
+        "family": "Inter",
+        "italic": false,
+        "lineHeight": 14.0,
+        "size": 10.5,
+        "tracking": 0.0,
+        "weight": 500.0
+      }
+    },
+    {
+      "backdropBlur": 0.0,
+      "blur": 0.0,
+      "fill": "#00000000",
+      "focusVisible": false,
+      "focusable": false,
+      "focused": false,
+      "inert": false,
+      "key": "frame",
+      "layerOpacity": 1.0,
+      "loopPhase": null,
+      "opacity": 1.0,
+      "path": "kit-root/shell/frame",
+      "radius": 0.0,
+      "rect": [
+        0.0,
+        52.0,
+        1000.0,
+        677.0
+      ],
+      "role": "group",
+      "scale": 1.0
+    },
+    {
+      "backdropBlur": 0.0,
+      "blur": 0.0,
+      "borderColor": "#284158ff",
+      "fill": "#0b1c2bff",
+      "focusVisible": false,
+      "focusable": false,
+      "focused": false,
+      "inert": false,
+      "key": "nav",
+      "label": "Main",
+      "layerOpacity": 1.0,
+      "loopPhase": null,
+      "opacity": 1.0,
+      "path": "kit-root/shell/frame/nav",
+      "radius": 0.0,
+      "rect": [
+        0.0,
+        52.0,
+        220.0,
+        677.0
+      ],
+      "role": "navigation",
+      "scale": 1.0
+    },
+    {
+      "backdropBlur": 0.0,
+      "blur": 0.0,
+      "color": "#94a8bdff",
+      "fill": "#00000000",
+      "focusVisible": false,
+      "focusable": false,
+      "focused": false,
+      "inert": false,
+      "layerOpacity": 1.0,
+      "loopPhase": null,
+      "opacity": 1.0,
+      "path": "kit-root/shell/frame/nav/#0",
+      "radius": 0.0,
+      "rect": [
+        12.0,
+        68.0,
+        196.0,
+        25.75
+      ],
+      "role": "text",
+      "scale": 1.0,
+      "text": "ENTITIES",
+      "textStyle": {
+        "family": "Inter",
+        "italic": false,
+        "lineHeight": 13.75,
+        "size": 11.0,
+        "tracking": 0.88,
+        "weight": 600.0
+      }
+    },
+    {
+      "backdropBlur": 0.0,
+      "blur": 0.0,
+      "description": "2 on the server",
+      "fill": "#1c3850ff",
+      "focusVisible": false,
+      "focusable": true,
+      "focused": false,
+      "inert": false,
+      "key": "type-Movie",
+      "label": "Movies",
+      "layerOpacity": 1.0,
+      "loopPhase": null,
+      "opacity": 1.0,
+      "path": "kit-root/shell/frame/nav/type-Movie",
+      "radius": 7.0,
+      "rect": [
+        12.0,
+        95.75,
+        196.0,
+        38.0
+      ],
+      "role": "button",
+      "scale": 1.0
+    },
+    {
+      "backdropBlur": 0.0,
+      "blur": 0.0,
+      "color": "#67e8f9ff",
+      "fill": "#00000000",
+      "focusVisible": false,
+      "focusable": false,
+      "focused": false,
+      "inert": false,
+      "layerOpacity": 1.0,
+      "loopPhase": null,
+      "opacity": 1.0,
+      "path": "kit-root/shell/frame/nav/type-Movie/#0",
+      "radius": 0.0,
+      "rect": [
+        24.0,
+        106.0,
+        154.68,
+        17.5
+      ],
+      "role": "text",
+      "scale": 1.0,
+      "text": "Movies",
+      "textStyle": {
+        "family": "Inter",
+        "italic": false,
+        "lineHeight": 17.5,
+        "size": 14.0,
+        "tracking": 0.0,
+        "weight": 400.0
+      }
+    },
+    {
+      "backdropBlur": 0.0,
+      "blur": 0.0,
+      "color": "#94a8bdff",
+      "fill": "#00000000",
+      "focusVisible": false,
+      "focusable": false,
+      "focused": false,
+      "inert": false,
+      "layerOpacity": 1.0,
+      "loopPhase": null,
+      "opacity": 1.0,
+      "path": "kit-root/shell/frame/nav/type-Movie/#1",
+      "radius": 0.0,
+      "rect": [
+        188.68,
+        107.25,
+        7.32,
+        15.0
+      ],
+      "role": "text",
+      "scale": 1.0,
+      "text": "2",
+      "textStyle": {
+        "family": "Inter",
+        "italic": false,
+        "lineHeight": 15.0,
+        "size": 12.0,
+        "tracking": 0.0,
+        "weight": 400.0
+      }
+    },
+    {
+      "backdropBlur": 0.0,
+      "blur": 0.0,
+      "fill": "#00000000",
+      "focusVisible": false,
+      "focusable": true,
+      "focused": false,
+      "inert": false,
+      "key": "type-Date",
+      "label": "Dates",
+      "layerOpacity": 1.0,
+      "loopPhase": null,
+      "opacity": 1.0,
+      "path": "kit-root/shell/frame/nav/type-Date",
+      "radius": 7.0,
+      "rect": [
+        12.0,
+        135.75,
+        196.0,
+        38.0
+      ],
+      "role": "button",
+      "scale": 1.0
+    },
+    {
+      "backdropBlur": 0.0,
+      "blur": 0.0,
+      "color": "#f1f5f9ff",
+      "fill": "#00000000",
+      "focusVisible": false,
+      "focusable": false,
+      "focused": false,
+      "inert": false,
+      "layerOpacity": 1.0,
+      "loopPhase": null,
+      "opacity": 1.0,
+      "path": "kit-root/shell/frame/nav/type-Date/#0",
+      "radius": 0.0,
+      "rect": [
+        24.0,
+        146.0,
+        172.0,
+        17.5
+      ],
+      "role": "text",
+      "scale": 1.0,
+      "text": "Dates",
+      "textStyle": {
+        "family": "Inter",
+        "italic": false,
+        "lineHeight": 17.5,
+        "size": 14.0,
+        "tracking": 0.0,
+        "weight": 400.0
+      }
+    },
+    {
+      "backdropBlur": 0.0,
+      "blur": 0.0,
+      "fill": "#00000000",
+      "focusVisible": false,
+      "focusable": true,
+      "focused": false,
+      "inert": false,
+      "key": "type-Director",
+      "label": "Directors",
+      "layerOpacity": 1.0,
+      "loopPhase": null,
+      "opacity": 1.0,
+      "path": "kit-root/shell/frame/nav/type-Director",
+      "radius": 7.0,
+      "rect": [
+        12.0,
+        175.75,
+        196.0,
+        38.0
+      ],
+      "role": "button",
+      "scale": 1.0
+    },
+    {
+      "backdropBlur": 0.0,
+      "blur": 0.0,
+      "color": "#f1f5f9ff",
+      "fill": "#00000000",
+      "focusVisible": false,
+      "focusable": false,
+      "focused": false,
+      "inert": false,
+      "layerOpacity": 1.0,
+      "loopPhase": null,
+      "opacity": 1.0,
+      "path": "kit-root/shell/frame/nav/type-Director/#0",
+      "radius": 0.0,
+      "rect": [
+        24.0,
+        186.0,
+        172.0,
+        17.5
+      ],
+      "role": "text",
+      "scale": 1.0,
+      "text": "Directors",
+      "textStyle": {
+        "family": "Inter",
+        "italic": false,
+        "lineHeight": 17.5,
+        "size": 14.0,
+        "tracking": 0.0,
+        "weight": 400.0
+      }
+    },
+    {
+      "backdropBlur": 0.0,
+      "blur": 0.0,
+      "fill": "#00000000",
+      "focusVisible": false,
+      "focusable": true,
+      "focused": false,
+      "inert": false,
+      "key": "type-Actor",
+      "label": "Actors",
+      "layerOpacity": 1.0,
+      "loopPhase": null,
+      "opacity": 1.0,
+      "path": "kit-root/shell/frame/nav/type-Actor",
+      "radius": 7.0,
+      "rect": [
+        12.0,
+        215.75,
+        196.0,
+        38.0
+      ],
+      "role": "button",
+      "scale": 1.0
+    },
+    {
+      "backdropBlur": 0.0,
+      "blur": 0.0,
+      "color": "#f1f5f9ff",
+      "fill": "#00000000",
+      "focusVisible": false,
+      "focusable": false,
+      "focused": false,
+      "inert": false,
+      "layerOpacity": 1.0,
+      "loopPhase": null,
+      "opacity": 1.0,
+      "path": "kit-root/shell/frame/nav/type-Actor/#0",
+      "radius": 0.0,
+      "rect": [
+        24.0,
+        226.0,
+        172.0,
+        17.5
+      ],
+      "role": "text",
+      "scale": 1.0,
+      "text": "Actors",
+      "textStyle": {
+        "family": "Inter",
+        "italic": false,
+        "lineHeight": 17.5,
+        "size": 14.0,
+        "tracking": 0.0,
+        "weight": 400.0
+      }
+    },
+    {
+      "backdropBlur": 0.0,
+      "blur": 0.0,
+      "color": "#94a8bdff",
+      "fill": "#00000000",
+      "focusVisible": false,
+      "focusable": false,
+      "focused": false,
+      "inert": false,
+      "layerOpacity": 1.0,
+      "loopPhase": null,
+      "opacity": 1.0,
+      "path": "kit-root/shell/frame/nav/#5",
+      "radius": 0.0,
+      "rect": [
+        12.0,
+        255.75,
+        196.0,
+        35.75
+      ],
+      "role": "text",
+      "scale": 1.0,
+      "text": "DIAGRAMS",
+      "textStyle": {
+        "family": "Inter",
+        "italic": false,
+        "lineHeight": 13.75,
+        "size": 11.0,
+        "tracking": 0.88,
+        "weight": 600.0
+      }
+    },
+    {
+      "backdropBlur": 0.0,
+      "blur": 0.0,
+      "fill": "#00000000",
+      "focusVisible": false,
+      "focusable": true,
+      "focused": false,
+      "help": "The model diagram: entity types and relationships",
+      "inert": false,
+      "key": "model",
+      "label": "Model",
+      "layerOpacity": 1.0,
+      "loopPhase": null,
+      "opacity": 1.0,
+      "path": "kit-root/shell/frame/nav/model",
+      "radius": 7.0,
+      "rect": [
+        12.0,
+        293.5,
+        196.0,
+        38.0
+      ],
+      "role": "button",
+      "scale": 1.0
+    },
+    {
+      "backdropBlur": 0.0,
+      "blur": 0.0,
+      "color": "#f1f5f9ff",
+      "fill": "#00000000",
+      "focusVisible": false,
+      "focusable": false,
+      "focused": false,
+      "inert": false,
+      "layerOpacity": 1.0,
+      "loopPhase": null,
+      "opacity": 1.0,
+      "path": "kit-root/shell/frame/nav/model/#0",
+      "radius": 0.0,
+      "rect": [
+        24.0,
+        303.75,
+        172.0,
+        17.5
+      ],
+      "role": "text",
+      "scale": 1.0,
+      "text": "Model",
+      "textStyle": {
+        "family": "Inter",
+        "italic": false,
+        "lineHeight": 17.5,
+        "size": 14.0,
+        "tracking": 0.0,
+        "weight": 400.0
+      }
+    },
+    {
+      "backdropBlur": 0.0,
+      "blur": 0.0,
+      "fill": "#00000000",
+      "focusVisible": false,
+      "focusable": false,
+      "focused": false,
+      "inert": false,
+      "layerOpacity": 1.0,
+      "loopPhase": null,
+      "opacity": 1.0,
+      "path": "kit-root/shell/frame/nav/#7",
+      "radius": 0.0,
+      "rect": [
+        12.0,
+        333.5,
+        196.0,
+        328.5
+      ],
+      "role": "group",
+      "scale": 1.0
+    },
+    {
+      "backdropBlur": 0.0,
+      "blur": 0.0,
+      "fill": "#284158ff",
+      "focusVisible": false,
+      "focusable": false,
+      "focused": false,
+      "inert": false,
+      "layerOpacity": 1.0,
+      "loopPhase": null,
+      "opacity": 1.0,
+      "path": "kit-root/shell/frame/nav/#8",
+      "radius": 0.0,
+      "rect": [
+        12.0,
+        664.0,
+        196.0,
+        1.0
       ],
       "role": "group",
       "scale": 1.0
@@ -844,71 +1790,30 @@
       "blur": 0.0,
       "fill": "#00000000",
       "focusVisible": false,
-      "focusable": false,
+      "focusable": true,
       "focused": false,
+      "help": "Theme, appearance and density of this application",
       "inert": false,
-      "label": "Back",
-      "layerOpacity": 0.5,
+      "key": "settings",
+      "label": "Settings",
+      "layerOpacity": 1.0,
       "loopPhase": null,
       "opacity": 1.0,
-      "path": "kit-root/shell/nav/#0",
-      "radius": 8.0,
+      "path": "kit-root/shell/frame/nav/settings",
+      "radius": 7.0,
       "rect": [
-        10.0,
-        10.0,
-        54.7,
-        24.0
+        12.0,
+        675.0,
+        196.0,
+        38.0
       ],
       "role": "button",
-      "scale": 1.0,
-      "shadows": [
-        {
-          "blur": 0.0,
-          "color": "#7c8494ff",
-          "inset": true,
-          "spread": 1.0,
-          "x": 0.0,
-          "y": 0.0
-        }
-      ]
+      "scale": 1.0
     },
     {
       "backdropBlur": 0.0,
       "blur": 0.0,
-      "color": "#f3f4f6ff",
-      "fill": "#00000000",
-      "focusVisible": false,
-      "focusable": false,
-      "focused": false,
-      "inert": false,
-      "key": "label",
-      "layerOpacity": 0.5,
-      "loopPhase": null,
-      "opacity": 1.0,
-      "path": "kit-root/shell/nav/#0/label",
-      "radius": 0.0,
-      "rect": [
-        22.0,
-        12.0,
-        30.7,
-        20.0
-      ],
-      "role": "text",
-      "scale": 1.0,
-      "text": "Back",
-      "textStyle": {
-        "family": "Inter",
-        "italic": false,
-        "lineHeight": 20.0,
-        "size": 13.0,
-        "tracking": 0.0,
-        "weight": 500.0
-      }
-    },
-    {
-      "backdropBlur": 0.0,
-      "blur": 0.0,
-      "color": "#f3f4f6ff",
+      "color": "#f1f5f9ff",
       "fill": "#00000000",
       "focusVisible": false,
       "focusable": false,
@@ -917,324 +1822,24 @@
       "layerOpacity": 1.0,
       "loopPhase": null,
       "opacity": 1.0,
-      "path": "kit-root/shell/nav/#1",
+      "path": "kit-root/shell/frame/nav/settings/#0",
       "radius": 0.0,
       "rect": [
-        70.7,
-        11.5,
-        84.91,
-        21.0
+        24.0,
+        685.25,
+        172.0,
+        17.5
       ],
       "role": "text",
       "scale": 1.0,
-      "text": "Filmology",
+      "text": "Settings",
       "textStyle": {
         "family": "Inter",
         "italic": false,
-        "lineHeight": 21.0,
+        "lineHeight": 17.5,
         "size": 14.0,
         "tracking": 0.0,
-        "weight": 500.0
-      }
-    },
-    {
-      "backdropBlur": 0.0,
-      "blur": 0.0,
-      "fill": "#1a2131ff",
-      "focusVisible": false,
-      "focusable": true,
-      "focused": false,
-      "inert": false,
-      "label": "Movies",
-      "layerOpacity": 1.0,
-      "loopPhase": null,
-      "opacity": 1.0,
-      "path": "kit-root/shell/nav/#2",
-      "radius": 8.0,
-      "rect": [
-        161.61,
-        10.0,
-        68.86,
-        24.0
-      ],
-      "role": "button",
-      "scale": 1.0,
-      "shadows": [
-        {
-          "blur": 0.0,
-          "color": "#7c8494ff",
-          "inset": false,
-          "spread": 0.5,
-          "x": 0.0,
-          "y": 0.0
-        },
-        {
-          "blur": 1.5,
-          "color": "#0000004d",
-          "inset": false,
-          "spread": 0.0,
-          "x": 0.0,
-          "y": 1.0
-        }
-      ]
-    },
-    {
-      "backdropBlur": 0.0,
-      "blur": 0.0,
-      "color": "#f3f4f6ff",
-      "fill": "#00000000",
-      "focusVisible": false,
-      "focusable": false,
-      "focused": false,
-      "inert": false,
-      "key": "label",
-      "layerOpacity": 1.0,
-      "loopPhase": null,
-      "opacity": 1.0,
-      "path": "kit-root/shell/nav/#2/label",
-      "radius": 0.0,
-      "rect": [
-        173.61,
-        12.0,
-        44.86,
-        20.0
-      ],
-      "role": "text",
-      "scale": 1.0,
-      "text": "Movies",
-      "textStyle": {
-        "family": "Inter",
-        "italic": false,
-        "lineHeight": 20.0,
-        "size": 13.0,
-        "tracking": 0.0,
-        "weight": 500.0
-      }
-    },
-    {
-      "backdropBlur": 0.0,
-      "blur": 0.0,
-      "fill": "#00000000",
-      "focusVisible": false,
-      "focusable": true,
-      "focused": false,
-      "inert": false,
-      "label": "Dates",
-      "layerOpacity": 1.0,
-      "loopPhase": null,
-      "opacity": 1.0,
-      "path": "kit-root/shell/nav/#3",
-      "radius": 8.0,
-      "rect": [
-        236.47,
-        10.0,
-        59.7,
-        24.0
-      ],
-      "role": "button",
-      "scale": 1.0
-    },
-    {
-      "backdropBlur": 0.0,
-      "blur": 0.0,
-      "color": "#f3f4f6ff",
-      "fill": "#00000000",
-      "focusVisible": false,
-      "focusable": false,
-      "focused": false,
-      "inert": false,
-      "key": "label",
-      "layerOpacity": 1.0,
-      "loopPhase": null,
-      "opacity": 1.0,
-      "path": "kit-root/shell/nav/#3/label",
-      "radius": 0.0,
-      "rect": [
-        248.47,
-        12.0,
-        35.7,
-        20.0
-      ],
-      "role": "text",
-      "scale": 1.0,
-      "text": "Dates",
-      "textStyle": {
-        "family": "Inter",
-        "italic": false,
-        "lineHeight": 20.0,
-        "size": 13.0,
-        "tracking": 0.0,
-        "weight": 500.0
-      }
-    },
-    {
-      "backdropBlur": 0.0,
-      "blur": 0.0,
-      "fill": "#00000000",
-      "focusVisible": false,
-      "focusable": true,
-      "focused": false,
-      "inert": false,
-      "label": "Directors",
-      "layerOpacity": 1.0,
-      "loopPhase": null,
-      "opacity": 1.0,
-      "path": "kit-root/shell/nav/#4",
-      "radius": 8.0,
-      "rect": [
-        302.17,
-        10.0,
-        80.76,
-        24.0
-      ],
-      "role": "button",
-      "scale": 1.0
-    },
-    {
-      "backdropBlur": 0.0,
-      "blur": 0.0,
-      "color": "#f3f4f6ff",
-      "fill": "#00000000",
-      "focusVisible": false,
-      "focusable": false,
-      "focused": false,
-      "inert": false,
-      "key": "label",
-      "layerOpacity": 1.0,
-      "loopPhase": null,
-      "opacity": 1.0,
-      "path": "kit-root/shell/nav/#4/label",
-      "radius": 0.0,
-      "rect": [
-        314.17,
-        12.0,
-        56.76,
-        20.0
-      ],
-      "role": "text",
-      "scale": 1.0,
-      "text": "Directors",
-      "textStyle": {
-        "family": "Inter",
-        "italic": false,
-        "lineHeight": 20.0,
-        "size": 13.0,
-        "tracking": 0.0,
-        "weight": 500.0
-      }
-    },
-    {
-      "backdropBlur": 0.0,
-      "blur": 0.0,
-      "fill": "#00000000",
-      "focusVisible": false,
-      "focusable": true,
-      "focused": false,
-      "inert": false,
-      "label": "Actors",
-      "layerOpacity": 1.0,
-      "loopPhase": null,
-      "opacity": 1.0,
-      "path": "kit-root/shell/nav/#5",
-      "radius": 8.0,
-      "rect": [
-        388.93,
-        10.0,
-        64.8,
-        24.0
-      ],
-      "role": "button",
-      "scale": 1.0
-    },
-    {
-      "backdropBlur": 0.0,
-      "blur": 0.0,
-      "color": "#f3f4f6ff",
-      "fill": "#00000000",
-      "focusVisible": false,
-      "focusable": false,
-      "focused": false,
-      "inert": false,
-      "key": "label",
-      "layerOpacity": 1.0,
-      "loopPhase": null,
-      "opacity": 1.0,
-      "path": "kit-root/shell/nav/#5/label",
-      "radius": 0.0,
-      "rect": [
-        400.93,
-        12.0,
-        40.8,
-        20.0
-      ],
-      "role": "text",
-      "scale": 1.0,
-      "text": "Actors",
-      "textStyle": {
-        "family": "Inter",
-        "italic": false,
-        "lineHeight": 20.0,
-        "size": 13.0,
-        "tracking": 0.0,
-        "weight": 500.0
-      }
-    },
-    {
-      "backdropBlur": 0.0,
-      "blur": 0.0,
-      "description": "The model diagram: entity types and relationships",
-      "fill": "#00000000",
-      "focusVisible": false,
-      "focusable": true,
-      "focused": false,
-      "help": "The model diagram: entity types and relationships",
-      "inert": false,
-      "label": "Model",
-      "layerOpacity": 1.0,
-      "loopPhase": null,
-      "opacity": 1.0,
-      "path": "kit-root/shell/nav/#6",
-      "radius": 8.0,
-      "rect": [
-        459.73,
-        10.0,
-        62.66,
-        24.0
-      ],
-      "role": "button",
-      "scale": 1.0
-    },
-    {
-      "backdropBlur": 0.0,
-      "blur": 0.0,
-      "color": "#f3f4f6ff",
-      "fill": "#00000000",
-      "focusVisible": false,
-      "focusable": false,
-      "focused": false,
-      "inert": false,
-      "key": "label",
-      "layerOpacity": 1.0,
-      "loopPhase": null,
-      "opacity": 1.0,
-      "path": "kit-root/shell/nav/#6/label",
-      "radius": 0.0,
-      "rect": [
-        471.73,
-        12.0,
-        38.66,
-        20.0
-      ],
-      "role": "text",
-      "scale": 1.0,
-      "text": "Model",
-      "textStyle": {
-        "family": "Inter",
-        "italic": false,
-        "lineHeight": 20.0,
-        "size": 13.0,
-        "tracking": 0.0,
-        "weight": 500.0
+        "weight": 400.0
       }
     },
     {
@@ -1249,15 +1854,39 @@
       "layerOpacity": 1.0,
       "loopPhase": null,
       "opacity": 1.0,
-      "path": "kit-root/shell/main",
+      "path": "kit-root/shell/frame/main",
       "radius": 0.0,
       "rect": [
-        0.0,
-        44.0,
-        1000.0,
-        692.0
+        220.0,
+        52.0,
+        780.0,
+        677.0
       ],
       "role": "group",
+      "scale": 1.0
+    },
+    {
+      "backdropBlur": 0.0,
+      "blur": 0.0,
+      "fill": "#00000000",
+      "focusVisible": false,
+      "focusable": false,
+      "focused": false,
+      "inert": false,
+      "key": "crumbs",
+      "label": "Breadcrumb",
+      "layerOpacity": 1.0,
+      "loopPhase": null,
+      "opacity": 1.0,
+      "path": "kit-root/shell/frame/main/crumbs",
+      "radius": 0.0,
+      "rect": [
+        252.0,
+        76.0,
+        716.0,
+        32.0
+      ],
+      "role": "navigation",
       "scale": 1.0
     },
     {
@@ -1272,13 +1901,36 @@
       "layerOpacity": 1.0,
       "loopPhase": null,
       "opacity": 1.0,
-      "path": "kit-root/shell/main/list-report",
+      "path": "kit-root/shell/frame/main/list-report",
       "radius": 0.0,
       "rect": [
-        20.0,
-        64.0,
-        960.0,
-        256.25
+        252.0,
+        128.0,
+        716.0,
+        361.5
+      ],
+      "role": "group",
+      "scale": 1.0
+    },
+    {
+      "backdropBlur": 0.0,
+      "blur": 0.0,
+      "fill": "#00000000",
+      "focusVisible": false,
+      "focusable": false,
+      "focused": false,
+      "inert": false,
+      "key": "heading",
+      "layerOpacity": 1.0,
+      "loopPhase": null,
+      "opacity": 1.0,
+      "path": "kit-root/shell/frame/main/list-report/heading",
+      "radius": 0.0,
+      "rect": [
+        252.0,
+        128.0,
+        716.0,
+        57.75
       ],
       "role": "group",
       "scale": 1.0
@@ -1294,13 +1946,13 @@
       "layerOpacity": 1.0,
       "loopPhase": null,
       "opacity": 1.0,
-      "path": "kit-root/shell/main/list-report/#0",
+      "path": "kit-root/shell/frame/main/list-report/heading/#0",
       "radius": 0.0,
       "rect": [
-        20.0,
-        64.0,
-        960.0,
-        25.0
+        252.0,
+        128.0,
+        598.35,
+        57.75
       ],
       "role": "group",
       "scale": 1.0
@@ -1308,7 +1960,7 @@
     {
       "backdropBlur": 0.0,
       "blur": 0.0,
-      "color": "#f3f4f6ff",
+      "color": "#94a8bdff",
       "fill": "#00000000",
       "focusVisible": false,
       "focusable": false,
@@ -1317,13 +1969,45 @@
       "layerOpacity": 1.0,
       "loopPhase": null,
       "opacity": 1.0,
-      "path": "kit-root/shell/main/list-report/#0/#0",
+      "path": "kit-root/shell/frame/main/list-report/heading/#0/#0",
       "radius": 0.0,
       "rect": [
-        20.0,
-        64.0,
-        857.81,
-        25.0
+        252.0,
+        128.0,
+        598.35,
+        13.75
+      ],
+      "role": "text",
+      "scale": 1.0,
+      "text": "MOVIECLIENT · LIST",
+      "textStyle": {
+        "family": "Inter",
+        "italic": false,
+        "lineHeight": 13.75,
+        "size": 11.0,
+        "tracking": 0.88,
+        "weight": 600.0
+      }
+    },
+    {
+      "backdropBlur": 0.0,
+      "blur": 0.0,
+      "color": "#f1f5f9ff",
+      "fill": "#00000000",
+      "focusVisible": false,
+      "focusable": false,
+      "focused": false,
+      "inert": false,
+      "layerOpacity": 1.0,
+      "loopPhase": null,
+      "opacity": 1.0,
+      "path": "kit-root/shell/frame/main/list-report/heading/#0/#1",
+      "radius": 0.0,
+      "rect": [
+        252.0,
+        145.75,
+        598.35,
+        40.0
       ],
       "role": "heading",
       "scale": 1.0,
@@ -1331,31 +2015,31 @@
       "textStyle": {
         "family": "Inter",
         "italic": false,
-        "lineHeight": 25.0,
-        "size": 20.0,
-        "tracking": 0.0,
-        "weight": 600.0
+        "lineHeight": 40.0,
+        "size": 32.0,
+        "tracking": -0.64,
+        "weight": 700.0
       }
     },
     {
       "backdropBlur": 0.0,
       "blur": 0.0,
-      "fill": "#a78bfaff",
+      "fill": "#67e8f9ff",
       "focusVisible": false,
       "focusable": true,
       "focused": false,
       "inert": false,
-      "label": "Add movie",
+      "label": "New movie",
       "layerOpacity": 1.0,
       "loopPhase": null,
       "opacity": 1.0,
-      "path": "kit-root/shell/main/list-report/#0/#1",
+      "path": "kit-root/shell/frame/main/list-report/heading/#1",
       "radius": 8.0,
       "rect": [
-        889.81,
-        64.5,
-        90.19,
-        24.0
+        866.35,
+        145.75,
+        101.65,
+        40.0
       ],
       "role": "button",
       "scale": 1.0,
@@ -1373,7 +2057,7 @@
     {
       "backdropBlur": 0.0,
       "blur": 0.0,
-      "color": "#111827ff",
+      "color": "#071019ff",
       "fill": "#00000000",
       "focusVisible": false,
       "focusable": false,
@@ -1383,31 +2067,31 @@
       "layerOpacity": 1.0,
       "loopPhase": null,
       "opacity": 1.0,
-      "path": "kit-root/shell/main/list-report/#0/#1/label",
+      "path": "kit-root/shell/frame/main/list-report/heading/#1/label",
       "radius": 0.0,
       "rect": [
-        901.81,
-        66.5,
-        66.19,
+        882.35,
+        155.75,
+        69.65,
         20.0
       ],
       "role": "text",
       "scale": 1.0,
-      "text": "Add movie",
+      "text": "New movie",
       "textStyle": {
         "family": "Inter",
         "italic": false,
         "lineHeight": 20.0,
         "size": 13.0,
         "tracking": 0.0,
-        "weight": 500.0
+        "weight": 600.0
       }
     },
     {
       "backdropBlur": 0.0,
       "blur": 0.0,
-      "borderColor": "#fcd34dff",
-      "fill": "#212939ff",
+      "borderColor": "#fdba7499",
+      "fill": "#fdba7414",
       "focusVisible": false,
       "focusable": false,
       "focused": false,
@@ -1416,13 +2100,13 @@
       "layerOpacity": 1.0,
       "loopPhase": null,
       "opacity": 1.0,
-      "path": "kit-root/shell/main/list-report/earlier",
-      "radius": 8.0,
+      "path": "kit-root/shell/frame/main/list-report/earlier",
+      "radius": 10.0,
       "rect": [
-        20.0,
-        103.0,
-        960.0,
-        69.25
+        252.0,
+        205.75,
+        716.0,
+        71.75
       ],
       "role": "group",
       "scale": 1.0
@@ -1430,7 +2114,7 @@
     {
       "backdropBlur": 0.0,
       "blur": 0.0,
-      "color": "#fcd34dff",
+      "color": "#fdba74ff",
       "fill": "#00000000",
       "focusVisible": false,
       "focusable": false,
@@ -1439,13 +2123,13 @@
       "layerOpacity": 1.0,
       "loopPhase": null,
       "opacity": 1.0,
-      "path": "kit-root/shell/main/list-report/earlier/#0",
+      "path": "kit-root/shell/frame/main/list-report/earlier/#0",
       "radius": 0.0,
       "rect": [
-        34.0,
-        117.0,
-        932.0,
-        21.0
+        268.0,
+        221.75,
+        684.0,
+        17.5
       ],
       "role": "text",
       "scale": 1.0,
@@ -1453,16 +2137,16 @@
       "textStyle": {
         "family": "Inter",
         "italic": false,
-        "lineHeight": 21.0,
+        "lineHeight": 17.5,
         "size": 14.0,
         "tracking": 0.0,
-        "weight": 500.0
+        "weight": 600.0
       }
     },
     {
       "backdropBlur": 0.0,
       "blur": 0.0,
-      "color": "#9ca3afff",
+      "color": "#94a8bdff",
       "fill": "#00000000",
       "focusVisible": false,
       "focusable": false,
@@ -1471,12 +2155,12 @@
       "layerOpacity": 1.0,
       "loopPhase": null,
       "opacity": 1.0,
-      "path": "kit-root/shell/main/list-report/earlier/#1",
+      "path": "kit-root/shell/frame/main/list-report/earlier/#1",
       "radius": 0.0,
       "rect": [
-        34.0,
-        142.0,
-        932.0,
+        268.0,
+        245.25,
+        684.0,
         16.25
       ],
       "role": "text",
@@ -1488,8 +2172,108 @@
         "lineHeight": 16.25,
         "size": 13.0,
         "tracking": 0.0,
+        "weight": 500.0
+      }
+    },
+    {
+      "backdropBlur": 0.0,
+      "blur": 0.0,
+      "fill": "#00000000",
+      "focusVisible": false,
+      "focusable": false,
+      "focused": false,
+      "inert": false,
+      "layerOpacity": 1.0,
+      "loopPhase": null,
+      "opacity": 1.0,
+      "path": "kit-root/shell/frame/main/list-report/#2",
+      "radius": 0.0,
+      "rect": [
+        252.0,
+        297.5,
+        716.0,
+        15.0
+      ],
+      "role": "group",
+      "scale": 1.0
+    },
+    {
+      "backdropBlur": 0.0,
+      "blur": 0.0,
+      "fill": "#00000000",
+      "focusVisible": false,
+      "focusable": false,
+      "focused": false,
+      "inert": false,
+      "layerOpacity": 1.0,
+      "loopPhase": null,
+      "opacity": 1.0,
+      "path": "kit-root/shell/frame/main/list-report/#2/#0",
+      "radius": 0.0,
+      "rect": [
+        252.0,
+        297.5,
+        664.85,
+        15.0
+      ],
+      "role": "group",
+      "scale": 1.0
+    },
+    {
+      "backdropBlur": 0.0,
+      "blur": 0.0,
+      "color": "#94a8bdff",
+      "fill": "#00000000",
+      "focusVisible": false,
+      "focusable": false,
+      "focused": false,
+      "inert": false,
+      "layerOpacity": 1.0,
+      "loopPhase": null,
+      "opacity": 1.0,
+      "path": "kit-root/shell/frame/main/list-report/#2/#1",
+      "radius": 0.0,
+      "rect": [
+        916.85,
+        297.5,
+        51.15,
+        15.0
+      ],
+      "role": "text",
+      "scale": 1.0,
+      "text": "2 movies",
+      "textStyle": {
+        "family": "Inter",
+        "italic": false,
+        "lineHeight": 15.0,
+        "size": 12.0,
+        "tracking": 0.0,
         "weight": 400.0
       }
+    },
+    {
+      "backdropBlur": 0.0,
+      "blur": 0.0,
+      "borderColor": "#284158ff",
+      "fill": "#0d1d2bff",
+      "focusVisible": false,
+      "focusable": false,
+      "focused": false,
+      "inert": false,
+      "key": "table-frame",
+      "layerOpacity": 1.0,
+      "loopPhase": null,
+      "opacity": 1.0,
+      "path": "kit-root/shell/frame/main/list-report/table-frame",
+      "radius": 10.0,
+      "rect": [
+        252.0,
+        332.5,
+        716.0,
+        122.0
+      ],
+      "role": "group",
+      "scale": 1.0
     },
     {
       "backdropBlur": 0.0,
@@ -1504,13 +2288,13 @@
       "layerOpacity": 1.0,
       "loopPhase": null,
       "opacity": 1.0,
-      "path": "kit-root/shell/main/list-report/list",
+      "path": "kit-root/shell/frame/main/list-report/table-frame/list",
       "radius": 0.0,
       "rect": [
-        20.0,
-        186.25,
-        960.0,
-        108.0
+        253.0,
+        333.5,
+        714.0,
+        120.0
       ],
       "role": "grid",
       "scale": 1.0
@@ -1527,13 +2311,13 @@
       "layerOpacity": 1.0,
       "loopPhase": null,
       "opacity": 1.0,
-      "path": "kit-root/shell/main/list-report/list/header",
+      "path": "kit-root/shell/frame/main/list-report/table-frame/list/header",
       "radius": 0.0,
       "rect": [
-        20.0,
-        186.25,
-        960.0,
-        30.0
+        253.0,
+        333.5,
+        714.0,
+        40.0
       ],
       "role": "row",
       "scale": 1.0
@@ -1541,7 +2325,7 @@
     {
       "backdropBlur": 0.0,
       "blur": 0.0,
-      "fill": "#7c8494ff",
+      "fill": "#284158ff",
       "focusVisible": false,
       "focusable": false,
       "focused": false,
@@ -1550,12 +2334,12 @@
       "layerOpacity": 1.0,
       "loopPhase": null,
       "opacity": 1.0,
-      "path": "kit-root/shell/main/list-report/list/header/rule",
+      "path": "kit-root/shell/frame/main/list-report/table-frame/list/header/rule",
       "radius": 0.0,
       "rect": [
-        20.0,
-        215.25,
-        960.0,
+        253.0,
+        372.5,
+        714.0,
         1.0
       ],
       "role": "group",
@@ -1570,17 +2354,17 @@
       "focused": false,
       "inert": false,
       "key": "name",
-      "label": "name",
+      "label": "Name",
       "layerOpacity": 1.0,
       "loopPhase": null,
       "opacity": 1.0,
-      "path": "kit-root/shell/main/list-report/list/header/name",
+      "path": "kit-root/shell/frame/main/list-report/table-frame/list/header/name",
       "radius": 0.0,
       "rect": [
-        20.0,
-        186.25,
-        313.34,
-        30.0
+        253.0,
+        333.5,
+        227.34,
+        40.0
       ],
       "role": "columnheader",
       "scale": 1.0
@@ -1597,13 +2381,13 @@
       "layerOpacity": 1.0,
       "loopPhase": null,
       "opacity": 1.0,
-      "path": "kit-root/shell/main/list-report/list/header/name/inner",
+      "path": "kit-root/shell/frame/main/list-report/table-frame/list/header/name/inner",
       "radius": 0.0,
       "rect": [
-        30.0,
-        191.5,
-        34.39,
-        19.5
+        269.0,
+        346.0,
+        33.91,
+        15.0
       ],
       "role": "group",
       "scale": 1.0
@@ -1611,7 +2395,7 @@
     {
       "backdropBlur": 0.0,
       "blur": 0.0,
-      "color": "#9ca3afff",
+      "color": "#94a8bdff",
       "fill": "#00000000",
       "focusVisible": false,
       "focusable": false,
@@ -1621,24 +2405,24 @@
       "layerOpacity": 1.0,
       "loopPhase": null,
       "opacity": 1.0,
-      "path": "kit-root/shell/main/list-report/list/header/name/inner/title",
+      "path": "kit-root/shell/frame/main/list-report/table-frame/list/header/name/inner/title",
       "radius": 0.0,
       "rect": [
-        30.0,
-        191.5,
-        34.39,
-        19.5
+        269.0,
+        346.0,
+        33.91,
+        15.0
       ],
       "role": "text",
       "scale": 1.0,
-      "text": "name",
+      "text": "Name",
       "textStyle": {
         "family": "Inter",
         "italic": false,
-        "lineHeight": 19.5,
-        "size": 13.0,
+        "lineHeight": 15.0,
+        "size": 12.0,
         "tracking": 0.0,
-        "weight": 500.0
+        "weight": 600.0
       }
     },
     {
@@ -1650,17 +2434,17 @@
       "focused": false,
       "inert": false,
       "key": "resize",
-      "label": "Resize name",
+      "label": "Resize Name",
       "layerOpacity": 1.0,
       "loopPhase": null,
       "opacity": 1.0,
-      "path": "kit-root/shell/main/list-report/list/header/name/resize",
+      "path": "kit-root/shell/frame/main/list-report/table-frame/list/header/name/resize",
       "radius": 0.0,
       "rect": [
-        328.34,
-        192.25,
+        475.34,
+        339.5,
         9.0,
-        18.0
+        28.0
       ],
       "role": "separator",
       "scale": 1.0
@@ -1668,7 +2452,7 @@
     {
       "backdropBlur": 0.0,
       "blur": 0.0,
-      "fill": "#7c8494ff",
+      "fill": "#284158ff",
       "focusVisible": false,
       "focusable": false,
       "focused": false,
@@ -1677,13 +2461,13 @@
       "layerOpacity": 1.0,
       "loopPhase": null,
       "opacity": 1.0,
-      "path": "kit-root/shell/main/list-report/list/header/name/resize/line",
+      "path": "kit-root/shell/frame/main/list-report/table-frame/list/header/name/resize/line",
       "radius": 0.0,
       "rect": [
-        332.34,
-        192.25,
+        479.34,
+        339.5,
         1.0,
-        18.0
+        28.0
       ],
       "role": "group",
       "scale": 1.0
@@ -1697,17 +2481,17 @@
       "focused": false,
       "inert": false,
       "key": "directorName",
-      "label": "directorName",
+      "label": "Director name",
       "layerOpacity": 1.0,
       "loopPhase": null,
       "opacity": 1.0,
-      "path": "kit-root/shell/main/list-report/list/header/directorName",
+      "path": "kit-root/shell/frame/main/list-report/table-frame/list/header/directorName",
       "radius": 0.0,
       "rect": [
-        333.34,
-        186.25,
-        215.55,
-        30.0
+        480.34,
+        333.5,
+        162.22,
+        40.0
       ],
       "role": "columnheader",
       "scale": 1.0
@@ -1724,13 +2508,13 @@
       "layerOpacity": 1.0,
       "loopPhase": null,
       "opacity": 1.0,
-      "path": "kit-root/shell/main/list-report/list/header/directorName/inner",
+      "path": "kit-root/shell/frame/main/list-report/table-frame/list/header/directorName/inner",
       "radius": 0.0,
       "rect": [
-        343.34,
-        191.5,
-        85.01,
-        19.5
+        496.34,
+        346.0,
+        81.74,
+        15.0
       ],
       "role": "group",
       "scale": 1.0
@@ -1738,7 +2522,7 @@
     {
       "backdropBlur": 0.0,
       "blur": 0.0,
-      "color": "#9ca3afff",
+      "color": "#94a8bdff",
       "fill": "#00000000",
       "focusVisible": false,
       "focusable": false,
@@ -1748,24 +2532,24 @@
       "layerOpacity": 1.0,
       "loopPhase": null,
       "opacity": 1.0,
-      "path": "kit-root/shell/main/list-report/list/header/directorName/inner/title",
+      "path": "kit-root/shell/frame/main/list-report/table-frame/list/header/directorName/inner/title",
       "radius": 0.0,
       "rect": [
-        343.34,
-        191.5,
-        85.01,
-        19.5
+        496.34,
+        346.0,
+        81.74,
+        15.0
       ],
       "role": "text",
       "scale": 1.0,
-      "text": "directorName",
+      "text": "Director name",
       "textStyle": {
         "family": "Inter",
         "italic": false,
-        "lineHeight": 19.5,
-        "size": 13.0,
+        "lineHeight": 15.0,
+        "size": 12.0,
         "tracking": 0.0,
-        "weight": 500.0
+        "weight": 600.0
       }
     },
     {
@@ -1777,17 +2561,17 @@
       "focused": false,
       "inert": false,
       "key": "resize",
-      "label": "Resize directorName",
+      "label": "Resize Director name",
       "layerOpacity": 1.0,
       "loopPhase": null,
       "opacity": 1.0,
-      "path": "kit-root/shell/main/list-report/list/header/directorName/resize",
+      "path": "kit-root/shell/frame/main/list-report/table-frame/list/header/directorName/resize",
       "radius": 0.0,
       "rect": [
-        543.89,
-        192.25,
+        637.55,
+        339.5,
         9.0,
-        18.0
+        28.0
       ],
       "role": "separator",
       "scale": 1.0
@@ -1795,7 +2579,7 @@
     {
       "backdropBlur": 0.0,
       "blur": 0.0,
-      "fill": "#7c8494ff",
+      "fill": "#284158ff",
       "focusVisible": false,
       "focusable": false,
       "focused": false,
@@ -1804,13 +2588,13 @@
       "layerOpacity": 1.0,
       "loopPhase": null,
       "opacity": 1.0,
-      "path": "kit-root/shell/main/list-report/list/header/directorName/resize/line",
+      "path": "kit-root/shell/frame/main/list-report/table-frame/list/header/directorName/resize/line",
       "radius": 0.0,
       "rect": [
-        547.89,
-        192.25,
+        641.55,
+        339.5,
         1.0,
-        18.0
+        28.0
       ],
       "role": "group",
       "scale": 1.0
@@ -1824,17 +2608,17 @@
       "focused": false,
       "inert": false,
       "key": "@releaseDate",
-      "label": "releaseDate",
+      "label": "Release date",
       "layerOpacity": 1.0,
       "loopPhase": null,
       "opacity": 1.0,
-      "path": "kit-root/shell/main/list-report/list/header/@releaseDate",
+      "path": "kit-root/shell/frame/main/list-report/table-frame/list/header/@releaseDate",
       "radius": 0.0,
       "rect": [
-        548.89,
-        186.25,
-        215.55,
-        30.0
+        642.55,
+        333.5,
+        162.22,
+        40.0
       ],
       "role": "columnheader",
       "scale": 1.0
@@ -1851,13 +2635,13 @@
       "layerOpacity": 1.0,
       "loopPhase": null,
       "opacity": 1.0,
-      "path": "kit-root/shell/main/list-report/list/header/@releaseDate/inner",
+      "path": "kit-root/shell/frame/main/list-report/table-frame/list/header/@releaseDate/inner",
       "radius": 0.0,
       "rect": [
-        558.89,
-        191.5,
-        74.17,
-        19.5
+        658.55,
+        346.0,
+        74.32,
+        15.0
       ],
       "role": "group",
       "scale": 1.0
@@ -1865,7 +2649,7 @@
     {
       "backdropBlur": 0.0,
       "blur": 0.0,
-      "color": "#9ca3afff",
+      "color": "#94a8bdff",
       "fill": "#00000000",
       "focusVisible": false,
       "focusable": false,
@@ -1875,24 +2659,24 @@
       "layerOpacity": 1.0,
       "loopPhase": null,
       "opacity": 1.0,
-      "path": "kit-root/shell/main/list-report/list/header/@releaseDate/inner/title",
+      "path": "kit-root/shell/frame/main/list-report/table-frame/list/header/@releaseDate/inner/title",
       "radius": 0.0,
       "rect": [
-        558.89,
-        191.5,
-        74.17,
-        19.5
+        658.55,
+        346.0,
+        74.32,
+        15.0
       ],
       "role": "text",
       "scale": 1.0,
-      "text": "releaseDate",
+      "text": "Release date",
       "textStyle": {
         "family": "Inter",
         "italic": false,
-        "lineHeight": 19.5,
-        "size": 13.0,
+        "lineHeight": 15.0,
+        "size": 12.0,
         "tracking": 0.0,
-        "weight": 500.0
+        "weight": 600.0
       }
     },
     {
@@ -1904,17 +2688,17 @@
       "focused": false,
       "inert": false,
       "key": "resize",
-      "label": "Resize releaseDate",
+      "label": "Resize Release date",
       "layerOpacity": 1.0,
       "loopPhase": null,
       "opacity": 1.0,
-      "path": "kit-root/shell/main/list-report/list/header/@releaseDate/resize",
+      "path": "kit-root/shell/frame/main/list-report/table-frame/list/header/@releaseDate/resize",
       "radius": 0.0,
       "rect": [
-        759.45,
-        192.25,
+        799.78,
+        339.5,
         9.0,
-        18.0
+        28.0
       ],
       "role": "separator",
       "scale": 1.0
@@ -1922,7 +2706,7 @@
     {
       "backdropBlur": 0.0,
       "blur": 0.0,
-      "fill": "#7c8494ff",
+      "fill": "#284158ff",
       "focusVisible": false,
       "focusable": false,
       "focused": false,
@@ -1931,13 +2715,13 @@
       "layerOpacity": 1.0,
       "loopPhase": null,
       "opacity": 1.0,
-      "path": "kit-root/shell/main/list-report/list/header/@releaseDate/resize/line",
+      "path": "kit-root/shell/frame/main/list-report/table-frame/list/header/@releaseDate/resize/line",
       "radius": 0.0,
       "rect": [
-        763.45,
-        192.25,
+        803.78,
+        339.5,
         1.0,
-        18.0
+        28.0
       ],
       "role": "group",
       "scale": 1.0
@@ -1951,17 +2735,17 @@
       "focused": false,
       "inert": false,
       "key": "@premiereDate",
-      "label": "premiereDate",
+      "label": "Premiere date",
       "layerOpacity": 1.0,
       "loopPhase": null,
       "opacity": 1.0,
-      "path": "kit-root/shell/main/list-report/list/header/@premiereDate",
+      "path": "kit-root/shell/frame/main/list-report/table-frame/list/header/@premiereDate",
       "radius": 0.0,
       "rect": [
-        764.45,
-        186.25,
-        215.55,
-        30.0
+        804.78,
+        333.5,
+        162.22,
+        40.0
       ],
       "role": "columnheader",
       "scale": 1.0
@@ -1978,13 +2762,13 @@
       "layerOpacity": 1.0,
       "loopPhase": null,
       "opacity": 1.0,
-      "path": "kit-root/shell/main/list-report/list/header/@premiereDate/inner",
+      "path": "kit-root/shell/frame/main/list-report/table-frame/list/header/@premiereDate/inner",
       "radius": 0.0,
       "rect": [
-        774.45,
-        191.5,
-        84.02,
-        19.5
+        820.78,
+        346.0,
+        80.59,
+        15.0
       ],
       "role": "group",
       "scale": 1.0
@@ -1992,7 +2776,7 @@
     {
       "backdropBlur": 0.0,
       "blur": 0.0,
-      "color": "#9ca3afff",
+      "color": "#94a8bdff",
       "fill": "#00000000",
       "focusVisible": false,
       "focusable": false,
@@ -2002,24 +2786,24 @@
       "layerOpacity": 1.0,
       "loopPhase": null,
       "opacity": 1.0,
-      "path": "kit-root/shell/main/list-report/list/header/@premiereDate/inner/title",
+      "path": "kit-root/shell/frame/main/list-report/table-frame/list/header/@premiereDate/inner/title",
       "radius": 0.0,
       "rect": [
-        774.45,
-        191.5,
-        84.02,
-        19.5
+        820.78,
+        346.0,
+        80.59,
+        15.0
       ],
       "role": "text",
       "scale": 1.0,
-      "text": "premiereDate",
+      "text": "Premiere date",
       "textStyle": {
         "family": "Inter",
         "italic": false,
-        "lineHeight": 19.5,
-        "size": 13.0,
+        "lineHeight": 15.0,
+        "size": 12.0,
         "tracking": 0.0,
-        "weight": 500.0
+        "weight": 600.0
       }
     },
     {
@@ -2031,17 +2815,17 @@
       "focused": false,
       "inert": false,
       "key": "resize",
-      "label": "Resize premiereDate",
+      "label": "Resize Premiere date",
       "layerOpacity": 1.0,
       "loopPhase": null,
       "opacity": 1.0,
-      "path": "kit-root/shell/main/list-report/list/header/@premiereDate/resize",
+      "path": "kit-root/shell/frame/main/list-report/table-frame/list/header/@premiereDate/resize",
       "radius": 0.0,
       "rect": [
-        975.0,
-        192.25,
+        962.0,
+        339.5,
         9.0,
-        18.0
+        28.0
       ],
       "role": "separator",
       "scale": 1.0
@@ -2058,13 +2842,13 @@
       "layerOpacity": 1.0,
       "loopPhase": null,
       "opacity": 1.0,
-      "path": "kit-root/shell/main/list-report/list/header/@premiereDate/resize/line",
+      "path": "kit-root/shell/frame/main/list-report/table-frame/list/header/@premiereDate/resize/line",
       "radius": 0.0,
       "rect": [
-        979.0,
-        192.25,
+        966.0,
+        339.5,
         1.0,
-        18.0
+        28.0
       ],
       "role": "group",
       "scale": 1.0
@@ -2081,13 +2865,13 @@
       "layerOpacity": 1.0,
       "loopPhase": null,
       "opacity": 1.0,
-      "path": "kit-root/shell/main/list-report/list/viewport",
+      "path": "kit-root/shell/frame/main/list-report/table-frame/list/viewport",
       "radius": 0.0,
       "rect": [
-        20.0,
-        216.25,
-        960.0,
-        78.0
+        253.0,
+        373.5,
+        714.0,
+        80.0
       ],
       "role": "group",
       "scale": 1.0
@@ -2104,13 +2888,13 @@
       "layerOpacity": 1.0,
       "loopPhase": null,
       "opacity": 1.0,
-      "path": "kit-root/shell/main/list-report/list/viewport/rows",
+      "path": "kit-root/shell/frame/main/list-report/table-frame/list/viewport/rows",
       "radius": 0.0,
       "rect": [
-        20.0,
-        216.25,
-        960.0,
-        56.0
+        253.0,
+        373.5,
+        714.0,
+        80.0
       ],
       "role": "group",
       "scale": 1.0
@@ -2118,22 +2902,23 @@
     {
       "backdropBlur": 0.0,
       "blur": 0.0,
+      "borderColor": "#162738ff",
       "fill": "#00000000",
       "focusVisible": false,
       "focusable": false,
       "focused": false,
       "inert": false,
-      "key": "18ec57dea6f74d30-5",
+      "key": "01a2cd4f-8374-7005-ae78-398f61993988",
       "layerOpacity": 1.0,
       "loopPhase": null,
       "opacity": 1.0,
-      "path": "kit-root/shell/main/list-report/list/viewport/rows/18ec57dea6f74d30-5",
+      "path": "kit-root/shell/frame/main/list-report/table-frame/list/viewport/rows/01a2cd4f-8374-7005-ae78-398f61993988",
       "radius": 0.0,
       "rect": [
-        20.0,
-        216.25,
-        960.0,
-        28.0
+        253.0,
+        373.5,
+        714.0,
+        40.0
       ],
       "role": "row",
       "scale": 1.0
@@ -2150,13 +2935,13 @@
       "layerOpacity": 1.0,
       "loopPhase": null,
       "opacity": 1.0,
-      "path": "kit-root/shell/main/list-report/list/viewport/rows/18ec57dea6f74d30-5/name",
+      "path": "kit-root/shell/frame/main/list-report/table-frame/list/viewport/rows/01a2cd4f-8374-7005-ae78-398f61993988/name",
       "radius": 0.0,
       "rect": [
-        20.0,
-        216.25,
-        313.34,
-        28.0
+        253.0,
+        373.5,
+        227.34,
+        40.0
       ],
       "role": "gridcell",
       "scale": 1.0
@@ -2164,7 +2949,7 @@
     {
       "backdropBlur": 0.0,
       "blur": 0.0,
-      "color": "#f3f4f6ff",
+      "color": "#f1f5f9ff",
       "fill": "#00000000",
       "focusVisible": false,
       "focusable": false,
@@ -2173,13 +2958,13 @@
       "layerOpacity": 1.0,
       "loopPhase": null,
       "opacity": 1.0,
-      "path": "kit-root/shell/main/list-report/list/viewport/rows/18ec57dea6f74d30-5/name/#0",
+      "path": "kit-root/shell/frame/main/list-report/table-frame/list/viewport/rows/01a2cd4f-8374-7005-ae78-398f61993988/name/#0",
       "radius": 0.0,
       "rect": [
-        30.0,
-        220.5,
-        54.22,
-        19.5
+        269.0,
+        384.75,
+        59.3,
+        17.5
       ],
       "role": "text",
       "scale": 1.0,
@@ -2187,10 +2972,10 @@
       "textStyle": {
         "family": "Inter",
         "italic": false,
-        "lineHeight": 19.5,
-        "size": 13.0,
+        "lineHeight": 17.5,
+        "size": 14.0,
         "tracking": 0.0,
-        "weight": 400.0
+        "weight": 600.0
       }
     },
     {
@@ -2205,13 +2990,13 @@
       "layerOpacity": 1.0,
       "loopPhase": null,
       "opacity": 1.0,
-      "path": "kit-root/shell/main/list-report/list/viewport/rows/18ec57dea6f74d30-5/directorName",
+      "path": "kit-root/shell/frame/main/list-report/table-frame/list/viewport/rows/01a2cd4f-8374-7005-ae78-398f61993988/directorName",
       "radius": 0.0,
       "rect": [
-        333.34,
-        216.25,
-        215.55,
-        28.0
+        480.34,
+        373.5,
+        162.22,
+        40.0
       ],
       "role": "gridcell",
       "scale": 1.0
@@ -2219,7 +3004,7 @@
     {
       "backdropBlur": 0.0,
       "blur": 0.0,
-      "color": "#f3f4f6ff",
+      "color": "#f1f5f9ff",
       "fill": "#00000000",
       "focusVisible": false,
       "focusable": false,
@@ -2228,13 +3013,13 @@
       "layerOpacity": 1.0,
       "loopPhase": null,
       "opacity": 1.0,
-      "path": "kit-root/shell/main/list-report/list/viewport/rows/18ec57dea6f74d30-5/directorName/#0",
+      "path": "kit-root/shell/frame/main/list-report/table-frame/list/viewport/rows/01a2cd4f-8374-7005-ae78-398f61993988/directorName/#0",
       "radius": 0.0,
       "rect": [
-        343.34,
-        220.5,
-        77.89,
-        19.5
+        496.34,
+        384.75,
+        83.88,
+        17.5
       ],
       "role": "text",
       "scale": 1.0,
@@ -2242,8 +3027,8 @@
       "textStyle": {
         "family": "Inter",
         "italic": false,
-        "lineHeight": 19.5,
-        "size": 13.0,
+        "lineHeight": 17.5,
+        "size": 14.0,
         "tracking": 0.0,
         "weight": 400.0
       }
@@ -2260,13 +3045,13 @@
       "layerOpacity": 1.0,
       "loopPhase": null,
       "opacity": 1.0,
-      "path": "kit-root/shell/main/list-report/list/viewport/rows/18ec57dea6f74d30-5/@releaseDate",
+      "path": "kit-root/shell/frame/main/list-report/table-frame/list/viewport/rows/01a2cd4f-8374-7005-ae78-398f61993988/@releaseDate",
       "radius": 0.0,
       "rect": [
-        548.89,
-        216.25,
-        215.55,
-        28.0
+        642.55,
+        373.5,
+        162.22,
+        40.0
       ],
       "role": "gridcell",
       "scale": 1.0
@@ -2274,7 +3059,7 @@
     {
       "backdropBlur": 0.0,
       "blur": 0.0,
-      "color": "#f3f4f6ff",
+      "color": "#f1f5f9ff",
       "fill": "#00000000",
       "focusVisible": false,
       "focusable": false,
@@ -2283,13 +3068,13 @@
       "layerOpacity": 1.0,
       "loopPhase": null,
       "opacity": 1.0,
-      "path": "kit-root/shell/main/list-report/list/viewport/rows/18ec57dea6f74d30-5/@releaseDate/#0",
+      "path": "kit-root/shell/frame/main/list-report/table-frame/list/viewport/rows/01a2cd4f-8374-7005-ae78-398f61993988/@releaseDate/#0",
       "radius": 0.0,
       "rect": [
-        558.89,
-        220.5,
-        28.64,
-        19.5
+        658.55,
+        384.75,
+        30.84,
+        17.5
       ],
       "role": "text",
       "scale": 1.0,
@@ -2297,8 +3082,8 @@
       "textStyle": {
         "family": "Inter",
         "italic": false,
-        "lineHeight": 19.5,
-        "size": 13.0,
+        "lineHeight": 17.5,
+        "size": 14.0,
         "tracking": 0.0,
         "weight": 400.0
       }
@@ -2315,13 +3100,13 @@
       "layerOpacity": 1.0,
       "loopPhase": null,
       "opacity": 1.0,
-      "path": "kit-root/shell/main/list-report/list/viewport/rows/18ec57dea6f74d30-5/@premiereDate",
+      "path": "kit-root/shell/frame/main/list-report/table-frame/list/viewport/rows/01a2cd4f-8374-7005-ae78-398f61993988/@premiereDate",
       "radius": 0.0,
       "rect": [
-        764.45,
-        216.25,
-        215.55,
-        28.0
+        804.78,
+        373.5,
+        162.22,
+        40.0
       ],
       "role": "gridcell",
       "scale": 1.0
@@ -2329,7 +3114,7 @@
     {
       "backdropBlur": 0.0,
       "blur": 0.0,
-      "color": "#9ca3afff",
+      "color": "#94a8bdff",
       "fill": "#00000000",
       "focusVisible": false,
       "focusable": false,
@@ -2338,22 +3123,22 @@
       "layerOpacity": 1.0,
       "loopPhase": null,
       "opacity": 1.0,
-      "path": "kit-root/shell/main/list-report/list/viewport/rows/18ec57dea6f74d30-5/@premiereDate/#0",
+      "path": "kit-root/shell/frame/main/list-report/table-frame/list/viewport/rows/01a2cd4f-8374-7005-ae78-398f61993988/@premiereDate/#0",
       "radius": 0.0,
       "rect": [
-        774.45,
-        220.5,
-        30.74,
-        19.5
+        820.78,
+        384.75,
+        14.0,
+        17.5
       ],
       "role": "text",
       "scale": 1.0,
-      "text": "none",
+      "text": "—",
       "textStyle": {
         "family": "Inter",
         "italic": false,
-        "lineHeight": 19.5,
-        "size": 13.0,
+        "lineHeight": 17.5,
+        "size": 14.0,
         "tracking": 0.0,
         "weight": 400.0
       }
@@ -2361,22 +3146,23 @@
     {
       "backdropBlur": 0.0,
       "blur": 0.0,
+      "borderColor": "#162738ff",
       "fill": "#00000000",
       "focusVisible": false,
       "focusable": false,
       "focused": false,
       "inert": false,
-      "key": "18ec57dea6f74d30-7",
+      "key": "01a2cd4f-8374-7007-84d5-67c6a7a03540",
       "layerOpacity": 1.0,
       "loopPhase": null,
       "opacity": 1.0,
-      "path": "kit-root/shell/main/list-report/list/viewport/rows/18ec57dea6f74d30-7",
+      "path": "kit-root/shell/frame/main/list-report/table-frame/list/viewport/rows/01a2cd4f-8374-7007-84d5-67c6a7a03540",
       "radius": 0.0,
       "rect": [
-        20.0,
-        244.25,
-        960.0,
-        28.0
+        253.0,
+        413.5,
+        714.0,
+        40.0
       ],
       "role": "row",
       "scale": 1.0
@@ -2393,13 +3179,13 @@
       "layerOpacity": 1.0,
       "loopPhase": null,
       "opacity": 1.0,
-      "path": "kit-root/shell/main/list-report/list/viewport/rows/18ec57dea6f74d30-7/name",
+      "path": "kit-root/shell/frame/main/list-report/table-frame/list/viewport/rows/01a2cd4f-8374-7007-84d5-67c6a7a03540/name",
       "radius": 0.0,
       "rect": [
-        20.0,
-        244.25,
-        313.34,
-        28.0
+        253.0,
+        413.5,
+        227.34,
+        40.0
       ],
       "role": "gridcell",
       "scale": 1.0
@@ -2407,7 +3193,7 @@
     {
       "backdropBlur": 0.0,
       "blur": 0.0,
-      "color": "#f3f4f6ff",
+      "color": "#f1f5f9ff",
       "fill": "#00000000",
       "focusVisible": false,
       "focusable": false,
@@ -2416,13 +3202,13 @@
       "layerOpacity": 1.0,
       "loopPhase": null,
       "opacity": 1.0,
-      "path": "kit-root/shell/main/list-report/list/viewport/rows/18ec57dea6f74d30-7/name/#0",
+      "path": "kit-root/shell/frame/main/list-report/table-frame/list/viewport/rows/01a2cd4f-8374-7007-84d5-67c6a7a03540/name/#0",
       "radius": 0.0,
       "rect": [
-        30.0,
-        248.5,
-        54.8,
-        19.5
+        269.0,
+        424.75,
+        60.13,
+        17.5
       ],
       "role": "text",
       "scale": 1.0,
@@ -2430,10 +3216,10 @@
       "textStyle": {
         "family": "Inter",
         "italic": false,
-        "lineHeight": 19.5,
-        "size": 13.0,
+        "lineHeight": 17.5,
+        "size": 14.0,
         "tracking": 0.0,
-        "weight": 400.0
+        "weight": 600.0
       }
     },
     {
@@ -2448,13 +3234,13 @@
       "layerOpacity": 1.0,
       "loopPhase": null,
       "opacity": 1.0,
-      "path": "kit-root/shell/main/list-report/list/viewport/rows/18ec57dea6f74d30-7/directorName",
+      "path": "kit-root/shell/frame/main/list-report/table-frame/list/viewport/rows/01a2cd4f-8374-7007-84d5-67c6a7a03540/directorName",
       "radius": 0.0,
       "rect": [
-        333.34,
-        244.25,
-        215.55,
-        28.0
+        480.34,
+        413.5,
+        162.22,
+        40.0
       ],
       "role": "gridcell",
       "scale": 1.0
@@ -2462,7 +3248,7 @@
     {
       "backdropBlur": 0.0,
       "blur": 0.0,
-      "color": "#f3f4f6ff",
+      "color": "#f1f5f9ff",
       "fill": "#00000000",
       "focusVisible": false,
       "focusable": false,
@@ -2471,13 +3257,13 @@
       "layerOpacity": 1.0,
       "loopPhase": null,
       "opacity": 1.0,
-      "path": "kit-root/shell/main/list-report/list/viewport/rows/18ec57dea6f74d30-7/directorName/#0",
+      "path": "kit-root/shell/frame/main/list-report/table-frame/list/viewport/rows/01a2cd4f-8374-7007-84d5-67c6a7a03540/directorName/#0",
       "radius": 0.0,
       "rect": [
-        343.34,
-        248.5,
-        77.89,
-        19.5
+        496.34,
+        424.75,
+        83.88,
+        17.5
       ],
       "role": "text",
       "scale": 1.0,
@@ -2485,8 +3271,8 @@
       "textStyle": {
         "family": "Inter",
         "italic": false,
-        "lineHeight": 19.5,
-        "size": 13.0,
+        "lineHeight": 17.5,
+        "size": 14.0,
         "tracking": 0.0,
         "weight": 400.0
       }
@@ -2503,13 +3289,13 @@
       "layerOpacity": 1.0,
       "loopPhase": null,
       "opacity": 1.0,
-      "path": "kit-root/shell/main/list-report/list/viewport/rows/18ec57dea6f74d30-7/@releaseDate",
+      "path": "kit-root/shell/frame/main/list-report/table-frame/list/viewport/rows/01a2cd4f-8374-7007-84d5-67c6a7a03540/@releaseDate",
       "radius": 0.0,
       "rect": [
-        548.89,
-        244.25,
-        215.55,
-        28.0
+        642.55,
+        413.5,
+        162.22,
+        40.0
       ],
       "role": "gridcell",
       "scale": 1.0
@@ -2517,7 +3303,7 @@
     {
       "backdropBlur": 0.0,
       "blur": 0.0,
-      "color": "#f3f4f6ff",
+      "color": "#f1f5f9ff",
       "fill": "#00000000",
       "focusVisible": false,
       "focusable": false,
@@ -2526,13 +3312,13 @@
       "layerOpacity": 1.0,
       "loopPhase": null,
       "opacity": 1.0,
-      "path": "kit-root/shell/main/list-report/list/viewport/rows/18ec57dea6f74d30-7/@releaseDate/#0",
+      "path": "kit-root/shell/frame/main/list-report/table-frame/list/viewport/rows/01a2cd4f-8374-7007-84d5-67c6a7a03540/@releaseDate/#0",
       "radius": 0.0,
       "rect": [
-        558.89,
-        248.5,
-        29.79,
-        19.5
+        658.55,
+        424.75,
+        32.09,
+        17.5
       ],
       "role": "text",
       "scale": 1.0,
@@ -2540,8 +3326,8 @@
       "textStyle": {
         "family": "Inter",
         "italic": false,
-        "lineHeight": 19.5,
-        "size": 13.0,
+        "lineHeight": 17.5,
+        "size": 14.0,
         "tracking": 0.0,
         "weight": 400.0
       }
@@ -2558,13 +3344,13 @@
       "layerOpacity": 1.0,
       "loopPhase": null,
       "opacity": 1.0,
-      "path": "kit-root/shell/main/list-report/list/viewport/rows/18ec57dea6f74d30-7/@premiereDate",
+      "path": "kit-root/shell/frame/main/list-report/table-frame/list/viewport/rows/01a2cd4f-8374-7007-84d5-67c6a7a03540/@premiereDate",
       "radius": 0.0,
       "rect": [
-        764.45,
-        244.25,
-        215.55,
-        28.0
+        804.78,
+        413.5,
+        162.22,
+        40.0
       ],
       "role": "gridcell",
       "scale": 1.0
@@ -2572,7 +3358,7 @@
     {
       "backdropBlur": 0.0,
       "blur": 0.0,
-      "color": "#f3f4f6ff",
+      "color": "#f1f5f9ff",
       "fill": "#00000000",
       "focusVisible": false,
       "focusable": false,
@@ -2581,13 +3367,13 @@
       "layerOpacity": 1.0,
       "loopPhase": null,
       "opacity": 1.0,
-      "path": "kit-root/shell/main/list-report/list/viewport/rows/18ec57dea6f74d30-7/@premiereDate/#0",
+      "path": "kit-root/shell/frame/main/list-report/table-frame/list/viewport/rows/01a2cd4f-8374-7007-84d5-67c6a7a03540/@premiereDate/#0",
       "radius": 0.0,
       "rect": [
-        774.45,
-        248.5,
-        28.64,
-        19.5
+        820.78,
+        424.75,
+        30.84,
+        17.5
       ],
       "role": "text",
       "scale": 1.0,
@@ -2595,8 +3381,8 @@
       "textStyle": {
         "family": "Inter",
         "italic": false,
-        "lineHeight": 19.5,
-        "size": 13.0,
+        "lineHeight": 17.5,
+        "size": 14.0,
         "tracking": 0.0,
         "weight": 400.0
       }
@@ -2604,7 +3390,7 @@
     {
       "backdropBlur": 0.0,
       "blur": 0.0,
-      "color": "#9ca3afff",
+      "color": "#94a8bdff",
       "fill": "#00000000",
       "focusVisible": false,
       "focusable": false,
@@ -2613,13 +3399,13 @@
       "layerOpacity": 1.0,
       "loopPhase": null,
       "opacity": 1.0,
-      "path": "kit-root/shell/main/list-report/#3",
+      "path": "kit-root/shell/frame/main/list-report/#4",
       "radius": 0.0,
       "rect": [
-        20.0,
-        308.25,
-        960.0,
-        12.0
+        252.0,
+        474.5,
+        716.0,
+        15.0
       ],
       "role": "text",
       "scale": 1.0,
@@ -2627,8 +3413,8 @@
       "textStyle": {
         "family": "Inter",
         "italic": false,
-        "lineHeight": 12.0,
-        "size": 11.0,
+        "lineHeight": 15.0,
+        "size": 12.0,
         "tracking": 0.0,
         "weight": 400.0
       }
@@ -2636,7 +3422,8 @@
     {
       "backdropBlur": 0.0,
       "blur": 0.0,
-      "fill": "#1a2131ff",
+      "borderColor": "#284158ff",
+      "fill": "#0b1c2bff",
       "focusVisible": false,
       "focusable": false,
       "focused": false,
@@ -2649,9 +3436,9 @@
       "radius": 0.0,
       "rect": [
         0.0,
-        736.0,
+        729.0,
         1000.0,
-        24.0
+        31.0
       ],
       "role": "group",
       "scale": 1.0
@@ -2659,7 +3446,6 @@
     {
       "backdropBlur": 0.0,
       "blur": 0.0,
-      "color": "#9ca3afff",
       "fill": "#00000000",
       "focusVisible": false,
       "focusable": false,
@@ -2671,22 +3457,232 @@
       "path": "kit-root/shell/status/#0",
       "radius": 0.0,
       "rect": [
-        14.0,
-        742.0,
-        696.43,
-        12.0
+        20.0,
+        737.0,
+        403.81,
+        15.0
+      ],
+      "role": "group",
+      "scale": 1.0
+    },
+    {
+      "backdropBlur": 0.0,
+      "blur": 0.0,
+      "fill": "#f87171ff",
+      "focusVisible": false,
+      "focusable": false,
+      "focused": false,
+      "inert": false,
+      "layerOpacity": 1.0,
+      "loopPhase": null,
+      "opacity": 1.0,
+      "path": "kit-root/shell/status/#0/#0",
+      "radius": 4.0,
+      "rect": [
+        20.0,
+        740.5,
+        8.0,
+        8.0
+      ],
+      "role": "group",
+      "scale": 1.0
+    },
+    {
+      "backdropBlur": 0.0,
+      "blur": 0.0,
+      "color": "#f1f5f9ff",
+      "fill": "#00000000",
+      "focusVisible": false,
+      "focusable": false,
+      "focused": false,
+      "inert": false,
+      "layerOpacity": 1.0,
+      "loopPhase": null,
+      "opacity": 1.0,
+      "path": "kit-root/shell/status/#0/#1",
+      "radius": 0.0,
+      "rect": [
+        34.0,
+        737.0,
+        389.81,
+        15.0
       ],
       "role": "text",
       "scale": 1.0,
-      "text": "Server: in-process Filmology. Out of reach since 12:00:00 UTC. Earlier data is marked with its time. 0 request(s) waiting for an answer.",
+      "text": "Out of reach since 12:00:00 UTC. Earlier data is marked with its time.",
       "textStyle": {
         "family": "Inter",
         "italic": false,
-        "lineHeight": 12.0,
-        "size": 11.0,
+        "lineHeight": 15.0,
+        "size": 12.0,
         "tracking": 0.0,
         "weight": 400.0
       }
+    },
+    {
+      "backdropBlur": 0.0,
+      "blur": 0.0,
+      "color": "#94a8bdff",
+      "fill": "#00000000",
+      "focusVisible": false,
+      "focusable": false,
+      "focused": false,
+      "inert": false,
+      "layerOpacity": 1.0,
+      "loopPhase": null,
+      "opacity": 1.0,
+      "path": "kit-root/shell/status/#1",
+      "radius": 0.0,
+      "rect": [
+        439.81,
+        737.0,
+        3.99,
+        15.0
+      ],
+      "role": "text",
+      "scale": 1.0,
+      "text": "|",
+      "textStyle": {
+        "family": "Inter",
+        "italic": false,
+        "lineHeight": 15.0,
+        "size": 12.0,
+        "tracking": 0.0,
+        "weight": 400.0
+      }
+    },
+    {
+      "backdropBlur": 0.0,
+      "blur": 0.0,
+      "color": "#f1f5f9ff",
+      "fill": "#00000000",
+      "focusVisible": false,
+      "focusable": false,
+      "focused": false,
+      "inert": false,
+      "layerOpacity": 1.0,
+      "loopPhase": null,
+      "opacity": 1.0,
+      "path": "kit-root/shell/status/#2",
+      "radius": 0.0,
+      "rect": [
+        459.8,
+        737.0,
+        108.01,
+        15.0
+      ],
+      "role": "text",
+      "scale": 1.0,
+      "text": "No request in flight",
+      "textStyle": {
+        "family": "Inter",
+        "italic": false,
+        "lineHeight": 15.0,
+        "size": 12.0,
+        "tracking": 0.0,
+        "weight": 400.0
+      }
+    },
+    {
+      "backdropBlur": 0.0,
+      "blur": 0.0,
+      "fill": "#00000000",
+      "focusVisible": false,
+      "focusable": false,
+      "focused": false,
+      "inert": false,
+      "layerOpacity": 1.0,
+      "loopPhase": null,
+      "opacity": 1.0,
+      "path": "kit-root/shell/status/#3",
+      "radius": 0.0,
+      "rect": [
+        583.81,
+        744.5,
+        216.85,
+        0.0
+      ],
+      "role": "group",
+      "scale": 1.0
+    },
+    {
+      "backdropBlur": 0.0,
+      "blur": 0.0,
+      "color": "#94a8bdff",
+      "fill": "#00000000",
+      "focusVisible": false,
+      "focusable": false,
+      "focused": false,
+      "inert": false,
+      "layerOpacity": 1.0,
+      "loopPhase": null,
+      "opacity": 1.0,
+      "path": "kit-root/shell/status/#4",
+      "radius": 0.0,
+      "rect": [
+        816.66,
+        737.0,
+        163.34,
+        15.0
+      ],
+      "role": "text",
+      "scale": 1.0,
+      "text": "Server: in-process Filmology",
+      "textStyle": {
+        "family": "Inter",
+        "italic": false,
+        "lineHeight": 15.0,
+        "size": 12.0,
+        "tracking": 0.0,
+        "weight": 400.0
+      }
+    },
+    {
+      "backdropBlur": 0.0,
+      "blur": 0.0,
+      "fill": "#00000000",
+      "focusVisible": false,
+      "focusable": false,
+      "focused": false,
+      "inert": false,
+      "key": "toasts",
+      "label": "Notifications",
+      "layerOpacity": 1.0,
+      "loopPhase": null,
+      "opacity": 1.0,
+      "path": "kit-root/toasts",
+      "radius": 0.0,
+      "rect": [
+        0.0,
+        736.0,
+        1000.0,
+        24.0
+      ],
+      "role": "region",
+      "scale": 1.0
+    },
+    {
+      "backdropBlur": 0.0,
+      "blur": 0.0,
+      "fill": "#00000000",
+      "focusVisible": false,
+      "focusable": false,
+      "focused": false,
+      "inert": false,
+      "key": "list",
+      "layerOpacity": 1.0,
+      "loopPhase": null,
+      "opacity": 1.0,
+      "path": "kit-root/toasts/list",
+      "radius": 0.0,
+      "rect": [
+        584.0,
+        736.0,
+        400.0,
+        0.0
+      ],
+      "role": "group",
+      "scale": 1.0
     }
   ],
   "reduced_motion": false,
