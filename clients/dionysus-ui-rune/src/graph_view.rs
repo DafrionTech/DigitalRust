@@ -274,14 +274,17 @@ pub struct Hooks<S> {
     pub open: Option<Open<S>>,
 }
 
+/// What a node's box holds, given its screen rectangle, the zoom and whether it is selected.
+pub type NodeLook = fn(&Node, &Rect, f32, bool, &Skin) -> El;
+/// Draws one edge between two screen points onto the shape, given whether it is selected.
+pub type EdgeLook = fn(Shape, &Edge, Point, Point, bool, &Skin) -> Shape;
+
 /// A host's own look for nodes and edges, each `None` for the plain one. Places, selection, focus
 /// and what assistive technology hears stay the renderer's.
 #[derive(Clone, Copy, Default)]
 pub struct Custom {
-    /// What a node's box holds, given its screen rectangle, the zoom and whether it is selected.
-    pub node: Option<fn(&Node, &Rect, f32, bool, &Skin) -> El>,
-    /// Draws one edge between two screen points onto the shape, given whether it is selected.
-    pub edge: Option<fn(Shape, &Edge, Point, Point, bool, &Skin) -> Shape>,
+    pub node: Option<NodeLook>,
+    pub edge: Option<EdgeLook>,
 }
 
 /// Below this zoom a class box shows its name only (semantic zoom); its rows stay in the model.
@@ -450,7 +453,7 @@ fn class_box<S: 'static>(n: &Node, i: usize, r: &Rect, z: f32, on: bool, k: &Ski
 /// labels, the nodes, the edge pills and the zoom badge, in that order. The caller adds its own
 /// key, wheel and background drag handlers, then [`ring`].
 // shortcut: every node and label is an element each frame, on screen or not, so 1,000 nodes pan at
-// about 20 to 25 frames a second (EVIDENCE.md); cull to the viewport, keeping off-screen items
+// about 18 frames a second (EVIDENCE.md); cull to the viewport, keeping off-screen items
 // reachable by Tab, when large graphs must hold 60 Hz.
 pub fn drawing<S: 'static>(gv: &GraphView, k: &Skin, label: String, hooks: Hooks<S>) -> El {
     drawing_with(gv, k, label, hooks, &Custom::default())

@@ -297,10 +297,10 @@ fn events_panel(s: &Gallery, k: &Skin) -> El {
     Card::new().title(format!("Edit events, revision {}", s.ed.shown.revision.0), None).child(body).build(k).key("events").w(380.0)
 }
 
-/// Measured with `--bench` in a release build (EVIDENCE.md, graph engine gallery): the worse of
-/// two runs, frame interval p95 while panning and peak RSS. Not measured live by this process.
-const PERF: [(&str, &str, &str); 2] = [("100 nodes", "17.0 ms", "59.5 MB"), ("1,000 nodes", "51.1 ms", "114.8 MB")];
-const PERF_NOTE: &str = "Measured 2026-11-30, release build, Linux, Intel Arc (MTL), 60 Hz display, with --bench.";
+/// Measured with `--bench` in a release build (EVIDENCE.md, graph engine gallery): the worst of
+/// three runs, frame interval p95 while panning and peak RSS. Not measured live by this process.
+const PERF: [(&str, &str, &str); 2] = [("100 nodes", "17.0 ms", "64.7 MB"), ("1,000 nodes", "72.8 ms", "129.1 MB")];
+const PERF_NOTE: &str = "Measured 2026-12-31, release build, Linux, Intel Arc (MTL), 60 Hz display, with --bench.";
 
 fn perf_panel(k: &Skin) -> El {
     let cell = |t: &str, strong: bool| text(t.to_owned()).color(if strong { k.c.text_strong } else { k.c.text_weak }).w(110.0);
