@@ -5,7 +5,7 @@
 - **Last reviewed revision:** `b2142cd`
 - **Owner/approver:** maintainer (approval pending)
 - **Decision status:** Proposed
-- **Implementation status:** Partial (see Acceptance)
+- **Implementation status:** Implemented, not verified (see Acceptance)
 - **Related:** ADR-014 (Rune client), ADR-020 (theme model and floorplans); DUK §3, §5
 
 ## Problem and constraints
@@ -65,3 +65,5 @@ reader, a design review, touch devices, use in a product.
 
 - 2026-12-31: Proposed, with the module and its first 13 items.
 - 2026-12-31: The 16 controls (buttons, choices, fields, date, time and colour pickers), 29 of 75 items. The client's own date fields take their key movement from the new date picker, so they also move by Home, End and Shift with Page Up or Down.
+- 2026-12-31: The 22 display items and overlays (cards, code, menus, dialogs, popovers, tree, panes), 51 of 75 items. Scroll area and spinner need no component of their own.
+- 2026-12-31: The 2 blocks, 4 motion items and 18 illustrations, 75 of 75 items. The region map's outlines are Natural Earth's, public domain; its China and India maps are left out (see the item map).
