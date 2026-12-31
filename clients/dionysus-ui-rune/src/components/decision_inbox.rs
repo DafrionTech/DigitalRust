@@ -232,7 +232,7 @@ mod tests {
     fn open() -> Window<Host> {
         let mut inbox = DecisionInboxState::new([
             Decision::new("roll", "Roll out the new onboarding?", "Test won with +8% activation", "Roll out", "Keep testing"),
-            Decision::new("renew", "Renew Figma for the design team?", "12 seats", "Renew", "Change seats"),
+            Decision::new("renew", "Renew the drawing tool for the design team?", "12 seats", "Renew", "Change seats"),
             Decision::new("access", "Give Lea access to billing?", "", "Allow", "Deny"),
         ]);
         inbox.fold("access");
