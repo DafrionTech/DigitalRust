@@ -25,19 +25,29 @@
 
 pub mod change_summary;
 pub mod colorizer;
+pub mod comment_thread;
 pub mod decision_inbox;
+pub mod email_draft;
 pub mod icons;
+pub mod message_actions;
 pub mod notification_stack;
 pub mod progress_tracker;
+pub mod rating;
+pub mod reaction_bar;
 pub mod recommendation;
 pub mod thinking;
 pub mod tips_panel;
 pub mod tool_call;
 
 pub use change_summary::{ChangeSummary, MetricChange};
+pub use comment_thread::{CommentThread, CommentThreadState, ThreadAuthor, ThreadMessage};
 pub use decision_inbox::{Answer, Decision, DecisionInbox, DecisionInboxState};
+pub use email_draft::{Contact, Email, EmailDraft, EmailDraftState, EmailRecord, Tone};
+pub use message_actions::{Feedback, MessageAction, MessageActions, MessageActionsState, message_text, reading_time};
 pub use notification_stack::{Notice, NoticeArt, NotificationStack};
 pub use progress_tracker::{ProgressStep, ProgressTracker, ProgressTrackerState};
+pub use rating::{RatingSize, StarRating, StarRatingState, ThumbRating, ThumbRatingState, Vote, stars_shown, thumbs_shown};
+pub use reaction_bar::{Reaction, ReactionBar, ReactionBarState, ReactionCount};
 pub use recommendation::{Recommendation, RecommendationState, Signal, SmartRecommendation};
 pub use thinking::{ThinkingLoader, ThinkingState};
 pub use tips_panel::{Tip, TipsPanel};
@@ -45,7 +55,7 @@ pub use tool_call::{ToolCall, ToolCallCard, ToolCallGroup, ToolGroup, ToolStatus
 
 use crate::render::Skin;
 use dionysus_theme::{Appearance, TYPE};
-use rune::{Anim, Color, Curve, Easing, El, Icon, LiveRegion, Shape, Spring, TextStyle, Transition, Tx, canvas, col, el, icon, row, text};
+use rune::{Anim, Beat, Color, Curve, Easing, El, Icon, LiveRegion, Sequence, Shape, Spring, TextStyle, Transition, Tx, canvas, col, el, icon, row, text};
 use std::rc::Rc;
 
 /// How a card is framed, affectUI's two styles.
@@ -211,6 +221,14 @@ pub fn shimmer(k: &Skin, words: &str, font: TextStyle, ink: Color, lit: Color) -
     let fade = (rune::text::measure(words, &[], font, None).0 * 0.45).clamp(8.0, 48.0);
     let copy = row().key("copy").w_full().h_full().looping(sweep(1.0, -1.0)).child(text(words.to_owned()).font(font).color(lit).truncate());
     base.clip_soft(0.0).child(row().key("light").pin(Some(0.0), Some(0.0), Some(0.0), Some(0.0)).clip_fade(fade, 0.0, fade, 0.0).looping(sweep(-1.0, 1.0)).child(copy).a11y_hidden())
+}
+
+/// `e` playing `beats` once, `delay` seconds from now, each time `n` goes up; at 0 it stands still.
+/// `n` becomes its key, so it must be the only such child of its parent.
+pub(crate) fn play(e: El, k: &Skin, n: u32, beats: &'static [Beat], delay: f64) -> El {
+    // The one before goes at once: two of them fading into each other would blur the pop.
+    let e = e.key(format!("play{n}")).transition(Transition::none());
+    if n > 0 && k.motion.overlay > 0.0 { e.sequence(Sequence::new(beats).delay(delay)) } else { e }
 }
 
 /// Words for a screen reader alone, spoken when they change.

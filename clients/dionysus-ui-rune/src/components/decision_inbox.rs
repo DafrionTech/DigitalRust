@@ -102,6 +102,10 @@ impl DecisionInboxState {
                 *s = Stage::Open;
             }
         }
+        if gone > 0 {
+            // A change made in a poll lands at once unless it asks to be animated.
+            tx.animated();
+        }
         gone > 0
     }
 }

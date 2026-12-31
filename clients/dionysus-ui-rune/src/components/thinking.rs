@@ -95,6 +95,7 @@ impl ThinkingState {
             self.step = if last { 0 } else { self.step + 1 };
             // A poll that comes late moves one phase, not all it missed.
             self.next = (self.next + interval).max(now);
+            tx.animated();
         }
         tx.wake_at(self.next);
         due
