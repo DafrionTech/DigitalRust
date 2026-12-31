@@ -130,7 +130,7 @@ gallery; nothing rune-kit does is written twice.
 ## Not from affectUI
 
 Two items and a rule for every button, decided in
-[ADR-034](../../docs/adr/ADR-034-immediate-feedback.md), proposed. They are in the same gallery.
+[ADR-034](../../docs/adr/ADR-034-immediate-feedback.md), adopted. They are in the same gallery.
 
 | Item | Here | Built on | What it does |
 |---|---|---|---|

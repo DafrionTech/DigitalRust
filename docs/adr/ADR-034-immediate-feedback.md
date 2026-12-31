@@ -3,8 +3,8 @@
 - **ID:** ADR-034
 - **Date:** 2026-12-31
 - **Last reviewed revision:** `d2f022f`
-- **Owner/approver:** maintainer (approval pending)
-- **Decision status:** Proposed
+- **Owner/approver:** maintainer (approved 2026-12-31)
+- **Decision status:** Adopted, owner approved 2026-12-31
 - **Implementation status:** Implemented as components, not verified; no Dionysus screen uses the toast or the palette yet (see Acceptance)
 - **Related:** ADR-014 (Rune client), ADR-020 (theme model and floorplans), ADR-033 (components); DUK §3, §5
 
@@ -68,10 +68,11 @@ verified: a real screen reader, touch devices, macOS and Windows, use in a produ
 
 ## Owner decisions
 
-1. Approve the four rules above as Dionysus's behaviour.
-2. Whether the client itself gets the palette, and deletes that are marked and undone, which needs
+1. The four rules above as Dionysus's behaviour: approved 2026-12-31.
+2. Open: whether the client itself gets the palette, and deletes that are marked and undone, which needs
    the server operations named above.
 
 ## Change history
 
 - 2026-12-31: Proposed, with the components and the client's forms.
+- 2026-12-31: Owner approved the ADR and its four rules. Decision status Adopted; implementation status unchanged. Owner decision 2 is still open.
