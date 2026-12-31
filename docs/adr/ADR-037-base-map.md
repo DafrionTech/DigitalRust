@@ -4,9 +4,8 @@
 - **Date:** 2026-12-31
 - **Last reviewed revision:** `438af68`
 - **Owner/approver:** maintainer
-- **Decision status:** Galileo as the renderer: Adopted, owner decision 2026-12-31 ("use galileo"; then "find a
-  solution how to use galileo, for sure we can solve it"). A dark and a light map in Dionysus's theme colours:
-  Adopted, owner decision 2026-12-31. How they are coloured and everything else here: Proposed, approval pending
+- **Decision status:** Adopted, owner approved 2026-12-31. Galileo as the renderer and a dark and a light map in
+  Dionysus's theme colours are the owner's own decisions; the rest was proposed here and approved the same day
 - **Implementation status:** Not started in the product. A test outside it draws the map (see Evidence)
 - **Requirement:** DUK §1 (Rust-native, no web view or C++ engine), §8 (MapCanvas), DUK-01, DUK-02, DUK-12; [#190](https://github.com/DafrionTech/DigitalRust/issues/190) MAP-01
 - **Related:** ADR-036 (answers its owner decision 2 and corrects its option 2), ADR-014 (Rune client), ADR-026 (published crate); checklist [#234](https://github.com/DafrionTech/DigitalRust/issues/234), [#158](https://github.com/DafrionTech/DigitalRust/issues/158) (benchmarks), [#159](https://github.com/DafrionTech/DigitalRust/issues/159) (licensing)
@@ -134,7 +133,7 @@ level 14 has about 361,000 of them in a 1440 × 900 window, 46 MB a frame. Galil
 
 **The C code is the one conflict with our rules** (DUK-01 asks for a Rust-native audit with an exception list).
 It is not needed: Galileo already has a second font source in Rust, `fontdb`, for the web, and an offline map
-needs no HTTP. Proposed: FreeType goes on the exception list for desktop now, and we offer Galileo two
+needs no HTTP. Approved: FreeType goes on the exception list for desktop now, and we offer Galileo two
 small changes, `fontdb` on every platform and `reqwest` as an option. Android waits for both.
 
 ## Evidence
@@ -186,14 +185,14 @@ both applications. The discussion under Reticulum Mobile's #243 was not read, on
    Dafrion dark and Dafrion light, the contrast test of decision 10 for every look, and a theme change on an open map. Every row of the table in decision 6 has a test and a picture. The credit is
    on the map down to a phone's width. It runs on Linux and Windows; Android stays marked as not verified.
 
-The #234 line holds two things. Proposed: split it into "MapCanvas: a real base map (ADR-037)", ticked when
+The #234 line holds two things. Approved: split it into "MapCanvas: a real base map (ADR-037)", ticked when
 these three are merged, and "Drawing, editing and exchange on the map (#190)".
 
 ## Owner decisions
 
 1. Galileo draws the map: decided 2026-12-31. A dark and a light map in the main themes' colours: decided 2026-12-31.
-2. Open: the rest of this ADR, which includes the pinned commit, the `pmtiles` dependency and FreeType as an
-   exception on desktop until Galileo can do without it.
+2. The rest of this ADR: approved 2026-12-31. It includes the pinned commit, the `pmtiles` dependency and FreeType
+   as an exception on desktop until Galileo can do without it. Android is not covered by that exception.
 3. Later, not needed to start: which regions first, and where packs are kept.
 
 ## Change history
@@ -202,3 +201,4 @@ these three are merged, and "Drawing, editing and exchange on the map (#190)".
 - 2026-12-31: Owner decided for Galileo. Rewritten on what a test of Galileo inside Rune showed. Documents only.
 - 2026-12-31: Decision 10 added at the owner's request ("I need a dark and a light map, aligned with the 2 main
   themes of Dionysus"), with colours tried in the same test. Documents only.
+- 2026-12-31: Owner approved the ADR ("Approve ADR-037"). Decision status Adopted; implementation status unchanged.

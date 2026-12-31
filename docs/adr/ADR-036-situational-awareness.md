@@ -104,7 +104,7 @@ gloves and sunlight on a device; a real screen reader; a design review; use by a
 2. Open: the real base map. Recommended: the offline packs planned for Reticulum Mobile (PMTiles made with
    Protomaps from OpenStreetMap, ODbL, credit shown), so one pack serves phone and desktop. It needs a
    reader, thus a dependency and an ADR of its own. Until then a host can give its own pictures or shapes.
-   Answered 2026-12-31: Galileo draws it. [ADR-037](ADR-037-base-map.md) holds the details, owner approval pending.
+   Answered 2026-12-31: Galileo draws it. [ADR-037](ADR-037-base-map.md) holds the details, approved by the owner the same day.
 
 ## Change history
 
