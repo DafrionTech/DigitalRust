@@ -1,11 +1,13 @@
 # DigitalRust implementation specification
 
-**Review draft 0.6 · 28 November 2026**  
+**Review draft 0.7 · 31 December 2026**  
 **Baseline** · Aphrodites 3.0 testing release, DAF 7.0.0 Beta 7, repository commit `e1070693d9bb00ae26bef67fbc3bec56a5c3ce9c`.
 
 DigitalRust is a Rust framework intended to conform to Aphrodites 3.0. A developer writes a component once. It then runs in three settings: as a standalone generated application, embedded in a twin host, or inside an R3AKT server.
 
 Aphrodites says what a framework must do, in 64 rules over seven steps, plus six rules for the generator. It does not say which parts a framework is built from. This document adds that: the framework's logical components, the order in which to build them, and the Rust choices behind them. Where it repeats nothing, it points to the Aphrodites rule. When a rule fails a test, record the failure against the rule before changing the design. [Aphrodites 3.0][spec]
+
+**Changes from 0.6.** The status table below, the names in §3 and the storage and dispatcher notes now match the code at `438af68`. No design decision changed.
 
 **Changes from 0.5.** SeaORM is the ORM for the standalone SQLite target. The first executable mapping covers Filmology’s two date roles (§4). Embedded consumers keep their own storage adapters.
 
@@ -13,6 +15,21 @@ Aphrodites says what a framework must do, in 64 rules over seven steps, plus six
 - Certify the server first. Mobile and edge products may use the portable crates without certification.
 - After Filmology, adopt DigitalRust in a generated Customer Inquiry, in one operation of the twin host, and in one Reticulum Community Hub (RCH) operation.
 - Start with HTTP on Axum, with SQLite for the standalone application, and with RCH's existing Reticulum adapter for the mesh.
+
+**Status at `438af68`.** Built means code and tests are here. It is not certification, and no level is certified: see the [certification index](certification/README.md).
+
+| Part | Built | Not built or not shown |
+|---|---|---|
+| Step 1 | All of it, in memory and on SQLite | Generated Filmology (§6) |
+| Step 2 | Components, calls and events between processes over HTTP, settings, access | Mesh ([#35](https://github.com/DafrionTech/DigitalRust/issues/35)); event types declared by every component |
+| Step 3 | Binding, identity, digests | A generated binding ([#31](https://github.com/DafrionTech/DigitalRust/issues/31)); running unbound on a mismatched build |
+| Step 4 | Measures, reports, delivery to a mock twin host, optional traces | The real twin host ([#32](https://github.com/DafrionTech/DigitalRust/issues/32)) |
+| Step 5 | Checked change packages, live settings | The real signature and trust ([#33](https://github.com/DafrionTech/DigitalRust/issues/33)) |
+| Step 6 | Rule changes | — |
+| Step 7 | Replacement in process | A supervised process ([#34](https://github.com/DafrionTech/DigitalRust/issues/34)) |
+| Generator | Nothing in this repository | The whole gate of §6 ([#31](https://github.com/DafrionTech/DigitalRust/issues/31)) |
+
+No program in this repository wires steps 4 to 7 together; tests do.
 
 ## 1. Build order
 
@@ -85,7 +102,7 @@ Event staging, outbox rows and publication begin at Step 2. A method can stage c
 - An operation's input, output and ending are plain values.
 - No transaction ever crosses processes. A remote worker would run a whole operation next to the store of the component that owns the data.
 
-The dispatcher is a Tower service, so a remote executor would be one more implementation of it.
+The dispatcher implements the `Component` trait, not Tower's `Service`; Tower layers sit in front of it in the HTTP adapter. A remote executor would be one more implementation of `Component`.
 
 ## 3. The logical components
 
@@ -93,33 +110,33 @@ The list starts from the DigitalPy catalogue, because it names the parts a frame
 
 | Component | Phase | Job | First implementation | Rules |
 |---|---|---|---|---|
-| Core assembly | 1 | Builds the server from settings, the dispatcher and the chosen networks | `host::ServerAssembly` | 1.20, 1.21 |
-| Main | 1 | The standalone binary: load settings, start listeners, drain on shutdown. An embedding host opens no listener of ours. | `host::main` | 1.21 |
+| Core assembly | 1 | Builds the server from settings, the dispatcher and the chosen networks | `host::assembly` | 1.20, 1.21 |
+| Main | 1 | The standalone binary: load settings, start listeners, drain on shutdown. An embedding host opens no listener of ours. | `host::serving`: settings, address and shutdown. The host program is the application's own | 1.21 |
 | Configuration | 1 | Typed settings with defaults. A wrong type is refused at start. Secrets are redacted. | `runtime::SettingsRegistry` | 2.11, 2.12 |
-| Files | 1 | Atomic reads and saves of settings, resources and builds | `host::LocalFileStore` | supports 7.2 |
-| Util | 1 | Shared helpers, starting with an injectable clock | `core::Clock` | supports 5.3 |
-| Validation | 1 | In-memory checks of values, relationships and operation input, with errors that name the field | `core::ModelValidator` | 1.2–1.4, 1.13, 1.19 |
-| Persistence | 1 | Storage operations in one unit of work. SQLite standalone, or the host's store when embedded. Absent, busy and failed are kept apart. | `runtime::TransactionalRepository` | 1.8–1.11 |
-| Queries | 1 | Typed queries, including by a related entity's value | `runtime::QueryExecutor` | 1.8, 1.10 |
+| Files | 1 | Atomic reads and saves of settings, resources and builds | `host::files::ChangeFile`, `host::remote::SeenFile` | supports 7.2 |
+| Util | 1 | Shared helpers, starting with an injectable clock | `core::clock`, `runtime::reporting::Clock` | supports 5.3 |
+| Validation | 1 | In-memory checks of values, relationships and operation input, with errors that name the field | `core::validation`, `core::graph::Graph` | 1.2–1.4, 1.13, 1.19 |
+| Persistence | 1 | Storage operations in one unit of work. SQLite standalone, or the host's store when embedded. Absent, busy and failed are kept apart. | `runtime::persistence`: `Store`, `Outbox`, `MemoryStore`; `GraphStore` on SQLite | 1.8–1.11 |
+| Queries | 1 | Typed queries, including by a related entity's value | The dispatcher's `read_` and `list_` operations; `runtime::queries` is an empty module | 1.8, 1.10 |
 | Logic | 1 | The dispatcher of §2: operations, action keys, rules, events after commit | `runtime::Dispatcher` | 1.12–1.19, 2.4, 2.6–2.8 |
 | Serialization | 1 | Picks the codec by media type. An unknown format is refused before any method runs. | `codecs::CodecRegistry` | supports 1.13 |
 | JSON | 1 | Serde codec. RFC 8785 bytes for digests. | `codecs::JsonCodec` | supports 1.13 |
-| Network | 1, 2 | HTTP first, with a machine-readable service description. From Step 2, decorated action keys are routed over the network. | `runtime::NetworkRouter`, `digitalrust-axum` | 1.20–1.22, 2.5 |
-| Network: mesh | 2 | Events across machines through the outbox and RCH's Reticulum/LXMF adapter, described in AsyncAPI. Reuses RCH's MessagePack codec. | RCH adapter | 2.9, 2.10 |
+| Network | 1, 2 | HTTP first, with a machine-readable service description. From Step 2, decorated action keys are routed over the network. | `runtime::network::Network`, `host::remote`, `digitalrust-axum` | 1.20–1.22, 2.5 |
+| Network: mesh | 2 | Events across machines through the outbox and RCH's Reticulum/LXMF adapter, described in AsyncAPI. Reuses RCH's MessagePack codec. | RCH adapter, not built. Events over HTTP: `host::remote::CloudEventsHttp` | 2.9, 2.10 |
 | Component management | 2 | Install, list and remove components while others serve. Refuses an invalid component part. | `runtime::ComponentManager` | 2.2, 2.3 |
-| Registration | 2 | Registers a component's identity and public operations atomically, and releases them on removal | `runtime::ComponentRegistry` | 2.1, 2.2 |
+| Registration | 2 | Registers a component's identity and public operations atomically, and releases them on removal | `runtime::ComponentManager` | 2.1, 2.2 |
 | Identity and access management (IAM) | 2 | Access filter with a local identity provider. Unrestricted while no permission is configured. | `runtime::AccessFilter` | 2.13 |
-| Telemetry | 3 | Technical traces and metrics to the deployer's collector | `host::TelemetryExporter` | 4.7 |
-| Security | 3 | Trusted twin-host key and component credentials in the host's store. Verifies change-package proofs. | `host::CredentialManager` | 2.12, 5.3 |
+| Telemetry | 3 | Technical traces and metrics to the deployer's collector | `host::telemetry::Telemetry`, optional | 4.7 |
+| Security | 3 | Trusted twin-host key and component credentials in the host's store. Verifies change-package proofs. | Not built: `host::security` is an empty module. `ChangeEngine` takes the verifier as a function | 2.12, 5.3 |
 | Client updates | 2 | ADR-035: what one caller may do, and a stream of what changed for whoever is connected. | `runtime::ComponentManager`, `digitalrust-axum` | supports 2.13; Dionysus 2.1, 4.1 |
 | Undoable deletes | 1 | ADR-035, switched on per type: a delete sets the entity aside, `undelete_<type>` brings it back, and the host erases it after 30 days. | `runtime::Controller`, `host::upkeep` | supports 1.8 |
-| Installation | 3 | Stage, verify, activate and recover a replacement build | `host::InstallationManager` | 7.1–7.5 |
-| Service management | 4 | Start and stop services at run time. Until then, services start at boot. | `runtime::ServiceSupervisor` | Aphrodites §14 |
-| Health | 4 | Health and threshold notices for operators | `host::HealthMonitor` | Aphrodites §14 |
-| Translation | 4 | Messages in the caller's language. Codes and field paths never change. | `runtime::MessageCatalog` | — |
-| XML, Protobuf, KML codecs | 4 | Added when a consumer needs the format | `codecs::*` | — |
-| IAM federation | 4 | OIDC first, then LDAP, SAML and WS-Federation as needed | IAM provider adapters | — |
-| Installation: provisioning | 4 | Provision and remove whole deployments on virtual machines, when a deployment consumer needs it | `LinuxVmProvisioner` | — |
+| Installation | 3 | Stage, verify, activate and recover a replacement build | `host::installation::Installation`, in process | 7.1–7.5 |
+| Service management | 4 | Start and stop services at run time. Until then, services start at boot. | Not built | Aphrodites §14 |
+| Health | 4 | Health and threshold notices for operators | Not built | Aphrodites §14 |
+| Translation | 4 | Messages in the caller's language. Codes and field paths never change. | Not built | — |
+| XML, Protobuf, KML codecs | 4 | Added when a consumer needs the format | Not built | — |
+| IAM federation | 4 | OIDC first, then LDAP, SAML and WS-Federation as needed | Not built | — |
+| Installation: provisioning | 4 | Provision and remove whole deployments on virtual machines, when a deployment consumer needs it | Not built | — |
 
 A component is done when the step that uses it passes. A trait, an empty module or a stub is not an implementation.
 
@@ -136,7 +153,7 @@ A component is done when the step that uses it passes. A trait, an empty module 
 | `digitalrust-view` | Diagram views: occurrences referring to model elements by IRI, geometry, presentation, definition, view state, layered and box layout (ADR-023) | `oxiri`, `serde`, `thiserror` |
 
 Four boundary rules:
-1. **Portable crates stay plain.** No Tokio, SQLite, Axum, Fabric, JNI or UniFFI in `digitalrust-core`. Proposed minimum Rust: 1.85 for portable crates and 1.88 for the server adapter, to be confirmed by builds.
+1. **Portable crates stay plain.** No Tokio, SQLite, Axum, Fabric, JNI or UniFFI in `digitalrust-core`. Minimum Rust: 1.85 for portable crates and 1.88 for the server adapter, checked in CI.
 2. **Storage and broker adapters live with their consumer.** Two first consumers lock different `libsqlite3-sys` versions, and Cargo allows only one per binary. So each SQLite adapter is built in its consumer's own workspace.
 3. **The host keeps its runtime.** A standalone binary owns Tokio and its listeners. An embedded one uses the host's.
 4. **Existing wire contracts stay.** API types, business codes, broker receipts and mesh payloads keep their public form. DigitalRust maps them at the boundary. Mesh payloads are declared per peer, and an unsupported one gets an explicit diagnostic.
@@ -154,7 +171,7 @@ Use SeaORM for the relational implementation of Persistence and Queries. The app
 | Filmology release and premiere | `movie.release_date_id` is required. `movie.premiere_date_id` is optional. Both reference `film_date.id`. A referenced date cannot be deleted while a referencing row remains in this mapping. Application-level relationship changes must still follow the model's rules. |
 | Lookup and request outcome | An absent ID returns a successful empty optional result. Busy/locked SQLite results map to `StorageFailure::Busy`; other database failures map to `StorageFailure::Failed`. Commit once per successful request and roll back on error. |
 
-The reference adapter and example live in [adapters/seaorm-sqlite](../adapters/seaorm-sqlite). Its isolated lockfile resolves SeaORM 1.1.20 and SQLx 0.8.6. The real SQLite tests exercise role identity, nullability, durable reads, contention and rollback. The example builds tables in a fresh database. Versioned migrations, the other Filmology relationships, and emitting the mappings from approved generator input remain Step 1 and generator work.
+The reference adapter and example live in [adapters/seaorm-sqlite](../adapters/seaorm-sqlite). Its isolated lockfile resolves SeaORM 1.1.20 and SQLx 0.8.6. The real SQLite tests exercise role identity, nullability, durable reads, contention and rollback. The example builds tables in a fresh database. `GraphStore`, in the same crate, maps all five Filmology relationships and any other model from its descriptors, keeps the outbox, and runs the scenario across a reopen. It creates missing tables and does not migrate existing ones. Versioned migrations ([#51](https://github.com/DafrionTech/DigitalRust/issues/51)) and emitting the mappings from approved generator input ([#31](https://github.com/DafrionTech/DigitalRust/issues/31)) remain open.
 
 ## 5. Roadmap: Steps 3–7
 
@@ -166,7 +183,7 @@ Each step has its rules and reviewer checks in Aphrodites. The fields, digests a
 | 4 · Report · 4.1–4.7 | T1 | Customer Inquiry found, missing, contention and unavailable storage: the twin records four counts of one, confirmed by reading the receipt back. Service continues while disconnected. | Each execution is counted under exactly one outcome. Undeliverable reports are queued for retry, with a warning. A correction puts the value from the original report's receipt in `supersedes_digest`. For the existing twin host, a compatibility adapter covers the four inquiry indicators only. That is a limited proof, not a full host test. [Customer Inquiry][customer] |
 | 5 · Change a setting · 5.1–5.7 | T1 | `retry_after_seconds` goes from 5 to 30 and shows in the HTTP header. A replay is applied once, a stale revision is refused, and 5 is restored by a new change. | Reports applied, pending, refused or failed, with the reason for a refusal or failure, and names the effective revision in lifecycle reports (5.5). A difference from the approved model is reported, never written back (5.7). The example HMAC key is for fixtures only. The real signature is chosen with the host owner. |
 | 6 · Change a rule · 6.1–6.3 | T2 | `silent_era_color` moves from before 1930 to before 1935, and a 1932 movie now matches. An out-of-scope write is refused. | Each request sees one rule version: a DigitalRust choice. Rule content is the declared rule's condition and assignments as JSON, for example `{"if": [{"less": ["releaseDate.year", 1935]}, {"empty": "color"}], "set": {"color": "black and white"}}`, with the conditions `less`, `between`, `empty` and `all`, and text, whole-number or `append` values. The rule's key, triggers, reads and may-change stay as declared. Content is read only once the package passes the five checks of step 5; plain-text content, such as the pinned example's, is then refused as unreadable. Only rules in the manifest's `control.rules` can change (open decision 2); the content form is DigitalRust's own (open decision 3). [Rule change][rule-change] |
-| 7 · Replace · 7.1–7.5 | T3 | Customer Inquiry 1.0.0 becomes 1.0.1 with its data, header value and revision intact. A digest mismatch is refused. On a failed start, the old build keeps serving. | In an L3 package, `expects` and `brings` are component versions. Before activation, check the candidate's ID, promised version and binding. On failure, the old build returns with its data, settings, rules and revision. First design: a supervised process with an external store, writes paused during cutover, activation journalled. Start with replacements that keep the data layout. Replacement is the only way code in a running component changes (7.5). |
+| 7 · Replace · 7.1–7.5 | T3 | Customer Inquiry 1.0.0 becomes 1.0.1 with its data, header value and revision intact. A digest mismatch is refused. On a failed start, the old build keeps serving. | In an L3 package, `expects` and `brings` are component versions. Before activation, check the candidate's ID, promised version and binding. On failure, the old build returns with its data, settings, rules and revision. Built: replacement in process. The design still to build: a supervised process with an external store, writes paused during cutover, activation journalled. Start with replacements that keep the data layout. Replacement is the only way code in a running component changes (7.5). |
 
 ### Digital Thread standards
 
