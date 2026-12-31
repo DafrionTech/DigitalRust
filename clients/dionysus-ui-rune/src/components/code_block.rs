@@ -326,8 +326,14 @@ mod tests {
         assert!(!stops("short", false, None));
         assert!(stops(&long, false, None));
         assert!(!stops(&long, true, None), "wrapped, it shows whole");
-        assert!(stops(&"\u{6c34}".repeat(60), false, None), "wide letters take more room than their count says");
-        assert!(stops(&"\t".repeat(20), false, None), "so do tabs");
+        // Which font draws a wide letter differs from one machine to the next, so its width is asked for.
+        let room = open("short", false, None).rt.state.block.width - 10.0;
+        for (letter, what) in [("\u{6c34}", "a wide letter"), ("\t", "a tab")] {
+            let width = |n: usize| rune::text::measure(&letter.repeat(n), &[], mono(12.0, 400.0).lh(LINE), None).0;
+            let n = (1..).find(|n| width(*n) > room).unwrap();
+            assert!(stops(&letter.repeat(n), false, None), "{n} of {what} are wider than the block");
+            assert!(!stops(&letter.repeat(n / 2), false, None), "half as many of {what} fit");
+        }
         assert!(stops(&many, true, Some(200.0)));
         assert!(!stops("x\n", false, Some(200.0)));
         assert!(!stops("", false, None), "empty code is a block too");
