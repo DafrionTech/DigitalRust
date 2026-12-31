@@ -5,7 +5,8 @@
 - **Last reviewed revision:** `438af68`
 - **Owner/approver:** maintainer
 - **Decision status:** Galileo as the renderer: Adopted, owner decision 2026-12-31 ("use galileo"; then "find a
-  solution how to use galileo, for sure we can solve it"). Everything else here: Proposed, approval pending
+  solution how to use galileo, for sure we can solve it"). A dark and a light map in Dionysus's theme colours:
+  Adopted, owner decision 2026-12-31. How they are coloured and everything else here: Proposed, approval pending
 - **Implementation status:** Not started in the product. A test outside it draws the map (see Evidence)
 - **Requirement:** DUK §1 (Rust-native, no web view or C++ engine), §8 (MapCanvas), DUK-01, DUK-02, DUK-12; [#190](https://github.com/DafrionTech/DigitalRust/issues/190) MAP-01
 - **Related:** ADR-036 (answers its owner decision 2 and corrects its option 2), ADR-014 (Rune client), ADR-026 (published crate); checklist [#234](https://github.com/DafrionTech/DigitalRust/issues/234), [#158](https://github.com/DafrionTech/DigitalRust/issues/158) (benchmarks), [#159](https://github.com/DafrionTech/DigitalRust/issues/159) (licensing)
@@ -97,6 +98,27 @@ level 14 has about 361,000 of them in a 1440 × 900 window, 46 MB a frame. Galil
    OSMF's FAQ says the same is "likely" for a tile service and is silent on vector tiles. So whoever
    passes a pack on adds the ODbL notice, the build's date and the command that made it. This is a
    reading of public pages, not legal advice; #159 keeps the review.
+10. **A dark and a light map, in the theme's own colours.** The owner asked for both, "aligned with the 2 main
+    themes of Dionysus", read here as Dafrion dark (the default) and Dafrion light. The adapter computes the map's
+    colours from `Look` and its `Palette`, so there is no second list of colours to keep in step, one pack
+    serves every look, and R3AKT, Enterprise Light, Aurora and Yara get their map by the same rule.
+
+    | | Dafrion dark | Dafrion light | Made from |
+    |---|---|---|---|
+    | Land | `#162431` | `#eaebee` | ground, with some surface and muted (dark) or foreground (light) |
+    | Water | `#24495c` | `#bfd5de` | accent where it is a blue, else pending (R3AKT's accent is green) |
+    | Woods and parks | `#1e3e42` | `#cad8d4` | land and success |
+    | Built areas | `#243341` | `#d2d5d9` | land and muted |
+    | Roads, main roads | `#2d3c4a`, `#354454` | `#ffffff` | land and muted (dark), raised (light) |
+    | Highways | `#3d4d5d` | `#c4c8ce` | land and muted |
+    | No map here | `#03070d` | `#c7cacf` | ground, darkened: never the colour of water |
+
+    - Colours are mixed in Oklab. Rune's `Color::mix` blends in linear light, which turns dark mixes grey.
+    - Roads are neutral and told apart by width. Amber and red stay for marks, where they mean urgent and Mayday.
+    - Names are Inter in the theme's text colour, with a thin edge in the ground's colour. The adapter multiplies
+      their size by the screen's scale, which Galileo does for lines but not for names.
+    - On every ground, names reach 4.5:1 (R3AKT 7:1) and the theme's mark colours aim for 3:1. A test holds this
+      for every look, so a new theme cannot ship an unreadable map.
 
 ## What it adds
 
@@ -129,13 +151,16 @@ Florence from pmtiles-rs's test file `protomaps(vector)ODbL_firenze.pmtiles` (ol
 | And close in? | At level 19 the ground moves up to 3 points against the marks while panning, as Galileo places tiles in 32-bit numbers. That halves with each level out |
 | Without a network? | Yes, run with the network cut off |
 | Outside the pack? | Neutral ground, by the style's background |
+| Dark and light from the theme? | Yes, all six looks drawn from the same tiles. Names on the least favourable ground: Dafrion dark 7.1:1, Dafrion light 8.7:1, R3AKT 9.1:1, the others 6.6:1 or more |
+| Do marks stand out? | Accent, failure, warning and success reach 3.1:1 or more on every ground in five looks. In Yara, failure is 2.9:1 on highways. Border lines, one thin line each, are not counted |
 | Galileo's own time for a frame, 1760 × 1400 device pixels, moving and zooming over central Florence | 1.5 ms of processor time (median), 1.8 ms at the 95th percentile |
 
 **Not verified:** a window on a real screen, since the test ran headless, through the same compositor call that
 a window uses. Speed on a real GPU: this machine has none, and its software renderer took 100 to 160 ms a
 frame. Windows, macOS and Android. On macOS Rune's own Metal backend carries only the part of wgpu that Rune
 uses, so the map likely needs `GpuBackend::Wgpu` there. Also not verified: `pmtiles` in this build (the tiles
-were unpacked first), a schema 4 pack and its size, a lost GPU device, memory over hours, and one pack in
+were unpacked first), a schema 4 pack and its size, changing the theme while a map is open (each look was a
+run of its own), the colours on a real screen at night or in sunlight, a lost GPU device, memory over hours, and one pack in
 both applications. The discussion under Reticulum Mobile's #243 was not read, only its plan.
 
 ## Consequences, risks, compatibility
@@ -157,8 +182,8 @@ both applications. The discussion under Reticulum Mobile's #243 was not read, on
    zooming a dense city at levels 8, 12, 14 and 16 stay within 16.7 ms for 95 of 100 frames, with 200 people on
    the map. If it fails, stop and come back here.
 2. The pack reader. Damaged, cut and hostile packs end in a refusal: no panic, no unbounded memory.
-3. The adapter in MapCanvas and Situational Awareness: a schema 4 pack, network off, light, dark and sunlight
-   themes, with reference pictures. Every row of the table in decision 6 has a test and a picture. The credit is
+3. The adapter in MapCanvas and Situational Awareness: a schema 4 pack, network off, reference pictures of
+   Dafrion dark and Dafrion light, the contrast test of decision 10 for every look, and a theme change on an open map. Every row of the table in decision 6 has a test and a picture. The credit is
    on the map down to a phone's width. It runs on Linux and Windows; Android stays marked as not verified.
 
 The #234 line holds two things. Proposed: split it into "MapCanvas: a real base map (ADR-037)", ticked when
@@ -166,7 +191,7 @@ these three are merged, and "Drawing, editing and exchange on the map (#190)".
 
 ## Owner decisions
 
-1. Galileo draws the map: decided 2026-12-31.
+1. Galileo draws the map: decided 2026-12-31. A dark and a light map in the main themes' colours: decided 2026-12-31.
 2. Open: the rest of this ADR, which includes the pinned commit, the `pmtiles` dependency and FreeType as an
    exception on desktop until Galileo can do without it.
 3. Later, not needed to start: which regions first, and where packs are kept.
@@ -175,3 +200,5 @@ these three are merged, and "Drawing, editing and exchange on the map (#190)".
 
 - 2026-12-31: Proposed at the owner's request ("Draft the map ADR"), with Rune's own shapes as the renderer.
 - 2026-12-31: Owner decided for Galileo. Rewritten on what a test of Galileo inside Rune showed. Documents only.
+- 2026-12-31: Decision 10 added at the owner's request ("I need a dark and a light map, aligned with the 2 main
+  themes of Dionysus"), with colours tried in the same test. Documents only.
