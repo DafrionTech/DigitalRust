@@ -159,7 +159,7 @@ impl Model {
     }
 
     /// `ty` itself followed by every type it extends.
-    fn lineage(&self, ty: &str) -> impl Iterator<Item = &'static EntityType> + '_ {
+    pub fn lineage(&self, ty: &str) -> impl Iterator<Item = &'static EntityType> + '_ {
         let types = self.types;
         let mut next = types.iter().find(|t| t.name == ty);
         std::iter::from_fn(move || {

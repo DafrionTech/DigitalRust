@@ -82,40 +82,8 @@ pub fn from_cloudevent(body: &[u8]) -> Result<Event, String> {
 /// HTTP 2xx as the acknowledgement (`digitalrust_axum::events`).
 pub fn asyncapi(title: &str, version: &str, types: &[EventType]) -> String {
     let mut channels = Map::new();
-    let mut messages = Map::new();
     let mut operations = Map::new();
     for ty in types {
-        let properties: Map<String, Json> = ty
-            .data
-            .iter()
-            .map(|(name, vt)| {
-                let t = match vt {
-                    ValueType::Text => "string",
-                    ValueType::Integer => "integer",
-                };
-                (name.to_string(), json!({"type": t}))
-            })
-            .collect();
-        let required: Vec<&str> = ty.data.iter().map(|(name, _)| *name).collect();
-        messages.insert(
-            ty.name.into(),
-            json!({
-                "name": ty.name,
-                "contentType": CLOUDEVENTS_MEDIA_TYPE,
-                "payload": {
-                    "type": "object",
-                    "required": ["specversion", "id", "source", "type", "time", "data"],
-                    "properties": {
-                        "specversion": {"const": "1.0"},
-                        "id": {"type": "string", "description": "With source, recognises a repeat."},
-                        "source": {"type": "string", "format": "uri-reference"},
-                        "type": {"const": ty.name},
-                        "time": {"type": "string", "format": "date-time"},
-                        "data": {"type": "object", "properties": properties, "required": required, "additionalProperties": false},
-                    },
-                },
-            }),
-        );
         channels.insert(
             ty.name.into(),
             json!({
@@ -138,9 +106,76 @@ pub fn asyncapi(title: &str, version: &str, types: &[EventType]) -> String {
         "info": {"title": title, "version": version},
         "channels": channels,
         "operations": operations,
-        "components": {"messages": messages},
+        "components": {"messages": messages(types)},
     })
     .to_string()
+}
+
+/// The AsyncAPI 3.0 description of the stream at `address` that tells a component's clients of
+/// `types` (ADR-035): one channel with one message per type, each the whole structured CloudEvent.
+pub fn asyncapi_stream(title: &str, version: &str, address: &str, types: &[EventType]) -> String {
+    let refs: Map<String, Json> = types
+        .iter()
+        .map(|ty| {
+            let to = format!("#/components/messages/{}", ty.name);
+            (ty.name.to_owned(), json!({"$ref": to}))
+        })
+        .collect();
+    json!({
+        "asyncapi": "3.0.0",
+        "info": {"title": title, "version": version},
+        "channels": {"updates": {
+            "address": address,
+            "description": "Server-sent events: `event` is the type, `id` the identifier, `data` the CloudEvent.",
+            "messages": refs,
+        }},
+        "operations": {"send_updates": {
+            "action": "send",
+            "channel": {"$ref": "#/channels/updates"},
+            "description": "Only while connected, and only what the caller may read. Nothing is replayed: read again after each connection.",
+            "bindings": {"http": {"method": "GET"}},
+        }},
+        "components": {"messages": messages(types)},
+    })
+    .to_string()
+}
+
+/// One message per type: the envelope as [`from_cloudevent`] requires it, and the type's data.
+fn messages(types: &[EventType]) -> Map<String, Json> {
+    let message = |ty: &EventType| {
+        let properties: Map<String, Json> = ty
+            .data
+            .iter()
+            .map(|(name, vt)| {
+                let t = match vt {
+                    ValueType::Text => "string",
+                    ValueType::Integer => "integer",
+                };
+                (name.to_string(), json!({"type": t}))
+            })
+            .collect();
+        let required: Vec<&str> = ty.data.iter().map(|(name, _)| *name).collect();
+        json!({
+            "name": ty.name,
+            "contentType": CLOUDEVENTS_MEDIA_TYPE,
+            "payload": {
+                "type": "object",
+                "required": ["specversion", "id", "source", "type", "time", "data"],
+                "properties": {
+                    "specversion": {"const": "1.0"},
+                    "id": {"type": "string", "description": "With source, recognises a repeat."},
+                    "source": {"type": "string", "format": "uri-reference"},
+                    "type": {"const": ty.name},
+                    "time": {"type": "string", "format": "date-time"},
+                    "data": {"type": "object", "properties": properties, "required": required, "additionalProperties": false},
+                },
+            },
+        })
+    };
+    types
+        .iter()
+        .map(|ty| (ty.name.to_owned(), message(ty)))
+        .collect()
 }
 
 /// `YYYY-MM-DDTHH:MM:SS.mmmZ` for milliseconds since the Unix epoch.

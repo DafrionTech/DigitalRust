@@ -54,8 +54,9 @@ changes; a component decides nothing and keeps no data (ADR-033).
 - New public interface of the unpublished Rune client, for review: `components::{busy, toast,
   command_palette}`, `Button::works`, `Skin::held`, `State::sending`.
 - The mark, the undo and the erasure after 30 days need server operations that no DigitalRust
-  contract has. Until there are some, the client's own Delete keeps asking first.
-- Not covered: rune-kit's tree rows and the elements of a drawn diagram change when a press ends, not
+  contract has. ADR-035 proposes them; where a server has none, the client's own Delete keeps asking first.
+- Not covered: the rows of rune-kit's popup list, which the palette uses, are lit under the pointer and
+  do not show the press; rune-kit's tree rows and the elements of a drawn diagram change when a press ends, not
   before; the email draft shows "Sending" at once.
 
 ## Acceptance and evidence
@@ -69,10 +70,11 @@ verified: a real screen reader, touch devices, macOS and Windows, use in a produ
 ## Owner decisions
 
 1. The four rules above as Dionysus's behaviour: approved 2026-12-31.
-2. Open: whether the client itself gets the palette, and deletes that are marked and undone, which needs
-   the server operations named above.
+2. Open: whether the client itself gets the palette, and deletes that are marked and undone. Built for
+   review with [ADR-035](ADR-035-client-permissions-updates-and-undo.md), which holds the decision.
 
 ## Change history
 
 - 2026-12-31: Proposed, with the components and the client's forms.
 - 2026-12-31: Owner approved the ADR and its four rules. Decision status Adopted; implementation status unchanged. Owner decision 2 is still open.
+- 2026-12-31: The client uses the toast and the palette (ADR-035, proposed). The four rules are unchanged.

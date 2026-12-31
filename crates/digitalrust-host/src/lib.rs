@@ -11,3 +11,4 @@ pub mod serving;
 #[cfg(feature = "telemetry")]
 pub mod telemetry;
 pub mod twin;
+pub mod upkeep;

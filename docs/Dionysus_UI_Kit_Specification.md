@@ -229,4 +229,6 @@ flowchart TD
 
 Phase 0 is a go/no-go gate: pin and audit Rune; build gallery, keyboard and screen-reader proof, headless capture, runtime integration and representative graphics. If the strict Rust-native or accessibility gate fails, document evidence and test GPUI before changing the decision. Phase 1–4 certify the Rune reference client. Start visual design early; complete its evidence at Phase 5. Advanced diagrams and GPUI follow independently. Maintain issue links and evidence per stage.
 
-Open implementation choices: permission response shape, exact input restriction representation, multi-view key routing beyond Filmology, client manifest and runtime metadata generation remain subject to the DAF specification. Do not invent wire formats. Resolve with DAF owners when needed.
+The permission response, live updates and the undo of a delete have a proposed shape (ADR-035).
+
+Open implementation choices: exact input restriction representation, multi-view key routing beyond Filmology, client manifest and runtime metadata generation remain subject to the DAF specification. Do not invent wire formats. Resolve with DAF owners when needed.

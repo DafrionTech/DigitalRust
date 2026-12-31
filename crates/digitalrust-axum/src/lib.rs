@@ -43,10 +43,17 @@
 //!   `Authorization: Bearer <token>`, checked against the [`Callers`] the host adds as a layer,
 //!   `.layer(Extension(callers))`. No credential calls as anonymous. An unknown token, another
 //!   scheme, or a bare name in `x-digitalrust-caller` is refused as not allowed (403).
+//! - `GET /components/{component}/permissions`: what the caller may do now (ADR-035),
+//!   `{"component","unrestricted","operations":[names]}`. Every operation not named is refused.
 //! - When the host adds that [`Callers`] layer, `POST /operations/{name}` and `POST /events` take
 //!   only a named caller its bearer token proves; anything else, no credential included, is
 //!   refused with 403. Without the layer they take every request, as before.
+//!
+//! [`updates`] tells connected clients what changes, at `GET /components/{component}/events`
+//! (ADR-035).
 
+mod clients;
+pub use clients::{HEARTBEAT, updates};
 mod diagrams;
 pub use diagrams::{
     DiagramAccess, ModelAccess, diagram_model, diagrams, named_callers, named_model_callers,
@@ -252,6 +259,14 @@ where
         .route("/components", get(list))
         .route("/components/{component}/identity", get(identity))
         .route("/components/{component}/changes", post(change))
+        .merge(
+            Router::new()
+                .route(
+                    "/components/{component}/permissions",
+                    get(clients::permissions),
+                )
+                .with_state(manager.clone()),
+        )
         .route(
             "/components/{component}/operations/{name}",
             post(call_component),

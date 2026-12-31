@@ -27,11 +27,26 @@ pub struct Link {
     pub child: Id,
 }
 
+/// A deleted entity set aside so that it can be brought back (ADR-035): the entity, the children it
+/// owned, and every link they had. None of it is in the graph's live entities and links.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Deleted {
+    /// The entity the delete was asked for.
+    pub id: Id,
+    /// When, in milliseconds since the Unix epoch, UTC.
+    pub at: i64,
+    /// `id`'s entity and the owned children deleted with it. Empty when a store could no longer
+    /// read them, such as after a change of the model: they cannot come back, only be erased.
+    pub entities: Vec<Entity>,
+    pub links: BTreeSet<Link>,
+}
+
 #[derive(Clone, Debug)]
 pub struct Graph {
     model: &'static Model,
     entities: BTreeMap<Id, Entity>,
     links: BTreeSet<Link>,
+    deleted: BTreeMap<Id, Deleted>,
 }
 
 impl Graph {
@@ -40,6 +55,7 @@ impl Graph {
             model,
             entities: BTreeMap::new(),
             links: BTreeSet::new(),
+            deleted: BTreeMap::new(),
         }
     }
 
@@ -53,7 +69,19 @@ impl Graph {
             model,
             entities: entities.into_iter().map(|e| (e.id().clone(), e)).collect(),
             links: links.into_iter().collect(),
+            deleted: BTreeMap::new(),
         }
+    }
+
+    /// With what a store kept of deleted entities ([`Graph::set_aside`]).
+    pub fn with_deleted(mut self, deleted: impl IntoIterator<Item = Deleted>) -> Self {
+        self.deleted = deleted.into_iter().map(|d| (d.id.clone(), d)).collect();
+        self
+    }
+
+    /// The deleted entities set aside, which a store keeps beside the live ones.
+    pub fn deleted(&self) -> impl Iterator<Item = &Deleted> {
+        self.deleted.values()
     }
 
     pub fn model(&self) -> &'static Model {
@@ -98,33 +126,104 @@ impl Graph {
     /// Deletes an entity and the children it owns. Refused when another entity would lose one it needs (1.5).
     pub fn delete(&mut self, id: &Id) -> Result<(), Refusal> {
         self.entity(id)?;
+        self.apply(|next| next.take(id).map(drop))
+    }
+
+    /// [`Graph::delete`], with everything deleted set aside at the time `at`, so that
+    /// [`Graph::bring_back`] can undo it (ADR-035).
+    pub fn set_aside(&mut self, id: &Id, at: i64) -> Result<(), Refusal> {
+        self.entity(id)?;
         self.apply(|next| {
-            let mut doomed = vec![id.clone()];
-            let mut i = 0;
-            while let Some(current) = doomed.get(i).cloned() {
-                doomed.extend(next.owned_children(&current));
-                i += 1;
-            }
-            let doomed: BTreeSet<Id> = doomed.into_iter().collect();
+            let (entities, links) = next.take(id)?;
+            let deleted = Deleted {
+                id: id.clone(),
+                at,
+                entities,
+                links,
+            };
+            next.deleted.insert(id.clone(), deleted);
+            Ok(())
+        })
+    }
+
+    /// Undoes [`Graph::set_aside`] of `id`: the entity, its owned children and their links are as
+    /// they were. Refused when an end would then hold fewer or more than the model allows. A link
+    /// to an entity that is itself set aside comes back with that one; a link to one that is gone
+    /// is left out.
+    pub fn bring_back(&mut self, id: &Id) -> Result<(), Refusal> {
+        self.apply(|next| {
+            let back = next
+                .deleted
+                .remove(id)
+                .filter(|d| !d.entities.is_empty())
+                .ok_or_else(|| Refusal::NoSuchEntity(id.clone()))?;
             let mut touched = BTreeSet::new();
-            next.links.retain(|link| {
-                let parent_gone = doomed.contains(&link.parent);
-                let child_gone = doomed.contains(&link.child);
-                if parent_gone != child_gone {
-                    touched.insert(
-                        if parent_gone {
-                            &link.child
-                        } else {
-                            &link.parent
-                        }
-                        .clone(),
-                    );
+            for entity in back.entities {
+                touched.insert(entity.id().clone());
+                next.entities.insert(entity.id().clone(), entity);
+            }
+            for link in back.links {
+                let Some(gone) = [&link.parent, &link.child]
+                    .into_iter()
+                    .find(|end| !next.entities.contains_key(*end))
+                    .cloned()
+                else {
+                    touched.extend([link.parent.clone(), link.child.clone()]);
+                    next.links.insert(link);
+                    continue;
+                };
+                let waiting = next
+                    .deleted
+                    .values_mut()
+                    .find(|d| d.entities.iter().any(|e| *e.id() == gone));
+                if let Some(other) = waiting {
+                    other.links.insert(link);
                 }
-                !(parent_gone || child_gone)
-            });
-            next.entities.retain(|id, _| !doomed.contains(id));
+            }
             next.check_all(&touched)
         })
+    }
+
+    /// Erases for good what was set aside before the time `before`, and returns it.
+    pub fn erase_deleted(&mut self, before: i64) -> Vec<Deleted> {
+        let old: Vec<Id> = self
+            .deleted
+            .values()
+            .filter(|d| d.at < before)
+            .map(|d| d.id.clone())
+            .collect();
+        old.iter()
+            .filter_map(|id| self.deleted.remove(id))
+            .collect()
+    }
+
+    /// Takes `id`, the children it owns and all their links out of the graph.
+    fn take(&mut self, id: &Id) -> Result<(Vec<Entity>, BTreeSet<Link>), Refusal> {
+        let mut doomed = vec![id.clone()];
+        let mut i = 0;
+        while let Some(current) = doomed.get(i).cloned() {
+            doomed.extend(self.owned_children(&current));
+            i += 1;
+        }
+        let doomed: BTreeSet<Id> = doomed.into_iter().collect();
+        let mut touched = BTreeSet::new();
+        let (gone, kept): (BTreeSet<Link>, BTreeSet<Link>) = std::mem::take(&mut self.links)
+            .into_iter()
+            .partition(|link| doomed.contains(&link.parent) || doomed.contains(&link.child));
+        self.links = kept;
+        for link in &gone {
+            for end in [&link.parent, &link.child] {
+                if !doomed.contains(end) {
+                    touched.insert(end.clone());
+                }
+            }
+        }
+        let entities = doomed
+            .iter()
+            .filter_map(|id| self.entities.remove(id))
+            .collect();
+        self.check_all(&touched)?;
+        Ok((entities, gone))
     }
 
     /// Links an existing entity on `role`. Owned children cannot be attached (1.5).

@@ -301,6 +301,12 @@ fn unknown_permission_fails_closed() {
     assert!(!c.permission("MovieClient", "save").offered());
     c.set_permission(UPDATE_MOVIE, true);
     assert!(c.permission("MovieClient", "save").offered());
+
+    // The server's whole answer: what it does not name is forbidden, not unknown (ADR-035).
+    c.set_permissions(|method| method == "list_movie");
+    assert_eq!(c.permission("MovieClient", "save"), Permission::Forbidden);
+    c.set_permissions(|method| method == "update_movie");
+    assert!(c.permission("MovieClient", "save").offered());
 }
 
 #[test]

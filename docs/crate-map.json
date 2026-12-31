@@ -1,5 +1,5 @@
 {
-  "commit": "71be272438607f9a1d254d8f95585305bb87dc17",
+  "commit": "2b8a2b1e85f6c8b6e9f87708fbbd87cdb53440f3",
   "crates": [
     {
       "binaries": [],
@@ -101,6 +101,22 @@
             "digitalrust-codecs::event-forms",
             "digitalrust-core::events"
           ]
+        },
+        {
+          "id": "digitalrust-axum::client-updates",
+          "name": "Client updates",
+          "paths": [
+            {
+              "file": "crates/digitalrust-axum/src/lib.rs",
+              "path": "digitalrust_axum::updates"
+            },
+            {
+              "file": "crates/digitalrust-axum/src/lib.rs",
+              "path": "digitalrust_axum::HEARTBEAT"
+            }
+          ],
+          "purpose": "Streams to connected clients what changed in a component.",
+          "uses": []
         },
         {
           "id": "digitalrust-axum::diagrams",
@@ -383,6 +399,23 @@
             "digitalrust-core::concepts",
             "digitalrust-core::events",
             "digitalrust-core::foundations",
+            "digitalrust-core::model"
+          ]
+        },
+        {
+          "id": "digitalrust-codecs::deleted-form",
+          "name": "Deleted entities form",
+          "paths": [
+            {
+              "file": "crates/digitalrust-codecs/src/deleted.rs",
+              "path": "digitalrust_codecs::deleted"
+            }
+          ],
+          "purpose": "What a delete set aside, as JSON for a store.",
+          "uses": [
+            "digitalrust-core::concepts",
+            "digitalrust-core::foundations",
+            "digitalrust-core::graph",
             "digitalrust-core::model"
           ]
         },
@@ -766,6 +799,23 @@
           ]
         },
         {
+          "id": "digitalrust-host::upkeep",
+          "name": "Store upkeep",
+          "paths": [
+            {
+              "file": "crates/digitalrust-host/src/upkeep.rs",
+              "path": "digitalrust_host::upkeep"
+            }
+          ],
+          "purpose": "Erases on a timer what was deleted long enough ago.",
+          "uses": [
+            "digitalrust-core::foundations",
+            "digitalrust-core::graph",
+            "digitalrust-runtime::dispatch",
+            "digitalrust-runtime::storage"
+          ]
+        },
+        {
           "id": "digitalrust-host::twin-delivery",
           "name": "Telemetry and twin reports",
           "paths": [
@@ -816,7 +866,8 @@
             "digitalrust-core::rules",
             "digitalrust-runtime::components",
             "digitalrust-runtime::events",
-            "digitalrust-runtime::storage"
+            "digitalrust-runtime::storage",
+            "digitalrust-runtime::watch"
           ]
         },
         {
@@ -895,6 +946,24 @@
           ]
         },
         {
+          "id": "digitalrust-runtime::watch",
+          "name": "Changes for clients",
+          "paths": [
+            {
+              "file": "crates/digitalrust-runtime/src/watch.rs",
+              "path": "digitalrust_runtime::watch"
+            }
+          ],
+          "purpose": "Finds what each committed request changed and tells whoever watches.",
+          "uses": [
+            "digitalrust-core::concepts",
+            "digitalrust-core::events",
+            "digitalrust-core::foundations",
+            "digitalrust-core::graph",
+            "digitalrust-core::model"
+          ]
+        },
+        {
           "id": "digitalrust-runtime::components",
           "name": "Component management",
           "paths": [
@@ -917,7 +986,8 @@
             "digitalrust-runtime::access",
             "digitalrust-runtime::dispatch",
             "digitalrust-runtime::settings",
-            "digitalrust-runtime::storage"
+            "digitalrust-runtime::storage",
+            "digitalrust-runtime::watch"
           ]
         },
         {

@@ -29,6 +29,7 @@
               { "id": "feature-flags", "name": "Feature flags", "purpose": "OpenFeature evaluation over the effective governed settings.", "paths": ["flags"] },
               { "id": "build-replacement", "name": "Build installation and trust", "purpose": "Finds, verifies and starts a replacement build against trusted keys and proofs.", "paths": ["installation", "security"] },
               { "id": "remote-calls", "name": "Calls between machines", "purpose": "Carries calls and events to other machines over HTTP.", "paths": ["remote"] },
+              { "id": "upkeep", "name": "Store upkeep", "purpose": "Erases on a timer what was deleted long enough ago.", "paths": ["upkeep"] },
               { "id": "twin-delivery", "name": "Telemetry and twin reports", "purpose": "Sends technical telemetry to OTLP and reports to the twin host.", "paths": ["telemetry", "twin"] }
             ] },
           { "crate": "digitalrust-axum", "logical": "HTTP adapter", "purpose": "Serves operations, the service description and diagrams over HTTP with Axum and Tower.",
@@ -36,6 +37,7 @@
               { "id": "operations", "name": "Operations over HTTP", "purpose": "Routes public operations to the dispatcher, names callers and describes the service.", "paths": ["router", "Callers", "CALLER_HEADER", "description", "telemetry"] },
               { "id": "components", "name": "Component management over HTTP", "purpose": "Component registration and change packages over HTTP.", "paths": ["components", "components_with", "change_handler", "ChangeHandler"] },
               { "id": "events", "name": "Events over HTTP", "purpose": "Receives events and serves their AsyncAPI description.", "paths": ["events", "event_description", "Receiver"] },
+              { "id": "client-updates", "name": "Client updates", "purpose": "Streams to connected clients what changed in a component.", "paths": ["updates", "HEARTBEAT"] },
               { "id": "diagrams", "name": "Diagrams over HTTP", "purpose": "Saved diagram state, definitions and linked models over HTTP.", "paths": ["diagrams"] }
             ] }
         ] },
@@ -59,6 +61,7 @@
               { "id": "storage", "name": "Storage and queries", "purpose": "Storage operations in one unit of work per request, and typed queries.", "paths": ["persistence", "queries"] },
               { "id": "rules", "name": "Rule evaluation", "purpose": "Evaluates production rules and changes their content while the component runs.", "paths": ["rules", "rule_change"] },
               { "id": "events", "name": "Event publishing", "purpose": "Publishes and subscribes events by type, after commit and across machines.", "paths": ["events"] },
+              { "id": "watch", "name": "Changes for clients", "purpose": "Finds what each committed request changed and tells whoever watches.", "paths": ["watch"] },
               { "id": "components", "name": "Component management", "purpose": "Registers running components and carries calls between them.", "paths": ["components", "network"] },
               { "id": "settings", "name": "Settings", "purpose": "Typed settings, refused at start, with secrets redacted.", "paths": ["configuration"] },
               { "id": "governed-change", "name": "Governed change", "purpose": "Applies L1 change packages to live settings and replaces components on L3 packages.", "paths": ["change", "replacement"] },
@@ -102,6 +105,7 @@
               { "id": "serialization", "name": "Serialization", "purpose": "Picks a codec by media type; the JSON codec.", "paths": ["registry", "json"] },
               { "id": "digests", "name": "Canonical digests", "purpose": "Canonical JSON and SHA-256 digests of documents and files.", "paths": ["digest"] },
               { "id": "event-forms", "name": "Event and evidence forms", "purpose": "Events and evidence as CloudEvents JSON, and their AsyncAPI description.", "paths": ["events", "evidence"] },
+              { "id": "deleted-form", "name": "Deleted entities form", "purpose": "What a delete set aside, as JSON for a store.", "paths": ["deleted"] },
               { "id": "documents", "name": "Manifest and change-package reading", "purpose": "Reads manifests and change packages written as JSON.", "paths": ["manifest", "package"] }
             ] },
           { "crate": "digitalrust-view", "logical": "Diagram views", "purpose": "Diagram views of model elements: occurrences, geometry, presentation, definitions, view state and layout.",

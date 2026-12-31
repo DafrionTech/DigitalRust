@@ -14,3 +14,4 @@ pub mod reporting;
 pub mod rule_change;
 pub mod rules;
 pub mod synchronization;
+pub mod watch;

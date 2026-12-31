@@ -10,17 +10,20 @@ use crate::components::Reference;
 use crate::events::{Bus, Event, EventType};
 use crate::network::{Call, Network, Unreachable};
 use crate::persistence::{Outbox, StorageFailure, WorkError};
+use crate::watch::{self, Observers};
 use digitalrust_core::action_key::ActionKey;
+use digitalrust_core::clock::now_ms;
 use digitalrust_core::concept::{Fields, Value};
 use digitalrust_core::entity::{Kind, Model, Side, ValueType};
-use digitalrust_core::graph::{Graph, Related};
+use digitalrust_core::graph::{Deleted, Graph, Related};
 use digitalrust_core::id::Id;
 use digitalrust_core::operation::{
     Ending, Field, FieldType, Input, Operation, Output, OutputType, Refused, View, id,
 };
 use digitalrust_core::validation::Refusal;
 use std::collections::BTreeMap;
-use std::sync::{Arc, Weak};
+use std::sync::{Arc, RwLock, Weak};
+use std::time::Duration;
 #[cfg(feature = "telemetry")]
 use tracing::Instrument as _;
 
@@ -30,6 +33,9 @@ pub type Method = Arc<dyn Fn(&mut Work<'_>, &Input) -> Result<Output, WorkError>
 /// Rules evaluated on the staged changes: the graph before the request and the graph after it.
 /// A refusal refuses the whole request and keeps none of its changes.
 pub type RulesHook = Box<dyn Fn(&Graph, &mut Graph) -> Result<(), Refusal> + Send + Sync>;
+
+/// How long a deleted entity can be brought back, where its delete can be undone (ADR-034, ADR-035).
+pub const KEEP_DELETED: Duration = Duration::from_secs(30 * 24 * 60 * 60);
 
 /// A controller's methods, and the public operations among them. An operation's method has its name.
 pub struct Controller {
@@ -271,6 +277,46 @@ impl Controller {
             },
         )
     }
+
+    /// Makes the `delete_` of [`Controller::crud`] for `ty` one that can be undone (ADR-035): it
+    /// keeps its name, input and checks, but sets the entity aside, with the children it owns and
+    /// all their links, for [`KEEP_DELETED`]. A new operation `undelete_`, with the same `id`,
+    /// brings all of it back. The host erases what has been aside for longer
+    /// ([`Dispatcher::erase_deleted`]). Panics when the controller has no `delete_` for `ty`: that
+    /// is a defect of the application.
+    pub fn undoable_delete(mut self, ty: &'static str) -> Self {
+        let name = snake(ty);
+        let delete = format!("delete_{name}");
+        let method: Method = Arc::new(move |w, input| {
+            let target = typed_id(w.graph, input, ty)?;
+            w.graph.set_aside(&target, now_ms())?;
+            Ok(Output::Nothing)
+        });
+        assert!(
+            self.methods.insert(delete.clone(), method).is_some(),
+            "{} has no `{delete}` to undo",
+            self.name
+        );
+        let undelete = Operation {
+            name: format!("undelete_{name}"),
+            input: vec![Field::required("id", FieldType::Id)],
+            output: OutputType::Nothing,
+        };
+        self.operation(undelete, move |w, input| {
+            let target = the_id(input);
+            let of_type = w.graph.deleted().any(|d| {
+                d.id == target
+                    && d.entities
+                        .iter()
+                        .any(|e| *e.id() == target && w.graph.model().is_a(e.entity_type(), ty))
+            });
+            if !of_type {
+                return Err(Refusal::NoSuchEntity(target).into());
+            }
+            w.bring_back(&target)?;
+            Ok(Output::Nothing)
+        })
+    }
 }
 
 /// The required `id` of checked input.
@@ -341,6 +387,7 @@ enum NoAnswer {
 pub struct Work<'a> {
     pub graph: &'a mut Graph,
     staged: &'a mut Vec<Event>,
+    returned: &'a mut Vec<Id>,
     source: &'a str,
     controller: &'static str,
     routes: &'a Routes,
@@ -357,6 +404,7 @@ impl<'a> Work<'a> {
                 &mut Work {
                     graph: &mut *self.graph,
                     staged: &mut *self.staged,
+                    returned: &mut *self.returned,
                     source: self.source,
                     controller,
                     routes: self.routes,
@@ -366,6 +414,14 @@ impl<'a> Work<'a> {
             ),
             Route::Peer(call) => self.answer(call).map_err(|_| StorageFailure::Failed.into()),
         }
+    }
+
+    /// Brings a deleted entity back ([`Graph::bring_back`]). The rules do not take it for a new
+    /// one, so its values stay as they were.
+    pub fn bring_back(&mut self, id: &Id) -> Result<(), WorkError> {
+        self.graph.bring_back(id)?;
+        self.returned.push(id.clone());
+        Ok(())
     }
 
     /// Stages an event. It is stored with the request's changes and published to subscribers only
@@ -455,6 +511,7 @@ pub struct Dispatcher<S> {
     source: String,
     bus: Option<Arc<Bus>>,
     event_types: Option<&'static [EventType]>,
+    observers: RwLock<Option<Observers>>,
 }
 
 impl<S: Outbox> Dispatcher<S> {
@@ -470,6 +527,7 @@ impl<S: Outbox> Dispatcher<S> {
             source: String::new(),
             bus: None,
             event_types: None,
+            observers: RwLock::default(),
         }
     }
 
@@ -546,6 +604,24 @@ impl<S: Outbox> Dispatcher<S> {
         self
     }
 
+    /// Tells `observers` what each committed request changes, from now on (ADR-035).
+    pub(crate) fn observed_by(&self, observers: Observers) {
+        *self.observers.write().unwrap_or_else(|e| e.into_inner()) = Some(observers);
+    }
+
+    /// Erases for good what was deleted more than [`KEEP_DELETED`] before `now` (milliseconds since
+    /// the Unix epoch), and returns it, so that the host can delete files it leads to.
+    pub async fn erase_deleted(&self, now: i64) -> Result<Vec<Deleted>, StorageFailure> {
+        let before = now.saturating_sub(KEEP_DELETED.as_millis() as i64);
+        let erased = self
+            .store
+            .transaction(|graph| Ok(graph.erase_deleted(before)));
+        erased.await.map_err(|e| match e {
+            WorkError::Storage(failure) => failure,
+            WorkError::Refused(_) => StorageFailure::Failed,
+        })
+    }
+
     pub fn store(&self) -> &S {
         &self.store
     }
@@ -604,16 +680,24 @@ impl<S: Outbox> Dispatcher<S> {
         let method = &controller.methods[&op.name];
         let (routes, rules, source) = (&self.routes, &self.rules, self.source.as_str());
         let event_types = self.event_types;
+        let observers = self
+            .observers
+            .read()
+            .unwrap_or_else(|e| e.into_inner())
+            .clone();
+        let mut changes = Vec::new();
         let mut calls = Calls::default();
         let ended = loop {
             (calls.asked, calls.unavailable) = (0, None);
             let transaction = self.store.transaction_with_events(|graph, staged| {
                 // shortcut: the rules compare against a full copy of the graph; keep a change log instead when graphs grow.
                 let before = graph.clone();
+                let mut returned = Vec::new();
                 let output = method(
                     &mut Work {
                         graph: &mut *graph,
                         staged,
+                        returned: &mut returned,
                         source,
                         controller: controller.name,
                         routes,
@@ -626,17 +710,31 @@ impl<S: Outbox> Dispatcher<S> {
                     return Err(StorageFailure::Failed.into());
                 }
                 let output = output?;
+                // What came back was there before, as far as the rules are concerned.
+                let mut known = None;
+                for id in &returned {
+                    known
+                        .get_or_insert_with(|| before.clone())
+                        .bring_back(id)
+                        .ok();
+                }
+                let known = known.as_ref().unwrap_or(&before);
                 #[cfg(feature = "telemetry")]
                 tracing::info_span!(target: "digitalrust.telemetry", "digitalrust.rules")
-                    .in_scope(|| rules(&before, graph))?;
+                    .in_scope(|| rules(known, graph))?;
                 #[cfg(not(feature = "telemetry"))]
-                rules(&before, graph)?;
+                rules(known, graph)?;
                 if event_types.is_some_and(|types| {
                     staged
                         .iter()
                         .any(|event| !types.iter().any(|ty| ty.accepts(event)))
                 }) {
                     return Err(StorageFailure::Failed.into());
+                }
+                // Asked inside the unit of work: a client that begins to watch after this reads its
+                // view after this commit, as a store runs one unit of work at a time.
+                if observers.as_ref().is_some_and(Observers::any) {
+                    changes = watch::changes(&before, graph);
                 }
                 Ok(output)
             });
@@ -670,6 +768,9 @@ impl<S: Outbox> Dispatcher<S> {
                 // Only committed events are published; a failing subscriber is isolated by the bus (2.7, 2.8).
                 if let Some(bus) = &self.bus {
                     events.iter().for_each(|e| bus.publish(e));
+                }
+                if let Some(observers) = &observers {
+                    observers.tell(changes);
                 }
                 Ending::Result(output)
             }

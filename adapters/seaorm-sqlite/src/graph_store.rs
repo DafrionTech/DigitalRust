@@ -3,13 +3,15 @@
 //! One table per concrete entity type, a column per value, a foreign-key column for each to-one
 //! parent role (nullable when the role is optional), and a join table for every other relationship.
 //! Foreign keys are checked at commit, so a request's rows are written in any order.
+//! A deleted entity that can be brought back is one row of a table of its own, as JSON (ADR-035).
 //! A request's staged events become rows of one outbox table, as CloudEvents JSON, in the same transaction (2.7).
 
 use crate::{SqliteStore, StoreError};
+use digitalrust_codecs::deleted;
 use digitalrust_codecs::events::{from_cloudevent, to_cloudevent};
 use digitalrust_core::concept::Value;
 use digitalrust_core::entity::{EntityType, Model, Relationship, Side, ValueType};
-use digitalrust_core::graph::{Graph, Link};
+use digitalrust_core::graph::{Deleted, Graph, Link};
 use digitalrust_core::id::Id;
 use digitalrust_runtime::events::Event;
 use digitalrust_runtime::persistence::{Outbox, StorageFailure, Store, WorkError};
@@ -71,6 +73,10 @@ impl GraphStore {
             "CREATE TABLE IF NOT EXISTS {OUTBOX} (\"seq\" INTEGER PRIMARY KEY AUTOINCREMENT, \
              \"source\" TEXT NOT NULL, \"id\" TEXT NOT NULL, \"envelope\" TEXT NOT NULL, \
              \"sent\" INTEGER NOT NULL DEFAULT 0, UNIQUE (\"source\", \"id\"))"
+        ));
+        statements.push(format!(
+            "CREATE TABLE IF NOT EXISTS {DELETED} (\"id\" TEXT PRIMARY KEY NOT NULL, \
+             \"at\" INTEGER NOT NULL, \"content\" TEXT NOT NULL)"
         ));
         statements
     }
@@ -168,7 +174,19 @@ impl GraphStore {
                 });
             }
         }
-        Ok(Graph::restore(self.model, entities, links))
+        let mut aside = Vec::new();
+        let sql = format!("SELECT \"id\", \"at\", \"content\" FROM {DELETED}");
+        for row in tx.query_all(statement(sql, [])).await? {
+            let id = Id::from_text(row.try_get::<String>("", "id")?);
+            let content: String = row.try_get("", "content")?;
+            aside.push(deleted::from_json(
+                self.model,
+                id,
+                row.try_get("", "at")?,
+                &content,
+            ));
+        }
+        Ok(Graph::restore(self.model, entities, links).with_deleted(aside))
     }
 
     fn rows(&self, graph: &Graph) -> BTreeMap<Id, Row> {
@@ -275,6 +293,36 @@ impl GraphStore {
             ];
             tx.execute(statement(sql, ids)).await?;
         }
+        self.write_deleted(tx, before, after).await
+    }
+
+    async fn write_deleted(
+        &self,
+        tx: &impl ConnectionTrait,
+        before: &Graph,
+        after: &Graph,
+    ) -> Result<(), DbErr> {
+        let by_id = |graph: &'_ Graph| -> BTreeMap<Id, Deleted> {
+            let aside = graph.deleted().map(|d| (d.id.clone(), d.clone()));
+            aside.collect()
+        };
+        let (old, new) = (by_id(before), by_id(after));
+        for id in old.keys().filter(|id| !new.contains_key(*id)) {
+            let sql = format!("DELETE FROM {DELETED} WHERE \"id\" = ?");
+            tx.execute(statement(sql, [Sql::from(id.as_str())])).await?;
+        }
+        for (id, d) in new.iter().filter(|(id, d)| old.get(*id) != Some(*d)) {
+            let sql = format!(
+                "INSERT INTO {DELETED} (\"id\", \"at\", \"content\") VALUES (?, ?, ?) \
+                 ON CONFLICT (\"id\") DO UPDATE SET \"at\" = excluded.\"at\", \"content\" = excluded.\"content\""
+            );
+            let row = [
+                Sql::from(id.as_str()),
+                Sql::from(d.at),
+                Sql::from(deleted::to_json(self.model, d)),
+            ];
+            tx.execute(statement(sql, row)).await?;
+        }
         Ok(())
     }
 
@@ -364,6 +412,9 @@ impl Outbox for GraphStore {
 /// Committed events, in commit order, until a network acknowledges them.
 // shortcut: sent rows are kept forever; prune them when the outbox grows.
 const OUTBOX: &str = "\"digitalrust_outbox\"";
+
+/// Deleted entities that can still be brought back, until they are erased.
+const DELETED: &str = "\"digitalrust_deleted\"";
 
 fn kind(error: DbErr) -> StorageFailure {
     StoreError(error).kind()
