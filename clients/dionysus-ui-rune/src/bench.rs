@@ -1,6 +1,6 @@
 //! `--bench` for the graph galleries: frame timing in a real window, then one line on stdout.
 
-use std::sync::Mutex;
+use std::sync::{Mutex, OnceLock};
 use std::time::Instant;
 
 use rune::{FrameEncoded, FrameOutcome};
@@ -9,6 +9,14 @@ use rune::{FrameEncoded, FrameOutcome};
 pub const FRAMES: usize = 300;
 /// (frame start, build + encode ms) of each drawn frame.
 static DRAWN: Mutex<Vec<(Instant, f64)>> = Mutex::new(Vec::new());
+
+/// When `main` began, if it said so.
+static START: OnceLock<Instant> = OnceLock::new();
+
+/// Called first in `main`, so the report can say how long the first frame took to appear.
+pub fn start() {
+    START.get_or_init(Instant::now);
+}
 
 /// Frames recorded so far.
 pub fn drawn() -> usize {
@@ -43,6 +51,10 @@ fn report(frames: &[(Instant, f64)]) {
     let steady = &frames[frames.len().min(30)..];
     let cost: Vec<f64> = steady.iter().map(|f| f.1).collect();
     let gaps: Vec<f64> = steady.windows(2).map(|w| (w[1].0 - w[0].0).as_secs_f64() * 1000.0).collect();
+    // Window, GPU and first frame up to its encoding; not the loader before `main`, nor the present.
+    if let (Some(start), Some((began, cost))) = (START.get(), frames.first()) {
+        println!("bench: main to first frame encoded {:.0} ms", (*began - *start).as_secs_f64() * 1000.0 + cost);
+    }
     println!(
         "bench: {} frames; build+encode ms p50 {:.2} p95 {:.2}; frame interval ms p50 {:.2} p95 {:.2}; peak RSS {}",
         steady.len(),

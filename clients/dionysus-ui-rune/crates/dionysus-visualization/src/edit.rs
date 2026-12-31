@@ -637,6 +637,42 @@ mod tests {
         assert_eq!(q.log[3].describe(), "Rename Cache to Memo. Stale: the model is at revision 15. Nothing changed.");
     }
 
+    /// What a host saves and exports: the same bytes whatever order the moves were made in, and the
+    /// saved layout, read back, lays out the same.
+    #[test]
+    fn a_saved_layout_and_its_drawing_are_the_same_bytes_every_time() {
+        use digitalrust_view::{DIAGRAM_DEFINITION_SCHEMA_VERSION, DiagramViewState, DiagramViewStateFields};
+        let g = crate::fixtures::small();
+        let view = ViewId::new("urn:digitalrust:test:diagram:small").expect("a view id");
+        let to = [("n-01", pt(10.5, -20.0)), ("n-04", pt(300.0, 40.25)), ("n-06", pt(-7.0, 90.0))];
+        let made = |order: &[usize]| {
+            let mut m = Moves::default();
+            for &i in order {
+                m.move_node(&g, to[i].0, to[i].1).expect("a known node");
+            }
+            m
+        };
+        let json = |m: &Moves| {
+            let fields = DiagramViewStateFields { schema_version: DIAGRAM_DEFINITION_SCHEMA_VERSION, pins: m.pins(&view, "test", "Node"), collapsed: Default::default(), hidden: Default::default() };
+            serde_json::to_string(&DiagramViewState::new(fields).expect("within limits")).expect("serializes")
+        };
+        let drawn = |m: &Moves| {
+            let mut l = layout(&g);
+            m.apply(&g, &mut l);
+            crate::class::svg(&g, &l, &crate::labels(&g, &l))
+        };
+        let (a, b) = (made(&[0, 1, 2]), made(&[2, 0, 1]));
+        assert_eq!(json(&a), json(&b));
+        assert_eq!(drawn(&a), drawn(&b));
+
+        let state: DiagramViewState = serde_json::from_str(&json(&a)).expect("reads back");
+        let mut again = Moves::default();
+        assert_eq!(again.load_pins(state.pins(), g.nodes.iter().map(|n| n.id.as_str()), &view, "test", "Node"), 3);
+        assert_eq!(again, a);
+        assert_eq!(json(&again), json(&a));
+        assert_eq!(drawn(&again), drawn(&a));
+    }
+
     #[test]
     fn a_renamed_node_makes_a_waiting_proposal_stale() {
         let old = graph();
