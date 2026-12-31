@@ -757,7 +757,8 @@ editing any of these through the canvas, a screen reader pass, and frame timing 
   must join a valve and a stock or cloud; links of kind `influence` (dashed arrow) run from a
   stock, flow or auxiliary to a flow or auxiliary; anything else is refused with a message.
   Columns are ranked by material flow only; an influence against it runs over the top; a
-  component with no material flow sits one column left of what it influences. Budgets as notes:
+  component with no material flow sits one column left of what it influences, or right of its
+  source if it influences nothing; material that returns does not rank its elements (#237). Budgets as notes:
   8 stocks, 12 flows, 1 sector, 24 links. Legend says each shape and line in words.
 - **Not in the #74 tracker**: `Notation::issue` returns 0 for it; the catalogue example says
   "added after the tracker". Its saved diagram type is `stock_flow` by the existing key rule; no
@@ -1070,6 +1071,34 @@ bar cuts the link, lets time pass and changes the theme. `bash evidence.sh` capt
 | Screenshot regression reference | **Shown** | `tests/visual.rs`, six scenes |
 | Time to build and lay out a frame while the map zooms, without drawing | **Measured** | Median 2 ms for the exercise, 10 ms with 400 more people, 28 ms with 2,000; release build, headless, cloud machine, 120 frames each |
 | Live data, a real base map, frame times in a window, touch, a real screen reader, a design review | **Not checked** | |
+
+## System dynamics study (DigitalRust #237, ADR-037 proposed)
+
+`cargo run --example diagram_catalogue`, group "System dynamics", or
+`cargo run --bin dionysus-architecture-gallery -- --scene study-light`. All data is synthetic or
+invented: the licensing fixture carries the issue's stated figures and values read off its drawings,
+the reservoir is made up.
+
+| Check | Result | Evidence |
+|---|---|---|
+| The issue's numbers at months 12, 24 and 42 for all three scenarios; peaks fixed while the cursor moves | **Shown** | `study/tests.rs`, through the public API |
+| A KPI shows its model part, and an element of the model its KPIs, by the same ids | **Shown** | `study/tests.rs`; `keys_move_the_time_and_selections_go_both_ways` in `src/study_view.rs`; `study-selected-light.png` |
+| Each of the 16 concepts draws at widths 360, 420, 640 and 940 without overlap or cut text | **Shown** | `study/tests.rs`; `evidence/visual/study-*.png`; `evidence/study/*.svg` |
+| A hypothesis says so in the figure, in the SVG and in its title; an unsupported conclusion reads "not established" | **Shown** | `study/tests.rs`; `zoom_stays_narrow_reflows_and_every_view_exports` |
+| Missing values read "unknown" and are never drawn as 0 | **Shown** | `study/tests.rs`; `study-unknowns-light.png` |
+| Keyboard: Tab and Return select, `[` and `]` step the time, arrows on the slider, `+` zooms, Escape clears | **Shown** | Tests in `src/study_view.rs`, headless |
+| A narrow window: plots shrink, the model becomes an indented list | **Shown** | `study-light-narrow.png`; `evidence/study/*-narrow.svg` |
+| High-resolution PNG with title, standing, scenario, time, units, evidence and legend | **Shown** | `evidence/study/comparison-3x.png`, Rune's headless capture at three times the size |
+| A second domain on the same components | **Shown** | `study-reservoir-light.png` |
+| Screenshot regression reference | **Shown** | `tests/visual.rs`, 20 captures |
+| A real study, a host or server that sends one, a PNG button in the app, dark-theme references, a real screen reader, touch, a design review | **Not checked** | |
+
+- Lapse and cash are known for the 18-post scenario only; for the others they are unknown. The cash
+  line is read off a drawing to about €5k.
+- The issue gives no levels over time for the licensing stocks, so none is shown; the reservoir shows
+  levels, all assumptions. Nothing is animated.
+- "Attempted cases" is a stock this fixture adds, because stock and flow notation has no branch from
+  one flow to another. The figure says so.
 
 ## Known limits in this client (marked `shortcut:` in the code)
 

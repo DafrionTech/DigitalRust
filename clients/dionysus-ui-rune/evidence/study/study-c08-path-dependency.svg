@@ -1,0 +1,148 @@
+<svg xmlns="http://www.w3.org/2000/svg" version="1.1" viewBox="-16.0 -16.0 972.0 802.0" width="972" height="802" font-family="sans-serif"><title>line chart: Hypothesis: 08 Path dependency: same final staffing, different history</title>
+<rect x="-16.0" y="-16.0" width="972.0" height="802.0" fill="white"/>
+<g><title>08 Path dependency: same final staffing, different history</title>
+<text x="0.0" y="16.2" font-size="15" text-anchor="start" font-weight="bold" fill="#111">08 Path dependency: same final staffing, different history</text>
+</g>
+<g><title>ILLUSTRATIVE HYPOTHESIS, NOT A FINDING</title><rect x="0.0" y="26.0" width="267.0" height="21.0" rx="6" fill="none" stroke="#777" stroke-width="1.2" stroke-dasharray="4,4"/>
+<text x="8.0" y="40.0" font-size="10" text-anchor="start" font-weight="bold" fill="#a33">ILLUSTRATIVE HYPOTHESIS, NOT A FINDING</text>
+</g>
+<g><title>Synthetic data, not a forecast.</title>
+<text x="0.0" y="64.8" font-size="11" text-anchor="start" font-weight="bold" fill="#a33">Synthetic data, not a forecast.</text>
+</g>
+<g><title>No change: 200 runs, failed runs not reported</title>
+<text x="18.0" y="84.7" font-size="10.5" text-anchor="start" fill="#111">No change: 200 runs, failed runs not reported</text>
+</g>
+<g><title>New case system, 18 posts (selected): 200 runs, failed runs not reported</title>
+<text x="18.0" y="104.7" font-size="10.5" text-anchor="start" font-weight="bold" fill="#111">New case system, 18 posts (selected): 200 runs, failed runs not reported</text>
+</g>
+<g><title>New case system, 20 posts: 200 runs, failed runs not reported</title>
+<text x="18.0" y="124.7" font-size="10.5" text-anchor="start" fill="#111">New case system, 20 posts: 200 runs, failed runs not reported</text>
+</g>
+<g><title>Selected: New case system, 18 posts, month 12. Start (month 0): date not supplied; the drawings put the end of 2028 at about month 24.</title>
+<text x="0.0" y="144.7" font-size="10.5" text-anchor="start" fill="#111">Selected: New case system, 18 posts, month 12. Start (month 0): date not supplied; the drawings put the end of 2028 at about month 24.</text>
+</g>
+<g><title>↑ Open cases (no unit)</title>
+<text x="0.0" y="168.7" font-size="10.5" text-anchor="start" font-weight="bold" fill="#111">↑ Open cases (no unit)</text>
+</g>
+<g><title>Same staffing in both: from 43 to 98</title><rect x="430.4" y="211.0" width="468.6" height="300.0" rx="6" fill="#f3f3f3" stroke="#aaa" stroke-width="1.2"/>
+</g>
+<g><title>0 </title>
+<text x="56.0" y="514.2" font-size="9" text-anchor="end" fill="#555">0</text>
+</g>
+<g><title>20 </title>
+<text x="56.0" y="439.1" font-size="9" text-anchor="end" fill="#555">20</text>
+</g>
+<g><title>40 </title>
+<text x="56.0" y="364.1" font-size="9" text-anchor="end" fill="#555">40</text>
+</g>
+<g><title>60 </title>
+<text x="56.0" y="289.1" font-size="9" text-anchor="end" fill="#555">60</text>
+</g>
+<g><title>80 </title>
+<text x="56.0" y="214.1" font-size="9" text-anchor="end" fill="#555">80</text>
+</g>
+<g><title>Time (no unit) 0</title>
+<text x="64.0" y="530.2" font-size="9" text-anchor="middle" fill="#555">0</text>
+</g>
+<g><title>Time (no unit) 20</title>
+<text x="234.4" y="530.2" font-size="9" text-anchor="middle" fill="#555">20</text>
+</g>
+<g><title>Time (no unit) 40</title>
+<text x="404.8" y="530.2" font-size="9" text-anchor="middle" fill="#555">40</text>
+</g>
+<g><title>Time (no unit) 60</title>
+<text x="575.2" y="530.2" font-size="9" text-anchor="middle" fill="#555">60</text>
+</g>
+<g><title>Time (no unit) 80</title>
+<text x="745.6" y="530.2" font-size="9" text-anchor="middle" fill="#555">80</text>
+</g>
+<g><title>Time (no unit) 100</title>
+<text x="916.0" y="530.2" font-size="9" text-anchor="middle" fill="#555">100</text>
+</g>
+<g><title>early hire</title>
+<text x="183.3" y="205.1" font-size="9" text-anchor="middle" font-weight="bold" fill="#111">early hire</text>
+</g>
+<g><title>late hire</title>
+<text x="430.4" y="191.1" font-size="9" text-anchor="middle" font-weight="bold" fill="#111">late hire</text>
+</g>
+<g><title>→ Time (no unit)</title>
+<text x="0.0" y="550.7" font-size="10.5" text-anchor="start" font-weight="bold" fill="#111">→ Time (no unit)</text>
+</g>
+<g><title>Early hire: 6 sampled points; the line only joins them (assumption)</title>
+<text x="22.0" y="570.7" font-size="10.5" text-anchor="start" fill="#111">Early hire: 6 sampled points; the line only joins them (assumption)</text>
+</g>
+<g><title>Late hire, dashed: 6 sampled points; the line only joins them (assumption)</title>
+<text x="22.0" y="590.7" font-size="10.5" text-anchor="start" fill="#111">Late hire, dashed: 6 sampled points; the line only joins them (assumption)</text>
+</g>
+<g><title>Same staffing in both, 43 to 98. At its end Early hire and Late hire differ by 38 (derived).</title>
+<text x="0.0" y="610.7" font-size="10.5" text-anchor="start" fill="#111">Same staffing in both, 43 to 98. At its end Early hire and Late hire differ by 38 (derived).</text>
+</g>
+<g><title>NOT ESTABLISHED: that the difference stays. It is what is left at the review, not proof of a permanent effect.</title>
+<text x="0.0" y="634.7" font-size="10.5" text-anchor="start" font-weight="bold" fill="#a33">NOT ESTABLISHED: that the difference stays. It is what is left at the review, not proof of a permanent effect.</text>
+</g>
+<g><title>The curves are drawn by hand on scales of 0 to 100 without a unit. No experiment produced them.</title>
+<text x="0.0" y="654.7" font-size="10.5" text-anchor="start" fill="#111">The curves are drawn by hand on scales of 0 to 100 without a unit. No experiment produced them.</text>
+</g>
+<g><title>Source: synthetic experiment, 200 runs per scenario, seed 1. Values are stated in issue #237 or read off the line in the drawings of issue #237, so the lapse and cash lines are approximate away from month 12. Model structure, equations and bindings are hand-made. Model municipal-licensing, version issue-237, fixture made 2026-12-31.</title>
+<text x="0.0" y="673.3" font-size="9.5" text-anchor="start" fill="#555">Source: synthetic experiment, 200 runs per scenario, seed 1. Values are stated in issue #237 or read off the line in the drawings of issue #237, so the lapse and cash lines are</text>
+<text x="0.0" y="687.3" font-size="9.5" text-anchor="start" fill="#555">approximate away from month 12. Model structure, equations and bindings are hand-made. Model municipal-licensing, version issue-237, fixture made 2026-12-31.</text>
+</g>
+<g><title>Legend</title>
+<text x="0.0" y="718.7" font-size="10.5" text-anchor="start" font-weight="bold" fill="#111">Legend</text>
+</g>
+<g><title>hollow mark: an assumption or a default</title>
+<text x="36.0" y="738.0" font-size="10" text-anchor="start" fill="#555">hollow mark: an assumption or a default</text>
+</g>
+<g><title>shaded area: the named interval</title>
+<text x="506.0" y="738.0" font-size="10" text-anchor="start" fill="#555">shaded area: the named interval</text>
+</g>
+<polyline points="64.0,511.0 916.0,511.0" fill="none" stroke="#333" stroke-width="1.2"><title>0 </title></polyline>
+<polyline points="59.0,436.0 64.0,436.0" fill="none" stroke="#333" stroke-width="1.2"><title>20 </title></polyline>
+<polyline points="59.0,361.0 64.0,361.0" fill="none" stroke="#333" stroke-width="1.2"><title>40 </title></polyline>
+<polyline points="59.0,286.0 64.0,286.0" fill="none" stroke="#333" stroke-width="1.2"><title>60 </title></polyline>
+<polyline points="59.0,211.0 64.0,211.0" fill="none" stroke="#333" stroke-width="1.2"><title>80 </title></polyline>
+<polyline points="183.3,209.0 183.3,217.0" fill="none" stroke="#333" stroke-width="1.2"><title>early hire</title></polyline>
+<polyline points="183.3,505.0 183.3,517.0" fill="none" stroke="#333" stroke-width="1.2"><title>early hire</title></polyline>
+<polyline points="430.4,195.0 430.4,217.0" fill="none" stroke="#333" stroke-width="1.2"><title>late hire</title></polyline>
+<polyline points="430.4,505.0 430.4,517.0" fill="none" stroke="#333" stroke-width="1.2"><title>late hire</title></polyline>
+<polyline points="64.0,372.2 183.3,323.5 302.6,361.0 430.4,413.5 660.4,443.5 899.0,462.2" fill="none" stroke="#333" stroke-width="1.2"><title>Early hire</title></polyline>
+<polyline points="64.0,372.2 183.3,286.0 302.6,229.8 430.4,211.0 660.4,256.0 899.0,319.8" fill="none" stroke="#333" stroke-width="1.2" stroke-dasharray="4,3"><title>Late hire</title></polyline>
+<g><title>Mark of No change</title><polygon points="10.0,81.0 10.0,81.5 9.9,82.0 9.7,82.5 9.5,83.0 9.2,83.4 8.8,83.8 8.4,84.2 8.0,84.5 7.5,84.7 7.0,84.9 6.5,85.0 6.0,85.0 5.5,85.0 5.0,84.9 4.5,84.7 4.0,84.5 3.6,84.2 3.2,83.8 2.8,83.4 2.5,83.0 2.3,82.5 2.1,82.0 2.0,81.5 2.0,81.0 2.0,80.5 2.1,80.0 2.3,79.5 2.5,79.0 2.8,78.6 3.2,78.2 3.6,77.8 4.0,77.5 4.5,77.3 5.0,77.1 5.5,77.0 6.0,77.0 6.5,77.0 7.0,77.1 7.5,77.3 8.0,77.5 8.4,77.8 8.8,78.2 9.2,78.6 9.5,79.0 9.7,79.5 9.9,80.0 10.0,80.5" fill="#7a7a7a" stroke="#333" stroke-width="1.2"/>
+</g>
+<g><title>Mark of New case system, 18 posts</title><polygon points="6.0,96.0 11.0,101.0 6.0,106.0 1.0,101.0" fill="#fbe9e3" stroke="#c4502f" stroke-width="1.2"/>
+</g>
+<g><title>Mark of New case system, 20 posts</title><rect x="2.0" y="117.0" width="8.0" height="8.0" rx="2" fill="#bdbdbd" stroke="#333" stroke-width="1.2"/>
+</g>
+<g><title>Early hire, Time (no unit) 0: 37</title><polygon points="67.5,372.2 67.5,372.7 67.4,373.2 67.2,373.6 67.0,374.0 66.8,374.4 66.5,374.7 66.1,375.0 65.8,375.3 65.3,375.5 64.9,375.6 64.5,375.7 64.0,375.8 63.5,375.7 63.1,375.6 62.7,375.5 62.2,375.3 61.9,375.0 61.5,374.7 61.2,374.4 61.0,374.0 60.8,373.6 60.6,373.2 60.5,372.7 60.5,372.2 60.5,371.8 60.6,371.3 60.8,370.9 61.0,370.5 61.2,370.1 61.5,369.8 61.9,369.5 62.2,369.2 62.7,369.0 63.1,368.9 63.5,368.8 64.0,368.8 64.5,368.8 64.9,368.9 65.3,369.0 65.8,369.2 66.1,369.5 66.5,369.8 66.8,370.1 67.0,370.5 67.2,370.9 67.4,371.3 67.5,371.8" fill="#ffffff" stroke="#333" stroke-width="1.2"/>
+</g>
+<g><title>Early hire, Time (no unit) 14: 50</title><polygon points="186.8,323.5 186.8,324.0 186.7,324.4 186.5,324.8 186.3,325.2 186.1,325.6 185.8,326.0 185.4,326.3 185.0,326.5 184.6,326.7 184.2,326.9 183.7,327.0 183.3,327.0 182.8,327.0 182.4,326.9 181.9,326.7 181.5,326.5 181.1,326.3 180.8,326.0 180.5,325.6 180.2,325.2 180.0,324.8 179.9,324.4 179.8,324.0 179.8,323.5 179.8,323.0 179.9,322.6 180.0,322.2 180.2,321.8 180.5,321.4 180.8,321.0 181.1,320.7 181.5,320.5 181.9,320.3 182.4,320.1 182.8,320.0 183.3,320.0 183.7,320.0 184.2,320.1 184.6,320.3 185.0,320.5 185.4,320.7 185.8,321.0 186.1,321.4 186.3,321.8 186.5,322.2 186.7,322.6 186.8,323.0" fill="#ffffff" stroke="#333" stroke-width="1.2"/>
+</g>
+<g><title>Early hire, Time (no unit) 28: 40</title><polygon points="306.1,361.0 306.0,361.5 305.9,361.9 305.8,362.3 305.6,362.8 305.3,363.1 305.0,363.5 304.7,363.8 304.3,364.0 303.9,364.2 303.5,364.4 303.0,364.5 302.6,364.5 302.1,364.5 301.7,364.4 301.2,364.2 300.8,364.0 300.4,363.8 300.1,363.5 299.8,363.1 299.5,362.8 299.3,362.3 299.2,361.9 299.1,361.5 299.1,361.0 299.1,360.5 299.2,360.1 299.3,359.7 299.5,359.2 299.8,358.9 300.1,358.5 300.4,358.2 300.8,358.0 301.2,357.8 301.7,357.6 302.1,357.5 302.6,357.5 303.0,357.5 303.5,357.6 303.9,357.8 304.3,358.0 304.7,358.2 305.0,358.5 305.3,358.9 305.6,359.2 305.8,359.7 305.9,360.1 306.0,360.5" fill="#ffffff" stroke="#333" stroke-width="1.2"/>
+</g>
+<g><title>Early hire, Time (no unit) 43: 26</title><polygon points="433.9,413.5 433.8,414.0 433.7,414.4 433.6,414.8 433.4,415.2 433.1,415.6 432.8,416.0 432.5,416.3 432.1,416.5 431.7,416.7 431.3,416.9 430.8,417.0 430.4,417.0 429.9,417.0 429.5,416.9 429.0,416.7 428.6,416.5 428.2,416.3 427.9,416.0 427.6,415.6 427.3,415.2 427.1,414.8 427.0,414.4 426.9,414.0 426.9,413.5 426.9,413.0 427.0,412.6 427.1,412.2 427.3,411.8 427.6,411.4 427.9,411.0 428.2,410.7 428.6,410.5 429.0,410.3 429.5,410.1 429.9,410.0 430.4,410.0 430.8,410.0 431.3,410.1 431.7,410.3 432.1,410.5 432.5,410.7 432.8,411.0 433.1,411.4 433.4,411.8 433.6,412.2 433.7,412.6 433.8,413.0" fill="#ffffff" stroke="#333" stroke-width="1.2"/>
+</g>
+<g><title>Early hire, Time (no unit) 70: 18</title><polygon points="663.9,443.5 663.9,444.0 663.8,444.4 663.6,444.8 663.4,445.2 663.2,445.6 662.9,446.0 662.5,446.3 662.1,446.5 661.7,446.7 661.3,446.9 660.9,447.0 660.4,447.0 659.9,447.0 659.5,446.9 659.1,446.7 658.6,446.5 658.3,446.3 657.9,446.0 657.6,445.6 657.4,445.2 657.2,444.8 657.0,444.4 656.9,444.0 656.9,443.5 656.9,443.0 657.0,442.6 657.2,442.2 657.4,441.8 657.6,441.4 657.9,441.0 658.3,440.7 658.6,440.5 659.1,440.3 659.5,440.1 659.9,440.0 660.4,440.0 660.9,440.0 661.3,440.1 661.7,440.3 662.1,440.5 662.5,440.7 662.9,441.0 663.2,441.4 663.4,441.8 663.6,442.2 663.8,442.6 663.9,443.0" fill="#ffffff" stroke="#333" stroke-width="1.2"/>
+</g>
+<g><title>Early hire, Time (no unit) 98: 13</title><polygon points="902.5,462.2 902.4,462.7 902.3,463.2 902.2,463.6 902.0,464.0 901.7,464.4 901.4,464.7 901.1,465.0 900.7,465.3 900.3,465.5 899.9,465.6 899.4,465.7 899.0,465.8 898.5,465.7 898.1,465.6 897.6,465.5 897.2,465.3 896.8,465.0 896.5,464.7 896.2,464.4 895.9,464.0 895.7,463.6 895.6,463.2 895.5,462.7 895.5,462.2 895.5,461.8 895.6,461.3 895.7,460.9 895.9,460.5 896.2,460.1 896.5,459.8 896.8,459.5 897.2,459.2 897.6,459.0 898.1,458.9 898.5,458.8 899.0,458.8 899.4,458.8 899.9,458.9 900.3,459.0 900.7,459.2 901.1,459.5 901.4,459.8 901.7,460.1 902.0,460.5 902.2,460.9 902.3,461.3 902.4,461.8" fill="#ffffff" stroke="#333" stroke-width="1.2"/>
+</g>
+<g><title>Late hire, Time (no unit) 0: 37</title><polygon points="64.0,367.8 68.5,372.2 64.0,376.8 59.5,372.2" fill="#ffffff" stroke="#333" stroke-width="1.2"/>
+</g>
+<g><title>Late hire, Time (no unit) 14: 60</title><polygon points="183.3,281.5 187.8,286.0 183.3,290.5 178.8,286.0" fill="#ffffff" stroke="#333" stroke-width="1.2"/>
+</g>
+<g><title>Late hire, Time (no unit) 28: 75</title><polygon points="302.6,225.2 307.1,229.8 302.6,234.2 298.1,229.8" fill="#ffffff" stroke="#333" stroke-width="1.2"/>
+</g>
+<g><title>Late hire, Time (no unit) 43: 80</title><polygon points="430.4,206.5 434.9,211.0 430.4,215.5 425.9,211.0" fill="#ffffff" stroke="#333" stroke-width="1.2"/>
+</g>
+<g><title>Late hire, Time (no unit) 70: 68</title><polygon points="660.4,251.5 664.9,256.0 660.4,260.5 655.9,256.0" fill="#ffffff" stroke="#333" stroke-width="1.2"/>
+</g>
+<g><title>Late hire, Time (no unit) 98: 51</title><polygon points="899.0,315.2 903.5,319.8 899.0,324.2 894.5,319.8" fill="#ffffff" stroke="#333" stroke-width="1.2"/>
+</g>
+<g><title>Mark of Early hire</title><polygon points="12.0,567.0 12.0,567.5 11.9,568.0 11.7,568.5 11.5,569.0 11.2,569.4 10.8,569.8 10.4,570.2 10.0,570.5 9.5,570.7 9.0,570.9 8.5,571.0 8.0,571.0 7.5,571.0 7.0,570.9 6.5,570.7 6.0,570.5 5.6,570.2 5.2,569.8 4.8,569.4 4.5,569.0 4.3,568.5 4.1,568.0 4.0,567.5 4.0,567.0 4.0,566.5 4.1,566.0 4.3,565.5 4.5,565.0 4.8,564.6 5.2,564.2 5.6,563.8 6.0,563.5 6.5,563.3 7.0,563.1 7.5,563.0 8.0,563.0 8.5,563.0 9.0,563.1 9.5,563.3 10.0,563.5 10.4,563.8 10.8,564.2 11.2,564.6 11.5,565.0 11.7,565.5 11.9,566.0 12.0,566.5" fill="#ffffff" stroke="#333" stroke-width="1.2"/>
+</g>
+<g><title>Mark of Late hire</title><polygon points="8.0,582.0 13.0,587.0 8.0,592.0 3.0,587.0" fill="#ffffff" stroke="#333" stroke-width="1.2"/>
+</g>
+<g><title>hollow mark: an assumption or a default</title><rect x="0.0" y="729.0" width="26.0" height="10.0" rx="2" fill="#ffffff" stroke="#333" stroke-width="1.2"/>
+</g>
+<g><title>shaded area: the named interval</title><rect x="470.0" y="729.0" width="26.0" height="10.0" rx="2" fill="#ffffff" stroke="#333" stroke-width="1.2"/>
+</g>
+</svg>

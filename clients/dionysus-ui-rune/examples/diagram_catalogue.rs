@@ -11,7 +11,7 @@
 //! twin as Dafrion Core drew it ([`eurocom`]); a type EuroCom cannot show says why instead.
 //! Headless: `-- --scene KEY --snap out.png`, KEY a type's key (`flowchart`, `swimlane`,
 //! `gantt`, `sankey`, …, `uml`, `er`), or `eurocom-KEY` for its EuroCom drawing, as listed in
-//! [`SCENES`].
+//! [`SCENES`]. The two example system dynamics studies (#237) are pages after the types.
 
 #![forbid(unsafe_code)]
 
@@ -22,11 +22,13 @@ use dionysus_theme::Look;
 use dionysus_ui_rune::architecture_view::{self, ArchitectureView, HasArchitectureView};
 use dionysus_ui_rune::class_editor::{self, ClassEditor, HasClassEditor};
 use dionysus_ui_rune::render::{Skin, heading};
+use dionysus_ui_rune::study_view::{self, HasStudyView, StudyView};
 use dionysus_visualization::architecture::Notation;
 use dionysus_visualization::class::{ClassStyle, checkout, shop_entities};
 use dionysus_visualization::decorate::{Decorate, Decorators, TypeText};
 use dionysus_visualization::edit::Revision;
 use dionysus_visualization::models;
+use dionysus_visualization::study::{licensing, reservoir};
 use rune::{AppSpec, Cx, El, col, row, text};
 use rune_kit::{Button, ButtonVariant};
 
@@ -45,7 +47,13 @@ enum Page {
     /// A Dafrion-valid legacy (Sparx EA) EuroCom view, converted to the new engine: by index into
     /// [`eurocom::LEGACY`].
     Legacy(usize),
+    /// An example system dynamics study (#237): by index into [`STUDIES`].
+    Study(usize),
 }
+
+/// The sidebar group of the example studies, and their names.
+const STUDY_GROUP: &str = "System dynamics";
+const STUDIES: [&str; 2] = ["Municipal licensing", "Dry-year reservoir"];
 
 /// The sidebar group of the converted legacy views.
 const LEGACY_GROUP: &str = "EuroCom legacy views";
@@ -57,6 +65,7 @@ impl Page {
             Page::Uml => "UML class".into(),
             Page::Er => "ER data model".into(),
             Page::Legacy(i) => eurocom::LEGACY[i].0.into(),
+            Page::Study(i) => STUDIES[i].into(),
         }
     }
 
@@ -64,6 +73,7 @@ impl Page {
         match self {
             Page::Figure(n) => n.group(),
             Page::Legacy(_) => LEGACY_GROUP,
+            Page::Study(_) => STUDY_GROUP,
             _ => "Models and dependencies",
         }
     }
@@ -74,6 +84,7 @@ impl Page {
             Page::Uml => "uml",
             Page::Er => "er",
             Page::Legacy(_) => "architecture",
+            Page::Study(_) => "line",
         }
     }
 
@@ -84,6 +95,7 @@ impl Page {
             Page::Er => 97,
             // The catalogue's own tracker issue.
             Page::Legacy(_) => 74,
+            Page::Study(_) => 237,
         }
     }
 
@@ -109,9 +121,10 @@ fn pages() -> Vec<Page> {
     v
 }
 
-/// The catalogue's types, then the converted legacy EuroCom views.
+/// The catalogue's types, then the example studies and the converted legacy EuroCom views.
 fn all_pages() -> Vec<Page> {
     let mut v = pages();
+    v.extend((0..STUDIES.len()).map(Page::Study));
     v.extend((0..eurocom::LEGACY.len()).map(Page::Legacy));
     v
 }
@@ -121,6 +134,8 @@ struct Catalogue {
     page: Page,
     arch: ArchitectureView,
     editor: ClassEditor,
+    /// The study of a [`Page::Study`].
+    study: Option<StudyView>,
     size: (f32, f32),
     /// Show the EuroCom twin instead of the built-in examples.
     eurocom: bool,
@@ -132,10 +147,24 @@ struct Catalogue {
 
 impl HasArchitectureView for Catalogue {
     fn arch(&self) -> &ArchitectureView {
-        &self.arch
+        self.study.as_ref().map_or(&self.arch, |v| &v.arch)
     }
     fn arch_mut(&mut self) -> &mut ArchitectureView {
-        &mut self.arch
+        self.study.as_mut().map_or(&mut self.arch, |v| &mut v.arch)
+    }
+    fn selection_changed(&mut self) {
+        if let Some(v) = &mut self.study {
+            v.refresh();
+        }
+    }
+    fn canvas_key(&mut self, ev: &rune::KeyEvent) -> bool {
+        self.study.as_mut().is_some_and(|v| v.key(ev))
+    }
+}
+
+impl HasStudyView for Catalogue {
+    fn study_mut(&mut self) -> &mut StudyView {
+        self.study.as_mut().expect("only the study's own controls ask for it")
     }
 }
 
@@ -170,13 +199,15 @@ fn class_view(page: Page, size: (f32, f32), euro: bool) -> ClassEditor {
 impl Catalogue {
     fn new() -> Catalogue {
         let first = Notation::Flowchart;
-        Catalogue { look: Look::default(), page: Page::Figure(first), arch: figure_view(first, SIZE, false, Decorators::default()).expect("built-in example"), editor: class_view(Page::Uml, SIZE, false), size: SIZE, eurocom: false, gap: None, decorators: Vec::new() }
+        Catalogue { look: Look::default(), page: Page::Figure(first), arch: figure_view(first, SIZE, false, Decorators::default()).expect("built-in example"), editor: class_view(Page::Uml, SIZE, false), study: None, size: SIZE, eurocom: false, gap: None, decorators: Vec::new() }
     }
 
     fn show(&mut self, page: Page) {
         self.page = page;
         self.gap = None;
+        self.study = None;
         match page {
+            Page::Study(i) => self.study = Some(StudyView::new(if i == 0 { licensing::study() } else { reservoir::study() }, self.size).expect("the example studies add up")),
             Page::Figure(n) => match figure_view(n, self.size, self.eurocom, self.decorators()) {
                 Ok(a) => self.arch = a,
                 Err(why) => self.gap = Some(why),
@@ -242,6 +273,9 @@ impl Catalogue {
             self.size = size;
             self.arch.size = size;
             self.arch.fit();
+            if let Some(v) = &mut self.study {
+                v.resize(size);
+            }
             self.editor.size = size;
             self.editor.fit();
         }
@@ -299,7 +333,7 @@ fn view(s: &Catalogue, cx: &mut Cx<Catalogue>) -> El {
     let k = &Skin::new(look);
     let all = all_pages();
     let mut nav = col().gap(k.s(2.0));
-    for g in GROUPS.into_iter().chain([LEGACY_GROUP]) {
+    for g in GROUPS.into_iter().chain([STUDY_GROUP, LEGACY_GROUP]) {
         nav = nav.child(text(g.to_uppercase()).font(k.ty.small_medium).color(k.c.text_weak).role("heading"));
         for p in all.iter().copied().filter(|p| p.group() == g) {
             let on = p == s.page;
@@ -334,6 +368,7 @@ fn view(s: &Catalogue, cx: &mut Cx<Catalogue>) -> El {
         .child(Button::new("Next").variant(ButtonVariant::Outline).on_press(|s: &mut Catalogue| s.step(1)).build(k).press_on_return().key("next"))
         .child(text(format!("{index} of {} · {} · {}", all.len(), s.page.group(), s.page.origin())).font(k.ty.small).color(k.c.text_weak));
     let body = match (s.page, &s.gap) {
+        (Page::Study(_), _) => col().gap(k.s(12.0)).children(s.study.as_ref().map(|v| study_view::view::<Catalogue>(v, k))),
         (Page::Figure(_) | Page::Legacy(_), Some(why)) => col().gap(k.s(12.0)).child(text(format!("{}: no EuroCom drawing", s.page.name())).font(k.ty.body_medium).color(k.c.text_strong).role("heading").key("title")).child(text(why.clone()).font(k.ty.small).color(k.c.text_weak).key("gap")),
         (Page::Figure(_) | Page::Legacy(_), None) => {
             let f = &s.arch.figure;

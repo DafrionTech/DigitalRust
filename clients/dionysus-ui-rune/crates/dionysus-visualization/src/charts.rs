@@ -76,14 +76,14 @@ pub(crate) fn nice(max: f64) -> (f64, f64) {
 }
 
 #[allow(clippy::too_many_arguments)] // one call per label; a struct would only rename them
-fn text(id: impl Into<String>, at: Rect, t: &str, size: f32, bold: bool, align: Align, tone: Tone, name: impl Into<String>) -> Block {
+pub(crate) fn text(id: impl Into<String>, at: Rect, t: &str, size: f32, bold: bool, align: Align, tone: Tone, name: impl Into<String>) -> Block {
     Block { runs: vec![run(at, t, size, bold, align, tone)], ..block(id, Role::Band, Outline::Text, at, name) }
 }
 
 /// A vertical value axis from 0 to `top` on the left of a plot `w` wide and `h` high (y grows
 /// down, the plot's bottom at `h`): tick labels, dashed grid lines and the base line.
 #[allow(clippy::too_many_arguments)]
-fn value_axis(blocks: &mut Vec<Block>, wires: &mut Vec<Wire>, w: f32, h: f32, lo: f64, top: f64, step: f64, unit: &str) {
+pub(crate) fn value_axis(blocks: &mut Vec<Block>, wires: &mut Vec<Wire>, w: f32, h: f32, lo: f64, top: f64, step: f64, unit: &str) {
     let y = |v: f64| h - ((v - lo) / (top - lo)) as f32 * h;
     let mut v = lo;
     let mut i = 0;

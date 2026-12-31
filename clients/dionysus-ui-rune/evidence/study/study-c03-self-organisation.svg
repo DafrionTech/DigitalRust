@@ -1,0 +1,179 @@
+<svg xmlns="http://www.w3.org/2000/svg" version="1.1" viewBox="-16.0 -16.0 1352.0 894.0" width="1352" height="894" font-family="sans-serif"><title>architecture delta: Hypothesis: 03 Self-organisation: officers choose nearby collaborators</title>
+<rect x="-16.0" y="-16.0" width="1352.0" height="894.0" fill="white"/>
+<g><title>03 Self-organisation: officers choose nearby collaborators</title>
+<text x="0.0" y="16.2" font-size="15" text-anchor="start" font-weight="bold" fill="#111">03 Self-organisation: officers choose nearby collaborators</text>
+</g>
+<g><title>ILLUSTRATIVE HYPOTHESIS, NOT A FINDING</title><rect x="0.0" y="26.0" width="267.0" height="21.0" rx="6" fill="none" stroke="#777" stroke-width="1.2" stroke-dasharray="4,4"/>
+<text x="8.0" y="40.0" font-size="10" text-anchor="start" font-weight="bold" fill="#a33">ILLUSTRATIVE HYPOTHESIS, NOT A FINDING</text>
+</g>
+<g><title>Synthetic data, not a forecast.</title>
+<text x="0.0" y="64.8" font-size="11" text-anchor="start" font-weight="bold" fill="#a33">Synthetic data, not a forecast.</text>
+</g>
+<g><title>No change: 200 runs, failed runs not reported</title>
+<text x="18.0" y="84.7" font-size="10.5" text-anchor="start" fill="#111">No change: 200 runs, failed runs not reported</text>
+</g>
+<g><title>New case system, 18 posts (selected): 200 runs, failed runs not reported</title>
+<text x="18.0" y="104.7" font-size="10.5" text-anchor="start" font-weight="bold" fill="#111">New case system, 18 posts (selected): 200 runs, failed runs not reported</text>
+</g>
+<g><title>New case system, 20 posts: 200 runs, failed runs not reported</title>
+<text x="18.0" y="124.7" font-size="10.5" text-anchor="start" fill="#111">New case system, 20 posts: 200 runs, failed runs not reported</text>
+</g>
+<g><title>Selected: New case system, 18 posts, month 12. Start (month 0): date not supplied; the drawings put the end of 2028 at about month 24.</title>
+<text x="0.0" y="144.7" font-size="10.5" text-anchor="start" fill="#111">Selected: New case system, 18 posts, month 12. Start (month 0): date not supplied; the drawings put the end of 2028 at about month 24.</text>
+</g>
+<g><title>Before · mixed teams</title><rect x="0.0" y="157.0" width="478.0" height="488.0" rx="6" fill="#fafafa" stroke="#aaa" stroke-width="1.2"/>
+<text x="12.0" y="176.1" font-size="9" text-anchor="start" font-weight="bold" fill="#555">BEFORE · MIXED TEAMS</text>
+</g>
+<g><title>Changes</title><rect x="510.0" y="157.0" width="300.0" height="488.0" rx="6" fill="#fafafa" stroke="#aaa" stroke-width="1.2"/>
+<text x="522.0" y="176.1" font-size="9" text-anchor="start" font-weight="bold" fill="#555">CHANGES</text>
+</g>
+<g><title>After · local clusters</title><rect x="842.0" y="157.0" width="478.0" height="488.0" rx="6" fill="#fafafa" stroke="#aaa" stroke-width="1.2"/>
+<text x="854.0" y="176.1" font-size="9" text-anchor="start" font-weight="bold" fill="#555">AFTER · LOCAL CLUSTERS</text>
+</g>
+<g><title>North office</title><rect x="16.0" y="209.0" width="188.0" height="420.0" rx="6" fill="none" stroke="#777" stroke-width="1.2" stroke-dasharray="4,4"/>
+<text x="28.0" y="228.1" font-size="9" text-anchor="start" font-weight="bold" fill="#555">NORTH OFFICE</text>
+</g>
+<g><title>South office</title><rect x="268.0" y="209.0" width="194.0" height="420.0" rx="6" fill="none" stroke="#777" stroke-width="1.2" stroke-dasharray="4,4"/>
+<text x="280.0" y="228.1" font-size="9" text-anchor="start" font-weight="bold" fill="#555">SOUTH OFFICE</text>
+</g>
+<g><title>North office</title><rect x="858.0" y="209.0" width="188.0" height="420.0" rx="6" fill="none" stroke="#777" stroke-width="1.2" stroke-dasharray="4,4"/>
+<text x="870.0" y="228.1" font-size="9" text-anchor="start" font-weight="bold" fill="#555">NORTH OFFICE</text>
+</g>
+<g><title>South office</title><rect x="1110.0" y="209.0" width="194.0" height="420.0" rx="6" fill="none" stroke="#777" stroke-width="1.2" stroke-dasharray="4,4"/>
+<text x="1122.0" y="228.1" font-size="9" text-anchor="start" font-weight="bold" fill="#555">SOUTH OFFICE</text>
+</g>
+<g><title>NOT ESTABLISHED: that such clusters form. No experiment has shown it.</title>
+<text x="0.0" y="668.7" font-size="10.5" text-anchor="start" font-weight="bold" fill="#a33">NOT ESTABLISHED: that such clusters form. No experiment has shown it.</text>
+</g>
+<g><title>Local rule: an officer takes the kind of case the officers nearby work on. Nobody assigns the work; a scheduled allocation could give the same picture.</title>
+<text x="0.0" y="688.7" font-size="10.5" text-anchor="start" fill="#111">Local rule: an officer takes the kind of case the officers nearby work on. Nobody assigns the work; a scheduled allocation could give the same picture.</text>
+</g>
+<g><title>Each officer keeps an ID before and after. Eight officers stand for the pool.</title>
+<text x="0.0" y="708.7" font-size="10.5" text-anchor="start" fill="#111">Each officer keeps an ID before and after. Eight officers stand for the pool.</text>
+</g>
+<g><title>Source: synthetic experiment, 200 runs per scenario, seed 1. Values are stated in issue #237 or read off the line in the drawings of issue #237, so the lapse and cash lines are approximate away from month 12. Model structure, equations and bindings are hand-made. Model municipal-licensing, version issue-237, fixture made 2026-12-31.</title>
+<text x="0.0" y="727.3" font-size="9.5" text-anchor="start" fill="#555">Source: synthetic experiment, 200 runs per scenario, seed 1. Values are stated in issue #237 or read off the line in the drawings of issue #237, so the lapse and cash lines are</text>
+<text x="0.0" y="741.3" font-size="9.5" text-anchor="start" fill="#555">approximate away from month 12. Model structure, equations and bindings are hand-made. Model municipal-licensing, version issue-237, fixture made 2026-12-31.</text>
+</g>
+<g><title>Legend</title>
+<text x="0.0" y="772.7" font-size="10.5" text-anchor="start" font-weight="bold" fill="#111">Legend</text>
+</g>
+<g><title>+ ADDED: only in after</title>
+<text x="36.0" y="792.0" font-size="10" text-anchor="start" fill="#555">+ ADDED: only in after</text>
+</g>
+<g><title>− REMOVED: only in before, dashed</title>
+<text x="506.0" y="792.0" font-size="10" text-anchor="start" fill="#555">− REMOVED: only in before, dashed</text>
+</g>
+<g><title>Δ CHANGED: same id, other attributes</title>
+<text x="36.0" y="811.0" font-size="10" text-anchor="start" fill="#555">Δ CHANGED: same id, other attributes</text>
+</g>
+<g><title>→ MOVED: same id, another zone</title>
+<text x="506.0" y="811.0" font-size="10" text-anchor="start" fill="#555">→ MOVED: same id, another zone</text>
+</g>
+<g><title>↻ REWIRED: same link, other ends</title>
+<text x="36.0" y="830.0" font-size="10" text-anchor="start" fill="#555">↻ REWIRED: same link, other ends</text>
+</g>
+<polyline points="0.0,826.0 26.0,826.0" fill="none" stroke="#333" stroke-width="1.2" stroke-dasharray="4,3"><title>↻ REWIRED: same link, other ends</title></polyline>
+<g><title>Mark of No change</title><polygon points="10.0,81.0 10.0,81.5 9.9,82.0 9.7,82.5 9.5,83.0 9.2,83.4 8.8,83.8 8.4,84.2 8.0,84.5 7.5,84.7 7.0,84.9 6.5,85.0 6.0,85.0 5.5,85.0 5.0,84.9 4.5,84.7 4.0,84.5 3.6,84.2 3.2,83.8 2.8,83.4 2.5,83.0 2.3,82.5 2.1,82.0 2.0,81.5 2.0,81.0 2.0,80.5 2.1,80.0 2.3,79.5 2.5,79.0 2.8,78.6 3.2,78.2 3.6,77.8 4.0,77.5 4.5,77.3 5.0,77.1 5.5,77.0 6.0,77.0 6.5,77.0 7.0,77.1 7.5,77.3 8.0,77.5 8.4,77.8 8.8,78.2 9.2,78.6 9.5,79.0 9.7,79.5 9.9,80.0 10.0,80.5" fill="#7a7a7a" stroke="#333" stroke-width="1.2"/>
+</g>
+<g><title>Mark of New case system, 18 posts</title><polygon points="6.0,96.0 11.0,101.0 6.0,106.0 1.0,101.0" fill="#fbe9e3" stroke="#c4502f" stroke-width="1.2"/>
+</g>
+<g><title>Mark of New case system, 20 posts</title><rect x="2.0" y="117.0" width="8.0" height="8.0" rx="2" fill="#bdbdbd" stroke="#333" stroke-width="1.2"/>
+</g>
+<g><title>Officer 1, casework</title><rect x="40.0" y="245.0" width="140.0" height="60.0" rx="6" fill="white" stroke="#333" stroke-width="1.2"/>
+<text x="52.0" y="268.1" font-size="9" text-anchor="start" font-weight="bold" fill="#555">CASEWORK</text>
+<text x="110.0" y="287.4" font-size="12.5" text-anchor="middle" font-weight="bold" fill="#111">Officer 1</text>
+</g>
+<g><title>Officer 2, inspection, Δ CHANGED</title><rect x="40.0" y="345.0" width="140.0" height="60.0" rx="6" fill="white" stroke="#333" stroke-width="1.2"/>
+<text x="52.0" y="368.1" font-size="9" text-anchor="start" font-weight="bold" fill="#555">INSPECTION</text>
+<text x="168.0" y="368.1" font-size="9" text-anchor="end" font-weight="bold" fill="#a33">Δ CHANGED</text>
+<text x="110.0" y="387.4" font-size="12.5" text-anchor="middle" font-weight="bold" fill="#111">Officer 2</text>
+</g>
+<g><title>Officer 3, casework</title><rect x="40.0" y="445.0" width="140.0" height="60.0" rx="6" fill="white" stroke="#333" stroke-width="1.2"/>
+<text x="52.0" y="468.1" font-size="9" text-anchor="start" font-weight="bold" fill="#555">CASEWORK</text>
+<text x="110.0" y="487.4" font-size="12.5" text-anchor="middle" font-weight="bold" fill="#111">Officer 3</text>
+</g>
+<g><title>Officer 4, inspection, Δ CHANGED</title><rect x="40.0" y="545.0" width="140.0" height="60.0" rx="6" fill="white" stroke="#333" stroke-width="1.2"/>
+<text x="52.0" y="568.2" font-size="9" text-anchor="start" font-weight="bold" fill="#555">INSPECTION</text>
+<text x="168.0" y="568.2" font-size="9" text-anchor="end" font-weight="bold" fill="#a33">Δ CHANGED</text>
+<text x="110.0" y="587.4" font-size="12.5" text-anchor="middle" font-weight="bold" fill="#111">Officer 4</text>
+</g>
+<g><title>Officer 5, casework, Δ CHANGED</title><rect x="292.0" y="245.0" width="146.0" height="60.0" rx="6" fill="white" stroke="#333" stroke-width="1.2"/>
+<text x="304.0" y="268.1" font-size="9" text-anchor="start" font-weight="bold" fill="#555">CASEWORK</text>
+<text x="426.0" y="268.1" font-size="9" text-anchor="end" font-weight="bold" fill="#a33">Δ CHANGED</text>
+<text x="365.0" y="287.4" font-size="12.5" text-anchor="middle" font-weight="bold" fill="#111">Officer 5</text>
+</g>
+<g><title>Officer 6, inspection</title><rect x="295.0" y="345.0" width="140.0" height="60.0" rx="6" fill="white" stroke="#333" stroke-width="1.2"/>
+<text x="307.0" y="368.1" font-size="9" text-anchor="start" font-weight="bold" fill="#555">INSPECTION</text>
+<text x="365.0" y="387.4" font-size="12.5" text-anchor="middle" font-weight="bold" fill="#111">Officer 6</text>
+</g>
+<g><title>Officer 7, casework, Δ CHANGED</title><rect x="292.0" y="445.0" width="146.0" height="60.0" rx="6" fill="white" stroke="#333" stroke-width="1.2"/>
+<text x="304.0" y="468.1" font-size="9" text-anchor="start" font-weight="bold" fill="#555">CASEWORK</text>
+<text x="426.0" y="468.1" font-size="9" text-anchor="end" font-weight="bold" fill="#a33">Δ CHANGED</text>
+<text x="365.0" y="487.4" font-size="12.5" text-anchor="middle" font-weight="bold" fill="#111">Officer 7</text>
+</g>
+<g><title>Officer 8, inspection</title><rect x="295.0" y="545.0" width="140.0" height="60.0" rx="6" fill="white" stroke="#333" stroke-width="1.2"/>
+<text x="307.0" y="568.2" font-size="9" text-anchor="start" font-weight="bold" fill="#555">INSPECTION</text>
+<text x="365.0" y="587.4" font-size="12.5" text-anchor="middle" font-weight="bold" fill="#111">Officer 8</text>
+</g>
+<g><title>Officer 1, casework</title><rect x="882.0" y="245.0" width="140.0" height="60.0" rx="6" fill="white" stroke="#333" stroke-width="1.2"/>
+<text x="894.0" y="268.1" font-size="9" text-anchor="start" font-weight="bold" fill="#555">CASEWORK</text>
+<text x="952.0" y="287.4" font-size="12.5" text-anchor="middle" font-weight="bold" fill="#111">Officer 1</text>
+</g>
+<g><title>Officer 2, casework, Δ CHANGED</title><rect x="882.0" y="345.0" width="140.0" height="60.0" rx="6" fill="white" stroke="#333" stroke-width="1.2"/>
+<text x="894.0" y="368.1" font-size="9" text-anchor="start" font-weight="bold" fill="#555">CASEWORK</text>
+<text x="1010.0" y="368.1" font-size="9" text-anchor="end" font-weight="bold" fill="#a33">Δ CHANGED</text>
+<text x="952.0" y="387.4" font-size="12.5" text-anchor="middle" font-weight="bold" fill="#111">Officer 2</text>
+</g>
+<g><title>Officer 3, casework</title><rect x="882.0" y="445.0" width="140.0" height="60.0" rx="6" fill="white" stroke="#333" stroke-width="1.2"/>
+<text x="894.0" y="468.1" font-size="9" text-anchor="start" font-weight="bold" fill="#555">CASEWORK</text>
+<text x="952.0" y="487.4" font-size="12.5" text-anchor="middle" font-weight="bold" fill="#111">Officer 3</text>
+</g>
+<g><title>Officer 4, casework, Δ CHANGED</title><rect x="882.0" y="545.0" width="140.0" height="60.0" rx="6" fill="white" stroke="#333" stroke-width="1.2"/>
+<text x="894.0" y="568.2" font-size="9" text-anchor="start" font-weight="bold" fill="#555">CASEWORK</text>
+<text x="1010.0" y="568.2" font-size="9" text-anchor="end" font-weight="bold" fill="#a33">Δ CHANGED</text>
+<text x="952.0" y="587.4" font-size="12.5" text-anchor="middle" font-weight="bold" fill="#111">Officer 4</text>
+</g>
+<g><title>Officer 5, inspection, Δ CHANGED</title><rect x="1134.0" y="245.0" width="146.0" height="60.0" rx="6" fill="white" stroke="#333" stroke-width="1.2"/>
+<text x="1146.0" y="268.1" font-size="9" text-anchor="start" font-weight="bold" fill="#555">INSPECTION</text>
+<text x="1268.0" y="268.1" font-size="9" text-anchor="end" font-weight="bold" fill="#a33">Δ CHANGED</text>
+<text x="1207.0" y="287.4" font-size="12.5" text-anchor="middle" font-weight="bold" fill="#111">Officer 5</text>
+</g>
+<g><title>Officer 6, inspection</title><rect x="1137.0" y="345.0" width="140.0" height="60.0" rx="6" fill="white" stroke="#333" stroke-width="1.2"/>
+<text x="1149.0" y="368.1" font-size="9" text-anchor="start" font-weight="bold" fill="#555">INSPECTION</text>
+<text x="1207.0" y="387.4" font-size="12.5" text-anchor="middle" font-weight="bold" fill="#111">Officer 6</text>
+</g>
+<g><title>Officer 7, inspection, Δ CHANGED</title><rect x="1134.0" y="445.0" width="146.0" height="60.0" rx="6" fill="white" stroke="#333" stroke-width="1.2"/>
+<text x="1146.0" y="468.1" font-size="9" text-anchor="start" font-weight="bold" fill="#555">INSPECTION</text>
+<text x="1268.0" y="468.1" font-size="9" text-anchor="end" font-weight="bold" fill="#a33">Δ CHANGED</text>
+<text x="1207.0" y="487.4" font-size="12.5" text-anchor="middle" font-weight="bold" fill="#111">Officer 7</text>
+</g>
+<g><title>Officer 8, inspection</title><rect x="1137.0" y="545.0" width="140.0" height="60.0" rx="6" fill="white" stroke="#333" stroke-width="1.2"/>
+<text x="1149.0" y="568.2" font-size="9" text-anchor="start" font-weight="bold" fill="#555">INSPECTION</text>
+<text x="1207.0" y="587.4" font-size="12.5" text-anchor="middle" font-weight="bold" fill="#111">Officer 8</text>
+</g>
+<g><title>changed Officer 2: tag inspection → casework</title><rect x="522.0" y="201.0" width="276.0" height="38.0" rx="6" fill="white" stroke="#333" stroke-width="1.2"/>
+<text x="528.0" y="215.5" font-size="10" text-anchor="start" font-weight="bold" fill="#111">Δ CHANGED Officer 2: tag inspection →</text>
+<text x="528.0" y="231.5" font-size="10" text-anchor="start" fill="#111">casework</text>
+</g>
+<g><title>changed Officer 4: tag inspection → casework</title><rect x="522.0" y="243.0" width="276.0" height="38.0" rx="6" fill="white" stroke="#333" stroke-width="1.2"/>
+<text x="528.0" y="257.5" font-size="10" text-anchor="start" font-weight="bold" fill="#111">Δ CHANGED Officer 4: tag inspection →</text>
+<text x="528.0" y="273.5" font-size="10" text-anchor="start" fill="#111">casework</text>
+</g>
+<g><title>changed Officer 5: tag casework → inspection</title><rect x="522.0" y="285.0" width="276.0" height="38.0" rx="6" fill="white" stroke="#333" stroke-width="1.2"/>
+<text x="528.0" y="299.5" font-size="10" text-anchor="start" font-weight="bold" fill="#111">Δ CHANGED Officer 5: tag casework →</text>
+<text x="528.0" y="315.5" font-size="10" text-anchor="start" fill="#111">inspection</text>
+</g>
+<g><title>changed Officer 7: tag casework → inspection</title><rect x="522.0" y="327.0" width="276.0" height="38.0" rx="6" fill="white" stroke="#333" stroke-width="1.2"/>
+<text x="528.0" y="341.5" font-size="10" text-anchor="start" font-weight="bold" fill="#111">Δ CHANGED Officer 7: tag casework →</text>
+<text x="528.0" y="357.5" font-size="10" text-anchor="start" fill="#111">inspection</text>
+</g>
+<g><title>+ ADDED: only in after</title><rect x="0.0" y="783.0" width="26.0" height="10.0" rx="2" fill="#ffffff" stroke="#333" stroke-width="1.2"/>
+</g>
+<g><title>− REMOVED: only in before, dashed</title><rect x="470.0" y="783.0" width="26.0" height="10.0" rx="2" fill="none" stroke="#777" stroke-width="1.2" stroke-dasharray="4,4"/>
+</g>
+<g><title>Δ CHANGED: same id, other attributes</title><rect x="0.0" y="802.0" width="26.0" height="10.0" rx="2" fill="#ffffff" stroke="#333" stroke-width="1.2"/>
+</g>
+<g><title>→ MOVED: same id, another zone</title><rect x="470.0" y="802.0" width="26.0" height="10.0" rx="2" fill="#ffffff" stroke="#333" stroke-width="1.2"/>
+</g>
+</svg>

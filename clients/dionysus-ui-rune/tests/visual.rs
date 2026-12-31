@@ -204,6 +204,31 @@ const COMPONENTS: [&str; 77] = [
     "tree-view",
 ];
 
+/// The system dynamics study view (#237): scenes of the architecture gallery and the window that
+/// shows the whole figure, in the light theme for the same antialiasing reason.
+const STUDIES: [(&str, &str); 20] = [
+    ("study-light", "1180x2100"),
+    ("study-light", "420x1200"),
+    ("study-selected-light", "1180x2100"),
+    ("study-feedback-light", "1180x1200"),
+    ("study-emergence-light", "1180x1200"),
+    ("study-self-organisation-light", "1180x1200"),
+    ("study-levers-light", "1180x1300"),
+    ("study-non-linearity-light", "1180x1200"),
+    ("study-stability-light", "1180x1200"),
+    ("study-adaptation-light", "1180x1200"),
+    ("study-path-light", "1180x1200"),
+    ("study-tipping-light", "1180x1200"),
+    ("study-change-light", "1180x1200"),
+    ("study-open-system-light", "1180x1200"),
+    ("study-spread-light", "1180x1200"),
+    ("study-unknowns-light", "1180x1200"),
+    ("study-control-light", "1180x1200"),
+    ("study-nested-light", "1180x1200"),
+    ("study-scales-light", "1180x1500"),
+    ("study-reservoir-light", "1180x1200"),
+];
+
 /// The Situational Awareness template (ADR-036), its clock held at the exercise's moment.
 const SITUATIONS: [&str; 6] = ["exercise", "exercise-r3akt", "mayday-r3akt", "out-of-reach", "drone", "empty"];
 
@@ -258,6 +283,7 @@ fn reference_screenshots_are_stable() {
     std::fs::create_dir_all(if bless { &committed } else { &fresh }).unwrap();
     let galleries = GALLERIES.iter().map(|&(name, exe, scene)| (name.to_owned(), exe, vec!["--scene", scene]));
     let situations = SITUATIONS.iter().map(|&scene| (format!("situation-{scene}"), env!("CARGO_BIN_EXE_dionysus-situation-gallery"), vec!["--scene", scene, "--bare", "--still"]));
+    let studies = STUDIES.iter().map(|&(scene, size)| (format!("{scene}{}", if size.starts_with("420x") { "-narrow" } else { "" }), env!("CARGO_BIN_EXE_dionysus-architecture-gallery"), vec!["--scene", scene, "--size", size]));
     let components = COMPONENTS.iter().map(|&item| {
         let mut args = vec!["--item", item, "--look", "enterprise", "--light", "--still", "--size", "640x900"];
         // These two are nothing until they are open.
@@ -268,7 +294,7 @@ fn reference_screenshots_are_stable() {
         }
         (format!("component-{item}-light"), env!("CARGO_BIN_EXE_dionysus-components-gallery"), args)
     });
-    let all: Vec<(String, &str, Vec<&str>)> = set().into_iter().map(|(name, args)| (name, CLIENT, args)).chain(galleries).chain(situations).chain(components).collect();
+    let all: Vec<(String, &str, Vec<&str>)> = set().into_iter().map(|(name, args)| (name, CLIENT, args)).chain(galleries).chain(situations).chain(studies).chain(components).collect();
     // Each capture is a process of its own, so as many run at once as there are processors.
     let (next, report) = (AtomicUsize::new(0), Mutex::new(Vec::new()));
     std::thread::scope(|s| {
