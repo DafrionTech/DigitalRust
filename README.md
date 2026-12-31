@@ -163,7 +163,7 @@ Inputs and buttons from the same source and gallery as the agent components.
 
 ### Display and overlays
 
-What sits around the controls: labels, panels, trees, and everything that opens over the page.
+What sits around the controls: labels, panels, trees, and everything that opens over the page. The undo toast and the command palette are Dionysus’s own, under [ADR-034](docs/adr/ADR-034-immediate-feedback.md).
 
 <table>
   <tr>
@@ -199,6 +199,8 @@ What sits around the controls: labels, panels, trees, and everything that opens 
   <tr>
     <td width="25%" valign="top"><a href="clients/dionysus-ui-rune/evidence/components/hover-card.png"><img src="clients/dionysus-ui-rune/evidence/components/hover-card.png" alt="Hover card"></a><br><b>Hover card</b><br>A preview of what a name or link points to.</td>
     <td width="25%" valign="top"><a href="clients/dionysus-ui-rune/evidence/components/tooltip.png"><img src="clients/dionysus-ui-rune/evidence/components/tooltip.png" alt="Tooltip"></a><br><b>Tooltip</b><br>A label and shortcut for one control. The picture shows the controls that have one.</td>
+    <td width="25%" valign="top"><a href="clients/dionysus-ui-rune/evidence/components/toast.png"><img src="clients/dionysus-ui-rune/evidence/components/toast.png" alt="Undo toast"></a><br><b>Undo toast</b><br>What was just done, with Undo for five seconds. A failure stays.</td>
+    <td width="25%" valign="top"><a href="clients/dionysus-ui-rune/evidence/components/command-palette.png"><img src="clients/dionysus-ui-rune/evidence/components/command-palette.png" alt="Command palette"></a><br><b>Command palette</b><br>Every page and action the person may use, by ⌘K or Ctrl K.</td>
   </tr>
 </table>
 

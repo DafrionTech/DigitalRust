@@ -5,6 +5,7 @@
 
 use crate::app::{AppClock, FormField, Kind, Offer, Pick, State, editor_words, is_change};
 use crate::civil::{self, Date};
+use crate::components::Busy;
 use digitalrust_client_core::Clock;
 use crate::description::{AppDescription, Display, Editor, Hint, noun, words};
 use crate::picture::{Pictures, Shown};
@@ -54,6 +55,8 @@ pub struct Ui {
     pub chooser: FileChooser,
     /// The file field whose chooser could not open, and why.
     pub file_problem: Option<(String, String)>,
+    /// How long the form on screen has waited for its answer; its button says so after a second.
+    saving: Busy,
 }
 
 /// Opens a file chooser for the form input named by the `&str`; its answer goes to
@@ -89,6 +92,7 @@ impl Ui {
             pictures: Pictures::default(),
             chooser: native_chooser,
             file_problem: None,
+            saving: Busy::default(),
         };
         ui.sync();
         ui
@@ -164,10 +168,16 @@ pub fn poll(s: &mut Ui, now: f64, tx: &mut Tx) -> bool {
     let (saved, look_again) = crate::diagram_saving::keep_saved(s);
     let lookup = crate::lookup::poll(s);
     let changed = s.sync();
+    if s.app.sending() {
+        s.saving.start(tx);
+    } else {
+        s.saving.done();
+    }
+    let slow = s.saving.poll(now, tx);
     for due in s.app.next_due().into_iter().chain(look_again) {
         tx.wake_at(due);
     }
-    delivered || changed || lookup || saved
+    delivered || changed || lookup || saved || slow
 }
 
 /// A [`Look`] mapped onto rune-kit's token schema (`Kit`), with what the kit has no slot for.
@@ -329,6 +339,12 @@ impl Skin {
             .box_shadow(Shadow { x: 3.0 * x, y: 3.0 * y, blur: 12.0, color: cast, ..Shadow::default() })
     }
 
+    /// The press alone, for a control that shows the pointer in a way of its own or not at all: a
+    /// tint while it is held, at once and in every look. [`Kit::interactive`] has it already.
+    pub fn held(&self, e: El) -> El {
+        e.press(self.c.text_strong.alpha(0.1))
+    }
+
     /// A gap or padding at the look's density.
     pub fn s(&self, points: f32) -> f32 {
         self.look.density.space(points)
@@ -452,7 +468,10 @@ pub fn kit(look: &Look) -> Kit {
     }
     // A lit theme's hover is the accent, fading in and out as desktop's 180 ms transitions do.
     if look.depth() != Depth::Flat {
-        k.c.hover = k.alpha(accent, if look.depth() == Depth::Glow { 0.12 } else { 0.08 });
+        // Pressed is a step stronger: rune-kit's own is fainter than this hover, so a press under the
+        // pointer showed nothing.
+        let hover = if look.depth() == Depth::Glow { 0.12 } else { 0.08 };
+        (k.c.hover, k.c.pressed) = (k.alpha(accent, hover), k.alpha(accent, hover * 2.0));
         if m.control > 0.0 {
             let ease = |s: f32| rune::Anim::from(rune::Curve::tween(s, rune::Easing::EASE_OUT));
             k.motion.hover = Some((ease(0.12), ease(0.18)));
@@ -589,7 +608,7 @@ fn nav_item(label: &str, count: Option<usize>, current: bool, k: &Skin) -> El {
     if let Some(n) = count {
         e = e.description(format!("{n} on the server")).child(k.caption(n.to_string()).a11y_hidden());
     }
-    if current { e.fill(k.selection).current(Current::Page) } else { k.interactive(e) }
+    if current { k.held(e.fill(k.selection)).current(Current::Page) } else { k.interactive(e) }
 }
 
 /// The sidebar: one entry per entity type of the description, in its order, with the number of
@@ -1429,7 +1448,7 @@ fn form(s: &Ui, k: &Skin, layer: &mut Vec<El>) -> El {
         (Some(_), None) => format!("Edit {}", noun(kind.ty)),
     };
     let status = s.app.client.status(at);
-    let sending = matches!(status, Status::Pending(p) if is_change(p.call.operation.method));
+    let sending = s.app.sending();
     let step = if at.entity.is_some() { "edit" } else { "create" };
     let mut page = col()
         .key("form")
@@ -1483,13 +1502,23 @@ fn form(s: &Ui, k: &Skin, layer: &mut Vec<El>) -> El {
         let names: Vec<String> = problems.iter().map(|p| s.app.desc.caption(kind.ty, &p.field)).collect();
         format!("{action} is unavailable until {n} {} fixed: {}.", if n == 1 { "problem is" } else { "problems are" }, names.join(", "))
     });
-    let submit = Button::new(action)
+    // From the press on it takes no second one; after a second it says that it is still busy.
+    let submit = if s.saving.is_slow() {
+        let k = Skin::new(k.look);
+        let words = if at.entity.is_some() { "Saving" } else { "Creating" };
+        Button::new(words).label_with(move |font, ink| row().gap(8.0).center_y().child(crate::components::spinner(&k, 16.0, ink)).child(text(words).font(font).color(ink)))
+    } else {
+        Button::new(action)
+    };
+    let submit = submit
         .variant(PRIMARY)
         .control_size(ControlSize::Large)
         .help(blocked.clone().unwrap_or_else(|| format!("One request to {what} this {}", noun(kind.ty))))
-        .disabled(sending || blocked.is_some())
+        .disabled(blocked.is_some())
         .on_press(|s: &mut Ui| s.app.submit())
         .build(k)
+        .key("submit")
+        .busy(sending)
         .press_on_return();
     let cancel = Button::new("Cancel").control_size(ControlSize::Large).on_press(|s: &mut Ui| s.app.back()).build(k).press_on_return();
     let note = match (at.entity.is_some(), immediate, parts) {

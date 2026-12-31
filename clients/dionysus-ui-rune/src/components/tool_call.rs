@@ -206,7 +206,7 @@ impl<'a, S: 'static> ToolCallCard<'a, S> {
             about = format!("{about} in {t}");
         }
         let body_key = format!("{}-body", self.key);
-        let head = super::ring(k.interactive_with(row().key("head").w_full().min_h(44.0).pl(12.0).pr(12.0).py(8.0).gap(10.0).center_y().role("button").label(label).description(about).focusable(true).press_on_return(), wash(k), wash(k)), k, -k.geometry.focus_width)
+        let head = super::ring(k.interactive_with(row().key("head").w_full().min_h(44.0).pl(12.0).pr(12.0).py(8.0).gap(10.0).center_y().role("button").label(label).description(about).focusable(true).press_on_return(), wash(k), k.c.text_strong.alpha(0.1)), k, -k.geometry.focus_width)
             .radius(k.geometry.card_radius)
             .expanded(c.open)
             .controls(body_key.clone())

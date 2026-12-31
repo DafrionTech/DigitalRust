@@ -292,7 +292,7 @@ impl<'a, S: 'static> IntegrationBeam<'a, S> {
             }
         };
         let e = pressable(face, k, label).key(format!("{}-tool{i}", self.key)).absolute(x - d / 2.0, y - d / 2.0).checked(on);
-        let e = e.on_press_tx(move |s: &mut S, tx| {
+        let e = k.held(e).on_press_tx(move |s: &mut S, tx| {
             let st = press(s);
             let on = st.is_on(i);
             st.set_on(i, !on);

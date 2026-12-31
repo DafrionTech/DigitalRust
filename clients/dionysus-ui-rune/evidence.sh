@@ -104,12 +104,14 @@ for scene in security heatmap dependencies transposed; do
   done
 done
 target/debug/examples/matrix --svg $e/matrix/dependencies.svg
-# Components after affectUI (ADR-033, COMPONENTS.md): every item's states, dark (Yara) and light (Enterprise).
+# Components (ADR-033 after affectUI, ADR-034, COMPONENTS.md): every item's states, dark (Yara) and light (Enterprise).
 mkdir -p $e/components
 for item in $(target/debug/dionysus-components-gallery --list); do
   # What opens is shown open, and what moves some seconds in.
   case $item in
     dialog) more="--open dialog" ;;
+    command-palette) more="--open palette" ;;
+    toast) more="--open toasts" ;;
     dropdown-menu) more="--open menu" ;;
     hover-card) more="--open card" ;;
     popover) more="--open popover" ;;

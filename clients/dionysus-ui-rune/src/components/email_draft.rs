@@ -453,7 +453,7 @@ impl<'a, S: 'static> EmailDraft<'a, S> {
         let fade = if k.motion.overlay > 0.0 { Transition::asymmetric(Transition::opacity(), Transition::none()) } else { Transition::none() };
         let area = self.part("edit");
         // The pencil is the keyboard's way in; the text itself is a larger place to press.
-        let p = k.interactive_with(col().key(format!("tone{}", st.tone)).w_full().padding(6.0).radius(6.0), wash(k), wash(k)).cursor(Cursor::Text).help("Press to edit").transition(fade).transition_motion(ease(k, 0.28), ease(k, 0.0)).child(p).on_press_tx(move |s: &mut S, tx| {
+        let p = k.interactive_with(col().key(format!("tone{}", st.tone)).w_full().padding(6.0).radius(6.0), wash(k), k.c.text_strong.alpha(0.1)).cursor(Cursor::Text).help("Press to edit").transition(fade).transition_motion(ease(k, 0.28), ease(k, 0.0)).child(p).on_press_tx(move |s: &mut S, tx| {
             at(s).edit();
             tx.focus_when_shown(area.clone(), false);
         });

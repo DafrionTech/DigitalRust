@@ -1,7 +1,7 @@
 //! Buttons.
 
 use crate::{Gallery, state, states};
-use dionysus_ui_rune::components::{Button, ButtonKind, IconButton, IconButtonKind, Moment, Size, icons};
+use dionysus_ui_rune::components::{Busy, Button, ButtonKind, IconButton, IconButtonKind, Moment, Size, icons};
 use dionysus_ui_rune::render::Skin;
 use rune::{El, Tx, row};
 
@@ -10,13 +10,23 @@ pub struct Demo {
     saving: Moment,
     saved: bool,
     pinned: bool,
+    /// Buttons that work, and when each is done.
+    work: [(Busy, f64); 3],
 }
 
 impl Demo {
     pub fn poll(&mut self, now: f64, tx: &mut Tx) -> bool {
         let done = self.saving.poll(now, tx);
         self.saved |= done;
-        done
+        self.work.iter_mut().fold(done, |changed, (busy, due)| {
+            let ends = busy.is_busy() && now >= *due;
+            if ends {
+                busy.done();
+            } else if busy.is_busy() {
+                tx.wake_at(*due);
+            }
+            changed | ends | busy.poll(now, tx)
+        })
     }
 }
 
@@ -32,6 +42,11 @@ pub fn button(s: &Gallery, k: &Skin, _: &mut Vec<El>) -> El {
     let saving = d.saving.shows();
     let words = if saving { "Saving changes" } else if d.saved { "Saved" } else { "Save" };
     let live = Button::new(words).icon(if d.saved && !saving { &icons::DONE } else { &icons::PAGE }).loading(saving).on_press(|s: &mut Gallery, tx| s.controls.buttons.saving.start(2.0, tx));
+    let works = [("Save", "Saving", 0.4, ButtonKind::Primary), ("Send", "Sending", 3.0, ButtonKind::Secondary), ("Delete", "Deleting", 3.0, ButtonKind::Destructive)];
+    let works = works.into_iter().enumerate().map(|(i, (words, busy, seconds, kind))| {
+        let button = Button::new(words).kind(kind);
+        button.works(busy, d.work[i].0, move |s: &mut Gallery| &mut s.controls.buttons.work[i].0, move |s, tx| s.controls.buttons.work[i].1 = tx.clock() + seconds).build(k)
+    });
     states(
         k,
         [
@@ -40,6 +55,7 @@ pub fn button(s: &Gallery, k: &Skin, _: &mut Vec<El>) -> El {
             state(k, "Loading", each(&|b| b.loading(true).icon(&icons::RETRY))),
             state(k, "Disabled", each(&|b| b.disabled(true))),
             state(k, "Press it: it saves for two seconds, then says so", line([live.build(k)])),
+            state(k, "Work of 0.4 and of 3 seconds: one press at a time, a spinner after a second", line(works)),
             state(k, "Too long for its place", row().w(180.0).child(Button::new("Approve the maintenance plan of pump 4").build(k))),
         ],
     )

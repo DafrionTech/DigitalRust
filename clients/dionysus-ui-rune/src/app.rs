@@ -10,7 +10,7 @@ use digitalrust_client_core::Clock;
 use digitalrust_client_core::controller::{Action, Controller, EntityController, Gesture};
 use digitalrust_client_core::transport::{Answer, Call, Invalid, Outcome, Refused, Transport, Unreachable};
 use digitalrust_client_core::view::{Component, Source, ViewDescriptor, ViewKind, Widget, views};
-use digitalrust_client_runtime::{Client, Dispatched, Keys, Location, RequestId, Target};
+use digitalrust_client_runtime::{Client, Dispatched, Keys, Location, RequestId, Status, Target};
 use digitalrust_core::concept::{Fields, Value};
 use digitalrust_core::entity::Restriction;
 use digitalrust_core::id::Id;
@@ -643,8 +643,17 @@ impl State {
         self.problems().into_iter().filter(|p| *attempted || edited.contains(&p.field)).collect()
     }
 
-    /// Sends the form: one request to one public operation (Dionysus 2.3).
+    /// Whether a change sent from the view on screen has no answer yet.
+    pub fn sending(&self) -> bool {
+        matches!(self.client.status(self.location()), Status::Pending(p) if is_change(p.call.operation.method))
+    }
+
+    /// Sends the form: one request to one public operation (Dionysus 2.3). While one is under way
+    /// another press sends nothing.
     pub fn submit(&mut self) {
+        if self.sending() {
+            return;
+        }
         let at = self.location().clone();
         let fields = self.form_fields();
         let mut draft: Fields = self.client.draft(&at).cloned().unwrap_or_default();

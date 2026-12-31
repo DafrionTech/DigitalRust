@@ -119,9 +119,9 @@ const GALLERIES: [(&str, &str, &str); 46] = [
     ("catalogue-plan-light", env!("CARGO_BIN_EXE_dionysus-architecture-gallery"), "plan-light"),
 ];
 
-/// The components rebuilt from affectUI (`COMPONENTS.md`), one page of states each, in the light
-/// theme for the same antialiasing reason, with loops held still.
-const COMPONENTS: [&str; 75] = [
+/// The components in `COMPONENTS.md`, one page of states each, in the light theme for the same
+/// antialiasing reason, with loops held still.
+const COMPONENTS: [&str; 77] = [
     "agent-team",
     "avatar",
     "badge",
@@ -132,6 +132,7 @@ const COMPONENTS: [&str; 75] = [
     "checkbox",
     "code-block",
     "color-picker",
+    "command-palette",
     "comment-thread",
     "context-menu",
     "cover-flow",
@@ -193,6 +194,7 @@ const COMPONENTS: [&str; 75] = [
     "thinking-loader",
     "time-picker",
     "tips-panel",
+    "toast",
     "toggle-group",
     "tool-call-card",
     "tooltip",
@@ -250,7 +252,14 @@ fn reference_screenshots_are_stable() {
     std::fs::create_dir_all(if bless { &committed } else { &fresh }).unwrap();
     let galleries = GALLERIES.iter().map(|&(name, exe, scene)| (name.to_owned(), exe, vec!["--scene", scene]));
     let components = COMPONENTS.iter().map(|&item| {
-        (format!("component-{item}-light"), env!("CARGO_BIN_EXE_dionysus-components-gallery"), vec!["--item", item, "--look", "enterprise", "--light", "--still", "--size", "640x900"])
+        let mut args = vec!["--item", item, "--look", "enterprise", "--light", "--still", "--size", "640x900"];
+        // These two are nothing until they are open.
+        match item {
+            "command-palette" => args.extend(["--open", "palette"]),
+            "toast" => args.extend(["--open", "toasts"]),
+            _ => {}
+        }
+        (format!("component-{item}-light"), env!("CARGO_BIN_EXE_dionysus-components-gallery"), args)
     });
     let all: Vec<(String, &str, Vec<&str>)> = set().into_iter().map(|(name, args)| (name, CLIENT, args)).chain(galleries).chain(components).collect();
     // Each capture is a process of its own, so as many run at once as there are processors.

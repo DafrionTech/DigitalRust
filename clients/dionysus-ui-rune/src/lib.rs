@@ -37,6 +37,9 @@ pub mod impact_view;
 pub mod matrix_view;
 mod lookup;
 pub mod picture;
+#[cfg(test)]
+#[path = "bin/dionysus-components-gallery/pressed.rs"]
+mod pressed;
 pub mod render;
 pub mod settings;
 mod settings_page;

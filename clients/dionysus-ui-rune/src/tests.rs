@@ -1367,3 +1367,46 @@ fn the_model_diagram_reads_again_when_the_server_was_down_at_start() {
     let saving = &ui.diagram_saving;
     assert!(saving.retry_at.is_some() && !saving.off && !saving.requested && !saving.pending, "{saving:?}");
 }
+
+/// Every control of the client answers a press while it is still held, with nothing moving.
+#[test]
+fn every_control_changes_colour_while_it_is_pressed() {
+    let mut silent = Vec::new();
+    for (name, scene) in SCENES {
+        let mut rt = runtime(*scene);
+        rt.state.look.motion.reduced = true;
+        settle(&mut rt);
+        silent.extend(crate::pressed::silent(&mut rt).into_iter().map(|c| format!("{name}: {c}")));
+    }
+    silent.sort();
+    assert!(silent.is_empty(), "{silent:#?}");
+}
+
+/// Save answers at once, sends once however often it is pressed, says so after a second, and can be
+/// pressed again after a refusal.
+#[test]
+fn a_form_is_sent_once_and_its_button_says_it_is_busy() {
+    let mut rt = runtime(|s| {
+        open_movie(s, "Film Two");
+        let id = s.app.location().entity.clone();
+        s.app.gesture("MovieClient", Gesture::Choose { action: "edit", entity: id });
+        super::settle(s);
+        s.type_text("runtime", "30");
+        s.app.set_delay(3.0);
+    });
+    let button = |rt: &Runtime<Ui>| rt.elements().into_iter().find(|e| e.key.as_deref() == Some("submit")).and_then(|e| e.label);
+    tab_to(&mut rt, "Save");
+    press(&mut rt, Key::Enter);
+    assert!(rt.state.app.sending() && button(&rt).as_deref() == Some("Save"));
+    for _ in 0..3 {
+        press(&mut rt, Key::Enter);
+    }
+    assert_eq!(rt.state.app.inflight.len(), 1, "one request");
+    settle(&mut rt);
+    assert_eq!((button(&rt).as_deref(), focused(&rt).as_str()), (Some("Saving"), "button Saving"));
+    rt.state.app.set_delay(0.0);
+    for _ in 0..8 {
+        settle(&mut rt);
+    }
+    assert!(!rt.state.app.sending() && here(&rt).1 == ViewKind::Detail && shows(&rt, "30"), "{:#?}", names(&rt));
+}

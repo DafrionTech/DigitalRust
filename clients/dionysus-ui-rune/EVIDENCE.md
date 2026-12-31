@@ -1038,6 +1038,23 @@ each in Yara dark and Enterprise light. Sample content is invented.
 | Screenshot regression reference | **Shown** | `tests/visual.rs`, one per item |
 | A real screen reader, a design review, touch, use in a product | **Not checked** | |
 
+## Immediate feedback (ADR-034)
+
+Gallery pages `toast`, `command-palette` and `button`; `--open undo|toasts|palette|search` starts with
+one open.
+
+| Check | Result | Evidence |
+|---|---|---|
+| A deleted item goes at once; Undo within 5 seconds brings it back with its files | **Shown** | `toast.rs` tests, on virtual time; `evidence/components/toast*.png` |
+| Every control of the client's scenes and of the gallery changes colour within a tenth of a second of a press, under reduced motion | **Shown** | `every_control_changes_colour_while_it_is_pressed` in `src/tests.rs` and in the gallery |
+| A second press on Save sends nothing; a spinner after a second; it works again after a failure | **Shown** | `a_form_is_sent_once_and_its_button_says_it_is_busy`; `button.rs` tests |
+| A whole task by keyboard: open, find, run | **Shown** | `two_keys_three_letters_and_return_do_it_from_anywhere` |
+| What is not allowed or not known is neither listed nor reached by its keys | **Shown** | `what_is_not_allowed_or_not_known_is_nowhere` |
+| 5,000 commands answer a letter within 0.1 seconds | **Shown** in an optimised build; the test of a debug build allows 0.3 | `five_thousand_commands_answer_in_a_tenth_of_a_second` |
+| Tree rows and the elements of a drawn diagram answer while held | **Not met** | They change when the press ends |
+| Deletes of the client itself with undo; the palette in the client | **Not built** | Needs server operations; owner decision in ADR-034 |
+| A real screen reader, touch, macOS and Windows, use in a product | **Not checked** | |
+
 ## Known limits in this client (marked `shortcut:` in the code)
 
 - GalaxyView: every star of the frame it is given is an element (`galaxy_view.rs`); a host with a large graph passes `Frame::visible`; a cluster's slots are never reused, so heavy churn grows its rim (`galaxy.rs`).

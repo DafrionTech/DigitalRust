@@ -201,7 +201,7 @@ impl<'a, S: 'static> StarRating<'a, S> {
                 return e;
             }
             let set = set.clone();
-            ring(e.press_on_return().press_scale(0.9), k, k.geometry.focus_offset).on_press_tx(move |s: &mut S, tx| set(s, if chosen == Some(i) && !required { None } else { Some(i) }, tx))
+            ring(k.held(e).press_on_return().press_scale(0.9), k, k.geometry.focus_offset).on_press_tx(move |s: &mut S, tx| set(s, if chosen == Some(i) && !required { None } else { Some(i) }, tx))
         });
         let e = row().key(self.key.clone()).role("radiogroup").label(self.label.clone()).gap(self.size.gap()).flex_wrap().focus_group().children(stars);
         if self.disabled {

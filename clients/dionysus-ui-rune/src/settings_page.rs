@@ -24,7 +24,7 @@ fn option(key: String, label: &str, chosen: bool, content: El, k: &Skin) -> El {
         .border(if chosen { 2.0 } else { 1.0 }, if chosen { k.accent } else { k.divider })
         .focus_ring(k.geometry.focus_width, k.geometry.focus_offset, k.c.border_focus)
         .child(content.a11y_hidden());
-    if chosen { e.fill(k.selection) } else { k.interactive(e.fill(k.surface)) }
+    if chosen { k.held(e.fill(k.selection)) } else { k.interactive(e.fill(k.surface)) }
 }
 
 /// A theme in miniature, as on the ThemeSwitch board: its bar, a panel with a line of text, a

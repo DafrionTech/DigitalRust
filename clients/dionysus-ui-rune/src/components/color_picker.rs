@@ -307,7 +307,7 @@ impl<'a, S: 'static> ColorPicker<'a, S> {
             let (change, code, clear) = (self.change(), code.clone(), self.opacity);
             let e = el().key(format!("color{i}")).role("radio").label(name.clone()).help(name.clone()).size(20.0, 20.0).radius(10.0).fill(color.to_color().alpha(opacity)).border(1.0, k.c.text_strong.alpha(0.2)).position_in_set(i + 1, n).focusable(true).focus_selected(chosen).checked(chosen).press_scale(0.9);
             let e = if chosen { e.outline(2.0, 2.0, k.c.border_strong) } else { e };
-            Some(super::ring(e, k, k.geometry.focus_offset).press_on_return().on_press_tx(move |s: &mut S, tx| {
+            Some(super::ring(k.held(e), k, k.geometry.focus_offset).press_on_return().on_press_tx(move |s: &mut S, tx| {
                 change(s, tx, &|t| {
                     t.take(&code, clear);
                 });

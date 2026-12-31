@@ -107,7 +107,7 @@ pub(crate) fn choice<S: 'static>(k: &Skin, e: El, disabled: bool, on_toggle: Opt
     let e = e.focusable(!disabled).no_focus_ring().disabled(disabled);
     match on_toggle {
         _ if disabled => e.layer_opacity(0.5),
-        Some(f) => e.press_on_return().on_press_tx(move |s: &mut S, tx| f(s, tx)),
+        Some(f) => k.held(e).press_on_return().on_press_tx(move |s: &mut S, tx| f(s, tx)),
         None => e,
     }
     .radius(k.geometry.radius)
