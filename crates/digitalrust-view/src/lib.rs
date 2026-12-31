@@ -58,7 +58,8 @@ pub use files::{
 pub use layout::{
     GraphLayoutDirection, GraphLayoutEdge, GraphLayoutError, GraphLayoutNode, GraphLayoutOptions,
     LAYOUT_EDGE_CEILING, LAYOUT_NODE_CEILING, MAX_LAYOUT_ID_BYTES, MAX_LAYOUT_NODE_EXTENT,
-    MAX_LAYOUT_SPACING, MIN_LAYOUT_NODE_EXTENT, graph_ranks, layout_graph, layout_graph_with,
+    MAX_LAYOUT_SPACING, MIN_LAYOUT_NODE_EXTENT, graph_ranks, layout_box, layout_graph,
+    layout_graph_with,
 };
 pub use source::{
     DIAGRAM_INDEX, DiagramCreateRequest, DiagramMembersAddRequest, DiagramMembersError,

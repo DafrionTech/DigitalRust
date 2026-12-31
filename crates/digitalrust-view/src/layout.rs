@@ -266,30 +266,12 @@ pub fn layout_graph_with(
     edges: &[GraphLayoutEdge],
     options: &GraphLayoutOptions,
 ) -> Result<BTreeMap<String, Bounds>, GraphLayoutError> {
-    options.validate()?;
-    if nodes.is_empty() {
-        return Err(GraphLayoutError::Empty);
-    }
-    if nodes.len() > options.max_nodes {
-        return Err(GraphLayoutError::TooManyNodes {
-            count: nodes.len(),
-            limit: options.max_nodes,
-        });
-    }
+    let ordered = checked_nodes(nodes, options)?;
     if edges.len() > options.max_edges {
         return Err(GraphLayoutError::TooManyEdges {
             count: edges.len(),
             limit: options.max_edges,
         });
-    }
-    let mut ordered = BTreeMap::new();
-    for (index, node) in nodes.iter().enumerate() {
-        validate_node(index, node)?;
-        if ordered.insert(node.id.as_str(), node).is_some() {
-            return Err(GraphLayoutError::DuplicateId {
-                id: node.id.clone(),
-            });
-        }
     }
     let nodes: Vec<_> = ordered.into_values().collect();
     let indices: BTreeMap<_, _> = nodes
@@ -386,6 +368,85 @@ pub fn layout_graph_with(
         major += major_size + options.rank_gap;
     }
     Ok(placed)
+}
+
+/// Width to height a [`layout_box`] aims for: a landscape page or window.
+const BOX_ASPECT: f64 = 1.6;
+
+/// Places nodes that nothing links, such as a catalog, in one box of aligned rows and columns.
+/// Nodes keep the caller's order, read left to right and then down. The column count is the one
+/// whose box comes closest to a landscape page; each column is as wide as its widest node and
+/// each row as tall as its tallest. `node_gap` separates columns and `rank_gap` rows;
+/// `direction`, `max_rank_size` and `max_edges` do not apply.
+pub fn layout_box(
+    nodes: &[GraphLayoutNode],
+    options: &GraphLayoutOptions,
+) -> Result<BTreeMap<String, Bounds>, GraphLayoutError> {
+    checked_nodes(nodes, options)?;
+    let tracks = |columns: usize| {
+        let mut widths = vec![0.0_f64; columns];
+        let mut heights = vec![0.0_f64; nodes.len().div_ceil(columns)];
+        for (i, node) in nodes.iter().enumerate() {
+            widths[i % columns] = widths[i % columns].max(node.width);
+            heights[i / columns] = heights[i / columns].max(node.height);
+        }
+        (widths, heights)
+    };
+    let extent = |sizes: &[f64], gap: f64| sizes.iter().map(|size| size + gap).sum::<f64>() - gap;
+    let mut best = (f64::INFINITY, tracks(1));
+    for columns in 1..=nodes.len() {
+        let (widths, heights) = tracks(columns);
+        let aspect = extent(&widths, options.node_gap) / extent(&heights, options.rank_gap);
+        let miss = (aspect / BOX_ASPECT).ln().abs();
+        if miss < best.0 {
+            best = (miss, (widths, heights));
+        }
+    }
+    let (widths, heights) = best.1;
+    let mut placed = BTreeMap::new();
+    let mut y = options.margin;
+    for (row, height) in nodes.chunks(widths.len()).zip(&heights) {
+        let mut x = options.margin;
+        for (node, width) in row.iter().zip(&widths) {
+            let bounds = Bounds::new(x, y, node.width, node.height).map_err(|source| {
+                GraphLayoutError::Geometry {
+                    id: node.id.clone(),
+                    source,
+                }
+            })?;
+            placed.insert(node.id.clone(), bounds);
+            x += width + options.node_gap;
+        }
+        y += height + options.rank_gap;
+    }
+    Ok(placed)
+}
+
+/// The nodes by ID, once the options and every node are valid.
+fn checked_nodes<'a>(
+    nodes: &'a [GraphLayoutNode],
+    options: &GraphLayoutOptions,
+) -> Result<BTreeMap<&'a str, &'a GraphLayoutNode>, GraphLayoutError> {
+    options.validate()?;
+    if nodes.is_empty() {
+        return Err(GraphLayoutError::Empty);
+    }
+    if nodes.len() > options.max_nodes {
+        return Err(GraphLayoutError::TooManyNodes {
+            count: nodes.len(),
+            limit: options.max_nodes,
+        });
+    }
+    let mut ordered = BTreeMap::new();
+    for (index, node) in nodes.iter().enumerate() {
+        validate_node(index, node)?;
+        if ordered.insert(node.id.as_str(), node).is_some() {
+            return Err(GraphLayoutError::DuplicateId {
+                id: node.id.clone(),
+            });
+        }
+    }
+    Ok(ordered)
 }
 
 /// Longest-path rank of each node, every cycle condensed into one rank: the ranks
@@ -962,6 +1023,40 @@ mod tests {
                 &options
             ),
             Err(GraphLayoutError::InvalidLabelWidth { index: 0, .. })
+        ));
+    }
+
+    #[test]
+    fn a_box_aligns_rows_and_columns_in_the_callers_order() {
+        let nodes: Vec<_> = (0..50)
+            .map(|i| {
+                sized(
+                    &format!("n{:02}", 49 - i),
+                    150.0 + f64::from(i % 7) * 15.0,
+                    70.0,
+                )
+            })
+            .collect();
+        let options = GraphLayoutOptions::default();
+        let placed = layout_box(&nodes, &options).unwrap();
+        assert_no_overlap(&placed);
+        let at: Vec<_> = nodes.iter().map(|n| placed[&n.id]).collect();
+        let columns = at.iter().take_while(|b| b.y() == at[0].y()).count();
+        for (i, bounds) in at.iter().enumerate() {
+            assert_eq!(bounds.x(), at[i % columns].x(), "column of {i}");
+            assert_eq!(bounds.y(), at[i - i % columns].y(), "row of {i}");
+        }
+        let right = at.iter().map(|b| b.x() + b.width()).fold(0.0, f64::max);
+        let bottom = at.iter().map(|b| b.y() + b.height()).fold(0.0, f64::max);
+        let aspect = (right - options.margin) / (bottom - options.margin);
+        assert!((1.1..2.3).contains(&aspect), "{columns} columns, {aspect}");
+
+        assert_eq!(layout_box(&nodes[..1], &options).unwrap().len(), 1);
+        assert_eq!(layout_box(&[], &options), Err(GraphLayoutError::Empty));
+        let twice = [node("a"), node("a")];
+        assert!(matches!(
+            layout_box(&twice, &options),
+            Err(GraphLayoutError::DuplicateId { .. })
         ));
     }
 
