@@ -1,6 +1,6 @@
-dionysus-theme v0.0.0 (/home/pgiuseppe/Documents/DigitalRust/.claude/worktrees/agent-aa8a6abb1df79b463/clients/dionysus-ui-rune/crates/dionysus-theme)
+dionysus-theme v0.0.0 (/home/pgiuseppe/Documents/DigitalRust-issue-12/clients/dionysus-ui-rune/crates/dionysus-theme)
 
-dionysus-ui-rune v0.0.0 (/home/pgiuseppe/Documents/DigitalRust/.claude/worktrees/agent-aa8a6abb1df79b463/clients/dionysus-ui-rune)
+dionysus-ui-rune v0.0.0 (/home/pgiuseppe/Documents/DigitalRust-issue-12/clients/dionysus-ui-rune)
 ├── axum v0.8.9
 │   ├── axum-core v0.5.6
 │   │   ├── bytes v1.12.2
@@ -110,10 +110,10 @@ dionysus-ui-rune v0.0.0 (/home/pgiuseppe/Documents/DigitalRust/.claude/worktrees
 │       │   └── libc v0.2.191
 │       ├── libc v0.2.191
 │       └── shlex v2.0.1
-├── digitalrust-axum v0.1.0 (/home/pgiuseppe/Documents/DigitalRust/.claude/worktrees/agent-aa8a6abb1df79b463/crates/digitalrust-axum)
+├── digitalrust-axum v0.1.0 (/home/pgiuseppe/Documents/DigitalRust-issue-12/crates/digitalrust-axum)
 │   ├── axum v0.8.9 (*)
-│   ├── digitalrust-codecs v0.1.0 (/home/pgiuseppe/Documents/DigitalRust/.claude/worktrees/agent-aa8a6abb1df79b463/crates/digitalrust-codecs)
-│   │   ├── digitalrust-core v0.1.0 (/home/pgiuseppe/Documents/DigitalRust/.claude/worktrees/agent-aa8a6abb1df79b463/crates/digitalrust-core)
+│   ├── digitalrust-codecs v0.1.0 (/home/pgiuseppe/Documents/DigitalRust-issue-12/crates/digitalrust-codecs)
+│   │   ├── digitalrust-core v0.1.0 (/home/pgiuseppe/Documents/DigitalRust-issue-12/crates/digitalrust-core)
 │   │   ├── hmac v0.12.1
 │   │   │   └── digest v0.10.7
 │   │   │       ├── block-buffer v0.10.4
@@ -135,33 +135,62 @@ dionysus-ui-rune v0.0.0 (/home/pgiuseppe/Documents/DigitalRust/.claude/worktrees
 │   │       ├── cpufeatures v0.2.17
 │   │       │   └── libc v0.2.191
 │   │       └── digest v0.10.7 (*)
-│   ├── digitalrust-core v0.1.0 (/home/pgiuseppe/Documents/DigitalRust/.claude/worktrees/agent-aa8a6abb1df79b463/crates/digitalrust-core)
-│   ├── digitalrust-runtime v0.1.0 (/home/pgiuseppe/Documents/DigitalRust/.claude/worktrees/agent-aa8a6abb1df79b463/crates/digitalrust-runtime)
-│   │   └── digitalrust-core v0.1.0 (/home/pgiuseppe/Documents/DigitalRust/.claude/worktrees/agent-aa8a6abb1df79b463/crates/digitalrust-core)
+│   ├── digitalrust-core v0.1.0 (/home/pgiuseppe/Documents/DigitalRust-issue-12/crates/digitalrust-core)
+│   ├── digitalrust-runtime v0.1.0 (/home/pgiuseppe/Documents/DigitalRust-issue-12/crates/digitalrust-runtime)
+│   │   └── digitalrust-core v0.1.0 (/home/pgiuseppe/Documents/DigitalRust-issue-12/crates/digitalrust-core)
+│   ├── digitalrust-view v0.1.0 (/home/pgiuseppe/Documents/DigitalRust-issue-12/crates/digitalrust-view)
+│   │   ├── oxiri v0.2.11
+│   │   │   └── serde v1.0.229
+│   │   │       ├── serde_core v1.0.229
+│   │   │       └── serde_derive v1.0.229 (proc-macro)
+│   │   │           ├── proc-macro2 v1.0.107 (*)
+│   │   │           ├── quote v1.0.47 (*)
+│   │   │           └── syn v3.0.10 (*)
+│   │   ├── serde v1.0.229 (*)
+│   │   ├── serde_json v1.0.154 (*)
+│   │   ├── sha2 v0.10.9 (*)
+│   │   └── thiserror v2.0.21
+│   │       └── thiserror-impl v2.0.21 (proc-macro)
+│   │           ├── proc-macro2 v1.0.107 (*)
+│   │           ├── quote v1.0.47 (*)
+│   │           └── syn v3.0.10 (*)
+│   ├── futures-core v0.3.34
 │   ├── serde_json v1.0.154 (*)
+│   ├── tokio v1.54.1 (*)
 │   └── tower v0.5.3 (*)
-├── digitalrust-client-core v0.1.0 (/home/pgiuseppe/Documents/DigitalRust/.claude/worktrees/agent-aa8a6abb1df79b463/crates/digitalrust-client-core)
-│   └── digitalrust-core v0.1.0 (/home/pgiuseppe/Documents/DigitalRust/.claude/worktrees/agent-aa8a6abb1df79b463/crates/digitalrust-core)
-├── digitalrust-client-http v0.1.0 (/home/pgiuseppe/Documents/DigitalRust/.claude/worktrees/agent-aa8a6abb1df79b463/crates/digitalrust-client-http)
-│   ├── digitalrust-client-core v0.1.0 (/home/pgiuseppe/Documents/DigitalRust/.claude/worktrees/agent-aa8a6abb1df79b463/crates/digitalrust-client-core) (*)
-│   ├── digitalrust-core v0.1.0 (/home/pgiuseppe/Documents/DigitalRust/.claude/worktrees/agent-aa8a6abb1df79b463/crates/digitalrust-core)
+├── digitalrust-client-core v0.1.0 (/home/pgiuseppe/Documents/DigitalRust-issue-12/crates/digitalrust-client-core)
+│   └── digitalrust-core v0.1.0 (/home/pgiuseppe/Documents/DigitalRust-issue-12/crates/digitalrust-core)
+├── digitalrust-client-http v0.1.0 (/home/pgiuseppe/Documents/DigitalRust-issue-12/crates/digitalrust-client-http)
+│   ├── digitalrust-client-core v0.1.0 (/home/pgiuseppe/Documents/DigitalRust-issue-12/crates/digitalrust-client-core) (*)
+│   ├── digitalrust-core v0.1.0 (/home/pgiuseppe/Documents/DigitalRust-issue-12/crates/digitalrust-core)
+│   ├── digitalrust-view v0.1.0 (/home/pgiuseppe/Documents/DigitalRust-issue-12/crates/digitalrust-view) (*)
 │   ├── http-body-util v0.1.5 (*)
 │   ├── hyper v1.13.0 (*)
 │   ├── hyper-util v0.1.21 (*)
+│   ├── serde v1.0.229 (*)
 │   ├── serde_json v1.0.154 (*)
 │   └── tokio v1.54.1 (*)
-├── digitalrust-client-runtime v0.1.0 (/home/pgiuseppe/Documents/DigitalRust/.claude/worktrees/agent-aa8a6abb1df79b463/crates/digitalrust-client-runtime)
-│   ├── digitalrust-client-core v0.1.0 (/home/pgiuseppe/Documents/DigitalRust/.claude/worktrees/agent-aa8a6abb1df79b463/crates/digitalrust-client-core) (*)
-│   └── digitalrust-core v0.1.0 (/home/pgiuseppe/Documents/DigitalRust/.claude/worktrees/agent-aa8a6abb1df79b463/crates/digitalrust-core)
-├── digitalrust-codecs v0.1.0 (/home/pgiuseppe/Documents/DigitalRust/.claude/worktrees/agent-aa8a6abb1df79b463/crates/digitalrust-codecs) (*)
-├── digitalrust-conformance v0.1.0 (/home/pgiuseppe/Documents/DigitalRust/.claude/worktrees/agent-aa8a6abb1df79b463/crates/digitalrust-conformance)
-│   ├── digitalrust-core v0.1.0 (/home/pgiuseppe/Documents/DigitalRust/.claude/worktrees/agent-aa8a6abb1df79b463/crates/digitalrust-core)
-│   └── digitalrust-runtime v0.1.0 (/home/pgiuseppe/Documents/DigitalRust/.claude/worktrees/agent-aa8a6abb1df79b463/crates/digitalrust-runtime) (*)
-├── digitalrust-core v0.1.0 (/home/pgiuseppe/Documents/DigitalRust/.claude/worktrees/agent-aa8a6abb1df79b463/crates/digitalrust-core)
-├── digitalrust-runtime v0.1.0 (/home/pgiuseppe/Documents/DigitalRust/.claude/worktrees/agent-aa8a6abb1df79b463/crates/digitalrust-runtime) (*)
-├── dionysus-theme v0.0.0 (/home/pgiuseppe/Documents/DigitalRust/.claude/worktrees/agent-aa8a6abb1df79b463/clients/dionysus-ui-rune/crates/dionysus-theme)
-├── dionysus-visualization v0.0.0 (/home/pgiuseppe/Documents/DigitalRust/.claude/worktrees/agent-aa8a6abb1df79b463/clients/dionysus-ui-rune/crates/dionysus-visualization)
-│   └── digitalrust-core v0.1.0 (/home/pgiuseppe/Documents/DigitalRust/.claude/worktrees/agent-aa8a6abb1df79b463/crates/digitalrust-core)
+├── digitalrust-client-runtime v0.1.0 (/home/pgiuseppe/Documents/DigitalRust-issue-12/crates/digitalrust-client-runtime)
+│   ├── digitalrust-client-core v0.1.0 (/home/pgiuseppe/Documents/DigitalRust-issue-12/crates/digitalrust-client-core) (*)
+│   └── digitalrust-core v0.1.0 (/home/pgiuseppe/Documents/DigitalRust-issue-12/crates/digitalrust-core)
+├── digitalrust-codecs v0.1.0 (/home/pgiuseppe/Documents/DigitalRust-issue-12/crates/digitalrust-codecs) (*)
+├── digitalrust-conformance v0.1.0 (/home/pgiuseppe/Documents/DigitalRust-issue-12/crates/digitalrust-conformance)
+│   ├── digitalrust-core v0.1.0 (/home/pgiuseppe/Documents/DigitalRust-issue-12/crates/digitalrust-core)
+│   ├── digitalrust-runtime v0.1.0 (/home/pgiuseppe/Documents/DigitalRust-issue-12/crates/digitalrust-runtime) (*)
+│   └── digitalrust-view v0.1.0 (/home/pgiuseppe/Documents/DigitalRust-issue-12/crates/digitalrust-view) (*)
+├── digitalrust-core v0.1.0 (/home/pgiuseppe/Documents/DigitalRust-issue-12/crates/digitalrust-core)
+├── digitalrust-runtime v0.1.0 (/home/pgiuseppe/Documents/DigitalRust-issue-12/crates/digitalrust-runtime) (*)
+├── digitalrust-view v0.1.0 (/home/pgiuseppe/Documents/DigitalRust-issue-12/crates/digitalrust-view) (*)
+├── dionysus-theme v0.0.0 (/home/pgiuseppe/Documents/DigitalRust-issue-12/clients/dionysus-ui-rune/crates/dionysus-theme)
+├── dionysus-visualization v0.2.0 (/home/pgiuseppe/Documents/DigitalRust-issue-12/clients/dionysus-ui-rune/crates/dionysus-visualization)
+│   ├── digitalrust-core v0.1.0 (/home/pgiuseppe/Documents/DigitalRust-issue-12/crates/digitalrust-core)
+│   ├── digitalrust-view v0.1.0 (/home/pgiuseppe/Documents/DigitalRust-issue-12/crates/digitalrust-view) (*)
+│   ├── serde v1.0.229 (*)
+│   └── serde_json v1.0.154 (*)
+├── regex v1.13.1
+│   ├── regex-automata v0.4.18
+│   │   └── regex-syntax v0.8.11
+│   └── regex-syntax v0.8.11
 ├── rune v0.0.1 (https://github.com/anomalyco/rune?rev=c8424ac797a2a7097a3530607c9ecadef37deec6#c8424ac7)
 │   ├── accesskit v0.25.2
 │   │   └── uuid v1.29.3
@@ -372,8 +401,7 @@ dionysus-ui-rune v0.0.0 (/home/pgiuseppe/Documents/DigitalRust/.claude/worktrees
 │   │   ├── portable-atomic v1.15.0
 │   │   ├── rune-motion v0.1.0 (https://github.com/anomalyco/rune?rev=c8424ac797a2a7097a3530607c9ecadef37deec6#c8424ac7)
 │   │   ├── rustc-hash v2.1.3
-│   │   ├── serde v1.0.229
-│   │   │   └── serde_core v1.0.229
+│   │   ├── serde v1.0.229 (*)
 │   │   └── serde_json v1.0.154 (*)
 │   ├── rune-edit v0.0.1 (https://github.com/anomalyco/rune?rev=c8424ac797a2a7097a3530607c9ecadef37deec6#c8424ac7)
 │   │   ├── parley v0.12.0 (*)
@@ -504,11 +532,7 @@ dionysus-ui-rune v0.0.0 (/home/pgiuseppe/Documents/DigitalRust/.claude/worktrees
 │   │   │       │   │   │   ├── hashbrown v0.17.2 (*)
 │   │   │       │   │   │   ├── indexmap v2.14.2 (*)
 │   │   │       │   │   │   ├── rustc-hash v1.1.0
-│   │   │       │   │   │   └── thiserror v2.0.21
-│   │   │       │   │   │       └── thiserror-impl v2.0.21 (proc-macro)
-│   │   │       │   │   │           ├── proc-macro2 v1.0.107 (*)
-│   │   │       │   │   │           ├── quote v1.0.47 (*)
-│   │   │       │   │   │           └── syn v3.0.10 (*)
+│   │   │       │   │   │   └── thiserror v2.0.21 (*)
 │   │   │       │   │   ├── num-traits v0.2.19 (*)
 │   │   │       │   │   ├── once_cell v1.21.4
 │   │   │       │   │   ├── rustc-hash v1.1.0
@@ -706,4 +730,4 @@ dionysus-ui-rune v0.0.0 (/home/pgiuseppe/Documents/DigitalRust/.claude/worktrees
 [build-dependencies]
 └── blake3 v1.8.8 (*)
 
-dionysus-visualization v0.0.0 (/home/pgiuseppe/Documents/DigitalRust/.claude/worktrees/agent-aa8a6abb1df79b463/clients/dionysus-ui-rune/crates/dionysus-visualization) (*)
+dionysus-visualization v0.2.0 (/home/pgiuseppe/Documents/DigitalRust-issue-12/clients/dionysus-ui-rune/crates/dionysus-visualization) (*)

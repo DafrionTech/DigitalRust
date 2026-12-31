@@ -1000,7 +1000,7 @@ fn permit(client: &mut Client<AppClock>, may: &May) {
 pub(crate) fn editor_words(editor: &Editor) -> String {
     match editor {
         Editor::Multiline => "multi-line text".into(),
-        Editor::RichText => "multi-line text, shown plain".into(),
+        Editor::RichText => "text with formatting".into(),
         Editor::Date => "date, YYYY-MM-DD".into(),
         Editor::File => "path of a file on this computer".into(),
         Editor::Link => "link".into(),

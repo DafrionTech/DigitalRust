@@ -124,7 +124,8 @@ const GALLERIES: [(&str, &str, &str); 46] = [
 
 /// The components in `COMPONENTS.md`, one page of states each, in the light theme for the same
 /// antialiasing reason, with loops held still.
-const COMPONENTS: [&str; 77] = [
+const COMPONENTS: [&str; 88] = [
+    "accordion",
     "agent-team",
     "avatar",
     "badge",
@@ -140,13 +141,18 @@ const COMPONENTS: [&str; 77] = [
     "context-menu",
     "cover-flow",
     "date-picker",
+    "date-time-picker",
     "decision-inbox",
     "dialog",
+    "dock-area",
     "dropdown-menu",
     "email-draft",
     "empty-calendar",
     "empty-state",
     "enrichment-orbit",
+    "entity-card",
+    "entity-tree",
+    "filter-bar",
     "filter-menu",
     "form-field",
     "frost-cloud",
@@ -165,6 +171,7 @@ const COMPONENTS: [&str; 77] = [
     "message-actions",
     "model-orbit",
     "model-wheel",
+    "multi-select",
     "notification-stack",
     "number-input",
     "number-ticker",
@@ -177,7 +184,9 @@ const COMPONENTS: [&str; 77] = [
     "reaction-bar",
     "region-dach",
     "resizable",
+    "rich-text",
     "scroll-area",
+    "search-field",
     "segmented-control",
     "select",
     "separator",
@@ -188,6 +197,7 @@ const COMPONENTS: [&str; 77] = [
     "spinner",
     "switch",
     "tab-overload",
+    "tabs",
     "tag-input",
     "team-invite",
     "testimonial-wall",
@@ -202,6 +212,7 @@ const COMPONENTS: [&str; 77] = [
     "tool-call-card",
     "tooltip",
     "tree-view",
+    "virtual-list",
 ];
 
 /// The Situational Awareness template (ADR-036), its clock held at the exercise's moment.

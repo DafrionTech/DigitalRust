@@ -40,17 +40,18 @@ crypto-common v0.1.7
 cursor-icon v1.2.0
 data-url v0.3.2
 digest v0.10.7
-digitalrust-axum v0.1.0 (/home/pgiuseppe/Documents/DigitalRust/.claude/worktrees/agent-aa8a6abb1df79b463/crates/digitalrust-axum)
-digitalrust-client-core v0.1.0 (/home/pgiuseppe/Documents/DigitalRust/.claude/worktrees/agent-aa8a6abb1df79b463/crates/digitalrust-client-core)
-digitalrust-client-http v0.1.0 (/home/pgiuseppe/Documents/DigitalRust/.claude/worktrees/agent-aa8a6abb1df79b463/crates/digitalrust-client-http)
-digitalrust-client-runtime v0.1.0 (/home/pgiuseppe/Documents/DigitalRust/.claude/worktrees/agent-aa8a6abb1df79b463/crates/digitalrust-client-runtime)
-digitalrust-codecs v0.1.0 (/home/pgiuseppe/Documents/DigitalRust/.claude/worktrees/agent-aa8a6abb1df79b463/crates/digitalrust-codecs)
-digitalrust-conformance v0.1.0 (/home/pgiuseppe/Documents/DigitalRust/.claude/worktrees/agent-aa8a6abb1df79b463/crates/digitalrust-conformance)
-digitalrust-core v0.1.0 (/home/pgiuseppe/Documents/DigitalRust/.claude/worktrees/agent-aa8a6abb1df79b463/crates/digitalrust-core)
-digitalrust-runtime v0.1.0 (/home/pgiuseppe/Documents/DigitalRust/.claude/worktrees/agent-aa8a6abb1df79b463/crates/digitalrust-runtime)
-dionysus-theme v0.0.0 (/home/pgiuseppe/Documents/DigitalRust/.claude/worktrees/agent-aa8a6abb1df79b463/clients/dionysus-ui-rune/crates/dionysus-theme)
-dionysus-ui-rune v0.0.0 (/home/pgiuseppe/Documents/DigitalRust/.claude/worktrees/agent-aa8a6abb1df79b463/clients/dionysus-ui-rune)
-dionysus-visualization v0.0.0 (/home/pgiuseppe/Documents/DigitalRust/.claude/worktrees/agent-aa8a6abb1df79b463/clients/dionysus-ui-rune/crates/dionysus-visualization)
+digitalrust-axum v0.1.0 (/home/pgiuseppe/Documents/DigitalRust-issue-12/crates/digitalrust-axum)
+digitalrust-client-core v0.1.0 (/home/pgiuseppe/Documents/DigitalRust-issue-12/crates/digitalrust-client-core)
+digitalrust-client-http v0.1.0 (/home/pgiuseppe/Documents/DigitalRust-issue-12/crates/digitalrust-client-http)
+digitalrust-client-runtime v0.1.0 (/home/pgiuseppe/Documents/DigitalRust-issue-12/crates/digitalrust-client-runtime)
+digitalrust-codecs v0.1.0 (/home/pgiuseppe/Documents/DigitalRust-issue-12/crates/digitalrust-codecs)
+digitalrust-conformance v0.1.0 (/home/pgiuseppe/Documents/DigitalRust-issue-12/crates/digitalrust-conformance)
+digitalrust-core v0.1.0 (/home/pgiuseppe/Documents/DigitalRust-issue-12/crates/digitalrust-core)
+digitalrust-runtime v0.1.0 (/home/pgiuseppe/Documents/DigitalRust-issue-12/crates/digitalrust-runtime)
+digitalrust-view v0.1.0 (/home/pgiuseppe/Documents/DigitalRust-issue-12/crates/digitalrust-view)
+dionysus-theme v0.0.0 (/home/pgiuseppe/Documents/DigitalRust-issue-12/clients/dionysus-ui-rune/crates/dionysus-theme)
+dionysus-ui-rune v0.0.0 (/home/pgiuseppe/Documents/DigitalRust-issue-12/clients/dionysus-ui-rune)
+dionysus-visualization v0.2.0 (/home/pgiuseppe/Documents/DigitalRust-issue-12/clients/dionysus-ui-rune/crates/dionysus-visualization)
 displaydoc v0.2.7
 dlib v0.5.3
 document-features v0.2.12
@@ -134,6 +135,7 @@ num_enum v0.7.6
 num-traits v0.2.19
 once_cell v1.21.4
 ordered-float v5.5.1
+oxiri v0.2.11
 parking_lot_core v0.9.12
 parking_lot v0.12.5
 parlance v0.1.1
@@ -159,6 +161,9 @@ quick-error v2.0.1
 quote v1.0.47
 raw-window-handle v0.6.2
 read-fonts v0.41.0
+regex-automata v0.4.18
+regex-syntax v0.8.11
+regex v1.13.1
 renderdoc-sys v1.1.0
 resvg v0.45.1
 rgb v0.8.53
@@ -185,6 +190,7 @@ same-file v1.0.6
 scopeguard v1.2.0
 semver v1.0.28
 serde_core v1.0.229
+serde_derive v1.0.229
 serde_json v1.0.154
 serde v1.0.229
 sha2 v0.10.9
