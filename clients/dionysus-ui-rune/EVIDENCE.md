@@ -883,6 +883,42 @@ between nodes of one column, or that skip a column, are straight lines and may c
 a self-loop is drawn as no line (it is still listed and marked as a cycle); the node limit is
 per side, so Both may show twice the limit.
 
+## SemanticCompass (DigitalRust #60)
+
+Date: 2026-12-31, same Rune revision as above, headless, on a developer machine.
+
+- **Engine, renderer-independent** (`crates/dionysus-visualization/src/compass.rs`): the host gives a
+  snapshot and its groups. A `Group` has a side, a heading, a depth, a tone and rules (relationship
+  name, way, role of the node at the other end). `Compass` holds the focus, back and forward, the
+  relationship filter, expanded groups, pins and the selection, and lays the result out as a `Graph`
+  and `Layout`. It never changes the snapshot. Select, recentre, open, inspect, edit and connect reach
+  the host as `CompassEvent`s; edit and connect are off until the host switches them on, and connect
+  is an `edit::Proposal` made against the revision shown.
+- **Widget** (`src/compass_view.rs`) and **gallery** (`src/bin/dionysus-compass-gallery.rs`): an
+  invented shelf of 41 papers, people, topics, data sets and a journal, with an in-memory host.
+  `bash evidence.sh` captures its scenes into `evidence/compass-gallery/`.
+
+| Check | Result | Evidence |
+|---|---|---|
+| Same placement whatever the order of the snapshot; no overlap; each group on its side | **Shown** | Tests `placement_does_not_depend_on_the_order_of_the_snapshot`, `groups_stand_on_their_side_and_nothing_overlaps` |
+| Recentring, back and forward | **Shown** | `history.png`; tests `recentring_and_history`, `a_new_snapshot_keeps_the_place_by_id` |
+| Filter by relationship under two classifications, by relationship and by role | **Shown** | `relationship.png`, `role.png`, `filtered-light.png`; test `the_filter_works_under_each_classification` |
+| A group of 24 shows 6, expands and folds; a pinned node stays in sight | **Shown** | `relationship.png`, `expanded-light.png`; test `a_large_group_overflows_expands_and_keeps_its_pins_in_sight` |
+| Navigation makes no proposal and changes no data | **Shown** | Test `moving_about_writes_nothing` |
+| Connect and edit only where the host allows them; the host answers | **Shown** | `connected.png`; test `connect_and_edit_are_the_host_s_to_allow_and_to_answer` |
+| Keyboard alone: select, recentre, back, forward, pin, open, inspect, edit, expand | **Shown** | Tests `the_keyboard_alone_selects_recentres_goes_back_and_expands`, `arrows_reach_every_node`, headless |
+| A new focus glides to the middle, and lands at once under reduced motion | **Shown** | Test `a_new_focus_glides_to_the_middle_but_not_under_reduced_motion`, headless |
+| Screenshot regression reference | **Shown** | `tests/visual.rs`, four scenes in the light theme |
+| A real screen reader, frame times in a window, groups of more than 27, a product host | **Not checked** | |
+
+Limits: lines are straight, so in a group of several rows a line to a far node passes behind a nearer
+one, and two nodes in the focus's own column share a line; selecting one lights its own. Inside a
+group two hops deep, a relationship's name may cover part of a node (`connected.png`). While nodes
+glide, their lines are already at the end. A node that several groups take stands in the first. What
+lies behind a neighbour that is not shown is not counted. A relationship of a node with itself is not
+drawn. An expanded group is not paged: below 60 % zoom the drawing stops shrinking and runs off the
+edge, where arrows, Tab and panning reach it.
+
 ## Many to many by convention (ADR-019)
 
 - A relationship to-many at both ends, not a composition, is attached and detached through the
