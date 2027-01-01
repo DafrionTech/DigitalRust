@@ -1157,11 +1157,14 @@ pub(crate) fn stock_flow(l: &Landscape) -> Result<Figure, String> {
     let n = l.components.len();
     let index = |id: &str| l.components.iter().position(|c| c.id == id);
     let material = |k: &&Link| k.kind == "flow";
-    // Ranked by material flow only: influences do not move a stock.
+    // Ranked by material flow only: influences do not move a stock. Material that returns (rework)
+    // closes a cycle; the link that closes it does not rank.
+    let flows: Vec<(usize, usize)> = l.links.iter().filter(material).filter_map(|k| Some((index(&k.from)?, index(&k.to)?))).collect();
+    let returns = crate::kit::rank(n, &flows).1;
     let mut rank = vec![0usize; n];
     for _ in 0..n {
-        for k in l.links.iter().filter(material) {
-            if let (Some(a), Some(b)) = (index(&k.from), index(&k.to))
+        for (&(a, b), back) in flows.iter().zip(&returns) {
+            if !back
                 && rank[b] <= rank[a]
                 && rank[a] + 1 < n
             {
@@ -1175,6 +1178,9 @@ pub(crate) fn stock_flow(l: &Landscape) -> Result<Figure, String> {
         for &i in &free {
             if let Some(min) = l.links.iter().filter(|k| k.from == l.components[i].id).filter_map(|k| index(&k.to)).map(|j| rank[j]).min() {
                 rank[i] = min.saturating_sub(1);
+            } else if let Some(max) = l.links.iter().filter(|k| k.to == l.components[i].id).filter_map(|k| index(&k.from)).map(|j| rank[j]).max() {
+                // One that influences nothing sits just right of what sets it.
+                rank[i] = max + 1;
             }
         }
     }
@@ -1307,11 +1313,11 @@ pub(crate) fn stock_flow(l: &Landscape) -> Result<Figure, String> {
 
 // ---- Fixtures: one generic example per diagram, no app behind them ----
 
-fn comp(id: &str, name: &str, kind: &str, scope: &str, tag: &str, note: &str) -> Component {
+pub(crate) fn comp(id: &str, name: &str, kind: &str, scope: &str, tag: &str, note: &str) -> Component {
     Component { id: id.into(), name: name.into(), kind: kind.into(), scope: (!scope.is_empty()).then(|| scope.into()), tag: tag.into(), note: note.into(), ..Component::default() }
 }
 
-fn link(id: &str, kind: &str, from: &str, to: &str, label: &str) -> Link {
+pub(crate) fn link(id: &str, kind: &str, from: &str, to: &str, label: &str) -> Link {
     Link { id: id.into(), kind: kind.into(), from: from.into(), to: to.into(), label: label.into(), ..Link::default() }
 }
 

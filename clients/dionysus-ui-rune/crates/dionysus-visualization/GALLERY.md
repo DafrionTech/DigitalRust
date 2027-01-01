@@ -106,6 +106,32 @@ These are widgets of their own rather than catalogue notations.
 |---|---|
 | GalaxyView, a whole graph as clusters (`galaxy`, #61) | ![GalaxyView](../../evidence/galaxy/galaxy-small.png) |
 | ImpactView, dependency traversal (`impact`, #62) | ![ImpactView](../../evidence/impact-gallery/api-both.png) |
+| SemanticCompass, one focus and its neighbours by direction (`compass`, #60) | ![SemanticCompass](../../evidence/compass-gallery/relationship.png) |
 | MatrixView (`matrix`, #78) | ![MatrixView](../../evidence/matrix/security.png) |
 | Crate map (`crate_map`, #177) | ![Crate map](../../evidence/crate-map/crate.png) |
+| StudyView, scenarios over time and the model behind them (`study`, #237) | ![StudyView](../../evidence/visual/study-light.png) |
 | ArchitectureCanvas creation from a toolbox (`canvas`, #63) | ![ArchitectureCanvas creation](../../evidence/architecture/create.png) |
+
+### The 16 concepts of a system dynamics study (#237)
+
+All are treatments of the same components on synthetic licensing data; the dashed tag marks a hypothesis.
+
+| Concept | Screenshot |
+|---|---|
+| 01 Feedback | ![Feedback](../../evidence/visual/study-feedback-light.png) |
+| 02 Emergence | ![Emergence](../../evidence/visual/study-emergence-light.png) |
+| 03 Self-organisation | ![Self-organisation](../../evidence/visual/study-self-organisation-light.png) |
+| 04 Levers and hubs | ![Levers and hubs](../../evidence/visual/study-levers-light.png) |
+| 05 Non-linearity | ![Non-linearity](../../evidence/visual/study-non-linearity-light.png) |
+| 06 Domains of stability | ![Domains of stability](../../evidence/visual/study-stability-light.png) |
+| 07 Adaptation | ![Adaptation](../../evidence/visual/study-adaptation-light.png) |
+| 08 Path dependency | ![Path dependency](../../evidence/visual/study-path-light.png) |
+| 09 Tipping points | ![Tipping points](../../evidence/visual/study-tipping-light.png) |
+| 10 Change over time | ![Change over time](../../evidence/visual/study-change-light.png) |
+| 11 Open system | ![Open system](../../evidence/visual/study-open-system-light.png) |
+| 12 Unpredictability | ![Unpredictability](../../evidence/visual/study-spread-light.png) |
+| 13 Unknowns | ![Unknowns](../../evidence/visual/study-unknowns-light.png) |
+| 14 Distributed control | ![Distributed control](../../evidence/visual/study-control-light.png) |
+| 15 Nested systems | ![Nested systems](../../evidence/visual/study-nested-light.png) |
+| 16 Multiple scales and levels | ![Multiple scales and levels](../../evidence/visual/study-scales-light.png) |
+| Another domain: a reservoir | ![Reservoir](../../evidence/visual/study-reservoir-light.png) |

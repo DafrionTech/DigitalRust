@@ -816,7 +816,8 @@ editing any of these through the canvas, a screen reader pass, and frame timing 
   must join a valve and a stock or cloud; links of kind `influence` (dashed arrow) run from a
   stock, flow or auxiliary to a flow or auxiliary; anything else is refused with a message.
   Columns are ranked by material flow only; an influence against it runs over the top; a
-  component with no material flow sits one column left of what it influences. Budgets as notes:
+  component with no material flow sits one column left of what it influences, or right of its
+  source if it influences nothing; material that returns does not rank its elements (#237). Budgets as notes:
   8 stocks, 12 flows, 1 sector, 24 links. Legend says each shape and line in words.
 - **Not in the #74 tracker**: `Notation::issue` returns 0 for it; the catalogue example says
   "added after the tracker". Its saved diagram type is `stock_flow` by the existing key rule; no
@@ -881,6 +882,42 @@ for it; the shared renderer's 100/1,000-node figures above apply to what it draw
 between nodes of one column, or that skip a column, are straight lines and may cross a node;
 a self-loop is drawn as no line (it is still listed and marked as a cycle); the node limit is
 per side, so Both may show twice the limit.
+
+## SemanticCompass (DigitalRust #60)
+
+Date: 2026-12-31, same Rune revision as above, headless, on a developer machine.
+
+- **Engine, renderer-independent** (`crates/dionysus-visualization/src/compass.rs`): the host gives a
+  snapshot and its groups. A `Group` has a side, a heading, a depth, a tone and rules (relationship
+  name, way, role of the node at the other end). `Compass` holds the focus, back and forward, the
+  relationship filter, expanded groups, pins and the selection, and lays the result out as a `Graph`
+  and `Layout`. It never changes the snapshot. Select, recentre, open, inspect, edit and connect reach
+  the host as `CompassEvent`s; edit and connect are off until the host switches them on, and connect
+  is an `edit::Proposal` made against the revision shown.
+- **Widget** (`src/compass_view.rs`) and **gallery** (`src/bin/dionysus-compass-gallery.rs`): an
+  invented shelf of 41 papers, people, topics, data sets and a journal, with an in-memory host.
+  `bash evidence.sh` captures its scenes into `evidence/compass-gallery/`.
+
+| Check | Result | Evidence |
+|---|---|---|
+| Same placement whatever the order of the snapshot; no overlap; each group on its side | **Shown** | Tests `placement_does_not_depend_on_the_order_of_the_snapshot`, `groups_stand_on_their_side_and_nothing_overlaps` |
+| Recentring, back and forward | **Shown** | `history.png`; tests `recentring_and_history`, `a_new_snapshot_keeps_the_place_by_id` |
+| Filter by relationship under two classifications, by relationship and by role | **Shown** | `relationship.png`, `role.png`, `filtered-light.png`; test `the_filter_works_under_each_classification` |
+| A group of 24 shows 6, expands and folds; a pinned node stays in sight | **Shown** | `relationship.png`, `expanded-light.png`; test `a_large_group_overflows_expands_and_keeps_its_pins_in_sight` |
+| Navigation makes no proposal and changes no data | **Shown** | Test `moving_about_writes_nothing` |
+| Connect and edit only where the host allows them; the host answers | **Shown** | `connected.png`; test `connect_and_edit_are_the_host_s_to_allow_and_to_answer` |
+| Keyboard alone: select, recentre, back, forward, pin, open, inspect, edit, expand | **Shown** | Tests `the_keyboard_alone_selects_recentres_goes_back_and_expands`, `arrows_reach_every_node`, headless |
+| A new focus glides to the middle, and lands at once under reduced motion | **Shown** | Test `a_new_focus_glides_to_the_middle_but_not_under_reduced_motion`, headless |
+| Screenshot regression reference | **Shown** | `tests/visual.rs`, four scenes in the light theme |
+| A real screen reader, frame times in a window, groups of more than 27, a product host | **Not checked** | |
+
+Limits: lines are straight, so in a group of several rows a line to a far node passes behind a nearer
+one, and two nodes in the focus's own column share a line; selecting one lights its own. Inside a
+group two hops deep, a relationship's name may cover part of a node (`connected.png`). While nodes
+glide, their lines are already at the end. A node that several groups take stands in the first. What
+lies behind a neighbour that is not shown is not counted. A relationship of a node with itself is not
+drawn. An expanded group is not paged: below 60 % zoom the drawing stops shrinking and runs off the
+edge, where arrows, Tab and panning reach it.
 
 ## Many to many by convention (ADR-019)
 
@@ -1128,7 +1165,7 @@ a list open or a panel floating.
 | Time for it, debug build, headless, cloud machine | **Measured** | 0.4 s from the answer to the settled page, 13 ms for a change, 7 ms for a frame |
 | A list of 100,000 rows costs no more than one of 1,000, with a `version` | **Measured** | 30 frames in 0.31 s against 0.32 s, debug build; without a `version` 1.30 s. Test `with_a_version_only_rows_in_sight_are_asked_for_their_id` |
 | A server's list in pages | **Not possible yet** | `list_*` answers with everything |
-| Switch, number and date-time chosen from the model | **Not possible yet** | The model has Text and Integer |
+| A hint chooses a switch, a decimal or a date with a time in a generated form; the server gets and gives text or a whole number (ADR-019) | **Shown** | `hints_choose_a_switch_a_decimal_and_a_date_with_a_time`, over HTTP; `a_value_its_hint_does_not_fit_is_kept_and_said` |
 | A real screen reader, touch, a design review, use in a product | **Not checked** | |
 
 ## Situational Awareness (ADR-036)
@@ -1174,6 +1211,34 @@ basemap 4.15.2. The pictures in `visual/` need none: their packs are made by the
 | What is done there shows on the gallery's map without a restart | **Shown** | Test `what_the_settings_page_does_to_the_packs_shows_on_the_map` |
 | Screenshot regression reference | **Shown** | `cargo test --features map --test visual` |
 | Windows, macOS, Android, a real screen reader, touch | **Not checked** | |
+
+## System dynamics study (DigitalRust #237, ADR-039 proposed)
+
+`cargo run --example diagram_catalogue`, group "System dynamics", or
+`cargo run --bin dionysus-architecture-gallery -- --scene study-light`. All data is synthetic or
+invented: the licensing fixture carries the issue's stated figures and values read off its drawings,
+the reservoir is made up.
+
+| Check | Result | Evidence |
+|---|---|---|
+| The issue's numbers at months 12, 24 and 42 for all three scenarios; peaks fixed while the cursor moves | **Shown** | `study/tests.rs`, through the public API |
+| A KPI shows its model part, and an element of the model its KPIs, by the same ids | **Shown** | `study/tests.rs`; `keys_move_the_time_and_selections_go_both_ways` in `src/study_view.rs`; `study-selected-light.png` |
+| Each of the 16 concepts draws at widths 360, 420, 640 and 940 without overlap or cut text | **Shown** | `study/tests.rs`; `evidence/visual/study-*.png`; `evidence/study/*.svg` |
+| A hypothesis says so in the figure, in the SVG and in its title; an unsupported conclusion reads "not established" | **Shown** | `study/tests.rs`; `zoom_stays_narrow_reflows_and_every_view_exports` |
+| Missing values read "unknown" and are never drawn as 0 | **Shown** | `study/tests.rs`; `study-unknowns-light.png` |
+| Keyboard: Tab and Return select, `[` and `]` step the time, arrows on the slider, `+` zooms, Escape clears | **Shown** | Tests in `src/study_view.rs`, headless |
+| A narrow window: plots shrink, the model becomes an indented list | **Shown** | `study-light-narrow.png`; `evidence/study/*-narrow.svg` |
+| High-resolution PNG with title, standing, scenario, time, units, evidence and legend | **Shown** | `evidence/study/comparison-3x.png`, Rune's headless capture at three times the size |
+| A second domain on the same components | **Shown** | `study-reservoir-light.png` |
+| Screenshot regression reference | **Shown** | `tests/visual.rs`, 20 captures |
+| A real study, a host or server that sends one, a PNG button in the app, dark-theme references, a real screen reader, touch, a design review | **Not checked** | |
+
+- Lapse and cash are known for the 18-post scenario only; for the others they are unknown. The cash
+  line is read off a drawing to about €5k.
+- The issue gives no levels over time for the licensing stocks, so none is shown; the reservoir shows
+  levels, all assumptions. Nothing is animated.
+- "Attempted cases" is a stock this fixture adds, because stock and flow notation has no branch from
+  one flow to another. The figure says so.
 
 ## Known limits in this client (marked `shortcut:` in the code)
 

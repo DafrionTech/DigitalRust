@@ -5,7 +5,7 @@
 
 use crate::app::{AppClock, FormField, Kind, News, Offer, Pick, State, editor_words, is_change};
 use crate::civil::{self, Date};
-use crate::components::{Busy, LinkEntry, RichText, RichTextEditor, rich_text, CommandPalette, CommandPaletteState, Kbd, Toast, Toasts, ToastsState, icons, pressable};
+use crate::components::{Busy, DateTime, DateTimePicker, DateTimePickerState, NumberInput, NumberInputState, Switch, Time, LinkEntry, RichText, RichTextEditor, rich_text, CommandPalette, CommandPaletteState, Kbd, Toast, Toasts, ToastsState, icons, pressable};
 use digitalrust_client_core::Clock;
 use crate::description::{AppDescription, Display, Editor, Hint, noun, words};
 use crate::picture::{Pictures, Shown};
@@ -44,6 +44,9 @@ pub struct Ui {
     pub diagram_saving: crate::diagram_saving::Saving,
     /// The form input whose choice list is open.
     pub open_select: Option<String>,
+    /// The decimal fields of the form on screen, and its dates with a time; `fields` has their text.
+    numbers: BTreeMap<String, NumberInputState>,
+    moments: BTreeMap<String, DateTimePickerState>,
     /// The address being given to a link in a rich text field.
     link: LinkEntry,
     /// The date field whose calendar is open.
@@ -96,6 +99,8 @@ impl Ui {
             diagram,
             diagram_saving: Default::default(),
             open_select: None,
+            numbers: BTreeMap::new(),
+            moments: BTreeMap::new(),
             link: LinkEntry::default(),
             calendar: None,
             settings,
@@ -208,7 +213,27 @@ impl Ui {
 
     /// Types `text` into the form's input `name`, as the keyboard does.
     pub fn type_text(&mut self, name: &str, text: &str) {
-        self.fields.insert(name.to_owned(), self.input(name, text));
+        self.fill(name, text);
+        self.app.set_text(name, text);
+    }
+
+    /// Puts `value` into the input `name`.
+    fn fill(&mut self, name: &str, value: &str) {
+        match self.app.desc.hint_of(self.app.kind().ty, name).and_then(|h| h.editor.as_ref()) {
+            Some(Editor::Decimal(_)) => {
+                self.numbers.insert(name.to_owned(), NumberInputState::new(value.trim().parse().ok().filter(|v: &f64| v.is_finite())));
+            }
+            Some(Editor::DateTime) => {
+                self.moments.insert(name.to_owned(), DateTimePickerState::read(value));
+            }
+            _ => {}
+        }
+        self.fields.insert(name.to_owned(), self.input(name, value));
+    }
+
+    /// The person changed the input `name` to `text` in a control that keeps its own state.
+    fn changed(&mut self, name: &str, text: &str) {
+        self.fields.insert(name.to_owned(), TextEdit::new(text));
         self.app.set_text(name, text);
     }
 
@@ -230,7 +255,10 @@ impl Ui {
         let stale = other || (!here && !shown.is_empty()) || (differs && !(here && at.view == ViewKind::Edit));
         if stale {
             self.filled_at = (!shown.is_empty()).then(|| at.clone());
-            self.fields = shown.into_iter().map(|(k, v)| (k.clone(), self.input(&k, &v))).collect();
+            (self.fields, self.numbers, self.moments) = Default::default();
+            for (k, v) in shown {
+                self.fill(&k, &v);
+            }
         }
         stale
     }
@@ -242,7 +270,8 @@ pub fn poll(s: &mut Ui, now: f64, tx: &mut Tx) -> bool {
     for news in std::mem::take(&mut s.app.news) {
         s.tell(news, tx);
     }
-    let shown = s.toasts.poll(now, tx) | s.palette.poll(now, tx);
+    let held = s.numbers.values_mut().fold(false, |changed, n| changed | n.poll(now, tx));
+    let shown = s.toasts.poll(now, tx) | s.palette.poll(now, tx) | held;
     let (saved, look_again) = crate::diagram_saving::keep_saved(s);
     let lookup = crate::lookup::poll(s);
     let changed = s.sync();
@@ -1083,10 +1112,10 @@ fn list_report(s: &Ui, k: &Skin) -> El {
             Cell::el(picture(s, &text, column, [side * 1.5, side], Caption::Beside, &Skin::new(s.look)))
         } else if column == first {
             // The entity's own name, as the List Report's first column sets it.
-            let text = if is_rich(desc, ty, column) { rich_text::plain(&text) } else { text };
+            let text = desc.shown(ty, column, &text);
             Cell::el(rune::text(text.clone()).font(strong).color(ink).truncate().shrink().min_w(0.0).help_when_truncated(text))
         } else {
-            Cell::text(if is_rich(desc, ty, column) { rich_text::plain(&text) } else { text })
+            Cell::text(desc.shown(ty, column, &text))
         }
     });
     let rows = n as f32;
@@ -1214,6 +1243,10 @@ fn property(s: &Ui, ty: &str, w: &Widget, hint: Option<&Hint>, k: &Skin) -> El {
         // Read as it is formatted; the words can be selected and its links followed.
         let value = rich_text::write(&edit);
         if value.is_empty() { text("—").font(k.ty(TYPE.body)).color(k.c.text_weak) } else { RichText::new(&value).font(k.ty(TYPE.body)).build::<Ui>(k) }.role("group").label(name).description(what)
+    } else if matches!(editor, Some(Editor::Switch | Editor::DateTime)) {
+        let value = s.app.desc.shown(ty, name, edit.text.as_str());
+        let ink = if value.is_empty() { k.c.text_weak } else { k.c.text_strong };
+        row().w_full().h(24.0).center_y().role("group").label(name).description(what).child(text(if value.is_empty() { "—".to_owned() } else { value }).font(k.ty(TYPE.body)).color(ink).selectable(true))
     } else if multiline {
         TextArea::new(&edit).label(name).description(what).placeholder("—").read_only(true).plain().auto_grow(1, 8).width(None).on_edit(move |s: &mut Ui| s.fields.entry(name.to_owned()).or_default()).build(k)
     } else {
@@ -1233,7 +1266,7 @@ fn property(s: &Ui, ty: &str, w: &Widget, hint: Option<&Hint>, k: &Skin) -> El {
     // shortcut: a plain field still pads its text by the field padding; pulled back so the value
     // lines up with its label. Drop once rune-kit's plain field takes its own padding.
     let plain = display == Display::Text;
-    let pads = plain && editor != Some(&Editor::RichText);
+    let pads = plain && !matches!(editor, Some(Editor::RichText | Editor::Switch | Editor::DateTime));
     let shown = if pads { shown.ml(-12.0) } else { shown };
     let item = col().key(format!("prop-{name}")).gap(4.0).min_w(0.0).child(k.overline(&s.app.desc.caption(ty, name), k.c.text_weak)).child(shown);
     // Two per line where there is room; long text, links and images across the panel.
@@ -1571,7 +1604,7 @@ fn form(s: &Ui, k: &Skin, layer: &mut Vec<El>) -> El {
     let refusal = s.app.refusal().filter(|(i, _)| i.field.is_some());
     let message = |f: &FormField| problems.iter().find(|p| p.field == f.name).map(|p| p.message.clone()).or_else(|| refusal.as_ref().filter(|(i, _)| i.field.as_deref() == Some(f.name.as_str())).map(|(i, _)| i.message.clone()));
     let fields = s.app.form_fields();
-    let wide = |f: &FormField| matches!(f.hint.and_then(|h| h.editor.as_ref()), Some(Editor::Multiline | Editor::RichText | Editor::File));
+    let wide = |f: &FormField| matches!(f.hint.and_then(|h| h.editor.as_ref()), Some(Editor::Multiline | Editor::RichText | Editor::File | Editor::DateTime));
     let mut values = Vec::new();
     let mut references = Vec::new();
     for f in &fields {
@@ -1712,6 +1745,12 @@ fn form_field(s: &Ui, f: &FormField, message: Option<String>, k: &Skin, layer: &
         c
     } else if let Some(Editor::Choice(values)) = editor {
         choice(s, f, values, invalid, k, layer)
+    } else if editor == Some(&Editor::Switch) {
+        switch_field(s, f, about, k)
+    } else if let Some(Editor::Decimal(places)) = editor {
+        decimal_field(s, f, *places, about, invalid, k)
+    } else if editor == Some(&Editor::DateTime) {
+        moment_field(s, f, about, invalid, k, layer)
     } else if editor == Some(&Editor::File) {
         file_field(s, f, about, invalid, k)
     } else if editor == Some(&Editor::RichText) {
@@ -1959,6 +1998,58 @@ fn calendar(s: &Ui, name: &str, k: &Skin, layer: &mut Vec<El>) {
         .child(weeks)
         .child(k.caption("Arrows move, Page Up and Down change the month, Return chooses.").wrap());
     layer.push(rune_kit::popover::anchored(k, rune_kit::popover::raised(k, content, k.geometry.card_radius), &anchor, Placement::BottomStart, 4.0));
+}
+
+/// Yes or no. Of an entity that has no value yet, or one that is neither, it says so until it is turned.
+fn switch_field(s: &Ui, f: &FormField, about: String, k: &Skin) -> El {
+    let value = s.fields.get(&f.name).map_or("", |e| e.text.as_str());
+    let on = crate::validation::yes(value);
+    let said = match on {
+        Some(true) => "Yes",
+        None if value.is_empty() && s.app.location().entity.is_some() => "Not set",
+        None if !value.is_empty() => value,
+        _ => "No",
+    };
+    // A switch is only on or off to a screen reader, so what is neither is said in words.
+    let about = if on.is_none() && !matches!(said, "Yes" | "No") { format!("{said}. {about}") } else { about };
+    let words = if f.ty == FieldType::Integer { ["1", "0"] } else { ["true", "false"] };
+    let (name, to) = (f.name.clone(), if on == Some(true) { words[1] } else { words[0] });
+    let switch = Switch::new(format!("input-{}", f.name), f.name.clone(), on == Some(true)).said(said).about(about).on_toggle(move |s: &mut Ui, _| s.type_text(&name, to)).build(k);
+    row().w_full().min_h(40.0).center_y().child(switch)
+}
+
+/// A number with decimals. A stored value with more of them than the hint allows keeps them until it is edited.
+fn decimal_field(s: &Ui, f: &FormField, places: u8, about: String, invalid: bool, k: &Skin) -> El {
+    let empty = NumberInputState::default();
+    let value = s.fields.get(&f.name).map_or("", |e| e.text.as_str());
+    let stored = value.split_once('.').map_or(0, |(_, rest)| rest.trim_end().len()).min(15) as u8;
+    let (name, typed) = (f.name.clone(), f.name.clone());
+    let field = crate::components::FormField::new(f.name.clone()).bare().marked(invalid);
+    NumberInput::new(format!("input-{}", f.name), field, s.numbers.get(&f.name).unwrap_or(&empty), move |s: &mut Ui| s.numbers.entry(name.clone()).or_default())
+        .decimals(places.max(stored))
+        .about(about)
+        .placeholder("empty")
+        .on_enter(|s: &mut Ui, _| s.app.submit())
+        .on_change(move |s: &mut Ui, v, _| s.changed(&typed, &v.map(|v| v.to_string()).unwrap_or_default()))
+        .build(k)
+}
+
+/// A day and a time. Half a moment stays in the draft, so Save can say what is missing.
+fn moment_field(s: &Ui, f: &FormField, about: String, invalid: bool, k: &Skin, layer: &mut Vec<El>) -> El {
+    let empty = DateTimePickerState::default();
+    let clock = AppClock.now();
+    let minutes = clock.duration_since(UNIX_EPOCH).map_or(0, |d| d.as_secs() / 60 % 1440) as u16;
+    let now = DateTime::new(civil::today(clock), Time::new(minutes / 60, minutes % 60).expect("a minute of the day"));
+    let (name, typed) = (f.name.clone(), f.name.clone());
+    let field = crate::components::FormField::new(f.name.clone()).bare().marked(invalid);
+    DateTimePicker::new(format!("input-{}", f.name), field, now, s.moments.get(&f.name).unwrap_or(&empty), move |s: &mut Ui| s.moments.entry(name.clone()).or_default())
+        .about(about)
+        .on_change(move |s: &mut Ui, _, _| {
+            let words = s.moments.get(&typed).map(DateTimePickerState::words).unwrap_or_default();
+            s.changed(&typed, &words);
+        })
+        .build(k, layer)
+        .max_w(440.0)
 }
 
 /// Select: one of a fixed list of values, written into the draft as text; marked invalid with a

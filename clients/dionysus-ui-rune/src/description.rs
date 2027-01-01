@@ -4,11 +4,12 @@
 //! transport, no business rule.
 
 use crate::app::DIAGRAM;
+use crate::components::DateTime;
 use digitalrust_client_core::transport::{OperationRef, Record};
 use digitalrust_client_core::view::ViewKind;
 use digitalrust_client_runtime::{ClientTarget, Keys, Target};
 use digitalrust_core::concept::Fields;
-use digitalrust_core::entity::{End, Kind as RelKind, Model, Relationship};
+use digitalrust_core::entity::{End, Kind as RelKind, Model, Relationship, ValueType};
 use digitalrust_core::operation::{Field, FieldType, Operation, OutputType};
 use digitalrust_runtime::dispatcher::{Controller, Dispatcher};
 use digitalrust_runtime::persistence::MemoryStore;
@@ -158,6 +159,14 @@ pub enum Editor {
     Secret,
     /// One of these values.
     Choice(Vec<&'static str>),
+    /// Yes or no, as a switch. Stored as `true` or `false` in a text value, as 1 or 0 in a whole number.
+    /// A new entity's switch shows the model's default, or no, and is sent so when nobody turns it.
+    Switch,
+    /// A number with up to this many decimals, stored in a text value as `12.5`. The field works with about
+    /// 15 significant digits; a stored value with more keeps them until it is edited.
+    Decimal(u8),
+    /// A day and a time, stored in a text value as `2027-01-14T09:30`, without a time zone.
+    DateTime,
     /// A relationship end's entity picker (the default for an identifier).
     Reference,
 }
@@ -367,6 +376,17 @@ impl AppDescription {
         self.role_actions.iter().find(|a| a.client == client && a.role == role && a.offer == offer)
     }
 
+    /// A value as people read it: rich text without its formatting, a switch as Yes or No, a date and time
+    /// with a space between them. Any other value, and one its hint does not fit, as it is stored.
+    pub fn shown(&self, ty: &str, name: &str, value: &str) -> String {
+        match self.hint_of(ty, name).and_then(|h| h.editor.as_ref()) {
+            Some(Editor::RichText) => crate::components::rich_text::plain(value),
+            Some(Editor::Switch) => crate::validation::yes(value).map_or_else(|| value.to_owned(), |on| if on { "Yes" } else { "No" }.to_owned()),
+            Some(Editor::DateTime) => DateTime::parse(value).map_or_else(|| value.to_owned(), |t| t.to_string().replace('T', " ")),
+            _ => value.to_owned(),
+        }
+    }
+
     pub fn hint_of(&self, ty: &str, name: &str) -> Option<&Hint> {
         self.hints.iter().find(|(t, n, _)| *t == ty && *n == name).map(|(_, _, h)| h)
     }
@@ -394,6 +414,9 @@ impl AppDescription {
             .filter_map(|(ty, name, h)| Some((ty, name, h.pattern?)))
             .filter_map(|(ty, name, p)| crate::validation::compile(&p).err().map(|e| format!("{ty}.{name}: pattern {:?} is not a regular expression: {e}", p.regex)))
             .collect();
+        // A whole number holds neither decimals nor a moment.
+        let misplaced = self.hints.iter().filter(|(ty, name, h)| matches!(h.editor, Some(Editor::Decimal(_) | Editor::DateTime)) && self.model.values(ty).any(|v| v.name == *name && v.ty == ValueType::Integer));
+        let errors: Vec<String> = errors.into_iter().chain(misplaced.map(|(ty, name, _)| format!("{ty}.{name}: a decimal or a date and time needs a text value, and this is a whole number"))).collect();
         if errors.is_empty() { Ok(()) } else { Err(errors.join("\n")) }
     }
 

@@ -584,6 +584,7 @@ impl State {
         let hint = |name: &str| desc.hint_of(k.ty, name);
         let about = |name: &str, ty: FieldType| {
             let mut words = vec![match (ty, hint(name).and_then(|h| h.editor.as_ref())) {
+                (FieldType::Integer, Some(e @ Editor::Switch)) => editor_words(e),
                 (FieldType::Integer, _) => "whole number".to_owned(),
                 (FieldType::Text, Some(e)) => editor_words(e),
                 (FieldType::Text, None) => "text".to_owned(),
@@ -748,18 +749,32 @@ impl State {
         matches!(&self.checks, Some((form, _, true)) if form == self.location())
     }
 
-    /// The problems the form shows: of the inputs edited, or all of them after a Save attempt.
+    /// The problems the form shows: of the inputs edited, or all of them after a Save attempt. A date still
+    /// without its time is not wrong yet, so it waits for the attempt.
     pub fn shown_problems(&self) -> Vec<Problem> {
         let Some((form, edited, attempted)) = &self.checks else { return Vec::new() };
         if form != self.location() {
             return Vec::new();
         }
-        self.problems().into_iter().filter(|p| *attempted || edited.contains(&p.field)).collect()
+        self.problems().into_iter().filter(|p| *attempted || (edited.contains(&p.field) && p.check != "unfinished")).collect()
     }
 
     /// Whether a change sent from the view on screen has no answer yet.
     pub fn sending(&self) -> bool {
         matches!(self.client.status(self.location()), Status::Pending(p) if is_change(p.call.operation.method))
+    }
+
+    /// Where a switch of a new entity stands before anyone turns it: at the model's default, else at no.
+    fn switch_start(&self, f: &FormField) -> Option<Value> {
+        if f.hint.and_then(|h| h.editor.as_ref()) != Some(&Editor::Switch) {
+            return None;
+        }
+        let default = self.desc.model.values(self.kind().ty).find(|v| v.name == f.name).and_then(|v| v.default);
+        Some(match (default, f.ty) {
+            (Some(default), _) => default.to_value(),
+            (None, FieldType::Integer) => Value::Int(0),
+            (None, _) => Value::text("false"),
+        })
     }
 
     /// Sends the form: one request to one public operation (Dionysus 2.3). While one is under way
@@ -773,6 +788,14 @@ impl State {
         let mut draft: Fields = self.client.draft(&at).cloned().unwrap_or_default();
         // An emptied whole number is left out, not sent as text.
         draft.retain(|name, v| !(*v == Value::text("") && fields.iter().any(|f| &f.name == name && f.ty == FieldType::Integer)));
+        // A new entity's switch stands at yes or no from the start, so it is sent as it stands.
+        if at.entity.is_none() {
+            for f in &fields {
+                if let Some(v) = self.switch_start(f) {
+                    draft.entry(f.name.clone()).or_insert(v);
+                }
+            }
+        }
         // The client's checks first: with a problem nothing is sent, and every field shows its own.
         // Off only for reviewer check 4, with the controller's, so the server's check answers.
         let problems = self.early_checks && !self.problems().is_empty();
@@ -966,8 +989,9 @@ impl State {
                 .into_iter()
                 .filter(|f| f.ty != FieldType::Id)
                 .map(|f| {
-                    let v = draft.and_then(|d| d.get(&f.name)).or_else(|| record.and_then(|r| r.get(&f.name)));
-                    (f.name, v.map(show).unwrap_or_default())
+                    let v = draft.and_then(|d| d.get(&f.name)).or_else(|| record.and_then(|r| r.get(&f.name))).cloned();
+                    let v = v.or_else(|| at.entity.is_none().then(|| self.switch_start(&f)).flatten());
+                    (f.name, v.as_ref().map(show).unwrap_or_default())
                 })
                 .collect();
         }
@@ -1006,6 +1030,10 @@ pub(crate) fn editor_words(editor: &Editor) -> String {
         Editor::Link => "link".into(),
         Editor::Secret => "secret text".into(),
         Editor::Choice(values) => format!("one of {}", values.join(", ")),
+        Editor::Switch => "yes or no".into(),
+        Editor::Decimal(0) => "number".into(),
+        Editor::Decimal(n) => format!("number, up to {n} decimals"),
+        Editor::DateTime => "date and time, no time zone".into(),
         Editor::Text | Editor::Reference => "text".into(),
     }
 }

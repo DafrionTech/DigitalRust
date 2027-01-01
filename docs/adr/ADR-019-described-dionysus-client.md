@@ -40,7 +40,7 @@ The hand-written Filmology is one instance (`src/filmology.rs`), with exactly th
 
 A presentation hint per attribute or role is client-side data:
 
-- the editor kind: text, multiline, rich_text, date, file, link, secret, choice with its fixed values, or reference;
+- the editor kind: text, multiline, rich_text, date, date_time, switch, decimal with its number of places, file, link, secret, choice with its fixed values, or reference;
 - an optional picker (lazy or eager);
 - the display: text, link or image (the value is the location of an image: a path or a `file://` URL);
 - whether it is hidden;
@@ -48,8 +48,11 @@ A presentation hint per attribute or role is client-side data:
 
 The Rune renderer draws:
 
-- `multiline` as a text area. `rich_text` is edited and shown as plain multi-line text for now.
+- `multiline` as a text area. `rich_text` is edited and shown with its formatting, stored as simple HTML in the text value (ADR-038).
 - `date` as a DatePicker: a `YYYY-MM-DD` text field with a calendar popover (month grid, Monday first, previous/next month, today and the chosen day marked; arrows by day and week, Page Up/Down by month, Return chooses, Escape closes and focus returns to the field). The popover is in the window's top layer, so neighbouring fields do not move. Civil-date arithmetic is the client's own (`src/civil.rs`), no date library.
+- `date_time` as a DateTimePicker, on a Text value: `YYYY-MM-DDTHH:MM`, with no time zone. Pages show a space in place of the `T`.
+- `switch` as a Switch with the word Yes or No beside it, on a Text value (`true`, `false`) or an Integer value (`1`, `0`). Pages show Yes or No. A new entity's switch stands at the model's default, or at no, and that is sent when nobody turns it.
+- `decimal` as a NumberInput, on a Text value: digits with a `.`, and as many places as the hint says. The field works with about 15 significant digits. A stored value with more digits or places keeps them until someone edits it.
 - `choice` as a rune-kit `Select`.
 - a `link` display as a link the system browser opens, on the Object Page, in List Report cells and under its field in a form.
 - an `image` display as the image (`src/picture.rs`): on the Object Page fitted into 240 × 180 points with the location as its description and caption; in a List Report cell as a thumbnail inside the row height (32 points, 24 dense) with the location beside it; in a relationship row beside the label, when the far type is known by an image value; under its field in a form as a 96 × 72 preview. The file is read on a thread of its own, at most 10 MiB, and decoded by Rune's `ImageCache` with `ImageLimits` of 4096 pixels a side and 16 megapixels; one entry per location for the session. While it loads a skeleton (busy); when it cannot be shown (no such file, a folder, too large, not a decodable image, a web address) a dashed broken-image box whose description says why, and the location as text. Web addresses (`http`, `https`) are not fetched in this slice: the client's HTTP transport only calls operations and has no TLS (`shortcut:`). Entity pickers and the breadcrumb show no thumbnail.
@@ -58,7 +61,9 @@ The Rune renderer draws:
 - hidden values: not shown, edited or sent.
 - read-only values (the model's `read_only` flag, whatever their hint) and value references: shown on the Object Page only; never a field of an Edit Form or a create form, never sent.
 
-Client-side validation (Dionysus 2.4): before sending, every editable value of a form is checked by one pure function per rule (`src/validation.rs`): whole number, `MaxChars`, `Digits`, a real ISO date, one of a choice's values, and the hint's pattern. A field shows its problem (red edge and message) once edited or after a Save attempt; the validation summary then lists the problems, each entry moving focus to its field; Save is disabled while a problem shows, the reason in its description and beside it. Server refusals are shown as before.
+Client-side validation (Dionysus 2.4): before sending, every editable value of a form is checked by one pure function per rule (`src/validation.rs`): whole number, `MaxChars`, `Digits`, a real ISO date, a date with its time, a decimal, a yes or no, one of a choice's values, and the hint's pattern. A date without its time (or the reverse) counts as unfinished: it is not shown as a problem until a Save attempt. A field shows its problem (red edge and message) once edited or after a Save attempt; the validation summary then lists the problems, each entry moving focus to its field; Save is disabled while a problem shows, the reason in its description and beside it. Server refusals are shown as before.
+
+These three hints choose a control and nothing else: the model keeps its two value types, and the wire, the stores and the server see the same text or whole number as before. So the server does not check that a text is a number or a moment, and it sorts and compares them as text. A stored value that does not fit its hint is shown as it is, and the form says what is wrong with it. `AppDescription::check` refuses a `decimal` or `date_time` hint on an Integer value.
 
 Without a hint, the widget follows the model type as before.
 
@@ -122,3 +127,4 @@ Not verified:
 - 2026-12-01: `AppDescription` gains `standard` and `Options` gains `config_dir` and `default_theme` (ADR-021, proposed); a description with no entity type starts on the model diagram.
 - 2026-12-02: `Display::Image` and `AppDescription::display_of`; the file editor opens the system file chooser (`render::{FileChooser, native_chooser}`, `Ui::{chooser, chosen, pictures, file_problem}`, `picture::{Pictures, Shown, Picture, path_of, MAX_BYTES, LIMITS}`); links in List Report cells and under fields. Rune's `native-file-dialog` feature proposed, approval pending. No reference screenshot changed.
 - 2026-12-02: Composition from the parent's end: `Offer::Remove` and `remove_<role>` by the child's `delete_*` in `AppDescription::crud`; children panels with Remove and New in the Object Page and Edit Form; the child's create form with the parent fixed (`State::{fixed, removing}`, `ask_remove`, `confirm_remove`); the delete confirmation counts the composed children. To-one ends of any kind that the update takes are selected in the Edit Form; required to-one ends are checked before sending (`AppDescription::choose_required`, new field). No new dependency or wire change; no reference screenshot changed.
+- 2027-01-01: Hints for a switch, a decimal and a date with a time, at the owner's request; the model is unchanged. The `rich_text` line corrected to what ADR-038 built.

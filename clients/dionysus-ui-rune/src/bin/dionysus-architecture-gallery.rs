@@ -10,15 +10,19 @@
 //! after a rename. Models and dependencies (#99–#104) draw on the same canvas: `schema`,
 //! `dependency`, `trace`, `matrix`, `integration`, `sbgn` and `stock-flow`, each with `-light`. The rest of the
 //! catalogue (#74) has a scene per notation key too (`flowchart`, …, `plan`), each with `-light`;
-//! `cargo run --example diagram_catalogue` is the place to browse them.
+//! `cargo run --example diagram_catalogue` is the place to browse them. The system dynamics
+//! studies (#237) have scenes `study-light` (the comparison), `study-NAME-light` per concept and
+//! `study-reservoir-light`.
 
 #![forbid(unsafe_code)]
 
 use dionysus_theme::{Appearance, Look, ThemeId};
 use dionysus_ui_rune::architecture_view::{self, ArchitectureView, HasArchitectureView};
 use dionysus_ui_rune::render::Skin;
+use dionysus_ui_rune::study_view::{self, HasStudyView, StudyView};
 use dionysus_visualization::architecture::{Figure, Notation};
 use dionysus_visualization::models;
+use dionysus_visualization::study::{Study, licensing, reservoir};
 use dionysus_visualization::canvas::{CanvasHost, no_rule, typed_web_shop, web_shop_metamodel};
 use dionysus_visualization::edit::{HostAnswer, Proposal, ProposalId};
 use rune::{AppSpec, Cx, El, col, row, text};
@@ -43,15 +47,27 @@ struct Gallery {
     arch: ArchitectureView,
     /// The editable web shop's host; `None` for the read-only fixtures.
     host: Option<CanvasHost>,
+    /// A system dynamics study, shown instead of everything else.
+    study: Option<StudyView>,
 }
 
 impl HasArchitectureView for Gallery {
     fn arch(&self) -> &ArchitectureView {
-        &self.arch
+        self.study.as_ref().map_or(&self.arch, |v| &v.arch)
     }
 
     fn arch_mut(&mut self) -> &mut ArchitectureView {
-        &mut self.arch
+        self.study.as_mut().map_or(&mut self.arch, |v| &mut v.arch)
+    }
+
+    fn selection_changed(&mut self) {
+        if let Some(v) = &mut self.study {
+            v.refresh();
+        }
+    }
+
+    fn canvas_key(&mut self, ev: &rune::KeyEvent) -> bool {
+        self.study.as_mut().is_some_and(|v| v.key(ev))
     }
 
     /// The host answers every waiting proposal at once; each accepted one publishes a revision
@@ -72,11 +88,17 @@ impl HasArchitectureView for Gallery {
     }
 }
 
+impl HasStudyView for Gallery {
+    fn study_mut(&mut self) -> &mut StudyView {
+        self.study.as_mut().expect("only the study's own controls ask for it")
+    }
+}
+
 impl Gallery {
     fn new(notation: Notation, look: Look) -> Gallery {
         let mut arch = ArchitectureView::new(fixture(notation), SIZE);
         arch.export_name = key(notation).into();
-        Gallery { look, notation, arch, host: None }
+        Gallery { look, notation, arch, host: None, study: None }
     }
 
     /// The web shop, editable: its host owns the model and the metamodel.
@@ -84,7 +106,7 @@ impl Gallery {
         let host = CanvasHost::new(typed_web_shop(), web_shop_metamodel(), no_rule);
         let mut arch = ArchitectureView::editable(host.landscape.clone(), Notation::Architecture, host.revision, host.metamodel.clone(), EDIT_SIZE).expect("the web shop is well formed");
         arch.export_name = "web-shop".into();
-        Gallery { look, notation: Notation::Architecture, arch, host: Some(host) }
+        Gallery { look, notation: Notation::Architecture, arch, host: Some(host), study: None }
     }
 
     fn load_editable(&mut self) {
@@ -107,6 +129,18 @@ impl Gallery {
         }
     }
 
+    /// `study` in Enterprise Light: treatment `id` or, empty, the comparison; `scenario` at month 12.
+    fn load_study(&mut self, study: Study, id: &str, scenario: &str) {
+        self.look = Look::new(ThemeId::EnterpriseLight, Appearance::Light);
+        let mut v = StudyView::new(study, SIZE).expect("the example studies add up");
+        v.show((!id.is_empty()).then(|| id.to_owned()));
+        v.look(|s, f| {
+            f.pick(s, scenario);
+            f.seek(s, 12.0);
+        });
+        self.study = Some(v);
+    }
+
     fn load(&mut self, n: Notation) {
         let as_list = self.arch.as_list;
         *self = Gallery::new(n, self.look);
@@ -118,6 +152,18 @@ fn view(s: &Gallery, cx: &mut Cx<Gallery>) -> El {
     let mut look = s.look;
     look.motion.reduced |= cx.system_reduced_motion();
     let k = &Skin::new(look);
+    if let Some(v) = &s.study {
+        return col()
+            .key("gallery")
+            .w_full()
+            .h_full()
+            .fill(k.c.page)
+            .padding(k.s(20.0))
+            .scroll(rune::ScrollSpec { stick_bottom: false })
+            // The canvas takes the window under the controls.
+            .on_layout(|s: &mut Gallery, r| s.study_mut().resize(((r[2] - 40.0).max(320.0), (r[3] - 380.0).max(320.0))))
+            .child(study_view::view::<Gallery>(v, k));
+    }
     let editing = s.host.is_some();
     let create = Button::new("Create (editable)")
         .variant(if editing { ButtonVariant::Neutral } else { ButtonVariant::Ghost })
@@ -256,6 +302,30 @@ const SCENES: &[(&str, Scene)] = scenes! {
         s.load_editable();
         s.quick_from("Orders service");
     };
+    // #237: the linked comparison, an element selected in it, the 16 concepts, another domain.
+    @ "study-light" => |s: &mut Gallery| s.load_study(licensing::study(), "", "replace-18");
+    @ "study-selected-light" => |s: &mut Gallery| {
+        s.load_study(licensing::study(), "", "replace-20");
+        s.study_mut().arch.select(Some("hiring".into()));
+        s.selection_changed();
+    };
+    @ "study-feedback-light" => |s: &mut Gallery| s.load_study(licensing::study(), "c01-feedback", "replace-18");
+    @ "study-emergence-light" => |s: &mut Gallery| s.load_study(licensing::study(), "c02-emergence", "replace-18");
+    @ "study-self-organisation-light" => |s: &mut Gallery| s.load_study(licensing::study(), "c03-self-organisation", "replace-18");
+    @ "study-levers-light" => |s: &mut Gallery| s.load_study(licensing::study(), "c04-levers-and-hubs", "replace-18");
+    @ "study-non-linearity-light" => |s: &mut Gallery| s.load_study(licensing::study(), "c05-non-linearity", "replace-18");
+    @ "study-stability-light" => |s: &mut Gallery| s.load_study(licensing::study(), "c06-domains-of-stability", "replace-18");
+    @ "study-adaptation-light" => |s: &mut Gallery| s.load_study(licensing::study(), "c07-adaptation", "replace-18");
+    @ "study-path-light" => |s: &mut Gallery| s.load_study(licensing::study(), "c08-path-dependency", "replace-18");
+    @ "study-tipping-light" => |s: &mut Gallery| s.load_study(licensing::study(), "c09-tipping-points", "replace-18");
+    @ "study-change-light" => |s: &mut Gallery| s.load_study(licensing::study(), "c10-change-over-time", "replace-18");
+    @ "study-open-system-light" => |s: &mut Gallery| s.load_study(licensing::study(), "c11-open-system", "replace-18");
+    @ "study-spread-light" => |s: &mut Gallery| s.load_study(licensing::study(), "c12-unpredictability", "replace-18");
+    @ "study-unknowns-light" => |s: &mut Gallery| s.load_study(licensing::study(), "c13-unknowns", "replace-18");
+    @ "study-control-light" => |s: &mut Gallery| s.load_study(licensing::study(), "c14-distributed-control", "replace-18");
+    @ "study-nested-light" => |s: &mut Gallery| s.load_study(licensing::study(), "c15-nested-systems", "replace-18");
+    @ "study-scales-light" => |s: &mut Gallery| s.load_study(licensing::study(), "c16-multiple-scales", "replace-18");
+    @ "study-reservoir-light" => |s: &mut Gallery| s.load_study(reservoir::study(), "", "restricted");
 };
 
 fn init() -> Gallery {
@@ -280,15 +350,15 @@ mod tests {
 
     #[test]
     fn every_scene_draws_its_notation_within_budget() {
-        assert_eq!(SCENES.len(), 107);
+        assert_eq!(SCENES.len(), 126);
         for (name, f) in SCENES {
             let mut s = init();
             f(&mut s);
-            if s.host.is_none() {
+            if s.host.is_none() && s.study.is_none() {
                 assert_eq!(key(s.notation), name.trim_end_matches("-light"), "{name}");
             }
             // A fixture is within budget; creating may take it over, which shows as a note.
-            assert!(s.arch.figure.notes.is_empty() || s.host.is_some(), "{name}: {:?}", s.arch.figure.notes);
+            assert!(s.arch().figure.notes.is_empty() || s.host.is_some(), "{name}: {:?}", s.arch().figure.notes);
             assert_eq!(s.look.theme == ThemeId::EnterpriseLight, name.ends_with("-light"));
             let rt = runtime(s);
             let named = rt.elements().into_iter().filter(|e| e.key.as_deref().is_some_and(|k| k.starts_with("arch-") || k.starts_with("wire-"))).count();

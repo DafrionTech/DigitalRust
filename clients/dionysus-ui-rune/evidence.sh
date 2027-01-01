@@ -71,6 +71,11 @@ mkdir -p $e/impact-gallery
 for scene in db-inbound web-outbound api-both calls-only truncated compare unknown; do
   env -u DISPLAY -u WAYLAND_DISPLAY target/debug/dionysus-impact-gallery --scene $scene --settle --snap $e/impact-gallery/$scene.png > /dev/null
 done
+# SemanticCompass gallery (DigitalRust #60): an invented shelf of papers seen from one of them, under two classifications.
+mkdir -p $e/compass-gallery
+for scene in relationship relationship-light role role-light expanded-light history filtered-light search connected; do
+  env -u DISPLAY -u WAYLAND_DISPLAY target/debug/dionysus-compass-gallery --scene $scene --settle --snap $e/compass-gallery/$scene.png > /dev/null
+done
 # Structure and architecture diagrams (DigitalRust #63 read-only, #81-#88) and models and dependencies (#99-#104): one fixture per notation, dark and light.
 mkdir -p $e/architecture
 for scene in architecture current-state high-level deployment nested layers delta medallion schema dependency trace matrix integration sbgn stock-flow; do
@@ -137,6 +142,11 @@ done
 for scene in exercise out-of-reach; do
   env -u DISPLAY -u WAYLAND_DISPLAY target/debug/dionysus-situation-gallery --scene $scene --bare --still --size 420x860 --config-dir "$cfg" --settle --snap $e/situation/$scene-narrow.png > /dev/null
 done
+# System dynamics study (#237, ADR-039): every figure as SVG, wide and narrow, and the comparison as a high-resolution PNG. The screens themselves are reference screenshots (evidence/visual/study-*.png).
+mkdir -p $e/study
+cargo run -p dionysus-visualization --example catalogue_svg -- target/study-svg > /dev/null
+cp target/study-svg/study-*.svg $e/study/
+env -u DISPLAY -u WAYLAND_DISPLAY target/debug/dionysus-architecture-gallery --scene study-light --size 1180x2100 --scale 3 --crop architecture --settle --snap $e/study/comparison-3x.png > /dev/null
 # The offline map (ADR-037): an invented exercise over the real Halifax, far out, close in and with the credit's page, dark and light, and on a phone. Tiles take real time to come. Last, as this build takes the place of the default one.
 if [ "$pack" ]; then
   cargo build --features map --bin dionysus-situation-gallery

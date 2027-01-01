@@ -270,7 +270,7 @@ impl<'a, S: 'static> TimePicker<'a, S> {
         let mut input = TextInput::new(&t.edit)
             .label(self.field.name())
             .description(self.field.about())
-            .placeholder(self.now.words(t.twelve))
+            .placeholder("Pick a time")
             .leading_icon(&CLOCK)
             .text_style(figures(ui(400.0)))
             .height(h)

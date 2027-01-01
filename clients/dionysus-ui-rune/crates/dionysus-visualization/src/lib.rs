@@ -53,7 +53,9 @@
 //! - Interaction: [`hit`], [`Selection`], [`Viewport`], [`select`] for multi-selection and
 //!   keyboard navigation, [`edit`] and [`editing`] for edits the host answers.
 //! - Large graphs and analysis: [`galaxy`], [`impact`], [`matrix`], [`crate_map`].
+//! - Moving from element to element along their relationships: [`compass`].
 //! - Maps and situational awareness: [`map`], [`situation`].
+//! - System dynamics results linked to their model: [`study`].
 //!
 //! # The public API
 //!
@@ -67,7 +69,7 @@
 //!
 //! | Diagrams | Snapshot | Built by |
 //! |---|---|---|
-//! | Any graph of nodes and edges | [`Graph`] of [`Node`] and [`Edge`], or [`Graph::from_model`] | [`layout`], [`impact::project`], [`galaxy::Galaxy`] |
+//! | Any graph of nodes and edges | [`Graph`] of [`Node`] and [`Edge`], or [`Graph::from_model`] | [`layout`], [`impact::project`], [`galaxy::Galaxy`], [`compass::Compass`] |
 //! | UML class and ER diagrams | [`class::ClassModel`] | [`class::ClassModel::graph_as`], then [`layout`] |
 //! | Structure and architecture, data platform, SBGN, stock and flow | [`architecture::Landscape`] | [`architecture::figure`], [`architecture::delta`] |
 //! | Database schema, dependency graph, traceability, security matrix | [`class::ClassModel`], [`Graph`], [`models::Trace`], [`models::Matrix`] | [`models`] |
@@ -79,6 +81,7 @@
 //! | Quadrant, Wardley map, exploded and plan axonometrics | [`strategy::Quadrant`], [`strategy::Wardley`], [`strategy::Exploded`], [`strategy::Plan`] | [`strategy`] |
 //! | Two sets compared cell by cell | [`matrix::MatrixData`] | [`matrix::figure`] |
 //! | A workspace's crates | [`crate_map::CrateMap`] | [`crate_map::figure`] |
+//! | A system dynamics study: scenarios over time and the model behind them | [`study::Study`] | [`study::compare`], [`study::treatment`] |
 //! | A team, events and markers on a map | [`situation::Situation`], [`map::BaseMap`] | [`map::Camera::fit`], [`situation::marks`] |
 //! | A saved diagram of model elements | [`linked::Roles`] and [`linked::Model`], or [`flow_edit::FlowBinding`] | [`linked::build`], [`flow_edit::FlowEditor`] |
 //!
@@ -248,6 +251,7 @@ pub mod select;
 pub mod class;
 pub mod galaxy;
 pub mod impact;
+pub mod compass;
 pub mod architecture;
 pub mod decorate;
 /// DAF 7's stereotype icons (generated; EPL-2.0), given out by [`decorate::daf_types`].
@@ -269,6 +273,7 @@ pub mod crate_map;
 pub mod matrix;
 pub mod map;
 pub mod situation;
+pub mod study;
 
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
 /// A point: world points in a [`Layout`], screen points after [`Viewport::to_screen`].

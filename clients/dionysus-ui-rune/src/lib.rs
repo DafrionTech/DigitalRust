@@ -16,6 +16,8 @@ extern crate self as dionysus_ui_rune;
 pub mod app;
 pub mod architecture_view;
 pub mod class_editor;
+/// SemanticCompass: one focus and its neighbours in the host's directional groups (#60).
+pub mod compass_view;
 /// The interactive crate map (#177).
 pub mod crate_map_view;
 pub mod bench;
@@ -57,6 +59,8 @@ pub mod settings;
 pub mod settings_page;
 /// The Situational Awareness template: a map, what calls for help and how old each report is (ADR-036).
 pub mod situation_view;
+/// StudyView: system dynamics scenarios over time linked to their model (#237).
+pub mod study_view;
 pub mod transport;
 pub mod validation;
 #[cfg(test)]
