@@ -3,6 +3,7 @@
 //! while one answers; the server still checks everything and may refuse (2.7). No rendering here.
 
 use crate::civil::Date;
+use crate::components::{DateTime, Time};
 use crate::description::{Editor, Pattern};
 use digitalrust_core::entity::Restriction;
 use regex::Regex;
@@ -34,6 +35,37 @@ pub fn choice(text: &str, values: &[&str]) -> Option<String> {
 }
 
 /// The whole value matches the pattern (compiled anchored by [`compile`]); the pattern's message.
+/// What a switch's stored value says; none when it is neither.
+pub fn yes(text: &str) -> Option<bool> {
+    match text.trim() {
+        "true" | "1" => Some(true),
+        "false" | "0" => Some(false),
+        _ => None,
+    }
+}
+
+/// A plain number: digits, and a point with digits after it, if any.
+pub fn decimal(text: &str) -> Option<String> {
+    let digits = |t: &str| !t.is_empty() && t.bytes().all(|b| b.is_ascii_digit());
+    let t = text.trim();
+    let t = t.strip_prefix('-').unwrap_or(t);
+    let fits = t.split_once('.').map_or_else(|| digits(t), |(whole, rest)| digits(whole) && digits(rest));
+    (!fits).then(|| format!("A number, as 12.5 (now {text})"))
+}
+
+/// A date and a time, or what is missing of one that is half chosen (`2027-01-14T`, `T09:30`).
+pub fn date_time(text: &str) -> Option<(&'static str, String)> {
+    if DateTime::parse(text).is_some() {
+        return None;
+    }
+    let half = |t: &str| ("unfinished", t.to_owned());
+    Some(match text.split_once('T') {
+        Some((day, "")) if Date::parse(day).is_some() => half("Choose a time too"),
+        Some(("", time)) if Time::read(time).is_some() => half("Choose a date too"),
+        _ => ("format", format!("A date and a time without a zone, as 2027-01-14T09:30 (now {text})")),
+    })
+}
+
 pub fn pattern(text: &str, regex: &Regex, message: &str) -> Option<String> {
     (!regex.is_match(text)).then(|| message.to_owned())
 }
@@ -76,6 +108,9 @@ pub fn check(rules: &Rules, text: &str) -> Option<(&'static str, String)> {
     let format = match rules.editor {
         Some(Editor::Date) => date(text).map(|m| ("format", m)),
         Some(Editor::Choice(values)) => choice(text, values).map(|m| ("choice", m)),
+        Some(Editor::Switch) => yes(text).is_none().then(|| ("format", format!("Yes or no (now {text})"))),
+        Some(Editor::Decimal(_)) => decimal(text).map(|m| ("format", m)),
+        Some(Editor::DateTime) => date_time(text),
         _ => None,
     };
     format.or_else(|| rules.pattern.and_then(|(re, message)| pattern(text, re, message)).map(|m| ("pattern", m)))
@@ -146,6 +181,16 @@ mod tests {
         assert_eq!(check(&year, "19.5").map(|c| c.0), Some("wrong_type"));
         let due = Rules { integer: false, restrictions: &[], editor: Some(&Editor::Date), pattern: None };
         assert_eq!(check(&due, "2026-02-30").map(|c| c.0), Some("format"));
+        for (editor, good, bad) in [(Editor::Switch, &["true", "0"][..], &["maybe", "TRUE"][..]), (Editor::Decimal(2), &["12.5", "-3", "0.125"], &["12,5", "1e3", ".5", "5.", "NaN", "-"]), (Editor::DateTime, &["2027-01-14T09:30", "2027-01-14 09:30:10"], &["2027-01-14", "2027-01-14T09:30Z", "soon"])] {
+            let rules = Rules { integer: false, restrictions: &[], editor: Some(&editor), pattern: None };
+            assert!(good.iter().all(|t| check(&rules, t).is_none()), "{editor:?}");
+            for t in bad {
+                assert_eq!(check(&rules, t).map(|c| c.0), Some("format"), "{editor:?} {t}");
+            }
+        }
+        for (half, want) in [("2027-01-14T", "Choose a time too"), ("T09:30", "Choose a date too")] {
+            assert_eq!(date_time(half), Some(("unfinished", want.to_owned())));
+        }
         let colour = Editor::Choice(vec!["Color", "BW"]);
         let pick = Rules { integer: false, restrictions: &[], editor: Some(&colour), pattern: None };
         assert_eq!(check(&pick, "Sepia").map(|c| c.0), Some("choice"));
