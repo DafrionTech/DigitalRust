@@ -11,7 +11,8 @@ use digitalrust_client_core::controller::Gesture;
 use digitalrust_client_core::transport::OperationRef;
 use digitalrust_client_core::view::ViewKind;
 use digitalrust_client_runtime::{ClientTarget, Keys, Reachability, Target};
-use digitalrust_core::entity::{End, EntityType, Kind as RelKind, Model, Relationship, Restriction, ValueDescriptor as V};
+use digitalrust_core::entity::{End, EntityType, Kind as RelKind, Literal, Model, Relationship, Restriction, ValueDescriptor as V};
+use digitalrust_core::concept::Value;
 use digitalrust_core::manifest::{Level, Manifest, Needs};
 use digitalrust_runtime::components::ComponentManager;
 use digitalrust_runtime::dispatcher::{Controller, Dispatcher};
@@ -195,11 +196,15 @@ fn a_crud_description_follows_the_convention() {
 
 /// The synthetic application's server, on an ephemeral port in this process: `host:port`.
 fn serve_notes() -> String {
+    serve(&NOTES, &["Note", "Folder"])
+}
+
+fn serve(model: &'static Model, types: &'static [&'static str]) -> String {
     let (tx, rx) = std::sync::mpsc::channel();
     std::thread::spawn(move || {
         let rt = tokio::runtime::Builder::new_current_thread().enable_all().build().unwrap();
         rt.block_on(async move {
-            let server = Arc::new(Dispatcher::new(MemoryStore::new(&NOTES)).controller(Controller::new("NotesController").crud(&NOTES, "Note").crud(&NOTES, "Folder")));
+            let server = Arc::new(Dispatcher::new(MemoryStore::new(model)).controller(types.iter().fold(Controller::new("NotesController"), |c, ty| c.crud(model, ty))));
             let manifest = Manifest { id: "notes".into(), name: "Notes".into(), version: "1".into(), needs: Needs { specification: "3.0".into(), level: Level::C }, operations: server.operations().map(|o| o.name.clone()).collect(), binding: None };
             let manager = Arc::new(ComponentManager::default());
             manager.install(manifest, server).unwrap();
@@ -499,6 +504,141 @@ fn note_form() -> Runtime<Ui> {
     wait(&mut rt, "the empty note list", |rt| shows(rt, "No notes on the server"));
     act(&mut rt, |s| s.app.gesture("NoteClient", Gesture::Choose { action: "add", entity: None }));
     rt
+}
+
+static ORDERS: Model = Model {
+    types: &[EntityType {
+        name: "Part",
+        extends: None,
+        is_abstract: false,
+        values: &[V::text("name"), V::text("critical"), V::integer("stocked").default(Literal::Integer(1)), V::text("price"), V::text("arrives")],
+        value_references: &[],
+    }],
+    relationships: &[],
+};
+
+fn parts() -> AppDescription {
+    AppDescription::crud("Parts", "notes", &ORDERS, "NotesController", &["Part"])
+        .hint("Part", "critical", Hint::editor(Editor::Switch))
+        .hint("Part", "stocked", Hint::editor(Editor::Switch).labelled("Kept in stock"))
+        .hint("Part", "price", Hint::editor(Editor::Decimal(2)))
+        .hint("Part", "arrives", Hint::editor(Editor::DateTime))
+}
+
+/// Presses what has this label, whatever its role.
+fn press_on(rt: &mut Runtime<Ui>, label: &str) {
+    let e = rt.elements().into_iter().find(|e| e.label.as_deref() == Some(label)).unwrap_or_else(|| panic!("no {label}: {:#?}", names(rt)));
+    let (x, y) = (e.rect[0] + e.rect[2] / 2.0, e.rect[1] + e.rect[3] / 2.0);
+    rt.pointer_down(x, y);
+    rt.pointer_up(x, y);
+    settle(rt);
+}
+
+fn type_keys(rt: &mut Runtime<Ui>, text: &str) {
+    for c in text.chars() {
+        rt.key(KeyEvent { key: Key::Text(c.to_string()), mods: Mods::default() });
+    }
+    settle(rt);
+}
+
+/// A switch, a decimal and a date with a time in a generated form, chosen by hint alone: the model keeps
+/// Text and Integer, and the server gets and gives plain values.
+#[test]
+fn hints_choose_a_switch_a_decimal_and_a_date_with_a_time() {
+    let desc: &'static AppDescription = Box::leak(Box::new(parts()));
+    let authority = crate::authority(&format!("http://{}", serve(&ORDERS, &["Part"]))).unwrap();
+    let mut rt = on(State::external(desc, &authority));
+    wait(&mut rt, "the empty list", |rt| shows(rt, "No parts on the server"));
+    act(&mut rt, |s| s.app.gesture("PartClient", Gesture::Choose { action: "add", entity: None }));
+    act(&mut rt, |s| s.type_text("name", "Seal"));
+    // A new entity's switches stand at the model's default, else at no.
+    let on = |rt: &Runtime<Ui>, name: &str| rt.state.fields[name].text.as_str().to_owned();
+    assert_eq!((on(&rt, "critical"), on(&rt, "stocked")), ("false".into(), "1".into()));
+    press_on(&mut rt, "stocked");
+    assert_eq!(on(&rt, "stocked"), "0");
+
+    // Typed with the keys, as a person does; letters are no number.
+    press_on(&mut rt, "price");
+    type_keys(&mut rt, "12.5x");
+    press_on(&mut rt, "arrives, date");
+    press_on(&mut rt, &crate::civil::today(std::time::SystemTime::now()).spoken());
+    assert_eq!(on(&rt, "price"), "12.5");
+    // Half a moment is no problem until Save, and then Save says what is missing.
+    assert!(on(&rt, "arrives").ends_with('T') && rt.state.app.shown_problems().is_empty(), "{}", on(&rt, "arrives"));
+    act(&mut rt, |s| s.app.submit());
+    assert!(here(&rt).1 == ViewKind::Edit && shows(&rt, "Arrives: Choose a time too"), "{:#?}", names(&rt));
+    act(&mut rt, |s| s.type_text("arrives", "2027-01-14T09:30"));
+    submit_and_wait(&mut rt, "the create");
+    wait(&mut rt, "the part", |rt| here(rt).1 == ViewKind::Detail && shows(rt, "2027-01-14 09:30"));
+    let part = rt.state.app.location().entity.clone().unwrap();
+    let stored = |rt: &Runtime<Ui>| rt.state.app.client.entity(&part).map(|r| r.data.values.clone()).unwrap();
+    assert_eq!(stored(&rt), [("name", Value::text("Seal")), ("critical", Value::text("false")), ("stocked", Value::Int(0)), ("price", Value::text("12.5")), ("arrives", Value::text("2027-01-14T09:30"))].map(|(k, v)| (k.to_owned(), v)).into());
+    assert_eq!(names(&rt).iter().filter(|n| *n == "Label No").count(), 2, "{:#?}", names(&rt));
+
+    // Their words stand on the same line as a text beside them.
+    let middle = |name: &str| rt.elements().iter().find(|e| e.label.as_deref() == Some(name)).map(|e| e.rect[1] + e.rect[3] / 2.0);
+    assert_eq!(middle("stocked"), middle("price"));
+
+    // Edited: going through the fields changes nothing; one switch is turned.
+    act(&mut rt, |s| s.app.gesture("PartClient", Gesture::Choose { action: "edit", entity: Some(part.clone()) }));
+    wait(&mut rt, "the form", |rt| here(rt).1 == ViewKind::Edit && shows(rt, "arrives, time"));
+    press_on(&mut rt, "price");
+    press_on(&mut rt, "name");
+    let at = rt.state.app.location().clone();
+    assert!(rt.state.app.client.draft(&at).is_none_or(|d| !d.contains_key("price")));
+    press_on(&mut rt, "critical");
+    // Return in the decimal field sends the form, with what was just typed.
+    press_on(&mut rt, "price");
+    type_keys(&mut rt, "7");
+    rt.key(KeyEvent { key: Key::Enter, mods: Mods::default() });
+    wait(&mut rt, "the turned switch", |rt| here(rt).1 == ViewKind::Detail && stored(rt)["critical"] == Value::text("true"));
+    let price = stored(&rt)["price"].clone();
+    assert!(price != Value::text("12.5") && matches!(&price, Value::Text(t) if t.contains('7')), "{price:?}");
+
+    act(&mut rt, |s| s.app.gesture("PartClient", Gesture::Choose { action: "list", entity: None }));
+    wait(&mut rt, "the list", |rt| here(rt).1 == ViewKind::List && shows(rt, "Seal"));
+}
+
+/// What a hint does not fit is shown as it is stored and said in the form, never changed unasked.
+#[test]
+fn a_value_its_hint_does_not_fit_is_kept_and_said() {
+    let d = parts();
+    for (name, value, want) in [("critical", "true", "Yes"), ("stocked", "0", "No"), ("critical", "maybe", "maybe"), ("critical", "", ""), ("price", "12.5", "12.5"), ("arrives", "2027-01-14T09:30:10", "2027-01-14 09:30"), ("arrives", "2027-01-14T09:30Z", "2027-01-14T09:30Z")] {
+        assert_eq!(d.shown("Part", name, value), want);
+    }
+    assert!(d.check().is_ok());
+    let wrong = parts().hint("Part", "stocked", Hint::editor(Editor::Decimal(1)));
+    assert!(wrong.check().is_err_and(|e| e.contains("Part.stocked")));
+
+    // Another client, without the hints, writes more digits than the field works with and a word that is neither.
+    let authority = crate::authority(&format!("http://{}", serve(&ORDERS, &["Part"]))).unwrap();
+    let plain: &'static AppDescription = Box::leak(Box::new(AppDescription::crud("Parts", "notes", &ORDERS, "NotesController", &["Part"])));
+    let mut other = on(State::external(plain, &authority));
+    wait(&mut other, "the empty list", |rt| shows(rt, "No parts on the server"));
+    let mut parts = Vec::new();
+    for values in [&[("name", "Odd"), ("critical", "maybe"), ("price", "0.12345678901234567890123")][..], &[("name", "Bare")]] {
+        act(&mut other, |s| s.app.gesture("PartClient", Gesture::Choose { action: "add", entity: None }));
+        for (name, value) in values {
+            act(&mut other, |s| s.type_text(name, value));
+        }
+        submit_and_wait(&mut other, "the create");
+        parts.push(other.state.app.location().entity.clone().unwrap());
+    }
+
+    let mut rt = on(State::external(Box::leak(Box::new(d)), &authority));
+    wait(&mut rt, "the list", |rt| shows(rt, "Odd") && shows(rt, "Bare"));
+    for (part, said) in parts.into_iter().zip(["maybe. ", "Not set. "]) {
+        act(&mut rt, |s| s.app.gesture("PartClient", Gesture::Choose { action: "edit", entity: Some(part) }));
+        wait(&mut rt, "the form", |rt| here(rt).1 == ViewKind::Edit && shows(rt, "arrives, time"));
+        let e = rt.elements().into_iter().find(|e| e.role == "switch" && e.label.as_deref() == Some("critical")).unwrap();
+        assert!(e.description.as_deref().is_some_and(|d| d.starts_with(said)), "{:?}", e.description);
+        // Going through the fields changes nothing.
+        for name in ["price", "name"] {
+            press_on(&mut rt, name);
+        }
+        let at = rt.state.app.location().clone();
+        assert!(rt.state.app.client.draft(&at).is_none_or(|d| d.is_empty()), "{:?}", rt.state.app.client.draft(&at));
+    }
 }
 
 /// Rich text is shown formatted, edited formatted and stored as markup; another field's edit leaves

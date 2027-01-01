@@ -125,6 +125,7 @@ fn spoken(v: f64) -> String {
 }
 
 type Change<S> = Rc<dyn Fn(&mut S, Option<f64>, &mut Tx)>;
+type Enter<S> = Rc<dyn Fn(&mut S, &mut Tx)>;
 
 /// A field for one number. `key` is unique in the window.
 pub struct NumberInput<'a, S> {
@@ -138,6 +139,8 @@ pub struct NumberInput<'a, S> {
     unit: String,
     prefix: String,
     placeholder: String,
+    about: Option<String>,
+    on_enter: Option<Enter<S>>,
     size: Size,
     read_only: bool,
     on_change: Option<Change<S>>,
@@ -146,7 +149,7 @@ pub struct NumberInput<'a, S> {
 impl<'a, S: 'static> NumberInput<'a, S> {
     pub fn new(key: impl Into<String>, field: FormField, state: &'a NumberInputState, at: impl Fn(&mut S) -> &mut NumberInputState + 'static) -> Self {
         let limits = Limits { min: f64::NEG_INFINITY, max: f64::INFINITY, step: 1.0 };
-        NumberInput { key: key.into(), state, at: Rc::new(at), field, limits, big: None, decimals: 0, unit: String::new(), prefix: String::new(), placeholder: String::new(), size: Size::default(), read_only: false, on_change: None }
+        NumberInput { key: key.into(), state, at: Rc::new(at), field, limits, big: None, decimals: 0, unit: String::new(), prefix: String::new(), placeholder: String::new(), about: None, on_enter: None, size: Size::default(), read_only: false, on_change: None }
     }
 
     /// The lowest value; less is raised to it.
@@ -197,6 +200,18 @@ impl<'a, S: 'static> NumberInput<'a, S> {
         self
     }
 
+    /// Return was pressed in the field; what was typed is already told.
+    pub(crate) fn on_enter(mut self, f: impl Fn(&mut S, &mut Tx) + 'static) -> Self {
+        self.on_enter = Some(Rc::new(f));
+        self
+    }
+
+    /// Told to a screen reader in place of the field's hint and error, where the host draws those itself.
+    pub(crate) fn about(mut self, words: impl Into<String>) -> Self {
+        self.about = Some(words.into());
+        self
+    }
+
     pub fn size(mut self, size: Size) -> Self {
         self.size = size;
         self
@@ -227,8 +242,9 @@ impl<'a, S: 'static> NumberInput<'a, S> {
                 told(s, value, tx);
             }
         });
-        let about = [self.unit.clone(), self.field.about()].into_iter().filter(|t| !t.is_empty()).collect::<Vec<_>>().join(". ");
+        let about = [self.unit.clone(), self.about.clone().unwrap_or_else(|| self.field.about())].into_iter().filter(|t| !t.is_empty()).collect::<Vec<_>>().join(". ");
         let (edit, left, done, told, keyed, read_only) = (self.at.clone(), self.at.clone(), self.at.clone(), self.on_change.clone(), change.clone(), self.read_only);
+        let enter = self.on_enter.clone();
         let mut input = NumberField::new(&t.field)
             .label(self.field.name())
             .description(about)
@@ -262,6 +278,10 @@ impl<'a, S: 'static> NumberInput<'a, S> {
             .on_key(move |s: &mut S, ev: &KeyEvent, tx| {
                 if read_only || ev.mods != Mods::default() {
                     return false;
+                }
+                if let (Key::Enter, Some(f)) = (&ev.key, &enter) {
+                    f(s, tx);
+                    return true;
                 }
                 let by = match ev.key {
                     Key::Up => limits.step,

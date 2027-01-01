@@ -5,8 +5,8 @@
 - **Last reviewed revision:** `438af68`
 - **Owner/approver:** maintainer (approved 2026-12-31)
 - **Decision status:** Adopted, owner approved 2026-12-31
-- **Implementation status:** Implemented in the Rune client; not verified. Paging a server's list and
-  choosing a control from the model's type are not decided here (see *Open for the owner*)
+- **Implementation status:** Implemented in the Rune client; not verified. Paging a server's list is
+  not decided here (see *Open for the owner*)
 
 ## Context
 
@@ -66,9 +66,10 @@ panel without a drag.
 
 - **Paging.** `list_*` answers with everything. The List Report builds only the rows in sight, and 10,000
   entities work, but the server still sends them all. Paging needs a change to the operation contract.
-- **Controls from the model.** The model's value types are Text and Integer, so Switch, NumericField and
-  DateTimePicker can be used by a host but are never chosen for a generated form. That needs boolean,
-  decimal, date and date-time in the core, the codecs, the stores and DAF.
+
+**Controls from the model** was open here too, as if Switch, NumericField and DateTimePicker needed boolean,
+decimal and date-time types. They don't: a control is a matter of display. On 2027-01-01 the owner asked for
+display hints instead (ADR-019), and the model keeps Text and Integer.
 
 ## Acceptance and evidence
 
