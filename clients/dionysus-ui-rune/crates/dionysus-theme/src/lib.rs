@@ -57,6 +57,21 @@ pub struct Palette {
     pub link: &'static str,
 }
 
+/// What a study's cards are painted in, `#RRGGBB`: text, rules and three series on `paper`.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Inks {
+    pub paper: &'static str,
+    pub ink: &'static str,
+    pub muted: &'static str,
+    /// Grid lines and separators; held to no contrast floor, like [`Palette::divider`].
+    pub rule: &'static str,
+    /// Axes and plain connectors, which the labels beside them repeat.
+    pub grey: &'static str,
+    pub blue: &'static str,
+    pub orange: &'static str,
+    pub green: &'static str,
+}
+
 /// Radii and line widths, in points. The focus indicator is a ring of `focus_width` drawn
 /// `focus_offset` outside the control: a change of shape, not only of colour.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -429,6 +444,18 @@ impl Look {
         Look { theme, appearance, density: Density::Regular, motion: MotionPrefs::default() }
     }
 
+    /// The colours of a study's cards (#237). Enterprise Light has the design's own; every other
+    /// theme keeps its text and rule colours, and a dark one lightens the series.
+    pub fn inks(&self) -> Inks {
+        let p = self.palette();
+        let light = Inks { paper: p.raised, ink: p.foreground, muted: p.muted, rule: p.divider, grey: "#9DA4AD", blue: "#1266B1", orange: "#BA500D", green: "#087B68" };
+        match (self.theme, self.appearance) {
+            (ThemeId::EnterpriseLight, _) => Inks { ink: "#15273C", muted: "#485E74", rule: "#D8E2ED", ..light },
+            (_, Appearance::Dark) => Inks { paper: p.surface, grey: "#8A939D", blue: "#6CB2F0", orange: "#F0935A", green: "#4CC4A8", ..light },
+            _ => light,
+        }
+    }
+
     pub fn palette(&self) -> Palette {
         self.theme.palette(self.appearance).expect("Look::new keeps the appearance to the theme's own")
     }
@@ -561,6 +588,19 @@ mod tests {
         }
         assert_eq!(mix("#24591A", "#FFFFFF", 0.0), "#24591A");
         assert_eq!(mix("#24591A", "#F0F3F8", 1.0), "#F0F3F8");
+    }
+
+    #[test]
+    fn card_inks_stand_out_from_their_paper() {
+        for theme in THEMES {
+            for a in theme.appearances() {
+                let c = Look::new(theme, *a).inks();
+                for (name, colour) in [("ink", c.ink), ("muted", c.muted), ("blue", c.blue), ("orange", c.orange), ("green", c.green)] {
+                    let got = contrast(colour, c.paper);
+                    assert!(got >= 4.5, "{theme:?} {a:?} {name}: {got:.2}");
+                }
+            }
+        }
     }
 
     #[test]

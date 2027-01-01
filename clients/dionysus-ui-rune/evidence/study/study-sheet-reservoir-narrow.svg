@@ -1,0 +1,250 @@
+<svg xmlns="http://www.w3.org/2000/svg" version="1.1" viewBox="0.0 0.0 388.0 1109.0" width="388" height="1109" font-family="Arial, sans-serif"><title>line chart: A reservoir in a dry year</title>
+<desc>01 Feedback: Storage limits its own use
+MODEL STRUCTURE
+Invented numbers, not a forecast.
+Selected: Use restrictions, month 12. Start (month 0): the start of an invented dry year.
+Scenario Use as usual: number of runs not reported, failed runs not reported
+Scenario Use restrictions: number of runs not reported, failed runs not reported
+Marks: box, a stock; two triangles, a flow; solid line, material; dashed line, information; orange line, what returns; ‖, a delay.
+Restriction loop, step 1: Water in storage → withdrawals (information, restriction rule; ‖ delay: one month to announce)
+Restriction loop, step 2: withdrawals → Water in storage (material, drains it)
+Loop polarity: balancing, B (less water, less use, more water left; supplied with the example).
+Water in storage: change of storage = inflow − withdrawals (assumption: invented for this example)
+Source: hand-made example; no reservoir and no simulation behind it. Model dry-year-reservoir, version 1, fixture made 2026-12-31.
+Hypothesis: 05 Non-linearity: Evaporation and surface
+ILLUSTRATIVE HYPOTHESIS, NOT A FINDING
+Horizontal axis: Water in storage (hm³). Vertical axis: Evaporation (hm³ per month).
+Evaporation: 5 sampled points; the line only joins them (assumption)
+Hypothesis: 10 Change over time: Storage through the year
+Horizontal axis: month, 0 to 12. Vertical axis: Stored water in hm³, 0 to 60.
+Stored water (the target is the reserve to stay above), Use as usual: 33 hm³ at month 12 (assumption); whole-run low 17 hm³ at month 9.
+Stored water (the target is the reserve to stay above), Use restrictions: 48 hm³ at month 12 (assumption); whole-run low 32 hm³ at month 8.
+Stored water: target 25 hm³.
+13 Unknowns: What the example rests on
+Marks: check on a disc, observed, synthetic or derived; span with a mark, chosen within a range; dot in a ring, chosen without a range; question mark, unknown.
+Usable capacity: 80 hm³ (assumption: invented for this example)
+Time step: 1 month (default: the example's own setting)
+Leakage: Unknown (missing: nobody measured it)</desc>
+<rect x="0.0" y="0.0" width="388.0" height="1109.0" fill="white"/>
+<g><title>A reservoir in a dry year</title>
+<text x="24.0" y="33.0" font-size="22" text-anchor="start" font-weight="bold" fill="#15273c">A reservoir in a dry year</text>
+</g>
+<g><title>Invented example / Loop, curve, course and</title>
+<text x="24.0" y="56.0" font-size="13" text-anchor="start" fill="#485e74">Invented example / Loop, curve, course and</text>
+</g>
+<g><title>inputs</title>
+<text x="24.0" y="73.0" font-size="13" text-anchor="start" fill="#485e74">inputs</text>
+</g>
+<g><title>Withdrawals</title>
+<text x="230.0" y="210.0" font-size="13" text-anchor="middle" fill="#15273c">Withdrawals</text>
+</g>
+<g><title>Users</title>
+<text x="341.0" y="257.0" font-size="12.4" text-anchor="middle" fill="#485e74">Users</text>
+</g>
+<g><title>48 hm³ (assumption)</title>
+<text x="94.5" y="270.0" font-size="12.4" text-anchor="middle" fill="#485e74">48 hm³ (assumption)</text>
+</g>
+<g><title>5 hm³ per month</title>
+<text x="230.0" y="252.0" font-size="12.4" text-anchor="middle" fill="#485e74">5 hm³ per month</text>
+</g>
+<g><title>(assumption)</title>
+<text x="230.0" y="268.0" font-size="12.4" text-anchor="middle" fill="#485e74">(assumption)</text>
+</g>
+<g><title>01</title>
+<text x="24.0" y="116.0" font-size="14" text-anchor="start" fill="#1266b1">01</text>
+</g>
+<g><title>Feedback</title>
+<text x="54.0" y="116.0" font-size="16" text-anchor="start" font-weight="bold" fill="#15273c">Feedback</text>
+</g>
+<g><title>Model structure · Storage limits its own use</title>
+<text x="24.0" y="137.0" font-size="12.5" text-anchor="start" fill="#485e74">Model structure · Storage limits its own use</text>
+</g>
+<g><title>Evaporation (hm³ per month)</title>
+<text x="30.0" y="417.0" font-size="12.4" text-anchor="start" fill="#485e74">Evaporation (hm³ per month)</text>
+</g>
+<g><title>0.5</title>
+<text x="63.0" y="520.3" font-size="12.4" text-anchor="end" fill="#485e74">0.5</text>
+</g>
+<g><title>1</title>
+<text x="63.0" y="493.5" font-size="12.4" text-anchor="end" fill="#485e74">1</text>
+</g>
+<g><title>1.5</title>
+<text x="63.0" y="466.8" font-size="12.4" text-anchor="end" fill="#485e74">1.5</text>
+</g>
+<g><title>2</title>
+<text x="63.0" y="440.0" font-size="12.4" text-anchor="end" fill="#485e74">2</text>
+</g>
+<g><title>0</title>
+<text x="68.0" y="559.0" font-size="12.4" text-anchor="middle" fill="#485e74">0</text>
+</g>
+<g><title>20</title>
+<text x="133.0" y="559.0" font-size="12.4" text-anchor="middle" fill="#485e74">20</text>
+</g>
+<g><title>40</title>
+<text x="198.0" y="559.0" font-size="12.4" text-anchor="middle" fill="#485e74">40</text>
+</g>
+<g><title>60</title>
+<text x="263.0" y="559.0" font-size="12.4" text-anchor="middle" fill="#485e74">60</text>
+</g>
+<g><title>80</title>
+<text x="328.0" y="559.0" font-size="12.4" text-anchor="middle" fill="#485e74">80</text>
+</g>
+<g><title>Water in storage (hm³)</title>
+<text x="198.0" y="577.0" font-size="13" text-anchor="middle" fill="#15273c">Water in storage (hm³)</text>
+</g>
+<g><title>05</title>
+<text x="24.0" y="371.0" font-size="14" text-anchor="start" fill="#1266b1">05</text>
+</g>
+<g><title>Non-linearity</title>
+<text x="54.0" y="371.0" font-size="16" text-anchor="start" font-weight="bold" fill="#15273c">Non-linearity</text>
+</g>
+<g><title>Hypothesis · Evaporation and surface</title>
+<text x="24.0" y="392.0" font-size="12.5" text-anchor="start" fill="#485e74">Hypothesis · Evaporation and surface</text>
+</g>
+<g><title>0</title>
+<text x="46.0" y="806.0" font-size="12.4" text-anchor="end" fill="#485e74">0</text>
+</g>
+<g><title>20</title>
+<text x="46.0" y="768.8" font-size="12.4" text-anchor="end" fill="#485e74">20</text>
+</g>
+<g><title>40</title>
+<text x="46.0" y="731.6" font-size="12.4" text-anchor="end" fill="#485e74">40</text>
+</g>
+<g><title>60</title>
+<text x="46.0" y="694.4" font-size="12.4" text-anchor="end" fill="#485e74">60</text>
+</g>
+<g><title>0</title>
+<text x="54.0" y="821.0" font-size="12.4" text-anchor="middle" fill="#485e74">0</text>
+</g>
+<g><title>3</title>
+<text x="126.4" y="821.0" font-size="12.4" text-anchor="middle" fill="#485e74">3</text>
+</g>
+<g><title>6</title>
+<text x="198.9" y="821.0" font-size="12.4" text-anchor="middle" fill="#485e74">6</text>
+</g>
+<g><title>9</title>
+<text x="271.3" y="821.0" font-size="12.4" text-anchor="middle" fill="#485e74">9</text>
+</g>
+<g><title>12</title>
+<text x="343.8" y="821.0" font-size="12.4" text-anchor="middle" fill="#485e74">12</text>
+</g>
+<g><title>Use as usual · 33 hm³</title>
+<text x="63.0" y="674.0" font-size="10.023494" text-anchor="start" fill="#15273c">Use as usual · 33 hm³</text>
+</g>
+<g><title>Use restrictions · 48 hm³</title>
+<text x="233.0" y="674.0" font-size="10.023494" text-anchor="start" fill="#15273c">Use restrictions · 48 hm³</text>
+</g>
+<g><title>10</title>
+<text x="24.0" y="626.0" font-size="14" text-anchor="start" fill="#1266b1">10</text>
+</g>
+<g><title>Change over time</title>
+<text x="54.0" y="626.0" font-size="16" text-anchor="start" font-weight="bold" fill="#15273c">Change over time</text>
+</g>
+<g><title>Hypothesis · Storage through the year</title>
+<text x="24.0" y="647.0" font-size="12.5" text-anchor="start" fill="#485e74">Hypothesis · Storage through the year</text>
+</g>
+<g><title>80 hm³</title>
+<text x="353.0" y="939.0" font-size="13" text-anchor="end" fill="#15273c">80 hm³</text>
+</g>
+<g><title>Usable capacity</title>
+<text x="68.0" y="939.0" font-size="14" text-anchor="start" fill="#15273c">Usable capacity</text>
+</g>
+<g><title>Assumption · invented for this example</title>
+<text x="68.0" y="957.0" font-size="12.4" text-anchor="start" fill="#485e74">Assumption · invented for this example</text>
+</g>
+<g><title>1 month</title>
+<text x="353.0" y="997.0" font-size="13" text-anchor="end" fill="#15273c">1 month</text>
+</g>
+<g><title>Time step</title>
+<text x="68.0" y="997.0" font-size="14" text-anchor="start" fill="#15273c">Time step</text>
+</g>
+<g><title>Default · the example's own setting</title>
+<text x="68.0" y="1015.0" font-size="12.4" text-anchor="start" fill="#485e74">Default · the example's own setting</text>
+</g>
+<g><title>Unknown</title>
+<text x="353.0" y="1055.0" font-size="13" text-anchor="end" fill="#15273c">Unknown</text>
+</g>
+<g><title>Leakage</title>
+<text x="68.0" y="1055.0" font-size="14" text-anchor="start" fill="#15273c">Leakage</text>
+</g>
+<g><title>Missing · nobody measured it</title>
+<text x="68.0" y="1073.0" font-size="12.4" text-anchor="start" fill="#485e74">Missing · nobody measured it</text>
+</g>
+<g><title>13</title>
+<text x="24.0" y="881.0" font-size="14" text-anchor="start" fill="#1266b1">13</text>
+</g>
+<g><title>Unknowns</title>
+<text x="54.0" y="881.0" font-size="16" text-anchor="start" font-weight="bold" fill="#15273c">Unknowns</text>
+</g>
+<g><title>Model structure · What the example rests on</title>
+<text x="24.0" y="902.0" font-size="12.5" text-anchor="start" fill="#485e74">Model structure · What the example rests on</text>
+</g>
+<polyline points="141.0,227.0 222.0,227.0" fill="none" stroke="#15273c" stroke-width="2.4" stroke-linejoin="round" stroke-linecap="round"><title>Water in storage to withdrawals</title></polyline>
+<polyline points="238.0,227.0 326.0,227.0" fill="none" stroke="#15273c" stroke-width="2.4" stroke-linejoin="round" stroke-linecap="round"><title>withdrawals to users</title></polyline>
+<polyline points="321.0,224.0 326.0,227.0 321.0,230.0" fill="none" stroke="#15273c" stroke-width="1.5" stroke-linejoin="round" stroke-linecap="round"/>
+<polyline points="95.0,196.0 95.0,185.0 95.2,181.2 96.0,178.0 97.2,175.2 99.0,173.0 101.2,171.2 104.0,170.0 107.2,169.2 111.0,169.0 214.0,169.0 217.8,169.2 221.0,170.0 223.8,171.2 226.0,173.0 227.8,175.2 229.0,178.0 229.8,181.2 230.0,185.0 230.0,192.0" fill="none" stroke="#1266b1" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray="4 4"><title>Water in storage to withdrawals: restriction rule</title></polyline>
+<polyline points="233.0,187.0 230.0,192.0 227.0,187.0" fill="none" stroke="#1266b1" stroke-width="1.5" stroke-linejoin="round" stroke-linecap="round"/>
+<polyline points="24.0,92.0 364.0,92.0" fill="none" stroke="#d8e2ed" stroke-width="1" stroke-linejoin="round" stroke-linecap="round"><title>Top of the card</title></polyline>
+<polyline points="68.0,516.2 328.0,516.2" fill="none" stroke="#d8e2ed" stroke-width="1" stroke-linejoin="round" stroke-linecap="round"><title>0.5</title></polyline>
+<polyline points="68.0,489.5 328.0,489.5" fill="none" stroke="#d8e2ed" stroke-width="1" stroke-linejoin="round" stroke-linecap="round"><title>1</title></polyline>
+<polyline points="68.0,462.8 328.0,462.8" fill="none" stroke="#d8e2ed" stroke-width="1" stroke-linejoin="round" stroke-linecap="round"><title>1.5</title></polyline>
+<polyline points="68.0,436.0 328.0,436.0" fill="none" stroke="#d8e2ed" stroke-width="1" stroke-linejoin="round" stroke-linecap="round"><title>2</title></polyline>
+<polyline points="68.0,427.0 68.0,543.0 328.0,543.0" fill="none" stroke="#9da4ad" stroke-width="1.2" stroke-linejoin="round" stroke-linecap="round"><title>Axes</title></polyline>
+<polyline points="68.0,543.0 133.0,494.9 198.0,468.1 263.0,452.0 328.0,441.4" fill="none" stroke="#1266b1" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"><title>Evaporation</title></polyline>
+<polyline points="24.0,347.0 364.0,347.0" fill="none" stroke="#d8e2ed" stroke-width="1" stroke-linejoin="round" stroke-linecap="round"><title>Top of the card</title></polyline>
+<polyline points="54.0,802.0 344.0,802.0" fill="none" stroke="#d8e2ed" stroke-width="1" stroke-linejoin="round" stroke-linecap="round"><title>0</title></polyline>
+<polyline points="54.0,764.8 344.0,764.8" fill="none" stroke="#d8e2ed" stroke-width="1" stroke-linejoin="round" stroke-linecap="round"><title>20</title></polyline>
+<polyline points="54.0,727.6 344.0,727.6" fill="none" stroke="#d8e2ed" stroke-width="1" stroke-linejoin="round" stroke-linecap="round"><title>40</title></polyline>
+<polyline points="54.0,690.4 344.0,690.4" fill="none" stroke="#d8e2ed" stroke-width="1" stroke-linejoin="round" stroke-linecap="round"><title>60</title></polyline>
+<polyline points="343.8,686.0 343.8,802.0" fill="none" stroke="#485e74" stroke-width="1.2" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray="4 3"><title>Cursor at 12</title></polyline>
+<polyline points="54.0,690.4 78.2,696.0 102.3,703.4 126.4,712.7 150.6,723.9 174.8,736.9 198.9,749.9 223.0,761.1 247.2,768.5 271.3,770.4 295.5,764.8 319.6,753.6 343.8,740.6" fill="none" stroke="#1266b1" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"><title>Stored water, Use as usual</title></polyline>
+<polyline points="36.0,670.0 55.0,670.0" fill="none" stroke="#1266b1" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"><title>Line of Use as usual</title></polyline>
+<polyline points="54.0,690.4 78.2,696.0 102.3,703.4 126.4,710.9 150.6,718.3 174.8,725.7 198.9,733.2 223.0,738.8 247.2,742.5 271.3,742.5 295.5,736.9 319.6,725.7 343.8,712.7" fill="none" stroke="#ba500d" stroke-width="2.6" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray="6 5"><title>Stored water, Use restrictions</title></polyline>
+<polyline points="206.0,670.0 225.0,670.0" fill="none" stroke="#ba500d" stroke-width="2.6" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray="6 5"><title>Line of Use restrictions</title></polyline>
+<polyline points="24.0,602.0 364.0,602.0" fill="none" stroke="#d8e2ed" stroke-width="1" stroke-linejoin="round" stroke-linecap="round"><title>Top of the card</title></polyline>
+<polyline points="32.0,970.0 355.0,970.0" fill="none" stroke="#d8e2ed" stroke-width="1" stroke-linejoin="round" stroke-linecap="round"><title>Between two inputs</title></polyline>
+<polyline points="32.0,1028.0 355.0,1028.0" fill="none" stroke="#d8e2ed" stroke-width="1" stroke-linejoin="round" stroke-linecap="round"><title>Between two inputs</title></polyline>
+<polyline points="24.0,857.0 364.0,857.0" fill="none" stroke="#d8e2ed" stroke-width="1" stroke-linejoin="round" stroke-linecap="round"><title>Top of the card</title></polyline>
+<g><title>Stock Water in storage</title><rect x="48.0" y="202.0" width="93.0" height="50.0" rx="1" fill="#eef4fa" stroke="#1266b1" stroke-width="1.7"/>
+<text x="94.5" y="223.4" font-size="14" text-anchor="middle" fill="#15273c">Water in</text>
+<text x="94.5" y="240.4" font-size="14" text-anchor="middle" fill="#15273c">storage</text>
+</g>
+<g><title>Flow withdrawals</title><polygon points="222.0,220.0 230.0,227.0 238.0,220.0 238.0,234.0 230.0,227.0 222.0,234.0" fill="#ffffff" stroke="#15273c" stroke-width="1.6"/>
+</g>
+<g><title>Source or sink users</title><polygon points="354.0,227.0 353.9,228.7 353.6,230.4 353.0,232.0 352.3,233.5 351.3,234.9 350.2,236.2 348.9,237.3 347.5,238.3 346.0,239.0 344.4,239.6 342.7,239.9 341.0,240.0 339.3,239.9 337.6,239.6 336.0,239.0 334.5,238.3 333.1,237.3 331.8,236.2 330.7,234.9 329.7,233.5 329.0,232.0 328.4,230.4 328.1,228.7 328.0,227.0 328.1,225.3 328.4,223.6 329.0,222.0 329.7,220.5 330.7,219.1 331.8,217.8 333.1,216.7 334.5,215.7 336.0,215.0 337.6,214.4 339.3,214.1 341.0,214.0 342.7,214.1 344.4,214.4 346.0,215.0 347.5,215.7 348.9,216.7 350.2,217.8 351.3,219.1 352.3,220.5 353.0,222.0 353.6,223.6 353.9,225.3" fill="none" stroke="#9da4ad" stroke-width="1.4" stroke-dasharray="3 3"/>
+</g>
+<g><title>Balancing loop</title><polygon points="173.0,198.0 172.9,199.2 172.7,200.3 172.3,201.4 171.8,202.5 171.1,203.5 170.4,204.4 169.5,205.1 168.5,205.8 167.4,206.3 166.3,206.7 165.2,206.9 164.0,207.0 162.8,206.9 161.7,206.7 160.6,206.3 159.5,205.8 158.5,205.1 157.6,204.4 156.9,203.5 156.2,202.5 155.7,201.4 155.3,200.3 155.1,199.2 155.0,198.0 155.1,196.8 155.3,195.7 155.7,194.6 156.2,193.5 156.9,192.5 157.6,191.6 158.5,190.9 159.5,190.2 160.6,189.7 161.7,189.3 162.8,189.1 164.0,189.0 165.2,189.1 166.3,189.3 167.4,189.7 168.5,190.2 169.5,190.9 170.4,191.6 171.1,192.5 171.8,193.5 172.3,194.6 172.7,195.7 172.9,196.8" fill="#ffffff" stroke="#485e74" stroke-width="1.3"/>
+<text x="164.0" y="202.3" font-size="12.4" text-anchor="middle" fill="#15273c">B</text>
+</g>
+<g><title>Evaporation: 0, 0</title><polygon points="71.0,543.0 71.0,543.4 70.9,543.8 70.8,544.1 70.6,544.5 70.4,544.8 70.1,545.1 69.8,545.4 69.5,545.6 69.1,545.8 68.8,545.9 68.4,546.0 68.0,546.0 67.6,546.0 67.2,545.9 66.9,545.8 66.5,545.6 66.2,545.4 65.9,545.1 65.6,544.8 65.4,544.5 65.2,544.1 65.1,543.8 65.0,543.4 65.0,543.0 65.0,542.6 65.1,542.2 65.2,541.9 65.4,541.5 65.6,541.2 65.9,540.9 66.2,540.6 66.5,540.4 66.9,540.2 67.2,540.1 67.6,540.0 68.0,540.0 68.4,540.0 68.8,540.1 69.1,540.2 69.5,540.4 69.8,540.6 70.1,540.9 70.4,541.2 70.6,541.5 70.8,541.9 70.9,542.2 71.0,542.6" fill="#ffffff" stroke="#1266b1" stroke-width="2"/>
+</g>
+<g><title>Evaporation: 20, 0.9</title><polygon points="136.0,494.9 136.0,495.2 135.9,495.6 135.8,496.0 135.6,496.4 135.4,496.7 135.1,497.0 134.8,497.2 134.5,497.4 134.1,497.6 133.8,497.7 133.4,497.8 133.0,497.9 132.6,497.8 132.2,497.7 131.9,497.6 131.5,497.4 131.2,497.2 130.9,497.0 130.6,496.7 130.4,496.4 130.2,496.0 130.1,495.6 130.0,495.2 130.0,494.9 130.0,494.5 130.1,494.1 130.2,493.7 130.4,493.4 130.6,493.0 130.9,492.7 131.2,492.5 131.5,492.3 131.9,492.1 132.2,492.0 132.6,491.9 133.0,491.9 133.4,491.9 133.8,492.0 134.1,492.1 134.5,492.3 134.8,492.5 135.1,492.7 135.4,493.0 135.6,493.4 135.8,493.7 135.9,494.1 136.0,494.5" fill="#ffffff" stroke="#1266b1" stroke-width="2"/>
+</g>
+<g><title>Evaporation: 40, 1.4</title><polygon points="201.0,468.1 201.0,468.5 200.9,468.9 200.8,469.2 200.6,469.6 200.4,469.9 200.1,470.2 199.8,470.5 199.5,470.7 199.1,470.9 198.8,471.0 198.4,471.1 198.0,471.1 197.6,471.1 197.2,471.0 196.9,470.9 196.5,470.7 196.2,470.5 195.9,470.2 195.6,469.9 195.4,469.6 195.2,469.2 195.1,468.9 195.0,468.5 195.0,468.1 195.0,467.7 195.1,467.3 195.2,467.0 195.4,466.6 195.6,466.3 195.9,466.0 196.2,465.7 196.5,465.5 196.9,465.3 197.2,465.2 197.6,465.1 198.0,465.1 198.4,465.1 198.8,465.2 199.1,465.3 199.5,465.5 199.8,465.7 200.1,466.0 200.4,466.3 200.6,466.6 200.8,467.0 200.9,467.3 201.0,467.7" fill="#ffffff" stroke="#1266b1" stroke-width="2"/>
+</g>
+<g><title>Evaporation: 60, 1.7</title><polygon points="266.0,452.0 266.0,452.4 265.9,452.8 265.8,453.2 265.6,453.5 265.4,453.9 265.1,454.2 264.8,454.4 264.5,454.6 264.1,454.8 263.8,454.9 263.4,455.0 263.0,455.0 262.6,455.0 262.2,454.9 261.9,454.8 261.5,454.6 261.2,454.4 260.9,454.2 260.6,453.9 260.4,453.5 260.2,453.2 260.1,452.8 260.0,452.4 260.0,452.0 260.0,451.7 260.1,451.3 260.2,450.9 260.4,450.5 260.6,450.2 260.9,449.9 261.2,449.7 261.5,449.5 261.9,449.3 262.2,449.2 262.6,449.1 263.0,449.0 263.4,449.1 263.8,449.2 264.1,449.3 264.5,449.5 264.8,449.7 265.1,449.9 265.4,450.2 265.6,450.5 265.8,450.9 265.9,451.3 266.0,451.7" fill="#ffffff" stroke="#1266b1" stroke-width="2"/>
+</g>
+<g><title>Evaporation: 80, 1.9</title><polygon points="331.0,441.4 331.0,441.7 330.9,442.1 330.8,442.5 330.6,442.9 330.4,443.2 330.1,443.5 329.8,443.7 329.5,443.9 329.1,444.1 328.8,444.2 328.4,444.3 328.0,444.4 327.6,444.3 327.2,444.2 326.9,444.1 326.5,443.9 326.2,443.7 325.9,443.5 325.6,443.2 325.4,442.9 325.2,442.5 325.1,442.1 325.0,441.7 325.0,441.4 325.0,441.0 325.1,440.6 325.2,440.2 325.4,439.9 325.6,439.5 325.9,439.2 326.2,439.0 326.5,438.8 326.9,438.6 327.2,438.5 327.6,438.4 328.0,438.4 328.4,438.4 328.8,438.5 329.1,438.6 329.5,438.8 329.8,439.0 330.1,439.2 330.4,439.5 330.6,439.9 330.8,440.2 330.9,440.6 331.0,441.0" fill="#ffffff" stroke="#1266b1" stroke-width="2"/>
+</g>
+<g><title>Use as usual · 33 hm³</title><polygon points="349.3,740.6 349.3,741.3 349.2,742.1 348.9,742.7 348.6,743.4 348.2,744.0 347.7,744.5 347.2,745.0 346.6,745.4 345.9,745.7 345.2,746.0 344.5,746.1 343.8,746.2 343.1,746.1 342.4,746.0 341.7,745.7 341.0,745.4 340.4,745.0 339.9,744.5 339.4,744.0 339.0,743.4 338.7,742.7 338.4,742.1 338.3,741.3 338.2,740.6 338.3,739.9 338.4,739.2 338.7,738.5 339.0,737.8 339.4,737.2 339.9,736.7 340.4,736.2 341.0,735.8 341.7,735.5 342.4,735.3 343.1,735.1 343.8,735.1 344.5,735.1 345.2,735.3 345.9,735.5 346.6,735.8 347.2,736.2 347.7,736.7 348.2,737.2 348.6,737.8 348.9,738.5 349.2,739.2 349.3,739.9" fill="#ffffff" stroke="none" stroke-width="0"/>
+</g>
+<g><title>Use as usual · 33 hm³</title><polygon points="347.9,740.6 347.9,741.2 347.8,741.7 347.6,742.2 347.4,742.7 347.1,743.1 346.7,743.6 346.3,743.9 345.9,744.2 345.4,744.5 344.9,744.6 344.3,744.7 343.8,744.8 343.3,744.7 342.7,744.6 342.2,744.5 341.7,744.2 341.3,743.9 340.9,743.6 340.5,743.1 340.2,742.7 340.0,742.2 339.8,741.7 339.7,741.2 339.6,740.6 339.7,740.1 339.8,739.5 340.0,739.0 340.2,738.5 340.5,738.1 340.9,737.7 341.3,737.3 341.7,737.0 342.2,736.8 342.7,736.6 343.3,736.5 343.8,736.5 344.3,736.5 344.9,736.6 345.4,736.8 345.9,737.0 346.3,737.3 346.7,737.7 347.1,738.1 347.4,738.5 347.6,739.0 347.8,739.5 347.9,740.1" fill="#ffffff" stroke="#1266b1" stroke-width="2"/>
+</g>
+<g><title>Use restrictions · 48 hm³</title><rect x="338.3" y="707.3" width="10.9" height="10.9" rx="1" fill="#ffffff" stroke="none" stroke-width="0"/>
+</g>
+<g><title>Use restrictions · 48 hm³</title><rect x="339.8" y="708.7" width="8.1" height="8.1" rx="1" fill="#ffffff" stroke="#ba500d" stroke-width="2"/>
+</g>
+<g><title>Usable capacity: assumption</title><polygon points="54.0,941.0 53.9,942.3 53.7,943.6 53.2,944.8 52.7,946.0 51.9,947.1 51.1,948.1 50.1,948.9 49.0,949.7 47.8,950.2 46.6,950.7 45.3,950.9 44.0,951.0 42.7,950.9 41.4,950.7 40.2,950.2 39.0,949.7 37.9,948.9 36.9,948.1 36.1,947.1 35.3,946.0 34.8,944.8 34.3,943.6 34.1,942.3 34.0,941.0 34.1,939.7 34.3,938.4 34.8,937.2 35.3,936.0 36.1,934.9 36.9,933.9 37.9,933.1 39.0,932.3 40.2,931.8 41.4,931.3 42.7,931.1 44.0,931.0 45.3,931.1 46.6,931.3 47.8,931.8 49.0,932.3 50.1,933.1 51.1,933.9 51.9,934.9 52.7,936.0 53.2,937.2 53.7,938.4 53.9,939.7" fill="#ffffff" stroke="#ba500d" stroke-width="2"/>
+</g>
+<g><title>Chosen, no range given</title><polygon points="47.7,941.0 47.7,941.5 47.6,942.0 47.4,942.4 47.2,942.8 46.9,943.3 46.6,943.6 46.3,943.9 45.8,944.2 45.4,944.4 45.0,944.6 44.5,944.7 44.0,944.7 43.5,944.7 43.0,944.6 42.6,944.4 42.2,944.2 41.7,943.9 41.4,943.6 41.1,943.3 40.8,942.8 40.6,942.4 40.4,942.0 40.3,941.5 40.3,941.0 40.3,940.5 40.4,940.0 40.6,939.6 40.8,939.2 41.1,938.7 41.4,938.4 41.7,938.1 42.2,937.8 42.6,937.6 43.0,937.4 43.5,937.3 44.0,937.3 44.5,937.3 45.0,937.4 45.4,937.6 45.8,937.8 46.3,938.1 46.6,938.4 46.9,938.7 47.2,939.2 47.4,939.6 47.6,940.0 47.7,940.5" fill="#ba500d" stroke="none" stroke-width="0"/>
+</g>
+<g><title>Time step: default</title><polygon points="54.0,999.0 53.9,1000.3 53.7,1001.6 53.2,1002.8 52.7,1004.0 51.9,1005.1 51.1,1006.1 50.1,1006.9 49.0,1007.7 47.8,1008.2 46.6,1008.7 45.3,1008.9 44.0,1009.0 42.7,1008.9 41.4,1008.7 40.2,1008.2 39.0,1007.7 37.9,1006.9 36.9,1006.1 36.1,1005.1 35.3,1004.0 34.8,1002.8 34.3,1001.6 34.1,1000.3 34.0,999.0 34.1,997.7 34.3,996.4 34.8,995.2 35.3,994.0 36.1,992.9 36.9,991.9 37.9,991.1 39.0,990.3 40.2,989.8 41.4,989.3 42.7,989.1 44.0,989.0 45.3,989.1 46.6,989.3 47.8,989.8 49.0,990.3 50.1,991.1 51.1,991.9 51.9,992.9 52.7,994.0 53.2,995.2 53.7,996.4 53.9,997.7" fill="#ffffff" stroke="#ba500d" stroke-width="2"/>
+</g>
+<g><title>Chosen, no range given</title><polygon points="47.7,999.0 47.7,999.5 47.6,1000.0 47.4,1000.4 47.2,1000.8 46.9,1001.3 46.6,1001.6 46.3,1001.9 45.8,1002.2 45.4,1002.4 45.0,1002.6 44.5,1002.7 44.0,1002.7 43.5,1002.7 43.0,1002.6 42.6,1002.4 42.2,1002.2 41.7,1001.9 41.4,1001.6 41.1,1001.3 40.8,1000.8 40.6,1000.4 40.4,1000.0 40.3,999.5 40.3,999.0 40.3,998.5 40.4,998.0 40.6,997.6 40.8,997.2 41.1,996.7 41.4,996.4 41.7,996.1 42.2,995.8 42.6,995.6 43.0,995.4 43.5,995.3 44.0,995.3 44.5,995.3 45.0,995.4 45.4,995.6 45.8,995.8 46.3,996.1 46.6,996.4 46.9,996.7 47.2,997.2 47.4,997.6 47.6,998.0 47.7,998.5" fill="#ba500d" stroke="none" stroke-width="0"/>
+</g>
+<g><title>Leakage: missing</title><polygon points="54.0,1057.0 53.9,1058.3 53.7,1059.6 53.2,1060.8 52.7,1062.0 51.9,1063.1 51.1,1064.1 50.1,1064.9 49.0,1065.7 47.8,1066.2 46.6,1066.7 45.3,1066.9 44.0,1067.0 42.7,1066.9 41.4,1066.7 40.2,1066.2 39.0,1065.7 37.9,1064.9 36.9,1064.1 36.1,1063.1 35.3,1062.0 34.8,1060.8 34.3,1059.6 34.1,1058.3 34.0,1057.0 34.1,1055.7 34.3,1054.4 34.8,1053.2 35.3,1052.0 36.1,1050.9 36.9,1049.9 37.9,1049.1 39.0,1048.3 40.2,1047.8 41.4,1047.3 42.7,1047.1 44.0,1047.0 45.3,1047.1 46.6,1047.3 47.8,1047.8 49.0,1048.3 50.1,1049.1 51.1,1049.9 51.9,1050.9 52.7,1052.0 53.2,1053.2 53.7,1054.4 53.9,1055.7" fill="#ffffff" stroke="#485e74" stroke-width="1.5"/>
+<text x="44.0" y="1062.2" font-size="15" text-anchor="middle" fill="#15273c">?</text>
+</g>
+<rect x="107.5" y="158.0" width="110.0" height="21.0" rx="3" fill="#ffffff"/>
+<text x="162.5" y="172.6" font-size="11.764706" text-anchor="middle" fill="#15273c">Restriction rule ‖</text>
+</svg>

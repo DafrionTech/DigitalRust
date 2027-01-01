@@ -114,7 +114,7 @@ These are widgets of their own rather than catalogue notations.
 
 ### The 16 concepts of a system dynamics study (#237)
 
-All are treatments of the same components on synthetic licensing data; the dashed tag marks a hypothesis.
+All are cards drawn from the same components on synthetic licensing data, in the form of the drawings of #237. A card's second line says whether it shows the model, an experiment or a hypothesis.
 
 | Concept | Screenshot |
 |---|---|
@@ -134,4 +134,8 @@ All are treatments of the same components on synthetic licensing data; the dashe
 | 14 Distributed control | ![Distributed control](../../evidence/visual/study-control-light.png) |
 | 15 Nested systems | ![Nested systems](../../evidence/visual/study-nested-light.png) |
 | 16 Multiple scales and levels | ![Multiple scales and levels](../../evidence/visual/study-scales-light.png) |
+| Sheet: System structure (01, 04, 11, 15) | ![System structure](../../evidence/visual/study-structure-sheet-light.png) |
+| Sheet: Dynamic behaviour (05, 06, 08, 09) | ![Dynamic behaviour](../../evidence/visual/study-dynamics-sheet-light.png) |
+| Sheet: Collective behaviour and decisions (02, 03, 07, 14) | ![Collective behaviour and decisions](../../evidence/visual/study-decisions-sheet-light.png) |
+| Sheet: Time, uncertainty and evidence (10, 12, 13, 16) | ![Time, uncertainty and evidence](../../evidence/visual/study-evidence-sheet-light.png) |
 | Another domain: a reservoir | ![Reservoir](../../evidence/visual/study-reservoir-light.png) |

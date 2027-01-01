@@ -1,80 +1,86 @@
-<svg xmlns="http://www.w3.org/2000/svg" version="1.1" viewBox="-16.0 -16.0 972.0 509.0" width="972" height="509" font-family="sans-serif"><title>architecture: 11 Open system: applications from outside and inside</title>
-<rect x="-16.0" y="-16.0" width="972.0" height="509.0" fill="white"/>
-<g><title>11 Open system: applications from outside and inside</title>
-<text x="0.0" y="16.2" font-size="15" text-anchor="start" font-weight="bold" fill="#111">11 Open system: applications from outside and inside</text>
+<svg xmlns="http://www.w3.org/2000/svg" version="1.1" viewBox="-20.0 -70.0 380.0 285.0" width="380" height="285" font-family="Arial, sans-serif"><title>architecture: 11 Open system: Starting month</title>
+<desc>MODEL STRUCTURE
+Synthetic data, not a forecast.
+Selected: New case system, 18 posts, month 12. Start (month 0): date not supplied; the drawings put the end of 2028 at about month 24.
+Scenario No change: 200 runs, failed runs not reported
+Scenario New case system, 18 posts: 200 runs, failed runs not reported
+Scenario New case system, 20 posts: 200 runs, failed runs not reported
+Marks: dashed frame, the boundary of Licensing model; blue, what enters from outside; orange, what arises inside.
+External applicants → Arrivals, from outside: 35 / mo
+Licensees → Arrivals, from inside: 350 / mo
+Synthetic inputs of the starting month, per month (mo): 35 external applications and 350 that the opening population of 4,200 licensees generates.
+Source: synthetic experiment, 200 runs per scenario, seed 1. Values are stated in issue #237 or read off the line in the drawings of issue #237, so the lapse and cash lines are approximate away from month 12. Model structure, equations and bindings are hand-made. Model municipal-licensing, version issue-237, fixture made 2026-12-31.</desc>
+<rect x="-20.0" y="-70.0" width="380.0" height="285.0" fill="white"/>
+<g><title>System Licensing model</title><rect x="111.0" y="11.0" width="223.0" height="155.0" rx="14" fill="#f6f9fc" stroke="none" stroke-width="0"/>
+<text x="124.0" y="31.0" font-size="12.4" text-anchor="start" fill="#485e74">Licensing model</text>
 </g>
-<g><title>MODEL STRUCTURE</title><rect x="0.0" y="26.0" width="116.0" height="21.0" rx="6" fill="white" stroke="#333" stroke-width="1.2"/>
-<text x="8.0" y="40.0" font-size="10" text-anchor="start" font-weight="bold" fill="#111">MODEL STRUCTURE</text>
+<g><title>External applicants: 35 / mo</title>
+<text x="42.0" y="84.0" font-size="14" text-anchor="middle" fill="#15273c">35 / mo</text>
+<text x="42.0" y="101.0" font-size="12.4" text-anchor="middle" fill="#485e74">External</text>
 </g>
-<g><title>Synthetic data, not a forecast.</title>
-<text x="0.0" y="64.8" font-size="11" text-anchor="start" font-weight="bold" fill="#a33">Synthetic data, not a forecast.</text>
+<g><title>Licensees: 4,200</title>
+<text x="276.0" y="79.0" font-size="13" text-anchor="middle" fill="#15273c">4,200</text>
+<text x="276.0" y="94.0" font-size="12.4" text-anchor="middle" fill="#485e74">licensees</text>
 </g>
-<g><title>No change: 200 runs, failed runs not reported</title>
-<text x="18.0" y="84.7" font-size="10.5" text-anchor="start" fill="#111">No change: 200 runs, failed runs not reported</text>
+<g><title>11</title>
+<text x="0.0" y="-32.0" font-size="14" text-anchor="start" fill="#1266b1">11</text>
 </g>
-<g><title>New case system, 18 posts (selected): 200 runs, failed runs not reported</title>
-<text x="18.0" y="104.7" font-size="10.5" text-anchor="start" font-weight="bold" fill="#111">New case system, 18 posts (selected): 200 runs, failed runs not reported</text>
+<g><title>Open system</title>
+<text x="30.0" y="-32.0" font-size="16" text-anchor="start" font-weight="bold" fill="#15273c">Open system</text>
 </g>
-<g><title>New case system, 20 posts: 200 runs, failed runs not reported</title>
-<text x="18.0" y="124.7" font-size="10.5" text-anchor="start" fill="#111">New case system, 20 posts: 200 runs, failed runs not reported</text>
+<g><title>Model inputs · Starting month</title>
+<text x="0.0" y="-11.0" font-size="12.5" text-anchor="start" fill="#485e74">Model inputs · Starting month</text>
 </g>
-<g><title>Selected: New case system, 18 posts, month 12. Start (month 0): date not supplied; the drawings put the end of 2028 at about month 24.</title>
-<text x="0.0" y="144.7" font-size="10.5" text-anchor="start" fill="#111">Selected: New case system, 18 posts, month 12. Start (month 0): date not supplied; the drawings put the end of 2028 at about month 24.</text>
+<g><title>Municipal licensing / Synthetic example</title>
+<text x="0.0" y="201.0" font-size="11.5" text-anchor="start" fill="#485e74">Municipal licensing / Synthetic example</text>
 </g>
-<g><title>Outside the model, external</title><rect x="0.0" y="199.0" width="219.2" height="120.0" rx="6" fill="none" stroke="#777" stroke-width="1.2" stroke-dasharray="4,4"/>
-<text x="12.0" y="218.1" font-size="9" text-anchor="start" font-weight="bold" fill="#555">OUTSIDE THE MODEL</text>
+<polyline points="111.0,165.0 111.0,12.0 334.0,12.0 334.0,165.0 111.0,165.0" fill="none" stroke="#9da4ad" stroke-width="1.2" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray="5 5"><title>Boundary of Licensing model</title></polyline>
+<polyline points="63.0,50.0 159.0,50.0 159.0,76.0" fill="none" stroke="#1266b1" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"><title>External applicants to Arrivals: 35 / mo, from outside</title></polyline>
+<polyline points="162.0,71.0 159.0,76.0 156.0,71.0" fill="none" stroke="#1266b1" stroke-width="1.5" stroke-linejoin="round" stroke-linecap="round"/>
+<polyline points="277.0,102.0 277.0,145.0 175.0,145.0 175.0,132.0" fill="none" stroke="#ba500d" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"><title>Licensees to Arrivals: 350 / mo, from inside</title></polyline>
+<polyline points="172.0,137.0 175.0,132.0 178.0,137.0" fill="none" stroke="#ba500d" stroke-width="1.5" stroke-linejoin="round" stroke-linecap="round"/>
+<polyline points="0.0,-56.0 340.0,-56.0" fill="none" stroke="#d8e2ed" stroke-width="1" stroke-linejoin="round" stroke-linecap="round"><title>Top of the card</title></polyline>
+<g><title>External applicants, more of them</title>
 </g>
-<g><title>Licensing model</title><rect x="326.6" y="199.0" width="435.4" height="120.0" rx="6" fill="none" stroke="#777" stroke-width="1.2" stroke-dasharray="4,4"/>
-<text x="338.6" y="218.1" font-size="9" text-anchor="start" font-weight="bold" fill="#555">LICENSING MODEL</text>
+<g><title>External applicants: 35 / mo, outside the system</title>
 </g>
-<g><title>Synthetic inputs of the starting month: 35 external applications and 350 that the opening population of 4,200 licensees generates.</title>
-<text x="0.0" y="342.7" font-size="10.5" text-anchor="start" fill="#111">Synthetic inputs of the starting month: 35 external applications and 350 that the opening population of 4,200 licensees generates.</text>
+<g><title>Arrivals: 385 / mo, one shared element: arrivals</title><rect x="128.0" y="80.0" width="94.0" height="47.0" rx="2" fill="#ffffff" stroke="#1266b1" stroke-width="1.6"/>
+<text x="175.0" y="100.0" font-size="14" text-anchor="middle" fill="#15273c">385 / mo</text>
+<text x="175.0" y="117.0" font-size="12.4" text-anchor="middle" fill="#485e74">Arrivals</text>
 </g>
-<g><title>Source: synthetic experiment, 200 runs per scenario, seed 1. Values are stated in issue #237 or read off the line in the drawings of issue #237, so the lapse and cash lines are approximate away from month 12. Model structure, equations and bindings are hand-made. Model municipal-licensing, version issue-237, fixture made 2026-12-31.</title>
-<text x="0.0" y="361.3" font-size="9.5" text-anchor="start" fill="#555">Source: synthetic experiment, 200 runs per scenario, seed 1. Values are stated in issue #237 or read off the line in the drawings of issue #237, so the lapse and cash lines are</text>
-<text x="0.0" y="375.3" font-size="9.5" text-anchor="start" fill="#555">approximate away from month 12. Model structure, equations and bindings are hand-made. Model municipal-licensing, version issue-237, fixture made 2026-12-31.</text>
+<g><title>Licensees: 4,200, one shared element: licensees</title>
 </g>
-<g><title>Legend</title>
-<text x="0.0" y="406.7" font-size="10.5" text-anchor="start" font-weight="bold" fill="#111">Legend</text>
+<g><title>350 / mo</title><rect x="203.0" y="135.0" width="66.0" height="19.0" rx="3" fill="#f6f9fc" stroke="none" stroke-width="0"/>
+<text x="236.0" y="149.0" font-size="13" text-anchor="middle" fill="#15273c">350 / mo</text>
 </g>
-<g><title>arrow: what acts on what, as labelled</title>
-<text x="36.0" y="426.0" font-size="10" text-anchor="start" fill="#555">arrow: what acts on what, as labelled</text>
+<g><title>Document</title>
+<g transform="translate(14.00 35.00) scale(1.0000)" stroke-linecap="round" stroke-linejoin="round">
+<path d="M7 3H22L29 10V33H7Z" fill="#ffffff" stroke="#9da4ad" stroke-width="1.45"/>
+<path d="M22 3V10H29M12 15H23M12 20H19M12 25H22" fill="none" stroke="#9da4ad" stroke-width="1.2"/>
 </g>
-<g><title>dashed box: outside the system</title>
-<text x="506.0" y="426.0" font-size="10" text-anchor="start" fill="#555">dashed box: outside the system</text>
 </g>
-<g><title>dashed frame: a boundary</title>
-<text x="36.0" y="445.0" font-size="10" text-anchor="start" fill="#555">dashed frame: a boundary</text>
+<g><title>Document</title>
+<g transform="translate(23.00 30.00) scale(1.0000)" stroke-linecap="round" stroke-linejoin="round">
+<path d="M7 3H22L29 10V33H7Z" fill="#ffffff" stroke="#1266b1" stroke-width="1.45"/>
+<path d="M22 3V10H29M12 15H23M12 20H19M12 25H22" fill="none" stroke="#1266b1" stroke-width="1.2"/>
 </g>
-<polyline points="195.2,265.0 201.2,265.0 201.2,165.0 592.0,165.0 592.0,256.0 598.0,256.0" fill="none" stroke="#333" stroke-width="1.2"><title>External applicants to Arrivals: 35 / month</title></polyline>
-<polygon points="598.0,256.0 588.2,251.8 588.2,260.2" fill="#333"/>
-<polyline points="490.6,265.0 544.3,265.0 544.3,274.0 598.0,274.0" fill="none" stroke="#333" stroke-width="1.2"><title>Licensees to Arrivals: 350 / month</title></polyline>
-<polygon points="598.0,274.0 588.2,269.8 588.2,278.2" fill="#333"/>
-<polyline points="0.0,422.0 26.0,422.0" fill="none" stroke="#333" stroke-width="1.2"><title>arrow: what acts on what, as labelled</title></polyline>
-<g><title>Mark of No change</title><polygon points="10.0,81.0 10.0,81.5 9.9,82.0 9.7,82.5 9.5,83.0 9.2,83.4 8.8,83.8 8.4,84.2 8.0,84.5 7.5,84.7 7.0,84.9 6.5,85.0 6.0,85.0 5.5,85.0 5.0,84.9 4.5,84.7 4.0,84.5 3.6,84.2 3.2,83.8 2.8,83.4 2.5,83.0 2.3,82.5 2.1,82.0 2.0,81.5 2.0,81.0 2.0,80.5 2.1,80.0 2.3,79.5 2.5,79.0 2.8,78.6 3.2,78.2 3.6,77.8 4.0,77.5 4.5,77.3 5.0,77.1 5.5,77.0 6.0,77.0 6.5,77.0 7.0,77.1 7.5,77.3 8.0,77.5 8.4,77.8 8.8,78.2 9.2,78.6 9.5,79.0 9.7,79.5 9.9,80.0 10.0,80.5" fill="#7a7a7a" stroke="#333" stroke-width="1.2"/>
 </g>
-<g><title>Mark of New case system, 18 posts</title><polygon points="6.0,96.0 11.0,101.0 6.0,106.0 1.0,101.0" fill="#fbe9e3" stroke="#c4502f" stroke-width="1.2"/>
+<g><title>Person</title>
+<g transform="translate(249.00 44.00) scale(1.0000)" stroke-linecap="round" stroke-linejoin="round">
+<path d="M6.3 4A3.7 3.7 0 1 0 13.7 4A3.7 3.7 0 1 0 6.3 4Z" fill="#ba500d" stroke="none" stroke-width="0"/>
+<path d="M4 17V14Q4 8 10 8T16 14V17Z" fill="#ba500d" stroke="none" stroke-width="0"/>
 </g>
-<g><title>Mark of New case system, 20 posts</title><rect x="2.0" y="117.0" width="8.0" height="8.0" rx="2" fill="#bdbdbd" stroke="#333" stroke-width="1.2"/>
 </g>
-<g><title>External applicants, 35 per month, external</title><rect x="24.0" y="235.0" width="171.2" height="60.0" rx="6" fill="none" stroke="#777" stroke-width="1.2" stroke-dasharray="4,4"/>
-<text x="109.6" y="261.4" font-size="12.5" text-anchor="middle" font-weight="bold" fill="#111">External applicants</text>
-<text x="109.6" y="278.5" font-size="10" text-anchor="middle" fill="#555">35 per month</text>
+<g><title>Person</title>
+<g transform="translate(267.00 44.00) scale(1.0000)" stroke-linecap="round" stroke-linejoin="round">
+<path d="M6.3 4A3.7 3.7 0 1 0 13.7 4A3.7 3.7 0 1 0 6.3 4Z" fill="#ba500d" stroke="none" stroke-width="0"/>
+<path d="M4 17V14Q4 8 10 8T16 14V17Z" fill="#ba500d" stroke="none" stroke-width="0"/>
 </g>
-<g><title>Licensees, 4,200 at the start, one shared element: licensees</title><rect x="350.6" y="235.0" width="140.0" height="60.0" rx="6" fill="white" stroke="#333" stroke-width="1.2"/>
-<text x="420.6" y="261.4" font-size="12.5" text-anchor="middle" font-weight="bold" fill="#111">Licensees</text>
-<text x="420.6" y="278.5" font-size="10" text-anchor="middle" fill="#555">4,200 at the start</text>
 </g>
-<g><title>Arrivals, 385 per month, one shared element: arrivals</title><rect x="598.0" y="235.0" width="140.0" height="60.0" rx="6" fill="white" stroke="#333" stroke-width="1.2"/>
-<text x="668.0" y="261.4" font-size="12.5" text-anchor="middle" font-weight="bold" fill="#111">Arrivals</text>
-<text x="668.0" y="278.5" font-size="10" text-anchor="middle" fill="#555">385 per month</text>
+<g><title>Person</title>
+<g transform="translate(285.00 44.00) scale(1.0000)" stroke-linecap="round" stroke-linejoin="round">
+<path d="M6.3 4A3.7 3.7 0 1 0 13.7 4A3.7 3.7 0 1 0 6.3 4Z" fill="#ba500d" stroke="none" stroke-width="0"/>
+<path d="M4 17V14Q4 8 10 8T16 14V17Z" fill="#ba500d" stroke="none" stroke-width="0"/>
 </g>
-<g><title>dashed box: outside the system</title><rect x="470.0" y="417.0" width="26.0" height="10.0" rx="2" fill="none" stroke="#777" stroke-width="1.2" stroke-dasharray="4,4"/>
 </g>
-<g><title>dashed frame: a boundary</title><rect x="0.0" y="436.0" width="26.0" height="10.0" rx="2" fill="none" stroke="#777" stroke-width="1.2" stroke-dasharray="4,4"/>
-</g>
-<rect x="361.7" y="157.0" width="69.8" height="16.0" rx="8" fill="white" stroke="#bbb"/>
-<text x="396.6" y="168.1" font-size="9" text-anchor="middle" fill="#111">35 / month</text>
-<rect x="506.6" y="257.0" width="75.4" height="16.0" rx="8" fill="white" stroke="#bbb"/>
-<text x="544.3" y="268.1" font-size="9" text-anchor="middle" fill="#111">350 / month</text>
 </svg>

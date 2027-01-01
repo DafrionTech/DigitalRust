@@ -254,6 +254,7 @@ pub mod impact;
 pub mod compass;
 pub mod architecture;
 pub mod decorate;
+pub mod ink;
 /// DAF 7's stereotype icons (generated; EPL-2.0), given out by [`decorate::daf_types`].
 mod daf_icons;
 pub mod canvas;

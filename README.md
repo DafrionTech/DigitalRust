@@ -366,9 +366,9 @@ The study view compares scenarios over time, with P10 to P90 bands, and links ea
 
 <a href="clients/dionysus-ui-rune/evidence/visual/study-light.png"><img src="clients/dionysus-ui-rune/evidence/visual/study-light.png" alt="System dynamics study" width="66%"></a>
 
-The same components show 16 concepts of complexity, one figure each. The [diagram gallery](clients/dionysus-ui-rune/crates/dionysus-visualization/GALLERY.md#the-16-concepts-of-a-system-dynamics-study-237) shows them larger.
+The same components show 16 concepts of complexity, one card each, drawn as the figures attached to [#237](https://github.com/DafrionTech/DigitalRust/issues/237). The [diagram gallery](clients/dionysus-ui-rune/crates/dionysus-visualization/GALLERY.md#the-16-concepts-of-a-system-dynamics-study-237) shows them larger.
 
-The contract is [ADR-039](docs/adr/ADR-039-system-dynamics-study.md), which is proposed and not yet approved. The screenshots use synthetic licensing data, and no application uses the view yet ([evidence](clients/dionysus-ui-rune/EVIDENCE.md#system-dynamics-study-digitalrust-237-adr-039-proposed)). To open it, run this from `clients/dionysus-ui-rune`:
+The contract is [ADR-039](docs/adr/ADR-039-system-dynamics-study.md). Its amendment for the cards is proposed and not yet approved. The screenshots use synthetic licensing data, and no application uses the view yet ([evidence](clients/dionysus-ui-rune/EVIDENCE.md#system-dynamics-study-digitalrust-237-adr-039)). To open it, run this from `clients/dionysus-ui-rune`:
 
 ```bash
 cargo run --bin dionysus-architecture-gallery -- --scene study-light

@@ -102,6 +102,12 @@ pub(crate) fn slanted(at: Rect, skew: f32) -> Outline {
     Outline::Polygon(vec![pt(at.x + skew, at.y), pt(at.x + at.w, at.y), pt(at.x + at.w - skew, at.y + at.h), pt(at.x, at.y + at.h)])
 }
 
+/// A flow's valve in `at`: two triangles that meet in a waist `waist` points to each side.
+pub(crate) fn valve(at: Rect, waist: f32) -> Outline {
+    let (c, right, bottom) = (at.center(), at.x + at.w, at.y + at.h);
+    Outline::Polygon(vec![pt(at.x, at.y), pt(c.x, c.y - waist), pt(right, at.y), pt(right, bottom), pt(c.x, c.y + waist), pt(at.x, bottom)])
+}
+
 /// Where the segment from `q` toward `p` (continued past it) first meets `poly`; `p` when it
 /// misses. Moves a wire end from a shaped node's box onto its outline.
 pub(crate) fn clip_end(q: Point, p: Point, poly: &[Point]) -> Point {

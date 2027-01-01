@@ -240,14 +240,14 @@ const COMPONENTS: [&str; 88] = [
 
 /// The system dynamics study view (#237): scenes of the architecture gallery and the window that
 /// shows the whole figure, in the light theme for the same antialiasing reason.
-const STUDIES: [(&str, &str); 20] = [
-    ("study-light", "1180x2100"),
-    ("study-light", "420x1200"),
-    ("study-selected-light", "1180x2100"),
+const STUDIES: [(&str, &str); 24] = [
+    ("study-light", "1180x1500"),
+    ("study-light", "420x1900"),
+    ("study-selected-light", "1180x1500"),
     ("study-feedback-light", "1180x1200"),
     ("study-emergence-light", "1180x1200"),
     ("study-self-organisation-light", "1180x1200"),
-    ("study-levers-light", "1180x1300"),
+    ("study-levers-light", "1180x1200"),
     ("study-non-linearity-light", "1180x1200"),
     ("study-stability-light", "1180x1200"),
     ("study-adaptation-light", "1180x1200"),
@@ -259,8 +259,12 @@ const STUDIES: [(&str, &str); 20] = [
     ("study-unknowns-light", "1180x1200"),
     ("study-control-light", "1180x1200"),
     ("study-nested-light", "1180x1200"),
-    ("study-scales-light", "1180x1500"),
-    ("study-reservoir-light", "1180x1200"),
+    ("study-scales-light", "1180x1200"),
+    ("study-structure-sheet-light", "1180x1400"),
+    ("study-dynamics-sheet-light", "1180x1400"),
+    ("study-decisions-sheet-light", "1180x1400"),
+    ("study-evidence-sheet-light", "1180x1400"),
+    ("study-reservoir-light", "1180x1500"),
 ];
 
 /// The Situational Awareness template (ADR-036), its clock held at the exercise's moment.
@@ -358,7 +362,7 @@ fn reference_screenshots_are_stable() {
     #[cfg(feature = "map")]
     kept_maps(&data);
     let situations = situations.iter().map(|(name, exe, args)| (name.clone(), *exe, args.iter().map(String::as_str).collect()));
-    let studies = STUDIES.iter().map(|&(scene, size)| (format!("{scene}{}", if size.starts_with("420x") { "-narrow" } else { "" }), env!("CARGO_BIN_EXE_dionysus-architecture-gallery"), vec!["--scene", scene, "--size", size]));
+    let studies = STUDIES.iter().map(|&(scene, size)| (format!("{scene}{}", if size.starts_with("420x") { "-narrow" } else { "" }), env!("CARGO_BIN_EXE_dionysus-architecture-gallery"), vec!["--scene", scene, "--size", size, "--at", "1"]));
     let components = COMPONENTS.iter().map(|&item| {
         let mut args = vec!["--item", item, "--look", "enterprise", "--light", "--still", "--size", "640x900"];
         // These two are nothing until they are open.

@@ -18,10 +18,11 @@
 
 use std::collections::BTreeSet;
 use crate::graph_view::ring;
-use crate::render::Skin;
+use crate::render::{Skin, hex, inks};
 use dionysus_visualization::architecture::{Align, Block, Figure, Head, Landscape, Notation, Outline, Reach, Role, Run, Source, Swatch, Tone, arrow, figure, svg};
 use dionysus_visualization::canvas::{CanvasEdit, Field, History, Metamodel, fresh, kind_of, name_for, place_of, quicklinks, toolbox, value};
 use dionysus_visualization::decorate::{Decorators, Icon, Rgba, TypeIcon, decorate, frame};
+use dionysus_visualization::ink::{Fill, Hue, Ink, barb, chevron, dash_runs, tint};
 use dionysus_visualization::edit::{HostAnswer, Proposal, ProposalId, Proposals, Revision, Snapshot};
 use dionysus_visualization::{Point, Viewport, dashes, pt};
 use rune::{Color, Drag, El, Key, KeyEvent, LineCap, LiveRegion, Path, Phase, Shape, TextEdit, TextStyle, Tx, WheelEvent, canvas, col, row, text};
@@ -375,6 +376,15 @@ impl ArchitectureView {
     /// with its Before panel at the left edge.
     pub fn fit(&mut self) {
         let b = self.figure.bounds;
+        // A card brings its own margins and is read at any size: it fills the view, under the
+        // zoom's readout.
+        if self.inked() {
+            let top = 24.0;
+            let zoom = (self.size.0 / b.w).min((self.size.1 - top) / b.h).clamp(dionysus_visualization::MIN_ZOOM, dionysus_visualization::MAX_ZOOM);
+            self.view.zoom = zoom;
+            self.view.pan = pt((self.size.0 - b.w * zoom) / 2.0 - b.x * zoom, top + (self.size.1 - top - b.h * zoom) / 2.0 - b.y * zoom);
+            return;
+        }
         let rows = if self.hide_legend { 0 } else { self.figure.legend.len() + if self.colours_connectors() { self.connector_types().len() } else { 0 } };
         self.view = crate::graph_view::fit_above_legend(self.size, &b, rows);
         if self.figure.notation == Notation::Delta && self.view.zoom < DELTA_ZOOM {
@@ -383,10 +393,16 @@ impl ArchitectureView {
         }
     }
 
+    /// Whether the figure is a card in inks of its own ([`dionysus_visualization::ink`]).
+    fn inked(&self) -> bool {
+        !self.figure.ink.is_empty()
+    }
+
     /// Whether part of the figure is out of view sideways.
     pub fn wider_than_view(&self) -> bool {
         let r = self.view.rect(&self.figure.bounds);
-        r.x < 0.0 || r.x + r.w > self.size.0
+        // A figure fitted by its width ends at the edge to a rounding error.
+        r.x < -0.5 || r.x + r.w > self.size.0 + 0.5
     }
 
     pub fn zoom(&mut self, factor: f32) {
@@ -434,11 +450,19 @@ impl ArchitectureView {
     }
 
     pub fn svg(&self) -> String {
-        if !self.hide_labels {
+        // On a card the selection is exported as it is seen.
+        let marked = self.selected.as_ref().filter(|_| self.inked());
+        if !self.hide_labels && marked.is_none() {
             return svg(&self.figure);
         }
         let mut f = self.figure.clone();
-        f.wires.iter_mut().for_each(|w| w.label = None);
+        if let Some(id) = marked {
+            f.blocks.iter_mut().filter(|b| b.id == *id).for_each(|b| b.accent = true);
+            f.wires.iter_mut().filter(|w| w.id == *id).for_each(|w| w.accent = true);
+        }
+        if self.hide_labels {
+            f.wires.iter_mut().for_each(|w| w.label = None);
+        }
         svg(&f)
     }
 
@@ -474,12 +498,39 @@ impl ArchitectureView {
     }
 }
 
-fn tone(k: &Skin, t: Tone) -> Color {
+pub(crate) fn tone(k: &Skin, t: Tone) -> Color {
     match t {
         Tone::Strong => k.c.text_strong,
         Tone::Weak => k.c.text_weak,
         Tone::Warn => k.c.warning.fg,
         Tone::OnFill => k.c.text_strong,
+    }
+}
+
+/// A hue's colour in the theme.
+fn hue(k: &Skin, h: Hue) -> Color {
+    hex(inks(&k.look).1(h))
+}
+
+fn paper(k: &Skin) -> Color {
+    hex(inks(&k.look).0)
+}
+
+/// An inked block's fill, its edge's colour and the edge's width at 100 %. Emphasis keeps its own
+/// colour and is at least 2 wide.
+fn inked(k: &Skin, b: &Block, i: &Ink, reach: Option<Reach>) -> (Option<Color>, Color, f32) {
+    let (ground, of) = inks(&k.look);
+    let fill = match i.fill {
+        Fill::Paper => Some(hex(ground)),
+        Fill::Tint(p) => Some(hex(&tint(of(i.hue), ground, p))),
+        Fill::Solid => Some(hex(of(i.hue))),
+        Fill::Wash(p) => Some(Color { a: f32::from(p) / 100.0, ..hex(of(i.hue)) }),
+        _ => None,
+    };
+    match reach {
+        _ if b.accent => (fill, k.c.bg_accent, i.width.max(2.0)),
+        Some(t) => (fill, reach_colour(k, t), i.width.max(2.0)),
+        None => (fill, hex(of(i.hue)), i.width),
     }
 }
 
@@ -535,7 +586,8 @@ fn paint(k: &Skin, b: &Block, reach: Option<Reach>) -> (Option<Color>, Color) {
     (fill, border)
 }
 
-fn run_el(t: &Run, v: &Viewport, k: &Skin, fill: Option<Color>) -> El {
+/// One line of text. `words`: its colour, where neither a fill nor a warning decides it.
+fn run_el(t: &Run, v: &Viewport, k: &Skin, fill: Option<Color>, words: Option<Color>) -> El {
     let r = v.rect(&t.rect);
     let align = match t.align {
         Align::Start => rune::Align::Start,
@@ -545,6 +597,7 @@ fn run_el(t: &Run, v: &Viewport, k: &Skin, fill: Option<Color>) -> El {
     // A box the run's height, centring one line of text across its width.
     let words = text(t.text.clone()).font(TextStyle::new(t.size * v.zoom, if t.bold { 650.0 } else { 400.0 })).color(match (t.tone, fill) {
         (Tone::OnFill, Some(f)) => on_fill(k, f),
+        (Tone::Strong | Tone::Weak, _) if words.is_some() => words.unwrap_or(k.c.text_strong),
         _ => tone(k, t.tone),
     }).align(align).w(r.w);
     row().absolute(r.x, r.y).size(r.w, r.h).center_y().child(words).a11y_hidden()
@@ -562,18 +615,37 @@ fn block_els<S: HasArchitectureView>(b: &Block, av: &ArchitectureView, k: &Skin)
     let mut e = row().key(format!("arch-{}", b.id)).absolute(r.x, r.y).size(r.w, r.h).radius(if b.role == Role::Mark { 2.0 } else { 6.0 } * v.zoom);
     // A shaped block's outline is drawn by `outlines`; its box is only the button.
     let boxed = b.shape == Outline::Box;
+    let ink = av.figure.ink.get(&b.id);
+    let (fill, border, width) = match ink {
+        Some(i) => inked(k, b, i, av.figure.reach.get(&b.id).copied()),
+        None => (fill, border, if b.accent || av.figure.reach.contains_key(&b.id) { 2.0 } else { 1.0 }),
+    };
+    let width = if ink.is_some() { width * v.zoom } else { width };
+    if let Some(i) = ink {
+        // An inked edge straddles the outline, as in SVG; a border is drawn inside its box.
+        let out = if boxed { width / 2.0 } else { 0.0 };
+        e = e.absolute(r.x - out, r.y - out).size(r.w + 2.0 * out, r.h + 2.0 * out).radius(i.radius * v.zoom + out);
+    }
     if let Some(c) = fill.filter(|_| boxed) {
         e = e.fill(c);
     }
-    // Selected: a three-point accent border and the word, not the colour alone.
-    if boxed || on {
-        e = e.border(if on { 3.0 } else if b.accent || av.figure.reach.contains_key(&b.id) { 2.0 } else { 1.0 }, if on { k.c.bg_accent } else { border });
+    // Selected: a three-point accent border and the word, not the colour alone. Words and pictograms
+    // have no outline to colour, so emphasis on a card frames them.
+    if (boxed && width > 0.0) || on || (av.inked() && b.shape == Outline::Text && (b.accent || av.figure.reach.contains_key(&b.id))) {
+        let width = if boxed { width } else { width.max(2.0) };
+        if av.inked() && b.shape == Outline::Text {
+            // The frame stands clear of the words.
+            e = e.absolute(r.x - 4.0, r.y - 3.0).size(r.w + 8.0, r.h + 6.0);
+        }
+        e = e.border(if on { width.max(3.0) } else { width }, if on { k.c.bg_accent } else { border });
     }
     // A node card is lit; scopes, bands, chips and marks stay flat.
-    if let Some(c) = fill.filter(|_| boxed && b.role == Role::Node) {
+    if let Some(c) = fill.filter(|_| boxed && ink.is_none() && b.role == Role::Node) {
         e = k.card(e, c, if on { 3.0 } else { 1.0 }, [r.w, r.h, 6.0 * v.zoom], on);
     }
-    if b.dashed && boxed {
+    if let Some((on, off)) = ink.filter(|_| boxed).and_then(|i| i.dash) {
+        e = e.border_dash(on * v.zoom, off * v.zoom);
+    } else if b.dashed && boxed {
         e = e.border_dash(4.0 * v.zoom.max(0.5), 4.0 * v.zoom.max(0.5));
     }
     if b.role != Role::Chip {
@@ -618,7 +690,9 @@ fn block_els<S: HasArchitectureView>(b: &Block, av: &ArchitectureView, k: &Skin)
         e = e.a11y_hidden();
     }
     let o = if faded(av, b) { 0.3 } else { 1.0 };
-    std::iter::once(e).chain(b.runs.iter().map(|t| run_el(t, v, k, fill))).map(|e| e.opacity(o)).collect()
+    // On a card the words take the ink colours; a text-only block may have a hue of its own.
+    let words = |t: &Run| av.inked().then(|| hue(k, ink.filter(|_| b.shape == Outline::Text).map_or(if t.tone == Tone::Weak { Hue::Muted } else { Hue::Ink }, |i| i.hue)));
+    std::iter::once(e).chain(b.runs.iter().map(|t| run_el(t, v, k, fill, words(t)))).map(|e| e.opacity(o)).collect()
 }
 
 /// With a selection that reaches others (the crate map's), a node outside it fades: one that is
@@ -646,6 +720,19 @@ fn outlines<'a>(blocks: impl Iterator<Item = &'a Block>, av: &ArchitectureView, 
         let (fill, border) = paint(k, b, av.figure.reach.get(&b.id).copied());
         let Some((first, rest)) = pts.split_first() else { continue };
         let path = rest.iter().fold(Path::new().move_to([first.x, first.y]), |p, q| p.line_to([q.x, q.y])).close();
+        if let Some(i) = av.figure.ink.get(&b.id) {
+            let (fill, edge, width) = inked(k, b, i, av.figure.reach.get(&b.id).copied());
+            if let Some(c) = fill {
+                shape = shape.fill_path(&path, c);
+            }
+            let closed: Vec<Point> = pts.iter().chain(std::iter::once(first)).copied().collect();
+            shape = match i.dash {
+                _ if width <= 0.0 => shape,
+                Some((on, off)) => dash_runs(&closed, on * v.zoom, off * v.zoom).into_iter().fold(shape, |s, run| polyline(s, &run, width * v.zoom, edge)),
+                None => shape.stroke_path(&path, width * v.zoom, LineCap::Round, edge),
+            };
+            continue;
+        }
         if let Some(c) = fill {
             shape = shape.fill_path(&path, c);
         }
@@ -662,6 +749,11 @@ fn outlines<'a>(blocks: impl Iterator<Item = &'a Block>, av: &ArchitectureView, 
         }
     }
     shape
+}
+
+/// An open line with round caps and joints.
+fn polyline(shape: Shape, points: &[Point], width: f32, colour: Color) -> Shape {
+    shape.stroke(points.iter().map(|p| [p.x, p.y]).collect::<Vec<_>>(), width, colour)
 }
 
 /// Every wire: its segments (dashed when it says so) and an arrowhead at its end.
@@ -682,6 +774,28 @@ fn wires_shape(av: &ArchitectureView, k: &Skin) -> Shape {
         };
         let width = if on { 3.0 } else { 1.5 };
         let pts: Vec<Point> = w.points.iter().map(|p| v.to_screen(*p)).collect();
+        if let Some(i) = av.figure.ink.get(&w.id) {
+            let marked = on || w.accent || av.figure.reach.contains_key(&w.id);
+            let colour = if marked { colour } else { hue(k, i.hue) };
+            let width = i.width * z + if on { 1.5 } else { 0.0 };
+            let head = |shape: Shape, a: Point, b: Point| match i.fill {
+                Fill::Solid => shape.fill(barb(a, b, i.width * z).iter().map(|p| [p.x, p.y]).collect::<Vec<_>>(), colour),
+                _ => polyline(shape, &chevron(a, b, z), 1.5 * z, colour),
+            };
+            shape = match i.dash {
+                Some((on, off)) => dash_runs(&pts, on * z, off * z).into_iter().fold(shape, |s, run| polyline(s, &run, width, colour)),
+                None => polyline(shape, &pts, width, colour),
+            };
+            if let ([a, b, ..], [.., c, d]) = (pts.as_slice(), pts.as_slice()) {
+                if matches!(w.head, Head::Arrow | Head::Both) {
+                    shape = head(shape, *c, *d);
+                }
+                if w.head == Head::Both {
+                    shape = head(shape, *b, *a);
+                }
+            }
+            continue;
+        }
         for s in pts.windows(2) {
             if w.dashed {
                 for [a, b] in dashes(s[0], s[1], 4.0 * z.max(0.5), 3.0 * z.max(0.5)) {
@@ -743,22 +857,24 @@ pub fn drawing<S: HasArchitectureView>(av: &ArchitectureView, k: &Skin, label: S
         let Some(b) = av.figure.block(&d.block) else { continue };
         let v = av.moving.as_ref().filter(|(id, ..)| b.source.id() == Some(id.as_str())).map(|(_, dx, dy)| Viewport { pan: pt(av.view.pan.x + dx, av.view.pan.y + dy), ..av.view }).unwrap_or(av.view);
         let r = v.rect(&d.rect);
-        children.push(icon_el(&av.figure.types[d.kind].icon, r.w, k).absolute(r.x, r.y));
+        children.push(icon_el(&av.figure.types[d.kind].icon, r.w, k, av.figure.ink.get(&d.block).map(|i| i.hue)).absolute(r.x, r.y));
     }
     for wire in av.figure.wires.iter().filter(|_| !av.hide_labels) {
         let Some(l) = &wire.label else { continue };
         let on = av.selected.as_deref() == Some(wire.id.as_str());
         let r = v.rect(&l.rect);
         let id = wire.id.clone();
+        let inked = av.figure.ink.contains_key(&wire.id);
+        let edge = if on { 2.5 } else if inked && !wire.accent { 0.0 } else { 1.0 };
         let pill = row()
             .key(format!("wire-{}", wire.id))
             .absolute(r.x, r.y)
             .size(r.w, r.h)
             .center()
-            .radius(r.h / 2.0)
-            .fill(k.c.page)
-            .border(if on { 2.5 } else { 1.0 }, if on || wire.accent { k.c.bg_accent } else { k.c.border_base })
-            .child(text(l.text.clone()).font(TextStyle::new(l.size * v.zoom, if on || l.bold { 700.0 } else { 500.0 })).color(k.c.text_strong))
+            .radius(if inked { 3.0 * v.zoom } else { r.h / 2.0 })
+            .fill(if inked { paper(k) } else { k.c.page })
+            .border(edge, if on || wire.accent { k.c.bg_accent } else { k.c.border_base })
+            .child(text(l.text.clone()).font(TextStyle::new(l.size * v.zoom, if on || l.bold { 700.0 } else if inked { 400.0 } else { 500.0 })).color(if inked { hue(k, Hue::Ink) } else { k.c.text_strong }))
             .role("button")
             .label(format!("{}{}", wire.name, if on { ", selected" } else { "" }))
             .focusable(true)
@@ -769,7 +885,9 @@ pub fn drawing<S: HasArchitectureView>(av: &ArchitectureView, k: &Skin, label: S
     }
     children.extend(quicklink::<S>(av, k));
     let zoom = row().absolute(8.0, 8.0).px(6.0).py(2.0).radius(4.0).fill(k.c.layer_01).border(1.0, k.c.border_base).child(text(format!("Zoom {:.0} %", v.zoom * 100.0)).font(k.ty.small).color(k.c.text_weak)).live_region(LiveRegion::Polite);
-    let el = k.field(col().key("architecture").size(w, h).fill(k.c.page), w, h, v)
+    let ground = col().key("architecture").size(w, h);
+    // A card has a plain ground; any other figure the theme's canvas.
+    let el = if av.inked() { ground.fill(paper(k)) } else { k.field(ground.fill(k.c.page), w, h, v) }
         .border(1.0, k.c.border_base)
         .radius(k.radius.md)
         .clip_rounded(k.radius.md)
@@ -840,8 +958,9 @@ pub fn list<S: HasArchitectureView>(av: &ArchitectureView, k: &Skin) -> El {
         .child(col().role("list").label("Connections").gap(k.s(2.0)).children(wires))
 }
 
-/// A type decorator's icon, `side` points square: its cells, or its letters in a ring.
-fn icon_el(icon: &Icon, side: f32, k: &Skin) -> El {
+/// A type decorator's icon, `side` points square: its cells, or its letters in a ring. With a hue
+/// a vector icon is a stencil: white parts are the ground, all others the hue, without a frame.
+fn icon_el(icon: &Icon, side: f32, k: &Skin, ink: Option<Hue>) -> El {
     match icon {
         Icon::Cells { size, cells } => {
             let s = side / size.max(1.0);
@@ -854,9 +973,10 @@ fn icon_el(icon: &Icon, side: f32, k: &Skin) -> El {
         Icon::Vector { size, parts } => {
             // Stroke widths stay in points under a view box: scale them with the icon. Rune draws
             // dashed strokes solid.
-            let inner = side - 2.0;
+            let inner = if ink.is_some() { side } else { side - 2.0 };
+            let stencil = ink.map(|h| (hue(k, h), paper(k)));
             let k = inner / size.max(1.0);
-            let colour = |Rgba(r, g, b, a): Rgba| rune::color::hex(&format!("#{r:02x}{g:02x}{b:02x}")).unwrap_or(Color::WHITE).alpha(a as f32 / 255.0);
+            let colour = |Rgba(r, g, b, a): Rgba| if let Some((dark, white)) = stencil { if (r, g, b) == (255, 255, 255) { white } else { dark } } else { rune::color::hex(&format!("#{r:02x}{g:02x}{b:02x}")).unwrap_or(Color::WHITE).alpha(a as f32 / 255.0) };
             let shape = parts.iter().fold(Shape::new().view_box(*size, *size), |sh, p| {
                 let sh = match p.fill {
                     Some(c) => sh.fill_svg(&p.d, colour(c)),
@@ -869,7 +989,7 @@ fn icon_el(icon: &Icon, side: f32, k: &Skin) -> El {
             });
             // In a rounded frame of its own colour, transparent inside, as Dafrion draws it.
             let framed = row().size(side, side).center().radius(3.0).child(canvas(shape).size(inner, inner)).a11y_hidden();
-            match frame(parts) {
+            match frame(parts).filter(|_| ink.is_none()) {
                 Some(c) => framed.border(0.75, colour(c)),
                 None => framed,
             }
@@ -905,7 +1025,7 @@ fn legend_rows(av: &ArchitectureView, k: &Skin) -> Vec<El> {
                 }
                 canvas(shape).size(42.0, 14.0).a11y_hidden()
             }
-            Swatch::Type(t) => row().size(42.0, 14.0).center().child(icon_el(&av.figure.types[*t].icon, 14.0, k)).a11y_hidden(),
+            Swatch::Type(t) => row().size(42.0, 14.0).center().child(icon_el(&av.figure.types[*t].icon, 14.0, k, None)).a11y_hidden(),
             _ => {
                 let mut b = row().size(36.0, 12.0).radius(2.0);
                 b = match swatch {

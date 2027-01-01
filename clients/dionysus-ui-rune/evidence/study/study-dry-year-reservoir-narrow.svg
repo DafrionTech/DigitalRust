@@ -1,208 +1,127 @@
-<svg xmlns="http://www.w3.org/2000/svg" version="1.1" viewBox="-16.0 -16.0 452.0 1158.0" width="452" height="1158" font-family="sans-serif"><title>line chart: Hypothesis: Do use restrictions keep the reservoir above its reserve in a dry year?</title>
-<rect x="-16.0" y="-16.0" width="452.0" height="1158.0" fill="white"/>
-<g><title>Do use restrictions keep the reservoir above its reserve in a dry year?</title>
-<text x="0.0" y="16.2" font-size="15" text-anchor="start" font-weight="bold" fill="#111">Do use restrictions keep the reservoir</text>
-<text x="0.0" y="38.2" font-size="15" text-anchor="start" font-weight="bold" fill="#111">above its reserve in a dry year?</text>
+<svg xmlns="http://www.w3.org/2000/svg" version="1.1" viewBox="-12.0 0.0 360.0 812.0" width="360" height="812" font-family="Arial, sans-serif"><title>line chart: Hypothesis: Do use restrictions keep the reservoir above its reserve in a dry year?</title>
+<desc>ILLUSTRATIVE HYPOTHESIS, NOT A FINDING
+Invented numbers, not a forecast.
+Selected: Use restrictions, month 12. Start (month 0): the start of an invented dry year.
+Scenario Use as usual: number of runs not reported, failed runs not reported
+Scenario Use restrictions: number of runs not reported, failed runs not reported
+‖ Delay, Water in storage → withdrawals (information, restriction rule): one month to announce (assumption).
+Marks: solid, dashed and dotted line, one scenario each, with its value at the cursor; shaded, its P10–P90; upright line, the time read. In the model: box, a stock; two triangles, a flow; thick line, material; thin line, information; ‖, a delay.
+Stored water (the target is the reserve to stay above), Use as usual: 33 hm³ at month 12 (assumption); whole-run low 17 hm³ at month 9.
+Stored water (the target is the reserve to stay above), Use restrictions: 48 hm³ at month 12 (assumption); whole-run low 32 hm³ at month 8.
+Stored water: target 25 hm³.
+Complaints, Use as usual: unknown at month 12.
+Complaints, Use restrictions: unknown at month 12.
+Select an element of the model for its equation, assumptions and links.
+Source: hand-made example; no reservoir and no simulation behind it. Model dry-year-reservoir, version 1, fixture made 2026-12-31.</desc>
+<rect x="-12.0" y="0.0" width="360.0" height="812.0" fill="white"/>
+<g><title>Stored water</title>
+<text x="0.0" y="33.0" font-size="22" text-anchor="start" font-weight="bold" fill="#15273c">Stored water</text>
 </g>
-<g><title>ILLUSTRATIVE HYPOTHESIS, NOT A FINDING</title><rect x="0.0" y="48.0" width="267.0" height="21.0" rx="6" fill="none" stroke="#777" stroke-width="1.2" stroke-dasharray="4,4"/>
-<text x="8.0" y="62.0" font-size="10" text-anchor="start" font-weight="bold" fill="#a33">ILLUSTRATIVE HYPOTHESIS, NOT A FINDING</text>
+<g><title>Hypothesis · Reservoir / Month 12 of 12 / Invented</title>
+<text x="0.0" y="56.0" font-size="13" text-anchor="start" fill="#485e74">Hypothesis · Reservoir / Month 12 of 12 / Invented</text>
 </g>
-<g><title>Invented numbers, not a forecast.</title>
-<text x="0.0" y="86.8" font-size="11" text-anchor="start" font-weight="bold" fill="#a33">Invented numbers, not a forecast.</text>
+<g><title>numbers, not a forecast.</title>
+<text x="0.0" y="73.0" font-size="13" text-anchor="start" fill="#485e74">numbers, not a forecast.</text>
 </g>
-<g><title>Use as usual: number of runs not reported, failed runs not reported</title>
-<text x="18.0" y="106.7" font-size="10.5" text-anchor="start" fill="#111">Use as usual: number of runs not reported, failed runs not</text>
-<text x="18.0" y="122.7" font-size="10.5" text-anchor="start" fill="#111">reported</text>
+<g><title>10</title>
+<text x="27.0" y="395.0" font-size="11" text-anchor="end" fill="#485e74">10</text>
 </g>
-<g><title>Use restrictions (selected): number of runs not reported, failed runs not reported</title>
-<text x="18.0" y="142.7" font-size="10.5" text-anchor="start" font-weight="bold" fill="#111">Use restrictions (selected): number of runs not</text>
-<text x="18.0" y="158.7" font-size="10.5" text-anchor="start" font-weight="bold" fill="#111">reported, failed runs not reported</text>
+<g><title>20</title>
+<text x="27.0" y="363.0" font-size="11" text-anchor="end" fill="#485e74">20</text>
 </g>
-<g><title>Selected: Use restrictions, month 12. Start (month 0): the start of an invented dry year.</title>
-<text x="0.0" y="178.7" font-size="10.5" text-anchor="start" fill="#111">Selected: Use restrictions, month 12. Start (month 0): the start</text>
-<text x="0.0" y="194.7" font-size="10.5" text-anchor="start" fill="#111">of an invented dry year.</text>
+<g><title>30</title>
+<text x="27.0" y="331.0" font-size="11" text-anchor="end" fill="#485e74">30</text>
 </g>
-<g><title>Stored water (hm³), the target is the reserve to stay above · selected</title><rect x="0.0" y="207.0" width="365.0" height="40.0" rx="6" fill="#fbe9e3" stroke="#c4502f" stroke-width="1.2"/>
-<text x="8.0" y="222.4" font-size="11" text-anchor="start" font-weight="bold" fill="#111">Stored water (hm³), the target is the reserve to</text>
-<text x="8.0" y="239.4" font-size="11" text-anchor="start" font-weight="bold" fill="#111">stay above · selected</text>
+<g><title>40</title>
+<text x="27.0" y="299.0" font-size="11" text-anchor="end" fill="#485e74">40</text>
 </g>
-<g><title>0 </title>
-<text x="56.0" y="402.1" font-size="9" text-anchor="end" fill="#555">0</text>
+<g><title>50</title>
+<text x="27.0" y="267.0" font-size="11" text-anchor="end" fill="#485e74">50</text>
 </g>
-<g><title>20 </title>
-<text x="56.0" y="360.1" font-size="9" text-anchor="end" fill="#555">20</text>
+<g><title>60</title>
+<text x="27.0" y="235.0" font-size="11" text-anchor="end" fill="#485e74">60</text>
 </g>
-<g><title>40 </title>
-<text x="56.0" y="318.1" font-size="9" text-anchor="end" fill="#555">40</text>
+<g><title>0</title>
+<text x="34.0" y="410.0" font-size="11" text-anchor="middle" fill="#485e74">0</text>
 </g>
-<g><title>60 </title>
-<text x="56.0" y="276.1" font-size="9" text-anchor="end" fill="#555">60</text>
+<g><title>12</title>
+<text x="328.0" y="410.0" font-size="11" text-anchor="middle" fill="#485e74">12</text>
 </g>
-<g><title>month 0</title>
-<text x="64.0" y="418.1" font-size="9" text-anchor="middle" fill="#555">0</text>
+<g><title>Monthly medians in hm³ (the target is the reserve</title>
+<text x="0.0" y="443.0" font-size="13" text-anchor="start" fill="#485e74">Monthly medians in hm³ (the target is the reserve</text>
 </g>
-<g><title>month 6</title>
-<text x="218.0" y="418.1" font-size="9" text-anchor="middle" fill="#555">6</text>
+<g><title>to stay above) / Time in months</title>
+<text x="0.0" y="460.0" font-size="13" text-anchor="start" fill="#485e74">to stay above) / Time in months</text>
 </g>
-<g><title>month 12</title>
-<text x="372.0" y="418.1" font-size="9" text-anchor="middle" fill="#555">12</text>
-</g>
-<g><title>target 25 hm³</title>
-<text x="66.0" y="357.1" font-size="9" text-anchor="start" font-weight="bold" fill="#111">target 25 hm³</text>
-</g>
-<g><title>cursor, month 12</title>
-<text x="325.4" y="267.1" font-size="9" text-anchor="middle" font-weight="bold" fill="#111">cursor, month 12</text>
-</g>
-<g><title>Stored water, Use as usual, month 12: 33 hm³ (assumption); whole-run low 17 hm³ at month 9</title>
-<text x="18.0" y="437.3" font-size="9.5" text-anchor="start" fill="#555">Use as usual</text>
-<text x="18.0" y="451.3" font-size="9.5" text-anchor="start" font-weight="bold" fill="#111">33 hm³ (assumption)</text>
-<text x="18.0" y="465.3" font-size="9.5" text-anchor="start" fill="#555">whole-run low 17 hm³ at month 9</text>
-</g>
-<g><title>Stored water, Use restrictions, month 12: 48 hm³ (assumption); whole-run low 32 hm³ at month 8</title>
-<text x="18.0" y="484.3" font-size="9.5" text-anchor="start" font-weight="bold" fill="#555">Use restrictions</text>
-<text x="18.0" y="498.3" font-size="9.5" text-anchor="start" font-weight="bold" fill="#111">48 hm³ (assumption)</text>
-<text x="18.0" y="512.3" font-size="9.5" text-anchor="start" fill="#555">whole-run low 32 hm³ at month 8</text>
-</g>
-<g><title>Complaints (per month)</title><rect x="0.0" y="533.0" width="177.0" height="23.0" rx="6" fill="white" stroke="#333" stroke-width="1.2"/>
-<text x="8.0" y="548.3" font-size="11" text-anchor="start" font-weight="bold" fill="#111">Complaints (per month)</text>
-</g>
-<g><title>? Unknown: no values supplied for complaints, so none is drawn.</title><rect x="0.0" y="562.0" width="349.0" height="38.0" rx="6" fill="none" stroke="#777" stroke-width="1.2" stroke-dasharray="4,4"/>
-<text x="8.0" y="576.7" font-size="10.5" text-anchor="start" font-weight="bold" fill="#a33">? Unknown: no values supplied for complaints, so</text>
-<text x="8.0" y="592.7" font-size="10.5" text-anchor="start" font-weight="bold" fill="#a33">none is drawn.</text>
-</g>
-<g><title>MODEL STRUCTURE: what stored water is bound to</title><rect x="0.0" y="618.0" width="320.0" height="21.0" rx="6" fill="white" stroke="#333" stroke-width="1.2"/>
-<text x="8.0" y="632.0" font-size="10" text-anchor="start" font-weight="bold" fill="#111">MODEL STRUCTURE: what stored water is bound to</text>
+<g><title>What stored water depends on</title>
+<text x="0.0" y="508.0" font-size="18" text-anchor="start" font-weight="bold" fill="#15273c">What stored water depends on</text>
 </g>
 <g><title>▸ Reservoir and its users</title>
-<text x="0.0" y="656.7" font-size="10.5" text-anchor="start" font-weight="bold" fill="#111">▸ Reservoir and its users</text>
+<text x="0.0" y="543.7" font-size="10.5" text-anchor="start" font-weight="bold" fill="#15273c">▸ Reservoir and its users</text>
 </g>
 <g><title>catchment (outside the model)</title>
-<text x="12.0" y="676.7" font-size="10.5" text-anchor="start" font-weight="bold" fill="#111">catchment (outside the model)</text>
+<text x="12.0" y="563.7" font-size="10.5" text-anchor="start" font-weight="bold" fill="#15273c">catchment (outside the model)</text>
 </g>
 <g><title>catchment → inflow (material)</title>
-<text x="24.0" y="696.7" font-size="10.5" text-anchor="start" fill="#111">catchment → inflow (material)</text>
+<text x="24.0" y="583.7" font-size="10.5" text-anchor="start" fill="#15273c">catchment → inflow (material)</text>
 </g>
 <g><title>inflow (flow)</title>
-<text x="12.0" y="716.7" font-size="10.5" text-anchor="start" font-weight="bold" fill="#111">inflow (flow)</text>
+<text x="12.0" y="603.7" font-size="10.5" text-anchor="start" font-weight="bold" fill="#15273c">inflow (flow)</text>
 </g>
 <g><title>inflow → Water in storage (material)</title>
-<text x="24.0" y="736.7" font-size="10.5" text-anchor="start" fill="#111">inflow → Water in storage (material)</text>
+<text x="24.0" y="623.7" font-size="10.5" text-anchor="start" fill="#15273c">inflow → Water in storage (material)</text>
 </g>
 <g><title>Water in storage (stock, 48 hm³ (assumption))</title>
-<text x="12.0" y="756.7" font-size="10.5" text-anchor="start" font-weight="bold" fill="#111">Water in storage (stock, 48 hm³ (assumption))</text>
+<text x="12.0" y="643.7" font-size="10.5" text-anchor="start" font-weight="bold" fill="#15273c">Water in storage (stock, 48 hm³ (assumption))</text>
 </g>
 <g><title>Water in storage → withdrawals: 5 hm³ per month (assumption) (material)</title>
-<text x="24.0" y="776.7" font-size="10.5" text-anchor="start" fill="#111">Water in storage → withdrawals: 5 hm³ per month (assumption)</text>
-<text x="24.0" y="792.7" font-size="10.5" text-anchor="start" fill="#111">(material)</text>
+<text x="24.0" y="663.7" font-size="10.5" text-anchor="start" fill="#15273c">Water in storage → withdrawals: 5 hm³ per month</text>
+<text x="24.0" y="679.7" font-size="10.5" text-anchor="start" fill="#15273c">(assumption) (material)</text>
 </g>
 <g><title>Water in storage → withdrawals: 5 hm³ per month (assumption) (information, restriction rule)</title>
-<text x="24.0" y="812.7" font-size="10.5" text-anchor="start" fill="#111">Water in storage → withdrawals: 5 hm³ per month (assumption)</text>
-<text x="24.0" y="828.7" font-size="10.5" text-anchor="start" fill="#111">(information, restriction rule)</text>
+<text x="24.0" y="699.7" font-size="10.5" text-anchor="start" fill="#15273c">Water in storage → withdrawals: 5 hm³ per month</text>
+<text x="24.0" y="715.7" font-size="10.5" text-anchor="start" fill="#15273c">(assumption) (information, restriction rule)</text>
 </g>
 <g><title>withdrawals: 5 hm³ per month (assumption) (flow)</title>
-<text x="12.0" y="848.7" font-size="10.5" text-anchor="start" font-weight="bold" fill="#111">withdrawals: 5 hm³ per month (assumption) (flow)</text>
+<text x="12.0" y="735.7" font-size="10.5" text-anchor="start" font-weight="bold" fill="#15273c">withdrawals: 5 hm³ per month (assumption) (flow)</text>
 </g>
 <g><title>withdrawals: 5 hm³ per month (assumption) → users (material)</title>
-<text x="24.0" y="868.7" font-size="10.5" text-anchor="start" fill="#111">withdrawals: 5 hm³ per month (assumption) → users (material)</text>
+<text x="24.0" y="755.7" font-size="10.5" text-anchor="start" fill="#15273c">withdrawals: 5 hm³ per month (assumption) → users</text>
+<text x="24.0" y="771.7" font-size="10.5" text-anchor="start" fill="#15273c">(material)</text>
 </g>
 <g><title>users (outside the model)</title>
-<text x="12.0" y="888.7" font-size="10.5" text-anchor="start" font-weight="bold" fill="#111">users (outside the model)</text>
+<text x="12.0" y="791.7" font-size="10.5" text-anchor="start" font-weight="bold" fill="#15273c">users (outside the model)</text>
 </g>
-<g><title>‖ Delay, Water in storage → withdrawals (information, restriction rule): one month to announce (assumption).</title>
-<text x="0.0" y="920.7" font-size="10.5" text-anchor="start" fill="#111">‖ Delay, Water in storage → withdrawals (information,</text>
-<text x="0.0" y="936.7" font-size="10.5" text-anchor="start" fill="#111">restriction rule): one month to announce (assumption).</text>
+<polyline points="1.5,102.0 24.5,102.0" fill="none" stroke="#1266b1" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"><title>Line of Use as usual</title></polyline>
+<polyline points="1.5,156.0 24.5,156.0" fill="none" stroke="#ba500d" stroke-width="3" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray="4 7"><title>Line of Use restrictions</title></polyline>
+<polyline points="34.0,391.0 328.0,391.0" fill="none" stroke="#d8e2ed" stroke-width="1" stroke-linejoin="round" stroke-linecap="round"><title>10</title></polyline>
+<polyline points="34.0,359.0 328.0,359.0" fill="none" stroke="#d8e2ed" stroke-width="1" stroke-linejoin="round" stroke-linecap="round"><title>20</title></polyline>
+<polyline points="34.0,327.0 328.0,327.0" fill="none" stroke="#d8e2ed" stroke-width="1" stroke-linejoin="round" stroke-linecap="round"><title>30</title></polyline>
+<polyline points="34.0,295.0 328.0,295.0" fill="none" stroke="#d8e2ed" stroke-width="1" stroke-linejoin="round" stroke-linecap="round"><title>40</title></polyline>
+<polyline points="34.0,263.0 328.0,263.0" fill="none" stroke="#d8e2ed" stroke-width="1" stroke-linejoin="round" stroke-linecap="round"><title>50</title></polyline>
+<polyline points="34.0,231.0 328.0,231.0" fill="none" stroke="#d8e2ed" stroke-width="1" stroke-linejoin="round" stroke-linecap="round"><title>60</title></polyline>
+<polyline points="34.0,343.0 328.0,343.0" fill="none" stroke="#485e74" stroke-width="1" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray="5 4"><title>Target 25 hm³</title></polyline>
+<polyline points="328.0,231.0 328.0,391.0" fill="none" stroke="#15273c" stroke-width="1.2" stroke-linejoin="round" stroke-linecap="round"><title>Cursor at month 12</title></polyline>
+<polyline points="34.0,231.0 58.5,240.6 83.0,253.4 107.5,269.4 132.0,288.6 156.5,311.0 181.0,333.4 205.5,352.6 230.0,365.4 254.5,368.6 279.0,359.0 303.5,339.8 328.0,317.4" fill="none" stroke="#1266b1" stroke-width="2.6" stroke-linejoin="round" stroke-linecap="round"><title>Stored water, Use as usual</title></polyline>
+<polyline points="34.0,231.0 58.5,240.6 83.0,253.4 107.5,266.2 132.0,279.0 156.5,291.8 181.0,304.6 205.5,314.2 230.0,320.6 254.5,320.6 279.0,311.0 303.5,291.8 328.0,269.4" fill="none" stroke="#ba500d" stroke-width="2.6" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray="8 5"><title>Stored water, Use restrictions</title></polyline>
+<polyline points="0.0,479.0 336.0,479.0" fill="none" stroke="#d8e2ed" stroke-width="1" stroke-linejoin="round" stroke-linecap="round"><title>Above the model</title></polyline>
+<g><title>Use as usual, Stored water, month 12: 33 hm³ (assumption)</title>
+<text x="34.0" y="106.0" font-size="14" text-anchor="start" font-weight="bold" fill="#15273c">Use as usual</text>
+<text x="0.0" y="136.0" font-size="21" text-anchor="start" font-weight="bold" fill="#15273c">33 hm³</text>
 </g>
-<g><title>Select an element of the model for its equation, assumptions and links.</title>
-<text x="0.0" y="956.7" font-size="10.5" text-anchor="start" fill="#555">Select an element of the model for its equation, assumptions and</text>
-<text x="0.0" y="972.7" font-size="10.5" text-anchor="start" fill="#555">links.</text>
+<g><title>Use restrictions, selected, Stored water, month 12: 48 hm³ (assumption)</title>
+<text x="34.0" y="160.0" font-size="14" text-anchor="start" font-weight="bold" fill="#15273c">Use restrictions</text>
+<text x="0.0" y="190.0" font-size="21" text-anchor="start" font-weight="bold" fill="#15273c">48 hm³</text>
 </g>
-<g><title>Source: hand-made example; no reservoir and no simulation behind it. Model dry-year-reservoir, version 1, fixture made 2026-12-31.</title>
-<text x="0.0" y="991.3" font-size="9.5" text-anchor="start" fill="#555">Source: hand-made example; no reservoir and no simulation behind it.</text>
-<text x="0.0" y="1005.3" font-size="9.5" text-anchor="start" fill="#555">Model dry-year-reservoir, version 1, fixture made 2026-12-31.</text>
+<g><title>Target 25 hm³</title>
+<text x="39.0" y="337.0" font-size="11" text-anchor="start" fill="#15273c">Target 25 hm³</text>
 </g>
-<g><title>Legend</title>
-<text x="0.0" y="1036.7" font-size="10.5" text-anchor="start" font-weight="bold" fill="#111">Legend</text>
+<g><title>Use as usual, month 12: 33 hm³</title><polygon points="333.2,317.4 333.2,318.1 333.1,318.8 332.9,319.4 332.5,320.0 332.2,320.6 331.7,321.1 331.2,321.6 330.6,321.9 330.0,322.3 329.4,322.5 328.7,322.6 328.0,322.6 327.3,322.6 326.6,322.5 326.0,322.3 325.4,321.9 324.8,321.6 324.3,321.1 323.8,320.6 323.5,320.0 323.1,319.4 322.9,318.8 322.8,318.1 322.8,317.4 322.8,316.7 322.9,316.0 323.1,315.4 323.5,314.8 323.8,314.2 324.3,313.7 324.8,313.2 325.4,312.9 326.0,312.5 326.6,312.3 327.3,312.2 328.0,312.1 328.7,312.2 329.4,312.3 330.0,312.5 330.6,312.9 331.2,313.2 331.7,313.7 332.2,314.2 332.5,314.8 332.9,315.4 333.1,316.0 333.2,316.7" fill="#ffffff" stroke="none" stroke-width="0"/>
 </g>
-<g><title>dashed box with ?: unknown, not zero</title>
-<text x="36.0" y="1056.0" font-size="10" text-anchor="start" fill="#555">dashed box with ?: unknown, not zero</text>
+<g><title>Use as usual, month 12: 33 hm³</title><polygon points="331.9,317.4 331.8,317.9 331.7,318.4 331.6,318.9 331.3,319.3 331.1,319.7 330.7,320.1 330.3,320.5 329.9,320.7 329.5,321.0 329.0,321.1 328.5,321.2 328.0,321.2 327.5,321.2 327.0,321.1 326.5,321.0 326.1,320.7 325.7,320.5 325.3,320.1 324.9,319.7 324.7,319.3 324.4,318.9 324.3,318.4 324.2,317.9 324.1,317.4 324.2,316.9 324.3,316.4 324.4,315.9 324.7,315.5 324.9,315.1 325.3,314.7 325.7,314.3 326.1,314.1 326.5,313.8 327.0,313.7 327.5,313.6 328.0,313.5 328.5,313.6 329.0,313.7 329.5,313.8 329.9,314.1 330.3,314.3 330.7,314.7 331.1,315.1 331.3,315.5 331.6,315.9 331.7,316.4 331.8,316.9" fill="#ffffff" stroke="#1266b1" stroke-width="2"/>
 </g>
-<g><title>accent: the selected scenario, and the cursor</title>
-<text x="36.0" y="1075.0" font-size="10" text-anchor="start" fill="#555">accent: the selected scenario, and the cursor</text>
+<g><title>Use restrictions, month 12: 48 hm³</title><rect x="323.3" y="264.7" width="9.4" height="9.4" rx="1" fill="#ffffff" stroke="none" stroke-width="0"/>
 </g>
-<g><title>hollow mark: an assumption or a default</title>
-<text x="36.0" y="1094.0" font-size="10" text-anchor="start" fill="#555">hollow mark: an assumption or a default</text>
-</g>
-<polyline points="64.0,399.0 372.0,399.0" fill="none" stroke="#333" stroke-width="1.2"><title>0 </title></polyline>
-<polyline points="59.0,357.0 64.0,357.0" fill="none" stroke="#333" stroke-width="1.2"><title>20 </title></polyline>
-<polyline points="59.0,315.0 64.0,315.0" fill="none" stroke="#333" stroke-width="1.2"><title>40 </title></polyline>
-<polyline points="59.0,273.0 64.0,273.0" fill="none" stroke="#333" stroke-width="1.2"><title>60 </title></polyline>
-<polyline points="64.0,346.5 372.0,346.5" fill="none" stroke="#333" stroke-width="1.2"><title>target 25 hm³</title></polyline>
-<polyline points="372.0,271.0 372.0,399.0" fill="none" stroke="#c4502f" stroke-width="1.2"><title>cursor, month 12</title></polyline>
-<polyline points="64.0,273.0 89.7,279.3 115.3,287.7 141.0,298.2 166.7,310.8 192.3,325.5 218.0,340.2 243.7,352.8 269.3,361.2 295.0,363.3 320.7,357.0 346.3,344.4 372.0,329.7" fill="none" stroke="#333" stroke-width="1.2"><title>Stored water, Use as usual</title></polyline>
-<polyline points="64.0,273.0 89.7,279.3 115.3,287.7 141.0,296.1 166.7,304.5 192.3,312.9 218.0,321.3 243.7,327.6 269.3,331.8 295.0,331.8 320.7,325.5 346.3,312.9 372.0,298.2" fill="none" stroke="#c4502f" stroke-width="1.2" stroke-dasharray="4,3"><title>Stored water, Use restrictions</title></polyline>
-<polyline points="0.0,1071.0 26.0,1071.0" fill="none" stroke="#c4502f" stroke-width="1.2"><title>accent: the selected scenario, and the cursor</title></polyline>
-<g><title>Mark of Use as usual</title><polygon points="10.0,103.0 10.0,103.5 9.9,104.0 9.7,104.5 9.5,105.0 9.2,105.4 8.8,105.8 8.4,106.2 8.0,106.5 7.5,106.7 7.0,106.9 6.5,107.0 6.0,107.0 5.5,107.0 5.0,106.9 4.5,106.7 4.0,106.5 3.6,106.2 3.2,105.8 2.8,105.4 2.5,105.0 2.3,104.5 2.1,104.0 2.0,103.5 2.0,103.0 2.0,102.5 2.1,102.0 2.3,101.5 2.5,101.0 2.8,100.6 3.2,100.2 3.6,99.8 4.0,99.5 4.5,99.3 5.0,99.1 5.5,99.0 6.0,99.0 6.5,99.0 7.0,99.1 7.5,99.3 8.0,99.5 8.4,99.8 8.8,100.2 9.2,100.6 9.5,101.0 9.7,101.5 9.9,102.0 10.0,102.5" fill="#7a7a7a" stroke="#333" stroke-width="1.2"/>
-</g>
-<g><title>Mark of Use restrictions</title><polygon points="6.0,134.0 11.0,139.0 6.0,144.0 1.0,139.0" fill="#fbe9e3" stroke="#c4502f" stroke-width="1.2"/>
-</g>
-<g><title>Stored water, Use as usual, month 0: 60</title><polygon points="67.5,273.0 67.5,273.5 67.4,273.9 67.2,274.3 67.0,274.8 66.8,275.1 66.5,275.5 66.1,275.8 65.8,276.0 65.3,276.2 64.9,276.4 64.5,276.5 64.0,276.5 63.5,276.5 63.1,276.4 62.7,276.2 62.2,276.0 61.9,275.8 61.5,275.5 61.2,275.1 61.0,274.8 60.8,274.3 60.6,273.9 60.5,273.5 60.5,273.0 60.5,272.5 60.6,272.1 60.8,271.7 61.0,271.2 61.2,270.9 61.5,270.5 61.9,270.2 62.2,270.0 62.7,269.8 63.1,269.6 63.5,269.5 64.0,269.5 64.5,269.5 64.9,269.6 65.3,269.8 65.8,270.0 66.1,270.2 66.5,270.5 66.8,270.9 67.0,271.2 67.2,271.7 67.4,272.1 67.5,272.5" fill="#ffffff" stroke="#333" stroke-width="1.2"/>
-</g>
-<g><title>Stored water, Use as usual, month 1: 57</title><polygon points="93.2,279.3 93.1,279.8 93.0,280.2 92.9,280.6 92.7,281.0 92.4,281.4 92.1,281.8 91.8,282.1 91.4,282.3 91.0,282.5 90.6,282.7 90.1,282.8 89.7,282.8 89.2,282.8 88.8,282.7 88.3,282.5 87.9,282.3 87.5,282.1 87.2,281.8 86.9,281.4 86.6,281.0 86.4,280.6 86.3,280.2 86.2,279.8 86.2,279.3 86.2,278.8 86.3,278.4 86.4,278.0 86.6,277.5 86.9,277.2 87.2,276.8 87.5,276.5 87.9,276.3 88.3,276.1 88.8,275.9 89.2,275.8 89.7,275.8 90.1,275.8 90.6,275.9 91.0,276.1 91.4,276.3 91.8,276.5 92.1,276.8 92.4,277.2 92.7,277.5 92.9,278.0 93.0,278.4 93.1,278.8" fill="#ffffff" stroke="#333" stroke-width="1.2"/>
-</g>
-<g><title>Stored water, Use as usual, month 2: 53</title><polygon points="118.8,287.7 118.8,288.2 118.7,288.6 118.6,289.0 118.4,289.5 118.1,289.8 117.8,290.2 117.5,290.5 117.1,290.7 116.7,290.9 116.2,291.1 115.8,291.2 115.3,291.2 114.9,291.2 114.4,291.1 114.0,290.9 113.6,290.7 113.2,290.5 112.9,290.2 112.6,289.8 112.3,289.5 112.1,289.0 112.0,288.6 111.9,288.2 111.8,287.7 111.9,287.2 112.0,286.8 112.1,286.4 112.3,286.0 112.6,285.6 112.9,285.2 113.2,284.9 113.6,284.7 114.0,284.5 114.4,284.3 114.9,284.2 115.3,284.2 115.8,284.2 116.2,284.3 116.7,284.5 117.1,284.7 117.5,284.9 117.8,285.2 118.1,285.6 118.4,286.0 118.6,286.4 118.7,286.8 118.8,287.2" fill="#ffffff" stroke="#333" stroke-width="1.2"/>
-</g>
-<g><title>Stored water, Use as usual, month 3: 48</title><polygon points="144.5,298.2 144.5,298.7 144.4,299.1 144.2,299.5 144.0,300.0 143.8,300.3 143.5,300.7 143.1,301.0 142.8,301.2 142.3,301.4 141.9,301.6 141.5,301.7 141.0,301.7 140.5,301.7 140.1,301.6 139.7,301.4 139.2,301.2 138.9,301.0 138.5,300.7 138.2,300.3 138.0,300.0 137.8,299.5 137.6,299.1 137.5,298.7 137.5,298.2 137.5,297.7 137.6,297.3 137.8,296.9 138.0,296.5 138.2,296.1 138.5,295.7 138.9,295.4 139.2,295.2 139.7,295.0 140.1,294.8 140.5,294.7 141.0,294.7 141.5,294.7 141.9,294.8 142.3,295.0 142.8,295.2 143.1,295.4 143.5,295.7 143.8,296.1 144.0,296.5 144.2,296.9 144.4,297.3 144.5,297.7" fill="#ffffff" stroke="#333" stroke-width="1.2"/>
-</g>
-<g><title>Stored water, Use as usual, month 4: 42</title><polygon points="170.2,310.8 170.1,311.3 170.0,311.7 169.9,312.1 169.7,312.5 169.4,312.9 169.1,313.3 168.8,313.6 168.4,313.8 168.0,314.0 167.6,314.2 167.1,314.3 166.7,314.3 166.2,314.3 165.8,314.2 165.3,314.0 164.9,313.8 164.5,313.6 164.2,313.3 163.9,312.9 163.6,312.5 163.4,312.1 163.3,311.7 163.2,311.3 163.2,310.8 163.2,310.3 163.3,309.9 163.4,309.5 163.6,309.0 163.9,308.7 164.2,308.3 164.5,308.0 164.9,307.8 165.3,307.6 165.8,307.4 166.2,307.3 166.7,307.3 167.1,307.3 167.6,307.4 168.0,307.6 168.4,307.8 168.8,308.0 169.1,308.3 169.4,308.7 169.7,309.0 169.9,309.5 170.0,309.9 170.1,310.3" fill="#ffffff" stroke="#333" stroke-width="1.2"/>
-</g>
-<g><title>Stored water, Use as usual, month 5: 35</title><polygon points="195.8,325.5 195.8,326.0 195.7,326.4 195.6,326.8 195.4,327.2 195.1,327.6 194.8,328.0 194.5,328.3 194.1,328.5 193.7,328.7 193.2,328.9 192.8,329.0 192.3,329.0 191.9,329.0 191.4,328.9 191.0,328.7 190.6,328.5 190.2,328.3 189.9,328.0 189.6,327.6 189.3,327.2 189.1,326.8 189.0,326.4 188.9,326.0 188.8,325.5 188.9,325.0 189.0,324.6 189.1,324.2 189.3,323.8 189.6,323.4 189.9,323.0 190.2,322.7 190.6,322.5 191.0,322.3 191.4,322.1 191.9,322.0 192.3,322.0 192.8,322.0 193.2,322.1 193.7,322.3 194.1,322.5 194.5,322.7 194.8,323.0 195.1,323.4 195.4,323.8 195.6,324.2 195.7,324.6 195.8,325.0" fill="#ffffff" stroke="#333" stroke-width="1.2"/>
-</g>
-<g><title>Stored water, Use as usual, month 6: 28</title><polygon points="221.5,340.2 221.5,340.7 221.4,341.1 221.2,341.5 221.0,342.0 220.8,342.3 220.5,342.7 220.1,343.0 219.8,343.2 219.3,343.4 218.9,343.6 218.5,343.7 218.0,343.7 217.5,343.7 217.1,343.6 216.7,343.4 216.2,343.2 215.9,343.0 215.5,342.7 215.2,342.3 215.0,342.0 214.8,341.5 214.6,341.1 214.5,340.7 214.5,340.2 214.5,339.7 214.6,339.3 214.8,338.9 215.0,338.5 215.2,338.1 215.5,337.7 215.9,337.4 216.2,337.2 216.7,337.0 217.1,336.8 217.5,336.7 218.0,336.7 218.5,336.7 218.9,336.8 219.3,337.0 219.8,337.2 220.1,337.4 220.5,337.7 220.8,338.1 221.0,338.5 221.2,338.9 221.4,339.3 221.5,339.7" fill="#ffffff" stroke="#333" stroke-width="1.2"/>
-</g>
-<g><title>Stored water, Use as usual, month 7: 22</title><polygon points="247.2,352.8 247.1,353.3 247.0,353.7 246.9,354.1 246.7,354.5 246.4,354.9 246.1,355.3 245.8,355.6 245.4,355.8 245.0,356.0 244.6,356.2 244.1,356.3 243.7,356.3 243.2,356.3 242.8,356.2 242.3,356.0 241.9,355.8 241.5,355.6 241.2,355.3 240.9,354.9 240.6,354.5 240.4,354.1 240.3,353.7 240.2,353.3 240.2,352.8 240.2,352.3 240.3,351.9 240.4,351.5 240.6,351.0 240.9,350.7 241.2,350.3 241.5,350.0 241.9,349.8 242.3,349.6 242.8,349.4 243.2,349.3 243.7,349.3 244.1,349.3 244.6,349.4 245.0,349.6 245.4,349.8 245.8,350.0 246.1,350.3 246.4,350.7 246.7,351.0 246.9,351.5 247.0,351.9 247.1,352.3" fill="#ffffff" stroke="#333" stroke-width="1.2"/>
-</g>
-<g><title>Stored water, Use as usual, month 8: 18</title><polygon points="272.8,361.2 272.8,361.7 272.7,362.1 272.6,362.5 272.4,363.0 272.1,363.3 271.8,363.7 271.5,364.0 271.1,364.2 270.7,364.4 270.2,364.6 269.8,364.7 269.3,364.7 268.9,364.7 268.4,364.6 268.0,364.4 267.6,364.2 267.2,364.0 266.9,363.7 266.6,363.3 266.3,363.0 266.1,362.5 266.0,362.1 265.9,361.7 265.8,361.2 265.9,360.7 266.0,360.3 266.1,359.9 266.3,359.5 266.6,359.1 266.9,358.7 267.2,358.4 267.6,358.2 268.0,358.0 268.4,357.8 268.9,357.7 269.3,357.7 269.8,357.7 270.2,357.8 270.7,358.0 271.1,358.2 271.5,358.4 271.8,358.7 272.1,359.1 272.4,359.5 272.6,359.9 272.7,360.3 272.8,360.7" fill="#ffffff" stroke="#333" stroke-width="1.2"/>
-</g>
-<g><title>Stored water, Use as usual, month 9: 17</title><polygon points="298.5,363.3 298.5,363.8 298.4,364.2 298.2,364.6 298.0,365.0 297.8,365.4 297.5,365.8 297.1,366.1 296.8,366.3 296.3,366.5 295.9,366.7 295.5,366.8 295.0,366.8 294.5,366.8 294.1,366.7 293.7,366.5 293.2,366.3 292.9,366.1 292.5,365.8 292.2,365.4 292.0,365.0 291.8,364.6 291.6,364.2 291.5,363.8 291.5,363.3 291.5,362.8 291.6,362.4 291.8,362.0 292.0,361.5 292.2,361.2 292.5,360.8 292.9,360.5 293.2,360.3 293.7,360.1 294.1,359.9 294.5,359.8 295.0,359.8 295.5,359.8 295.9,359.9 296.3,360.1 296.8,360.3 297.1,360.5 297.5,360.8 297.8,361.2 298.0,361.5 298.2,362.0 298.4,362.4 298.5,362.8" fill="#ffffff" stroke="#333" stroke-width="1.2"/>
-</g>
-<g><title>Stored water, Use as usual, month 10: 20</title><polygon points="324.2,357.0 324.1,357.5 324.0,357.9 323.9,358.3 323.7,358.8 323.4,359.1 323.1,359.5 322.8,359.8 322.4,360.0 322.0,360.2 321.6,360.4 321.1,360.5 320.7,360.5 320.2,360.5 319.8,360.4 319.3,360.2 318.9,360.0 318.5,359.8 318.2,359.5 317.9,359.1 317.6,358.8 317.4,358.3 317.3,357.9 317.2,357.5 317.2,357.0 317.2,356.5 317.3,356.1 317.4,355.7 317.6,355.2 317.9,354.9 318.2,354.5 318.5,354.2 318.9,354.0 319.3,353.8 319.8,353.6 320.2,353.5 320.7,353.5 321.1,353.5 321.6,353.6 322.0,353.8 322.4,354.0 322.8,354.2 323.1,354.5 323.4,354.9 323.7,355.2 323.9,355.7 324.0,356.1 324.1,356.5" fill="#ffffff" stroke="#333" stroke-width="1.2"/>
-</g>
-<g><title>Stored water, Use as usual, month 11: 26</title><polygon points="349.8,344.4 349.8,344.9 349.7,345.3 349.6,345.7 349.4,346.1 349.1,346.5 348.8,346.9 348.5,347.2 348.1,347.4 347.7,347.6 347.2,347.8 346.8,347.9 346.3,347.9 345.9,347.9 345.4,347.8 345.0,347.6 344.6,347.4 344.2,347.2 343.9,346.9 343.6,346.5 343.3,346.1 343.1,345.7 343.0,345.3 342.9,344.9 342.8,344.4 342.9,343.9 343.0,343.5 343.1,343.1 343.3,342.6 343.6,342.3 343.9,341.9 344.2,341.6 344.6,341.4 345.0,341.2 345.4,341.0 345.9,340.9 346.3,340.9 346.8,340.9 347.2,341.0 347.7,341.2 348.1,341.4 348.5,341.6 348.8,341.9 349.1,342.3 349.4,342.6 349.6,343.1 349.7,343.5 349.8,343.9" fill="#ffffff" stroke="#333" stroke-width="1.2"/>
-</g>
-<g><title>Stored water, Use as usual, month 12: 33</title><polygon points="375.5,329.7 375.5,330.2 375.4,330.6 375.2,331.0 375.0,331.5 374.8,331.8 374.5,332.2 374.1,332.5 373.8,332.7 373.3,332.9 372.9,333.1 372.5,333.2 372.0,333.2 371.5,333.2 371.1,333.1 370.7,332.9 370.2,332.7 369.9,332.5 369.5,332.2 369.2,331.8 369.0,331.5 368.8,331.0 368.6,330.6 368.5,330.2 368.5,329.7 368.5,329.2 368.6,328.8 368.8,328.4 369.0,328.0 369.2,327.6 369.5,327.2 369.9,326.9 370.2,326.7 370.7,326.5 371.1,326.3 371.5,326.2 372.0,326.2 372.5,326.2 372.9,326.3 373.3,326.5 373.8,326.7 374.1,326.9 374.5,327.2 374.8,327.6 375.0,328.0 375.2,328.4 375.4,328.8 375.5,329.2" fill="#ffffff" stroke="#333" stroke-width="1.2"/>
-</g>
-<g><title>Stored water, Use restrictions, month 0: 60</title><polygon points="64.0,268.5 68.5,273.0 64.0,277.5 59.5,273.0" fill="#fbe9e3" stroke="#c4502f" stroke-width="1.2"/>
-</g>
-<g><title>Stored water, Use restrictions, month 1: 57</title><polygon points="89.7,274.8 94.2,279.3 89.7,283.8 85.2,279.3" fill="#fbe9e3" stroke="#c4502f" stroke-width="1.2"/>
-</g>
-<g><title>Stored water, Use restrictions, month 2: 53</title><polygon points="115.3,283.2 119.8,287.7 115.3,292.2 110.8,287.7" fill="#fbe9e3" stroke="#c4502f" stroke-width="1.2"/>
-</g>
-<g><title>Stored water, Use restrictions, month 3: 49</title><polygon points="141.0,291.6 145.5,296.1 141.0,300.6 136.5,296.1" fill="#fbe9e3" stroke="#c4502f" stroke-width="1.2"/>
-</g>
-<g><title>Stored water, Use restrictions, month 4: 45</title><polygon points="166.7,300.0 171.2,304.5 166.7,309.0 162.2,304.5" fill="#fbe9e3" stroke="#c4502f" stroke-width="1.2"/>
-</g>
-<g><title>Stored water, Use restrictions, month 5: 41</title><polygon points="192.3,308.4 196.8,312.9 192.3,317.4 187.8,312.9" fill="#fbe9e3" stroke="#c4502f" stroke-width="1.2"/>
-</g>
-<g><title>Stored water, Use restrictions, month 6: 37</title><polygon points="218.0,316.8 222.5,321.3 218.0,325.8 213.5,321.3" fill="#fbe9e3" stroke="#c4502f" stroke-width="1.2"/>
-</g>
-<g><title>Stored water, Use restrictions, month 7: 34</title><polygon points="243.7,323.1 248.2,327.6 243.7,332.1 239.2,327.6" fill="#fbe9e3" stroke="#c4502f" stroke-width="1.2"/>
-</g>
-<g><title>Stored water, Use restrictions, month 8: 32</title><polygon points="269.3,327.3 273.8,331.8 269.3,336.3 264.8,331.8" fill="#fbe9e3" stroke="#c4502f" stroke-width="1.2"/>
-</g>
-<g><title>Stored water, Use restrictions, month 9: 32</title><polygon points="295.0,327.3 299.5,331.8 295.0,336.3 290.5,331.8" fill="#fbe9e3" stroke="#c4502f" stroke-width="1.2"/>
-</g>
-<g><title>Stored water, Use restrictions, month 10: 35</title><polygon points="320.7,321.0 325.2,325.5 320.7,330.0 316.2,325.5" fill="#fbe9e3" stroke="#c4502f" stroke-width="1.2"/>
-</g>
-<g><title>Stored water, Use restrictions, month 11: 41</title><polygon points="346.3,308.4 350.8,312.9 346.3,317.4 341.8,312.9" fill="#fbe9e3" stroke="#c4502f" stroke-width="1.2"/>
-</g>
-<g><title>Stored water, Use restrictions, month 12: 48</title><polygon points="372.0,293.7 376.5,298.2 372.0,302.7 367.5,298.2" fill="#fbe9e3" stroke="#c4502f" stroke-width="1.2"/>
-</g>
-<g><title>Mark of Use as usual</title><polygon points="12.0,434.0 12.0,434.5 11.9,435.0 11.7,435.5 11.5,436.0 11.2,436.4 10.8,436.8 10.4,437.2 10.0,437.5 9.5,437.7 9.0,437.9 8.5,438.0 8.0,438.0 7.5,438.0 7.0,437.9 6.5,437.7 6.0,437.5 5.6,437.2 5.2,436.8 4.8,436.4 4.5,436.0 4.3,435.5 4.1,435.0 4.0,434.5 4.0,434.0 4.0,433.5 4.1,433.0 4.3,432.5 4.5,432.0 4.8,431.6 5.2,431.2 5.6,430.8 6.0,430.5 6.5,430.3 7.0,430.1 7.5,430.0 8.0,430.0 8.5,430.0 9.0,430.1 9.5,430.3 10.0,430.5 10.4,430.8 10.8,431.2 11.2,431.6 11.5,432.0 11.7,432.5 11.9,433.0 12.0,433.5" fill="#7a7a7a" stroke="#333" stroke-width="1.2"/>
-</g>
-<g><title>Mark of Use restrictions</title><polygon points="8.0,476.0 13.0,481.0 8.0,486.0 3.0,481.0" fill="#fbe9e3" stroke="#c4502f" stroke-width="1.2"/>
-</g>
-<g><title>dashed box with ?: unknown, not zero</title><rect x="0.0" y="1047.0" width="26.0" height="10.0" rx="2" fill="none" stroke="#777" stroke-width="1.2" stroke-dasharray="4,4"/>
-</g>
-<g><title>hollow mark: an assumption or a default</title><rect x="0.0" y="1085.0" width="26.0" height="10.0" rx="2" fill="#ffffff" stroke="#333" stroke-width="1.2"/>
+<g><title>Use restrictions, month 12: 48 hm³</title><rect x="324.7" y="266.1" width="6.6" height="6.6" rx="1" fill="#ffffff" stroke="#ba500d" stroke-width="2"/>
 </g>
 </svg>

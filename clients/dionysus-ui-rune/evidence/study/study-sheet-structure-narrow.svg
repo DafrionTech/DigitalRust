@@ -1,0 +1,280 @@
+<svg xmlns="http://www.w3.org/2000/svg" version="1.1" viewBox="0.0 0.0 388.0 1109.0" width="388" height="1109" font-family="Arial, sans-serif"><title>line chart: System structure</title>
+<desc>01 Feedback: Rework loop
+MODEL STRUCTURE
+Synthetic data, not a forecast.
+Selected: New case system, 18 posts, month 12. Start (month 0): date not supplied; the drawings put the end of 2028 at about month 24.
+Scenario No change: 200 runs, failed runs not reported
+Scenario New case system, 18 posts: 200 runs, failed runs not reported
+Scenario New case system, 20 posts: 200 runs, failed runs not reported
+Marks: box, a stock; two triangles, a flow; solid line, material; dashed line, information; orange line, what returns; ‖, a delay.
+Rework loop, step 1: Backlog → completions (information, work demand)
+Rework loop, step 2: completions → rework (material)
+Rework loop, step 3: rework → Backlog (material, failed cases return)
+Loop polarity: not supplied, so none is shown.
+completions: completions = min(work demand, casework capacity) (assumption: hand-made for this fixture, not from the experiment)
+rework: rework = the share of completions that fail; the share is not supplied (assumption: hand-made for this fixture, not from the experiment)
+Backlog: change of backlog = arrivals + rework − completions (assumption: hand-made for this fixture, not from the experiment)
+Completions counts attempts. The part that fails branches off as rework and is work again; the rest are decided licences.
+Source: synthetic experiment, 200 runs per scenario, seed 1. Values are stated in issue #237 or read off the line in the drawings of issue #237, so the lapse and cash lines are approximate away from month 12. Model structure, equations and bindings are hand-made. Model municipal-licensing, version issue-237, fixture made 2026-12-31.
+04 Levers and hubs: Shared staff
+Marks: blue arrow, what draws on the shared resource; orange arrow, from one scenario to the next, not a course in time.
+The pictograms stand for Licensing officers; their number is not a count.
+What depends on Licensing officers: completions, inspections.
+Peak casework demand / capacity, median (experiment result). New case system, 18 posts: 1.46× (synthetic: in the drawings of issue #237)
+Peak casework demand / capacity, median (experiment result). New case system, 20 posts: 1.02× (synthetic: in the drawings of issue #237)
+Authorized posts, New case system, 18 posts: 18 posts (synthetic: stated in issue #237)
+Authorized posts, New case system, 20 posts: 20 posts (synthetic: stated in issue #237)
+Officers at the start, New case system, 18 posts: 18 officers (synthetic: stated in issue #237)
+Officers at the start, New case system, 20 posts: 18 officers (synthetic: stated in issue #237)
+Hiring lag: 4 months (assumption: low confidence; range in issue #237; the central value is read off its drawing, range 3 to 6 months)
+Supported: with the new case system, 20 posts instead of 18 lower the median peak load. Basis: 200 synthetic runs per scenario.
+NOT ESTABLISHED: that the officer pool is a lever because it has many links. Links alone do not show leverage.
+Inspections draw on the same officers. They are not a step of every licence decision.
+11 Open system: Starting month
+Marks: dashed frame, the boundary of Licensing model; blue, what enters from outside; orange, what arises inside.
+External applicants → Arrivals, from outside: 35 / mo
+Licensees → Arrivals, from inside: 350 / mo
+Synthetic inputs of the starting month, per month (mo): 35 external applications and 350 that the opening population of 4,200 licensees generates.
+15 Nested systems: Goal hierarchy
+Marks: a box inside another is a part of it.
+Reliable business licensing is made of: Decision time (≤ 14 days, end of 2028); Annual lapse (≤ 7%, mid-2029).
+Licensing officers, one shared resource (ID: officers), is in Decision time and Annual lapse.
+A box inside another is a target the goal is made of. The officer pool serves both and is one resource; its place under Annual lapse is this fixture's assumption.</desc>
+<rect x="0.0" y="0.0" width="388.0" height="1109.0" fill="white"/>
+<g><title>System structure</title>
+<text x="24.0" y="33.0" font-size="22" text-anchor="start" font-weight="bold" fill="#15273c">System structure</text>
+</g>
+<g><title>Dafrion / Municipal licensing / Model</title>
+<text x="24.0" y="56.0" font-size="13" text-anchor="start" fill="#485e74">Dafrion / Municipal licensing / Model</text>
+</g>
+<g><title>structure and synthetic experiment</title>
+<text x="24.0" y="73.0" font-size="13" text-anchor="start" fill="#485e74">structure and synthetic experiment</text>
+</g>
+<g><title>Completions</title>
+<text x="230.0" y="210.0" font-size="13" text-anchor="middle" fill="#15273c">Completions</text>
+</g>
+<g><title>Rework</title>
+<text x="195.0" y="279.0" font-size="13" text-anchor="middle" fill="#15273c">Rework</text>
+</g>
+<g><title>Failed cases return</title>
+<text x="195.0" y="317.0" font-size="12.4" text-anchor="middle" fill="#485e74">Failed cases return</text>
+</g>
+<g><title>01</title>
+<text x="24.0" y="116.0" font-size="14" text-anchor="start" fill="#1266b1">01</text>
+</g>
+<g><title>Feedback</title>
+<text x="54.0" y="116.0" font-size="16" text-anchor="start" font-weight="bold" fill="#15273c">Feedback</text>
+</g>
+<g><title>Model structure · Rework loop</title>
+<text x="24.0" y="137.0" font-size="12.5" text-anchor="start" fill="#485e74">Model structure · Rework loop</text>
+</g>
+<g><title>Licensing officers</title>
+<text x="194.0" y="419.0" font-size="14" text-anchor="middle" fill="#15273c">Licensing officers</text>
+</g>
+<g><title>Casework</title>
+<text x="107.0" y="499.0" font-size="13" text-anchor="middle" fill="#15273c">Casework</text>
+</g>
+<g><title>Inspection</title>
+<text x="281.0" y="499.0" font-size="13" text-anchor="middle" fill="#15273c">Inspection</text>
+</g>
+<g><title>Peak demand / capacity · median</title>
+<text x="194.0" y="529.0" font-size="12.4" text-anchor="middle" fill="#485e74">Peak demand / capacity · median</text>
+</g>
+<g><title>Peak casework demand / capacity, median (experiment result), New case system, 18 posts: 1.46×</title>
+<text x="104.0" y="552.0" font-size="14" text-anchor="middle" fill="#15273c">1.46×</text>
+</g>
+<g><title>18 posts</title>
+<text x="104.0" y="570.0" font-size="12.4" text-anchor="middle" fill="#485e74">18 posts</text>
+</g>
+<g><title>Peak casework demand / capacity, median (experiment result), New case system, 20 posts: 1.02×</title>
+<text x="284.0" y="552.0" font-size="14" text-anchor="middle" fill="#15273c">1.02×</text>
+</g>
+<g><title>20 posts</title>
+<text x="284.0" y="570.0" font-size="12.4" text-anchor="middle" fill="#485e74">20 posts</text>
+</g>
+<g><title>04</title>
+<text x="24.0" y="371.0" font-size="14" text-anchor="start" fill="#1266b1">04</text>
+</g>
+<g><title>Levers and hubs</title>
+<text x="54.0" y="371.0" font-size="16" text-anchor="start" font-weight="bold" fill="#15273c">Levers and hubs</text>
+</g>
+<g><title>Model + experiment · Shared staff</title>
+<text x="24.0" y="392.0" font-size="12.5" text-anchor="start" fill="#485e74">Model + experiment · Shared staff</text>
+</g>
+<g><title>System Licensing model</title><rect x="135.0" y="669.0" width="223.0" height="155.0" rx="14" fill="#f6f9fc" stroke="none" stroke-width="0"/>
+<text x="148.0" y="689.0" font-size="12.4" text-anchor="start" fill="#485e74">Licensing model</text>
+</g>
+<g><title>External applicants: 35 / mo</title>
+<text x="66.0" y="742.0" font-size="14" text-anchor="middle" fill="#15273c">35 / mo</text>
+<text x="66.0" y="759.0" font-size="12.4" text-anchor="middle" fill="#485e74">External</text>
+</g>
+<g><title>Licensees: 4,200</title>
+<text x="300.0" y="737.0" font-size="13" text-anchor="middle" fill="#15273c">4,200</text>
+<text x="300.0" y="752.0" font-size="12.4" text-anchor="middle" fill="#485e74">licensees</text>
+</g>
+<g><title>11</title>
+<text x="24.0" y="626.0" font-size="14" text-anchor="start" fill="#1266b1">11</text>
+</g>
+<g><title>Open system</title>
+<text x="54.0" y="626.0" font-size="16" text-anchor="start" font-weight="bold" fill="#15273c">Open system</text>
+</g>
+<g><title>Model inputs · Starting month</title>
+<text x="24.0" y="647.0" font-size="12.5" text-anchor="start" fill="#485e74">Model inputs · Starting month</text>
+</g>
+<g><title>Goal Reliable business licensing</title><rect x="31.0" y="921.0" width="326.0" height="158.0" rx="9" fill="#f3f7fb" stroke="none" stroke-width="0"/>
+<text x="194.0" y="944.0" font-size="14" text-anchor="middle" fill="#15273c">Reliable business licensing</text>
+</g>
+<g><title>Decision time, part of Reliable business licensing</title><rect x="42.3" y="959.3" width="148.3" height="107.3" rx="6.65" fill="#7dabd4" stroke="none" stroke-width="0"/>
+</g>
+<g><title>Decision time: ≤ 14 days, end of 2028</title><rect x="43.7" y="960.7" width="145.7" height="104.7" rx="5.35" fill="#ffffff" stroke="none" stroke-width="0"/>
+<text x="116.5" y="982.0" font-size="13" text-anchor="middle" fill="#15273c">Decision time</text>
+<text x="116.5" y="1022.0" font-size="18" text-anchor="middle" fill="#15273c">≤ 14 days</text>
+<text x="116.5" y="1046.0" font-size="12.4" text-anchor="middle" fill="#485e74">End of 2028</text>
+</g>
+<g><title>Annual lapse, part of Reliable business licensing</title><rect x="197.4" y="959.3" width="148.3" height="107.3" rx="6.65" fill="#d99f7a" stroke="none" stroke-width="0"/>
+</g>
+<g><title>Annual lapse: ≤ 7%, mid-2029</title><rect x="198.6" y="960.7" width="145.7" height="104.7" rx="5.35" fill="#ffffff" stroke="none" stroke-width="0"/>
+<text x="271.5" y="982.0" font-size="13" text-anchor="middle" fill="#15273c">Annual lapse</text>
+<text x="271.5" y="1022.0" font-size="18" text-anchor="middle" fill="#15273c">≤ 7%</text>
+<text x="271.5" y="1046.0" font-size="12.4" text-anchor="middle" fill="#485e74">Mid-2029</text>
+</g>
+<g><title>15</title>
+<text x="24.0" y="881.0" font-size="14" text-anchor="start" fill="#1266b1">15</text>
+</g>
+<g><title>Nested systems</title>
+<text x="54.0" y="881.0" font-size="16" text-anchor="start" font-weight="bold" fill="#15273c">Nested systems</text>
+</g>
+<g><title>DAF structure · Goal hierarchy</title>
+<text x="24.0" y="902.0" font-size="12.5" text-anchor="start" fill="#485e74">DAF structure · Goal hierarchy</text>
+</g>
+<polyline points="141.0,227.0 222.0,227.0" fill="none" stroke="#15273c" stroke-width="2.4" stroke-linejoin="round" stroke-linecap="round"><title>Backlog to completions</title></polyline>
+<polyline points="238.0,227.0 331.0,227.0" fill="none" stroke="#15273c" stroke-width="2.4" stroke-linejoin="round" stroke-linecap="round"><title>completions to decided licences</title></polyline>
+<polyline points="95.0,196.0 95.0,185.0 95.2,181.2 96.0,178.0 97.2,175.2 99.0,173.0 101.2,171.2 104.0,170.0 107.2,169.2 111.0,169.0 214.0,169.0 217.8,169.2 221.0,170.0 223.8,171.2 226.0,173.0 227.8,175.2 229.0,178.0 229.8,181.2 230.0,185.0 230.0,192.0" fill="none" stroke="#1266b1" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray="4 4"><title>Backlog to completions: work demand</title></polyline>
+<polyline points="233.0,187.0 230.0,192.0 227.0,187.0" fill="none" stroke="#1266b1" stroke-width="1.5" stroke-linejoin="round" stroke-linecap="round"/>
+<polyline points="295.0,227.0 295.0,273.0 294.7,277.7 293.8,281.8 292.2,285.2 290.0,288.0 287.2,290.2 283.8,291.8 279.7,292.7 275.0,293.0 203.0,293.0" fill="none" stroke="#ba500d" stroke-width="2.6" stroke-linejoin="round" stroke-linecap="round"><title>completions to rework</title></polyline>
+<polyline points="187.0,293.0 115.0,293.0 110.3,292.7 106.2,291.8 102.8,290.2 100.0,288.0 97.8,285.2 96.2,281.8 95.3,277.7 95.0,273.0 95.0,254.0" fill="none" stroke="#ba500d" stroke-width="2.6" stroke-linejoin="round" stroke-linecap="round"><title>rework to Backlog: failed cases return</title></polyline>
+<polyline points="92.0,259.0 95.0,254.0 98.0,259.0" fill="none" stroke="#ba500d" stroke-width="1.5" stroke-linejoin="round" stroke-linecap="round"/>
+<polyline points="24.0,92.0 364.0,92.0" fill="none" stroke="#d8e2ed" stroke-width="1" stroke-linejoin="round" stroke-linecap="round"><title>Top of the card</title></polyline>
+<polyline points="180.0,454.0 179.6,456.1 178.6,458.0 177.1,459.8 175.1,461.4 172.4,463.0 169.3,464.4 165.5,465.6 161.2,466.8 156.4,467.7 151.0,468.6 145.1,469.3 138.6,469.9 131.5,470.4 123.9,470.7 115.7,470.9 107.0,471.0 107.0,483.0" fill="none" stroke="#1266b1" stroke-width="1.7" stroke-linejoin="round" stroke-linecap="round"><title>Licensing officers to completions: casework capacity</title></polyline>
+<polyline points="110.0,478.0 107.0,483.0 104.0,478.0" fill="none" stroke="#1266b1" stroke-width="1.5" stroke-linejoin="round" stroke-linecap="round"/>
+<polyline points="208.0,454.0 208.4,456.1 209.4,458.0 210.9,459.8 212.9,461.4 215.6,463.0 218.7,464.4 222.5,465.6 226.8,466.8 231.6,467.7 237.0,468.6 242.9,469.3 249.4,469.9 256.5,470.4 264.1,470.7 272.3,470.9 281.0,471.0 281.0,483.0" fill="none" stroke="#1266b1" stroke-width="1.7" stroke-linejoin="round" stroke-linecap="round"><title>Licensing officers to inspections: inspection capacity</title></polyline>
+<polyline points="284.0,478.0 281.0,483.0 278.0,478.0" fill="none" stroke="#1266b1" stroke-width="1.5" stroke-linejoin="round" stroke-linecap="round"/>
+<polyline points="38.0,511.0 350.0,511.0" fill="none" stroke="#d8e2ed" stroke-width="1" stroke-linejoin="round" stroke-linecap="round"><title>Above the readings</title></polyline>
+<polyline points="141.0,547.0 246.0,547.0" fill="none" stroke="#ba500d" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"><title>New case system, 18 posts compared with New case system, 20 posts</title></polyline>
+<polyline points="241.0,544.0 246.0,547.0 241.0,550.0" fill="none" stroke="#ba500d" stroke-width="1.5" stroke-linejoin="round" stroke-linecap="round"/>
+<polyline points="24.0,347.0 364.0,347.0" fill="none" stroke="#d8e2ed" stroke-width="1" stroke-linejoin="round" stroke-linecap="round"><title>Top of the card</title></polyline>
+<polyline points="135.0,823.0 135.0,670.0 358.0,670.0 358.0,823.0 135.0,823.0" fill="none" stroke="#9da4ad" stroke-width="1.2" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray="5 5"><title>Boundary of Licensing model</title></polyline>
+<polyline points="87.0,708.0 183.0,708.0 183.0,734.0" fill="none" stroke="#1266b1" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"><title>External applicants to Arrivals: 35 / mo, from outside</title></polyline>
+<polyline points="186.0,729.0 183.0,734.0 180.0,729.0" fill="none" stroke="#1266b1" stroke-width="1.5" stroke-linejoin="round" stroke-linecap="round"/>
+<polyline points="301.0,760.0 301.0,803.0 199.0,803.0 199.0,790.0" fill="none" stroke="#ba500d" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"><title>Licensees to Arrivals: 350 / mo, from inside</title></polyline>
+<polyline points="196.0,795.0 199.0,790.0 202.0,795.0" fill="none" stroke="#ba500d" stroke-width="1.5" stroke-linejoin="round" stroke-linecap="round"/>
+<polyline points="24.0,602.0 364.0,602.0" fill="none" stroke="#d8e2ed" stroke-width="1" stroke-linejoin="round" stroke-linecap="round"><title>Top of the card</title></polyline>
+<polyline points="194.0,921.0 348.0,921.0 350.1,921.1 351.9,921.6 353.5,922.3 354.8,923.2 355.7,924.5 356.4,926.1 356.9,927.9 357.0,930.0 357.0,1070.0 356.9,1072.1 356.4,1073.9 355.7,1075.5 354.8,1076.8 353.5,1077.7 351.9,1078.4 350.1,1078.9 348.0,1079.0 40.0,1079.0 37.9,1078.9 36.1,1078.4 34.5,1077.7 33.2,1076.8 32.3,1075.5 31.6,1073.9 31.1,1072.1 31.0,1070.0 31.0,930.0 31.1,927.9 31.6,926.1 32.3,924.5 33.2,923.2 34.5,922.3 36.1,921.6 37.9,921.1 40.0,921.0 194.0,921.0" fill="none" stroke="#9da4ad" stroke-width="1.3" stroke-linejoin="round" stroke-linecap="round"><title>Frame of Reliable business licensing</title></polyline>
+<polyline points="24.0,857.0 364.0,857.0" fill="none" stroke="#d8e2ed" stroke-width="1" stroke-linejoin="round" stroke-linecap="round"><title>Top of the card</title></polyline>
+<g><title>Stock Backlog</title><rect x="48.0" y="202.0" width="93.0" height="50.0" rx="1" fill="#eef4fa" stroke="#1266b1" stroke-width="1.7"/>
+<text x="94.5" y="231.9" font-size="14" text-anchor="middle" fill="#15273c">Backlog</text>
+</g>
+<g><title>Flow completions</title><polygon points="222.0,220.0 230.0,227.0 238.0,220.0 238.0,234.0 230.0,227.0 222.0,234.0" fill="#ffffff" stroke="#15273c" stroke-width="1.6"/>
+</g>
+<g><title>decided licences</title>
+</g>
+<g><title>Where the return leaves the flow</title><polygon points="298.3,227.0 298.3,227.4 298.2,227.9 298.0,228.3 297.9,228.6 297.6,229.0 297.3,229.3 297.0,229.6 296.6,229.9 296.3,230.0 295.9,230.2 295.4,230.3 295.0,230.3 294.6,230.3 294.1,230.2 293.7,230.0 293.4,229.9 293.0,229.6 292.7,229.3 292.4,229.0 292.1,228.6 292.0,228.3 291.8,227.9 291.7,227.4 291.7,227.0 291.7,226.6 291.8,226.1 292.0,225.7 292.1,225.4 292.4,225.0 292.7,224.7 293.0,224.4 293.4,224.1 293.7,224.0 294.1,223.8 294.6,223.7 295.0,223.7 295.4,223.7 295.9,223.8 296.3,224.0 296.6,224.1 297.0,224.4 297.3,224.7 297.6,225.0 297.9,225.4 298.0,225.7 298.2,226.1 298.3,226.6" fill="#ba500d" stroke="none" stroke-width="0"/>
+</g>
+<g><title>Flow rework</title><polygon points="187.0,286.0 195.0,293.0 203.0,286.0 203.0,300.0 195.0,293.0 187.0,300.0" fill="#ffffff" stroke="#15273c" stroke-width="1.6"/>
+</g>
+<g><title>Licensing officers</title>
+</g>
+<g><title>External applicants, more of them</title>
+</g>
+<g><title>External applicants: 35 / mo, outside the system</title>
+</g>
+<g><title>Arrivals: 385 / mo, one shared element: arrivals</title><rect x="152.0" y="738.0" width="94.0" height="47.0" rx="2" fill="#ffffff" stroke="#1266b1" stroke-width="1.6"/>
+<text x="199.0" y="758.0" font-size="14" text-anchor="middle" fill="#15273c">385 / mo</text>
+<text x="199.0" y="775.0" font-size="12.4" text-anchor="middle" fill="#485e74">Arrivals</text>
+</g>
+<g><title>Licensees: 4,200, one shared element: licensees</title>
+</g>
+<g><title>350 / mo</title><rect x="227.0" y="793.0" width="66.0" height="19.0" rx="3" fill="#f6f9fc" stroke="none" stroke-width="0"/>
+<text x="260.0" y="807.0" font-size="13" text-anchor="middle" fill="#15273c">350 / mo</text>
+</g>
+<g><title>Under Decision time</title><rect x="67.0" y="992.3" width="99.0" height="1.4" rx="0.7" fill="#acc9e4" stroke="none" stroke-width="0"/>
+</g>
+<g><title>Under Annual lapse</title><rect x="222.0" y="992.3" width="99.0" height="1.4" rx="0.7" fill="#e7c2aa" stroke="none" stroke-width="0"/>
+</g>
+<g><title>Done</title>
+<g transform="translate(324.00 208.00) scale(1.0000)" stroke-linecap="round" stroke-linejoin="round">
+<path d="M7 3H22L29 10V33H7Z" fill="#ffffff" stroke="#1266b1" stroke-width="1.45"/>
+<path d="M22 3V10H29M12 15H23M12 20H19" fill="none" stroke="#1266b1" stroke-width="1.2"/>
+<path d="M19 28A8 8 0 1 0 35 28A8 8 0 1 0 19 28Z" fill="#1266b1" stroke="none" stroke-width="0"/>
+<path d="M23 28L26 31L31 25" fill="none" stroke="#ffffff" stroke-width="1.8"/>
+</g>
+</g>
+<g><title>Person</title>
+<g transform="translate(134.00 429.00) scale(1.0000)" stroke-linecap="round" stroke-linejoin="round">
+<path d="M6.3 4A3.7 3.7 0 1 0 13.7 4A3.7 3.7 0 1 0 6.3 4Z" fill="#1266b1" stroke="none" stroke-width="0"/>
+<path d="M4 17V14Q4 8 10 8T16 14V17Z" fill="#1266b1" stroke="none" stroke-width="0"/>
+</g>
+</g>
+<g><title>Person</title>
+<g transform="translate(154.00 429.00) scale(1.0000)" stroke-linecap="round" stroke-linejoin="round">
+<path d="M6.3 4A3.7 3.7 0 1 0 13.7 4A3.7 3.7 0 1 0 6.3 4Z" fill="#1266b1" stroke="none" stroke-width="0"/>
+<path d="M4 17V14Q4 8 10 8T16 14V17Z" fill="#1266b1" stroke="none" stroke-width="0"/>
+</g>
+</g>
+<g><title>Person</title>
+<g transform="translate(174.00 429.00) scale(1.0000)" stroke-linecap="round" stroke-linejoin="round">
+<path d="M6.3 4A3.7 3.7 0 1 0 13.7 4A3.7 3.7 0 1 0 6.3 4Z" fill="#1266b1" stroke="none" stroke-width="0"/>
+<path d="M4 17V14Q4 8 10 8T16 14V17Z" fill="#1266b1" stroke="none" stroke-width="0"/>
+</g>
+</g>
+<g><title>Person</title>
+<g transform="translate(194.00 429.00) scale(1.0000)" stroke-linecap="round" stroke-linejoin="round">
+<path d="M6.3 4A3.7 3.7 0 1 0 13.7 4A3.7 3.7 0 1 0 6.3 4Z" fill="#1266b1" stroke="none" stroke-width="0"/>
+<path d="M4 17V14Q4 8 10 8T16 14V17Z" fill="#1266b1" stroke="none" stroke-width="0"/>
+</g>
+</g>
+<g><title>Person</title>
+<g transform="translate(214.00 429.00) scale(1.0000)" stroke-linecap="round" stroke-linejoin="round">
+<path d="M6.3 4A3.7 3.7 0 1 0 13.7 4A3.7 3.7 0 1 0 6.3 4Z" fill="#1266b1" stroke="none" stroke-width="0"/>
+<path d="M4 17V14Q4 8 10 8T16 14V17Z" fill="#1266b1" stroke="none" stroke-width="0"/>
+</g>
+</g>
+<g><title>Person</title>
+<g transform="translate(234.00 429.00) scale(1.0000)" stroke-linecap="round" stroke-linejoin="round">
+<path d="M6.3 4A3.7 3.7 0 1 0 13.7 4A3.7 3.7 0 1 0 6.3 4Z" fill="#1266b1" stroke="none" stroke-width="0"/>
+<path d="M4 17V14Q4 8 10 8T16 14V17Z" fill="#1266b1" stroke="none" stroke-width="0"/>
+</g>
+</g>
+<g><title>Document</title>
+<g transform="translate(38.00 693.00) scale(1.0000)" stroke-linecap="round" stroke-linejoin="round">
+<path d="M7 3H22L29 10V33H7Z" fill="#ffffff" stroke="#9da4ad" stroke-width="1.45"/>
+<path d="M22 3V10H29M12 15H23M12 20H19M12 25H22" fill="none" stroke="#9da4ad" stroke-width="1.2"/>
+</g>
+</g>
+<g><title>Document</title>
+<g transform="translate(47.00 688.00) scale(1.0000)" stroke-linecap="round" stroke-linejoin="round">
+<path d="M7 3H22L29 10V33H7Z" fill="#ffffff" stroke="#1266b1" stroke-width="1.45"/>
+<path d="M22 3V10H29M12 15H23M12 20H19M12 25H22" fill="none" stroke="#1266b1" stroke-width="1.2"/>
+</g>
+</g>
+<g><title>Person</title>
+<g transform="translate(273.00 702.00) scale(1.0000)" stroke-linecap="round" stroke-linejoin="round">
+<path d="M6.3 4A3.7 3.7 0 1 0 13.7 4A3.7 3.7 0 1 0 6.3 4Z" fill="#ba500d" stroke="none" stroke-width="0"/>
+<path d="M4 17V14Q4 8 10 8T16 14V17Z" fill="#ba500d" stroke="none" stroke-width="0"/>
+</g>
+</g>
+<g><title>Person</title>
+<g transform="translate(291.00 702.00) scale(1.0000)" stroke-linecap="round" stroke-linejoin="round">
+<path d="M6.3 4A3.7 3.7 0 1 0 13.7 4A3.7 3.7 0 1 0 6.3 4Z" fill="#ba500d" stroke="none" stroke-width="0"/>
+<path d="M4 17V14Q4 8 10 8T16 14V17Z" fill="#ba500d" stroke="none" stroke-width="0"/>
+</g>
+</g>
+<g><title>Person</title>
+<g transform="translate(309.00 702.00) scale(1.0000)" stroke-linecap="round" stroke-linejoin="round">
+<path d="M6.3 4A3.7 3.7 0 1 0 13.7 4A3.7 3.7 0 1 0 6.3 4Z" fill="#ba500d" stroke="none" stroke-width="0"/>
+<path d="M4 17V14Q4 8 10 8T16 14V17Z" fill="#ba500d" stroke="none" stroke-width="0"/>
+</g>
+</g>
+<rect x="113.0" y="158.0" width="99.0" height="21.0" rx="3" fill="#ffffff"/>
+<text x="162.5" y="173.1" font-size="13" text-anchor="middle" fill="#15273c">Work demand</text>
+</svg>

@@ -4,12 +4,22 @@ Releases of `dionysus-visualization` on crates.io. While the version is 0.x, a b
 
 ## Unreleased
 
+### Breaking
+
+- `architecture::Figure` has two new public fields, `ink` and `details`. Code that builds a `Figure` literal, or takes one apart without `..`, needs them. Figures from the crate's functions need no change, and a figure with both empty is drawn as before.
+
 ### Added
+
+- `ink`: how a single block or line is painted when its role does not say it: a hue that each theme maps to a colour, stroke width, dash, fill (paper, tint, solid or a transparent wash) and corner radius. `ink::rounded` and `ink::smooth` make rounded connectors and smooth curves, `ink::chevron` an open arrowhead, `ink::barb` a filled one. `architecture::svg` draws them and writes `Figure::details` into the file's description.
 
 - `compass`: SemanticCompass, one focused node with its neighbours in directional groups the host describes (relationship, way, role at the other end, depth, heading, tone). It has deterministic placement, recentring with back and forward, a filter by relationship, pins, a limit per group with expand, and selection, open, inspect, edit and connect as events the host answers. `compass::papers`, `by_relationship` and `by_role` are invented example data. Nothing existing changed.
 - `map`: a Web Mercator camera with pan, zoom, fit, scale bar, grid and tile addresses, clipping of areas and lines to the window, across the date line too, and `BaseMap`, the ground of a map as shapes. No map data is included.
 - `situation`: a host's picture of a team, events, markers and zones, put in order for a view: calls for help first, how old each report is, what lies together at a zoom, and which names fit. `situation::example` is an invented exercise on an invented island. ADR-036 describes both modules.
-- `study`: a host's system dynamics study (scenarios over time with P10–P90 bands, KPIs bound to a stock and flow model, evidence for each value) drawn as one `Figure` with a time cursor: `study::compare` for the scenarios, `study::treatment` for each of 16 concepts of complexity. Two examples, `study::licensing` and `study::reservoir`. ADR-039 describes it.
+- `study`: a host's system dynamics study (scenarios over time with P10–P90 bands, KPIs bound to a stock and flow model, evidence for each value) drawn as one `Figure` with a time cursor: `study::compare` for one KPI in every scenario with the part of the model it depends on, `study::treatment` for a card of each of 16 concepts of complexity, `study::overview` for a sheet of cards. A card shows its standing; its claims, notes and source, and the comparison's other KPIs, peaks and deadline test, are in `Figure::details`. Two examples, `study::licensing` and `study::reservoir`. ADR-039 describes it.
+
+### Changed
+
+- A stock and flow diagram accepts material that goes from one flow to another, a branch of the pipe. It refused it.
 
 ### Fixed
 

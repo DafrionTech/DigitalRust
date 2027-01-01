@@ -1,132 +1,95 @@
-<svg xmlns="http://www.w3.org/2000/svg" version="1.1" viewBox="-16.0 -16.0 972.0 650.0" width="972" height="650" font-family="sans-serif"><title>bar chart: 02 Emergence: two projects alone and together</title>
-<rect x="-16.0" y="-16.0" width="972.0" height="650.0" fill="white"/>
-<g><title>02 Emergence: two projects alone and together</title>
-<text x="0.0" y="16.2" font-size="15" text-anchor="start" font-weight="bold" fill="#111">02 Emergence: two projects alone and together</text>
+<svg xmlns="http://www.w3.org/2000/svg" version="1.1" viewBox="-20.0 -70.0 380.0 285.0" width="380" height="285" font-family="Arial, sans-serif"><title>bar chart: 02 Emergence: Candidate pattern in completion times</title>
+<desc>EXPERIMENT RESULT
+Synthetic data, not a forecast.
+Selected: New case system, 18 posts, month 12. Start (month 0): date not supplied; the drawings put the end of 2028 at about month 24.
+Scenario No change: 200 runs, failed runs not reported
+Scenario New case system, 18 posts: 200 runs, failed runs not reported
+Scenario New case system, 20 posts: 200 runs, failed runs not reported
+Marks: hollow circle and filled square, the two conditions; the line between them, their difference.
+Median month · completed runs only. Case system, Alone: 29 months (synthetic: in the drawings of issue #237)
+Median month · completed runs only. Case system, Together: 38 months (synthetic: in the drawings of issue #237)
+Median month · completed runs only. Portal, Alone: 17 months (synthetic: in the drawings of issue #237)
+Median month · completed runs only. Portal, Together: 37.5 months (synthetic: in the drawings of issue #237)
+Runs that finished within 42 months. Case system, Alone: unknown (missing: issue #237 gives no share for the project alone)
+Runs that finished within 42 months. Case system, Together: 56% (synthetic: stated in issue #237)
+Runs that finished within 42 months. Portal, Alone: unknown (missing: issue #237 gives no share for the project alone)
+Runs that finished within 42 months. Portal, Together: 58% (synthetic: stated in issue #237)
+NOT ESTABLISHED: that the projects' interaction causes the shift. It is a candidate explanation, to be tested separately.
+The medians leave out the runs that did not finish, so read them with the shares.
+Source: synthetic experiment, 200 runs per scenario, seed 1. Values are stated in issue #237 or read off the line in the drawings of issue #237, so the lapse and cash lines are approximate away from month 12. Model structure, equations and bindings are hand-made. Model municipal-licensing, version issue-237, fixture made 2026-12-31.</desc>
+<rect x="-20.0" y="-70.0" width="380.0" height="285.0" fill="white"/>
+<g><title>Median month · completed runs only</title>
+<text x="5.0" y="15.0" font-size="12.4" text-anchor="start" fill="#485e74">Median month · completed runs only</text>
 </g>
-<g><title>EXPERIMENT RESULT</title><rect x="0.0" y="26.0" width="129.0" height="21.0" rx="6" fill="white" stroke="#333" stroke-width="1.2"/>
-<text x="8.0" y="40.0" font-size="10" text-anchor="start" font-weight="bold" fill="#111">EXPERIMENT RESULT</text>
+<g><title>Alone</title>
+<text x="119.0" y="39.0" font-size="12.5" text-anchor="start" fill="#15273c">Alone</text>
 </g>
-<g><title>Synthetic data, not a forecast.</title>
-<text x="0.0" y="64.8" font-size="11" text-anchor="start" font-weight="bold" fill="#a33">Synthetic data, not a forecast.</text>
+<g><title>Together</title>
+<text x="201.0" y="39.0" font-size="12.5" text-anchor="start" fill="#15273c">Together</text>
 </g>
-<g><title>No change: 200 runs, failed runs not reported</title>
-<text x="18.0" y="84.7" font-size="10.5" text-anchor="start" fill="#111">No change: 200 runs, failed runs not reported</text>
+<g><title>0</title>
+<text x="92.0" y="162.0" font-size="12.4" text-anchor="middle" fill="#485e74">0</text>
 </g>
-<g><title>New case system, 18 posts (selected): 200 runs, failed runs not reported</title>
-<text x="18.0" y="104.7" font-size="10.5" text-anchor="start" font-weight="bold" fill="#111">New case system, 18 posts (selected): 200 runs, failed runs not reported</text>
+<g><title>10</title>
+<text x="146.0" y="162.0" font-size="12.4" text-anchor="middle" fill="#485e74">10</text>
 </g>
-<g><title>New case system, 20 posts: 200 runs, failed runs not reported</title>
-<text x="18.0" y="124.7" font-size="10.5" text-anchor="start" fill="#111">New case system, 20 posts: 200 runs, failed runs not reported</text>
+<g><title>20</title>
+<text x="200.0" y="162.0" font-size="12.4" text-anchor="middle" fill="#485e74">20</text>
 </g>
-<g><title>Selected: New case system, 18 posts, month 12. Start (month 0): date not supplied; the drawings put the end of 2028 at about month 24.</title>
-<text x="0.0" y="144.7" font-size="10.5" text-anchor="start" fill="#111">Selected: New case system, 18 posts, month 12. Start (month 0): date not supplied; the drawings put the end of 2028 at about month 24.</text>
+<g><title>30</title>
+<text x="254.0" y="162.0" font-size="12.4" text-anchor="middle" fill="#485e74">30</text>
 </g>
-<g><title>Case system: median completion month</title>
-<text x="0.0" y="168.9" font-size="11" text-anchor="start" font-weight="bold" fill="#111">Case system: median completion month</text>
+<g><title>40</title>
+<text x="308.0" y="162.0" font-size="12.4" text-anchor="middle" fill="#485e74">40</text>
 </g>
-<g><title>Case system alone: 29 months · synthetic; median, completed runs only; in the drawings of issue #237</title>
-<text x="0.0" y="188.7" font-size="10.5" text-anchor="start" fill="#111">Case system alone</text>
+<g><title>Case system</title>
+<text x="3.0" y="83.0" font-size="12.5" text-anchor="start" fill="#15273c">Case system</text>
 </g>
-<g><title>Case system alone: 29 months · synthetic; median, completed runs only; in the drawings of issue #237</title>
-<text x="473.0" y="188.7" font-size="10.5" text-anchor="start" fill="#111">29 months · synthetic; median, completed runs only; in the drawings of issue</text>
-<text x="473.0" y="204.7" font-size="10.5" text-anchor="start" fill="#111">#237</text>
+<g><title>Portal</title>
+<text x="3.0" y="131.0" font-size="12.5" text-anchor="start" fill="#15273c">Portal</text>
 </g>
-<g><title>Case system with the portal: 38 months · synthetic; median, completed runs only; in the drawings of issue #237</title>
-<text x="0.0" y="227.7" font-size="10.5" text-anchor="start" fill="#111">Case system with the portal</text>
+<g><title>02</title>
+<text x="0.0" y="-32.0" font-size="14" text-anchor="start" fill="#1266b1">02</text>
 </g>
-<g><title>Case system with the portal: 38 months · synthetic; median, completed runs only; in the drawings of issue #237</title>
-<text x="473.0" y="227.7" font-size="10.5" text-anchor="start" fill="#111">38 months · synthetic; median, completed runs only; in the drawings of issue</text>
-<text x="473.0" y="243.7" font-size="10.5" text-anchor="start" fill="#111">#237</text>
+<g><title>Emergence</title>
+<text x="30.0" y="-32.0" font-size="16" text-anchor="start" font-weight="bold" fill="#15273c">Emergence</text>
 </g>
-<g><title>Portal: median completion month</title>
-<text x="0.0" y="266.9" font-size="11" text-anchor="start" font-weight="bold" fill="#111">Portal: median completion month</text>
+<g><title>Experiment · Candidate pattern in completion times</title>
+<text x="0.0" y="-11.0" font-size="12.5" text-anchor="start" fill="#485e74">Experiment · Candidate pattern in completion times</text>
 </g>
-<g><title>Portal alone: 17 months · synthetic; median, completed runs only; in the drawings of issue #237</title>
-<text x="0.0" y="286.7" font-size="10.5" text-anchor="start" fill="#111">Portal alone</text>
+<g><title>Municipal licensing / Synthetic example</title>
+<text x="0.0" y="201.0" font-size="11.5" text-anchor="start" fill="#485e74">Municipal licensing / Synthetic example</text>
 </g>
-<g><title>Portal alone: 17 months · synthetic; median, completed runs only; in the drawings of issue #237</title>
-<text x="473.0" y="286.7" font-size="10.5" text-anchor="start" fill="#111">17 months · synthetic; median, completed runs only; in the drawings of issue</text>
-<text x="473.0" y="302.7" font-size="10.5" text-anchor="start" fill="#111">#237</text>
+<polyline points="92.0,50.0 92.0,144.0" fill="none" stroke="#d8e2ed" stroke-width="1" stroke-linejoin="round" stroke-linecap="round"><title>0</title></polyline>
+<polyline points="146.0,50.0 146.0,144.0" fill="none" stroke="#d8e2ed" stroke-width="1" stroke-linejoin="round" stroke-linecap="round"><title>10</title></polyline>
+<polyline points="200.0,50.0 200.0,144.0" fill="none" stroke="#d8e2ed" stroke-width="1" stroke-linejoin="round" stroke-linecap="round"><title>20</title></polyline>
+<polyline points="254.0,50.0 254.0,144.0" fill="none" stroke="#d8e2ed" stroke-width="1" stroke-linejoin="round" stroke-linecap="round"><title>30</title></polyline>
+<polyline points="308.0,50.0 308.0,144.0" fill="none" stroke="#d8e2ed" stroke-width="1" stroke-linejoin="round" stroke-linecap="round"><title>40</title></polyline>
+<polyline points="248.6,79.0 297.2,79.0" fill="none" stroke="#9da4ad" stroke-width="2.1" stroke-linejoin="round" stroke-linecap="round"><title>Case system: from 29 to 38</title></polyline>
+<polyline points="183.8,127.0 294.5,127.0" fill="none" stroke="#9da4ad" stroke-width="2.1" stroke-linejoin="round" stroke-linecap="round"><title>Portal: from 17 to 37.5</title></polyline>
+<polyline points="0.0,-56.0 340.0,-56.0" fill="none" stroke="#d8e2ed" stroke-width="1" stroke-linejoin="round" stroke-linecap="round"><title>Top of the card</title></polyline>
+<g><title>Mark of Alone</title><polygon points="112.0,35.0 112.0,35.5 111.9,36.0 111.7,36.5 111.5,37.0 111.2,37.4 110.8,37.8 110.4,38.2 110.0,38.5 109.5,38.7 109.0,38.9 108.5,39.0 108.0,39.0 107.5,39.0 107.0,38.9 106.5,38.7 106.0,38.5 105.6,38.2 105.2,37.8 104.8,37.4 104.5,37.0 104.3,36.5 104.1,36.0 104.0,35.5 104.0,35.0 104.0,34.5 104.1,34.0 104.3,33.5 104.5,33.0 104.8,32.6 105.2,32.2 105.6,31.8 106.0,31.5 106.5,31.3 107.0,31.1 107.5,31.0 108.0,31.0 108.5,31.0 109.0,31.1 109.5,31.3 110.0,31.5 110.4,31.8 110.8,32.2 111.2,32.6 111.5,33.0 111.7,33.5 111.9,34.0 112.0,34.5" fill="#ffffff" stroke="#1266b1" stroke-width="2"/>
 </g>
-<g><title>Portal with the case system: 37.5 months · synthetic; median, completed runs only; in the drawings of issue #237</title>
-<text x="0.0" y="325.7" font-size="10.5" text-anchor="start" fill="#111">Portal with the case system</text>
+<g><title>Mark of Together</title><rect x="186.0" y="31.0" width="8.0" height="8.0" rx="1" fill="#ba500d" stroke="none" stroke-width="0"/>
 </g>
-<g><title>Portal with the case system: 37.5 months · synthetic; median, completed runs only; in the drawings of issue #237</title>
-<text x="473.0" y="325.7" font-size="10.5" text-anchor="start" fill="#111">37.5 months · synthetic; median, completed runs only; in the drawings of issue</text>
-<text x="473.0" y="341.7" font-size="10.5" text-anchor="start" fill="#111">#237</text>
+<g><title>Case system, Alone: 29 months (synthetic: in the drawings of issue #237)</title><polygon points="253.6,79.0 253.6,79.7 253.4,80.3 253.2,80.9 252.9,81.5 252.6,82.0 252.1,82.5 251.6,83.0 251.1,83.3 250.5,83.6 249.9,83.8 249.3,84.0 248.6,84.0 247.9,84.0 247.3,83.8 246.7,83.6 246.1,83.3 245.6,83.0 245.1,82.5 244.6,82.0 244.3,81.5 244.0,80.9 243.8,80.3 243.6,79.7 243.6,79.0 243.6,78.3 243.8,77.7 244.0,77.1 244.3,76.5 244.6,76.0 245.1,75.5 245.6,75.0 246.1,74.7 246.7,74.4 247.3,74.2 247.9,74.0 248.6,74.0 249.3,74.0 249.9,74.2 250.5,74.4 251.1,74.7 251.6,75.0 252.1,75.5 252.6,76.0 252.9,76.5 253.2,77.1 253.4,77.7 253.6,78.3" fill="#ffffff" stroke="#1266b1" stroke-width="2.5"/>
 </g>
-<g><title>Runs that finished within 42 months</title>
-<text x="0.0" y="364.9" font-size="11" text-anchor="start" font-weight="bold" fill="#111">Runs that finished within 42 months</text>
+<g><title>29</title>
+<text x="248.6" y="67.0" font-size="13" text-anchor="middle" fill="#15273c">29</text>
 </g>
-<g><title>Case system alone: unknown · missing; issue #237 gives no share for the project alone</title>
-<text x="0.0" y="384.7" font-size="10.5" text-anchor="start" fill="#111">Case system alone</text>
+<g><title>Case system, Together: 38 months (synthetic: in the drawings of issue #237)</title><rect x="292.2" y="74.0" width="10.0" height="10.0" rx="1" fill="#ba500d" stroke="none" stroke-width="0"/>
 </g>
-<g><title>Case system alone: unknown · missing; issue #237 gives no share for the project alone</title>
-<text x="473.0" y="384.7" font-size="10.5" text-anchor="start" fill="#a33">unknown · missing; issue #237 gives no share for the project alone</text>
+<g><title>38</title>
+<text x="297.2" y="67.0" font-size="13" text-anchor="middle" fill="#15273c">38</text>
 </g>
-<g><title>Case system with the portal: 56% · synthetic; stated in issue #237</title>
-<text x="0.0" y="407.7" font-size="10.5" text-anchor="start" fill="#111">Case system with the portal</text>
+<g><title>Portal, Alone: 17 months (synthetic: in the drawings of issue #237)</title><polygon points="188.8,127.0 188.8,127.7 188.6,128.3 188.4,128.9 188.1,129.5 187.8,130.0 187.3,130.5 186.8,131.0 186.3,131.3 185.7,131.6 185.1,131.8 184.5,132.0 183.8,132.0 183.1,132.0 182.5,131.8 181.9,131.6 181.3,131.3 180.8,131.0 180.3,130.5 179.8,130.0 179.5,129.5 179.2,128.9 179.0,128.3 178.8,127.7 178.8,127.0 178.8,126.3 179.0,125.7 179.2,125.1 179.5,124.5 179.8,124.0 180.3,123.5 180.8,123.0 181.3,122.7 181.9,122.4 182.5,122.2 183.1,122.0 183.8,122.0 184.5,122.0 185.1,122.2 185.7,122.4 186.3,122.7 186.8,123.0 187.3,123.5 187.8,124.0 188.1,124.5 188.4,125.1 188.6,125.7 188.8,126.3" fill="#ffffff" stroke="#1266b1" stroke-width="2.5"/>
 </g>
-<g><title>Case system with the portal: 56% · synthetic; stated in issue #237</title>
-<text x="473.0" y="407.7" font-size="10.5" text-anchor="start" fill="#111">56% · synthetic; stated in issue #237</text>
+<g><title>17</title>
+<text x="183.8" y="115.0" font-size="13" text-anchor="middle" fill="#15273c">17</text>
 </g>
-<g><title>Portal alone: unknown · missing; issue #237 gives no share for the project alone</title>
-<text x="0.0" y="430.7" font-size="10.5" text-anchor="start" fill="#111">Portal alone</text>
+<g><title>Portal, Together: 37.5 months (synthetic: in the drawings of issue #237)</title><rect x="289.5" y="122.0" width="10.0" height="10.0" rx="1" fill="#ba500d" stroke="none" stroke-width="0"/>
 </g>
-<g><title>Portal alone: unknown · missing; issue #237 gives no share for the project alone</title>
-<text x="473.0" y="430.7" font-size="10.5" text-anchor="start" fill="#a33">unknown · missing; issue #237 gives no share for the project alone</text>
-</g>
-<g><title>Portal with the case system: 58% · synthetic; stated in issue #237</title>
-<text x="0.0" y="453.7" font-size="10.5" text-anchor="start" fill="#111">Portal with the case system</text>
-</g>
-<g><title>Portal with the case system: 58% · synthetic; stated in issue #237</title>
-<text x="473.0" y="453.7" font-size="10.5" text-anchor="start" fill="#111">58% · synthetic; stated in issue #237</text>
-</g>
-<g><title>NOT ESTABLISHED: that the projects' interaction causes the shift. It is a candidate explanation, to be tested separately.</title>
-<text x="0.0" y="482.7" font-size="10.5" text-anchor="start" font-weight="bold" fill="#a33">NOT ESTABLISHED: that the projects' interaction causes the shift. It is a candidate explanation, to be tested separately.</text>
-</g>
-<g><title>The medians leave out the runs that did not finish, so read them with the shares.</title>
-<text x="0.0" y="502.7" font-size="10.5" text-anchor="start" fill="#111">The medians leave out the runs that did not finish, so read them with the shares.</text>
-</g>
-<g><title>Source: synthetic experiment, 200 runs per scenario, seed 1. Values are stated in issue #237 or read off the line in the drawings of issue #237, so the lapse and cash lines are approximate away from month 12. Model structure, equations and bindings are hand-made. Model municipal-licensing, version issue-237, fixture made 2026-12-31.</title>
-<text x="0.0" y="521.3" font-size="9.5" text-anchor="start" fill="#555">Source: synthetic experiment, 200 runs per scenario, seed 1. Values are stated in issue #237 or read off the line in the drawings of issue #237, so the lapse and cash lines are</text>
-<text x="0.0" y="535.3" font-size="9.5" text-anchor="start" fill="#555">approximate away from month 12. Model structure, equations and bindings are hand-made. Model municipal-licensing, version issue-237, fixture made 2026-12-31.</text>
-</g>
-<g><title>Legend</title>
-<text x="0.0" y="566.7" font-size="10.5" text-anchor="start" font-weight="bold" fill="#111">Legend</text>
-</g>
-<g><title>filled bar: observed, synthetic or derived</title>
-<text x="36.0" y="586.0" font-size="10" text-anchor="start" fill="#555">filled bar: observed, synthetic or derived</text>
-</g>
-<g><title>dashed box with ?: unknown, not zero</title>
-<text x="506.0" y="586.0" font-size="10" text-anchor="start" fill="#555">dashed box with ?: unknown, not zero</text>
-</g>
-<g><title>Mark of No change</title><polygon points="10.0,81.0 10.0,81.5 9.9,82.0 9.7,82.5 9.5,83.0 9.2,83.4 8.8,83.8 8.4,84.2 8.0,84.5 7.5,84.7 7.0,84.9 6.5,85.0 6.0,85.0 5.5,85.0 5.0,84.9 4.5,84.7 4.0,84.5 3.6,84.2 3.2,83.8 2.8,83.4 2.5,83.0 2.3,82.5 2.1,82.0 2.0,81.5 2.0,81.0 2.0,80.5 2.1,80.0 2.3,79.5 2.5,79.0 2.8,78.6 3.2,78.2 3.6,77.8 4.0,77.5 4.5,77.3 5.0,77.1 5.5,77.0 6.0,77.0 6.5,77.0 7.0,77.1 7.5,77.3 8.0,77.5 8.4,77.8 8.8,78.2 9.2,78.6 9.5,79.0 9.7,79.5 9.9,80.0 10.0,80.5" fill="#7a7a7a" stroke="#333" stroke-width="1.2"/>
-</g>
-<g><title>Mark of New case system, 18 posts</title><polygon points="6.0,96.0 11.0,101.0 6.0,106.0 1.0,101.0" fill="#fbe9e3" stroke="#c4502f" stroke-width="1.2"/>
-</g>
-<g><title>Mark of New case system, 20 posts</title><rect x="2.0" y="117.0" width="8.0" height="8.0" rx="2" fill="#bdbdbd" stroke="#333" stroke-width="1.2"/>
-</g>
-<g><title>Case system alone: 29 months · synthetic; median, completed runs only; in the drawings of issue #237</title><rect x="253.0" y="178.0" width="157.2" height="15.0" rx="2" fill="#7a7a7a" stroke="#333" stroke-width="1.2"/>
-</g>
-<g><title>Case system with the portal: 38 months · synthetic; median, completed runs only; in the drawings of issue #237</title><rect x="253.0" y="217.0" width="206.0" height="15.0" rx="2" fill="#7a7a7a" stroke="#333" stroke-width="1.2"/>
-</g>
-<g><title>Portal alone: 17 months · synthetic; median, completed runs only; in the drawings of issue #237</title><rect x="253.0" y="276.0" width="93.4" height="15.0" rx="2" fill="#7a7a7a" stroke="#333" stroke-width="1.2"/>
-</g>
-<g><title>Portal with the case system: 37.5 months · synthetic; median, completed runs only; in the drawings of issue #237</title><rect x="253.0" y="315.0" width="206.0" height="15.0" rx="2" fill="#7a7a7a" stroke="#333" stroke-width="1.2"/>
-</g>
-<g><title>Case system alone: unknown</title><rect x="253.0" y="374.0" width="206.0" height="15.0" rx="2" fill="none" stroke="#777" stroke-width="1.2" stroke-dasharray="4,4"/>
-<text x="356.0" y="385.0" font-size="10" text-anchor="middle" font-weight="bold" fill="#a33">?</text>
-</g>
-<g><title>Case system with the portal: 56% · synthetic; stated in issue #237</title><rect x="253.0" y="397.0" width="198.9" height="15.0" rx="2" fill="#7a7a7a" stroke="#333" stroke-width="1.2"/>
-</g>
-<g><title>Portal alone: unknown</title><rect x="253.0" y="420.0" width="206.0" height="15.0" rx="2" fill="none" stroke="#777" stroke-width="1.2" stroke-dasharray="4,4"/>
-<text x="356.0" y="431.0" font-size="10" text-anchor="middle" font-weight="bold" fill="#a33">?</text>
-</g>
-<g><title>Portal with the case system: 58% · synthetic; stated in issue #237</title><rect x="253.0" y="443.0" width="206.0" height="15.0" rx="2" fill="#7a7a7a" stroke="#333" stroke-width="1.2"/>
-</g>
-<g><title>filled bar: observed, synthetic or derived</title><rect x="0.0" y="577.0" width="26.0" height="10.0" rx="2" fill="#7a7a7a" stroke="#333" stroke-width="1.2"/>
-</g>
-<g><title>dashed box with ?: unknown, not zero</title><rect x="470.0" y="577.0" width="26.0" height="10.0" rx="2" fill="none" stroke="#777" stroke-width="1.2" stroke-dasharray="4,4"/>
+<g><title>37.5</title>
+<text x="294.5" y="115.0" font-size="13" text-anchor="middle" fill="#15273c">37.5</text>
 </g>
 </svg>
