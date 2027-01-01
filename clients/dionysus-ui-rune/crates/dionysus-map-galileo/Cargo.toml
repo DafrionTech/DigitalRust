@@ -1,0 +1,15 @@
+# ADR-037 decision 2: the adapter #190 asks for. Galileo's vector tile loader over packs, its style
+# from the Dionysus theme, and the Rune compositor that fills the map's slot.
+[package]
+name = "dionysus-map-galileo"
+version = "0.0.0"
+edition = "2024"
+license = "EPL-2.0"
+publish = false
+
+[lints.rust]
+unsafe_code = "forbid"
+
+[dependencies]
+dionysus-map-pack = { path = "../dionysus-map-pack" }
+dionysus-theme = { path = "../dionysus-theme" }

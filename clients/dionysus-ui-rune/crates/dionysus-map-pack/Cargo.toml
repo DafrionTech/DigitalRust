@@ -1,0 +1,13 @@
+# ADR-037 decision 2: opens an offline map pack (PMTiles 3, Protomaps basemap schema 4), says what
+# it is and answers a tile's bytes. No renderer, no socket.
+[package]
+name = "dionysus-map-pack"
+version = "0.0.0"
+edition = "2024"
+license = "EPL-2.0"
+publish = false
+
+[lints.rust]
+unsafe_code = "forbid"
+
+[dependencies]

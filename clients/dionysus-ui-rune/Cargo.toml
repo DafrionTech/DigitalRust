@@ -2,7 +2,7 @@
 # Its own workspace and lockfile, so Rune's [patch.crates-io] forks never reach the main workspace.
 [workspace]
 resolver = "3"
-members = [".", "crates/dionysus-theme", "crates/dionysus-visualization"]
+members = [".", "crates/dionysus-theme", "crates/dionysus-visualization", "crates/dionysus-map-pack", "crates/dionysus-map-galileo"]
 default-members = [".", "crates/dionysus-theme", "crates/dionysus-visualization"]
 
 [package]
