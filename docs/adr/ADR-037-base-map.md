@@ -6,7 +6,9 @@
 - **Owner/approver:** maintainer
 - **Decision status:** Adopted, owner approved 2026-12-31. Galileo as the renderer and a dark and a light map in
   Dionysus's theme colours are the owner's own decisions; the rest was proposed here and approved the same day
-- **Implementation status:** Not started in the product. A test outside it draws the map (see Evidence)
+- **Implementation status:** Partial, not verified. The pack reader `dionysus-map-pack` and the adapter
+  `dionysus-map-galileo` exist with a windowed proof example (see Implementation notes). Not yet in MapCanvas or
+  Situational Awareness; decision 6's states, the credit and the pack list are not done
 - **Requirement:** DUK §1 (Rust-native, no web view or C++ engine), §8 (MapCanvas), DUK-01, DUK-02, DUK-12; [#190](https://github.com/DafrionTech/DigitalRust/issues/190) MAP-01
 - **Related:** ADR-036 (answers its owner decision 2 and corrects its option 2), ADR-014 (Rune client), ADR-026 (published crate); checklist [#234](https://github.com/DafrionTech/DigitalRust/issues/234), [#158](https://github.com/DafrionTech/DigitalRust/issues/158) (benchmarks), [#159](https://github.com/DafrionTech/DigitalRust/issues/159) (licensing)
 
@@ -162,6 +164,47 @@ were unpacked first), a schema 4 pack and its size, changing the theme while a m
 run of its own), the colours on a real screen at night or in sunlight, a lost GPU device, memory over hours, and one pack in
 both applications. The discussion under Reticulum Mobile's #243 was not read, only its plan.
 
+## Implementation notes (2027-01-01)
+
+Order of work 2 and the start of 1 and 3, in `clients/dionysus-ui-rune/crates/`. Evidence, not certification.
+
+- **`dionysus-map-pack`:** opens a pack and reads the header, metadata and root directory; a cut, damaged or
+  hostile pack is refused by name. Limits, packed and unpacked: metadata 1 MiB, a directory 4 MiB, a tile 16 MiB,
+  4 directory levels. `pmtiles`' own reader is not used, since it unpacks with no upper limit; its header,
+  directory and tile-number types are. 13 tests, one against a real schema 4 pack (Nova Scotia, build
+  20270101, basemap 4.15.2, 269 MB) when `DIONYSUS_TEST_PACK` names it. Lockfile: the three entries named above.
+- **Owner decision 2027-01-01:** a pack with levels above 15 is refused ("keep the 0 to 15 limit").
+- **`dionysus-map-galileo`:** colours from `Look` in Oklab, Galileo's tile loader over packs, the style for
+  schema 4, and `MapCompositor` with `MAP_SLOT`; no Galileo type in its interface. One wgpu, 30.0.2; 197
+  lockfile entries, as estimated. 5 tests: the contrast floors of decision 10 for every look (Yara's failure
+  colour on highways is the one listed exception, 2.89:1) and camera agreement within one pixel, levels 3 to 19.
+- **Proof example** `map_proof` on a Dell Precision 3591 laptop, Intel Arc (Meteor Lake-P) and NVIDIA RTX 500 Ada, release
+  build, 1280 × 800 points at 60 Hz under X11, 200 marks, Halifax, 8 s a level. Frame intervals, median / 95th
+  percentile in ms: level 8 16.67 / 17.23, 12 16.69 / 17.22, 14 16.66 / 17.17, 16 16.67 / 17.12 on Intel Arc, with
+  2.0 to 2.4 / 3.0 to 3.6 ms of processor time to build and encode a frame. The map keeps up with the display
+  (479 to 480 of 480 frames), but intervals are paced by the display and sit just over 16.7 ms at the 95th
+  percentile, and GPU time was not measured. **Order of work 1 is therefore not ticked:** the owner decides what
+  the 16.7 ms criterion measures. On NVIDIA level 16 drew 423 frames, not looked into. Other builds ran meanwhile.
+
+**Proposed, owner approval pending** (beyond what was approved on 2026-12-31):
+
+1. Three direct dependencies of the adapter, each already locked through Galileo or Rune: `galileo-mvt` at the
+   same commit (the loader trait names its tile type), `tokio` with `rt-multi-thread` (Galileo spawns on a
+   runtime it does not bring) and `wgpu` `~30.0.1` (Rune's `Compositor` hands out its types).
+2. `assets/Inter-Medium.ttf` (417 KB, OFL) copied from the pinned Rune: Galileo needs the font's bytes.
+3. Two colours outside decision 10's table, single buildings and borders; dark water computes to `#224b5b`
+   against the table's `#24495c`. The mixing weights were fitted to the table.
+4. Direct dependencies of the pack reader already locked: `bytes`, `flate2` (`zlib-rs`), `serde_json`; `tempfile` in tests.
+
+**Differs from the text above:** the pinned commit is dated 2026-11-08, not 2026-11-06. Galileo keeps about 25
+tiles a layer, not configurable, so a large window takes coarser tiles. The evidence's "this machine has none"
+was another machine; this laptop has two GPUs.
+
+**Not verified:** Windows, macOS, Android; several packs at once; a lost GPU device; a live change of screen
+scale or window size; views wider than the world; a notched mouse wheel; names in scripts Inter lacks; memory
+over hours. The schema check reads the version number only. A pack's attribution is raw HTML and must be made
+plain text before it is shown. Roads stop widening past level 15.
+
 ## Consequences, risks, compatibility
 
 - We depend on an unreleased commit. A git dependency cannot go to crates.io, so both crates stay
@@ -202,3 +245,5 @@ these three are merged, and "Drawing, editing and exchange on the map (#190)".
 - 2026-12-31: Decision 10 added at the owner's request ("I need a dark and a light map, aligned with the 2 main
   themes of Dionysus"), with colours tried in the same test. Documents only.
 - 2026-12-31: Owner approved the ADR ("Approve ADR-037"). Decision status Adopted; implementation status unchanged.
+- 2027-01-01: Implementation started at the owner's request ("start the ADR-037 implementation"): pack reader,
+  adapter and proof example. Owner kept the 0 to 15 level limit. Four items proposed, approval pending.

@@ -1,0 +1,503 @@
+//! Rune's compositor that fills the map's slot (ADR-037 decisions 2 and 3).
+
+use std::f64::consts::TAU;
+use std::sync::atomic::{AtomicBool, Ordering::Relaxed};
+use std::sync::{Arc, Once};
+use std::time::Duration;
+
+use dionysus_map_pack::Pack;
+use dionysus_theme::Look;
+use dionysus_visualization::map::Camera;
+use galileo::galileo_types::cartesian::{CartesianPoint2d, Point2, Rect, Size};
+use galileo::galileo_types::geo::impls::GeoPoint2d;
+use galileo::galileo_types::geo::{Crs, NewGeoPoint};
+use galileo::layer::VectorTileLayer;
+use galileo::layer::vector_tile_layer::VectorTileLayerBuilder;
+use galileo::layer::vector_tile_layer::tile_provider::VectorTileProvider;
+use galileo::platform::native::vt_processor::ThreadVtProcessor;
+use galileo::render::WgpuRenderer;
+use galileo::render::text::RustybuzzRasterizer;
+use galileo::render::text::text_service::TextService;
+use galileo::tile_schema::TileSchemaBuilder;
+use galileo::{Map, MapView, Messenger, TileSchema};
+use rune::compose::DeviceKey;
+use rune::render::EffectSite;
+use rune::{Compositor, Frame};
+use wgpu::{BindingResource, TextureFormat};
+
+use crate::Colours;
+use crate::style::{galileo_colour, style};
+use crate::tiles::PackTiles;
+
+/// The `El::effect` mark of the slot the map is drawn in. One map to a window.
+pub const MAP_SLOT: u32 = 0x006d_6170;
+
+/// The earth's radius at the equator, which Web Mercator uses, in metres.
+const EQUATOR: f64 = 6_378_137.0;
+/// The latitude Web Mercator ends at.
+const EDGE: f64 = 85.051_128;
+/// How many tiles Galileo keeps for a layer: 50 MB, each counted as 2 MB. A window that needs more
+/// would load them over and over.
+const KEPT_TILES: u32 = 25;
+
+/// What of the host's state the map shows, or none while there is no map.
+type Shown<S> = dyn Fn(&S) -> Option<(Camera, Look)>;
+
+/// Fills the element marked [`MAP_SLOT`] with the packs' map, under the host's camera and in its
+/// theme, and draws the rest of the window as Rune does. Later packs lie over earlier ones.
+pub struct MapCompositor<S> {
+    packs: Vec<Arc<Pack>>,
+    shown: Box<Shown<S>>,
+    redraw: Redraw,
+    /// Reads and prepares tiles, off the UI thread.
+    workers: tokio::runtime::Runtime,
+    gpu: Option<Gpu>,
+    drew: bool,
+}
+
+/// Galileo's word that a tile came or a name fades: says so to the window once until it is drawn.
+#[derive(Clone)]
+struct Redraw {
+    wanted: Arc<AtomicBool>,
+    wake: Arc<dyn Fn() + Send + Sync>,
+}
+
+impl Messenger for Redraw {
+    fn request_redraw(&self) {
+        if !self.wanted.swap(true, Relaxed) {
+            (self.wake)();
+        }
+    }
+}
+
+/// What the map's texture shows.
+#[derive(Clone, Copy, PartialEq)]
+struct Drawn {
+    camera: Camera,
+    colours: Colours,
+    size: (u32, u32),
+    scale: f32,
+}
+
+/// Everything made on one device.
+struct Gpu {
+    key: DeviceKey,
+    renderer: WgpuRenderer,
+    map: Map,
+    /// The width of the layers' tiles in points.
+    side: u32,
+    shader: wgpu::ShaderModule,
+    /// One for each kind of target Rune draws the slot in: its format, and whether it is linear.
+    pipelines: Vec<((TextureFormat, bool), wgpu::RenderPipeline)>,
+    texture: wgpu::BindGroup,
+    layout: wgpu::BindGroupLayout,
+    drawn: Drawn,
+}
+
+impl<S: 'static> MapCompositor<S> {
+    /// `shown` reads the camera and the look from the host's state. `wake` makes the window draw a
+    /// frame; it is called from any thread, when a tile has come: `AppHandle::update` does it.
+    ///
+    /// # Errors
+    /// When the operating system gives no threads to read tiles on.
+    pub fn new(
+        packs: Vec<Pack>,
+        shown: impl Fn(&S) -> Option<(Camera, Look)> + 'static,
+        wake: impl Fn() + Send + Sync + 'static,
+    ) -> std::io::Result<Self> {
+        static FONT: Once = Once::new();
+        FONT.call_once(|| {
+            TextService::initialize(RustybuzzRasterizer::default()).load_font(Arc::new(
+                include_bytes!("../assets/Inter-Medium.ttf").to_vec(),
+            ))
+        });
+        Ok(MapCompositor {
+            packs: packs.into_iter().map(Arc::new).collect(),
+            shown: Box::new(shown),
+            redraw: Redraw {
+                wanted: Arc::default(),
+                wake: Arc::new(wake),
+            },
+            // Few, so that a fast pan over a city leaves the processor to the window.
+            workers: tokio::runtime::Builder::new_multi_thread()
+                .worker_threads(2)
+                .max_blocking_threads(4)
+                .build()?,
+            gpu: None,
+            drew: false,
+        })
+    }
+
+    /// Brings the map's texture up to date, if the camera, the tiles, the style or the size changed.
+    fn update(&mut self, f: &Frame<'_, S>) -> bool {
+        let Some(slot) = f.effect_slot(MAP_SLOT) else {
+            return false;
+        };
+        let Some((camera, look)) = (self.shown)(&f.rt.state) else {
+            return false;
+        };
+        let size = (slot.rect[2].round() as u32, slot.rect[3].round() as u32);
+        let most = f.device.limits().max_texture_dimension_2d;
+        if size.0 == 0 || size.1 == 0 || size.0 > most || size.1 > most {
+            return false;
+        }
+        let now = Drawn {
+            camera,
+            colours: Colours::new(&look),
+            size,
+            scale: slot.scale,
+        };
+        let side = tile_side(size, slot.scale);
+        let asked = self.redraw.wanted.swap(false, Relaxed);
+        let gpu = match &mut self.gpu {
+            Some(gpu) if gpu.key == f.device_key() => {
+                if gpu.drawn == now && !asked {
+                    return true;
+                }
+                gpu
+            }
+            other => other.insert(Gpu::new(f, &self.packs, &self.redraw, side, now)),
+        };
+        gpu.show(now, side, &self.packs, &self.redraw, f.device);
+        let _in = self.workers.enter();
+        gpu.map.load_layers();
+        gpu.renderer
+            .render(&gpu.map)
+            .expect("a texture is always there to draw on");
+        true
+    }
+}
+
+impl<S: 'static> Compositor<S> for MapCompositor<S> {
+    fn render(&mut self, f: &mut Frame<'_, S>) {
+        self.drew = self.update(f);
+        let Some(gpu) = self.gpu.as_mut().filter(|_| self.drew) else {
+            return f.draw_ui();
+        };
+        let clear = f.rt.clear_color();
+        f.ui.set_fade_stops(f.rt.fade_stops());
+        f.ui.prepare(
+            f.device,
+            f.queue,
+            &mut f.rt.text.atlas,
+            &f.rt.instances,
+            f.size,
+        );
+        f.ui.draw_with(f.encoder, f.target, clear, &mut |pass, site| {
+            if site.mark == MAP_SLOT {
+                gpu.blit(f.device, pass, site);
+            }
+        });
+    }
+
+    fn release_gpu(&mut self) {
+        self.gpu = None;
+    }
+
+    fn draws_own(&self) -> bool {
+        self.drew
+    }
+}
+
+impl Gpu {
+    fn new<S: 'static>(
+        f: &Frame<'_, S>,
+        packs: &[Arc<Pack>],
+        redraw: &Redraw,
+        side: u32,
+        now: Drawn,
+    ) -> Gpu {
+        let mut renderer = WgpuRenderer::new_with_device_and_texture(
+            f.device.clone(),
+            f.queue.clone(),
+            Size::new(now.size.0, now.size.1),
+        );
+        // A haze for tilted maps; ours looks straight down.
+        renderer.set_horizon_options(None);
+        renderer.set_background(galileo_colour(now.colours.no_map));
+        let layout = f
+            .device
+            .create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
+                label: Some("map"),
+                entries: &[wgpu::BindGroupLayoutEntry {
+                    binding: 0,
+                    visibility: wgpu::ShaderStages::FRAGMENT,
+                    ty: wgpu::BindingType::Texture {
+                        sample_type: wgpu::TextureSampleType::Float { filterable: false },
+                        view_dimension: wgpu::TextureViewDimension::D2,
+                        multisampled: false,
+                    },
+                    count: None,
+                }],
+            });
+        Gpu {
+            key: f.device_key(),
+            map: Map::new(view(&now), layers(packs, redraw, side, &now), None),
+            texture: bind(f.device, &layout, &renderer),
+            renderer,
+            side,
+            shader: f.device.create_shader_module(wgpu::ShaderModuleDescriptor {
+                label: Some("map"),
+                source: wgpu::ShaderSource::Wgsl(include_str!("blit.wgsl").into()),
+            }),
+            pipelines: Vec::new(),
+            layout,
+            drawn: now,
+        }
+    }
+
+    /// Takes over what changed from what is drawn.
+    fn show(
+        &mut self,
+        now: Drawn,
+        side: u32,
+        packs: &[Arc<Pack>],
+        redraw: &Redraw,
+        device: &wgpu::Device,
+    ) {
+        let was = std::mem::replace(&mut self.drawn, now);
+        if was.size != now.size {
+            self.renderer.resize(Size::new(now.size.0, now.size.1));
+            self.texture = bind(device, &self.layout, &self.renderer);
+        }
+        // Without its messenger: the map would ask for another frame on every move.
+        self.map.set_messenger(None::<Redraw>);
+        self.map.set_view(view(&now));
+        self.map.set_messenger(Some(redraw.clone()));
+        if was.colours != now.colours {
+            self.renderer
+                .set_background(galileo_colour(now.colours.no_map));
+        }
+        if self.side != side {
+            self.side = side;
+            self.map = Map::new(
+                view(&now),
+                layers(packs, redraw, side, &now),
+                Some(Box::new(redraw.clone())),
+            );
+        } else if was.colours != now.colours || was.scale != now.scale {
+            // Keeps the tiles in the old style on screen until the new ones are ready.
+            for layer in self.map.layers_mut().iter_mut() {
+                if let Some(tiles) = (**layer).as_any_mut().downcast_mut::<VectorTileLayer>() {
+                    tiles.update_style(style(&now.colours, now.scale));
+                }
+            }
+        }
+        for (i, pack) in packs.iter().enumerate() {
+            // Far out from a pack's first level its tiles are specks, thousands to a window.
+            if now.camera.level() + 2.0 < f64::from(pack.info().min_zoom) {
+                self.map.layers_mut().hide(i);
+            } else {
+                self.map.layers_mut().show(i);
+            }
+        }
+    }
+
+    fn blit(
+        &mut self,
+        device: &wgpu::Device,
+        pass: &mut wgpu::RenderPass<'_>,
+        site: &EffectSite<'_>,
+    ) {
+        let target = (site.format, !site.srgb_blend);
+        let at = self
+            .pipelines
+            .iter()
+            .position(|p| p.0 == target)
+            .unwrap_or_else(|| {
+                self.pipelines
+                    .push((target, pipeline(device, &self.shader, &self.layout, target)));
+                self.pipelines.len() - 1
+            });
+        let [x, y, ..] = site.instance.rect;
+        pass.set_viewport(
+            (x - site.origin[0]).round(),
+            (y - site.origin[1]).round(),
+            self.drawn.size.0 as f32,
+            self.drawn.size.1 as f32,
+            0.0,
+            1.0,
+        );
+        pass.set_pipeline(&self.pipelines[at].1);
+        pass.set_bind_group(0, &self.texture, &[]);
+        pass.draw(0..3, 0..1);
+    }
+}
+
+fn bind(
+    device: &wgpu::Device,
+    layout: &wgpu::BindGroupLayout,
+    renderer: &WgpuRenderer,
+) -> wgpu::BindGroup {
+    let view = renderer
+        .get_target_texture_view()
+        .expect("the renderer draws in a texture");
+    device.create_bind_group(&wgpu::BindGroupDescriptor {
+        label: Some("map"),
+        layout,
+        entries: &[wgpu::BindGroupEntry {
+            binding: 0,
+            resource: BindingResource::TextureView(&view),
+        }],
+    })
+}
+
+fn pipeline(
+    device: &wgpu::Device,
+    shader: &wgpu::ShaderModule,
+    layout: &wgpu::BindGroupLayout,
+    (format, linear): (TextureFormat, bool),
+) -> wgpu::RenderPipeline {
+    let layout = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
+        label: Some("map"),
+        bind_group_layouts: &[Some(layout)],
+        immediate_size: 0,
+    });
+    device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
+        label: Some("map"),
+        layout: Some(&layout),
+        vertex: wgpu::VertexState {
+            module: shader,
+            entry_point: Some("vs"),
+            compilation_options: Default::default(),
+            buffers: &[],
+        },
+        fragment: Some(wgpu::FragmentState {
+            module: shader,
+            entry_point: Some("fs"),
+            compilation_options: wgpu::PipelineCompilationOptions {
+                constants: &[("LINEAR", f64::from(u8::from(linear)))],
+                ..Default::default()
+            },
+            targets: &[Some(format.into())],
+        }),
+        primitive: Default::default(),
+        depth_stencil: None,
+        multisample: Default::default(),
+        multiview_mask: None,
+        cache: None,
+    })
+}
+
+/// The camera as Galileo's view: the same middle and the same metres to a device pixel.
+fn view(d: &Drawn) -> MapView {
+    let middle = d.camera.centre();
+    let points = 512.0 * d.camera.level().exp2();
+    MapView::new(
+        &GeoPoint2d::latlon(middle.lat(), middle.lon()),
+        TAU * EQUATOR / points / f64::from(d.scale),
+    )
+    .with_size(Size::new(f64::from(d.size.0), f64::from(d.size.1)))
+    .with_dpi_scale_factor(d.scale)
+}
+
+/// How many points wide a tile is at most on screen. 1024 shows level 12's tiles from camera level
+/// 12 to 13, as the basemap is made for; larger windows take coarser ones, so that they fit in what
+/// Galileo keeps.
+fn tile_side(size: (u32, u32), scale: f32) -> u32 {
+    let mut side = 1024;
+    loop {
+        // A tile is never drawn smaller than half its side, and one more shows at the edge.
+        let across = |pixels: u32| (pixels as f32 / scale / (side / 2) as f32).ceil() as u32 + 1;
+        if across(size.0) * across(size.1) <= KEPT_TILES {
+            return side;
+        }
+        side *= 2;
+    }
+}
+
+fn schema(pack: &Pack, side: u32) -> TileSchema {
+    let info = pack.info();
+    let [west, south, east, north] = info.bounds;
+    let projection = Crs::EPSG3857
+        .get_projection::<GeoPoint2d, Point2>()
+        .expect("Galileo has Web Mercator");
+    let corner = |lat: f64, lon: f64| {
+        projection
+            .project(&GeoPoint2d::latlon(lat.clamp(-EDGE, EDGE), lon))
+            .expect("inside Web Mercator")
+    };
+    let (low, high) = (corner(south, west), corner(north, east));
+    TileSchemaBuilder::web_mercator(u32::from(info.min_zoom)..=u32::from(info.max_zoom))
+        .rect_tile_size(side)
+        .tile_bounds(Rect::new(low.x(), low.y(), high.x(), high.y()))
+        .build()
+        .expect("an opened pack has levels and an area")
+}
+
+/// A layer for each pack, so that each goes as deep as it has tiles.
+fn layers(
+    packs: &[Arc<Pack>],
+    redraw: &Redraw,
+    side: u32,
+    now: &Drawn,
+) -> Vec<Box<dyn galileo::layer::Layer>> {
+    let layer = |pack: &Arc<Pack>| {
+        let schema = schema(pack, side);
+        let provider = VectorTileProvider::new(
+            Arc::new(PackTiles(pack.clone())),
+            Arc::new(ThreadVtProcessor::new(schema.clone())),
+        );
+        let layer = VectorTileLayerBuilder::new_with_provider(provider)
+            .with_tile_schema(schema)
+            .with_style(style(&now.colours, now.scale))
+            .with_messenger(redraw.clone())
+            // A tile that fades in would draw the whole map again for a third of a second.
+            .with_fade_in_duration(Duration::ZERO)
+            .build()
+            .expect("without a cache there is nothing to fail");
+        Box::new(layer) as Box<dyn galileo::layer::Layer>
+    };
+    packs.iter().map(layer).collect()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use dionysus_visualization::map::Place;
+    use dionysus_visualization::pt;
+
+    /// Rune's marks lie on Galileo's map: both put a place on the same pixel.
+    #[test]
+    fn the_camera_and_the_map_agree() {
+        for (scale, level, (w, h)) in [
+            (1.0, 3.0, (1280, 800)),
+            (1.0, 8.3, (1280, 800)),
+            (1.5, 12.0, (1921, 1083)),
+            (2.0, 16.4, (2561, 1601)),
+            (1.25, 19.0, (901, 700)),
+        ] {
+            let size = (w as f32 / scale, h as f32 / scale);
+            let mut camera = Camera::new(size, Place::new(44.65, -63.57).expect("Halifax"), level);
+            camera.pan_by(31.3, -17.7);
+            let now = Drawn {
+                camera,
+                colours: Colours::new(&Look::default()),
+                size: (w, h),
+                scale,
+            };
+            let galileo = view(&now);
+            for (x, y) in [(0.0, 0.0), (0.5, 0.5), (0.9, 0.2), (1.0, 1.0)] {
+                let at = pt(x * size.0, y * size.1);
+                let place = camera.to_place(at);
+                let drawn = galileo
+                    .map_geo_to_screen(&GeoPoint2d::latlon(place.lat(), place.lon()))
+                    .expect("in Web Mercator");
+                let off = (drawn.x() - f64::from(at.x * scale))
+                    .hypot(drawn.y() - f64::from(at.y * scale));
+                // Galileo keeps its middle on a whole pixel, so that names stay sharp.
+                assert!(
+                    off <= 1.0,
+                    "scale {scale} level {level} at {x},{y}: {off} px"
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn a_window_never_needs_more_tiles_than_galileo_keeps() {
+        assert_eq!(tile_side((1280, 800), 1.0), 1024);
+        assert_eq!(tile_side((2560, 1600), 2.0), 1024);
+        assert_eq!(tile_side((3840, 2160), 1.0), 2048);
+    }
+}
