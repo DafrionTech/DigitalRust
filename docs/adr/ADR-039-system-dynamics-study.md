@@ -3,9 +3,9 @@
 - **ID:** ADR-039
 - **Date:** 2026-12-31
 - **Last reviewed revision:** `438af68`
-- **Owner/approver:** maintainer (approval pending)
-- **Decision status:** Proposed
-- **Implementation status:** Implemented as proposed, not verified; no application uses it
+- **Owner/approver:** maintainer (approved 2027-01-01)
+- **Decision status:** Adopted, owner approved 2027-01-01
+- **Implementation status:** Implemented, not verified; no application uses it
 - **Related:** ADR-014 (Rune client, display list on ArchitectureCanvas), ADR-023 (references by stable id), ADR-026 (published crate, additive changes), ADR-027 to ADR-032 (simulation stays in the host); issue [#237](https://github.com/DafrionTech/DigitalRust/issues/237)
 
 ## Problem and constraints
@@ -27,9 +27,9 @@ still be recognisable in an exported file.
    published struct literals and gives every diagram fields that only a study uses.
 3. A new `Notation` variant for the study. Rejected: `Notation` can be matched exhaustively, so a variant
    is a breaking change (as 0.2.0 was), and a study is a composition, not a notation.
-4. One typed study that composes the existing layouts into an ordinary `Figure`. Proposed.
+4. One typed study that composes the existing layouts into an ordinary `Figure`. Chosen.
 
-## Decision (proposed)
+## Decision
 
 - `dionysus_visualization::study::Study` is the host's input: id, version, provenance, clock, scenarios,
   KPIs, series with medians and P10–P90 bands, a deadline test, the model as a `Landscape`, levels over
@@ -63,14 +63,15 @@ still be recognisable in an exported file.
 
 Unit tests in `study/tests.rs` and `study_view.rs`, screenshots `evidence/visual/study-*.png` and exports in
 `evidence/study/`; what they do and do not show is in
-[EVIDENCE.md](../../clients/dionysus-ui-rune/EVIDENCE.md#system-dynamics-study-digitalrust-237-adr-039-proposed).
+[EVIDENCE.md](../../clients/dionysus-ui-rune/EVIDENCE.md#system-dynamics-study-digitalrust-237-adr-039).
 Not a certification: no screen reader, person's design review or real host has been involved.
 
 ## Owner decisions
 
-1. Approve, change or reject this contract before it is released.
-2. Whether a real study may replace the synthetic licensing fixture, and who supplies it.
+1. Approve, change or reject this contract before it is released. Approved 2027-01-01.
+2. Open: whether a real study may replace the synthetic licensing fixture, and who supplies it.
 
 ## Change history
 
 - 2026-12-31: proposed with its implementation (#237).
+- 2027-01-01: Owner approved the ADR. Decision status Adopted; implementation status unchanged. Owner decision 2, a real study in place of the synthetic fixture, is still open.

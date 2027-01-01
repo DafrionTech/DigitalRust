@@ -1187,7 +1187,7 @@ bar cuts the link, lets time pass and changes the theme. `bash evidence.sh` capt
 | Time to build and lay out a frame while the map zooms, without drawing | **Measured** | Median 2 ms for the exercise, 10 ms with 400 more people, 28 ms with 2,000; release build, headless, cloud machine, 120 frames each |
 | Live data, a real base map, frame times in a window, touch, a real screen reader, a design review | **Not checked** | |
 
-## System dynamics study (DigitalRust #237, ADR-039 proposed)
+## System dynamics study (DigitalRust #237, ADR-039)
 
 `cargo run --example diagram_catalogue`, group "System dynamics", or
 `cargo run --bin dionysus-architecture-gallery -- --scene study-light`. All data is synthetic or
