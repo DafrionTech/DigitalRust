@@ -1225,20 +1225,28 @@ the reservoir is made up.
 | A KPI shows its model part, and an element of the model its KPIs, by the same ids | **Shown** | `study/tests.rs`; `keys_move_the_time_and_selections_go_both_ways` in `src/study_view.rs`; `study-selected-light.png` |
 | Each of the 16 concepts draws at widths 360, 420, 640 and 940 without overlap or cut text | **Shown** | `study/tests.rs`; `evidence/visual/study-*.png`; `evidence/study/*.svg` |
 | A hypothesis says so in the figure, in the SVG and in its title; an unsupported conclusion reads "not established" | **Shown** | `study/tests.rs`; `zoom_stays_narrow_reflows_and_every_view_exports` |
+| Each of the 16 cards, the four sheets and the comparison looks like its drawing from #237 | **Shown, by eye** | Each capture was put beside its drawing on 2027-01-01 by the coding agent that drew it, not by a designer: `evidence/visual/study-*.png`. The remaining differences are below |
 | Missing values read "unknown" and are never drawn as 0 | **Shown** | `study/tests.rs`; `study-unknowns-light.png` |
 | Keyboard: Tab and Return select, `[` and `]` step the time, arrows on the slider, `+` zooms, Escape clears | **Shown** | Tests in `src/study_view.rs`, headless |
 | A narrow window: plots shrink, the model becomes an indented list | **Shown** | `study-light-narrow.png`; `evidence/study/*-narrow.svg` |
-| High-resolution PNG with title, standing, scenario, time, units, evidence and legend | **Shown** | `evidence/study/comparison-3x.png`, Rune's headless capture at three times the size |
+| High-resolution PNG with title, scenarios, time and units | **Shown** | `evidence/study/comparison-3x.png`, Rune's headless capture at three times the size. What each mark means, the evidence of each value, the peaks and the deadline test are text under the canvas and in the SVG's `<desc>`, so not in the PNG |
+| A selected element is marked on the canvas and in the exported SVG | **Shown** | `a_selected_element_is_marked_on_a_card`; `keys_move_the_time_and_selections_go_both_ways`; `study-selected-light.png` |
 | A second domain on the same components | **Shown** | `study-reservoir-light.png` |
-| Screenshot regression reference | **Shown** | `tests/visual.rs`, 20 captures |
-| A real study, a host or server that sends one, a PNG button in the app, dark-theme references, a real screen reader, touch, a design review | **Not checked** | |
+| Screenshot regression reference | **Shown** | `tests/visual.rs`, 24 captures |
+| A real study, a host or server that sends one, a PNG button in the app, the cards in a dark theme (not looked at), a real screen reader, touch, a design review | **Not checked** | |
 
 - Lapse and cash are known for the 18-post scenario only; for the others they are unknown. The cash
   line is read off a drawing to about €5k.
 - The issue gives no levels over time for the licensing stocks, so none is shown; the reservoir shows
   levels, all assumptions. Nothing is animated.
-- "Attempted cases" is a stock this fixture adds, because stock and flow notation has no branch from
-  one flow to another. The figure says so.
+- Differences from the drawings that remain. In Rune the words are set in Inter, not Arial, and run a few
+  per cent wider. The comparison opens at month 12, its drawing stands at month 24. The ends of short
+  key lines are round, in the drawing square. In concept 09 the arrow on the recovery line follows the
+  line, in the drawing it lies slightly off it. The comparison's other KPIs, the reservoir and the whole
+  model have no drawing: their model part is the crate's own stock and flow notation in the same inks.
+- In the reservoir's comparison the delay mark covers a short piece of the dashed line it stands on.
+- A narrow comparison leaves out the last time label when it would be less than a full step from the one
+  before.
 
 ## Known limits in this client (marked `shortcut:` in the code)
 

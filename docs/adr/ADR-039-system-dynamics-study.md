@@ -55,7 +55,7 @@ look. The components stay; what the drawings need is added on top of them:
 
 - **Ink.** `Figure` gets two maps beside the ones it has for icons and reach. `ink` gives a block or wire,
   by id, a hue role (ink, muted, rule, grey, blue, orange, green), a stroke width, a dash, a fill (paper,
-  tint or solid) and a corner radius; `details` holds paragraphs that belong to the figure and are not
+  tint, solid, or a wash that lets what is under it show) and a corner radius; `details` holds paragraphs that belong to the figure and are not
   drawn in it. A hue is a role: each theme maps it, and the SVG export uses the drawings' colours. Dash and
   mark shape still tell series apart without colour. Blocks and wires themselves do not change, and a
   figure without ink is drawn as before.
@@ -67,13 +67,19 @@ look. The components stay; what the drawings need is added on top of them:
   evidence are blocks in the figure" for treatments: the caution, scenario, runs, claims (with NOT
   ESTABLISHED), notes, source and what the marks mean are `details`. The Rune view shows them under the
   canvas and the SVG export carries them in `<desc>`. A picture taken of the card alone does not have them.
-  `compare` is unchanged.
+- **Comparison.** `compare` draws the supplied `licensing-dynamics` drawing from the study: one KPI in every
+  scenario with its readouts, and under it the model part the KPI is bound to. The queue and its staffing
+  have the drawing's own layout where the model has that form; any other part is drawn by the existing
+  stock and flow layout in the same inks. It replaces a panel per KPI: the other KPIs, whole-run peaks, the
+  deadline test, equations and assumptions are `details`, and the Rune view has a button for each KPI.
 - **Sheets.** `overview` draws the cards of a `Study::overviews` entry, two in a row.
 - **Contract.** `Treatment::card` holds what only a card needs: the basis in words, short names, pictures,
-  axis ticks, zones, words on the plot, and which look a curve has. `Study` gets `overviews` and `credit`.
+  axis ticks, zones, words on the plot, which look a curve has, and its own credit. `Study` gets `overviews`,
+  `credit` and `comparison` (the comparison's path line and words). `{scenario}` and `{time}` in a title, path or
+  credit follow the focus.
   A stock and flow diagram accepts material that branches from one flow to another.
-- **State.** 01 Feedback and 05 Non-linearity are drawn as in the drawings. The other 14 concepts stand in
-  the card with their first layout, so a card can be taller than 285 and a sheet taller than its drawing.
+- **State.** All 16 concepts, the four sheets and the comparison are drawn as in the drawings. The differences
+  that remain are listed in EVIDENCE.md. No designer has reviewed them.
 
 Alternatives: new fields on `Block` and `Wire` (rejected: they are built as literals by users of 0.2.0); a
 second figure type for cards (rejected: a second renderer, hit test and export); the supplied SVG files as
@@ -114,3 +120,4 @@ Not a certification: no screen reader, person's design review or real host has b
 - 2026-12-31: proposed with its implementation (#237).
 - 2027-01-01: Owner approved the ADR. Decision status Adopted; implementation status unchanged. Owner decision 2, a real study in place of the synthetic fixture, is still open.
 - 2027-01-01: amendment proposed: cards that look like the drawings of #237, with the two reference concepts. The committed screenshots and exports show the version before it.
+- 2027-01-01: amendment carried out for all 16 concepts, the sheets and, newly in its scope, the comparison; `Study::comparison`, `Card::credit` and `Fill::Wash` added; screenshots and exports replaced. Owner approval still pending.

@@ -146,7 +146,7 @@ done
 mkdir -p $e/study
 cargo run -p dionysus-visualization --example catalogue_svg -- target/study-svg > /dev/null
 cp target/study-svg/study-*.svg $e/study/
-env -u DISPLAY -u WAYLAND_DISPLAY target/debug/dionysus-architecture-gallery --scene study-light --size 1180x2100 --scale 3 --crop architecture --settle --snap $e/study/comparison-3x.png > /dev/null
+env -u DISPLAY -u WAYLAND_DISPLAY target/debug/dionysus-architecture-gallery --scene study-light --size 1180x1500 --scale 3 --crop architecture --settle --at 1 --snap $e/study/comparison-3x.png > /dev/null
 # The offline map (ADR-037): an invented exercise over the real Halifax, far out, close in and with the credit's page, dark and light, and on a phone. Tiles take real time to come. Last, as this build takes the place of the default one.
 if [ "$pack" ]; then
   cargo build --features map --bin dionysus-situation-gallery

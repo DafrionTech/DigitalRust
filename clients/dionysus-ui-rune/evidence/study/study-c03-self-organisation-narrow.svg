@@ -1,120 +1,126 @@
-<svg xmlns="http://www.w3.org/2000/svg" version="1.1" viewBox="-16.0 -16.0 452.0 947.0" width="452" height="947" font-family="sans-serif"><title>architecture delta: Hypothesis: 03 Self-organisation: officers choose nearby collaborators</title>
-<rect x="-16.0" y="-16.0" width="452.0" height="947.0" fill="white"/>
-<g><title>03 Self-organisation: officers choose nearby collaborators</title>
-<text x="0.0" y="16.2" font-size="15" text-anchor="start" font-weight="bold" fill="#111">03 Self-organisation: officers choose</text>
-<text x="0.0" y="38.2" font-size="15" text-anchor="start" font-weight="bold" fill="#111">nearby collaborators</text>
+<svg xmlns="http://www.w3.org/2000/svg" version="1.1" viewBox="-20.0 -70.0 380.0 285.0" width="380" height="285" font-family="Arial, sans-serif"><title>architecture delta: Hypothesis: 03 Self-organisation: Officers choose nearby collaborators</title>
+<desc>ILLUSTRATIVE HYPOTHESIS, NOT A FINDING
+Synthetic data, not a forecast.
+Selected: New case system, 18 posts, month 12. Start (month 0): date not supplied; the drawings put the end of 2028 at about month 24.
+Scenario No change: 200 runs, failed runs not reported
+Scenario New case system, 18 posts: 200 runs, failed runs not reported
+Scenario New case system, 20 posts: 200 runs, failed runs not reported
+Marks: a circle or a square, one agent and what it does, at the same place before and after; dotted line, neighbours who work together.
+Changed: Officer 2, inspection to casework; Officer 3, casework to inspection; Officer 5, inspection to casework; Officer 8, casework to inspection; Officer 9, casework to inspection; Officer 12, inspection to casework; Officer 14, casework to inspection; Officer 15, inspection to casework.
+NOT ESTABLISHED: that such clusters form. No experiment has shown it.
+Local rule: an officer takes the kind of case the officers nearby work on. Nobody assigns the work; a scheduled allocation could give the same picture.
+Each officer keeps an ID before and after. Sixteen officers stand for the pool.
+Source: synthetic experiment, 200 runs per scenario, seed 1. Values are stated in issue #237 or read off the line in the drawings of issue #237, so the lapse and cash lines are approximate away from month 12. Model structure, equations and bindings are hand-made. Model municipal-licensing, version issue-237, fixture made 2026-12-31.</desc>
+<rect x="-20.0" y="-70.0" width="380.0" height="285.0" fill="white"/>
+<g><title>Mixed teams</title>
+<text x="79.0" y="16.0" font-size="12.4" text-anchor="middle" fill="#485e74">Mixed teams</text>
 </g>
-<g><title>ILLUSTRATIVE HYPOTHESIS, NOT A FINDING</title><rect x="0.0" y="48.0" width="267.0" height="21.0" rx="6" fill="none" stroke="#777" stroke-width="1.2" stroke-dasharray="4,4"/>
-<text x="8.0" y="62.0" font-size="10" text-anchor="start" font-weight="bold" fill="#a33">ILLUSTRATIVE HYPOTHESIS, NOT A FINDING</text>
+<g><title>Local clusters</title>
+<text x="262.0" y="16.0" font-size="12.4" text-anchor="middle" fill="#485e74">Local clusters</text>
 </g>
-<g><title>Synthetic data, not a forecast.</title>
-<text x="0.0" y="86.8" font-size="11" text-anchor="start" font-weight="bold" fill="#a33">Synthetic data, not a forecast.</text>
+<g><title>Casework</title>
+<text x="77.0" y="164.0" font-size="12.5" text-anchor="start" fill="#15273c">Casework</text>
 </g>
-<g><title>No change: 200 runs, failed runs not reported</title>
-<text x="18.0" y="106.7" font-size="10.5" text-anchor="start" fill="#111">No change: 200 runs, failed runs not reported</text>
+<g><title>Inspection</title>
+<text x="205.0" y="164.0" font-size="12.5" text-anchor="start" fill="#15273c">Inspection</text>
 </g>
-<g><title>New case system, 18 posts (selected): 200 runs, failed runs not reported</title>
-<text x="18.0" y="126.7" font-size="10.5" text-anchor="start" font-weight="bold" fill="#111">New case system, 18 posts (selected): 200 runs, failed</text>
-<text x="18.0" y="142.7" font-size="10.5" text-anchor="start" font-weight="bold" fill="#111">runs not reported</text>
+<g><title>03</title>
+<text x="0.0" y="-32.0" font-size="14" text-anchor="start" fill="#1266b1">03</text>
 </g>
-<g><title>New case system, 20 posts: 200 runs, failed runs not reported</title>
-<text x="18.0" y="162.7" font-size="10.5" text-anchor="start" fill="#111">New case system, 20 posts: 200 runs, failed runs not reported</text>
+<g><title>Self-organisation</title>
+<text x="30.0" y="-32.0" font-size="16" text-anchor="start" font-weight="bold" fill="#15273c">Self-organisation</text>
 </g>
-<g><title>Selected: New case system, 18 posts, month 12. Start (month 0): date not supplied; the drawings put the end of 2028 at about month 24.</title>
-<text x="0.0" y="182.7" font-size="10.5" text-anchor="start" fill="#111">Selected: New case system, 18 posts, month 12. Start (month 0):</text>
-<text x="0.0" y="198.7" font-size="10.5" text-anchor="start" fill="#111">date not supplied; the drawings put the end of 2028 at about</text>
-<text x="0.0" y="214.7" font-size="10.5" text-anchor="start" fill="#111">month 24.</text>
+<g><title>Hypothesis · Officers choose nearby collaborators</title>
+<text x="0.0" y="-11.0" font-size="12.5" text-anchor="start" fill="#485e74">Hypothesis · Officers choose nearby collaborators</text>
 </g>
-<g><title>Before</title>
-<text x="0.0" y="239.5" font-size="11.5" text-anchor="start" font-weight="bold" fill="#111">Before</text>
+<g><title>Municipal licensing / Illustration only</title>
+<text x="0.0" y="201.0" font-size="11.5" text-anchor="start" fill="#485e74">Municipal licensing / Illustration only</text>
 </g>
-<g><title>▸ North office</title>
-<text x="0.0" y="259.7" font-size="10.5" text-anchor="start" font-weight="bold" fill="#111">▸ North office</text>
+<polyline points="222.0,39.0 236.0,39.0" fill="none" stroke="#9da4ad" stroke-width="1.1" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray="2 3"><title>Officer 1 → Officer 2 (works with)</title></polyline>
+<polyline points="286.0,39.0 300.0,39.0" fill="none" stroke="#9da4ad" stroke-width="1.1" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray="2 3"><title>Officer 3 → Officer 4 (works with)</title></polyline>
+<polyline points="222.0,68.0 236.0,68.0" fill="none" stroke="#9da4ad" stroke-width="1.1" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray="2 3"><title>Officer 5 → Officer 6 (works with)</title></polyline>
+<polyline points="286.0,68.0 300.0,68.0" fill="none" stroke="#9da4ad" stroke-width="1.1" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray="2 3"><title>Officer 7 → Officer 8 (works with)</title></polyline>
+<polyline points="222.0,97.0 236.0,97.0" fill="none" stroke="#9da4ad" stroke-width="1.1" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray="2 3"><title>Officer 9 → Officer 10 (works with)</title></polyline>
+<polyline points="286.0,97.0 300.0,97.0" fill="none" stroke="#9da4ad" stroke-width="1.1" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray="2 3"><title>Officer 11 → Officer 12 (works with)</title></polyline>
+<polyline points="222.0,126.0 236.0,126.0" fill="none" stroke="#9da4ad" stroke-width="1.1" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray="2 3"><title>Officer 13 → Officer 14 (works with)</title></polyline>
+<polyline points="286.0,126.0 300.0,126.0" fill="none" stroke="#9da4ad" stroke-width="1.1" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray="2 3"><title>Officer 15 → Officer 16 (works with)</title></polyline>
+<polyline points="213.0,49.0 213.0,58.0" fill="none" stroke="#9da4ad" stroke-width="1.1" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray="2 3"><title>Officer 1 → Officer 5 (works with)</title></polyline>
+<polyline points="245.0,49.0 245.0,58.0" fill="none" stroke="#9da4ad" stroke-width="1.1" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray="2 3"><title>Officer 2 → Officer 6 (works with)</title></polyline>
+<polyline points="277.0,49.0 277.0,58.0" fill="none" stroke="#9da4ad" stroke-width="1.1" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray="2 3"><title>Officer 3 → Officer 7 (works with)</title></polyline>
+<polyline points="309.0,49.0 309.0,58.0" fill="none" stroke="#9da4ad" stroke-width="1.1" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray="2 3"><title>Officer 4 → Officer 8 (works with)</title></polyline>
+<polyline points="213.0,107.0 213.0,116.0" fill="none" stroke="#9da4ad" stroke-width="1.1" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray="2 3"><title>Officer 9 → Officer 13 (works with)</title></polyline>
+<polyline points="245.0,107.0 245.0,116.0" fill="none" stroke="#9da4ad" stroke-width="1.1" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray="2 3"><title>Officer 10 → Officer 14 (works with)</title></polyline>
+<polyline points="277.0,107.0 277.0,116.0" fill="none" stroke="#9da4ad" stroke-width="1.1" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray="2 3"><title>Officer 11 → Officer 15 (works with)</title></polyline>
+<polyline points="309.0,107.0 309.0,116.0" fill="none" stroke="#9da4ad" stroke-width="1.1" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray="2 3"><title>Officer 12 → Officer 16 (works with)</title></polyline>
+<polyline points="148.0,83.0 190.0,83.0" fill="none" stroke="#485e74" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"><title>From before to after</title></polyline>
+<polyline points="185.0,80.0 190.0,83.0 185.0,86.0" fill="none" stroke="#485e74" stroke-width="1.5" stroke-linejoin="round" stroke-linecap="round"/>
+<polyline points="0.0,-56.0 340.0,-56.0" fill="none" stroke="#d8e2ed" stroke-width="1" stroke-linejoin="round" stroke-linecap="round"><title>Top of the card</title></polyline>
+<g><title>Officer 1, North office, before: casework</title><polygon points="37.0,39.0 36.9,39.9 36.8,40.8 36.5,41.7 36.1,42.5 35.6,43.3 34.9,43.9 34.3,44.6 33.5,45.1 32.7,45.5 31.8,45.8 30.9,45.9 30.0,46.0 29.1,45.9 28.2,45.8 27.3,45.5 26.5,45.1 25.7,44.6 25.1,43.9 24.4,43.3 23.9,42.5 23.5,41.7 23.2,40.8 23.1,39.9 23.0,39.0 23.1,38.1 23.2,37.2 23.5,36.3 23.9,35.5 24.4,34.7 25.1,34.1 25.7,33.4 26.5,32.9 27.3,32.5 28.2,32.2 29.1,32.1 30.0,32.0 30.9,32.1 31.8,32.2 32.7,32.5 33.5,32.9 34.3,33.4 34.9,34.1 35.6,34.7 36.1,35.5 36.5,36.3 36.8,37.2 36.9,38.1" fill="#cbddee" stroke="#1266b1" stroke-width="1.7"/>
 </g>
-<g><title>Officer 1 (casework)</title>
-<text x="12.0" y="279.7" font-size="10.5" text-anchor="start" font-weight="bold" fill="#111">Officer 1 (casework)</text>
+<g><title>Officer 2, North office, before: inspection</title><rect x="55.5" y="32.5" width="13.0" height="13.0" rx="2" fill="#f0d9ca" stroke="#ba500d" stroke-width="1.7"/>
 </g>
-<g><title>Officer 2 (inspection)</title>
-<text x="12.0" y="299.7" font-size="10.5" text-anchor="start" font-weight="bold" fill="#111">Officer 2 (inspection)</text>
+<g><title>Officer 3, North office, before: casework</title><polygon points="101.0,39.0 100.9,39.9 100.8,40.8 100.5,41.7 100.1,42.5 99.6,43.3 98.9,43.9 98.3,44.6 97.5,45.1 96.7,45.5 95.8,45.8 94.9,45.9 94.0,46.0 93.1,45.9 92.2,45.8 91.3,45.5 90.5,45.1 89.7,44.6 89.1,43.9 88.4,43.3 87.9,42.5 87.5,41.7 87.2,40.8 87.1,39.9 87.0,39.0 87.1,38.1 87.2,37.2 87.5,36.3 87.9,35.5 88.4,34.7 89.1,34.1 89.7,33.4 90.5,32.9 91.3,32.5 92.2,32.2 93.1,32.1 94.0,32.0 94.9,32.1 95.8,32.2 96.7,32.5 97.5,32.9 98.3,33.4 98.9,34.1 99.6,34.7 100.1,35.5 100.5,36.3 100.8,37.2 100.9,38.1" fill="#cbddee" stroke="#1266b1" stroke-width="1.7"/>
 </g>
-<g><title>Officer 3 (casework)</title>
-<text x="12.0" y="319.7" font-size="10.5" text-anchor="start" font-weight="bold" fill="#111">Officer 3 (casework)</text>
+<g><title>Officer 4, North office, before: inspection</title><rect x="119.5" y="32.5" width="13.0" height="13.0" rx="2" fill="#f0d9ca" stroke="#ba500d" stroke-width="1.7"/>
 </g>
-<g><title>Officer 4 (inspection)</title>
-<text x="12.0" y="339.7" font-size="10.5" text-anchor="start" font-weight="bold" fill="#111">Officer 4 (inspection)</text>
+<g><title>Officer 5, North office, before: inspection</title><rect x="23.5" y="61.5" width="13.0" height="13.0" rx="2" fill="#f0d9ca" stroke="#ba500d" stroke-width="1.7"/>
 </g>
-<g><title>▸ South office</title>
-<text x="0.0" y="359.7" font-size="10.5" text-anchor="start" font-weight="bold" fill="#111">▸ South office</text>
+<g><title>Officer 6, North office, before: casework</title><polygon points="69.0,68.0 68.9,68.9 68.8,69.8 68.5,70.7 68.1,71.5 67.6,72.3 66.9,72.9 66.3,73.6 65.5,74.1 64.7,74.5 63.8,74.8 62.9,74.9 62.0,75.0 61.1,74.9 60.2,74.8 59.3,74.5 58.5,74.1 57.7,73.6 57.1,72.9 56.4,72.3 55.9,71.5 55.5,70.7 55.2,69.8 55.1,68.9 55.0,68.0 55.1,67.1 55.2,66.2 55.5,65.3 55.9,64.5 56.4,63.7 57.1,63.1 57.7,62.4 58.5,61.9 59.3,61.5 60.2,61.2 61.1,61.1 62.0,61.0 62.9,61.1 63.8,61.2 64.7,61.5 65.5,61.9 66.3,62.4 66.9,63.1 67.6,63.7 68.1,64.5 68.5,65.3 68.8,66.2 68.9,67.1" fill="#cbddee" stroke="#1266b1" stroke-width="1.7"/>
 </g>
-<g><title>Officer 5 (casework)</title>
-<text x="12.0" y="379.7" font-size="10.5" text-anchor="start" font-weight="bold" fill="#111">Officer 5 (casework)</text>
+<g><title>Officer 7, North office, before: inspection</title><rect x="87.5" y="61.5" width="13.0" height="13.0" rx="2" fill="#f0d9ca" stroke="#ba500d" stroke-width="1.7"/>
 </g>
-<g><title>Officer 6 (inspection)</title>
-<text x="12.0" y="399.7" font-size="10.5" text-anchor="start" font-weight="bold" fill="#111">Officer 6 (inspection)</text>
+<g><title>Officer 8, North office, before: casework</title><polygon points="133.0,68.0 132.9,68.9 132.8,69.8 132.5,70.7 132.1,71.5 131.6,72.3 130.9,72.9 130.3,73.6 129.5,74.1 128.7,74.5 127.8,74.8 126.9,74.9 126.0,75.0 125.1,74.9 124.2,74.8 123.3,74.5 122.5,74.1 121.7,73.6 121.1,72.9 120.4,72.3 119.9,71.5 119.5,70.7 119.2,69.8 119.1,68.9 119.0,68.0 119.1,67.1 119.2,66.2 119.5,65.3 119.9,64.5 120.4,63.7 121.1,63.1 121.7,62.4 122.5,61.9 123.3,61.5 124.2,61.2 125.1,61.1 126.0,61.0 126.9,61.1 127.8,61.2 128.7,61.5 129.5,61.9 130.3,62.4 130.9,63.1 131.6,63.7 132.1,64.5 132.5,65.3 132.8,66.2 132.9,67.1" fill="#cbddee" stroke="#1266b1" stroke-width="1.7"/>
 </g>
-<g><title>Officer 7 (casework)</title>
-<text x="12.0" y="419.7" font-size="10.5" text-anchor="start" font-weight="bold" fill="#111">Officer 7 (casework)</text>
+<g><title>Officer 9, South office, before: casework</title><polygon points="37.0,97.0 36.9,97.9 36.8,98.8 36.5,99.7 36.1,100.5 35.6,101.3 34.9,101.9 34.3,102.6 33.5,103.1 32.7,103.5 31.8,103.8 30.9,103.9 30.0,104.0 29.1,103.9 28.2,103.8 27.3,103.5 26.5,103.1 25.7,102.6 25.1,101.9 24.4,101.3 23.9,100.5 23.5,99.7 23.2,98.8 23.1,97.9 23.0,97.0 23.1,96.1 23.2,95.2 23.5,94.3 23.9,93.5 24.4,92.7 25.1,92.1 25.7,91.4 26.5,90.9 27.3,90.5 28.2,90.2 29.1,90.1 30.0,90.0 30.9,90.1 31.8,90.2 32.7,90.5 33.5,90.9 34.3,91.4 34.9,92.1 35.6,92.7 36.1,93.5 36.5,94.3 36.8,95.2 36.9,96.1" fill="#cbddee" stroke="#1266b1" stroke-width="1.7"/>
 </g>
-<g><title>Officer 8 (inspection)</title>
-<text x="12.0" y="439.7" font-size="10.5" text-anchor="start" font-weight="bold" fill="#111">Officer 8 (inspection)</text>
+<g><title>Officer 10, South office, before: inspection</title><rect x="55.5" y="90.5" width="13.0" height="13.0" rx="2" fill="#f0d9ca" stroke="#ba500d" stroke-width="1.7"/>
 </g>
-<g><title>After</title>
-<text x="0.0" y="472.5" font-size="11.5" text-anchor="start" font-weight="bold" fill="#111">After</text>
+<g><title>Officer 11, South office, before: casework</title><polygon points="101.0,97.0 100.9,97.9 100.8,98.8 100.5,99.7 100.1,100.5 99.6,101.3 98.9,101.9 98.3,102.6 97.5,103.1 96.7,103.5 95.8,103.8 94.9,103.9 94.0,104.0 93.1,103.9 92.2,103.8 91.3,103.5 90.5,103.1 89.7,102.6 89.1,101.9 88.4,101.3 87.9,100.5 87.5,99.7 87.2,98.8 87.1,97.9 87.0,97.0 87.1,96.1 87.2,95.2 87.5,94.3 87.9,93.5 88.4,92.7 89.1,92.1 89.7,91.4 90.5,90.9 91.3,90.5 92.2,90.2 93.1,90.1 94.0,90.0 94.9,90.1 95.8,90.2 96.7,90.5 97.5,90.9 98.3,91.4 98.9,92.1 99.6,92.7 100.1,93.5 100.5,94.3 100.8,95.2 100.9,96.1" fill="#cbddee" stroke="#1266b1" stroke-width="1.7"/>
 </g>
-<g><title>▸ North office</title>
-<text x="0.0" y="492.7" font-size="10.5" text-anchor="start" font-weight="bold" fill="#111">▸ North office</text>
+<g><title>Officer 12, South office, before: inspection</title><rect x="119.5" y="90.5" width="13.0" height="13.0" rx="2" fill="#f0d9ca" stroke="#ba500d" stroke-width="1.7"/>
 </g>
-<g><title>Officer 1 (casework)</title>
-<text x="12.0" y="512.7" font-size="10.5" text-anchor="start" font-weight="bold" fill="#111">Officer 1 (casework)</text>
+<g><title>Officer 13, South office, before: inspection</title><rect x="23.5" y="119.5" width="13.0" height="13.0" rx="2" fill="#f0d9ca" stroke="#ba500d" stroke-width="1.7"/>
 </g>
-<g><title>Officer 2 (casework)</title>
-<text x="12.0" y="532.7" font-size="10.5" text-anchor="start" font-weight="bold" fill="#111">Officer 2 (casework)</text>
+<g><title>Officer 14, South office, before: casework</title><polygon points="69.0,126.0 68.9,126.9 68.8,127.8 68.5,128.7 68.1,129.5 67.6,130.3 66.9,130.9 66.3,131.6 65.5,132.1 64.7,132.5 63.8,132.8 62.9,132.9 62.0,133.0 61.1,132.9 60.2,132.8 59.3,132.5 58.5,132.1 57.7,131.6 57.1,130.9 56.4,130.3 55.9,129.5 55.5,128.7 55.2,127.8 55.1,126.9 55.0,126.0 55.1,125.1 55.2,124.2 55.5,123.3 55.9,122.5 56.4,121.7 57.1,121.1 57.7,120.4 58.5,119.9 59.3,119.5 60.2,119.2 61.1,119.1 62.0,119.0 62.9,119.1 63.8,119.2 64.7,119.5 65.5,119.9 66.3,120.4 66.9,121.1 67.6,121.7 68.1,122.5 68.5,123.3 68.8,124.2 68.9,125.1" fill="#cbddee" stroke="#1266b1" stroke-width="1.7"/>
 </g>
-<g><title>Officer 3 (casework)</title>
-<text x="12.0" y="552.7" font-size="10.5" text-anchor="start" font-weight="bold" fill="#111">Officer 3 (casework)</text>
+<g><title>Officer 15, South office, before: inspection</title><rect x="87.5" y="119.5" width="13.0" height="13.0" rx="2" fill="#f0d9ca" stroke="#ba500d" stroke-width="1.7"/>
 </g>
-<g><title>Officer 4 (casework)</title>
-<text x="12.0" y="572.7" font-size="10.5" text-anchor="start" font-weight="bold" fill="#111">Officer 4 (casework)</text>
+<g><title>Officer 16, South office, before: casework</title><polygon points="133.0,126.0 132.9,126.9 132.8,127.8 132.5,128.7 132.1,129.5 131.6,130.3 130.9,130.9 130.3,131.6 129.5,132.1 128.7,132.5 127.8,132.8 126.9,132.9 126.0,133.0 125.1,132.9 124.2,132.8 123.3,132.5 122.5,132.1 121.7,131.6 121.1,130.9 120.4,130.3 119.9,129.5 119.5,128.7 119.2,127.8 119.1,126.9 119.0,126.0 119.1,125.1 119.2,124.2 119.5,123.3 119.9,122.5 120.4,121.7 121.1,121.1 121.7,120.4 122.5,119.9 123.3,119.5 124.2,119.2 125.1,119.1 126.0,119.0 126.9,119.1 127.8,119.2 128.7,119.5 129.5,119.9 130.3,120.4 130.9,121.1 131.6,121.7 132.1,122.5 132.5,123.3 132.8,124.2 132.9,125.1" fill="#cbddee" stroke="#1266b1" stroke-width="1.7"/>
 </g>
-<g><title>▸ South office</title>
-<text x="0.0" y="592.7" font-size="10.5" text-anchor="start" font-weight="bold" fill="#111">▸ South office</text>
+<g><title>Officer 1, North office, after: casework</title><polygon points="220.0,39.0 219.9,39.9 219.8,40.8 219.5,41.7 219.1,42.5 218.6,43.3 217.9,43.9 217.3,44.6 216.5,45.1 215.7,45.5 214.8,45.8 213.9,45.9 213.0,46.0 212.1,45.9 211.2,45.8 210.3,45.5 209.5,45.1 208.7,44.6 208.1,43.9 207.4,43.3 206.9,42.5 206.5,41.7 206.2,40.8 206.1,39.9 206.0,39.0 206.1,38.1 206.2,37.2 206.5,36.3 206.9,35.5 207.4,34.7 208.1,34.1 208.7,33.4 209.5,32.9 210.3,32.5 211.2,32.2 212.1,32.1 213.0,32.0 213.9,32.1 214.8,32.2 215.7,32.5 216.5,32.9 217.3,33.4 217.9,34.1 218.6,34.7 219.1,35.5 219.5,36.3 219.8,37.2 219.9,38.1" fill="#cbddee" stroke="#1266b1" stroke-width="1.7"/>
 </g>
-<g><title>Officer 5 (inspection)</title>
-<text x="12.0" y="612.7" font-size="10.5" text-anchor="start" font-weight="bold" fill="#111">Officer 5 (inspection)</text>
+<g><title>Officer 2, North office, after: casework</title><polygon points="252.0,39.0 251.9,39.9 251.8,40.8 251.5,41.7 251.1,42.5 250.6,43.3 249.9,43.9 249.3,44.6 248.5,45.1 247.7,45.5 246.8,45.8 245.9,45.9 245.0,46.0 244.1,45.9 243.2,45.8 242.3,45.5 241.5,45.1 240.7,44.6 240.1,43.9 239.4,43.3 238.9,42.5 238.5,41.7 238.2,40.8 238.1,39.9 238.0,39.0 238.1,38.1 238.2,37.2 238.5,36.3 238.9,35.5 239.4,34.7 240.1,34.1 240.7,33.4 241.5,32.9 242.3,32.5 243.2,32.2 244.1,32.1 245.0,32.0 245.9,32.1 246.8,32.2 247.7,32.5 248.5,32.9 249.3,33.4 249.9,34.1 250.6,34.7 251.1,35.5 251.5,36.3 251.8,37.2 251.9,38.1" fill="#cbddee" stroke="#1266b1" stroke-width="1.7"/>
 </g>
-<g><title>Officer 6 (inspection)</title>
-<text x="12.0" y="632.7" font-size="10.5" text-anchor="start" font-weight="bold" fill="#111">Officer 6 (inspection)</text>
+<g><title>Officer 3, North office, after: inspection</title><rect x="270.5" y="32.5" width="13.0" height="13.0" rx="2" fill="#f0d9ca" stroke="#ba500d" stroke-width="1.7"/>
 </g>
-<g><title>Officer 7 (inspection)</title>
-<text x="12.0" y="652.7" font-size="10.5" text-anchor="start" font-weight="bold" fill="#111">Officer 7 (inspection)</text>
+<g><title>Officer 4, North office, after: inspection</title><rect x="302.5" y="32.5" width="13.0" height="13.0" rx="2" fill="#f0d9ca" stroke="#ba500d" stroke-width="1.7"/>
 </g>
-<g><title>Officer 8 (inspection)</title>
-<text x="12.0" y="672.7" font-size="10.5" text-anchor="start" font-weight="bold" fill="#111">Officer 8 (inspection)</text>
+<g><title>Officer 5, North office, after: casework</title><polygon points="220.0,68.0 219.9,68.9 219.8,69.8 219.5,70.7 219.1,71.5 218.6,72.3 217.9,72.9 217.3,73.6 216.5,74.1 215.7,74.5 214.8,74.8 213.9,74.9 213.0,75.0 212.1,74.9 211.2,74.8 210.3,74.5 209.5,74.1 208.7,73.6 208.1,72.9 207.4,72.3 206.9,71.5 206.5,70.7 206.2,69.8 206.1,68.9 206.0,68.0 206.1,67.1 206.2,66.2 206.5,65.3 206.9,64.5 207.4,63.7 208.1,63.1 208.7,62.4 209.5,61.9 210.3,61.5 211.2,61.2 212.1,61.1 213.0,61.0 213.9,61.1 214.8,61.2 215.7,61.5 216.5,61.9 217.3,62.4 217.9,63.1 218.6,63.7 219.1,64.5 219.5,65.3 219.8,66.2 219.9,67.1" fill="#cbddee" stroke="#1266b1" stroke-width="1.7"/>
 </g>
-<g><title>NOT ESTABLISHED: that such clusters form. No experiment has shown it.</title>
-<text x="0.0" y="704.7" font-size="10.5" text-anchor="start" font-weight="bold" fill="#a33">NOT ESTABLISHED: that such clusters form. No experiment</text>
-<text x="0.0" y="720.7" font-size="10.5" text-anchor="start" font-weight="bold" fill="#a33">has shown it.</text>
+<g><title>Officer 6, North office, after: casework</title><polygon points="252.0,68.0 251.9,68.9 251.8,69.8 251.5,70.7 251.1,71.5 250.6,72.3 249.9,72.9 249.3,73.6 248.5,74.1 247.7,74.5 246.8,74.8 245.9,74.9 245.0,75.0 244.1,74.9 243.2,74.8 242.3,74.5 241.5,74.1 240.7,73.6 240.1,72.9 239.4,72.3 238.9,71.5 238.5,70.7 238.2,69.8 238.1,68.9 238.0,68.0 238.1,67.1 238.2,66.2 238.5,65.3 238.9,64.5 239.4,63.7 240.1,63.1 240.7,62.4 241.5,61.9 242.3,61.5 243.2,61.2 244.1,61.1 245.0,61.0 245.9,61.1 246.8,61.2 247.7,61.5 248.5,61.9 249.3,62.4 249.9,63.1 250.6,63.7 251.1,64.5 251.5,65.3 251.8,66.2 251.9,67.1" fill="#cbddee" stroke="#1266b1" stroke-width="1.7"/>
 </g>
-<g><title>Local rule: an officer takes the kind of case the officers nearby work on. Nobody assigns the work; a scheduled allocation could give the same picture.</title>
-<text x="0.0" y="740.7" font-size="10.5" text-anchor="start" fill="#111">Local rule: an officer takes the kind of case the officers</text>
-<text x="0.0" y="756.7" font-size="10.5" text-anchor="start" fill="#111">nearby work on. Nobody assigns the work; a scheduled allocation</text>
-<text x="0.0" y="772.7" font-size="10.5" text-anchor="start" fill="#111">could give the same picture.</text>
+<g><title>Officer 7, North office, after: inspection</title><rect x="270.5" y="61.5" width="13.0" height="13.0" rx="2" fill="#f0d9ca" stroke="#ba500d" stroke-width="1.7"/>
 </g>
-<g><title>Each officer keeps an ID before and after. Eight officers stand for the pool.</title>
-<text x="0.0" y="792.7" font-size="10.5" text-anchor="start" fill="#111">Each officer keeps an ID before and after. Eight officers stand</text>
-<text x="0.0" y="808.7" font-size="10.5" text-anchor="start" fill="#111">for the pool.</text>
+<g><title>Officer 8, North office, after: inspection</title><rect x="302.5" y="61.5" width="13.0" height="13.0" rx="2" fill="#f0d9ca" stroke="#ba500d" stroke-width="1.7"/>
 </g>
-<g><title>Source: synthetic experiment, 200 runs per scenario, seed 1. Values are stated in issue #237 or read off the line in the drawings of issue #237, so the lapse and cash lines are approximate away from month 12. Model structure, equations and bindings are hand-made. Model municipal-licensing, version issue-237, fixture made 2026-12-31.</title>
-<text x="0.0" y="827.3" font-size="9.5" text-anchor="start" fill="#555">Source: synthetic experiment, 200 runs per scenario, seed 1. Values are</text>
-<text x="0.0" y="841.3" font-size="9.5" text-anchor="start" fill="#555">stated in issue #237 or read off the line in the drawings of issue</text>
-<text x="0.0" y="855.3" font-size="9.5" text-anchor="start" fill="#555">#237, so the lapse and cash lines are approximate away from month 12.</text>
-<text x="0.0" y="869.3" font-size="9.5" text-anchor="start" fill="#555">Model structure, equations and bindings are hand-made. Model</text>
-<text x="0.0" y="883.3" font-size="9.5" text-anchor="start" fill="#555">municipal-licensing, version issue-237, fixture made 2026-12-31.</text>
+<g><title>Officer 9, South office, after: inspection</title><rect x="206.5" y="90.5" width="13.0" height="13.0" rx="2" fill="#f0d9ca" stroke="#ba500d" stroke-width="1.7"/>
 </g>
-<g><title>Mark of No change</title><polygon points="10.0,103.0 10.0,103.5 9.9,104.0 9.7,104.5 9.5,105.0 9.2,105.4 8.8,105.8 8.4,106.2 8.0,106.5 7.5,106.7 7.0,106.9 6.5,107.0 6.0,107.0 5.5,107.0 5.0,106.9 4.5,106.7 4.0,106.5 3.6,106.2 3.2,105.8 2.8,105.4 2.5,105.0 2.3,104.5 2.1,104.0 2.0,103.5 2.0,103.0 2.0,102.5 2.1,102.0 2.3,101.5 2.5,101.0 2.8,100.6 3.2,100.2 3.6,99.8 4.0,99.5 4.5,99.3 5.0,99.1 5.5,99.0 6.0,99.0 6.5,99.0 7.0,99.1 7.5,99.3 8.0,99.5 8.4,99.8 8.8,100.2 9.2,100.6 9.5,101.0 9.7,101.5 9.9,102.0 10.0,102.5" fill="#7a7a7a" stroke="#333" stroke-width="1.2"/>
+<g><title>Officer 10, South office, after: inspection</title><rect x="238.5" y="90.5" width="13.0" height="13.0" rx="2" fill="#f0d9ca" stroke="#ba500d" stroke-width="1.7"/>
 </g>
-<g><title>Mark of New case system, 18 posts</title><polygon points="6.0,118.0 11.0,123.0 6.0,128.0 1.0,123.0" fill="#fbe9e3" stroke="#c4502f" stroke-width="1.2"/>
+<g><title>Officer 11, South office, after: casework</title><polygon points="284.0,97.0 283.9,97.9 283.8,98.8 283.5,99.7 283.1,100.5 282.6,101.3 281.9,101.9 281.3,102.6 280.5,103.1 279.7,103.5 278.8,103.8 277.9,103.9 277.0,104.0 276.1,103.9 275.2,103.8 274.3,103.5 273.5,103.1 272.7,102.6 272.1,101.9 271.4,101.3 270.9,100.5 270.5,99.7 270.2,98.8 270.1,97.9 270.0,97.0 270.1,96.1 270.2,95.2 270.5,94.3 270.9,93.5 271.4,92.7 272.1,92.1 272.7,91.4 273.5,90.9 274.3,90.5 275.2,90.2 276.1,90.1 277.0,90.0 277.9,90.1 278.8,90.2 279.7,90.5 280.5,90.9 281.3,91.4 281.9,92.1 282.6,92.7 283.1,93.5 283.5,94.3 283.8,95.2 283.9,96.1" fill="#cbddee" stroke="#1266b1" stroke-width="1.7"/>
 </g>
-<g><title>Mark of New case system, 20 posts</title><rect x="2.0" y="155.0" width="8.0" height="8.0" rx="2" fill="#bdbdbd" stroke="#333" stroke-width="1.2"/>
+<g><title>Officer 12, South office, after: casework</title><polygon points="316.0,97.0 315.9,97.9 315.8,98.8 315.5,99.7 315.1,100.5 314.6,101.3 313.9,101.9 313.3,102.6 312.5,103.1 311.7,103.5 310.8,103.8 309.9,103.9 309.0,104.0 308.1,103.9 307.2,103.8 306.3,103.5 305.5,103.1 304.7,102.6 304.1,101.9 303.4,101.3 302.9,100.5 302.5,99.7 302.2,98.8 302.1,97.9 302.0,97.0 302.1,96.1 302.2,95.2 302.5,94.3 302.9,93.5 303.4,92.7 304.1,92.1 304.7,91.4 305.5,90.9 306.3,90.5 307.2,90.2 308.1,90.1 309.0,90.0 309.9,90.1 310.8,90.2 311.7,90.5 312.5,90.9 313.3,91.4 313.9,92.1 314.6,92.7 315.1,93.5 315.5,94.3 315.8,95.2 315.9,96.1" fill="#cbddee" stroke="#1266b1" stroke-width="1.7"/>
+</g>
+<g><title>Officer 13, South office, after: inspection</title><rect x="206.5" y="119.5" width="13.0" height="13.0" rx="2" fill="#f0d9ca" stroke="#ba500d" stroke-width="1.7"/>
+</g>
+<g><title>Officer 14, South office, after: inspection</title><rect x="238.5" y="119.5" width="13.0" height="13.0" rx="2" fill="#f0d9ca" stroke="#ba500d" stroke-width="1.7"/>
+</g>
+<g><title>Officer 15, South office, after: casework</title><polygon points="284.0,126.0 283.9,126.9 283.8,127.8 283.5,128.7 283.1,129.5 282.6,130.3 281.9,130.9 281.3,131.6 280.5,132.1 279.7,132.5 278.8,132.8 277.9,132.9 277.0,133.0 276.1,132.9 275.2,132.8 274.3,132.5 273.5,132.1 272.7,131.6 272.1,130.9 271.4,130.3 270.9,129.5 270.5,128.7 270.2,127.8 270.1,126.9 270.0,126.0 270.1,125.1 270.2,124.2 270.5,123.3 270.9,122.5 271.4,121.7 272.1,121.1 272.7,120.4 273.5,119.9 274.3,119.5 275.2,119.2 276.1,119.1 277.0,119.0 277.9,119.1 278.8,119.2 279.7,119.5 280.5,119.9 281.3,120.4 281.9,121.1 282.6,121.7 283.1,122.5 283.5,123.3 283.8,124.2 283.9,125.1" fill="#cbddee" stroke="#1266b1" stroke-width="1.7"/>
+</g>
+<g><title>Officer 16, South office, after: casework</title><polygon points="316.0,126.0 315.9,126.9 315.8,127.8 315.5,128.7 315.1,129.5 314.6,130.3 313.9,130.9 313.3,131.6 312.5,132.1 311.7,132.5 310.8,132.8 309.9,132.9 309.0,133.0 308.1,132.9 307.2,132.8 306.3,132.5 305.5,132.1 304.7,131.6 304.1,130.9 303.4,130.3 302.9,129.5 302.5,128.7 302.2,127.8 302.1,126.9 302.0,126.0 302.1,125.1 302.2,124.2 302.5,123.3 302.9,122.5 303.4,121.7 304.1,121.1 304.7,120.4 305.5,119.9 306.3,119.5 307.2,119.2 308.1,119.1 309.0,119.0 309.9,119.1 310.8,119.2 311.7,119.5 312.5,119.9 313.3,120.4 313.9,121.1 314.6,121.7 315.1,122.5 315.5,123.3 315.8,124.2 315.9,125.1" fill="#cbddee" stroke="#1266b1" stroke-width="1.7"/>
+</g>
+<g><title>Mark of Casework</title><polygon points="70.0,160.0 70.0,160.7 69.8,161.3 69.6,161.9 69.3,162.5 69.0,163.0 68.5,163.5 68.0,164.0 67.5,164.3 66.9,164.6 66.3,164.8 65.7,165.0 65.0,165.0 64.3,165.0 63.7,164.8 63.1,164.6 62.5,164.3 62.0,164.0 61.5,163.5 61.0,163.0 60.7,162.5 60.4,161.9 60.2,161.3 60.0,160.7 60.0,160.0 60.0,159.3 60.2,158.7 60.4,158.1 60.7,157.5 61.0,157.0 61.5,156.5 62.0,156.0 62.5,155.7 63.1,155.4 63.7,155.2 64.3,155.0 65.0,155.0 65.7,155.0 66.3,155.2 66.9,155.4 67.5,155.7 68.0,156.0 68.5,156.5 69.0,157.0 69.3,157.5 69.6,158.1 69.8,158.7 70.0,159.3" fill="#cbddee" stroke="#1266b1" stroke-width="1.6"/>
+</g>
+<g><title>Mark of Inspection</title><rect x="187.0" y="155.0" width="10.0" height="10.0" rx="1" fill="#f0d9ca" stroke="#ba500d" stroke-width="1.6"/>
 </g>
 </svg>

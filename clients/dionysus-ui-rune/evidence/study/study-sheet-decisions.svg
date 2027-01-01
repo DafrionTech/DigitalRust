@@ -1,0 +1,347 @@
+<svg xmlns="http://www.w3.org/2000/svg" version="1.1" viewBox="0.0 0.0 765.0 582.0" width="765" height="582" font-family="Arial, sans-serif"><title>line chart: Collective behaviour and decisions</title>
+<desc>02 Emergence: Candidate pattern in completion times
+EXPERIMENT RESULT
+Synthetic data, not a forecast.
+Selected: New case system, 18 posts, month 12. Start (month 0): date not supplied; the drawings put the end of 2028 at about month 24.
+Scenario No change: 200 runs, failed runs not reported
+Scenario New case system, 18 posts: 200 runs, failed runs not reported
+Scenario New case system, 20 posts: 200 runs, failed runs not reported
+Marks: hollow circle and filled square, the two conditions; the line between them, their difference.
+Median month · completed runs only. Case system, Alone: 29 months (synthetic: in the drawings of issue #237)
+Median month · completed runs only. Case system, Together: 38 months (synthetic: in the drawings of issue #237)
+Median month · completed runs only. Portal, Alone: 17 months (synthetic: in the drawings of issue #237)
+Median month · completed runs only. Portal, Together: 37.5 months (synthetic: in the drawings of issue #237)
+Runs that finished within 42 months. Case system, Alone: unknown (missing: issue #237 gives no share for the project alone)
+Runs that finished within 42 months. Case system, Together: 56% (synthetic: stated in issue #237)
+Runs that finished within 42 months. Portal, Alone: unknown (missing: issue #237 gives no share for the project alone)
+Runs that finished within 42 months. Portal, Together: 58% (synthetic: stated in issue #237)
+NOT ESTABLISHED: that the projects' interaction causes the shift. It is a candidate explanation, to be tested separately.
+The medians leave out the runs that did not finish, so read them with the shares.
+Source: synthetic experiment, 200 runs per scenario, seed 1. Values are stated in issue #237 or read off the line in the drawings of issue #237, so the lapse and cash lines are approximate away from month 12. Model structure, equations and bindings are hand-made. Model municipal-licensing, version issue-237, fixture made 2026-12-31.
+Hypothesis: 03 Self-organisation: Officers choose nearby collaborators
+ILLUSTRATIVE HYPOTHESIS, NOT A FINDING
+Marks: a circle or a square, one agent and what it does, at the same place before and after; dotted line, neighbours who work together.
+Changed: Officer 2, inspection to casework; Officer 3, casework to inspection; Officer 5, inspection to casework; Officer 8, casework to inspection; Officer 9, casework to inspection; Officer 12, inspection to casework; Officer 14, casework to inspection; Officer 15, inspection to casework.
+NOT ESTABLISHED: that such clusters form. No experiment has shown it.
+Local rule: an officer takes the kind of case the officers nearby work on. Nobody assigns the work; a scheduled allocation could give the same picture.
+Each officer keeps an ID before and after. Sixteen officers stand for the pool.
+Hypothesis: 07 Adaptation: A revised overtime rule
+Horizontal axis: Perceived workload. Vertical axis: Overtime response.
+Original rule: 4 sampled points; the line only joins them (assumption)
+Revised rule: 4 sampled points; the line only joins them (assumption)
+Shaded: the revised rule already answers, the original does not, 30 to 66.
+Marked at 30: revised start.
+Marked at 66: original start.
+NOT ESTABLISHED: that the team learns. A late answer under one fixed rule would not be adaptation either.
+Both rules use the same scale: at the same workload the revised rule starts overtime earlier.
+The curves are drawn by hand on scales of 0 to 100 without a unit. No experiment produced them.
+Hypothesis: 14 Distributed control: Delegated decisions
+HR receives Vacancies and controls recruit, which acts on Service capacity.
+Operations receives Queue and controls add shifts, which acts on Service capacity.
+IT receives IT load and controls reschedule, which acts on Service capacity.
+Marks: a person in a ring, who decides; above it the signal received, under it the action controlled; coloured arrow, what the action acts on.
+NOT ESTABLISHED: how much each decision adds to service capacity. No contribution was measured.</desc>
+<rect x="0.0" y="0.0" width="765.0" height="582.0" fill="white"/>
+<g><title>Collective behaviour and decisions</title>
+<text x="24.0" y="33.0" font-size="22" text-anchor="start" font-weight="bold" fill="#15273c">Collective behaviour and decisions</text>
+</g>
+<g><title>Dafrion / Municipal licensing / Project comparison and proposed mechanisms</title>
+<text x="24.0" y="56.0" font-size="13" text-anchor="start" fill="#485e74">Dafrion / Municipal licensing / Project comparison and proposed mechanisms</text>
+</g>
+<g><title>Median month · completed runs only</title>
+<text x="29.0" y="146.0" font-size="12.4" text-anchor="start" fill="#485e74">Median month · completed runs only</text>
+</g>
+<g><title>Alone</title>
+<text x="143.0" y="170.0" font-size="12.5" text-anchor="start" fill="#15273c">Alone</text>
+</g>
+<g><title>Together</title>
+<text x="225.0" y="170.0" font-size="12.5" text-anchor="start" fill="#15273c">Together</text>
+</g>
+<g><title>0</title>
+<text x="116.0" y="293.0" font-size="12.4" text-anchor="middle" fill="#485e74">0</text>
+</g>
+<g><title>10</title>
+<text x="170.0" y="293.0" font-size="12.4" text-anchor="middle" fill="#485e74">10</text>
+</g>
+<g><title>20</title>
+<text x="224.0" y="293.0" font-size="12.4" text-anchor="middle" fill="#485e74">20</text>
+</g>
+<g><title>30</title>
+<text x="278.0" y="293.0" font-size="12.4" text-anchor="middle" fill="#485e74">30</text>
+</g>
+<g><title>40</title>
+<text x="332.0" y="293.0" font-size="12.4" text-anchor="middle" fill="#485e74">40</text>
+</g>
+<g><title>Case system</title>
+<text x="27.0" y="214.0" font-size="12.5" text-anchor="start" fill="#15273c">Case system</text>
+</g>
+<g><title>Portal</title>
+<text x="27.0" y="262.0" font-size="12.5" text-anchor="start" fill="#15273c">Portal</text>
+</g>
+<g><title>02</title>
+<text x="24.0" y="99.0" font-size="14" text-anchor="start" fill="#1266b1">02</text>
+</g>
+<g><title>Emergence</title>
+<text x="54.0" y="99.0" font-size="16" text-anchor="start" font-weight="bold" fill="#15273c">Emergence</text>
+</g>
+<g><title>Experiment · Candidate pattern in completion times</title>
+<text x="24.0" y="120.0" font-size="12.5" text-anchor="start" fill="#485e74">Experiment · Candidate pattern in completion times</text>
+</g>
+<g><title>Mixed teams</title>
+<text x="480.0" y="147.0" font-size="12.4" text-anchor="middle" fill="#485e74">Mixed teams</text>
+</g>
+<g><title>Local clusters</title>
+<text x="663.0" y="147.0" font-size="12.4" text-anchor="middle" fill="#485e74">Local clusters</text>
+</g>
+<g><title>Casework</title>
+<text x="478.0" y="295.0" font-size="12.5" text-anchor="start" fill="#15273c">Casework</text>
+</g>
+<g><title>Inspection</title>
+<text x="606.0" y="295.0" font-size="12.5" text-anchor="start" fill="#15273c">Inspection</text>
+</g>
+<g><title>03</title>
+<text x="401.0" y="99.0" font-size="14" text-anchor="start" fill="#1266b1">03</text>
+</g>
+<g><title>Self-organisation</title>
+<text x="431.0" y="99.0" font-size="16" text-anchor="start" font-weight="bold" fill="#15273c">Self-organisation</text>
+</g>
+<g><title>Hypothesis · Officers choose nearby collaborators</title>
+<text x="401.0" y="120.0" font-size="12.5" text-anchor="start" fill="#485e74">Hypothesis · Officers choose nearby collaborators</text>
+</g>
+<g><title>Overtime response</title>
+<text x="32.0" y="400.0" font-size="12.4" text-anchor="start" fill="#485e74">Overtime response</text>
+</g>
+<g><title>the revised rule already answers, the original does not: from 30 to 66</title><rect x="139.2" y="419.0" width="105.8" height="107.5" rx="0" fill="#ecf3f9" stroke="none" stroke-width="0"/>
+</g>
+<g><title>Perceived workload →</title>
+<text x="194.0" y="550.0" font-size="12.4" text-anchor="middle" fill="#485e74">Perceived workload →</text>
+</g>
+<g><title>07</title>
+<text x="24.0" y="354.0" font-size="14" text-anchor="start" fill="#1266b1">07</text>
+</g>
+<g><title>Adaptation</title>
+<text x="54.0" y="354.0" font-size="16" text-anchor="start" font-weight="bold" fill="#15273c">Adaptation</text>
+</g>
+<g><title>Hypothesis · A revised overtime rule</title>
+<text x="24.0" y="375.0" font-size="12.5" text-anchor="start" fill="#485e74">Hypothesis · A revised overtime rule</text>
+</g>
+<g><title>Vacancies</title>
+<text x="455.0" y="401.0" font-size="13" text-anchor="middle" fill="#15273c">Vacancies</text>
+</g>
+<g><title>HR</title>
+<text x="455.0" y="470.0" font-size="14" text-anchor="middle" fill="#15273c">HR</text>
+</g>
+<g><title>Recruit</title>
+<text x="455.0" y="489.0" font-size="12.4" text-anchor="middle" fill="#485e74">Recruit</text>
+</g>
+<g><title>Queue</title>
+<text x="571.0" y="401.0" font-size="13" text-anchor="middle" fill="#15273c">Queue</text>
+</g>
+<g><title>Operations</title>
+<text x="571.0" y="470.0" font-size="14" text-anchor="middle" fill="#15273c">Operations</text>
+</g>
+<g><title>Add shifts</title>
+<text x="571.0" y="489.0" font-size="12.4" text-anchor="middle" fill="#485e74">Add shifts</text>
+</g>
+<g><title>IT load</title>
+<text x="687.0" y="401.0" font-size="13" text-anchor="middle" fill="#15273c">IT load</text>
+</g>
+<g><title>IT</title>
+<text x="687.0" y="470.0" font-size="14" text-anchor="middle" fill="#15273c">IT</text>
+</g>
+<g><title>Reschedule</title>
+<text x="687.0" y="489.0" font-size="12.4" text-anchor="middle" fill="#485e74">Reschedule</text>
+</g>
+<g><title>14</title>
+<text x="401.0" y="354.0" font-size="14" text-anchor="start" fill="#1266b1">14</text>
+</g>
+<g><title>Distributed control</title>
+<text x="431.0" y="354.0" font-size="16" text-anchor="start" font-weight="bold" fill="#15273c">Distributed control</text>
+</g>
+<g><title>Hypothesis · Delegated decisions</title>
+<text x="401.0" y="375.0" font-size="12.5" text-anchor="start" fill="#485e74">Hypothesis · Delegated decisions</text>
+</g>
+<polyline points="116.0,181.0 116.0,275.0" fill="none" stroke="#d8e2ed" stroke-width="1" stroke-linejoin="round" stroke-linecap="round"><title>0</title></polyline>
+<polyline points="170.0,181.0 170.0,275.0" fill="none" stroke="#d8e2ed" stroke-width="1" stroke-linejoin="round" stroke-linecap="round"><title>10</title></polyline>
+<polyline points="224.0,181.0 224.0,275.0" fill="none" stroke="#d8e2ed" stroke-width="1" stroke-linejoin="round" stroke-linecap="round"><title>20</title></polyline>
+<polyline points="278.0,181.0 278.0,275.0" fill="none" stroke="#d8e2ed" stroke-width="1" stroke-linejoin="round" stroke-linecap="round"><title>30</title></polyline>
+<polyline points="332.0,181.0 332.0,275.0" fill="none" stroke="#d8e2ed" stroke-width="1" stroke-linejoin="round" stroke-linecap="round"><title>40</title></polyline>
+<polyline points="272.6,210.0 321.2,210.0" fill="none" stroke="#9da4ad" stroke-width="2.1" stroke-linejoin="round" stroke-linecap="round"><title>Case system: from 29 to 38</title></polyline>
+<polyline points="207.8,258.0 318.5,258.0" fill="none" stroke="#9da4ad" stroke-width="2.1" stroke-linejoin="round" stroke-linecap="round"><title>Portal: from 17 to 37.5</title></polyline>
+<polyline points="24.0,75.0 364.0,75.0" fill="none" stroke="#d8e2ed" stroke-width="1" stroke-linejoin="round" stroke-linecap="round"><title>Top of the card</title></polyline>
+<polyline points="623.0,170.0 637.0,170.0" fill="none" stroke="#9da4ad" stroke-width="1.1" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray="2 3"><title>Officer 1 → Officer 2 (works with)</title></polyline>
+<polyline points="687.0,170.0 701.0,170.0" fill="none" stroke="#9da4ad" stroke-width="1.1" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray="2 3"><title>Officer 3 → Officer 4 (works with)</title></polyline>
+<polyline points="623.0,199.0 637.0,199.0" fill="none" stroke="#9da4ad" stroke-width="1.1" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray="2 3"><title>Officer 5 → Officer 6 (works with)</title></polyline>
+<polyline points="687.0,199.0 701.0,199.0" fill="none" stroke="#9da4ad" stroke-width="1.1" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray="2 3"><title>Officer 7 → Officer 8 (works with)</title></polyline>
+<polyline points="623.0,228.0 637.0,228.0" fill="none" stroke="#9da4ad" stroke-width="1.1" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray="2 3"><title>Officer 9 → Officer 10 (works with)</title></polyline>
+<polyline points="687.0,228.0 701.0,228.0" fill="none" stroke="#9da4ad" stroke-width="1.1" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray="2 3"><title>Officer 11 → Officer 12 (works with)</title></polyline>
+<polyline points="623.0,257.0 637.0,257.0" fill="none" stroke="#9da4ad" stroke-width="1.1" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray="2 3"><title>Officer 13 → Officer 14 (works with)</title></polyline>
+<polyline points="687.0,257.0 701.0,257.0" fill="none" stroke="#9da4ad" stroke-width="1.1" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray="2 3"><title>Officer 15 → Officer 16 (works with)</title></polyline>
+<polyline points="614.0,180.0 614.0,189.0" fill="none" stroke="#9da4ad" stroke-width="1.1" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray="2 3"><title>Officer 1 → Officer 5 (works with)</title></polyline>
+<polyline points="646.0,180.0 646.0,189.0" fill="none" stroke="#9da4ad" stroke-width="1.1" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray="2 3"><title>Officer 2 → Officer 6 (works with)</title></polyline>
+<polyline points="678.0,180.0 678.0,189.0" fill="none" stroke="#9da4ad" stroke-width="1.1" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray="2 3"><title>Officer 3 → Officer 7 (works with)</title></polyline>
+<polyline points="710.0,180.0 710.0,189.0" fill="none" stroke="#9da4ad" stroke-width="1.1" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray="2 3"><title>Officer 4 → Officer 8 (works with)</title></polyline>
+<polyline points="614.0,238.0 614.0,247.0" fill="none" stroke="#9da4ad" stroke-width="1.1" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray="2 3"><title>Officer 9 → Officer 13 (works with)</title></polyline>
+<polyline points="646.0,238.0 646.0,247.0" fill="none" stroke="#9da4ad" stroke-width="1.1" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray="2 3"><title>Officer 10 → Officer 14 (works with)</title></polyline>
+<polyline points="678.0,238.0 678.0,247.0" fill="none" stroke="#9da4ad" stroke-width="1.1" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray="2 3"><title>Officer 11 → Officer 15 (works with)</title></polyline>
+<polyline points="710.0,238.0 710.0,247.0" fill="none" stroke="#9da4ad" stroke-width="1.1" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray="2 3"><title>Officer 12 → Officer 16 (works with)</title></polyline>
+<polyline points="549.0,214.0 591.0,214.0" fill="none" stroke="#485e74" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"><title>From before to after</title></polyline>
+<polyline points="586.0,211.0 591.0,214.0 586.0,217.0" fill="none" stroke="#485e74" stroke-width="1.5" stroke-linejoin="round" stroke-linecap="round"/>
+<polyline points="401.0,75.0 741.0,75.0" fill="none" stroke="#d8e2ed" stroke-width="1" stroke-linejoin="round" stroke-linecap="round"><title>Top of the card</title></polyline>
+<polyline points="48.0,413.0 48.0,527.0 350.0,527.0" fill="none" stroke="#9da4ad" stroke-width="1.1" stroke-linejoin="round" stroke-linecap="round"><title>Axes</title></polyline>
+<polyline points="51.0,514.0 245.0,514.0 315.6,430.0 345.0,430.0" fill="none" stroke="#ba500d" stroke-width="2.6" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray="6 5"><title>Original rule</title></polyline>
+<polyline points="51.0,514.0 139.2,514.0 209.8,430.0 345.0,430.0" fill="none" stroke="#1266b1" stroke-width="2.6" stroke-linejoin="round" stroke-linecap="round"><title>Revised rule</title></polyline>
+<polyline points="238.0,492.0 147.2,492.0" fill="none" stroke="#485e74" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round"><title>From Original rule to Revised rule</title></polyline>
+<polyline points="152.2,495.0 147.2,492.0 152.2,489.0" fill="none" stroke="#485e74" stroke-width="1.5" stroke-linejoin="round" stroke-linecap="round"/>
+<polyline points="293.8,478.8 283.8,467.8" fill="none" stroke="#9da4ad" stroke-width="1" stroke-linejoin="round" stroke-linecap="round"><title>Names Original rule</title></polyline>
+<polyline points="127.3,458.9 165.3,482.9" fill="none" stroke="#9da4ad" stroke-width="1" stroke-linejoin="round" stroke-linecap="round"><title>Names Revised rule</title></polyline>
+<polyline points="24.0,330.0 364.0,330.0" fill="none" stroke="#d8e2ed" stroke-width="1" stroke-linejoin="round" stroke-linecap="round"><title>Top of the card</title></polyline>
+<polyline points="455.0,409.0 455.0,424.0" fill="none" stroke="#485e74" stroke-width="1.5" stroke-linejoin="round" stroke-linecap="round"><title>Vacancies → HR (sees)</title></polyline>
+<polyline points="458.0,419.0 455.0,424.0 452.0,419.0" fill="none" stroke="#485e74" stroke-width="1.5" stroke-linejoin="round" stroke-linecap="round"/>
+<polyline points="455.0,497.0 455.0,505.0 455.1,506.3 455.5,507.6 456.2,508.7 457.2,509.8 458.4,510.8 459.9,511.7 461.7,512.5 463.7,513.2 466.0,513.9 468.6,514.5 471.4,514.9 474.6,515.3 478.0,515.6 481.6,515.8 485.6,516.0 489.8,516.0 518.8,516.0 518.8,528.0" fill="none" stroke="#1266b1" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round"><title>HR → Service capacity (recruit)</title></polyline>
+<polyline points="521.8,523.0 518.8,528.0 515.8,523.0" fill="none" stroke="#1266b1" stroke-width="1.5" stroke-linejoin="round" stroke-linecap="round"/>
+<polyline points="571.0,409.0 571.0,424.0" fill="none" stroke="#485e74" stroke-width="1.5" stroke-linejoin="round" stroke-linecap="round"><title>Queue → Operations (sees)</title></polyline>
+<polyline points="574.0,419.0 571.0,424.0 568.0,419.0" fill="none" stroke="#485e74" stroke-width="1.5" stroke-linejoin="round" stroke-linecap="round"/>
+<polyline points="571.0,497.0 571.0,528.0" fill="none" stroke="#ba500d" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round"><title>Operations → Service capacity (add shifts)</title></polyline>
+<polyline points="574.0,523.0 571.0,528.0 568.0,523.0" fill="none" stroke="#ba500d" stroke-width="1.5" stroke-linejoin="round" stroke-linecap="round"/>
+<polyline points="687.0,409.0 687.0,424.0" fill="none" stroke="#485e74" stroke-width="1.5" stroke-linejoin="round" stroke-linecap="round"><title>IT load → IT (sees)</title></polyline>
+<polyline points="690.0,419.0 687.0,424.0 684.0,419.0" fill="none" stroke="#485e74" stroke-width="1.5" stroke-linejoin="round" stroke-linecap="round"/>
+<polyline points="687.0,497.0 687.0,505.0 686.9,506.3 686.5,507.6 685.8,508.7 684.8,509.8 683.6,510.8 682.1,511.7 680.3,512.5 678.3,513.2 676.0,513.9 673.4,514.5 670.6,514.9 667.4,515.3 664.0,515.6 660.4,515.8 656.4,516.0 652.2,516.0 623.2,516.0 623.2,528.0" fill="none" stroke="#087b68" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round"><title>IT → Service capacity (reschedule)</title></polyline>
+<polyline points="626.2,523.0 623.2,528.0 620.2,523.0" fill="none" stroke="#087b68" stroke-width="1.5" stroke-linejoin="round" stroke-linecap="round"/>
+<polyline points="401.0,330.0 741.0,330.0" fill="none" stroke="#d8e2ed" stroke-width="1" stroke-linejoin="round" stroke-linecap="round"><title>Top of the card</title></polyline>
+<g><title>Mark of Alone</title><polygon points="136.0,166.0 136.0,166.5 135.9,167.0 135.7,167.5 135.5,168.0 135.2,168.4 134.8,168.8 134.4,169.2 134.0,169.5 133.5,169.7 133.0,169.9 132.5,170.0 132.0,170.0 131.5,170.0 131.0,169.9 130.5,169.7 130.0,169.5 129.6,169.2 129.2,168.8 128.8,168.4 128.5,168.0 128.3,167.5 128.1,167.0 128.0,166.5 128.0,166.0 128.0,165.5 128.1,165.0 128.3,164.5 128.5,164.0 128.8,163.6 129.2,163.2 129.6,162.8 130.0,162.5 130.5,162.3 131.0,162.1 131.5,162.0 132.0,162.0 132.5,162.0 133.0,162.1 133.5,162.3 134.0,162.5 134.4,162.8 134.8,163.2 135.2,163.6 135.5,164.0 135.7,164.5 135.9,165.0 136.0,165.5" fill="#ffffff" stroke="#1266b1" stroke-width="2"/>
+</g>
+<g><title>Mark of Together</title><rect x="210.0" y="162.0" width="8.0" height="8.0" rx="1" fill="#ba500d" stroke="none" stroke-width="0"/>
+</g>
+<g><title>Case system, Alone: 29 months (synthetic: in the drawings of issue #237)</title><polygon points="277.6,210.0 277.6,210.7 277.4,211.3 277.2,211.9 276.9,212.5 276.6,213.0 276.1,213.5 275.6,214.0 275.1,214.3 274.5,214.6 273.9,214.8 273.3,215.0 272.6,215.0 271.9,215.0 271.3,214.8 270.7,214.6 270.1,214.3 269.6,214.0 269.1,213.5 268.6,213.0 268.3,212.5 268.0,211.9 267.8,211.3 267.6,210.7 267.6,210.0 267.6,209.3 267.8,208.7 268.0,208.1 268.3,207.5 268.6,207.0 269.1,206.5 269.6,206.0 270.1,205.7 270.7,205.4 271.3,205.2 271.9,205.0 272.6,205.0 273.3,205.0 273.9,205.2 274.5,205.4 275.1,205.7 275.6,206.0 276.1,206.5 276.6,207.0 276.9,207.5 277.2,208.1 277.4,208.7 277.6,209.3" fill="#ffffff" stroke="#1266b1" stroke-width="2.5"/>
+</g>
+<g><title>29</title>
+<text x="272.6" y="198.0" font-size="13" text-anchor="middle" fill="#15273c">29</text>
+</g>
+<g><title>Case system, Together: 38 months (synthetic: in the drawings of issue #237)</title><rect x="316.2" y="205.0" width="10.0" height="10.0" rx="1" fill="#ba500d" stroke="none" stroke-width="0"/>
+</g>
+<g><title>38</title>
+<text x="321.2" y="198.0" font-size="13" text-anchor="middle" fill="#15273c">38</text>
+</g>
+<g><title>Portal, Alone: 17 months (synthetic: in the drawings of issue #237)</title><polygon points="212.8,258.0 212.8,258.7 212.6,259.3 212.4,259.9 212.1,260.5 211.8,261.0 211.3,261.5 210.8,262.0 210.3,262.3 209.7,262.6 209.1,262.8 208.5,263.0 207.8,263.0 207.1,263.0 206.5,262.8 205.9,262.6 205.3,262.3 204.8,262.0 204.3,261.5 203.8,261.0 203.5,260.5 203.2,259.9 203.0,259.3 202.8,258.7 202.8,258.0 202.8,257.3 203.0,256.7 203.2,256.1 203.5,255.5 203.8,255.0 204.3,254.5 204.8,254.0 205.3,253.7 205.9,253.4 206.5,253.2 207.1,253.0 207.8,253.0 208.5,253.0 209.1,253.2 209.7,253.4 210.3,253.7 210.8,254.0 211.3,254.5 211.8,255.0 212.1,255.5 212.4,256.1 212.6,256.7 212.8,257.3" fill="#ffffff" stroke="#1266b1" stroke-width="2.5"/>
+</g>
+<g><title>17</title>
+<text x="207.8" y="246.0" font-size="13" text-anchor="middle" fill="#15273c">17</text>
+</g>
+<g><title>Portal, Together: 37.5 months (synthetic: in the drawings of issue #237)</title><rect x="313.5" y="253.0" width="10.0" height="10.0" rx="1" fill="#ba500d" stroke="none" stroke-width="0"/>
+</g>
+<g><title>37.5</title>
+<text x="318.5" y="246.0" font-size="13" text-anchor="middle" fill="#15273c">37.5</text>
+</g>
+<g><title>Officer 1, North office, before: casework</title><polygon points="438.0,170.0 437.9,170.9 437.8,171.8 437.5,172.7 437.1,173.5 436.6,174.3 435.9,174.9 435.3,175.6 434.5,176.1 433.7,176.5 432.8,176.8 431.9,176.9 431.0,177.0 430.1,176.9 429.2,176.8 428.3,176.5 427.5,176.1 426.7,175.6 426.1,174.9 425.4,174.3 424.9,173.5 424.5,172.7 424.2,171.8 424.1,170.9 424.0,170.0 424.1,169.1 424.2,168.2 424.5,167.3 424.9,166.5 425.4,165.7 426.1,165.1 426.7,164.4 427.5,163.9 428.3,163.5 429.2,163.2 430.1,163.1 431.0,163.0 431.9,163.1 432.8,163.2 433.7,163.5 434.5,163.9 435.3,164.4 435.9,165.1 436.6,165.7 437.1,166.5 437.5,167.3 437.8,168.2 437.9,169.1" fill="#cbddee" stroke="#1266b1" stroke-width="1.7"/>
+</g>
+<g><title>Officer 2, North office, before: inspection</title><rect x="456.5" y="163.5" width="13.0" height="13.0" rx="2" fill="#f0d9ca" stroke="#ba500d" stroke-width="1.7"/>
+</g>
+<g><title>Officer 3, North office, before: casework</title><polygon points="502.0,170.0 501.9,170.9 501.8,171.8 501.5,172.7 501.1,173.5 500.6,174.3 499.9,174.9 499.3,175.6 498.5,176.1 497.7,176.5 496.8,176.8 495.9,176.9 495.0,177.0 494.1,176.9 493.2,176.8 492.3,176.5 491.5,176.1 490.7,175.6 490.1,174.9 489.4,174.3 488.9,173.5 488.5,172.7 488.2,171.8 488.1,170.9 488.0,170.0 488.1,169.1 488.2,168.2 488.5,167.3 488.9,166.5 489.4,165.7 490.1,165.1 490.7,164.4 491.5,163.9 492.3,163.5 493.2,163.2 494.1,163.1 495.0,163.0 495.9,163.1 496.8,163.2 497.7,163.5 498.5,163.9 499.3,164.4 499.9,165.1 500.6,165.7 501.1,166.5 501.5,167.3 501.8,168.2 501.9,169.1" fill="#cbddee" stroke="#1266b1" stroke-width="1.7"/>
+</g>
+<g><title>Officer 4, North office, before: inspection</title><rect x="520.5" y="163.5" width="13.0" height="13.0" rx="2" fill="#f0d9ca" stroke="#ba500d" stroke-width="1.7"/>
+</g>
+<g><title>Officer 5, North office, before: inspection</title><rect x="424.5" y="192.5" width="13.0" height="13.0" rx="2" fill="#f0d9ca" stroke="#ba500d" stroke-width="1.7"/>
+</g>
+<g><title>Officer 6, North office, before: casework</title><polygon points="470.0,199.0 469.9,199.9 469.8,200.8 469.5,201.7 469.1,202.5 468.6,203.3 467.9,203.9 467.3,204.6 466.5,205.1 465.7,205.5 464.8,205.8 463.9,205.9 463.0,206.0 462.1,205.9 461.2,205.8 460.3,205.5 459.5,205.1 458.7,204.6 458.1,203.9 457.4,203.3 456.9,202.5 456.5,201.7 456.2,200.8 456.1,199.9 456.0,199.0 456.1,198.1 456.2,197.2 456.5,196.3 456.9,195.5 457.4,194.7 458.1,194.1 458.7,193.4 459.5,192.9 460.3,192.5 461.2,192.2 462.1,192.1 463.0,192.0 463.9,192.1 464.8,192.2 465.7,192.5 466.5,192.9 467.3,193.4 467.9,194.1 468.6,194.7 469.1,195.5 469.5,196.3 469.8,197.2 469.9,198.1" fill="#cbddee" stroke="#1266b1" stroke-width="1.7"/>
+</g>
+<g><title>Officer 7, North office, before: inspection</title><rect x="488.5" y="192.5" width="13.0" height="13.0" rx="2" fill="#f0d9ca" stroke="#ba500d" stroke-width="1.7"/>
+</g>
+<g><title>Officer 8, North office, before: casework</title><polygon points="534.0,199.0 533.9,199.9 533.8,200.8 533.5,201.7 533.1,202.5 532.6,203.3 531.9,203.9 531.3,204.6 530.5,205.1 529.7,205.5 528.8,205.8 527.9,205.9 527.0,206.0 526.1,205.9 525.2,205.8 524.3,205.5 523.5,205.1 522.7,204.6 522.1,203.9 521.4,203.3 520.9,202.5 520.5,201.7 520.2,200.8 520.1,199.9 520.0,199.0 520.1,198.1 520.2,197.2 520.5,196.3 520.9,195.5 521.4,194.7 522.1,194.1 522.7,193.4 523.5,192.9 524.3,192.5 525.2,192.2 526.1,192.1 527.0,192.0 527.9,192.1 528.8,192.2 529.7,192.5 530.5,192.9 531.3,193.4 531.9,194.1 532.6,194.7 533.1,195.5 533.5,196.3 533.8,197.2 533.9,198.1" fill="#cbddee" stroke="#1266b1" stroke-width="1.7"/>
+</g>
+<g><title>Officer 9, South office, before: casework</title><polygon points="438.0,228.0 437.9,228.9 437.8,229.8 437.5,230.7 437.1,231.5 436.6,232.3 435.9,232.9 435.3,233.6 434.5,234.1 433.7,234.5 432.8,234.8 431.9,234.9 431.0,235.0 430.1,234.9 429.2,234.8 428.3,234.5 427.5,234.1 426.7,233.6 426.1,232.9 425.4,232.3 424.9,231.5 424.5,230.7 424.2,229.8 424.1,228.9 424.0,228.0 424.1,227.1 424.2,226.2 424.5,225.3 424.9,224.5 425.4,223.7 426.1,223.1 426.7,222.4 427.5,221.9 428.3,221.5 429.2,221.2 430.1,221.1 431.0,221.0 431.9,221.1 432.8,221.2 433.7,221.5 434.5,221.9 435.3,222.4 435.9,223.1 436.6,223.7 437.1,224.5 437.5,225.3 437.8,226.2 437.9,227.1" fill="#cbddee" stroke="#1266b1" stroke-width="1.7"/>
+</g>
+<g><title>Officer 10, South office, before: inspection</title><rect x="456.5" y="221.5" width="13.0" height="13.0" rx="2" fill="#f0d9ca" stroke="#ba500d" stroke-width="1.7"/>
+</g>
+<g><title>Officer 11, South office, before: casework</title><polygon points="502.0,228.0 501.9,228.9 501.8,229.8 501.5,230.7 501.1,231.5 500.6,232.3 499.9,232.9 499.3,233.6 498.5,234.1 497.7,234.5 496.8,234.8 495.9,234.9 495.0,235.0 494.1,234.9 493.2,234.8 492.3,234.5 491.5,234.1 490.7,233.6 490.1,232.9 489.4,232.3 488.9,231.5 488.5,230.7 488.2,229.8 488.1,228.9 488.0,228.0 488.1,227.1 488.2,226.2 488.5,225.3 488.9,224.5 489.4,223.7 490.1,223.1 490.7,222.4 491.5,221.9 492.3,221.5 493.2,221.2 494.1,221.1 495.0,221.0 495.9,221.1 496.8,221.2 497.7,221.5 498.5,221.9 499.3,222.4 499.9,223.1 500.6,223.7 501.1,224.5 501.5,225.3 501.8,226.2 501.9,227.1" fill="#cbddee" stroke="#1266b1" stroke-width="1.7"/>
+</g>
+<g><title>Officer 12, South office, before: inspection</title><rect x="520.5" y="221.5" width="13.0" height="13.0" rx="2" fill="#f0d9ca" stroke="#ba500d" stroke-width="1.7"/>
+</g>
+<g><title>Officer 13, South office, before: inspection</title><rect x="424.5" y="250.5" width="13.0" height="13.0" rx="2" fill="#f0d9ca" stroke="#ba500d" stroke-width="1.7"/>
+</g>
+<g><title>Officer 14, South office, before: casework</title><polygon points="470.0,257.0 469.9,257.9 469.8,258.8 469.5,259.7 469.1,260.5 468.6,261.3 467.9,261.9 467.3,262.6 466.5,263.1 465.7,263.5 464.8,263.8 463.9,263.9 463.0,264.0 462.1,263.9 461.2,263.8 460.3,263.5 459.5,263.1 458.7,262.6 458.1,261.9 457.4,261.3 456.9,260.5 456.5,259.7 456.2,258.8 456.1,257.9 456.0,257.0 456.1,256.1 456.2,255.2 456.5,254.3 456.9,253.5 457.4,252.7 458.1,252.1 458.7,251.4 459.5,250.9 460.3,250.5 461.2,250.2 462.1,250.1 463.0,250.0 463.9,250.1 464.8,250.2 465.7,250.5 466.5,250.9 467.3,251.4 467.9,252.1 468.6,252.7 469.1,253.5 469.5,254.3 469.8,255.2 469.9,256.1" fill="#cbddee" stroke="#1266b1" stroke-width="1.7"/>
+</g>
+<g><title>Officer 15, South office, before: inspection</title><rect x="488.5" y="250.5" width="13.0" height="13.0" rx="2" fill="#f0d9ca" stroke="#ba500d" stroke-width="1.7"/>
+</g>
+<g><title>Officer 16, South office, before: casework</title><polygon points="534.0,257.0 533.9,257.9 533.8,258.8 533.5,259.7 533.1,260.5 532.6,261.3 531.9,261.9 531.3,262.6 530.5,263.1 529.7,263.5 528.8,263.8 527.9,263.9 527.0,264.0 526.1,263.9 525.2,263.8 524.3,263.5 523.5,263.1 522.7,262.6 522.1,261.9 521.4,261.3 520.9,260.5 520.5,259.7 520.2,258.8 520.1,257.9 520.0,257.0 520.1,256.1 520.2,255.2 520.5,254.3 520.9,253.5 521.4,252.7 522.1,252.1 522.7,251.4 523.5,250.9 524.3,250.5 525.2,250.2 526.1,250.1 527.0,250.0 527.9,250.1 528.8,250.2 529.7,250.5 530.5,250.9 531.3,251.4 531.9,252.1 532.6,252.7 533.1,253.5 533.5,254.3 533.8,255.2 533.9,256.1" fill="#cbddee" stroke="#1266b1" stroke-width="1.7"/>
+</g>
+<g><title>Officer 1, North office, after: casework</title><polygon points="621.0,170.0 620.9,170.9 620.8,171.8 620.5,172.7 620.1,173.5 619.6,174.3 618.9,174.9 618.3,175.6 617.5,176.1 616.7,176.5 615.8,176.8 614.9,176.9 614.0,177.0 613.1,176.9 612.2,176.8 611.3,176.5 610.5,176.1 609.7,175.6 609.1,174.9 608.4,174.3 607.9,173.5 607.5,172.7 607.2,171.8 607.1,170.9 607.0,170.0 607.1,169.1 607.2,168.2 607.5,167.3 607.9,166.5 608.4,165.7 609.1,165.1 609.7,164.4 610.5,163.9 611.3,163.5 612.2,163.2 613.1,163.1 614.0,163.0 614.9,163.1 615.8,163.2 616.7,163.5 617.5,163.9 618.3,164.4 618.9,165.1 619.6,165.7 620.1,166.5 620.5,167.3 620.8,168.2 620.9,169.1" fill="#cbddee" stroke="#1266b1" stroke-width="1.7"/>
+</g>
+<g><title>Officer 2, North office, after: casework</title><polygon points="653.0,170.0 652.9,170.9 652.8,171.8 652.5,172.7 652.1,173.5 651.6,174.3 650.9,174.9 650.3,175.6 649.5,176.1 648.7,176.5 647.8,176.8 646.9,176.9 646.0,177.0 645.1,176.9 644.2,176.8 643.3,176.5 642.5,176.1 641.7,175.6 641.1,174.9 640.4,174.3 639.9,173.5 639.5,172.7 639.2,171.8 639.1,170.9 639.0,170.0 639.1,169.1 639.2,168.2 639.5,167.3 639.9,166.5 640.4,165.7 641.1,165.1 641.7,164.4 642.5,163.9 643.3,163.5 644.2,163.2 645.1,163.1 646.0,163.0 646.9,163.1 647.8,163.2 648.7,163.5 649.5,163.9 650.3,164.4 650.9,165.1 651.6,165.7 652.1,166.5 652.5,167.3 652.8,168.2 652.9,169.1" fill="#cbddee" stroke="#1266b1" stroke-width="1.7"/>
+</g>
+<g><title>Officer 3, North office, after: inspection</title><rect x="671.5" y="163.5" width="13.0" height="13.0" rx="2" fill="#f0d9ca" stroke="#ba500d" stroke-width="1.7"/>
+</g>
+<g><title>Officer 4, North office, after: inspection</title><rect x="703.5" y="163.5" width="13.0" height="13.0" rx="2" fill="#f0d9ca" stroke="#ba500d" stroke-width="1.7"/>
+</g>
+<g><title>Officer 5, North office, after: casework</title><polygon points="621.0,199.0 620.9,199.9 620.8,200.8 620.5,201.7 620.1,202.5 619.6,203.3 618.9,203.9 618.3,204.6 617.5,205.1 616.7,205.5 615.8,205.8 614.9,205.9 614.0,206.0 613.1,205.9 612.2,205.8 611.3,205.5 610.5,205.1 609.7,204.6 609.1,203.9 608.4,203.3 607.9,202.5 607.5,201.7 607.2,200.8 607.1,199.9 607.0,199.0 607.1,198.1 607.2,197.2 607.5,196.3 607.9,195.5 608.4,194.7 609.1,194.1 609.7,193.4 610.5,192.9 611.3,192.5 612.2,192.2 613.1,192.1 614.0,192.0 614.9,192.1 615.8,192.2 616.7,192.5 617.5,192.9 618.3,193.4 618.9,194.1 619.6,194.7 620.1,195.5 620.5,196.3 620.8,197.2 620.9,198.1" fill="#cbddee" stroke="#1266b1" stroke-width="1.7"/>
+</g>
+<g><title>Officer 6, North office, after: casework</title><polygon points="653.0,199.0 652.9,199.9 652.8,200.8 652.5,201.7 652.1,202.5 651.6,203.3 650.9,203.9 650.3,204.6 649.5,205.1 648.7,205.5 647.8,205.8 646.9,205.9 646.0,206.0 645.1,205.9 644.2,205.8 643.3,205.5 642.5,205.1 641.7,204.6 641.1,203.9 640.4,203.3 639.9,202.5 639.5,201.7 639.2,200.8 639.1,199.9 639.0,199.0 639.1,198.1 639.2,197.2 639.5,196.3 639.9,195.5 640.4,194.7 641.1,194.1 641.7,193.4 642.5,192.9 643.3,192.5 644.2,192.2 645.1,192.1 646.0,192.0 646.9,192.1 647.8,192.2 648.7,192.5 649.5,192.9 650.3,193.4 650.9,194.1 651.6,194.7 652.1,195.5 652.5,196.3 652.8,197.2 652.9,198.1" fill="#cbddee" stroke="#1266b1" stroke-width="1.7"/>
+</g>
+<g><title>Officer 7, North office, after: inspection</title><rect x="671.5" y="192.5" width="13.0" height="13.0" rx="2" fill="#f0d9ca" stroke="#ba500d" stroke-width="1.7"/>
+</g>
+<g><title>Officer 8, North office, after: inspection</title><rect x="703.5" y="192.5" width="13.0" height="13.0" rx="2" fill="#f0d9ca" stroke="#ba500d" stroke-width="1.7"/>
+</g>
+<g><title>Officer 9, South office, after: inspection</title><rect x="607.5" y="221.5" width="13.0" height="13.0" rx="2" fill="#f0d9ca" stroke="#ba500d" stroke-width="1.7"/>
+</g>
+<g><title>Officer 10, South office, after: inspection</title><rect x="639.5" y="221.5" width="13.0" height="13.0" rx="2" fill="#f0d9ca" stroke="#ba500d" stroke-width="1.7"/>
+</g>
+<g><title>Officer 11, South office, after: casework</title><polygon points="685.0,228.0 684.9,228.9 684.8,229.8 684.5,230.7 684.1,231.5 683.6,232.3 682.9,232.9 682.3,233.6 681.5,234.1 680.7,234.5 679.8,234.8 678.9,234.9 678.0,235.0 677.1,234.9 676.2,234.8 675.3,234.5 674.5,234.1 673.7,233.6 673.1,232.9 672.4,232.3 671.9,231.5 671.5,230.7 671.2,229.8 671.1,228.9 671.0,228.0 671.1,227.1 671.2,226.2 671.5,225.3 671.9,224.5 672.4,223.7 673.1,223.1 673.7,222.4 674.5,221.9 675.3,221.5 676.2,221.2 677.1,221.1 678.0,221.0 678.9,221.1 679.8,221.2 680.7,221.5 681.5,221.9 682.3,222.4 682.9,223.1 683.6,223.7 684.1,224.5 684.5,225.3 684.8,226.2 684.9,227.1" fill="#cbddee" stroke="#1266b1" stroke-width="1.7"/>
+</g>
+<g><title>Officer 12, South office, after: casework</title><polygon points="717.0,228.0 716.9,228.9 716.8,229.8 716.5,230.7 716.1,231.5 715.6,232.3 714.9,232.9 714.3,233.6 713.5,234.1 712.7,234.5 711.8,234.8 710.9,234.9 710.0,235.0 709.1,234.9 708.2,234.8 707.3,234.5 706.5,234.1 705.7,233.6 705.1,232.9 704.4,232.3 703.9,231.5 703.5,230.7 703.2,229.8 703.1,228.9 703.0,228.0 703.1,227.1 703.2,226.2 703.5,225.3 703.9,224.5 704.4,223.7 705.1,223.1 705.7,222.4 706.5,221.9 707.3,221.5 708.2,221.2 709.1,221.1 710.0,221.0 710.9,221.1 711.8,221.2 712.7,221.5 713.5,221.9 714.3,222.4 714.9,223.1 715.6,223.7 716.1,224.5 716.5,225.3 716.8,226.2 716.9,227.1" fill="#cbddee" stroke="#1266b1" stroke-width="1.7"/>
+</g>
+<g><title>Officer 13, South office, after: inspection</title><rect x="607.5" y="250.5" width="13.0" height="13.0" rx="2" fill="#f0d9ca" stroke="#ba500d" stroke-width="1.7"/>
+</g>
+<g><title>Officer 14, South office, after: inspection</title><rect x="639.5" y="250.5" width="13.0" height="13.0" rx="2" fill="#f0d9ca" stroke="#ba500d" stroke-width="1.7"/>
+</g>
+<g><title>Officer 15, South office, after: casework</title><polygon points="685.0,257.0 684.9,257.9 684.8,258.8 684.5,259.7 684.1,260.5 683.6,261.3 682.9,261.9 682.3,262.6 681.5,263.1 680.7,263.5 679.8,263.8 678.9,263.9 678.0,264.0 677.1,263.9 676.2,263.8 675.3,263.5 674.5,263.1 673.7,262.6 673.1,261.9 672.4,261.3 671.9,260.5 671.5,259.7 671.2,258.8 671.1,257.9 671.0,257.0 671.1,256.1 671.2,255.2 671.5,254.3 671.9,253.5 672.4,252.7 673.1,252.1 673.7,251.4 674.5,250.9 675.3,250.5 676.2,250.2 677.1,250.1 678.0,250.0 678.9,250.1 679.8,250.2 680.7,250.5 681.5,250.9 682.3,251.4 682.9,252.1 683.6,252.7 684.1,253.5 684.5,254.3 684.8,255.2 684.9,256.1" fill="#cbddee" stroke="#1266b1" stroke-width="1.7"/>
+</g>
+<g><title>Officer 16, South office, after: casework</title><polygon points="717.0,257.0 716.9,257.9 716.8,258.8 716.5,259.7 716.1,260.5 715.6,261.3 714.9,261.9 714.3,262.6 713.5,263.1 712.7,263.5 711.8,263.8 710.9,263.9 710.0,264.0 709.1,263.9 708.2,263.8 707.3,263.5 706.5,263.1 705.7,262.6 705.1,261.9 704.4,261.3 703.9,260.5 703.5,259.7 703.2,258.8 703.1,257.9 703.0,257.0 703.1,256.1 703.2,255.2 703.5,254.3 703.9,253.5 704.4,252.7 705.1,252.1 705.7,251.4 706.5,250.9 707.3,250.5 708.2,250.2 709.1,250.1 710.0,250.0 710.9,250.1 711.8,250.2 712.7,250.5 713.5,250.9 714.3,251.4 714.9,252.1 715.6,252.7 716.1,253.5 716.5,254.3 716.8,255.2 716.9,256.1" fill="#cbddee" stroke="#1266b1" stroke-width="1.7"/>
+</g>
+<g><title>Mark of Casework</title><polygon points="471.0,291.0 471.0,291.7 470.8,292.3 470.6,292.9 470.3,293.5 470.0,294.0 469.5,294.5 469.0,295.0 468.5,295.3 467.9,295.6 467.3,295.8 466.7,296.0 466.0,296.0 465.3,296.0 464.7,295.8 464.1,295.6 463.5,295.3 463.0,295.0 462.5,294.5 462.0,294.0 461.7,293.5 461.4,292.9 461.2,292.3 461.0,291.7 461.0,291.0 461.0,290.3 461.2,289.7 461.4,289.1 461.7,288.5 462.0,288.0 462.5,287.5 463.0,287.0 463.5,286.7 464.1,286.4 464.7,286.2 465.3,286.0 466.0,286.0 466.7,286.0 467.3,286.2 467.9,286.4 468.5,286.7 469.0,287.0 469.5,287.5 470.0,288.0 470.3,288.5 470.6,289.1 470.8,289.7 471.0,290.3" fill="#cbddee" stroke="#1266b1" stroke-width="1.6"/>
+</g>
+<g><title>Mark of Inspection</title><rect x="588.0" y="286.0" width="10.0" height="10.0" rx="1" fill="#f0d9ca" stroke="#ba500d" stroke-width="1.6"/>
+</g>
+<g><title>revised start</title><polygon points="143.5,514.0 143.5,514.6 143.4,515.1 143.2,515.7 142.9,516.2 142.6,516.6 142.2,517.1 141.8,517.4 141.3,517.7 140.8,518.0 140.3,518.2 139.8,518.3 139.2,518.3 138.6,518.3 138.1,518.2 137.6,518.0 137.1,517.7 136.6,517.4 136.2,517.1 135.8,516.6 135.5,516.2 135.2,515.7 135.0,515.1 134.9,514.6 134.9,514.0 134.9,513.5 135.0,512.9 135.2,512.4 135.5,511.9 135.8,511.4 136.2,511.0 136.6,510.6 137.1,510.3 137.6,510.0 138.1,509.9 138.6,509.7 139.2,509.7 139.8,509.7 140.3,509.9 140.8,510.0 141.3,510.3 141.8,510.6 142.2,511.0 142.6,511.4 142.9,511.9 143.2,512.4 143.4,512.9 143.5,513.5" fill="#1266b1" stroke="none" stroke-width="0"/>
+</g>
+<g><title>original start</title><rect x="241.0" y="510.0" width="8.0" height="8.0" rx="1" fill="#ba500d" stroke="none" stroke-width="0"/>
+</g>
+<g><title>Original</title>
+<text x="298.8" y="491.8" font-size="13" text-anchor="middle" fill="#15273c">Original</text>
+</g>
+<g><title>Revised</title>
+<text x="102.3" y="453.9" font-size="13" text-anchor="middle" fill="#15273c">Revised</text>
+</g>
+<g><title>HR</title><polygon points="468.0,440.0 467.9,441.7 467.6,443.4 467.0,445.0 466.3,446.5 465.3,447.9 464.2,449.2 462.9,450.3 461.5,451.3 460.0,452.0 458.4,452.6 456.7,452.9 455.0,453.0 453.3,452.9 451.6,452.6 450.0,452.0 448.5,451.3 447.1,450.3 445.8,449.2 444.7,447.9 443.7,446.5 443.0,445.0 442.4,443.4 442.1,441.7 442.0,440.0 442.1,438.3 442.4,436.6 443.0,435.0 443.7,433.5 444.7,432.1 445.8,430.8 447.1,429.7 448.5,428.7 450.0,428.0 451.6,427.4 453.3,427.1 455.0,427.0 456.7,427.1 458.4,427.4 460.0,428.0 461.5,428.7 462.9,429.7 464.2,430.8 465.3,432.1 466.3,433.5 467.0,435.0 467.6,436.6 467.9,438.3" fill="#e7f0f7" stroke="#1266b1" stroke-width="1.3"/>
+</g>
+<g><title>Decision maker HR</title>
+</g>
+<g><title>Operations</title><polygon points="584.0,440.0 583.9,441.7 583.6,443.4 583.0,445.0 582.3,446.5 581.3,447.9 580.2,449.2 578.9,450.3 577.5,451.3 576.0,452.0 574.4,452.6 572.7,452.9 571.0,453.0 569.3,452.9 567.6,452.6 566.0,452.0 564.5,451.3 563.1,450.3 561.8,449.2 560.7,447.9 559.7,446.5 559.0,445.0 558.4,443.4 558.1,441.7 558.0,440.0 558.1,438.3 558.4,436.6 559.0,435.0 559.7,433.5 560.7,432.1 561.8,430.8 563.1,429.7 564.5,428.7 566.0,428.0 567.6,427.4 569.3,427.1 571.0,427.0 572.7,427.1 574.4,427.4 576.0,428.0 577.5,428.7 578.9,429.7 580.2,430.8 581.3,432.1 582.3,433.5 583.0,435.0 583.6,436.6 583.9,438.3" fill="#f8eee7" stroke="#ba500d" stroke-width="1.3"/>
+</g>
+<g><title>Decision maker Operations</title>
+</g>
+<g><title>IT</title><polygon points="700.0,440.0 699.9,441.7 699.6,443.4 699.0,445.0 698.3,446.5 697.3,447.9 696.2,449.2 694.9,450.3 693.5,451.3 692.0,452.0 690.4,452.6 688.7,452.9 687.0,453.0 685.3,452.9 683.6,452.6 682.0,452.0 680.5,451.3 679.1,450.3 677.8,449.2 676.7,447.9 675.7,446.5 675.0,445.0 674.4,443.4 674.1,441.7 674.0,440.0 674.1,438.3 674.4,436.6 675.0,435.0 675.7,433.5 676.7,432.1 677.8,430.8 679.1,429.7 680.5,428.7 682.0,428.0 683.6,427.4 685.3,427.1 687.0,427.0 688.7,427.1 690.4,427.4 692.0,428.0 693.5,428.7 694.9,429.7 696.2,430.8 697.3,432.1 698.3,433.5 699.0,435.0 699.6,436.6 699.9,438.3" fill="#e6f2f0" stroke="#087b68" stroke-width="1.3"/>
+</g>
+<g><title>Decision maker IT</title>
+</g>
+<g><title>Shared outcome Service capacity</title><rect x="478.0" y="532.0" width="186.0" height="28.0" rx="4" fill="#f3f4f5" stroke="#9da4ad" stroke-width="1.3"/>
+<text x="571.0" y="550.5" font-size="13" text-anchor="middle" fill="#15273c">Service capacity</text>
+</g>
+<g><title>Person</title>
+<g transform="translate(445.00 430.00) scale(1.0000)" stroke-linecap="round" stroke-linejoin="round">
+<path d="M6.3 4A3.7 3.7 0 1 0 13.7 4A3.7 3.7 0 1 0 6.3 4Z" fill="#1266b1" stroke="none" stroke-width="0"/>
+<path d="M4 17V14Q4 8 10 8T16 14V17Z" fill="#1266b1" stroke="none" stroke-width="0"/>
+</g>
+</g>
+<g><title>Person</title>
+<g transform="translate(561.00 430.00) scale(1.0000)" stroke-linecap="round" stroke-linejoin="round">
+<path d="M6.3 4A3.7 3.7 0 1 0 13.7 4A3.7 3.7 0 1 0 6.3 4Z" fill="#ba500d" stroke="none" stroke-width="0"/>
+<path d="M4 17V14Q4 8 10 8T16 14V17Z" fill="#ba500d" stroke="none" stroke-width="0"/>
+</g>
+</g>
+<g><title>Person</title>
+<g transform="translate(677.00 430.00) scale(1.0000)" stroke-linecap="round" stroke-linejoin="round">
+<path d="M6.3 4A3.7 3.7 0 1 0 13.7 4A3.7 3.7 0 1 0 6.3 4Z" fill="#087b68" stroke="none" stroke-width="0"/>
+<path d="M4 17V14Q4 8 10 8T16 14V17Z" fill="#087b68" stroke="none" stroke-width="0"/>
+</g>
+</g>
+</svg>
