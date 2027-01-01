@@ -95,3 +95,7 @@ No row fails or is unchecked, so none needs closing. Three gaps do not change th
 1. **1.4 Also.** Add a test that adds a second primary poster to M2 after the scenario.
 2. **1.9 Also.** Add a test that calls `create_movie` through the service with `primaryPoster.fileName` and a missing `director`, then checks that no movie or poster is stored.
 3. **Scenario through the service.** Steps 17 to 20 are not run on SQLite. A dispatcher run of all 20 steps on `GraphStore` would show the rules on the real store.
+
+## Audit at `438af68`, 31 December 2026
+
+Made by an AI agent, not an independent human review. **The verdict above is unchanged and still belongs to the commit it names.** Every test this sheet cites is present, and the suites pass. The three gaps listed above were not closed. Line numbers in the evidence are those of the reviewed commit. A release needs this sheet filled in again at the release commit ([#22](https://github.com/DafrionTech/DigitalRust/issues/22)). See the [audit](README.md#audit-at-438af68-31-december-2026) for what was and was not checked.

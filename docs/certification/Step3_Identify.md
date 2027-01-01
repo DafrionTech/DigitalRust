@@ -75,3 +75,7 @@ Each change was made, the tests named were run, and the change was reverted with
 | 3.3 | shown | fails: `assembly::install` refuses a mismatched `build_digest`, where the rule asks for a warning, not a refusal |
 | 3.4 | shown | shown, but its build digest test does not notice a `build_digest()` that digests the wrong file |
 | 3.5 | shown | shown, with the defects named in its note and the anonymous case shown only by the `iam` unit test |
+
+## Audit at `438af68`, 31 December 2026
+
+Made by an AI agent, not an independent human review. **The verdict above is unchanged and still belongs to the commit it names.** Rule 3.3 still fails: `assembly::install` refuses a mismatched build. The generator half of 3.2 waits for [#31](https://github.com/DafrionTech/DigitalRust/issues/31). The defects noted on 3.4 (the test compares the digest with itself) and 3.5 (empty and duplicate tokens accepted) are still there. See the [audit](README.md#audit-at-438af68-31-december-2026) for what was and was not checked.

@@ -112,3 +112,7 @@ Also run, as part of these:
 | 2.10 | shown | **fails** | The description is not derived from, or checked against, what a component publishes; the acknowledgement's failure paths are untested; events with an empty source are resent forever |
 | 2.13 | shown | shown | Agreed; the note on a caller header trusted as sent was out of date |
 | Check 5 | shown | shown | Agreed; two processes on one host |
+
+## Audit at `438af68`, 31 December 2026
+
+Made by an AI agent, not an independent human review. **The verdict above is unchanged and still belongs to the commit it names.** Rule 2.10 is partly addressed: a dispatcher can declare its event types, and then the description is built from them and undeclared events are refused. Declaring is optional and no reference component does it, so the row still fails. A refused event is no longer resent forever. New finding on 2.14: against the real HTTP adapter, a component absent from a live peer gives a plain failure, not `holder_unavailable`. See the [audit](README.md#audit-at-438af68-31-december-2026) for what was and was not checked.
