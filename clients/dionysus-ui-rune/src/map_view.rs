@@ -33,6 +33,9 @@ const ZOOM: f64 = 0.5;
 /// Up to this width a map with packs leaves out what has no room beside its credit.
 const NARROW: f32 = 580.0;
 
+/// How far a mark and the name under it reach below its place, in points.
+const MARK: f32 = 46.0;
+
 /// Where a map looks, kept by the host.
 #[derive(Clone, Debug)]
 pub struct MapState {
@@ -47,6 +50,10 @@ pub struct MapState {
     pointer: Option<Place>,
     /// What lies over the map's edges, which nothing asked for should be under.
     margins: [f32; 4],
+    /// How high the map's own notices reach from its foot, 0 for none, and how high the last fit
+    /// took them to.
+    notices: f32,
+    cleared: f32,
     /// The closest level its ground allows.
     closest: f64,
     /// Whether the page behind the packs' credit is open.
@@ -59,7 +66,7 @@ pub struct MapState {
 
 impl Default for MapState {
     fn default() -> MapState {
-        MapState { camera: None, wanted: None, grab: None, pointer: None, margins: [56.0; 4], closest: MAX_LEVEL, #[cfg(feature = "map")] credit: Default::default(), #[cfg(feature = "map")] wrong: Default::default() }
+        MapState { camera: None, wanted: None, grab: None, pointer: None, margins: [56.0; 4], notices: 0.0, cleared: 0.0, closest: MAX_LEVEL, #[cfg(feature = "map")] credit: Default::default(), #[cfg(feature = "map")] wrong: Default::default() }
     }
 }
 
@@ -71,10 +78,34 @@ impl MapState {
 
     /// Shows all of `places`, now or as soon as the map has a size.
     pub fn show(&mut self, places: Vec<Place>) {
-        if let Some(c) = &mut self.camera {
-            *c = Camera::fit_in(c.size(), &places, self.margins);
-        }
         self.wanted = Some(places);
+        if let Some(c) = self.camera {
+            self.fit(c.size());
+        }
+    }
+
+    /// Shows what is wanted, clear of the margins and of the notices at the foot.
+    fn fit(&mut self, size: (f32, f32)) {
+        let [top, right, mut bottom, left] = self.margins;
+        if self.notices > 0.0 {
+            // On a map too low for both, the marks keep some room of their own.
+            bottom = (self.notices + MARK).min(size.1 - top - 2.0 * MARK).max(bottom);
+        }
+        self.cleared = self.notices;
+        self.camera = Some(Camera::fit_in(size, self.wanted.as_deref().unwrap_or_default(), [top, right, bottom, left]));
+    }
+
+    /// The notices reach `high` now. What a map says depends on where it looks, so only higher ones
+    /// fit it again: a fit that did away with its own reason would go on for ever.
+    #[cfg(feature = "map")]
+    fn noticed(&mut self, high: f32) {
+        self.notices = high;
+        if let Some(c) = self.camera
+            && self.wanted.is_some()
+            && high > self.cleared
+        {
+            self.fit(c.size());
+        }
     }
 
     /// Moves the map so that `place` is in the middle, at least at `level`.
@@ -129,11 +160,8 @@ impl MapState {
         }
         match &mut self.camera {
             Some(c) if c.size() == size && same => {}
-            Some(c) => match &self.wanted {
-                Some(places) => *c = Camera::fit_in(size, places, self.margins),
-                None => c.resize(size),
-            },
-            None => self.camera = Some(Camera::fit_in(size, self.wanted.as_deref().unwrap_or_default(), self.margins)),
+            Some(c) if self.wanted.is_none() => c.resize(size),
+            _ => self.fit(size),
         }
     }
 }
@@ -367,7 +395,7 @@ impl<'a, S: 'static> MapCanvas<'a, S> {
             e = e.children(self.packs_ground(c));
             let mut wrong = Vec::new();
             let (mut kept, notices) = (self.kept.clone(), self.notices(k, c, &mut wrong));
-            kept.extend(notices.iter().map(|n| n.1));
+            kept.extend(notices.iter().filter_map(|n| n.1));
             (kept, notices.map(|n| n.0), wrong)
         };
         #[cfg(feature = "map")]
@@ -606,8 +634,9 @@ mod packs {
 
         /// What the map has to say about its ground, over the credit's corner, and the box of its
         /// first line: that there is no map, what is wrong with a pack, and the landcover's credit.
-        /// What opens from it goes into `layer`.
-        pub(super) fn notices(&self, k: &Skin, c: &Camera, layer: &mut Vec<El>) -> Option<(El, Rect)> {
+        /// It tells the state how high it reaches, with nothing to say too. What opens from it goes
+        /// into `layer`.
+        pub(super) fn notices(&self, k: &Skin, c: &Camera, layer: &mut Vec<El>) -> Option<(El, Option<Rect>)> {
             let packs = self.packs?;
             let cover = cover(&packs.open, c);
             let missing = match packs.open[..] {
@@ -642,15 +671,18 @@ mod packs {
             if cover.landcover {
                 all.push(chip("landcover").w((w - 24.0).min(420.0)).child(text(LANDCOVER).font(small(400.0)).color(k.c.text_strong).wrap().w(0.0).grow(1.0)));
             }
+            let at = self.at.clone();
             if all.is_empty() {
-                return None;
+                // A place of its own, so that the next notice stands at once and does not grow out of it.
+                return Some((col().key("map-quiet").pin(None, None, Some(12.0), Some(38.0)).on_layout(move |s: &mut S, _| at(s).noticed(0.0)), None));
             }
             // A line that is pressed stands clear of the credit, which is pressed too.
             let low = if folded { TOUCH_TARGET } else { 38.0 };
             let notices = col().key("map-notices").pin(None, None, Some(12.0), Some(low)).gap(6.0).items_end().children(all);
+            let notices = notices.on_layout(move |s: &mut S, [_, _, _, h]| at(s).noticed(h + low));
             // No coordinate looks out from behind it.
             let wide = if cover.landcover { 432.0 } else if missing.is_some() { 200.0 } else { 372.0 };
-            Some((notices, Rect { x: w - wide, y: h - low - 26.0, w: wide, h: 26.0 }))
+            Some((notices, Some(Rect { x: w - wide, y: h - low - 26.0, w: wide, h: 26.0 })))
         }
 
         /// What is wrong with the packs as one line, which leaves the marks in sight; pressed, it says

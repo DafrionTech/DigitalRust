@@ -52,7 +52,9 @@ mod pressed;
 mod tiny_pack;
 pub mod render;
 pub mod settings;
-mod settings_page;
+/// Public for this package's own programs, which are crates of their own; not offered to others.
+#[doc(hidden)]
+pub mod settings_page;
 /// The Situational Awareness template: a map, what calls for help and how old each report is (ADR-036).
 pub mod situation_view;
 pub mod transport;

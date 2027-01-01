@@ -1,7 +1,9 @@
 #!/usr/bin/env bash
 # Regenerates evidence/ headless (no window): screenshots per scene, the keyboard walk, the trees.
 # Needs a Vulkan device (lavapipe is enough). Run from anywhere: bash evidence.sh
+# The pictures of a real map (ADR-037) need a pack with Halifax in it: bash evidence.sh PACK.pmtiles
 set -euo pipefail
+pack=${1:+$(realpath "$1")}
 cd "$(dirname "$0")"
 cargo build
 # Earlier data shows the time it was received; a fixed clock keeps those screenshots' bytes stable.
@@ -130,11 +132,30 @@ done
 # Situational Awareness (ADR-036): every scene of the invented exercise, and two in a narrow window.
 mkdir -p $e/situation
 for scene in exercise exercise-r3akt exercise-dafrion mayday mayday-r3akt silent drone out-of-reach out-of-reach-r3akt waiting empty grid layers search crowd; do
-  env -u DISPLAY -u WAYLAND_DISPLAY target/debug/dionysus-situation-gallery --scene $scene --bare --still --settle --snap $e/situation/$scene.png > /dev/null
+  env -u DISPLAY -u WAYLAND_DISPLAY target/debug/dionysus-situation-gallery --scene $scene --bare --still --config-dir "$cfg" --settle --snap $e/situation/$scene.png > /dev/null
 done
 for scene in exercise out-of-reach; do
-  env -u DISPLAY -u WAYLAND_DISPLAY target/debug/dionysus-situation-gallery --scene $scene --bare --still --size 420x860 --settle --snap $e/situation/$scene-narrow.png > /dev/null
+  env -u DISPLAY -u WAYLAND_DISPLAY target/debug/dionysus-situation-gallery --scene $scene --bare --still --size 420x860 --config-dir "$cfg" --settle --snap $e/situation/$scene-narrow.png > /dev/null
 done
+# The offline map (ADR-037): an invented exercise over the real Halifax, far out, close in and with the credit's page, dark and light, and on a phone. Tiles take real time to come. Last, as this build takes the place of the default one.
+if [ "$pack" ]; then
+  cargo build --features map --bin dionysus-situation-gallery
+  # Its data folder is empty: no pack of the person running this is on the map.
+  map() { out=$1; shift; env -u DISPLAY -u WAYLAND_DISPLAY XDG_DATA_HOME="$cfg" target/debug/dionysus-situation-gallery "$pack" --bare --still --realtime --at 8 --config-dir "$cfg" "$@" --settle --snap $e/situation/map-$out.png > /dev/null; }
+  for look in "" -light; do
+    map halifax$look --scene halifax$look
+    map far-out$look --scene far-out$look
+    map close-in$look --scene halifax$look --script $e/situation/map-close-in.json
+    map phone$look --scene halifax$look --size 375x812
+    map phone-far-out$look --scene far-out$look --size 375x812
+  done
+  map credit --scene halifax --script $e/situation/map-credit.json
+  map phone-credit-light --scene halifax-light --size 375x812 --script $e/situation/map-credit.json
+  echo "not a map pack" > "$cfg/cut.pmtiles"
+  map refused --scene halifax "$cfg/cut.pmtiles"
+fi
 # Visual certification (Phase 5): the reference screenshots in evidence/visual/ (tests/visual.rs).
 DUK_BLESS=1 cargo test --test visual
+# The same with the map feature: what the map says about its ground, and the Settings page's Maps section.
+DUK_BLESS=1 cargo test --features map --test visual
 cargo test 2>&1 | grep -E '^test |test result' > $e/tests.txt

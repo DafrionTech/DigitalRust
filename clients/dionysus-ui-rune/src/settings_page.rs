@@ -3,9 +3,61 @@
 //! offers; the shell and floorplans never branch on a theme.
 
 use crate::render::{Skin, Ui, hex, title};
-use crate::settings::Choice;
+use crate::settings::{Choice, Settings};
 use dionysus_theme::{Appearance, Density, Look, THEMES, TYPE, ThemeId};
-use rune::{El, LiveRegion, col, row, text};
+use rune::{Current, El, LiveRegion, TextStyle, col, row, text};
+
+/// A program that has the page: the client of a description, and the situation gallery.
+pub trait Host: 'static {
+    fn look(&self) -> Look;
+    fn settings(&self) -> &Settings;
+    fn settings_mut(&mut self) -> &mut Settings;
+    /// Applies `choice` and saves it.
+    fn choose(&mut self, choice: Choice);
+    #[cfg(feature = "map")]
+    fn maps(&self) -> &crate::map_packs::MapPacks;
+    #[cfg(feature = "map")]
+    fn maps_mut(&mut self) -> &mut crate::map_packs::MapPacks;
+}
+
+impl Host for Ui {
+    fn look(&self) -> Look {
+        self.look
+    }
+    fn settings(&self) -> &Settings {
+        &self.settings
+    }
+    fn settings_mut(&mut self) -> &mut Settings {
+        &mut self.settings
+    }
+    fn choose(&mut self, choice: Choice) {
+        Ui::choose(self, choice);
+    }
+    #[cfg(feature = "map")]
+    fn maps(&self) -> &crate::map_packs::MapPacks {
+        &self.maps
+    }
+    #[cfg(feature = "map")]
+    fn maps_mut(&mut self) -> &mut crate::map_packs::MapPacks {
+        &mut self.maps
+    }
+}
+
+/// The page with Back over it, as the shell shows it, for a program without the shell. Its
+/// questions go into `layer`.
+pub fn screen<S: Host>(s: &S, k: &Skin, layer: &mut Vec<El>) -> El {
+    #[cfg(feature = "map")]
+    map_dialogs(s, k, layer);
+    #[cfg(not(feature = "map"))]
+    let _ = layer;
+    crate::render::main(crumbs::<S>(k), page(s, k), k)
+}
+
+/// Settings sits over the view it was opened from; Back returns there.
+pub(crate) fn crumbs<S: Host>(k: &Skin) -> El {
+    let here = text("Settings").font(TextStyle::new(13.0, 600.0)).color(k.c.text_strong).current(Current::Location);
+    crate::render::crumb_bar(k).child(crate::render::back(|s: &mut S| s.settings_mut().open = false, k)).child(here)
+}
 
 /// One option of a choice on the Settings page: a radio button, the chosen one filled and edged
 /// in the accent (a change of shape too, not only of colour). `content` is drawn inside it;
@@ -50,10 +102,10 @@ fn swatch(t: ThemeId, appearance: Appearance) -> El {
 /// The Settings page: the standard function every client has, whatever its model. Appearance:
 /// the theme among all of `dionysus-theme`'s, the appearance where the theme has two, and the
 /// density. A choice applies at once and is saved for the next start.
-pub fn page(s: &Ui, k: &Skin) -> El {
-    let look = s.look;
+pub fn page<S: Host>(s: &S, k: &Skin) -> El {
+    let look = s.look();
     let mut page = col().key("settings-page").w_full().gap(k.s(20.0)).child(title("Settings", k));
-    if let Some(notice) = &s.settings.notice {
+    if let Some(notice) = &s.settings().notice {
         page = page.child(text(notice.clone()).key("settings-notice").font(k.ty(TYPE.body)).color(k.c.warning.fg).live_region(LiveRegion::Polite));
     }
     let group = |key: &str, label: &str| row().key(key.to_owned()).role("radiogroup").label(label.to_owned()).flex_wrap().gap(k.s(12.0));
@@ -70,7 +122,7 @@ pub fn page(s: &Ui, k: &Skin) -> El {
             .child(swatch(t, look.appearance))
             .child(text(t.name()).font(k.ty(TYPE.label)).color(k.c.text_strong))
             .child(k.caption(if chosen { format!("{kinds} · current") } else { kinds.clone() }));
-        themes = themes.child(option(format!("theme-{}", t.slug()), t.name(), chosen, content, k).description(kinds).on_press(move |s: &mut Ui| s.choose(Choice::Theme(t))));
+        themes = themes.child(option(format!("theme-{}", t.slug()), t.name(), chosen, content, k).description(kinds).on_press(move |s: &mut S| s.choose(Choice::Theme(t))));
     }
     let mut appearance = k.panel("appearance", "Appearance").child(k.overline("Theme", k.c.text_weak)).child(themes);
     if look.theme.appearances().len() > 1 {
@@ -78,16 +130,16 @@ pub fn page(s: &Ui, k: &Skin) -> El {
         for a in look.theme.appearances().iter().copied() {
             let name = if a == Appearance::Dark { "Dark" } else { "Light" };
             let content = text(name).font(k.ty(TYPE.label)).color(k.c.text_strong);
-            modes = modes.child(option(format!("appearance-{}", name.to_lowercase()), name, look.appearance == a, content, k).on_press(move |s: &mut Ui| s.choose(Choice::Appearance(a))));
+            modes = modes.child(option(format!("appearance-{}", name.to_lowercase()), name, look.appearance == a, content, k).on_press(move |s: &mut S| s.choose(Choice::Appearance(a))));
         }
         appearance = appearance.child(k.overline("Light or dark", k.c.text_weak)).child(modes);
     }
     let mut density = group("densities", "Density");
     for (d, name, about) in [(Density::Regular, "Comfortable", "Rows 40 points tall"), (Density::Dense, "Dense", "Rows 32 points tall, half the gaps")] {
         let content = col().gap(2.0).child(text(name).font(k.ty(TYPE.label)).color(k.c.text_strong)).child(k.caption(about));
-        density = density.child(option(format!("density-{}", name.to_lowercase()), name, look.density == d, content, k).description(about).on_press(move |s: &mut Ui| s.choose(Choice::Density(d))));
+        density = density.child(option(format!("density-{}", name.to_lowercase()), name, look.density == d, content, k).description(about).on_press(move |s: &mut S| s.choose(Choice::Density(d))));
     }
-    let kept = if s.settings.file.is_some() { "A choice applies at once and is kept for the next start of this application." } else { "A choice applies at once, for this run only: there is no configuration directory." };
+    let kept = if s.settings().file.is_some() { "A choice applies at once and is kept for the next start of this application." } else { "A choice applies at once, for this run only: there is no configuration directory." };
     let page = page.child(appearance.child(k.overline("Density", k.c.text_weak)).child(density).child(k.caption(kept)));
     #[cfg(feature = "map")]
     let page = page.child(maps::section(s, k));
@@ -102,7 +154,8 @@ pub(crate) use maps::dialogs as map_dialogs;
 mod maps {
     use crate::civil::Date;
     use crate::map_packs::name;
-    use crate::render::{Skin, Ui};
+    use super::Host;
+    use crate::render::Skin;
     use dionysus_map_pack::PackInfo;
     use dionysus_theme::TYPE;
     use dionysus_visualization::map::Place;
@@ -127,19 +180,19 @@ mod maps {
         format!("{day} · {size}")
     }
 
-    fn choose(s: &mut Ui, tx: &mut Tx) {
-        if s.maps.copying.is_some() {
+    fn choose<S: Host>(s: &mut S, tx: &mut Tx) {
+        if s.maps().copying.is_some() {
             return;
         }
         let options = FileDialogOptions { title: "Add a map".into(), ..FileDialogOptions::default() }.filter("Map packs", &["pmtiles"]);
-        tx.open_file(options, |s: &mut Ui, answer: FileDialogResult, _: &mut Tx| match answer {
-            Ok(Some(path)) => s.maps.add(path),
+        tx.open_file(options, |s: &mut S, answer: FileDialogResult, _: &mut Tx| match answer {
+            Ok(Some(path)) => s.maps_mut().add(path),
             Ok(None) => {}
-            Err(e) => s.maps.notice = Some(format!("The file chooser could not open: {e}")),
+            Err(e) => s.maps_mut().notice = Some(format!("The file chooser could not open: {e}")),
         });
     }
 
-    fn remove_button(file: &str, press: impl Fn(&mut Ui) + 'static, k: &Skin) -> El {
+    fn remove_button<S: Host>(file: &str, press: impl Fn(&mut S) + 'static, k: &Skin) -> El {
         Button::new(format!("Remove {file}…"))
             .control_size(ControlSize::ExtraLarge)
             .label_with(|font, ink| text("Remove…").font(font).color(ink))
@@ -149,8 +202,8 @@ mod maps {
             .has_popup(rune::HasPopup::Dialog)
     }
 
-    pub(super) fn section(s: &Ui, k: &Skin) -> El {
-        let maps = &s.maps;
+    pub(super) fn section<S: Host>(s: &S, k: &Skin) -> El {
+        let maps = s.maps();
         let about = |t: String| k.caption(t).wrap().wrap_anywhere();
         let named = |file: &str| text(file.to_owned()).font(k.ty(TYPE.label)).color(k.c.text_strong).wrap().wrap_anywhere();
         // Where there is no room beside the words, the button goes under them.
@@ -158,14 +211,14 @@ mod maps {
         let words = || col().w(240.0).grow(1.0).shrink().min_w(0.0).gap(k.s(2.0));
         let packs = maps.packs.open.iter().zip(&maps.packs.files).map(|(pack, path)| {
             let (file, path) = (name(path), path.clone());
-            let remove = remove_button(&file, move |s| s.maps.removing = Some(path.clone()), k);
+            let remove = remove_button(&file, move |s: &mut S| s.maps_mut().removing = Some(path.clone()), k);
             line(format!("map-{file}")).child(words().child(named(&file)).child(about(area(pack.info()))).child(about(date_and_size(pack.info())))).child(remove)
         });
         let refused = maps.packs.refused.iter().map(|(file, why)| {
             // The folder itself stands here when it cannot be read.
             let is_file = maps.folder.as_ref().is_some_and(|f| f.display().to_string() != *file);
             let shown = file.clone();
-            let remove = is_file.then(|| remove_button(file, move |s| s.maps.removing = s.maps.refused_file(&shown), k));
+            let remove = is_file.then(|| remove_button(file, move |s: &mut S| s.maps_mut().removing = s.maps().refused_file(&shown), k));
             line(format!("refused-{file}")).child(words().child(named(file)).child(text(format!("Cannot be used: {why}")).font(k.ty(TYPE.caption)).color(k.c.warning.fg).wrap().wrap_anywhere())).children(remove)
         });
         let mut list = packs.chain(refused).peekable();
@@ -179,33 +232,33 @@ mod maps {
             section = section.child(text(notice.clone()).key("maps-notice").font(k.ty(TYPE.body)).color(k.c.warning.fg).wrap().wrap_anywhere().live_region(LiveRegion::Polite));
         }
         // One copy at a time. Meanwhile the button keeps the focus and its place.
-        let add = Button::new("Add map…").control_size(ControlSize::ExtraLarge).disabled(maps.folder.is_none()).on_press_tx(choose).build(k).key("add-map").aria_disabled(maps.copying.is_some() || maps.folder.is_none()).press_on_return().has_popup(rune::HasPopup::Dialog);
+        let add = Button::new("Add map…").control_size(ControlSize::ExtraLarge).disabled(maps.folder.is_none()).on_press_tx(choose::<S>).build(k).key("add-map").aria_disabled(maps.copying.is_some() || maps.folder.is_none()).press_on_return().has_popup(rune::HasPopup::Dialog);
         let kept = if maps.folder.is_some() { "A map is a .pmtiles file. It is checked and copied into this application's data folder." } else { "Maps cannot be added: there is no data folder." };
         section.child(row().key("map-actions").w_full().child(add)).child(about(kept.into()))
     }
 
-    fn remove(s: &mut Ui, tx: &mut Tx) {
-        s.maps.confirm_remove();
+    fn remove<S: Host>(s: &mut S, tx: &mut Tx) {
+        s.maps_mut().confirm_remove();
         // The button the dialog came from is gone with its map.
         tx.focus_when_shown("add-map", tx.focus_visible());
     }
 
     /// Dialogs: removing a map deletes its file, and so does replacing it, so each waits for
     /// confirmation, as every delete that cannot be undone.
-    pub(crate) fn dialogs(s: &Ui, k: &Skin, layer: &mut Vec<El>) {
-        if let Some(path) = &s.maps.removing {
+    pub(crate) fn dialogs<S: Host>(s: &S, k: &Skin, layer: &mut Vec<El>) {
+        if let Some(path) = &s.maps().removing {
             let title = format!("Remove {}?", name(path));
-            question("remove-map", title, "This deletes the map's file from this device.", "Remove map", |s| s.maps.removing = None, remove, k, layer);
+            question("remove-map", title, "This deletes the map's file from this device.", "Remove map", |s: &mut S| s.maps_mut().removing = None, remove, k, layer);
         }
-        if let Some(path) = &s.maps.replacing {
+        if let Some(path) = &s.maps().replacing {
             let title = format!("Replace {}?", name(path));
             let about = "A map file of this name is already on this device. It is deleted once the new one is checked and copied.";
-            question("replace-map", title, about, "Replace map", |s| s.maps.replacing = None, |s, _| s.maps.confirm_replace(), k, layer);
+            question("replace-map", title, about, "Replace map", |s: &mut S| s.maps_mut().replacing = None, |s, _| s.maps_mut().confirm_replace(), k, layer);
         }
     }
 
     #[allow(clippy::too_many_arguments)]
-    fn question(key: &str, title: String, about: &str, yes: &str, keep: fn(&mut Ui), act: fn(&mut Ui, &mut Tx), k: &Skin, layer: &mut Vec<El>) {
+    fn question<S: Host>(key: &str, title: String, about: &str, yes: &str, keep: fn(&mut S), act: fn(&mut S, &mut Tx), k: &Skin, layer: &mut Vec<El>) {
         let actions = row()
             .w_full()
             .gap(k.s(8.0))

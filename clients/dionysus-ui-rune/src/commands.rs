@@ -9,6 +9,18 @@ use digitalrust_client_core::controller::Gesture;
 use digitalrust_client_core::view::ViewKind;
 use rune::{KeyEvent, Tx};
 
+/// The way to the Settings page.
+#[doc(hidden)]
+pub fn settings() -> Command {
+    Command::new("settings", "Settings").group("Page").icon(&icons::PAGE).also("theme appearance density")
+}
+
+/// The way back, where there is one.
+#[doc(hidden)]
+pub fn back(may: bool) -> Command {
+    Command::new("back", "Back").group("Page").also("previous").allowed(may)
+}
+
 /// What the person can go to and do from where they are.
 pub fn commands(s: &Ui) -> Vec<Command> {
     let page = |id: String, label: &str| Command::new(id, label).group("Page").icon(&icons::PAGE);
@@ -33,9 +45,9 @@ pub fn commands(s: &Ui) -> Vec<Command> {
     all.extend(kinds.iter().map(|k| Command::new(format!("new-{}", k.ty), format!("New {}", noun(k.ty))).group("Action").also("create add").allowed(may(k.client, "create"))));
     all.push(page("model".into(), "Model diagram"));
     if s.settings.enabled {
-        all.push(page("settings".into(), "Settings").also("theme appearance density"));
+        all.push(settings());
     }
-    all.push(Command::new("back", "Back").group("Page").also("previous").allowed(s.settings.open || s.app.client.can_go_back()));
+    all.push(back(s.settings.open || s.app.client.can_go_back()));
     all
 }
 
