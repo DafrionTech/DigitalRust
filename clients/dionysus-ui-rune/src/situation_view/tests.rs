@@ -219,3 +219,30 @@ fn every_control_changes_colour_while_it_is_pressed() {
         assert_eq!(crate::pressed::silent(&mut w.rt), Vec::<String>::new());
     }
 }
+
+/// ADR-037 decision 6: marks, calls for help and the grid never wait for a map.
+#[cfg(feature = "map")]
+#[test]
+fn what_is_reported_shows_with_a_map_with_none_and_outside_of_it() {
+    fn on_packs(h: &(Host, Vec<std::sync::Arc<Pack>>), _: &mut Cx<(Host, Vec<std::sync::Arc<Pack>>)>) -> El {
+        SituationView::new("situation", &h.0.s, &h.0.state, h.0.now, |h: &mut (Host, Vec<std::sync::Arc<Pack>>)| &mut h.0.state).packs(&h.1, &[]).build(&still())
+    }
+    let dir = std::env::temp_dir().join(format!("dionysus-situation-{}", std::process::id()));
+    let pack = |name: &str, bounds| vec![std::sync::Arc::new(Pack::open(&crate::tiny_pack::write(&dir, name, bounds, "4.15.2")).expect("a pack"))];
+    for (packs, says) in [(Vec::new(), "No map on this device"), (pack("elsewhere", [-66.5, 43.3, -59.6, 47.1]), "No map here"), (pack("island", [-20.5, -32.5, -19.5, -31.5]), "© OpenStreetMap contributors")] {
+        let mut state = SituationState::default();
+        state.update(&exercise(), NOW);
+        let host = Host { s: exercise(), state, now: NOW, base: island(), done: Vec::new() };
+        let mut w = window((host, packs), on_packs, |_, _, _| false);
+        w.rt.set_viewport((1240.0, 800.0), 1.0);
+        w.wait(0.2);
+        assert!(w.shows(says), "{says}: {:#?}", w.drawn());
+        let keys: Vec<String> = w.rt.elements().iter().filter_map(|e| e.key.as_ref().map(|k| k.to_string())).collect();
+        for call in ["mark-t-heron", "call-t-heron"] {
+            assert!(keys.iter().any(|k| k == call), "{says}, {call}: {keys:?}");
+        }
+        assert!(w.shows("32.00° S"), "{says}: the grid");
+        assert_eq!(crate::pressed::silent(&mut w.rt), Vec::<String>::new());
+    }
+    std::fs::remove_dir_all(dir).expect("remove the packs");
+}

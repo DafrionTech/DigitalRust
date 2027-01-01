@@ -10,8 +10,8 @@
 
 use std::f64::consts::TAU;
 use std::path::Path;
-use std::sync::Mutex;
 use std::sync::atomic::{AtomicUsize, Ordering::Relaxed};
+use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
 use dionysus_map_galileo::{MAP_SLOT, MapCompositor};
@@ -283,7 +283,7 @@ fn main() {
     });
     let window = app.handle();
     let map = MapCompositor::new(
-        vec![pack()],
+        vec![Arc::new(pack())],
         |s: &Ui| s.camera.map(|c| (c, s.look)),
         move || window.update(|_, _| ()),
     )

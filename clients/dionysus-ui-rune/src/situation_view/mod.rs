@@ -27,6 +27,8 @@ pub use symbols::symbol;
 use crate::components::{Badge, BadgeTone, Lens, Segment, Size, TextFieldState, ToggleGroup, Weight, figures, glyph, pressable, ring, small, small_button, ui};
 use crate::map_view::{MapCanvas, MapState, dashes};
 use crate::render::Skin;
+#[cfg(feature = "map")]
+use dionysus_map_pack::{Pack, Refusal};
 use dionysus_visualization::map::{BaseMap, Camera, Place, Tile};
 use dionysus_visualization::situation::{Freshness, Item, Layer, Link, Mark, Reach, Severity, Situation, Zone, age, marks, names, overlap};
 use dionysus_visualization::{Point, Rect, pt};
@@ -147,6 +149,8 @@ pub struct SituationView<'a, S> {
     at: Lens<S, SituationState>,
     base: Option<&'a BaseMap>,
     tiles: Option<TileSource>,
+    #[cfg(feature = "map")]
+    packs: Option<crate::map_view::Packs<'a>>,
     actions: Vec<Act<S>>,
 }
 
@@ -181,7 +185,7 @@ impl<'a, S: 'static> SituationView<'a, S> {
     /// `now` is the time in seconds since 1970; the host wakes at [`Situation::next_change`] to
     /// give it again. `key` is unique in the window.
     pub fn new(key: impl Into<String>, s: &'a Situation, state: &'a SituationState, now: f64, at: impl Fn(&mut S) -> &mut SituationState + 'static) -> Self {
-        SituationView { key: key.into(), s, state, now, at: Rc::new(at), base: None, tiles: None, actions: Vec::new() }
+        SituationView { key: key.into(), s, state, now, at: Rc::new(at), base: None, tiles: None, #[cfg(feature = "map")] packs: None, actions: Vec::new() }
     }
 
     /// The ground as shapes; without it, and without tiles, the map has a grid alone.
@@ -193,6 +197,13 @@ impl<'a, S: 'static> SituationView<'a, S> {
     /// The ground as pictures, as [`MapCanvas::tiles`] takes them.
     pub fn tiles(mut self, side: f32, deepest: u8, credit: impl Into<String>, get: impl Fn(Tile) -> Option<Pixels> + 'static) -> Self {
         self.tiles = Some((side, deepest, credit.into(), Box::new(get)));
+        self
+    }
+
+    /// The ground as open map packs, and what did not open, as [`MapCanvas::packs`] takes them.
+    #[cfg(feature = "map")]
+    pub fn packs(mut self, packs: &'a [std::sync::Arc<Pack>], refused: &'a [(String, Refusal)]) -> Self {
+        self.packs = Some(crate::map_view::Packs { open: packs, refused });
         self
     }
 
@@ -284,6 +295,10 @@ impl<'a, S: 'static> SituationView<'a, S> {
         }
         if let Some((side, deepest, credit, get)) = self.tiles.take() {
             m = m.tiles(side, deepest, credit, get);
+        }
+        #[cfg(feature = "map")]
+        if let Some(p) = &self.packs {
+            m = m.packs(p.open, p.refused);
         }
         if let Some(c) = self.state.map.camera() {
             let (over, kept) = self.over(k, c);

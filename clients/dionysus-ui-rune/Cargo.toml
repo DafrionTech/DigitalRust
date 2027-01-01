@@ -13,10 +13,16 @@ license = "EPL-2.0"
 publish = false
 default-run = "dionysus-ui-rune"
 
+[features]
+# The offline map (ADR-037 decision 2): off, so that an application without a map does not get it.
+map = ["dep:dionysus-map-pack", "dep:dionysus-map-galileo"]
+
 [lints.rust]
 unsafe_code = "forbid"
 
 [dependencies]
+dionysus-map-pack = { path = "crates/dionysus-map-pack", optional = true }
+dionysus-map-galileo = { path = "crates/dionysus-map-galileo", optional = true }
 digitalrust-core = { path = "../../crates/digitalrust-core" }
 dionysus-theme = { path = "crates/dionysus-theme" }
 dionysus-visualization = { path = "crates/dionysus-visualization" }

@@ -1246,6 +1246,8 @@ dependencies = [
  "digitalrust-core",
  "digitalrust-runtime",
  "digitalrust-view",
+ "dionysus-map-galileo",
+ "dionysus-map-pack",
  "dionysus-theme",
  "dionysus-visualization",
  "png 0.18.1",

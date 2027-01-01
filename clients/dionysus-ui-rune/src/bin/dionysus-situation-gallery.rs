@@ -5,6 +5,12 @@
 //!
 //! The clock runs from the exercise's own moment, so reports turn old while it is open. The bar
 //! at the foot cuts the link, brings it back with a new picture and changes the theme.
+//!
+//! With `--features map` it takes map packs, which it reads where they are:
+//! `cargo run --release --features map --bin dionysus-situation-gallery -- PACK.pmtiles …`. The
+//! exercise then plays in the middle of the first one; the people in it stay invented. Without a
+//! pack or a scene it shows that there is no map. Headless, a pack's tiles take real time to come:
+//! `-- PACK.pmtiles --scene halifax --bare --still --realtime --at 3 --settle --snap out.png`.
 
 #![forbid(unsafe_code)]
 
@@ -16,12 +22,24 @@ use dionysus_visualization::map::{BaseMap, Place};
 use dionysus_visualization::situation::example::{NOW, exercise, island};
 use dionysus_visualization::situation::{Item, Layer, Link, Severity, Situation};
 use rune::{AppSpec, Cx, El, Tx, col, el, row, text};
+#[cfg(feature = "map")]
+use {
+    dionysus_map_pack::{Pack, Refusal},
+    dionysus_theme::Appearance,
+    dionysus_ui_rune::map_view::install,
+    std::sync::{Arc, OnceLock},
+};
 
 struct Gallery {
     look: Look,
     s: Situation,
     state: SituationState,
     base: Option<BaseMap>,
+    /// Where the exercise plays, in degrees north and east of its island.
+    moved: (f64, f64),
+    /// The ground is these packs; none while the host says nothing of packs.
+    #[cfg(feature = "map")]
+    packs: Option<&'static Packs>,
     /// Seconds since the exercise's moment.
     passed: f64,
     bar: bool,
@@ -29,11 +47,78 @@ struct Gallery {
     said: String,
 }
 
+/// The packs that opened, and those that did not: their names and why.
+#[cfg(feature = "map")]
+#[derive(Default)]
+struct Packs {
+    open: Vec<Arc<Pack>>,
+    refused: Vec<(String, Refusal)>,
+}
+
+/// What the command line names. It is opened once, for the window and for what draws it.
+#[cfg(feature = "map")]
+fn packs() -> &'static Packs {
+    static PACKS: OnceLock<Packs> = OnceLock::new();
+    PACKS.get_or_init(|| {
+        let mut packs = Packs::default();
+        let mut args = rune::extra_args().iter();
+        while let Some(arg) = args.next() {
+            if ["--look", "--config-dir"].contains(&arg.as_str()) {
+                args.next();
+            } else if !arg.starts_with("--") {
+                let path = std::path::Path::new(arg);
+                match Pack::open(path) {
+                    Ok(pack) => packs.open.push(Arc::new(pack)),
+                    Err(why) => packs.refused.push((path.file_name().unwrap_or_default().to_string_lossy().into_owned(), why)),
+                }
+            }
+        }
+        packs
+    })
+}
+
 impl Gallery {
     fn new() -> Gallery {
-        let mut g = Gallery { look: Look::new(ThemeId::Yara, ThemeId::Yara.appearances()[0]), s: Situation::default(), state: SituationState::default(), base: Some(island()), passed: 0.0, bar: true, said: String::new() };
+        let mut g = Gallery { look: Look::new(ThemeId::Yara, ThemeId::Yara.appearances()[0]), s: Situation::default(), state: SituationState::default(), base: Some(island()), moved: (0.0, 0.0), #[cfg(feature = "map")] packs: None, passed: 0.0, bar: true, said: String::new() };
         g.arrives(exercise());
         g
+    }
+
+    /// `place` of the island, where the exercise plays now.
+    fn at(&self, place: Place) -> Place {
+        Place::new(place.lat() + self.moved.0, place.lon() + self.moved.1).expect("on the earth")
+    }
+
+    fn exercise(&self) -> Situation {
+        let mut s = exercise();
+        for i in &mut s.items {
+            i.place = i.place.map(|p| self.at(p));
+            i.trail.iter_mut().for_each(|p| *p = self.at(*p));
+        }
+        s.zones.iter_mut().flat_map(|z| &mut z.ring).for_each(|p| *p = self.at(*p));
+        s
+    }
+
+    /// The exercise, on the packs' ground and around `middle`.
+    #[cfg(feature = "map")]
+    fn play_at(&mut self, lat: f64, lon: f64) {
+        (self.base, self.packs, self.moved) = (None, Some(packs()), (lat + 32.0, lon + 20.0));
+        self.state = SituationState::default();
+        self.arrives(self.exercise());
+    }
+
+    /// Dafrion, the exercise over Halifax.
+    #[cfg(feature = "map")]
+    fn halifax(&mut self, appearance: Appearance) {
+        self.look = Look::new(ThemeId::Dafrion, appearance);
+        self.play_at(44.65, -63.57);
+    }
+
+    /// From so far out that the map's woods and built areas are ESA WorldCover's.
+    #[cfg(feature = "map")]
+    fn far_out(&mut self, appearance: Appearance) {
+        self.halifax(appearance);
+        self.state.map.show([-66.0, -61.0].map(|lon| Place::new(44.65, lon).expect("Nova Scotia")).into());
     }
 
     fn now(&self) -> f64 {
@@ -79,7 +164,7 @@ const SCENES: &[(&str, Scene)] = &[
     // A call for help picked: its trail, how exact it is and what can be done.
     ("mayday", |g| {
         g.pick("t-heron");
-        g.state.map.look_at(Place::new(-31.966, -20.034).expect("near the island"), 13.6);
+        g.state.map.look_at(g.at(Place::new(-31.966, -20.034).expect("near the island")), 13.6);
     }),
     ("mayday-r3akt", |g| {
         g.theme(ThemeId::R3akt);
@@ -117,9 +202,9 @@ const SCENES: &[(&str, Scene)] = &[
     ("search", |g| g.state.find("search 1")),
     // Far more than fits: 400 people over 90 km, grouped until the map comes closer.
     ("crowd", |g| {
-        let mut next = exercise();
+        let mut next = g.exercise();
         for n in 0..400u32 {
-            let place = Place::new(-32.0, -20.0).expect("the island").along(f64::from(n) * 137.508, 45_000.0 * (f64::from(n) / 400.0).sqrt());
+            let place = g.at(Place::new(-32.0, -20.0).expect("the island")).along(f64::from(n) * 137.508, 45_000.0 * (f64::from(n) / 400.0).sqrt());
             let ago = f64::from(n % 17) * 60.0;
             next.items.push(Item { stale_after: Some(NOW - ago + 600.0), ..Item::new(format!("c-{n}"), Layer::Team, dionysus_visualization::situation::Symbol::Person, format!("Walker {n}"), Some(place), NOW - ago) });
         }
@@ -127,6 +212,23 @@ const SCENES: &[(&str, Scene)] = &[
         g.state = SituationState::default();
         g.arrives(next);
     }),
+    // ADR-037's states. These need no pack:
+    #[cfg(feature = "map")]
+    ("no-map", |g| {
+        static NONE: Packs = Packs { open: Vec::new(), refused: Vec::new() };
+        (g.base, g.packs) = (None, Some(&NONE));
+    }),
+    // and these show the packs on the command line, from where they have no map to close in.
+    #[cfg(feature = "map")]
+    ("outside", |g| g.play_at(-32.0, -20.0)),
+    #[cfg(feature = "map")]
+    ("halifax", |g| g.halifax(Appearance::Dark)),
+    #[cfg(feature = "map")]
+    ("halifax-light", |g| g.halifax(Appearance::Light)),
+    #[cfg(feature = "map")]
+    ("far-out", |g| g.far_out(Appearance::Dark)),
+    #[cfg(feature = "map")]
+    ("far-out-light", |g| g.far_out(Appearance::Light)),
 ];
 
 fn init() -> Gallery {
@@ -137,6 +239,14 @@ fn init() -> Gallery {
     }
     g.look.motion.energy_saving = args.iter().any(|a| a == "--still");
     g.bar = !args.iter().any(|a| a == "--bare");
+    #[cfg(feature = "map")]
+    if let Some(first) = packs().open.first() {
+        let [west, south, east, north] = first.info().bounds;
+        g.play_at((south + north) / 2.0, (west + east) / 2.0);
+    } else if !packs().refused.is_empty() || !std::env::args().any(|a| a == "--scene") {
+        // `--scene` is Rune's own flag, so it is not among `extra_args`.
+        (g.base, g.packs) = (None, Some(packs()));
+    }
     g
 }
 
@@ -148,6 +258,10 @@ fn view(g: &Gallery, cx: &mut Cx<Gallery>) -> El {
     let mut v = SituationView::new("situation", &g.s, &g.state, g.now(), |g: &mut Gallery| &mut g.state);
     if let Some(b) = &g.base {
         v = v.base(b);
+    }
+    #[cfg(feature = "map")]
+    if let Some(p) = g.packs {
+        v = v.packs(&p.open, &p.refused);
     }
     // The gallery's host allows a message, forbids closing and has not heard about the third.
     let team = g.state.selected().is_some_and(|id| id.starts_with("t-"));
@@ -203,5 +317,8 @@ static RAN: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
 
 fn main() {
     let spec = AppSpec { scenes: SCENES, poll: Some(poll), ..AppSpec::new("Situational awareness", (1240.0, 800.0), init, view) };
-    rune::App::new(spec).run();
+    let app = rune::App::new(spec);
+    #[cfg(feature = "map")]
+    let app = install(app, packs().open.clone(), |g: &Gallery| (&g.state.map, g.look)).expect("threads to read tiles on");
+    app.run();
 }

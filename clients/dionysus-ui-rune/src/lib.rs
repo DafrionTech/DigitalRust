@@ -44,6 +44,9 @@ pub mod picture;
 #[cfg(test)]
 #[path = "bin/dionysus-components-gallery/pressed.rs"]
 mod pressed;
+#[cfg(all(test, feature = "map"))]
+#[path = "../tests/common/tiny_pack.rs"]
+mod tiny_pack;
 pub mod render;
 pub mod settings;
 mod settings_page;

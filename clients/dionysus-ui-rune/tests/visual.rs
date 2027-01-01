@@ -5,6 +5,10 @@
 //! `DUK_BLESS=1 cargo test --test visual` writes the captures in place of the committed ones.
 //! Needs a Vulkan device (lavapipe is enough).
 
+#[cfg(feature = "map")]
+#[path = "common/tiny_pack.rs"]
+mod tiny_pack;
+
 use std::path::{Path, PathBuf};
 use std::process::Command;
 use std::sync::Mutex;
@@ -225,6 +229,27 @@ const COMPONENTS: [&str; 88] = [
 /// The Situational Awareness template (ADR-036), its clock held at the exercise's moment.
 const SITUATIONS: [&str; 6] = ["exercise", "exercise-r3akt", "mayday-r3akt", "out-of-reach", "drone", "empty"];
 
+/// With the `map` feature (ADR-037): the same scenes on the neutral ground, and what the map says
+/// without a pack, outside of one and of a refused one. The packs hold no tile: what Galileo draws of a
+/// real one is in `evidence/situation/map-*.png`.
+#[cfg(feature = "map")]
+fn situations(packs: &Path) -> Vec<(String, &'static str, Vec<String>)> {
+    let pack = |name: &str, schema: &str| tiny_pack::write(packs, name, [-66.5, 43.3, -59.6, 47.1], schema).to_string_lossy().into_owned();
+    let (good, old) = (pack("nova-scotia", "4.15.2"), pack("old-harbour", "3.7.0"));
+    let scene = |name: String, scene: &str, more: &[&str]| (name, env!("CARGO_BIN_EXE_dionysus-situation-gallery"), ["--scene", scene, "--bare", "--still"].iter().chain(more).map(|a| a.to_string()).collect());
+    let mut all: Vec<_> = SITUATIONS.iter().map(|s| scene(format!("situation-map-{s}"), s, &[])).collect();
+    all.push(scene("situation-map-no-map".into(), "no-map", &[]));
+    all.push(scene("situation-map-outside".into(), "outside", &[&good]));
+    all.push(scene("situation-map-refused".into(), "outside", &[&good, &old]));
+    all.push(scene("situation-map-outside-narrow".into(), "outside", &[&good, &old, "--size", "375x812"]));
+    all
+}
+
+#[cfg(not(feature = "map"))]
+fn situations(_: &Path) -> Vec<(String, &'static str, Vec<String>)> {
+    SITUATIONS.iter().map(|&scene| (format!("situation-{scene}"), env!("CARGO_BIN_EXE_dionysus-situation-gallery"), ["--scene", scene, "--bare", "--still"].map(String::from).into())).collect()
+}
+
 fn capture(exe: &str, args: &[&str], out: &Path) {
     // An empty configuration directory of its own: no saved setting of the person running the
     // tests changes a capture, and no capture writes into theirs.
@@ -275,7 +300,9 @@ fn reference_screenshots_are_stable() {
     let fresh: PathBuf = std::env::temp_dir().join(format!("duk-visual-{}", std::process::id()));
     std::fs::create_dir_all(if bless { &committed } else { &fresh }).unwrap();
     let galleries = GALLERIES.iter().map(|&(name, exe, scene)| (name.to_owned(), exe, vec!["--scene", scene]));
-    let situations = SITUATIONS.iter().map(|&scene| (format!("situation-{scene}"), env!("CARGO_BIN_EXE_dionysus-situation-gallery"), vec!["--scene", scene, "--bare", "--still"]));
+    let packs = std::env::temp_dir().join(format!("duk-visual-packs-{}", std::process::id()));
+    let situations = situations(&packs);
+    let situations = situations.iter().map(|(name, exe, args)| (name.clone(), *exe, args.iter().map(String::as_str).collect()));
     let components = COMPONENTS.iter().map(|&item| {
         let mut args = vec!["--item", item, "--look", "enterprise", "--light", "--still", "--size", "640x900"];
         // These two are nothing until they are open.
@@ -309,6 +336,7 @@ fn reference_screenshots_are_stable() {
         }
     });
     let report = report.into_inner().unwrap();
+    let _ = std::fs::remove_dir_all(&packs);
     assert!(report.is_empty(), "screenshots changed beyond tolerance; rerun with DUK_BLESS=1 if intended:\n{}", report.join("\n"));
     let _ = std::fs::remove_dir_all(&fresh);
 }

@@ -101,7 +101,7 @@ impl<S: 'static> MapCompositor<S> {
     /// # Errors
     /// When the operating system gives no threads to read tiles on.
     pub fn new(
-        packs: Vec<Pack>,
+        packs: Vec<Arc<Pack>>,
         shown: impl Fn(&S) -> Option<(Camera, Look)> + 'static,
         wake: impl Fn() + Send + Sync + 'static,
     ) -> std::io::Result<Self> {
@@ -112,7 +112,7 @@ impl<S: 'static> MapCompositor<S> {
             ))
         });
         Ok(MapCompositor {
-            packs: packs.into_iter().map(Arc::new).collect(),
+            packs,
             shown: Box::new(shown),
             redraw: Redraw {
                 wanted: Arc::default(),
@@ -232,7 +232,11 @@ impl Gpu {
             });
         Gpu {
             key: f.device_key(),
-            map: Map::new(view(&now), layers(packs, redraw, side, &now), None),
+            map: Map::new(
+                view(&now.camera, now.size, now.scale),
+                layers(packs, redraw, side, &now),
+                None,
+            ),
             texture: bind(f.device, &layout, &renderer),
             renderer,
             side,
@@ -262,7 +266,7 @@ impl Gpu {
         }
         // Without its messenger: the map would ask for another frame on every move.
         self.map.set_messenger(None::<Redraw>);
-        self.map.set_view(view(&now));
+        self.map.set_view(view(&now.camera, now.size, now.scale));
         self.map.set_messenger(Some(redraw.clone()));
         if was.colours != now.colours {
             self.renderer
@@ -271,7 +275,7 @@ impl Gpu {
         if self.side != side {
             self.side = side;
             self.map = Map::new(
-                view(&now),
+                view(&now.camera, now.size, now.scale),
                 layers(packs, redraw, side, &now),
                 Some(Box::new(redraw.clone())),
             );
@@ -284,8 +288,7 @@ impl Gpu {
             }
         }
         for (i, pack) in packs.iter().enumerate() {
-            // Far out from a pack's first level its tiles are specks, thousands to a window.
-            if now.camera.level() + 2.0 < f64::from(pack.info().min_zoom) {
+            if too_far(pack, &now.camera) {
                 self.map.layers_mut().hide(i);
             } else {
                 self.map.layers_mut().show(i);
@@ -380,15 +383,56 @@ fn pipeline(
 }
 
 /// The camera as Galileo's view: the same middle and the same metres to a device pixel.
-fn view(d: &Drawn) -> MapView {
-    let middle = d.camera.centre();
-    let points = 512.0 * d.camera.level().exp2();
+fn view(camera: &Camera, size: (u32, u32), scale: f32) -> MapView {
+    let middle = camera.centre();
+    let points = 512.0 * camera.level().exp2();
     MapView::new(
         &GeoPoint2d::latlon(middle.lat(), middle.lon()),
-        TAU * EQUATOR / points / f64::from(d.scale),
+        TAU * EQUATOR / points / f64::from(scale),
     )
-    .with_size(Size::new(f64::from(d.size.0), f64::from(d.size.1)))
-    .with_dpi_scale_factor(d.scale)
+    .with_size(Size::new(f64::from(size.0), f64::from(size.1)))
+    .with_dpi_scale_factor(scale)
+}
+
+/// Far out from a pack's first level its tiles are specks, thousands to a window: not drawn.
+fn too_far(pack: &Pack, camera: &Camera) -> bool {
+    camera.level() + 2.0 < f64::from(pack.info().min_zoom)
+}
+
+/// What the packs draw under a camera, for the words that go with the map.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct Cover {
+    /// Whether a pack reaches the middle of the window. Its tiles are whole, so far out it reaches
+    /// past its bounds.
+    pub middle: bool,
+    /// Whether tiles of the levels with landcover show, whose makers want their own credit.
+    pub landcover: bool,
+}
+
+/// The last level with the landcover layer.
+const LANDCOVER: u32 = 7;
+
+/// What `packs` draw under `camera`. Reads no tile.
+pub fn cover(packs: &[Arc<Pack>], camera: &Camera) -> Cover {
+    let size = camera.size();
+    let size = (size.0.round() as u32, size.1.round() as u32);
+    let mut cover = Cover::default();
+    for pack in packs.iter().filter(|p| !too_far(p, camera)) {
+        let schema = schema(pack, tile_side(size, 1.0));
+        let Some(z) = schema
+            .iter_tiles(&view(camera, size, 1.0))
+            .and_then(|mut tiles| Some(tiles.next()?.z))
+        else {
+            continue;
+        };
+        let [west, south, east, north] = pack.info().bounds;
+        let (low, high) = (tile_at(north, west, z), tile_at(south, east, z));
+        let middle = camera.centre();
+        let (x, y) = tile_at(middle.lat(), middle.lon(), z);
+        cover.middle |= (low.0..=high.0).contains(&x) && (low.1..=high.1).contains(&y);
+        cover.landcover |= z <= LANDCOVER;
+    }
+    cover
 }
 
 /// How many points wide a tile is at most on screen. 1024 shows level 12's tiles from camera level
@@ -406,6 +450,34 @@ fn tile_side(size: (u32, u32), scale: f32) -> u32 {
     }
 }
 
+/// The tile of level `z` a place lies in, eastward and southward.
+fn tile_at(lat: f64, lon: f64, z: u32) -> (i64, i64) {
+    let n = f64::from(z).exp2();
+    let y = 0.5 - lat.clamp(-EDGE, EDGE).to_radians().tan().asinh() / TAU;
+    (
+        ((lon / 360.0 + 0.5) * n).floor() as i64,
+        (y * n).floor() as i64,
+    )
+}
+
+/// The eastern or southern end of a pack, `end` metres from the map's corner, moved outward by at
+/// most a few kilometres. Galileo takes an end less than a tenth of a pixel past any whole pixel for
+/// the edge of a tile and leaves out the last tile, which far out is all of the pack.
+fn past_whole_pixels(mut end: f64, side: u32, levels: std::ops::RangeInclusive<u8>) -> f64 {
+    let world = TAU * EQUATOR;
+    let short = |end: f64| {
+        levels.clone().find_map(|z| {
+            let pixel = world / f64::from(side) / f64::from(z).exp2();
+            let past = (end / pixel).fract();
+            (past < 0.1).then_some((0.11 - past) * pixel)
+        })
+    };
+    while let Some(more) = short(end).filter(|_| end < world - 1.0) {
+        end += more;
+    }
+    end
+}
+
 fn schema(pack: &Pack, side: u32) -> TileSchema {
     let info = pack.info();
     let [west, south, east, north] = info.bounds;
@@ -418,9 +490,16 @@ fn schema(pack: &Pack, side: u32) -> TileSchema {
             .expect("inside Web Mercator")
     };
     let (low, high) = (corner(south, west), corner(north, east));
+    let half = TAU * EQUATOR / 2.0;
+    let end = |metres: f64| past_whole_pixels(metres + half, side, info.min_zoom..=info.max_zoom);
     TileSchemaBuilder::web_mercator(u32::from(info.min_zoom)..=u32::from(info.max_zoom))
         .rect_tile_size(side)
-        .tile_bounds(Rect::new(low.x(), low.y(), high.x(), high.y()))
+        .tile_bounds(Rect::new(
+            low.x(),
+            half - end(-low.y()),
+            end(high.x()) - half,
+            high.y(),
+        ))
         .build()
         .expect("an opened pack has levels and an area")
 }
@@ -476,7 +555,7 @@ mod tests {
                 size: (w, h),
                 scale,
             };
-            let galileo = view(&now);
+            let galileo = view(&now.camera, now.size, now.scale);
             for (x, y) in [(0.0, 0.0), (0.5, 0.5), (0.9, 0.2), (1.0, 1.0)] {
                 let at = pt(x * size.0, y * size.1);
                 let place = camera.to_place(at);
@@ -490,6 +569,24 @@ mod tests {
                     off <= 1.0,
                     "scale {scale} level {level} at {x},{y}: {off} px"
                 );
+            }
+        }
+    }
+
+    /// Without the nudge Galileo draws none of Nova Scotia at level 5: its eastern end is there
+    /// 0.08 pixels past a whole one.
+    #[test]
+    fn no_level_loses_a_packs_last_tiles() {
+        let world = TAU * EQUATOR;
+        for side in [1024, 2048] {
+            for i in 0..2_000 {
+                let end = world * f64::from(i) / 2_000.3;
+                let moved = past_whole_pixels(end, side, 0..=15);
+                assert!((0.0..8_000.0).contains(&(moved - end)), "{end}: {moved}");
+                for z in 0..=15 {
+                    let pixel = world / f64::from(side) / f64::from(z).exp2();
+                    assert!((moved / pixel).fract() >= 0.1, "{end} at level {z}");
+                }
             }
         }
     }

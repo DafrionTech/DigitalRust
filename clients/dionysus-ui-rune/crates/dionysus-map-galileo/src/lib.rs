@@ -6,4 +6,4 @@ mod style;
 mod tiles;
 
 pub use colours::Colours;
-pub use ground::{MAP_SLOT, MapCompositor};
+pub use ground::{Cover, MAP_SLOT, MapCompositor, cover};
