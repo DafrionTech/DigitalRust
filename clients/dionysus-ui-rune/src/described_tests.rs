@@ -927,20 +927,27 @@ fn the_maps_section_lists_the_packs_and_says_what_cannot_be_used() {
         tiny_pack::write(maps, "nova-scotia", NOVA_SCOTIA, "4.15.2");
         tiny_pack::write(maps, "old-harbour", NOVA_SCOTIA, "3.7.0");
     });
-    for words in ["nova-scotia.pmtiles", "From 43.3000° N, 66.5000° W to 47.1000° N, 59.6000° W", "Map data of 2026-12-31 · 1 kB", "Button Remove nova-scotia.pmtiles…", "old-harbour.pmtiles", "Cannot be used: not a Protomaps basemap 4 pack: \"old-harbour\" version 3.7.0"] {
+    for words in ["nova-scotia.pmtiles", "From 43.3000° N, 66.5000° W to 47.1000° N, 59.6000° W", "Map data of 2026-12-31 · 1 kB", "Button Remove nova-scotia.pmtiles…", "old-harbour.pmtiles", "Button Remove old-harbour.pmtiles…", "Cannot be used: not a Protomaps basemap 4 pack: \"old-harbour\" version 3.7.0"] {
         assert!(shows(&rt, words), "{words}: {:#?}", names(&rt));
     }
     assert!(!shows(&rt, "No map on this device"));
     for e in rt.elements().iter().filter(|e| e.role == "button" && e.label.as_ref().is_some_and(|l| l.contains("map…") || l.starts_with("Remove"))) {
         assert!(e.rect[3] >= dionysus_theme::TOUCH_TARGET, "{:?} is {:?}", e.label, e.rect);
     }
-    for dir in [dir, one] {
+
+    // A folder that cannot be read is said, and is no file to remove.
+    let (rt, unread) = with_maps("unread", |maps| {
+        std::fs::create_dir_all(maps.parent().unwrap()).unwrap();
+        std::fs::write(maps, "not a folder").unwrap();
+    });
+    assert!(shows(&rt, "Cannot be used") && !shows(&rt, "Button Remove"), "{:#?}", names(&rt));
+    for dir in [dir, one, unread] {
         let _ = std::fs::remove_dir_all(dir);
     }
 }
 
 /// Add map… opens the chooser; the copy runs beside the window and is said to; then the pack is
-/// listed. A cancellation does nothing, and a file that is no pack says why.
+/// listed. A cancellation does nothing, and a file whose name is there already asks first.
 #[cfg(feature = "map")]
 #[test]
 fn a_map_is_added_through_the_file_chooser() {
@@ -986,11 +993,38 @@ fn a_map_is_added_through_the_file_chooser() {
         press(&mut rt, Key::Tab);
     }
     press(&mut rt, Key::Enter);
-    rt.resolve_file_dialog(Some(picked)).unwrap();
-    rt.frame(1.0 / 60.0);
-    finish(&mut rt);
+    let old = rt.state.maps.packs.open[0].clone();
+    crate::tiny_pack::write(&dir.join("stick"), "nova-scotia", [0.0, 0.0, 1.0, 1.0], "4.15.2");
+    let settled = |rt: &mut Runtime<Ui>| (0..30).for_each(|_| settle(rt));
+    rt.resolve_file_dialog(Some(picked.clone())).unwrap();
+    settled(&mut rt);
+    for words in ["Replace nova-scotia.pmtiles?", "A map file of this name is already on this device. It is deleted once the new one is checked and copied.", "Button Keep", "Button Replace map"] {
+        assert!(shows(&rt, words), "{words}: {:#?}", names(&rt));
+    }
+    // Escape keeps, as Keep does.
+    press(&mut rt, Key::Escape);
+    settled(&mut rt);
+    assert!(rt.state.maps.replacing.is_none() && rt.state.maps.copying.is_none() && std::sync::Arc::ptr_eq(&old, &rt.state.maps.packs.open[0]));
     assert_eq!(focused(&rt), "button Add map…");
-    assert!(shows(&rt, "nova-scotia.pmtiles was not added: a map file of this name is already on this device."), "{:#?}", names(&rt));
+
+    for answer in ["button Keep", "button Replace map"] {
+        press(&mut rt, Key::Enter);
+        rt.resolve_file_dialog(Some(picked.clone())).unwrap();
+        settled(&mut rt);
+        for _ in 0..10 {
+            if focused(&rt) == answer {
+                break;
+            }
+            press(&mut rt, Key::Tab);
+        }
+        assert_eq!(focused(&rt), answer);
+        press(&mut rt, Key::Enter);
+        finish(&mut rt);
+        settled(&mut rt);
+        assert_eq!(focused(&rt), "button Add map…", "after {answer}");
+        assert_eq!(std::sync::Arc::ptr_eq(&old, &rt.state.maps.packs.open[0]), answer == "button Keep");
+    }
+    assert!(shows(&rt, "From 0.0000° N, 0.0000° E to 1.0000° N, 1.0000° E") && !shows(&rt, "Replace nova-scotia"), "{:#?}", names(&rt));
     std::fs::remove_dir_all(dir).unwrap();
 }
 
@@ -1001,6 +1035,7 @@ fn a_map_is_removed_once_confirmed() {
     let (mut rt, dir) = with_maps("remove", |maps| {
         crate::tiny_pack::write(maps, "a", [0.0, 0.0, 1.0, 1.0], "4.15.2");
         crate::tiny_pack::write(maps, "nova-scotia", NOVA_SCOTIA, "4.15.2");
+        crate::tiny_pack::write(maps, "old-harbour", NOVA_SCOTIA, "3.7.0");
     });
     let file = dir.join("maps/nova-scotia.pmtiles");
     click(&mut rt, "Remove nova-scotia.pmtiles…");
@@ -1031,6 +1066,18 @@ fn a_map_is_removed_once_confirmed() {
     assert_eq!((rt.state.maps.packs.files.len(), rt.state.maps.packs.open[0].info().bounds), (1, [0.0, 0.0, 1.0, 1.0]));
     assert!(!shows(&rt, "nova-scotia") && shows(&rt, "a.pmtiles"), "{:#?}", names(&rt));
     assert_eq!(focused(&rt), "button Add map…", "the keyboard is not sent back to the top");
+
+    // The same for a file that cannot be used.
+    click(&mut rt, "Remove old-harbour.pmtiles…");
+    assert!(shows(&rt, "Remove old-harbour.pmtiles?") && shows(&rt, "This deletes the map's file from this device."), "{:#?}", names(&rt));
+    click(&mut rt, "Keep");
+    assert!(dir.join("maps/old-harbour.pmtiles").exists() && shows(&rt, "Cannot be used"));
+    for _ in 0..30 {
+        settle(&mut rt);
+    }
+    click(&mut rt, "Remove old-harbour.pmtiles…");
+    click(&mut rt, "Remove map");
+    assert!(!dir.join("maps/old-harbour.pmtiles").exists() && !shows(&rt, "Cannot be used"), "{:#?}", names(&rt));
     std::fs::remove_dir_all(dir).unwrap();
 }
 

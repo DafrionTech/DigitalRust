@@ -196,7 +196,7 @@ impl Ui {
         // What the scene before made up.
         #[cfg(feature = "map")]
         {
-            (self.maps.copying, self.maps.removing) = (None, None);
+            (self.maps.copying, self.maps.removing, self.maps.replacing) = (None, None, None);
         }
         (crate::SCENES[i].1)(self);
     }
@@ -608,7 +608,7 @@ pub fn view(s: &Ui, cx: &mut Cx<Ui>) -> El {
         .child(status_bar(s, k));
     delete_dialog(s, k, &mut layer);
     #[cfg(feature = "map")]
-    crate::settings_page::remove_map_dialog(s, k, &mut layer);
+    crate::settings_page::map_dialogs(s, k, &mut layer);
     CommandPalette::new("commands", &s.palette, |s: &mut Ui| &mut s.palette, || crate::commands::commands(s)).on_run(|s, id, _| crate::commands::run(s, id)).build(k, &mut layer);
     Toasts::new("toasts", &s.toasts, |s: &mut Ui| &mut s.toasts).on_action(|s, id, _| s.app.undo(id)).with_keys().build(k, &mut layer);
     rune_kit::root(body, layer)

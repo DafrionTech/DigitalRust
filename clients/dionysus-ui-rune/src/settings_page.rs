@@ -95,7 +95,7 @@ pub fn page(s: &Ui, k: &Skin) -> El {
 }
 
 #[cfg(feature = "map")]
-pub(crate) use maps::remove_dialog as remove_map_dialog;
+pub(crate) use maps::dialogs as map_dialogs;
 
 /// The Maps section (ADR-037 decision 7): the packs on this device, adding one and removing one.
 #[cfg(feature = "map")]
@@ -139,6 +139,16 @@ mod maps {
         });
     }
 
+    fn remove_button(file: &str, press: impl Fn(&mut Ui) + 'static, k: &Skin) -> El {
+        Button::new(format!("Remove {file}…"))
+            .control_size(ControlSize::ExtraLarge)
+            .label_with(|font, ink| text("Remove…").font(font).color(ink))
+            .on_press(press)
+            .build(k)
+            .press_on_return()
+            .has_popup(rune::HasPopup::Dialog)
+    }
+
     pub(super) fn section(s: &Ui, k: &Skin) -> El {
         let maps = &s.maps;
         let about = |t: String| k.caption(t).wrap().wrap_anywhere();
@@ -148,16 +158,16 @@ mod maps {
         let words = || col().w(240.0).grow(1.0).shrink().min_w(0.0).gap(k.s(2.0));
         let packs = maps.packs.open.iter().zip(&maps.packs.files).map(|(pack, path)| {
             let (file, path) = (name(path), path.clone());
-            let remove = Button::new(format!("Remove {file}…"))
-                .control_size(ControlSize::ExtraLarge)
-                .label_with(|font, ink| text("Remove…").font(font).color(ink))
-                .on_press(move |s: &mut Ui| s.maps.removing = Some(path.clone()))
-                .build(k)
-                .press_on_return()
-                .has_popup(rune::HasPopup::Dialog);
+            let remove = remove_button(&file, move |s| s.maps.removing = Some(path.clone()), k);
             line(format!("map-{file}")).child(words().child(named(&file)).child(about(area(pack.info()))).child(about(date_and_size(pack.info())))).child(remove)
         });
-        let refused = maps.packs.refused.iter().map(|(file, why)| line(format!("refused-{file}")).child(words().child(named(file)).child(text(format!("Cannot be used: {why}")).font(k.ty(TYPE.caption)).color(k.c.warning.fg).wrap().wrap_anywhere())));
+        let refused = maps.packs.refused.iter().map(|(file, why)| {
+            // The folder itself stands here when it cannot be read.
+            let is_file = maps.folder.as_ref().is_some_and(|f| f.display().to_string() != *file);
+            let shown = file.clone();
+            let remove = is_file.then(|| remove_button(file, move |s| s.maps.removing = s.maps.refused_file(&shown), k));
+            line(format!("refused-{file}")).child(words().child(named(file)).child(text(format!("Cannot be used: {why}")).font(k.ty(TYPE.caption)).color(k.c.warning.fg).wrap().wrap_anywhere())).children(remove)
+        });
         let mut list = packs.chain(refused).peekable();
         let shown = if list.peek().is_some() { col().key("map-list").w_full().gap(k.s(16.0)).role("list").label("Maps on this device").children(list) } else { about("No map on this device.".into()) };
         let mut section = k.panel("maps", "Maps").child(shown);
@@ -180,22 +190,33 @@ mod maps {
         tx.focus_when_shown("add-map", tx.focus_visible());
     }
 
-    /// Dialog: removing a map deletes its file, so it waits for confirmation, as every delete that
-    /// cannot be undone.
-    pub(crate) fn remove_dialog(s: &Ui, k: &Skin, layer: &mut Vec<El>) {
-        let Some(path) = &s.maps.removing else { return };
-        let file = name(path);
+    /// Dialogs: removing a map deletes its file, and so does replacing it, so each waits for
+    /// confirmation, as every delete that cannot be undone.
+    pub(crate) fn dialogs(s: &Ui, k: &Skin, layer: &mut Vec<El>) {
+        if let Some(path) = &s.maps.removing {
+            let title = format!("Remove {}?", name(path));
+            question("remove-map", title, "This deletes the map's file from this device.", "Remove map", |s| s.maps.removing = None, remove, k, layer);
+        }
+        if let Some(path) = &s.maps.replacing {
+            let title = format!("Replace {}?", name(path));
+            let about = "A map file of this name is already on this device. It is deleted once the new one is checked and copied.";
+            question("replace-map", title, about, "Replace map", |s| s.maps.replacing = None, |s, _| s.maps.confirm_replace(), k, layer);
+        }
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    fn question(key: &str, title: String, about: &str, yes: &str, keep: fn(&mut Ui), act: fn(&mut Ui, &mut Tx), k: &Skin, layer: &mut Vec<El>) {
         let actions = row()
             .w_full()
             .gap(k.s(8.0))
             .child(col().grow(1.0))
-            .child(Button::new("Keep").control_size(ControlSize::Large).on_press(|s: &mut Ui| s.maps.removing = None).build(k).press_on_return())
-            .child(Button::new("Remove map").variant(ButtonVariant::Danger).control_size(ControlSize::Large).on_press_tx(remove).build(k).press_on_return());
-        Dialog::new("remove-map", format!("Remove {file}?"))
-            .description("This deletes the map's file from this device.")
+            .child(Button::new("Keep").control_size(ControlSize::Large).on_press(keep).build(k).press_on_return())
+            .child(Button::new(yes).variant(ButtonVariant::Danger).control_size(ControlSize::Large).on_press_tx(act).build(k).press_on_return());
+        Dialog::new(key, title)
+            .description(about)
             .open(true)
             .fit()
-            .on_close(|s: &mut Ui| s.maps.removing = None)
+            .on_close(keep)
             .child(col().gap(k.s(12.0)).padding(k.s(22.0)).w_full().child(actions))
             .build(k, layer);
     }

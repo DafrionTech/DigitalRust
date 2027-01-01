@@ -69,7 +69,7 @@ fn set() -> Vec<(String, Vec<&'static str>)> {
     // ADR-037: the Settings page's Maps section, over an empty data folder and over `kept_maps`.
     #[cfg(feature = "map")]
     for (look, appearance) in [("dafrion-dark", "dark"), ("dafrion-light", "light")] {
-        for (state, scene) in [("maps-empty", "settings"), ("maps", "settings"), ("maps-copying", "maps-copying"), ("maps-remove", "maps-remove")] {
+        for (state, scene) in [("maps-empty", "settings"), ("maps", "settings"), ("maps-copying", "maps-copying"), ("maps-remove", "maps-remove"), ("maps-replace", "maps-replace")] {
             set.push((format!("{look}-{state}"), vec!["--appearance", appearance, "--scene", scene, "--energy-saving", "--size", "1000x1240"]));
         }
     }

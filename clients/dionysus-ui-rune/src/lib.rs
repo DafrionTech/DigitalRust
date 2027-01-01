@@ -362,7 +362,7 @@ pub const SCENES: &[(&str, Scene)] = &[
         s.settings.open = true;
         s.look = settings::apply(s.look, &s.settings.saved, settings::Choice::Theme(ThemeId::Yara));
     }),
-    // ADR-037: a pack on its way into the data folder, and the question before one is deleted.
+    // ADR-037: a pack on its way into the data folder, and the questions before one is deleted or replaced.
     #[cfg(feature = "map")]
     ("maps-copying", |s| {
         settle(s);
@@ -374,6 +374,12 @@ pub const SCENES: &[(&str, Scene)] = &[
         settle(s);
         s.settings.open = true;
         s.maps.removing = s.maps.packs.files.first().cloned();
+    }),
+    #[cfg(feature = "map")]
+    ("maps-replace", |s| {
+        settle(s);
+        s.settings.open = true;
+        s.maps.replacing = s.maps.packs.files.first().cloned();
     }),
 ];
 
