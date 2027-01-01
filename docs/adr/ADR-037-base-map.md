@@ -216,7 +216,10 @@ With a pack as the ground the closest level is 17 (see Consequences). The credit
 **Owner decisions 2027-01-01, on the Maps section:** each application keeps its own packs folder. Adding a file
 whose name is already there asks "Replace?"; the old file goes only after the new one is checked and copied. A
 file in the folder that cannot be used also has "Remove…". The section shows in every application built with
-`map`. Settings are one general Dionysus settings page, and Maps is a section of it.
+`map`. Settings are one general Dionysus settings page, and Maps is a section of it. Every Dionysus
+program that shows a map, the situation gallery included, must be able to open that page; there is no button for
+it on the map itself. When the map fits everything in view it also leaves room for a problem notice, so marks
+start clear of it. A tile of which only some layers are bad stays silent: Galileo draws the rest.
 
 **Differs from the text above:** the pinned commit is dated 2026-11-08, not 2026-11-06. Galileo keeps about 25
 tiles a layer, not configurable, so a large window takes coarser tiles. The evidence's "this machine has none"
