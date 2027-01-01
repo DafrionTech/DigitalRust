@@ -1,0 +1,28 @@
+# ADR-037 decision 2: the adapter #190 asks for. Galileo's vector tile loader over packs, its style
+# from the Dionysus theme, and the Rune compositor that fills the map's slot.
+[package]
+name = "dionysus-map-galileo"
+version = "0.0.0"
+edition = "2024"
+license = "EPL-2.0"
+publish = false
+
+[lints.rust]
+unsafe_code = "forbid"
+
+[dependencies]
+dionysus-map-pack = { path = "../dionysus-map-pack" }
+dionysus-theme = { path = "../dionysus-theme" }
+dionysus-visualization = { path = "../dionysus-visualization" }
+# ADR-037 decision 1: main at 2026-11-06, the first Galileo on Rune's wgpu 30. `image`: main does not
+# compile without it. `fontconfig-dlopen`: Rune loads fontconfig at run time, and both must agree.
+galileo = { git = "https://github.com/Maximkaaa/galileo", rev = "6bd45868da9ba97a4a117b491714a01f1a842da6", default-features = false, features = ["wgpu", "rustybuzz", "image", "fontconfig-dlopen"] }
+# Names the tile type in Galileo's loader trait; Galileo does not re-export it.
+galileo-mvt = { git = "https://github.com/Maximkaaa/galileo", rev = "6bd45868da9ba97a4a117b491714a01f1a842da6" }
+# The client's pinned Rune; bump together with it.
+rune = { git = "https://github.com/anomalyco/rune", rev = "c8424ac797a2a7097a3530607c9ecadef37deec6" }
+# Galileo spawns its tile work on the tokio runtime it is called in, and brings none. Both versions
+# are the ones Galileo and Rune already lock.
+tokio = { version = "1", default-features = false, features = ["rt-multi-thread"] }
+# Rune's `Compositor` hands out wgpu's types and does not re-export them.
+wgpu = { version = "~30.0.1", default-features = false }

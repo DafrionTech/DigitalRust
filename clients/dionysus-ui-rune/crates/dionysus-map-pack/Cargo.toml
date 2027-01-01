@@ -1,0 +1,23 @@
+# ADR-037 decision 2: opens an offline map pack (PMTiles 3, Protomaps basemap schema 4), says what
+# it is and answers a tile's bytes. No renderer, no socket.
+[package]
+name = "dionysus-map-pack"
+version = "0.0.0"
+edition = "2024"
+license = "EPL-2.0"
+publish = false
+
+[lints.rust]
+unsafe_code = "forbid"
+
+[dependencies]
+# For the header, the directories and the tile numbering. Not its `PmTilesReader`: that unpacks with
+# no upper limit, so a hostile pack could fill the memory.
+pmtiles = { version = "0.28.1", default-features = false }
+# In the lockfile already: `pmtiles` takes directories as `Bytes`, and flate2 with this backend.
+bytes = "1"
+flate2 = { version = "1", default-features = false, features = ["zlib-rs"] }
+serde_json = "1"
+
+[dev-dependencies]
+tempfile = "3"

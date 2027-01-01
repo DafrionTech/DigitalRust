@@ -147,6 +147,8 @@ pub struct SituationView<'a, S> {
     at: Lens<S, SituationState>,
     base: Option<&'a BaseMap>,
     tiles: Option<TileSource>,
+    #[cfg(feature = "map")]
+    packs: Option<&'a crate::map_packs::Packs>,
     actions: Vec<Act<S>>,
 }
 
@@ -181,7 +183,7 @@ impl<'a, S: 'static> SituationView<'a, S> {
     /// `now` is the time in seconds since 1970; the host wakes at [`Situation::next_change`] to
     /// give it again. `key` is unique in the window.
     pub fn new(key: impl Into<String>, s: &'a Situation, state: &'a SituationState, now: f64, at: impl Fn(&mut S) -> &mut SituationState + 'static) -> Self {
-        SituationView { key: key.into(), s, state, now, at: Rc::new(at), base: None, tiles: None, actions: Vec::new() }
+        SituationView { key: key.into(), s, state, now, at: Rc::new(at), base: None, tiles: None, #[cfg(feature = "map")] packs: None, actions: Vec::new() }
     }
 
     /// The ground as shapes; without it, and without tiles, the map has a grid alone.
@@ -193,6 +195,13 @@ impl<'a, S: 'static> SituationView<'a, S> {
     /// The ground as pictures, as [`MapCanvas::tiles`] takes them.
     pub fn tiles(mut self, side: f32, deepest: u8, credit: impl Into<String>, get: impl Fn(Tile) -> Option<Pixels> + 'static) -> Self {
         self.tiles = Some((side, deepest, credit.into(), Box::new(get)));
+        self
+    }
+
+    /// The ground as map packs, as [`MapCanvas::packs`] takes them.
+    #[cfg(feature = "map")]
+    pub fn packs(mut self, packs: &'a crate::map_packs::Packs) -> Self {
+        self.packs = Some(packs);
         self
     }
 
@@ -284,6 +293,10 @@ impl<'a, S: 'static> SituationView<'a, S> {
         }
         if let Some((side, deepest, credit, get)) = self.tiles.take() {
             m = m.tiles(side, deepest, credit, get);
+        }
+        #[cfg(feature = "map")]
+        if let Some(p) = self.packs {
+            m = m.packs(p);
         }
         if let Some(c) = self.state.map.camera() {
             let (over, kept) = self.over(k, c);

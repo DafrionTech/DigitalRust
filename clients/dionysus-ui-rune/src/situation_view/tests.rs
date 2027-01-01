@@ -219,3 +219,85 @@ fn every_control_changes_colour_while_it_is_pressed() {
         assert_eq!(crate::pressed::silent(&mut w.rt), Vec::<String>::new());
     }
 }
+
+/// ADR-037 decision 6: marks, calls for help and the grid never wait for a map.
+#[cfg(feature = "map")]
+#[test]
+fn what_is_reported_shows_with_a_map_with_none_and_outside_of_it() {
+    use crate::map_packs::Packs;
+    fn on_packs(h: &(Host, Packs), _: &mut Cx<(Host, Packs)>) -> El {
+        SituationView::new("situation", &h.0.s, &h.0.state, h.0.now, |h: &mut (Host, Packs)| &mut h.0.state).packs(&h.1).build(&still())
+    }
+    let dir = std::env::temp_dir().join(format!("dionysus-situation-{}", std::process::id()));
+    let pack = |name: &str, bounds| Packs::read([crate::tiny_pack::write(&dir, name, bounds, "4.15.2")]);
+    for (packs, says) in [(Packs::default(), "No map on this device"), (pack("elsewhere", [-66.5, 43.3, -59.6, 47.1]), "No map here"), (pack("island", [-20.5, -32.5, -19.5, -31.5]), "© OpenStreetMap contributors")] {
+        let mut state = SituationState::default();
+        state.update(&exercise(), NOW);
+        let host = Host { s: exercise(), state, now: NOW, base: island(), done: Vec::new() };
+        let mut w = window((host, packs), on_packs, |_, _, _| false);
+        w.rt.set_viewport((1240.0, 800.0), 1.0);
+        w.wait(0.2);
+        assert!(w.shows(says), "{says}: {:#?}", w.drawn());
+        let keys: Vec<String> = w.rt.elements().iter().filter_map(|e| e.key.as_ref().map(|k| k.to_string())).collect();
+        for call in ["mark-t-heron", "call-t-heron"] {
+            assert!(keys.iter().any(|k| k == call), "{says}, {call}: {keys:?}");
+        }
+        assert!(w.shows("32.00° S"), "{says}: the grid");
+        assert_eq!(crate::pressed::silent(&mut w.rt), Vec::<String>::new());
+    }
+    std::fs::remove_dir_all(dir).expect("remove the packs");
+}
+
+/// ADR-037: a fit leaves the map's notices clear of every mark and its name, and without one it is
+/// what it was.
+#[cfg(feature = "map")]
+#[test]
+fn what_the_map_shows_starts_clear_of_its_notices() {
+    use crate::map_packs::Packs;
+    use dionysus_map_pack::Refusal;
+    fn on_packs(h: &(Host, Packs), _: &mut Cx<(Host, Packs)>) -> El {
+        SituationView::new("situation", &h.0.s, &h.0.state, h.0.now, |h: &mut (Host, Packs)| &mut h.0.state).packs(&h.1).build(&still())
+    }
+    let dir = std::env::temp_dir().join(format!("dionysus-situation-clear-{}", std::process::id()));
+    let pack = |name: &str, bounds| Packs::read([crate::tiny_pack::write(&dir, name, bounds, "4.15.2")]);
+    let refused = |n: usize| (0..n).map(|n| (format!("old-harbour-{n}.pmtiles"), Refusal::Schema("\"old-harbour\" version 3.7.0".into()))).collect::<Vec<_>>();
+    let island = || pack("island", [-21.0, -33.0, -19.0, -31.0]);
+    let elsewhere = || pack("elsewhere", [-66.5, 43.3, -59.6, 47.1]);
+    for (width, height) in [(375.0, 812.0), (700.0, 900.0), (1240.0, 800.0)] {
+        for (packs, n) in [(island(), 0), (island(), 1), (island(), 5), (elsewhere(), 0), (elsewhere(), 1), (elsewhere(), 5), (Packs::default(), 0), (Packs::default(), 1)] {
+            let at = format!("{width} wide, {} open, {n} refused", packs.files.len());
+            let mut state = SituationState::default();
+            state.update(&exercise(), NOW);
+            let host = Host { s: exercise(), state, now: NOW, base: BaseMap::default(), done: Vec::new() };
+            let mut w = window((host, Packs { refused: refused(n), ..packs }), on_packs, |_, _, _| false);
+            w.rt.set_viewport((width, height), 1.0);
+            w.wait(1.0);
+            let all = w.rt.elements();
+            let rect = |e: &rune::ElementInfo| Rect { x: e.rect[0], y: e.rect[1], w: e.rect[2], h: e.rect[3] };
+            let notice = all.iter().find(|e| !e.exiting && e.key.as_deref() == Some("map-notices")).map(rect);
+            let state = &w.rt.state.0.state.map;
+            let camera = *state.camera().expect("laid out");
+            assert_eq!(notice.is_some(), w.shows("No map") || n > 0, "{at}");
+            if notice.is_none() {
+                // The room for the switches, folded or open.
+                let before = [84.0, 108.0].map(|top| Camera::fit_in(camera.size(), &exercise().places(NOW), [top, 72.0, 72.0, 56.0]));
+                assert!(before.contains(&camera), "{at}: {camera:?}");
+            }
+            let names: Vec<String> = exercise().items.iter().map(|i| i.name.clone()).collect();
+            let map = all.iter().find(|e| e.key.as_deref() == Some("map")).map(rect).expect("the map");
+            let on_it = |e: &&rune::ElementInfo| {
+                let mark = e.key.as_deref().is_some_and(|k| k.starts_with("mark-") || k.starts_with("group-"));
+                let name = e.text.as_ref().is_some_and(|t| t.ends_with(" silent") || names.iter().any(|n| t.starts_with(n.as_str())));
+                (mark || name) && e.path.contains("/map/")
+            };
+            let marks: Vec<_> = all.iter().filter(on_it).collect();
+            assert!(marks.len() > 10, "{at}: {}", marks.len());
+            for e in marks {
+                let r = rect(e);
+                assert!(!notice.is_some_and(|n| overlap(&r, &n)), "{at}: {:?} {:?} {r:?} under {notice:?}", e.key, e.text);
+                assert!(r.y >= map.y && r.y + r.h <= map.y + map.h, "{at}: {r:?} on {map:?}");
+            }
+        }
+    }
+    std::fs::remove_dir_all(dir).expect("remove the packs");
+}

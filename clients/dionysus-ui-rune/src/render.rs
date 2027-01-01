@@ -54,6 +54,9 @@ pub struct Ui {
     /// The Settings standard function: whether its page is open, and the saved choices. Like
     /// `look`, no controller, descriptor or gesture sees it.
     pub settings: Settings,
+    /// The map packs in the application's data folder (ADR-037).
+    #[cfg(feature = "map")]
+    pub maps: crate::map_packs::MapPacks,
     /// The images values point at (`Display::Image`), per location for the session.
     pub pictures: Pictures,
     /// Opens the file chooser of a file field ([`native_chooser`]; tests put a fake here).
@@ -101,6 +104,8 @@ impl Ui {
             link: LinkEntry::default(),
             calendar: None,
             settings,
+            #[cfg(feature = "map")]
+            maps: Default::default(),
             pictures: Pictures::default(),
             chooser: native_chooser,
             file_problem: None,
@@ -116,7 +121,9 @@ impl Ui {
     pub fn reset(&mut self, app: State) {
         let (look, gallery, settings, chooser) = (self.look, self.gallery, self.settings.clone(), self.chooser);
         let pictures = std::mem::take(&mut self.pictures);
-        *self = Ui { look, gallery, settings, pictures, chooser, ..Ui::new(app) };
+        #[cfg(feature = "map")]
+        let maps = std::mem::take(&mut self.maps);
+        *self = Ui { look, gallery, settings, #[cfg(feature = "map")] maps, pictures, chooser, ..Ui::new(app) };
     }
 
     /// The file chooser's answer for the form input `field`: a chosen file fills it with its
@@ -191,6 +198,11 @@ impl Ui {
         let i = i % crate::SCENES.len();
         self.reset(State::new(crate::transport::InProcess::seeded()));
         self.gallery = Some(i);
+        // What the scene before made up.
+        #[cfg(feature = "map")]
+        {
+            (self.maps.copying, self.maps.removing, self.maps.replacing) = (None, None, None);
+        }
         (crate::SCENES[i].1)(self);
     }
 
@@ -263,6 +275,8 @@ pub fn poll(s: &mut Ui, now: f64, tx: &mut Tx) -> bool {
     let (saved, look_again) = crate::diagram_saving::keep_saved(s);
     let lookup = crate::lookup::poll(s);
     let changed = s.sync();
+    #[cfg(feature = "map")]
+    let changed = s.maps.poll() | changed;
     if s.app.sending() {
         s.saving.start(tx);
     } else {
@@ -600,18 +614,7 @@ pub fn view(s: &Ui, cx: &mut Cx<Ui>) -> El {
         ViewKind::Edit => form(s, k, &mut layer),
         ViewKind::Diagram => crate::diagram::page(s, k),
     };
-    let main = col()
-        .key("main")
-        .grow(1.0)
-        .shrink()
-        .min_w(0.0)
-        .h_full()
-        .px(k.s(32.0))
-        .py(k.s(24.0))
-        .gap(k.s(20.0))
-        .scroll(ScrollSpec { stick_bottom: false })
-        .child(breadcrumb(s, k))
-        .child(page);
+    let main = main(breadcrumb(s, k), page, k);
     let body = col()
         .key("shell")
         .w_full()
@@ -622,9 +625,27 @@ pub fn view(s: &Ui, cx: &mut Cx<Ui>) -> El {
         .child(row().key("frame").w_full().grow(1.0).shrink().min_h(0.0).items_stretch().child(sidebar(s, k)).child(main))
         .child(status_bar(s, k));
     delete_dialog(s, k, &mut layer);
+    #[cfg(feature = "map")]
+    crate::settings_page::map_dialogs(s, k, &mut layer);
     CommandPalette::new("commands", &s.palette, |s: &mut Ui| &mut s.palette, || crate::commands::commands(s)).on_run(|s, id, _| crate::commands::run(s, id)).build(k, &mut layer);
     Toasts::new("toasts", &s.toasts, |s: &mut Ui| &mut s.toasts).on_action(|s, id, _| s.app.undo(id)).with_keys().build(k, &mut layer);
     rune_kit::root(body, layer)
+}
+
+/// The page on screen under its breadcrumb; it scrolls.
+pub(crate) fn main(crumbs: El, page: El, k: &Skin) -> El {
+    col()
+        .key("main")
+        .grow(1.0)
+        .shrink()
+        .min_w(0.0)
+        .h_full()
+        .px(k.s(32.0))
+        .py(k.s(24.0))
+        .gap(k.s(20.0))
+        .scroll(ScrollSpec { stick_bottom: false })
+        .child(crumbs)
+        .child(page)
 }
 
 /// `dionysus-gallery`'s bar: steps through the reference states and changes the look at run
@@ -783,16 +804,19 @@ pub(crate) fn crumb(s: &Ui, at: &Location) -> String {
     }
 }
 
+pub(crate) fn crumb_bar(k: &Skin) -> El {
+    row().key("crumbs").role("navigation").label("Breadcrumb").gap(k.s(10.0)).center_y().min_h(32.0)
+}
+
 /// The breadcrumb: Back, then the path the person navigated (Movie → Director by
 /// `show_director`), not the model's containment; the last four steps of it.
 fn breadcrumb(s: &Ui, k: &Skin) -> El {
+    if s.settings.open {
+        return crate::settings_page::crumbs::<Ui>(k);
+    }
     let path = s.app.client.navigation();
     let shown = &path[path.len().saturating_sub(4)..];
-    let mut bar = row().key("crumbs").role("navigation").label("Breadcrumb").gap(k.s(10.0)).center_y().min_h(32.0);
-    if s.settings.open {
-        // Settings sits over the view it was opened from; Back returns there.
-        return bar.child(back(Ui::go_back, k)).child(text("Settings").font(TextStyle::new(13.0, 600.0)).color(k.c.text_strong).current(Current::Location));
-    }
+    let mut bar = crumb_bar(k);
     if !s.app.client.can_go_back() {
         // The first view: nothing to go back to, and its title says where this is.
         return bar;
@@ -813,7 +837,7 @@ fn breadcrumb(s: &Ui, k: &Skin) -> El {
 }
 
 /// The breadcrumb's Back button.
-fn back(f: fn(&mut Ui), k: &Skin) -> El {
+pub(crate) fn back<S: 'static>(f: fn(&mut S), k: &Skin) -> El {
     let (font, ink) = (TextStyle::new(18.0, 500.0), k.c.text_strong);
     Button::new("Back")
         .control_size(ControlSize::Small)
