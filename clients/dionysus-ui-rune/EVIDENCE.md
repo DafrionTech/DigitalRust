@@ -1212,7 +1212,7 @@ basemap 4.15.2. The pictures in `visual/` need none: their packs are made by the
 | Screenshot regression reference | **Shown** | `cargo test --features map --test visual` |
 | Windows, macOS, Android, a real screen reader, touch | **Not checked** | |
 
-## System dynamics study (DigitalRust #237, ADR-039 proposed)
+## System dynamics study (DigitalRust #237, ADR-039)
 
 `cargo run --example diagram_catalogue`, group "System dynamics", or
 `cargo run --bin dionysus-architecture-gallery -- --scene study-light`. All data is synthetic or
