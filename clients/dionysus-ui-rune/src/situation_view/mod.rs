@@ -27,8 +27,6 @@ pub use symbols::symbol;
 use crate::components::{Badge, BadgeTone, Lens, Segment, Size, TextFieldState, ToggleGroup, Weight, figures, glyph, pressable, ring, small, small_button, ui};
 use crate::map_view::{MapCanvas, MapState, dashes};
 use crate::render::Skin;
-#[cfg(feature = "map")]
-use dionysus_map_pack::{Pack, Refusal};
 use dionysus_visualization::map::{BaseMap, Camera, Place, Tile};
 use dionysus_visualization::situation::{Freshness, Item, Layer, Link, Mark, Reach, Severity, Situation, Zone, age, marks, names, overlap};
 use dionysus_visualization::{Point, Rect, pt};
@@ -150,7 +148,7 @@ pub struct SituationView<'a, S> {
     base: Option<&'a BaseMap>,
     tiles: Option<TileSource>,
     #[cfg(feature = "map")]
-    packs: Option<crate::map_view::Packs<'a>>,
+    packs: Option<&'a crate::map_packs::Packs>,
     actions: Vec<Act<S>>,
 }
 
@@ -200,10 +198,10 @@ impl<'a, S: 'static> SituationView<'a, S> {
         self
     }
 
-    /// The ground as open map packs, and what did not open, as [`MapCanvas::packs`] takes them.
+    /// The ground as map packs, as [`MapCanvas::packs`] takes them.
     #[cfg(feature = "map")]
-    pub fn packs(mut self, packs: &'a [std::sync::Arc<Pack>], refused: &'a [(String, Refusal)]) -> Self {
-        self.packs = Some(crate::map_view::Packs { open: packs, refused });
+    pub fn packs(mut self, packs: &'a crate::map_packs::Packs) -> Self {
+        self.packs = Some(packs);
         self
     }
 
@@ -297,8 +295,8 @@ impl<'a, S: 'static> SituationView<'a, S> {
             m = m.tiles(side, deepest, credit, get);
         }
         #[cfg(feature = "map")]
-        if let Some(p) = &self.packs {
-            m = m.packs(p.open, p.refused);
+        if let Some(p) = self.packs {
+            m = m.packs(p);
         }
         if let Some(c) = self.state.map.camera() {
             let (over, kept) = self.over(k, c);

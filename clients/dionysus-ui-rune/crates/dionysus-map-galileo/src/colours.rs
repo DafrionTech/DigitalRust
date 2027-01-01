@@ -77,11 +77,7 @@ impl Colours {
             main_road,
             highway: mix(land, muted, highway),
             border: mix(land, muted, 0.6),
-            no_map: if dark {
-                mix(ground, Color::BLACK, 0.25)
-            } else {
-                mix(ground, text, 0.17)
-            },
+            no_map: theme(&look.no_map()),
             names: text,
             edge: ground,
         }

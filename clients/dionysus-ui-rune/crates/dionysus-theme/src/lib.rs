@@ -437,6 +437,16 @@ impl Look {
         Motion::under(self.motion)
     }
 
+    /// `#RRGGBB` of a map's ground where it has nothing to show (ADR-037 decision 10): the ground,
+    /// darkened, and never the colour of water.
+    pub fn no_map(&self) -> String {
+        let p = self.palette();
+        match self.appearance {
+            Appearance::Dark => mix(p.ground, "#000000", 0.25),
+            Appearance::Light => mix(p.ground, p.foreground, 0.17),
+        }
+    }
+
     /// Every theme and appearance in order, for galleries and screenshot sets.
     pub fn all() -> impl Iterator<Item = Look> {
         THEMES.into_iter().flat_map(|t| t.appearances().iter().map(move |&a| Look::new(t, a)))
@@ -487,14 +497,40 @@ pub fn rgb(hex: &str) -> [u8; 3] {
     std::array::from_fn(|i| u8::from_str_radix(&h[2 * i..2 * i + 2], 16).unwrap_or_else(|_| panic!("not hex: {hex}")))
 }
 
-/// WCAG 2.x relative luminance.
-pub fn luminance(hex: &str) -> f64 {
-    let lin = |c: u8| {
+/// `#RRGGBB` as linear light, 0 to 1.
+fn linear(hex: &str) -> [f64; 3] {
+    rgb(hex).map(|c| {
         let c = f64::from(c) / 255.0;
         if c <= 0.04045 { c / 12.92 } else { ((c + 0.055) / 1.055).powf(2.4) }
+    })
+}
+
+/// `t` of the way from `a` to `b` in Oklab: a mix in linear light turns dark colours grey.
+fn mix(a: &str, b: &str, t: f64) -> String {
+    let oklab = |hex| {
+        let [r, g, b] = linear(hex);
+        let l = (0.4122214708 * r + 0.5363325363 * g + 0.0514459929 * b).cbrt();
+        let m = (0.2119034982 * r + 0.6806995451 * g + 0.1073969566 * b).cbrt();
+        let s = (0.0883024619 * r + 0.2817188376 * g + 0.6299787005 * b).cbrt();
+        [0.2104542553 * l + 0.7936177850 * m - 0.0040720468 * s, 1.9779984951 * l - 2.4285922050 * m + 0.4505937099 * s, 0.0259040371 * l + 0.7827717662 * m - 0.8086757660 * s]
     };
-    let [r, g, b] = rgb(hex);
-    0.2126 * lin(r) + 0.7152 * lin(g) + 0.0722 * lin(b)
+    let (from, to) = (oklab(a), oklab(b));
+    let [light, a, b] = std::array::from_fn(|i| from[i] + (to[i] - from[i]) * t);
+    let l = (light + 0.3963377774 * a + 0.2158037573 * b).powi(3);
+    let m = (light - 0.1055613458 * a - 0.0638541728 * b).powi(3);
+    let s = (light - 0.0894841775 * a - 1.2914855480 * b).powi(3);
+    let encoded = [4.0767416621 * l - 3.3077115913 * m + 0.2309699292 * s, -1.2684380046 * l + 2.6097574011 * m - 0.3413193965 * s, -0.0041960863 * l - 0.7034186147 * m + 1.7076147010 * s].map(|c: f64| {
+        let c = if c <= 0.0031308 { c * 12.92 } else { 1.055 * c.powf(1.0 / 2.4) - 0.055 };
+        (c.clamp(0.0, 1.0) * 255.0).round() as u8
+    });
+    let [r, g, b] = encoded;
+    format!("#{r:02X}{g:02X}{b:02X}")
+}
+
+/// WCAG 2.x relative luminance.
+pub fn luminance(hex: &str) -> f64 {
+    let [r, g, b] = linear(hex);
+    0.2126 * r + 0.7152 * g + 0.0722 * b
 }
 
 /// WCAG 2.x contrast ratio, 1 to 21.
@@ -516,6 +552,17 @@ mod tests {
 
     /// The §5 contrast targets, per theme and appearance. `--nocapture` prints the table that
     /// EVIDENCE.md quotes.
+    /// ADR-037's table, within 2 of 255 on every channel.
+    #[test]
+    fn where_there_is_no_map_dafrion_has_the_colours_of_the_adr() {
+        for (appearance, wanted) in [(Appearance::Dark, "#03070D"), (Appearance::Light, "#C7CACF")] {
+            let got = Look::new(ThemeId::Dafrion, appearance).no_map();
+            assert!(rgb(wanted).iter().zip(rgb(&got)).all(|(w, g)| w.abs_diff(g) <= 2), "{appearance:?}: wanted {wanted}, got {got}");
+        }
+        assert_eq!(mix("#24591A", "#FFFFFF", 0.0), "#24591A");
+        assert_eq!(mix("#24591A", "#F0F3F8", 1.0), "#F0F3F8");
+    }
+
     #[test]
     fn every_theme_meets_its_contrast_floors() {
         let mut failed = Vec::new();

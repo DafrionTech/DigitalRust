@@ -15,13 +15,12 @@ use dionysus_theme::Appearance;
 use dionysus_visualization::map::{BaseMap, Camera, GridLine, Ground, MAX_LEVEL, Place, Tile};
 use dionysus_visualization::situation::overlap;
 use dionysus_visualization::{Point, Rect, pt};
+use rune::color::hex;
 use rune::{Color, Drag, El, GesturePhase, Icon, Key, KeyEvent, LineCap, Path, Phase, Pixels, PointerEvent, Shape, Tx, WheelEvent, canvas, col, el, row, text};
 use std::rc::Rc;
 
 #[cfg(feature = "map")]
 pub use packs::install;
-#[cfg(feature = "map")]
-pub(crate) use packs::Packs;
 
 icon!(PLUS, "1.6", r#"<path d="M8 3.25v9.5M3.25 8h9.5"/>"#);
 icon!(MINUS, "1.6", r#"<path d="M3.25 8h9.5"/>"#);
@@ -31,6 +30,8 @@ icon!(FIT, "1.5", r#"<path d="M2.75 6V3.75a1 1 0 0 1 1-1H6M10 2.75h2.25a1 1 0 0 
 const STEP: f32 = 60.0;
 /// How far + and − zoom, in levels.
 const ZOOM: f64 = 0.5;
+/// Up to this width a map with packs leaves out what has no room beside its credit.
+const NARROW: f32 = 580.0;
 
 /// Where a map looks, kept by the host.
 #[derive(Clone, Debug)]
@@ -51,11 +52,14 @@ pub struct MapState {
     /// Whether the page behind the packs' credit is open.
     #[cfg(feature = "map")]
     credit: crate::components::PopoverState,
+    /// Whether what is wrong with the packs is open, where the map is too narrow to keep it so.
+    #[cfg(feature = "map")]
+    wrong: crate::components::PopoverState,
 }
 
 impl Default for MapState {
     fn default() -> MapState {
-        MapState { camera: None, wanted: None, grab: None, pointer: None, margins: [56.0; 4], closest: MAX_LEVEL, #[cfg(feature = "map")] credit: Default::default() }
+        MapState { camera: None, wanted: None, grab: None, pointer: None, margins: [56.0; 4], closest: MAX_LEVEL, #[cfg(feature = "map")] credit: Default::default(), #[cfg(feature = "map")] wrong: Default::default() }
     }
 }
 
@@ -181,18 +185,9 @@ impl Inks {
     }
 }
 
-/// What lies under everything, where the ground says nothing.
-/// shortcut: still the colour of water without the `map` feature, as the rule for decision 10's "no
-/// map here" lives in `dionysus-map-galileo`; until the owner says where that rule goes.
-#[cfg(not(feature = "map"))]
-fn nowhere(_: &Skin, i: &Inks) -> Color {
-    i.water
-}
-
 /// What lies under everything, where the ground says nothing: never the colour of water.
-#[cfg(feature = "map")]
-fn nowhere(k: &Skin, _: &Inks) -> Color {
-    dionysus_map_galileo::Colours::new(&k.look).no_map
+fn nowhere(k: &Skin) -> Color {
+    hex(&k.look.no_map()).expect("theme colours are #RRGGBB")
 }
 
 fn points(p: &[Point]) -> Vec<[f32; 2]> {
@@ -293,7 +288,7 @@ pub struct MapCanvas<'a, S> {
     controls: f32,
     on_ground: Option<Ask<S>>,
     #[cfg(feature = "map")]
-    packs: Option<Packs<'a>>,
+    packs: Option<&'a crate::map_packs::Packs>,
 }
 
 impl<'a, S: 'static> MapCanvas<'a, S> {
@@ -316,12 +311,12 @@ impl<'a, S: 'static> MapCanvas<'a, S> {
         self
     }
 
-    /// The ground is these open packs, the same ones as [`install`] was given, later ones over
-    /// earlier ones; without any the map says that there is none. `refused` names what did not open,
-    /// and why, which the map says too. One such map to a window.
+    /// The ground is the open ones of these packs, the same as [`install`] was given, later ones over
+    /// earlier ones; without any the map says that there is none. It also names, with the reason, what
+    /// did not open and what has a damaged tile. One such map to a window.
     #[cfg(feature = "map")]
-    pub fn packs(mut self, packs: &'a [std::sync::Arc<dionysus_map_pack::Pack>], refused: &'a [(String, dionysus_map_pack::Refusal)]) -> Self {
-        self.packs = Some(Packs { open: packs, refused });
+    pub fn packs(mut self, packs: &'a crate::map_packs::Packs) -> Self {
+        self.packs = Some(packs);
         self
     }
 
@@ -359,7 +354,7 @@ impl<'a, S: 'static> MapCanvas<'a, S> {
     pub fn build(self, k: &Skin) -> El {
         let i = Inks::new(k);
         let (at, margins, closest) = (self.at.clone(), self.margins, self.closest());
-        let mut e = col().key(self.key.clone()).w_full().h_full().min_w(0.0).min_h(0.0).fill(nowhere(k, &i)).clip_soft(0.0).role("group").label(self.label.clone()).focusable(true);
+        let mut e = col().key(self.key.clone()).w_full().h_full().min_w(0.0).min_h(0.0).fill(nowhere(k)).clip_soft(0.0).role("group").label(self.label.clone()).focusable(true);
         e = e.on_layout(move |s: &mut S, [_, _, w, h]| at(s).laid_out((w, h), margins, closest));
         let Some(c) = &self.state.camera else { return e };
         let (w, h) = c.size();
@@ -368,11 +363,12 @@ impl<'a, S: 'static> MapCanvas<'a, S> {
             e = e.children(c.tiles(t.side, t.deepest).into_iter().filter_map(picture));
         }
         #[cfg(feature = "map")]
-        let (kept, notices) = {
+        let (kept, notices, wrong) = {
             e = e.children(self.packs_ground(c));
-            let (mut kept, notices) = (self.kept.clone(), self.notices(k, c));
+            let mut wrong = Vec::new();
+            let (mut kept, notices) = (self.kept.clone(), self.notices(k, c, &mut wrong));
             kept.extend(notices.iter().map(|n| n.1));
-            (kept, notices.map(|n| n.0))
+            (kept, notices.map(|n| n.0), wrong)
         };
         #[cfg(feature = "map")]
         let kept = &kept;
@@ -392,7 +388,7 @@ impl<'a, S: 'static> MapCanvas<'a, S> {
         let e = e.children(notices);
         let e = e.child(buttons);
         #[cfg(feature = "map")]
-        let e = e.children(credit);
+        let e = e.children(wrong).children(credit);
         e
     }
 
@@ -533,7 +529,7 @@ impl<'a, S: 'static> MapCanvas<'a, S> {
         let spot = chip("place").child(words(place.words())).a11y_hidden();
         let mut foot = row().key("map-foot").pin(Some(12.0), None, Some(12.0), Some(10.0)).gap(8.0).items_end().child(scale);
         // The packs' credit stands in the same line, and is never cut short.
-        let room = if self.closest() < MAX_LEVEL { 580.0 } else { 420.0 };
+        let room = if self.closest() < MAX_LEVEL { NARROW } else { 420.0 };
         if c.size().0 > room {
             foot = foot.child(spot);
         }
@@ -549,10 +545,11 @@ impl<'a, S: 'static> MapCanvas<'a, S> {
 /// an effect slot; everything a person reads or presses stays Rune's.
 #[cfg(feature = "map")]
 mod packs {
-    use super::{MapCanvas, MapState};
+    use super::{MapCanvas, MapState, NARROW};
     use crate::components::{Popover, Weight, pressable, small, small_button, ui};
+    use crate::map_packs::name;
     use crate::render::Skin;
-    use dionysus_map_galileo::{MAP_SLOT, MapCompositor, cover};
+    use dionysus_map_galileo::{MAP_SLOT, MapCompositor, cover, damaged};
     use dionysus_map_pack::{Pack, Refusal};
     use dionysus_theme::{Look, TOUCH_TARGET};
     use dionysus_visualization::Rect;
@@ -566,18 +563,14 @@ mod packs {
     /// The page's height, and what stands over and under it on the map.
     const PAGE: f32 = 400.0;
     const AROUND: f32 = 130.0;
-    /// How many refusals stand open at once; more scroll.
-    const REFUSALS: usize = 2;
+    /// How many packs with something wrong stand open at once; more scroll.
+    const WRONG: usize = 2;
+    const TITLE: &str = "Map files with a problem";
     const OSM: &str = "© OpenStreetMap contributors";
     /// The landcover layer's makers, as their licence asks.
     const LANDCOVER: &str = "© ESA WorldCover project / Contains modified Copernicus Sentinel data (2020) processed by ESA WorldCover consortium";
     /// What the credit leads to.
     const PAGES: [(&str, &str); 3] = [("OpenStreetMap's copyright and licence", "https://www.openstreetmap.org/copyright"), ("Open Database License (ODbL)", "https://opendatacommons.org/licenses/odbl/1-0/"), ("Protomaps, who made the map's tiles", "https://protomaps.com")];
-
-    pub(crate) struct Packs<'a> {
-        pub open: &'a [Arc<Pack>],
-        pub refused: &'a [(String, Refusal)],
-    }
 
     /// Has `app`'s window draw `packs` where a [`MapCanvas`] has them as its ground; the host may
     /// change them while it runs. `shown` is that map's state and the look it is drawn in. A window
@@ -598,7 +591,7 @@ mod packs {
 
     impl<S: 'static> MapCanvas<'_, S> {
         fn open(&self) -> &[Arc<Pack>] {
-            self.packs.as_ref().map_or(&[], |p| p.open)
+            self.packs.map_or(&[], |p| &p.open)
         }
 
         pub(super) fn closest(&self) -> f64 {
@@ -612,11 +605,12 @@ mod packs {
         }
 
         /// What the map has to say about its ground, over the credit's corner, and the box of its
-        /// first line: that there is no map, what was refused, and the landcover's credit.
-        pub(super) fn notices(&self, k: &Skin, c: &Camera) -> Option<(El, Rect)> {
-            let packs = self.packs.as_ref()?;
-            let cover = cover(packs.open, c);
-            let missing = match packs.open {
+        /// first line: that there is no map, what is wrong with a pack, and the landcover's credit.
+        /// What opens from it goes into `layer`.
+        pub(super) fn notices(&self, k: &Skin, c: &Camera, layer: &mut Vec<El>) -> Option<(El, Rect)> {
+            let packs = self.packs?;
+            let cover = cover(&packs.open, c);
+            let missing = match packs.open[..] {
                 [] if self.base.is_none() && self.tiles.is_none() => Some("No map on this device"),
                 [_, ..] if !cover.middle => Some("No map here"),
                 _ => None,
@@ -624,11 +618,25 @@ mod packs {
             let (w, h) = c.size();
             let chip = |key: &str| row().key(key.to_owned()).px(8.0).py(3.0).radius(5.0).fill(k.surface);
             let mut all = Vec::new();
-            if !packs.refused.is_empty() {
-                let lines = packs.refused.iter().map(|(name, why)| text(format!("{name}: {why}")).font(small(500.0)).color(k.c.text_strong).wrap().wrap_anywhere());
-                let list = col().w_full().gap(4.0).children(lines);
-                let list = if packs.refused.len() > REFUSALS { k.scroll_bar(col().key("refused-scroll").w_full().h(80.0).scroll(ScrollSpec { stick_bottom: false }).child(list)) } else { list };
-                all.push(chip("refused").w((w - 24.0).min(360.0)).border(1.0, k.c.warning.fg).role("status").label("Maps that cannot be used").child(list));
+            // In short, and with the reason.
+            let refused = packs.refused.iter().map(|(name, why)| (format!("{name}: cannot be used"), format!("{name}: {why}")));
+            let damaged = packs.files.iter().zip(&packs.open).filter_map(|(file, pack)| {
+                let (Refusal::Unreadable(why) | Refusal::Damaged(why) | Refusal::Schema(why)) = damaged(pack)?;
+                let name = name(file);
+                Some((format!("{name}: part cannot be read"), format!("{name}: part of this map cannot be read: {why}")))
+            });
+            let wrong: Vec<(String, String)> = refused.chain(damaged).collect();
+            let folded = w <= NARROW && !wrong.is_empty();
+            if !wrong.is_empty() {
+                let list = || {
+                    let list = col().w_full().gap(4.0).children(wrong.iter().map(|(_, line)| text(line.clone()).font(small(500.0)).color(k.c.text_strong).wrap().wrap_anywhere()));
+                    if wrong.len() > WRONG { k.scroll_bar(col().key("refused-scroll").w_full().h(80.0).scroll(ScrollSpec { stick_bottom: false }).child(list)) } else { list }
+                };
+                if folded {
+                    all.push(self.one_line(k, &wrong, (w - 24.0).min(360.0), list, layer));
+                } else {
+                    all.push(chip("refused").w((w - 24.0).min(360.0)).border(1.0, k.c.warning.fg).role("status").label(TITLE).child(list()));
+                }
             }
             all.extend(missing.map(|words| chip("no-map").child(text(words).font(ui(600.0)).color(k.c.text_strong).live_region(LiveRegion::Polite))));
             if cover.landcover {
@@ -637,10 +645,27 @@ mod packs {
             if all.is_empty() {
                 return None;
             }
-            let notices = col().key("map-notices").pin(None, None, Some(12.0), Some(38.0)).gap(6.0).items_end().children(all);
+            // A line that is pressed stands clear of the credit, which is pressed too.
+            let low = if folded { TOUCH_TARGET } else { 38.0 };
+            let notices = col().key("map-notices").pin(None, None, Some(12.0), Some(low)).gap(6.0).items_end().children(all);
             // No coordinate looks out from behind it.
             let wide = if cover.landcover { 432.0 } else if missing.is_some() { 200.0 } else { 372.0 };
-            Some((notices, Rect { x: w - wide, y: h - 64.0, w: wide, h: 26.0 }))
+            Some((notices, Rect { x: w - wide, y: h - low - 26.0, w: wide, h: 26.0 }))
+        }
+
+        /// What is wrong with the packs as one line, which leaves the marks in sight; pressed, it says
+        /// it all.
+        fn one_line(&self, k: &Skin, wrong: &[(String, String)], width: f32, list: impl FnOnce() -> El, layer: &mut Vec<El>) -> El {
+            let words = match wrong {
+                [(short, _)] => short.clone(),
+                all => format!("{} map files with a problem", all.len()),
+            };
+            let at = self.at.clone();
+            let page = Popover::new(format!("{}-wrong", self.key), &self.state.wrong, move |s: &mut S| &mut at(s).wrong, TITLE).title(TITLE).placement(Placement::TopEnd).width(width);
+            // As the credit's: its box to a finger is taller than what is seen of it.
+            let line = row().h(22.0).max_w(width).px(8.0).center_y().radius(5.0).fill(k.surface).border(1.0, k.c.warning.fg).a11y_hidden().child(text(words.clone()).font(small(500.0)).color(k.c.text_strong).truncate());
+            let trigger = pressable(row().h(TOUCH_TARGET).items_end().radius(5.0), k, words).focus_ring(k.geometry.focus_width, -k.geometry.focus_width, k.c.border_focus).child(line);
+            row().key("refused").role("status").label(TITLE).child(page.build(k, trigger, list, layer))
         }
 
         /// Who made the packs' data, on the map for as long as it is; pressed, it says more.
@@ -778,6 +803,19 @@ mod tests {
         assert_eq!(camera(&w), start);
     }
 
+    /// ADR-037 decision 6, with the `map` feature and without it.
+    #[test]
+    fn where_the_ground_says_nothing_is_never_the_colour_of_water() {
+        for look in dionysus_theme::Look::all() {
+            let w = window((MapState::default(), look), |s: &(MapState, dionysus_theme::Look), _| MapCanvas::new("map", "Test map", &s.0, |s: &mut (MapState, dionysus_theme::Look)| &mut s.0).build(&Skin::new(s.1)), |_, _, _| false);
+            let fill = w.rt.elements().into_iter().find(|e| e.key.as_deref() == Some("map")).expect("the map").fill;
+            assert_eq!(Some(fill), hex(&look.no_map()), "{}", look.name());
+            let (a, b) = (fill.to_oklab(), Inks::new(&Skin::new(look)).water.to_oklab());
+            let apart = (0..3).map(|i| (a[i] - b[i]).powi(2)).sum::<f32>().sqrt();
+            assert!(apart > 0.02, "{}: {apart}", look.name());
+        }
+    }
+
     #[test]
     fn dashes_go_on_round_a_corner() {
         let long = |s: &Shape| format!("{s:?}").matches("Stroke").count();
@@ -789,34 +827,36 @@ mod tests {
     #[cfg(feature = "map")]
     mod packs {
         use super::*;
+        use crate::map_packs::Packs;
         use crate::tiny_pack;
-        use dionysus_map_pack::{Pack, Refusal};
-        use std::sync::Arc;
+        use dionysus_map_pack::Refusal;
 
         const NOVA_SCOTIA: [f64; 4] = [-66.5, 43.3, -59.6, 47.1];
 
         #[derive(Default)]
         struct Host {
             map: MapState,
-            packs: Vec<Arc<Pack>>,
-            refused: Vec<(String, Refusal)>,
+            packs: Packs,
         }
 
         fn view(s: &Host, _: &mut Cx<Host>) -> El {
-            MapCanvas::new("map", "Test map", &s.map, |s: &mut Host| &mut s.map).packs(&s.packs, &s.refused).build(&crate::components::testing::still())
+            MapCanvas::new("map", "Test map", &s.map, |s: &mut Host| &mut s.map).packs(&s.packs).build(&crate::components::testing::still())
         }
 
-        fn written(name: &str, bounds: [f64; 4], schema: &str) -> Result<Pack, Refusal> {
+        fn written(name: &str, bounds: [f64; 4], schema: &str) -> Packs {
             let dir = std::env::temp_dir().join(format!("dionysus-map-view-{}-{:?}", std::process::id(), std::thread::current().id()));
-            let pack = Pack::open(&tiny_pack::write(&dir, name, bounds, schema));
+            let packs = Packs::read([tiny_pack::write(&dir, name, bounds, schema)]);
             std::fs::remove_dir_all(dir).expect("remove the pack");
-            pack
+            packs
         }
 
         /// A map over `places`, `width` points wide, with a pack of Nova Scotia or with none.
         fn over(places: &[(f64, f64)], width: f32, pack: bool) -> Window<Host> {
             let mut host = Host::default();
-            host.packs.extend(pack.then(|| Arc::new(written("nova-scotia", NOVA_SCOTIA, "4.15.2").expect("a pack"))));
+            if pack {
+                host.packs = written("nova-scotia", NOVA_SCOTIA, "4.15.2");
+                assert_eq!(host.packs.open.len(), 1);
+            }
             host.map.show(places.iter().map(|(lat, lon)| Place::new(*lat, *lon).unwrap()).collect());
             let mut w = window(host, view, |_, _, _| false);
             w.rt.set_viewport((width, 420.0), 1.0);
@@ -861,17 +901,17 @@ mod tests {
 
         #[test]
         fn a_refused_pack_is_named_with_its_reason_and_the_others_go_on() {
-            let mut w = over(HALIFAX, 375.0, true);
-            let old = written("old-harbour", NOVA_SCOTIA, "3.7.0").err().expect("another schema");
-            w.rt.state.refused = vec![("old-harbour.pmtiles".into(), old), ("cut.pmtiles".into(), Refusal::Damaged("the tiles reach past the end of the file".into()))];
+            let mut w = over(HALIFAX, 620.0, true);
+            w.rt.state.packs.refused = written("old-harbour", NOVA_SCOTIA, "3.7.0").refused;
+            w.rt.state.packs.refused.push(("cut.pmtiles".into(), Refusal::Damaged("the tiles reach past the end of the file".into())));
             w.wait(0.1);
             assert!(w.shows("old-harbour.pmtiles: not a Protomaps basemap 4 pack: \"old-harbour\" version 3.7.0"), "{:#?}", w.drawn());
             assert!(w.shows("cut.pmtiles: not a usable PMTiles 3 file: the tiles reach past the end of the file"));
             assert!(rect(&w, "packs").is_some() && w.shows("© OpenStreetMap contributors"));
             let said = rect(&w, "refused").unwrap();
-            assert!(said[0] >= 0.0 && said[0] + said[2] <= 375.0, "{said:?}");
+            assert!(said[0] >= 0.0 && said[0] + said[2] <= 620.0, "{said:?}");
             // Any number of them leaves the map in sight.
-            w.rt.state.refused = (0..40).map(|n| (format!("{n}.pmtiles"), Refusal::Unreadable("gone".into()))).collect();
+            w.rt.state.packs.refused = (0..40).map(|n| (format!("{n}.pmtiles"), Refusal::Unreadable("gone".into()))).collect();
             w.wait(0.1);
             assert!(rect(&w, "refused").unwrap()[3] < 100.0);
         }
@@ -926,15 +966,101 @@ mod tests {
             }
         }
 
+        /// The pack's last tile, which shows at the left, ends at 59.41° W.
         #[test]
-        fn nothing_known_is_never_the_colour_of_water() {
-            for look in dionysus_theme::Look::all() {
-                let k = Skin::new(look);
-                let i = Inks::new(&k);
-                let (a, b) = (nowhere(&k, &i).to_oklab(), i.water.to_oklab());
-                let apart = (0..3).map(|i| (a[i] - b[i]).powi(2)).sum::<f32>().sqrt();
-                assert!(apart > 0.02, "{}: {apart}", look.name());
+        fn no_map_here_is_judged_at_the_middle_of_the_window() {
+            let mut w = over(HALIFAX, 520.0, true);
+            for (lon, outside) in [(-59.43, false), (-59.40, true)] {
+                let level = w.rt.state.map.camera().unwrap().level();
+                w.rt.state.map.zoom(10.5 - level);
+                w.rt.state.map.look_at(Place::new(45.0, lon).unwrap(), 10.5);
+                w.wait(0.1);
+                let c = *w.rt.state.map.camera().unwrap();
+                assert!(c.shows(c.to_screen(Place::new(45.0, -59.45).unwrap()), 0.0), "the pack is in sight");
+                assert_eq!(w.shows("No map here"), outside, "{lon}");
             }
+        }
+
+        /// Draws `w` with the map's own compositor until `done`.
+        fn draw_until(w: &mut Window<Host>, size: (u32, u32), done: impl Fn(&Window<Host>) -> bool) {
+            use rune::Compositor;
+            use rune::render::{Gpu, OFFSCREEN_FORMAT, Offscreen, Renderer};
+            let shown = |s: &Host| s.map.camera.map(|c| (c, dionysus_theme::Look::default()));
+            let mut map = dionysus_map_galileo::MapCompositor::new(|s: &Host| &s.packs.open, shown, || ()).expect("threads");
+            let gpu = Gpu::headless();
+            let (target, mut ui) = (Offscreen::new(&gpu.device, size.0, size.1), Renderer::new(&gpu.device, OFFSCREEN_FORMAT));
+            w.rt.track_marks = true;
+            for _ in 0..500 {
+                w.wait(0.01);
+                if done(w) {
+                    return;
+                }
+                let mut encoder = gpu.device.create_command_encoder(&Default::default());
+                map.render(&mut rune::Frame { device: &gpu.device, queue: &gpu.queue, encoder: &mut encoder, target: &target.view, format: OFFSCREEN_FORMAT, size, dt: 0.0, update_ms: 0.0, rt: &mut w.rt, ui: &mut ui });
+                gpu.queue.submit([encoder.finish()]);
+                std::thread::sleep(std::time::Duration::from_millis(5));
+            }
+            panic!("never: {:#?}", w.drawn());
+        }
+
+        #[test]
+        fn a_damaged_tile_is_said_once_by_its_packs_name_until_the_pack_goes() {
+            const WORLD: [f64; 4] = [-180.0, -85.0, 180.0, 85.0];
+            let dir = std::env::temp_dir().join(format!("dionysus-map-view-damaged-{}", std::process::id()));
+            let (bad, good) = (&[0xff; 9][..], tiny_pack::LAND);
+            let files = [("harbour", [bad, good, bad, good]), ("whole", [good; 4])].map(|(name, tiles)| tiny_pack::write_tiles(&dir, name, WORLD, "4.15.2", &tiles));
+            let mut w = over(&[(0.0, 0.0)], 700.0, false);
+            w.rt.state.packs = Packs::read(files);
+            w.rt.state.map.look_at(Place::new(0.0, 0.0).unwrap(), 0.0);
+            let level = w.rt.state.map.camera().unwrap().level();
+            w.rt.state.map.zoom(1.2 - level);
+            w.wait(0.1);
+            assert!(!w.shows("cannot be read"));
+            let line = "harbour.pmtiles: part of this map cannot be read: tile: ";
+            draw_until(&mut w, (700, 420), |w| w.shows(line));
+            assert_eq!(w.drawn().iter().filter(|t| t.contains("cannot be read")).count(), 1, "{:#?}", w.drawn());
+            assert!(rect(&w, "packs").is_some(), "the map goes on");
+            w.rt.state.packs.open.remove(0);
+            w.rt.state.packs.files.remove(0);
+            w.wait(0.1);
+            assert!(!w.shows("cannot be read") && rect(&w, "packs").is_some());
+            std::fs::remove_dir_all(dir).expect("remove the packs");
+        }
+
+        #[test]
+        fn in_a_narrow_window_a_refusal_is_one_line_that_opens_the_reason() {
+            let why = "old-harbour.pmtiles: not a Protomaps basemap 4 pack: \"old-harbour\" version 3.7.0";
+            let short = "old-harbour.pmtiles: cannot be used";
+            let refused = || vec![("old-harbour.pmtiles".to_owned(), Refusal::Schema("\"old-harbour\" version 3.7.0".into()))];
+            let button = |w: &Window<Host>, name: &str| w.rt.elements().into_iter().find(|e| !e.exiting && e.role == "button" && e.label.as_deref() == Some(name)).map(|e| e.rect);
+            let mut w = over(HALIFAX, NARROW + 1.0, true);
+            w.rt.state.packs.refused = refused();
+            w.wait(0.1);
+            assert!(w.shows(why) && !w.shows(short), "a wide window says it all at once");
+
+            let mut w = over(HALIFAX, 375.0, true);
+            w.rt.state.packs.refused = refused();
+            w.wait(0.1);
+            let (line, credit) = (button(&w, short).expect("the line"), button(&w, "© OpenStreetMap contributors").expect("the credit"));
+            assert!(line[0] >= 0.0 && line[0] + line[2] <= 375.0 && line[2] >= 44.0 && line[3] == 44.0, "{line:?}");
+            assert!(line[1] + line[3] <= credit[1], "neither takes the other's press: {line:?} {credit:?}");
+            assert!(!w.shows(why));
+            w.tab_to(short);
+            w.key(Key::Enter);
+            w.wait(0.4);
+            assert!(w.shows(why), "the whole reason: {:#?}", w.drawn());
+            w.key(Key::Escape);
+            w.wait(0.4);
+            assert!(!w.shows(why));
+            assert_eq!(w.focused(), short);
+            // Any number of them stays one line.
+            w.rt.state.packs.refused = (0..40).map(|n| (format!("{n}.pmtiles"), Refusal::Unreadable("gone".into()))).collect();
+            w.wait(0.1);
+            assert!(!w.shows("39.pmtiles") && rect(&w, "refused").unwrap()[3] == 44.0);
+            w.press("40 map files with a problem");
+            w.wait(0.4);
+            assert!(w.shows("39.pmtiles: the map file cannot be read: gone"));
+            assert_eq!(crate::pressed::silent(&mut w.rt), Vec::<String>::new());
         }
     }
 }

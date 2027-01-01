@@ -250,7 +250,7 @@ fn view(g: &Gallery, cx: &mut Cx<Gallery>) -> El {
     }
     #[cfg(feature = "map")]
     if let Some(p) = g.packs {
-        v = v.packs(&p.open, &p.refused);
+        v = v.packs(p);
     }
     // The gallery's host allows a message, forbids closing and has not heard about the third.
     let team = g.state.selected().is_some_and(|id| id.starts_with("t-"));

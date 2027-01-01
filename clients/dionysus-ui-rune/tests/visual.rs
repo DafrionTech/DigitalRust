@@ -249,6 +249,10 @@ fn situations(packs: &Path) -> Vec<(String, &'static str, Vec<String>)> {
     all.push(scene("situation-map-outside".into(), "outside", &[&good]));
     all.push(scene("situation-map-refused".into(), "outside", &[&good, &old]));
     all.push(scene("situation-map-outside-narrow".into(), "outside", &[&good, &old, "--size", "375x812"]));
+    // The refused pack's one line, pressed.
+    let press = packs.join("press.json");
+    std::fs::write(&press, r#"[{"t": 0.2, "key": "map-wrong-trigger"}]"#).expect("write the script");
+    all.push(scene("situation-map-refused-opened-narrow".into(), "outside", &[&good, &old, "--size", "375x812", "--script", &press.to_string_lossy(), "--at", "1"]));
     all
 }
 

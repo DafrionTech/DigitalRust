@@ -521,7 +521,10 @@ fn layers(
     let layer = |pack: &Arc<Pack>| {
         let schema = schema(pack, side);
         let provider = VectorTileProvider::new(
-            Arc::new(PackTiles(pack.clone())),
+            Arc::new(PackTiles {
+                pack: pack.clone(),
+                wake: redraw.wake.clone(),
+            }),
             Arc::new(ThreadVtProcessor::new(schema.clone())),
         );
         let layer = VectorTileLayerBuilder::new_with_provider(provider)
@@ -601,6 +604,113 @@ mod tests {
         }
     }
 
+    /// One frame of a window 200 by 100.
+    fn render<S: 'static>(
+        gpu: &RuneGpu,
+        target: &Offscreen,
+        ui: &mut Renderer,
+        map: &mut MapCompositor<S>,
+        rt: &mut Runtime<S>,
+    ) {
+        rt.frame(1.0 / 60.0);
+        let mut encoder = gpu.device.create_command_encoder(&Default::default());
+        map.render(&mut Frame {
+            device: &gpu.device,
+            queue: &gpu.queue,
+            encoder: &mut encoder,
+            target: &target.view,
+            format: OFFSCREEN_FORMAT,
+            size: (200, 100),
+            dt: 0.0,
+            update_ms: 0.0,
+            rt,
+            ui,
+        });
+        target.copy(&mut encoder);
+        gpu.queue.submit([encoder.finish()]);
+    }
+
+    /// One tile of four is damaged, in its bytes or because the file ends in it: the pack is said to
+    /// be damaged, and the other three are drawn.
+    #[test]
+    fn a_damaged_tile_is_told_and_the_rest_of_the_pack_drawn() {
+        const WORLD: [f64; 4] = [-180.0, -85.0, 180.0, 85.0];
+        let dir = std::env::temp_dir().join(format!("dionysus-map-damaged-{}", std::process::id()));
+        let land = tiny_pack::LAND;
+        let pack = |name: &str, tiles: &[&[u8]], cut: u64| {
+            let file = tiny_pack::write_tiles(&dir, name, WORLD, "4.15.2", tiles);
+            let pack = Arc::new(Pack::open(&file).expect("a pack"));
+            let open = std::fs::File::options().write(true).open(&file);
+            let open = open.expect("the pack's file");
+            let bytes = open.metadata().expect("its size").len();
+            open.set_len(bytes - cut).expect("cut it");
+            pack
+        };
+        // North-west, south-west, south-east, north-east.
+        let cases = [
+            (pack("good", &[land; 4], 0), None, None),
+            (
+                pack("bytes", &[&[0xff; 9], land, land, land], 0),
+                Some("tile: proto error"),
+                Some(0),
+            ),
+            (
+                pack("cut", &[land; 4], 1),
+                Some("the file ends inside a tile"),
+                Some(3),
+            ),
+        ];
+        let colours = Colours::new(&Look::default());
+        let gpu = RuneGpu::headless();
+        let target = Offscreen::new(&gpu.device, 200, 100);
+        for (pack, why, hole) in cases {
+            let camera = Camera::new((200.0, 100.0), Place::new(0.0, 0.0).expect("there"), 1.2);
+            let packs = vec![pack.clone()];
+            let woken = Arc::new(AtomicBool::default());
+            let wakes = woken.clone();
+            let mut map = MapCompositor::new(
+                |s: &Vec<Arc<Pack>>| s,
+                move |_| Some((camera, Look::default())),
+                move || wakes.store(true, Relaxed),
+            )
+            .expect("threads");
+            let view = |_: &Vec<Arc<Pack>>, _: &mut Cx<Vec<Arc<Pack>>>| -> El {
+                effect(MAP_SLOT).key("map").size(200.0, 100.0)
+            };
+            let env = Env {
+                system_dark: true,
+                scale: 1.0,
+            };
+            let mut rt = Runtime::new(packs, view, (200.0, 100.0), env);
+            rt.track_marks = true;
+            let mut ui = Renderer::new(&gpu.device, OFFSCREEN_FORMAT);
+            let wanted: [bool; 4] = std::array::from_fn(|i| Some(i) != hole);
+            let mut drawn = [false; 4];
+            for _ in 0..500 {
+                render(&gpu, &target, &mut ui, &mut map, &mut rt);
+                let pixels = target.read(&gpu.device);
+                let land = dionysus_theme::rgb(&colours.land.hex()[..7]);
+                drawn = [(50, 25), (50, 75), (150, 75), (150, 25)].map(|(x, y)| {
+                    let at = (y * 200 + x) * 4;
+                    (0..3).all(|i| pixels[at + i].abs_diff(land[i]) <= 2)
+                });
+                if drawn == wanted && crate::damaged(&pack).is_some() == why.is_some() {
+                    break;
+                }
+                std::thread::sleep(Duration::from_millis(5));
+            }
+            let said = crate::damaged(&pack);
+            assert_eq!(drawn, wanted, "{said:?}");
+            assert!(woken.load(Relaxed));
+            match (&said, why) {
+                (None, None) => {}
+                (Some(said), Some(why)) => assert!(said.to_string().contains(why), "{said}"),
+                other => panic!("{other:?}"),
+            }
+        }
+        std::fs::remove_dir_all(dir).expect("remove the packs");
+    }
+
     struct Host {
         packs: Vec<Arc<Pack>>,
         shows_map: bool,
@@ -642,21 +752,7 @@ mod tests {
         let target = Offscreen::new(&gpu.device, 200, 100);
         let mut ui = Renderer::new(&gpu.device, OFFSCREEN_FORMAT);
         let mut draw = |rt: &mut Runtime<Host>| {
-            rt.frame(1.0 / 60.0);
-            let mut encoder = gpu.device.create_command_encoder(&Default::default());
-            map.render(&mut Frame {
-                device: &gpu.device,
-                queue: &gpu.queue,
-                encoder: &mut encoder,
-                target: &target.view,
-                format: OFFSCREEN_FORMAT,
-                size: (200, 100),
-                dt: 0.0,
-                update_ms: 0.0,
-                rt,
-                ui: &mut ui,
-            });
-            gpu.queue.submit([encoder.finish()]);
+            render(&gpu, &target, &mut ui, &mut map, rt);
             map.gpu
                 .as_mut()
                 .map(|g| g.map.layers_mut().iter_mut().count())

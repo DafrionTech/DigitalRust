@@ -224,12 +224,13 @@ fn every_control_changes_colour_while_it_is_pressed() {
 #[cfg(feature = "map")]
 #[test]
 fn what_is_reported_shows_with_a_map_with_none_and_outside_of_it() {
-    fn on_packs(h: &(Host, Vec<std::sync::Arc<Pack>>), _: &mut Cx<(Host, Vec<std::sync::Arc<Pack>>)>) -> El {
-        SituationView::new("situation", &h.0.s, &h.0.state, h.0.now, |h: &mut (Host, Vec<std::sync::Arc<Pack>>)| &mut h.0.state).packs(&h.1, &[]).build(&still())
+    use crate::map_packs::Packs;
+    fn on_packs(h: &(Host, Packs), _: &mut Cx<(Host, Packs)>) -> El {
+        SituationView::new("situation", &h.0.s, &h.0.state, h.0.now, |h: &mut (Host, Packs)| &mut h.0.state).packs(&h.1).build(&still())
     }
     let dir = std::env::temp_dir().join(format!("dionysus-situation-{}", std::process::id()));
-    let pack = |name: &str, bounds| vec![std::sync::Arc::new(Pack::open(&crate::tiny_pack::write(&dir, name, bounds, "4.15.2")).expect("a pack"))];
-    for (packs, says) in [(Vec::new(), "No map on this device"), (pack("elsewhere", [-66.5, 43.3, -59.6, 47.1]), "No map here"), (pack("island", [-20.5, -32.5, -19.5, -31.5]), "© OpenStreetMap contributors")] {
+    let pack = |name: &str, bounds| Packs::read([crate::tiny_pack::write(&dir, name, bounds, "4.15.2")]);
+    for (packs, says) in [(Packs::default(), "No map on this device"), (pack("elsewhere", [-66.5, 43.3, -59.6, 47.1]), "No map here"), (pack("island", [-20.5, -32.5, -19.5, -31.5]), "© OpenStreetMap contributors")] {
         let mut state = SituationState::default();
         state.update(&exercise(), NOW);
         let host = Host { s: exercise(), state, now: NOW, base: island(), done: Vec::new() };
