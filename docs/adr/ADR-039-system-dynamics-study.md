@@ -63,7 +63,7 @@ still be recognisable in an exported file.
 
 Unit tests in `study/tests.rs` and `study_view.rs`, screenshots `evidence/visual/study-*.png` and exports in
 `evidence/study/`; what they do and do not show is in
-[EVIDENCE.md](../../clients/dionysus-ui-rune/EVIDENCE.md#system-dynamics-study-digitalrust-237-adr-037-proposed).
+[EVIDENCE.md](../../clients/dionysus-ui-rune/EVIDENCE.md#system-dynamics-study-digitalrust-237-adr-039-proposed).
 Not a certification: no screen reader, person's design review or real host has been involved.
 
 ## Owner decisions
