@@ -6,9 +6,10 @@
 - **Owner/approver:** maintainer
 - **Decision status:** Adopted, owner approved 2026-12-31. Galileo as the renderer and a dark and a light map in
   Dionysus's theme colours are the owner's own decisions; the rest was proposed here and approved the same day
-- **Implementation status:** Partial, not verified. The pack reader `dionysus-map-pack` and the adapter
-  `dionysus-map-galileo` exist with a windowed proof example (see Implementation notes). Not yet in MapCanvas or
-  Situational Awareness; decision 6's states, the credit and the pack list are not done
+- **Implementation status:** Implemented on Linux, not verified. `dionysus-map-pack`, `dionysus-map-galileo`, packs as
+  the ground of MapCanvas and Situational Awareness behind the client's `map` feature, decision 6's states, the
+  credit, the packs folder and the Maps section of the settings page (see Implementation notes). Not verified:
+  Windows, macOS, Android, a person adding a map in a real window; real map drawing is checked by eye only
 - **Requirement:** DUK §1 (Rust-native, no web view or C++ engine), §8 (MapCanvas), DUK-01, DUK-02, DUK-12; [#190](https://github.com/DafrionTech/DigitalRust/issues/190) MAP-01
 - **Related:** ADR-036 (answers its owner decision 2 and corrects its option 2), ADR-014 (Rune client), ADR-026 (published crate); checklist [#234](https://github.com/DafrionTech/DigitalRust/issues/234), [#158](https://github.com/DafrionTech/DigitalRust/issues/158) (benchmarks), [#159](https://github.com/DafrionTech/DigitalRust/issues/159) (licensing)
 
@@ -221,6 +222,17 @@ program that shows a map, the situation gallery included, must be able to open t
 it on the map itself. When the map fits everything in view it also leaves room for a problem notice, so marks
 start clear of it. A tile of which only some layers are bad stays silent: Galileo draws the rest.
 
+**In the client since 2027-01-01** (feature `map`, off by default): `MapCanvas::packs` and `SituationView::packs`,
+`map_view::install`, `Look::no_map` in `dionysus-theme`, `map_packs` (folder, add, replace, remove), the Maps
+section, and the settings page in the situation gallery through the command palette (Ctrl K). The adapter no
+longer drops a pack's last tile at level 5, rebuilds its map when the packs change, and reports a damaged tile
+once a pack. Pictures in `evidence/situation/map-*.png` and `evidence/visual/`; those of the real map are for the
+eye, the automated ones use packs without tiles. The row "a tile not read yet" of decision 6 has no test or
+picture: it relies on Galileo keeping the tiles already shown.
+
+**Open, for the owner:** a visible way to Settings in the situation gallery (today the keyboard only); whether
+`settings_page` and its `Host` trait become an official interface; the sentence after a failed replacement.
+
 **Differs from the text above:** the pinned commit is dated 2026-11-08, not 2026-11-06. Galileo keeps about 25
 tiles a layer, not configurable, so a large window takes coarser tiles. The evidence's "this machine has none"
 was another machine; this laptop has two GPUs.
@@ -273,3 +285,5 @@ these three are merged, and "Drawing, editing and exchange on the map (#190)".
 - 2027-01-01: Implementation started at the owner's request ("start the ADR-037 implementation"): pack reader,
   adapter and proof example. Owner kept the 0 to 15 level limit, approved the adapter's three direct dependencies, the copy of Inter and
   the two colours, read the 16.7 ms criterion as keeping up with 60 Hz, and chose the packs' folder and screen.
+- 2027-01-01: Packs are the ground of MapCanvas and Situational Awareness behind the `map` feature, with the
+  packs folder and the Maps section of settings, on the owner's decisions of the day recorded above.
