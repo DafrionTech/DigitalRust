@@ -51,6 +51,8 @@ pub mod settings;
 mod settings_page;
 /// The Situational Awareness template: a map, what calls for help and how old each report is (ADR-036).
 pub mod situation_view;
+/// StudyView: system dynamics scenarios over time linked to their model (#237).
+pub mod study_view;
 pub mod transport;
 pub mod validation;
 #[cfg(test)]

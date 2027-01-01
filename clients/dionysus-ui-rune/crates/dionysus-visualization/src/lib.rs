@@ -55,6 +55,7 @@
 //! - Large graphs and analysis: [`galaxy`], [`impact`], [`matrix`], [`crate_map`].
 //! - Moving from element to element along their relationships: [`compass`].
 //! - Maps and situational awareness: [`map`], [`situation`].
+//! - System dynamics results linked to their model: [`study`].
 //!
 //! # The public API
 //!
@@ -80,6 +81,7 @@
 //! | Quadrant, Wardley map, exploded and plan axonometrics | [`strategy::Quadrant`], [`strategy::Wardley`], [`strategy::Exploded`], [`strategy::Plan`] | [`strategy`] |
 //! | Two sets compared cell by cell | [`matrix::MatrixData`] | [`matrix::figure`] |
 //! | A workspace's crates | [`crate_map::CrateMap`] | [`crate_map::figure`] |
+//! | A system dynamics study: scenarios over time and the model behind them | [`study::Study`] | [`study::compare`], [`study::treatment`] |
 //! | A team, events and markers on a map | [`situation::Situation`], [`map::BaseMap`] | [`map::Camera::fit`], [`situation::marks`] |
 //! | A saved diagram of model elements | [`linked::Roles`] and [`linked::Model`], or [`flow_edit::FlowBinding`] | [`linked::build`], [`flow_edit::FlowEditor`] |
 //!
@@ -271,6 +273,7 @@ pub mod crate_map;
 pub mod matrix;
 pub mod map;
 pub mod situation;
+pub mod study;
 
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
 /// A point: world points in a [`Layout`], screen points after [`Viewport::to_screen`].

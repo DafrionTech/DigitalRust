@@ -1,0 +1,250 @@
+<svg xmlns="http://www.w3.org/2000/svg" version="1.1" viewBox="-16.0 -16.0 452.0 954.0" width="452" height="954" font-family="sans-serif"><title>line chart: 10 Change over time: decision time in three scenarios</title>
+<rect x="-16.0" y="-16.0" width="452.0" height="954.0" fill="white"/>
+<g><title>10 Change over time: decision time in three scenarios</title>
+<text x="0.0" y="16.2" font-size="15" text-anchor="start" font-weight="bold" fill="#111">10 Change over time: decision time in</text>
+<text x="0.0" y="38.2" font-size="15" text-anchor="start" font-weight="bold" fill="#111">three scenarios</text>
+</g>
+<g><title>EXPERIMENT RESULT</title><rect x="0.0" y="48.0" width="129.0" height="21.0" rx="6" fill="white" stroke="#333" stroke-width="1.2"/>
+<text x="8.0" y="62.0" font-size="10" text-anchor="start" font-weight="bold" fill="#111">EXPERIMENT RESULT</text>
+</g>
+<g><title>Synthetic data, not a forecast.</title>
+<text x="0.0" y="86.8" font-size="11" text-anchor="start" font-weight="bold" fill="#a33">Synthetic data, not a forecast.</text>
+</g>
+<g><title>No change: 200 runs, failed runs not reported</title>
+<text x="18.0" y="106.7" font-size="10.5" text-anchor="start" fill="#111">No change: 200 runs, failed runs not reported</text>
+</g>
+<g><title>New case system, 18 posts (selected): 200 runs, failed runs not reported</title>
+<text x="18.0" y="126.7" font-size="10.5" text-anchor="start" font-weight="bold" fill="#111">New case system, 18 posts (selected): 200 runs, failed</text>
+<text x="18.0" y="142.7" font-size="10.5" text-anchor="start" font-weight="bold" fill="#111">runs not reported</text>
+</g>
+<g><title>New case system, 20 posts: 200 runs, failed runs not reported</title>
+<text x="18.0" y="162.7" font-size="10.5" text-anchor="start" fill="#111">New case system, 20 posts: 200 runs, failed runs not reported</text>
+</g>
+<g><title>Selected: New case system, 18 posts, month 12. Start (month 0): date not supplied; the drawings put the end of 2028 at about month 24.</title>
+<text x="0.0" y="182.7" font-size="10.5" text-anchor="start" fill="#111">Selected: New case system, 18 posts, month 12. Start (month 0):</text>
+<text x="0.0" y="198.7" font-size="10.5" text-anchor="start" fill="#111">date not supplied; the drawings put the end of 2028 at about</text>
+<text x="0.0" y="214.7" font-size="10.5" text-anchor="start" fill="#111">month 24.</text>
+</g>
+<g><title>Decision time (days) · selected</title><rect x="0.0" y="227.0" width="242.0" height="23.0" rx="6" fill="#fbe9e3" stroke="#c4502f" stroke-width="1.2"/>
+<text x="8.0" y="242.4" font-size="11" text-anchor="start" font-weight="bold" fill="#111">Decision time (days) · selected</text>
+</g>
+<g><title>P10–P90 band of New case system, 18 posts</title><polygon points="64.0,349.9 86.0,339.5 108.0,324.6 130.0,315.5 152.0,308.6 174.0,302.9 196.0,297.9 218.0,295.4 240.0,296.3 262.0,301.0 284.0,305.8 306.0,310.8 328.0,314.9 350.0,329.7 372.0,344.8 372.0,373.5 350.0,371.6 328.0,367.2 306.0,357.4 284.0,343.9 262.0,323.7 240.0,314.9 218.0,316.1 196.0,318.0 174.0,320.9 152.0,323.7 130.0,328.4 108.0,334.4 86.0,344.2 64.0,349.9" fill="#f3f3f3" stroke="#aaa" stroke-width="1.2"/>
+</g>
+<g><title>0 </title>
+<text x="56.0" y="419.1" font-size="9" text-anchor="end" fill="#555">0</text>
+</g>
+<g><title>10 </title>
+<text x="56.0" y="387.6" font-size="9" text-anchor="end" fill="#555">10</text>
+</g>
+<g><title>20 </title>
+<text x="56.0" y="356.1" font-size="9" text-anchor="end" fill="#555">20</text>
+</g>
+<g><title>30 </title>
+<text x="56.0" y="324.6" font-size="9" text-anchor="end" fill="#555">30</text>
+</g>
+<g><title>40 </title>
+<text x="56.0" y="293.1" font-size="9" text-anchor="end" fill="#555">40</text>
+</g>
+<g><title>month 0</title>
+<text x="64.0" y="435.1" font-size="9" text-anchor="middle" fill="#555">0</text>
+</g>
+<g><title>month 6</title>
+<text x="108.0" y="435.1" font-size="9" text-anchor="middle" fill="#555">6</text>
+</g>
+<g><title>month 12</title>
+<text x="152.0" y="435.1" font-size="9" text-anchor="middle" fill="#555">12</text>
+</g>
+<g><title>month 18</title>
+<text x="196.0" y="435.1" font-size="9" text-anchor="middle" fill="#555">18</text>
+</g>
+<g><title>month 24</title>
+<text x="240.0" y="435.1" font-size="9" text-anchor="middle" fill="#555">24</text>
+</g>
+<g><title>month 30</title>
+<text x="284.0" y="435.1" font-size="9" text-anchor="middle" fill="#555">30</text>
+</g>
+<g><title>month 36</title>
+<text x="328.0" y="435.1" font-size="9" text-anchor="middle" fill="#555">36</text>
+</g>
+<g><title>month 42</title>
+<text x="372.0" y="435.1" font-size="9" text-anchor="middle" fill="#555">42</text>
+</g>
+<g><title>target 14.0 days</title>
+<text x="66.0" y="382.5" font-size="9" text-anchor="start" font-weight="bold" fill="#111">target 14.0 days</text>
+</g>
+<g><title>cursor, month 12</title>
+<text x="152.0" y="284.1" font-size="9" text-anchor="middle" font-weight="bold" fill="#111">cursor, month 12</text>
+</g>
+<g><title>deadline ≈ month 24</title>
+<text x="240.0" y="270.1" font-size="9" text-anchor="middle" font-weight="bold" fill="#111">deadline ≈ month 24</text>
+</g>
+<g><title>Decision time, No change, month 12: 22.0 days (synthetic), P10–P90 21.6–22.7; whole-run peak 24.3 days at month 42</title>
+<text x="18.0" y="454.3" font-size="9.5" text-anchor="start" fill="#555">No change</text>
+<text x="18.0" y="468.3" font-size="9.5" text-anchor="start" font-weight="bold" fill="#111">22.0 days (synthetic), P10–P90 21.6–22.7</text>
+<text x="18.0" y="482.3" font-size="9.5" text-anchor="start" fill="#555">whole-run peak 24.3 days at month 42</text>
+</g>
+<g><title>Decision time, New case system, 18 posts, month 12: 31.7 days (synthetic), P10–P90 29.3–34.1; whole-run peak 35.2 days at month 21</title>
+<text x="18.0" y="501.3" font-size="9.5" text-anchor="start" font-weight="bold" fill="#555">New case system, 18 posts</text>
+<text x="18.0" y="515.3" font-size="9.5" text-anchor="start" font-weight="bold" fill="#111">31.7 days (synthetic), P10–P90 29.3–34.1</text>
+<text x="18.0" y="529.3" font-size="9.5" text-anchor="start" fill="#555">whole-run peak 35.2 days at month 21</text>
+</g>
+<g><title>Decision time, New case system, 20 posts, month 12: 24.2 days (synthetic), P10–P90 22.4–26.2; whole-run peak 24.7 days at month 9</title>
+<text x="18.0" y="548.3" font-size="9.5" text-anchor="start" fill="#555">New case system, 20 posts</text>
+<text x="18.0" y="562.3" font-size="9.5" text-anchor="start" font-weight="bold" fill="#111">24.2 days (synthetic), P10–P90 22.4–26.2</text>
+<text x="18.0" y="576.3" font-size="9.5" text-anchor="start" fill="#555">whole-run peak 24.7 days at month 9</text>
+</g>
+<g><title>Deadline test: decide within 14 days by the end of 2028. Judged by the host on each run at the deadline (about month 24), not read from the nearest plotted month.</title>
+<text x="0.0" y="608.7" font-size="10.5" text-anchor="start" font-weight="bold" fill="#111">Deadline test: decide within 14 days by the end of 2028.</text>
+<text x="0.0" y="624.7" font-size="10.5" text-anchor="start" font-weight="bold" fill="#111">Judged by the host on each run at the deadline (about</text>
+<text x="0.0" y="640.7" font-size="10.5" text-anchor="start" font-weight="bold" fill="#111">month 24), not read from the nearest plotted month.</text>
+</g>
+<g><title>No change: not reported</title>
+<text x="0.0" y="660.7" font-size="10.5" text-anchor="start" fill="#a33">No change: not reported</text>
+</g>
+<g><title>New case system, 18 posts: not met in any of 200 runs</title>
+<text x="0.0" y="680.7" font-size="10.5" text-anchor="start" fill="#111">New case system, 18 posts: not met in any of 200 runs</text>
+</g>
+<g><title>New case system, 20 posts: not met in any of 200 runs</title>
+<text x="0.0" y="700.7" font-size="10.5" text-anchor="start" fill="#111">New case system, 20 posts: not met in any of 200 runs</text>
+</g>
+<g><title>No change is the baseline.</title>
+<text x="0.0" y="726.7" font-size="10.5" text-anchor="start" fill="#111">No change is the baseline.</text>
+</g>
+<g><title>Source: synthetic experiment, 200 runs per scenario, seed 1. Values are stated in issue #237 or read off the line in the drawings of issue #237, so the lapse and cash lines are approximate away from month 12. Model structure, equations and bindings are hand-made. Model municipal-licensing, version issue-237, fixture made 2026-12-31.</title>
+<text x="0.0" y="745.3" font-size="9.5" text-anchor="start" fill="#555">Source: synthetic experiment, 200 runs per scenario, seed 1. Values are</text>
+<text x="0.0" y="759.3" font-size="9.5" text-anchor="start" fill="#555">stated in issue #237 or read off the line in the drawings of issue</text>
+<text x="0.0" y="773.3" font-size="9.5" text-anchor="start" fill="#555">#237, so the lapse and cash lines are approximate away from month 12.</text>
+<text x="0.0" y="787.3" font-size="9.5" text-anchor="start" fill="#555">Model structure, equations and bindings are hand-made. Model</text>
+<text x="0.0" y="801.3" font-size="9.5" text-anchor="start" fill="#555">municipal-licensing, version issue-237, fixture made 2026-12-31.</text>
+</g>
+<g><title>Legend</title>
+<text x="0.0" y="832.7" font-size="10.5" text-anchor="start" font-weight="bold" fill="#111">Legend</text>
+</g>
+<g><title>shaded area: P10–P90 of the selected scenario</title>
+<text x="36.0" y="852.0" font-size="10" text-anchor="start" fill="#555">shaded area: P10–P90 of the selected scenario</text>
+</g>
+<g><title>accent: the selected scenario, and the cursor</title>
+<text x="36.0" y="871.0" font-size="10" text-anchor="start" fill="#555">accent: the selected scenario, and the cursor</text>
+</g>
+<g><title>filled mark: observed, synthetic or derived</title>
+<text x="36.0" y="890.0" font-size="10" text-anchor="start" fill="#555">filled mark: observed, synthetic or derived</text>
+</g>
+<polyline points="64.0,416.0 372.0,416.0" fill="none" stroke="#333" stroke-width="1.2"><title>0 </title></polyline>
+<polyline points="59.0,384.5 64.0,384.5" fill="none" stroke="#333" stroke-width="1.2"><title>10 </title></polyline>
+<polyline points="59.0,353.0 64.0,353.0" fill="none" stroke="#333" stroke-width="1.2"><title>20 </title></polyline>
+<polyline points="59.0,321.5 64.0,321.5" fill="none" stroke="#333" stroke-width="1.2"><title>30 </title></polyline>
+<polyline points="59.0,290.0 64.0,290.0" fill="none" stroke="#333" stroke-width="1.2"><title>40 </title></polyline>
+<polyline points="64.0,371.9 372.0,371.9" fill="none" stroke="#333" stroke-width="1.2"><title>target 14.0 days</title></polyline>
+<polyline points="152.0,288.0 152.0,416.0" fill="none" stroke="#c4502f" stroke-width="1.2"><title>cursor, month 12</title></polyline>
+<polyline points="240.0,274.0 240.0,416.0" fill="none" stroke="#333" stroke-width="1.2"><title>deadline ≈ month 24</title></polyline>
+<polyline points="64.0,349.9 86.0,349.5 108.0,348.6 130.0,347.6 152.0,346.7 174.0,345.4 196.0,344.5 218.0,343.5 240.0,342.6 262.0,342.0 284.0,341.3 306.0,340.7 328.0,340.4 350.0,339.8 372.0,339.5" fill="none" stroke="#333" stroke-width="1.2"><title>Decision time, No change</title></polyline>
+<polyline points="64.0,349.9 86.0,341.7 108.0,329.4 130.0,322.1 152.0,316.1 174.0,311.7 196.0,308.3 218.0,305.1 240.0,305.8 262.0,309.8 284.0,321.2 306.0,341.7 328.0,354.9 350.0,365.0 372.0,370.3" fill="none" stroke="#c4502f" stroke-width="1.2" stroke-dasharray="4,3"><title>Decision time, New case system, 18 posts</title></polyline>
+<polyline points="64.0,349.9 86.0,344.2 108.0,338.8 130.0,338.2 152.0,339.8 174.0,342.0 196.0,343.9 218.0,346.4 240.0,350.8 262.0,355.8 284.0,365.9 306.0,372.2 328.0,375.0 350.0,376.3 372.0,376.9" fill="none" stroke="#333" stroke-width="1.2"><title>Decision time, New case system, 20 posts</title></polyline>
+<polyline points="0.0,867.0 26.0,867.0" fill="none" stroke="#c4502f" stroke-width="1.2"><title>accent: the selected scenario, and the cursor</title></polyline>
+<g><title>Mark of No change</title><polygon points="10.0,103.0 10.0,103.5 9.9,104.0 9.7,104.5 9.5,105.0 9.2,105.4 8.8,105.8 8.4,106.2 8.0,106.5 7.5,106.7 7.0,106.9 6.5,107.0 6.0,107.0 5.5,107.0 5.0,106.9 4.5,106.7 4.0,106.5 3.6,106.2 3.2,105.8 2.8,105.4 2.5,105.0 2.3,104.5 2.1,104.0 2.0,103.5 2.0,103.0 2.0,102.5 2.1,102.0 2.3,101.5 2.5,101.0 2.8,100.6 3.2,100.2 3.6,99.8 4.0,99.5 4.5,99.3 5.0,99.1 5.5,99.0 6.0,99.0 6.5,99.0 7.0,99.1 7.5,99.3 8.0,99.5 8.4,99.8 8.8,100.2 9.2,100.6 9.5,101.0 9.7,101.5 9.9,102.0 10.0,102.5" fill="#7a7a7a" stroke="#333" stroke-width="1.2"/>
+</g>
+<g><title>Mark of New case system, 18 posts</title><polygon points="6.0,118.0 11.0,123.0 6.0,128.0 1.0,123.0" fill="#fbe9e3" stroke="#c4502f" stroke-width="1.2"/>
+</g>
+<g><title>Mark of New case system, 20 posts</title><rect x="2.0" y="155.0" width="8.0" height="8.0" rx="2" fill="#bdbdbd" stroke="#333" stroke-width="1.2"/>
+</g>
+<g><title>Decision time, No change, month 0: 21</title><polygon points="67.5,349.9 67.5,350.3 67.4,350.8 67.2,351.2 67.0,351.6 66.8,352.0 66.5,352.3 66.1,352.6 65.8,352.9 65.3,353.1 64.9,353.2 64.5,353.3 64.0,353.4 63.5,353.3 63.1,353.2 62.7,353.1 62.2,352.9 61.9,352.6 61.5,352.3 61.2,352.0 61.0,351.6 60.8,351.2 60.6,350.8 60.5,350.3 60.5,349.9 60.5,349.4 60.6,348.9 60.8,348.5 61.0,348.1 61.2,347.7 61.5,347.4 61.9,347.1 62.2,346.8 62.7,346.6 63.1,346.5 63.5,346.4 64.0,346.4 64.5,346.4 64.9,346.5 65.3,346.6 65.8,346.8 66.1,347.1 66.5,347.4 66.8,347.7 67.0,348.1 67.2,348.5 67.4,348.9 67.5,349.4" fill="#7a7a7a" stroke="#333" stroke-width="1.2"/>
+</g>
+<g><title>Decision time, No change, month 3: 21.1</title><polygon points="89.5,349.5 89.5,350.0 89.4,350.4 89.2,350.9 89.0,351.3 88.8,351.7 88.5,352.0 88.1,352.3 87.8,352.6 87.3,352.8 86.9,352.9 86.5,353.0 86.0,353.0 85.5,353.0 85.1,352.9 84.7,352.8 84.2,352.6 83.9,352.3 83.5,352.0 83.2,351.7 83.0,351.3 82.8,350.9 82.6,350.4 82.5,350.0 82.5,349.5 82.5,349.1 82.6,348.6 82.8,348.2 83.0,347.8 83.2,347.4 83.5,347.1 83.9,346.8 84.2,346.5 84.7,346.3 85.1,346.2 85.5,346.1 86.0,346.0 86.5,346.1 86.9,346.2 87.3,346.3 87.8,346.5 88.1,346.8 88.5,347.1 88.8,347.4 89.0,347.8 89.2,348.2 89.4,348.6 89.5,349.1" fill="#7a7a7a" stroke="#333" stroke-width="1.2"/>
+</g>
+<g><title>Decision time, No change, month 6: 21.4</title><polygon points="111.5,348.6 111.5,349.0 111.4,349.5 111.2,349.9 111.0,350.3 110.8,350.7 110.5,351.1 110.1,351.4 109.8,351.6 109.3,351.8 108.9,352.0 108.5,352.1 108.0,352.1 107.5,352.1 107.1,352.0 106.7,351.8 106.2,351.6 105.9,351.4 105.5,351.1 105.2,350.7 105.0,350.3 104.8,349.9 104.6,349.5 104.5,349.0 104.5,348.6 104.5,348.1 104.6,347.7 104.8,347.3 105.0,346.8 105.2,346.5 105.5,346.1 105.9,345.8 106.2,345.6 106.7,345.4 107.1,345.2 107.5,345.1 108.0,345.1 108.5,345.1 108.9,345.2 109.3,345.4 109.8,345.6 110.1,345.8 110.5,346.1 110.8,346.5 111.0,346.8 111.2,347.3 111.4,347.7 111.5,348.1" fill="#7a7a7a" stroke="#333" stroke-width="1.2"/>
+</g>
+<g><title>Decision time, No change, month 9: 21.7</title><polygon points="133.5,347.6 133.5,348.1 133.4,348.6 133.2,349.0 133.0,349.4 132.8,349.8 132.5,350.1 132.1,350.4 131.8,350.7 131.3,350.9 130.9,351.0 130.5,351.1 130.0,351.1 129.5,351.1 129.1,351.0 128.7,350.9 128.2,350.7 127.9,350.4 127.5,350.1 127.2,349.8 127.0,349.4 126.8,349.0 126.6,348.6 126.5,348.1 126.5,347.6 126.5,347.2 126.6,346.7 126.8,346.3 127.0,345.9 127.2,345.5 127.5,345.2 127.9,344.9 128.2,344.6 128.7,344.4 129.1,344.3 129.5,344.2 130.0,344.1 130.5,344.2 130.9,344.3 131.3,344.4 131.8,344.6 132.1,344.9 132.5,345.2 132.8,345.5 133.0,345.9 133.2,346.3 133.4,346.7 133.5,347.2" fill="#7a7a7a" stroke="#333" stroke-width="1.2"/>
+</g>
+<g><title>Decision time, No change, month 12: 22</title><polygon points="155.5,346.7 155.5,347.2 155.4,347.6 155.2,348.0 155.0,348.5 154.8,348.8 154.5,349.2 154.1,349.5 153.8,349.7 153.3,349.9 152.9,350.1 152.5,350.2 152.0,350.2 151.5,350.2 151.1,350.1 150.7,349.9 150.2,349.7 149.9,349.5 149.5,349.2 149.2,348.8 149.0,348.5 148.8,348.0 148.6,347.6 148.5,347.2 148.5,346.7 148.5,346.2 148.6,345.8 148.8,345.4 149.0,345.0 149.2,344.6 149.5,344.2 149.9,343.9 150.2,343.7 150.7,343.5 151.1,343.3 151.5,343.2 152.0,343.2 152.5,343.2 152.9,343.3 153.3,343.5 153.8,343.7 154.1,343.9 154.5,344.2 154.8,344.6 155.0,345.0 155.2,345.4 155.4,345.8 155.5,346.2" fill="#7a7a7a" stroke="#333" stroke-width="1.2"/>
+</g>
+<g><title>Decision time, No change, month 15: 22.4</title><polygon points="177.5,345.4 177.5,345.9 177.4,346.3 177.2,346.8 177.0,347.2 176.8,347.6 176.5,347.9 176.1,348.2 175.8,348.5 175.3,348.7 174.9,348.8 174.5,348.9 174.0,348.9 173.5,348.9 173.1,348.8 172.7,348.7 172.2,348.5 171.9,348.2 171.5,347.9 171.2,347.6 171.0,347.2 170.8,346.8 170.6,346.3 170.5,345.9 170.5,345.4 170.5,345.0 170.6,344.5 170.8,344.1 171.0,343.7 171.2,343.3 171.5,343.0 171.9,342.7 172.2,342.4 172.7,342.2 173.1,342.1 173.5,342.0 174.0,341.9 174.5,342.0 174.9,342.1 175.3,342.2 175.8,342.4 176.1,342.7 176.5,343.0 176.8,343.3 177.0,343.7 177.2,344.1 177.4,344.5 177.5,345.0" fill="#7a7a7a" stroke="#333" stroke-width="1.2"/>
+</g>
+<g><title>Decision time, No change, month 18: 22.7</title><polygon points="199.5,344.5 199.5,345.0 199.4,345.4 199.2,345.8 199.0,346.2 198.8,346.6 198.5,347.0 198.1,347.3 197.8,347.5 197.3,347.7 196.9,347.9 196.5,348.0 196.0,348.0 195.5,348.0 195.1,347.9 194.7,347.7 194.2,347.5 193.9,347.3 193.5,347.0 193.2,346.6 193.0,346.2 192.8,345.8 192.6,345.4 192.5,345.0 192.5,344.5 192.5,344.0 192.6,343.6 192.8,343.2 193.0,342.7 193.2,342.4 193.5,342.0 193.9,341.7 194.2,341.5 194.7,341.3 195.1,341.1 195.5,341.0 196.0,341.0 196.5,341.0 196.9,341.1 197.3,341.3 197.8,341.5 198.1,341.7 198.5,342.0 198.8,342.4 199.0,342.7 199.2,343.2 199.4,343.6 199.5,344.0" fill="#7a7a7a" stroke="#333" stroke-width="1.2"/>
+</g>
+<g><title>Decision time, No change, month 21: 23</title><polygon points="221.5,343.5 221.5,344.0 221.4,344.5 221.2,344.9 221.0,345.3 220.8,345.7 220.5,346.0 220.1,346.3 219.8,346.6 219.3,346.8 218.9,346.9 218.5,347.0 218.0,347.0 217.5,347.0 217.1,346.9 216.7,346.8 216.2,346.6 215.9,346.3 215.5,346.0 215.2,345.7 215.0,345.3 214.8,344.9 214.6,344.5 214.5,344.0 214.5,343.5 214.5,343.1 214.6,342.6 214.8,342.2 215.0,341.8 215.2,341.4 215.5,341.1 215.9,340.8 216.2,340.5 216.7,340.3 217.1,340.2 217.5,340.1 218.0,340.0 218.5,340.1 218.9,340.2 219.3,340.3 219.8,340.5 220.1,340.8 220.5,341.1 220.8,341.4 221.0,341.8 221.2,342.2 221.4,342.6 221.5,343.1" fill="#7a7a7a" stroke="#333" stroke-width="1.2"/>
+</g>
+<g><title>Decision time, No change, month 24: 23.3</title><polygon points="243.5,342.6 243.5,343.1 243.4,343.5 243.2,343.9 243.0,344.4 242.8,344.7 242.5,345.1 242.1,345.4 241.8,345.6 241.3,345.8 240.9,346.0 240.5,346.1 240.0,346.1 239.5,346.1 239.1,346.0 238.7,345.8 238.3,345.6 237.9,345.4 237.5,345.1 237.2,344.7 237.0,344.4 236.8,343.9 236.6,343.5 236.5,343.1 236.5,342.6 236.5,342.1 236.6,341.7 236.8,341.3 237.0,340.9 237.2,340.5 237.5,340.1 237.9,339.8 238.3,339.6 238.7,339.4 239.1,339.2 239.5,339.1 240.0,339.1 240.5,339.1 240.9,339.2 241.3,339.4 241.8,339.6 242.1,339.8 242.5,340.1 242.8,340.5 243.0,340.9 243.2,341.3 243.4,341.7 243.5,342.1" fill="#7a7a7a" stroke="#333" stroke-width="1.2"/>
+</g>
+<g><title>Decision time, No change, month 27: 23.5</title><polygon points="265.5,342.0 265.5,342.4 265.4,342.9 265.2,343.3 265.0,343.7 264.8,344.1 264.5,344.4 264.1,344.8 263.8,345.0 263.3,345.2 262.9,345.4 262.5,345.4 262.0,345.5 261.5,345.4 261.1,345.4 260.7,345.2 260.2,345.0 259.9,344.8 259.5,344.4 259.2,344.1 259.0,343.7 258.8,343.3 258.6,342.9 258.5,342.4 258.5,342.0 258.5,341.5 258.6,341.1 258.8,340.6 259.0,340.2 259.2,339.8 259.5,339.5 259.9,339.2 260.2,338.9 260.7,338.7 261.1,338.6 261.5,338.5 262.0,338.5 262.5,338.5 262.9,338.6 263.3,338.7 263.8,338.9 264.1,339.2 264.5,339.5 264.8,339.8 265.0,340.2 265.2,340.6 265.4,341.1 265.5,341.5" fill="#7a7a7a" stroke="#333" stroke-width="1.2"/>
+</g>
+<g><title>Decision time, No change, month 30: 23.7</title><polygon points="287.5,341.3 287.5,341.8 287.4,342.3 287.2,342.7 287.0,343.1 286.8,343.5 286.5,343.8 286.1,344.1 285.8,344.4 285.3,344.6 284.9,344.7 284.5,344.8 284.0,344.8 283.5,344.8 283.1,344.7 282.7,344.6 282.2,344.4 281.9,344.1 281.5,343.8 281.2,343.5 281.0,343.1 280.8,342.7 280.6,342.3 280.5,341.8 280.5,341.3 280.5,340.9 280.6,340.4 280.8,340.0 281.0,339.6 281.2,339.2 281.5,338.9 281.9,338.6 282.2,338.3 282.7,338.1 283.1,338.0 283.5,337.9 284.0,337.8 284.5,337.9 284.9,338.0 285.3,338.1 285.8,338.3 286.1,338.6 286.5,338.9 286.8,339.2 287.0,339.6 287.2,340.0 287.4,340.4 287.5,340.9" fill="#7a7a7a" stroke="#333" stroke-width="1.2"/>
+</g>
+<g><title>Decision time, No change, month 33: 23.9</title><polygon points="309.5,340.7 309.5,341.2 309.4,341.6 309.2,342.1 309.0,342.5 308.8,342.8 308.5,343.2 308.1,343.5 307.8,343.7 307.3,343.9 306.9,344.1 306.5,344.2 306.0,344.2 305.5,344.2 305.1,344.1 304.7,343.9 304.2,343.7 303.9,343.5 303.5,343.2 303.2,342.8 303.0,342.5 302.8,342.1 302.6,341.6 302.5,341.2 302.5,340.7 302.5,340.3 302.6,339.8 302.8,339.4 303.0,339.0 303.2,338.6 303.5,338.2 303.9,337.9 304.2,337.7 304.7,337.5 305.1,337.3 305.5,337.2 306.0,337.2 306.5,337.2 306.9,337.3 307.3,337.5 307.8,337.7 308.1,337.9 308.5,338.2 308.8,338.6 309.0,339.0 309.2,339.4 309.4,339.8 309.5,340.3" fill="#7a7a7a" stroke="#333" stroke-width="1.2"/>
+</g>
+<g><title>Decision time, No change, month 36: 24</title><polygon points="331.5,340.4 331.5,340.9 331.4,341.3 331.2,341.7 331.0,342.1 330.8,342.5 330.5,342.9 330.1,343.2 329.8,343.4 329.3,343.6 328.9,343.8 328.5,343.9 328.0,343.9 327.5,343.9 327.1,343.8 326.7,343.6 326.2,343.4 325.9,343.2 325.5,342.9 325.2,342.5 325.0,342.1 324.8,341.7 324.6,341.3 324.5,340.9 324.5,340.4 324.5,339.9 324.6,339.5 324.8,339.1 325.0,338.6 325.2,338.3 325.5,337.9 325.9,337.6 326.2,337.4 326.7,337.2 327.1,337.0 327.5,336.9 328.0,336.9 328.5,336.9 328.9,337.0 329.3,337.2 329.8,337.4 330.1,337.6 330.5,337.9 330.8,338.3 331.0,338.6 331.2,339.1 331.4,339.5 331.5,339.9" fill="#7a7a7a" stroke="#333" stroke-width="1.2"/>
+</g>
+<g><title>Decision time, No change, month 39: 24.2</title><polygon points="353.5,339.8 353.5,340.2 353.4,340.7 353.2,341.1 353.0,341.5 352.8,341.9 352.5,342.2 352.1,342.5 351.8,342.8 351.3,343.0 350.9,343.2 350.5,343.2 350.0,343.3 349.5,343.2 349.1,343.2 348.7,343.0 348.2,342.8 347.9,342.5 347.5,342.2 347.2,341.9 347.0,341.5 346.8,341.1 346.6,340.7 346.5,340.2 346.5,339.8 346.5,339.3 346.6,338.9 346.8,338.4 347.0,338.0 347.2,337.6 347.5,337.3 347.9,337.0 348.2,336.7 348.7,336.5 349.1,336.4 349.5,336.3 350.0,336.3 350.5,336.3 350.9,336.4 351.3,336.5 351.8,336.7 352.1,337.0 352.5,337.3 352.8,337.6 353.0,338.0 353.2,338.4 353.4,338.9 353.5,339.3" fill="#7a7a7a" stroke="#333" stroke-width="1.2"/>
+</g>
+<g><title>Decision time, No change, month 42: 24.3</title><polygon points="375.5,339.5 375.5,339.9 375.4,340.4 375.2,340.8 375.0,341.2 374.8,341.6 374.5,341.9 374.1,342.2 373.8,342.5 373.3,342.7 372.9,342.8 372.5,342.9 372.0,343.0 371.5,342.9 371.1,342.8 370.7,342.7 370.2,342.5 369.9,342.2 369.5,341.9 369.2,341.6 369.0,341.2 368.8,340.8 368.6,340.4 368.5,339.9 368.5,339.5 368.5,339.0 368.6,338.5 368.8,338.1 369.0,337.7 369.2,337.3 369.5,337.0 369.9,336.7 370.2,336.4 370.7,336.2 371.1,336.1 371.5,336.0 372.0,336.0 372.5,336.0 372.9,336.1 373.3,336.2 373.8,336.4 374.1,336.7 374.5,337.0 374.8,337.3 375.0,337.7 375.2,338.1 375.4,338.5 375.5,339.0" fill="#7a7a7a" stroke="#333" stroke-width="1.2"/>
+</g>
+<g><title>Decision time, New case system, 18 posts, month 0: 21</title><polygon points="64.0,345.4 68.5,349.9 64.0,354.4 59.5,349.9" fill="#fbe9e3" stroke="#c4502f" stroke-width="1.2"/>
+</g>
+<g><title>Decision time, New case system, 18 posts, month 3: 23.6</title><polygon points="86.0,337.2 90.5,341.7 86.0,346.2 81.5,341.7" fill="#fbe9e3" stroke="#c4502f" stroke-width="1.2"/>
+</g>
+<g><title>Decision time, New case system, 18 posts, month 6: 27.5</title><polygon points="108.0,324.9 112.5,329.4 108.0,333.9 103.5,329.4" fill="#fbe9e3" stroke="#c4502f" stroke-width="1.2"/>
+</g>
+<g><title>Decision time, New case system, 18 posts, month 9: 29.8</title><polygon points="130.0,317.6 134.5,322.1 130.0,326.6 125.5,322.1" fill="#fbe9e3" stroke="#c4502f" stroke-width="1.2"/>
+</g>
+<g><title>Decision time, New case system, 18 posts, month 12: 31.7</title><polygon points="152.0,311.6 156.5,316.1 152.0,320.6 147.5,316.1" fill="#fbe9e3" stroke="#c4502f" stroke-width="1.2"/>
+</g>
+<g><title>Decision time, New case system, 18 posts, month 15: 33.1</title><polygon points="174.0,307.2 178.5,311.7 174.0,316.2 169.5,311.7" fill="#fbe9e3" stroke="#c4502f" stroke-width="1.2"/>
+</g>
+<g><title>Decision time, New case system, 18 posts, month 18: 34.2</title><polygon points="196.0,303.8 200.5,308.3 196.0,312.8 191.5,308.3" fill="#fbe9e3" stroke="#c4502f" stroke-width="1.2"/>
+</g>
+<g><title>Decision time, New case system, 18 posts, month 21: 35.2</title><polygon points="218.0,300.6 222.5,305.1 218.0,309.6 213.5,305.1" fill="#fbe9e3" stroke="#c4502f" stroke-width="1.2"/>
+</g>
+<g><title>Decision time, New case system, 18 posts, month 24: 35</title><polygon points="240.0,301.2 244.5,305.8 240.0,310.2 235.5,305.8" fill="#fbe9e3" stroke="#c4502f" stroke-width="1.2"/>
+</g>
+<g><title>Decision time, New case system, 18 posts, month 27: 33.7</title><polygon points="262.0,305.3 266.5,309.8 262.0,314.3 257.5,309.8" fill="#fbe9e3" stroke="#c4502f" stroke-width="1.2"/>
+</g>
+<g><title>Decision time, New case system, 18 posts, month 30: 30.1</title><polygon points="284.0,316.7 288.5,321.2 284.0,325.7 279.5,321.2" fill="#fbe9e3" stroke="#c4502f" stroke-width="1.2"/>
+</g>
+<g><title>Decision time, New case system, 18 posts, month 33: 23.6</title><polygon points="306.0,337.2 310.5,341.7 306.0,346.2 301.5,341.7" fill="#fbe9e3" stroke="#c4502f" stroke-width="1.2"/>
+</g>
+<g><title>Decision time, New case system, 18 posts, month 36: 19.4</title><polygon points="328.0,350.4 332.5,354.9 328.0,359.4 323.5,354.9" fill="#fbe9e3" stroke="#c4502f" stroke-width="1.2"/>
+</g>
+<g><title>Decision time, New case system, 18 posts, month 39: 16.2</title><polygon points="350.0,360.5 354.5,365.0 350.0,369.5 345.5,365.0" fill="#fbe9e3" stroke="#c4502f" stroke-width="1.2"/>
+</g>
+<g><title>Decision time, New case system, 18 posts, month 42: 14.5</title><polygon points="372.0,365.8 376.5,370.3 372.0,374.8 367.5,370.3" fill="#fbe9e3" stroke="#c4502f" stroke-width="1.2"/>
+</g>
+<g><title>Decision time, New case system, 20 posts, month 0: 21</title><rect x="60.5" y="346.4" width="7.0" height="7.0" rx="2" fill="#bdbdbd" stroke="#333" stroke-width="1.2"/>
+</g>
+<g><title>Decision time, New case system, 20 posts, month 3: 22.8</title><rect x="82.5" y="340.7" width="7.0" height="7.0" rx="2" fill="#bdbdbd" stroke="#333" stroke-width="1.2"/>
+</g>
+<g><title>Decision time, New case system, 20 posts, month 6: 24.5</title><rect x="104.5" y="335.3" width="7.0" height="7.0" rx="2" fill="#bdbdbd" stroke="#333" stroke-width="1.2"/>
+</g>
+<g><title>Decision time, New case system, 20 posts, month 9: 24.7</title><rect x="126.5" y="334.7" width="7.0" height="7.0" rx="2" fill="#bdbdbd" stroke="#333" stroke-width="1.2"/>
+</g>
+<g><title>Decision time, New case system, 20 posts, month 12: 24.2</title><rect x="148.5" y="336.3" width="7.0" height="7.0" rx="2" fill="#bdbdbd" stroke="#333" stroke-width="1.2"/>
+</g>
+<g><title>Decision time, New case system, 20 posts, month 15: 23.5</title><rect x="170.5" y="338.5" width="7.0" height="7.0" rx="2" fill="#bdbdbd" stroke="#333" stroke-width="1.2"/>
+</g>
+<g><title>Decision time, New case system, 20 posts, month 18: 22.9</title><rect x="192.5" y="340.4" width="7.0" height="7.0" rx="2" fill="#bdbdbd" stroke="#333" stroke-width="1.2"/>
+</g>
+<g><title>Decision time, New case system, 20 posts, month 21: 22.1</title><rect x="214.5" y="342.9" width="7.0" height="7.0" rx="2" fill="#bdbdbd" stroke="#333" stroke-width="1.2"/>
+</g>
+<g><title>Decision time, New case system, 20 posts, month 24: 20.7</title><rect x="236.5" y="347.3" width="7.0" height="7.0" rx="2" fill="#bdbdbd" stroke="#333" stroke-width="1.2"/>
+</g>
+<g><title>Decision time, New case system, 20 posts, month 27: 19.1</title><rect x="258.5" y="352.3" width="7.0" height="7.0" rx="2" fill="#bdbdbd" stroke="#333" stroke-width="1.2"/>
+</g>
+<g><title>Decision time, New case system, 20 posts, month 30: 15.9</title><rect x="280.5" y="362.4" width="7.0" height="7.0" rx="2" fill="#bdbdbd" stroke="#333" stroke-width="1.2"/>
+</g>
+<g><title>Decision time, New case system, 20 posts, month 33: 13.9</title><rect x="302.5" y="368.7" width="7.0" height="7.0" rx="2" fill="#bdbdbd" stroke="#333" stroke-width="1.2"/>
+</g>
+<g><title>Decision time, New case system, 20 posts, month 36: 13</title><rect x="324.5" y="371.5" width="7.0" height="7.0" rx="2" fill="#bdbdbd" stroke="#333" stroke-width="1.2"/>
+</g>
+<g><title>Decision time, New case system, 20 posts, month 39: 12.6</title><rect x="346.5" y="372.8" width="7.0" height="7.0" rx="2" fill="#bdbdbd" stroke="#333" stroke-width="1.2"/>
+</g>
+<g><title>Decision time, New case system, 20 posts, month 42: 12.4</title><rect x="368.5" y="373.4" width="7.0" height="7.0" rx="2" fill="#bdbdbd" stroke="#333" stroke-width="1.2"/>
+</g>
+<g><title>Mark of No change</title><polygon points="12.0,451.0 12.0,451.5 11.9,452.0 11.7,452.5 11.5,453.0 11.2,453.4 10.8,453.8 10.4,454.2 10.0,454.5 9.5,454.7 9.0,454.9 8.5,455.0 8.0,455.0 7.5,455.0 7.0,454.9 6.5,454.7 6.0,454.5 5.6,454.2 5.2,453.8 4.8,453.4 4.5,453.0 4.3,452.5 4.1,452.0 4.0,451.5 4.0,451.0 4.0,450.5 4.1,450.0 4.3,449.5 4.5,449.0 4.8,448.6 5.2,448.2 5.6,447.8 6.0,447.5 6.5,447.3 7.0,447.1 7.5,447.0 8.0,447.0 8.5,447.0 9.0,447.1 9.5,447.3 10.0,447.5 10.4,447.8 10.8,448.2 11.2,448.6 11.5,449.0 11.7,449.5 11.9,450.0 12.0,450.5" fill="#7a7a7a" stroke="#333" stroke-width="1.2"/>
+</g>
+<g><title>Mark of New case system, 18 posts</title><polygon points="8.0,493.0 13.0,498.0 8.0,503.0 3.0,498.0" fill="#fbe9e3" stroke="#c4502f" stroke-width="1.2"/>
+</g>
+<g><title>Mark of New case system, 20 posts</title><rect x="4.0" y="541.0" width="8.0" height="8.0" rx="2" fill="#bdbdbd" stroke="#333" stroke-width="1.2"/>
+</g>
+<g><title>shaded area: P10–P90 of the selected scenario</title><rect x="0.0" y="843.0" width="26.0" height="10.0" rx="2" fill="#ffffff" stroke="#333" stroke-width="1.2"/>
+</g>
+<g><title>filled mark: observed, synthetic or derived</title><rect x="0.0" y="881.0" width="26.0" height="10.0" rx="2" fill="#7a7a7a" stroke="#333" stroke-width="1.2"/>
+</g>
+</svg>

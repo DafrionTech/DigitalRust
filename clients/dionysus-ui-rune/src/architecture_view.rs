@@ -1040,7 +1040,7 @@ pub fn toolbar<S: HasArchitectureView>(av: &ArchitectureView, k: &Skin) -> El {
         .child(tool::<S>(if av.as_list { "Show as drawing" } else { "Show as list" }, k, |a| a.as_list ^= true))
         .child(tool::<S>(if av.hide_labels { "Show connector labels" } else { "Hide connector labels" }, k, |a| a.hide_labels ^= true))
         .children((!av.hide_labels).then(|| tool::<S>(if av.colour_by_type { "One colour" } else { "Colour by type" }, k, |a| a.colour_by_type ^= true)))
-        .child(tool::<S>(if av.hide_legend { "Show legend" } else { "Hide legend" }, k, |a| a.hide_legend ^= true))
+        .children((!av.figure.legend.is_empty() || av.colours_connectors()).then(|| tool::<S>(if av.hide_legend { "Show legend" } else { "Hide legend" }, k, |a| a.hide_legend ^= true)))
         .child(tool::<S>("Export SVG", k, ArchitectureView::export_svg))
         .children(av.editing.as_ref().map(|_| {
             Button::new("Undo")

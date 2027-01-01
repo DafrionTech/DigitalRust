@@ -9,6 +9,7 @@ Releases of `dionysus-visualization` on crates.io. While the version is 0.x, a b
 - `compass`: SemanticCompass, one focused node with its neighbours in directional groups the host describes (relationship, way, role at the other end, depth, heading, tone). It has deterministic placement, recentring with back and forward, a filter by relationship, pins, a limit per group with expand, and selection, open, inspect, edit and connect as events the host answers. `compass::papers`, `by_relationship` and `by_role` are invented example data. Nothing existing changed.
 - `map`: a Web Mercator camera with pan, zoom, fit, scale bar, grid and tile addresses, clipping of areas and lines to the window, across the date line too, and `BaseMap`, the ground of a map as shapes. No map data is included.
 - `situation`: a host's picture of a team, events, markers and zones, put in order for a view: calls for help first, how old each report is, what lies together at a zoom, and which names fit. `situation::example` is an invented exercise on an invented island. ADR-036 describes both modules.
+- `study`: a host's system dynamics study (scenarios over time with P10–P90 bands, KPIs bound to a stock and flow model, evidence for each value) drawn as one `Figure` with a time cursor: `study::compare` for the scenarios, `study::treatment` for each of 16 concepts of complexity. Two examples, `study::licensing` and `study::reservoir`. ADR-039 (proposed) describes it.
 
 ### Fixed
 
@@ -17,6 +18,8 @@ Releases of `dionysus-visualization` on crates.io. While the version is 0.x, a b
 - Treemap parts with the same group and label get a `Block::id` each, and in a linked treemap each shows its own element. The first part keeps the id it had; the next ones end in `#2`, `#3`.
 - `matrix::MatrixData::step` stays where it is in a matrix with no rows or no columns. It panicked.
 - Relationships between the same two nodes no longer lie on one line when they point opposite ways, or after one of the nodes is moved (`layout`, `edit::Moves::apply`, impact view). Relationships that all point the same way are drawn where they were.
+- A stock and flow diagram whose material returns to an earlier stock (rework) is laid out from left to right with the return over the top. The cycle pushed its elements far to the right.
+- An auxiliary that is influenced and influences nothing is drawn right of what sets it. It was in the first column, with its arrow against the reading direction.
 
 ## 0.2.0
 

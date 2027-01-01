@@ -140,6 +140,11 @@ done
 for scene in exercise out-of-reach; do
   env -u DISPLAY -u WAYLAND_DISPLAY target/debug/dionysus-situation-gallery --scene $scene --bare --still --size 420x860 --settle --snap $e/situation/$scene-narrow.png > /dev/null
 done
+# System dynamics study (#237, ADR-039): every figure as SVG, wide and narrow, and the comparison as a high-resolution PNG. The screens themselves are reference screenshots (evidence/visual/study-*.png).
+mkdir -p $e/study
+cargo run -p dionysus-visualization --example catalogue_svg -- target/study-svg > /dev/null
+cp target/study-svg/study-*.svg $e/study/
+env -u DISPLAY -u WAYLAND_DISPLAY target/debug/dionysus-architecture-gallery --scene study-light --size 1180x2100 --scale 3 --crop architecture --settle --snap $e/study/comparison-3x.png > /dev/null
 # Visual certification (Phase 5): the reference screenshots in evidence/visual/ (tests/visual.rs).
 DUK_BLESS=1 cargo test --test visual
 cargo test 2>&1 | grep -E '^test |test result' > $e/tests.txt
