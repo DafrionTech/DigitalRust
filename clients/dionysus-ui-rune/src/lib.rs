@@ -16,6 +16,8 @@ extern crate self as dionysus_ui_rune;
 pub mod app;
 pub mod architecture_view;
 pub mod class_editor;
+/// SemanticCompass: one focus and its neighbours in the host's directional groups (#60).
+pub mod compass_view;
 /// The interactive crate map (#177).
 pub mod crate_map_view;
 pub mod bench;

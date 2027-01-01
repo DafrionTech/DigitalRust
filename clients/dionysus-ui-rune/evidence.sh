@@ -69,6 +69,11 @@ mkdir -p $e/impact-gallery
 for scene in db-inbound web-outbound api-both calls-only truncated compare unknown; do
   env -u DISPLAY -u WAYLAND_DISPLAY target/debug/dionysus-impact-gallery --scene $scene --settle --snap $e/impact-gallery/$scene.png > /dev/null
 done
+# SemanticCompass gallery (DigitalRust #60): an invented shelf of papers seen from one of them, under two classifications.
+mkdir -p $e/compass-gallery
+for scene in relationship relationship-light role role-light expanded-light history filtered-light search connected; do
+  env -u DISPLAY -u WAYLAND_DISPLAY target/debug/dionysus-compass-gallery --scene $scene --settle --snap $e/compass-gallery/$scene.png > /dev/null
+done
 # Structure and architecture diagrams (DigitalRust #63 read-only, #81-#88) and models and dependencies (#99-#104): one fixture per notation, dark and light.
 mkdir -p $e/architecture
 for scene in architecture current-state high-level deployment nested layers delta medallion schema dependency trace matrix integration sbgn stock-flow; do

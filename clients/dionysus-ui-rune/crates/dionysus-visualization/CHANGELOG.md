@@ -6,6 +6,7 @@ Releases of `dionysus-visualization` on crates.io. While the version is 0.x, a b
 
 ### Added
 
+- `compass`: SemanticCompass, one focused node with its neighbours in directional groups the host describes (relationship, way, role at the other end, depth, heading, tone). It has deterministic placement, recentring with back and forward, a filter by relationship, pins, a limit per group with expand, and selection, open, inspect, edit and connect as events the host answers. `compass::papers`, `by_relationship` and `by_role` are invented example data. Nothing existing changed.
 - `map`: a Web Mercator camera with pan, zoom, fit, scale bar, grid and tile addresses, clipping of areas and lines to the window, across the date line too, and `BaseMap`, the ground of a map as shapes. No map data is included.
 - `situation`: a host's picture of a team, events, markers and zones, put in order for a view: calls for help first, how old each report is, what lies together at a zoom, and which names fit. `situation::example` is an invented exercise on an invented island. ADR-036 describes both modules.
 

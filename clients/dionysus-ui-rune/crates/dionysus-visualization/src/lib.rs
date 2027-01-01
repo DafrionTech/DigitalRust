@@ -53,6 +53,7 @@
 //! - Interaction: [`hit`], [`Selection`], [`Viewport`], [`select`] for multi-selection and
 //!   keyboard navigation, [`edit`] and [`editing`] for edits the host answers.
 //! - Large graphs and analysis: [`galaxy`], [`impact`], [`matrix`], [`crate_map`].
+//! - Moving from element to element along their relationships: [`compass`].
 //! - Maps and situational awareness: [`map`], [`situation`].
 //!
 //! # The public API
@@ -67,7 +68,7 @@
 //!
 //! | Diagrams | Snapshot | Built by |
 //! |---|---|---|
-//! | Any graph of nodes and edges | [`Graph`] of [`Node`] and [`Edge`], or [`Graph::from_model`] | [`layout`], [`impact::project`], [`galaxy::Galaxy`] |
+//! | Any graph of nodes and edges | [`Graph`] of [`Node`] and [`Edge`], or [`Graph::from_model`] | [`layout`], [`impact::project`], [`galaxy::Galaxy`], [`compass::Compass`] |
 //! | UML class and ER diagrams | [`class::ClassModel`] | [`class::ClassModel::graph_as`], then [`layout`] |
 //! | Structure and architecture, data platform, SBGN, stock and flow | [`architecture::Landscape`] | [`architecture::figure`], [`architecture::delta`] |
 //! | Database schema, dependency graph, traceability, security matrix | [`class::ClassModel`], [`Graph`], [`models::Trace`], [`models::Matrix`] | [`models`] |
@@ -248,6 +249,7 @@ pub mod select;
 pub mod class;
 pub mod galaxy;
 pub mod impact;
+pub mod compass;
 pub mod architecture;
 pub mod decorate;
 /// DAF 7's stereotype icons (generated; EPL-2.0), given out by [`decorate::daf_types`].
