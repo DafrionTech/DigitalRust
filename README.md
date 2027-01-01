@@ -360,6 +360,52 @@ The class diagram editor draws the first two types and the architecture canvas d
 
 </details>
 
+### System dynamics study
+
+The study view compares scenarios over time, with P10 to P90 bands, and links each KPI to the stocks, flows, delays and assumptions behind it. The host application supplies the study and does the calculation; Dionysus only draws it. Every value says how it is known (observed, synthetic, assumed, default, derived or missing), and a hypothesis is marked as one in the figure and in the exported SVG.
+
+<a href="clients/dionysus-ui-rune/evidence/visual/study-light.png"><img src="clients/dionysus-ui-rune/evidence/visual/study-light.png" alt="System dynamics study" width="66%"></a>
+
+The same components show 16 concepts of complexity, one figure each. The [diagram gallery](clients/dionysus-ui-rune/crates/dionysus-visualization/GALLERY.md#the-16-concepts-of-a-system-dynamics-study-237) shows them larger.
+
+The contract is [ADR-039](docs/adr/ADR-039-system-dynamics-study.md), which is proposed and not yet approved. The screenshots use synthetic licensing data, and no application uses the view yet ([evidence](clients/dionysus-ui-rune/EVIDENCE.md#system-dynamics-study-digitalrust-237-adr-039-proposed)). To open it, run this from `clients/dionysus-ui-rune`:
+
+```bash
+cargo run --bin dionysus-architecture-gallery -- --scene study-light
+```
+
+<details>
+<summary>Show all 16 concepts</summary>
+
+<table>
+  <tr>
+    <td width="25%" valign="top"><a href="clients/dionysus-ui-rune/evidence/visual/study-feedback-light.png"><img src="clients/dionysus-ui-rune/evidence/visual/study-feedback-light.png" alt="Feedback"></a><br><b>01 Feedback</b></td>
+    <td width="25%" valign="top"><a href="clients/dionysus-ui-rune/evidence/visual/study-emergence-light.png"><img src="clients/dionysus-ui-rune/evidence/visual/study-emergence-light.png" alt="Emergence"></a><br><b>02 Emergence</b></td>
+    <td width="25%" valign="top"><a href="clients/dionysus-ui-rune/evidence/visual/study-self-organisation-light.png"><img src="clients/dionysus-ui-rune/evidence/visual/study-self-organisation-light.png" alt="Self-organisation"></a><br><b>03 Self-organisation</b></td>
+    <td width="25%" valign="top"><a href="clients/dionysus-ui-rune/evidence/visual/study-levers-light.png"><img src="clients/dionysus-ui-rune/evidence/visual/study-levers-light.png" alt="Levers and hubs"></a><br><b>04 Levers and hubs</b></td>
+  </tr>
+  <tr>
+    <td width="25%" valign="top"><a href="clients/dionysus-ui-rune/evidence/visual/study-non-linearity-light.png"><img src="clients/dionysus-ui-rune/evidence/visual/study-non-linearity-light.png" alt="Non-linearity"></a><br><b>05 Non-linearity</b></td>
+    <td width="25%" valign="top"><a href="clients/dionysus-ui-rune/evidence/visual/study-stability-light.png"><img src="clients/dionysus-ui-rune/evidence/visual/study-stability-light.png" alt="Domains of stability"></a><br><b>06 Domains of stability</b></td>
+    <td width="25%" valign="top"><a href="clients/dionysus-ui-rune/evidence/visual/study-adaptation-light.png"><img src="clients/dionysus-ui-rune/evidence/visual/study-adaptation-light.png" alt="Adaptation"></a><br><b>07 Adaptation</b></td>
+    <td width="25%" valign="top"><a href="clients/dionysus-ui-rune/evidence/visual/study-path-light.png"><img src="clients/dionysus-ui-rune/evidence/visual/study-path-light.png" alt="Path dependency"></a><br><b>08 Path dependency</b></td>
+  </tr>
+  <tr>
+    <td width="25%" valign="top"><a href="clients/dionysus-ui-rune/evidence/visual/study-tipping-light.png"><img src="clients/dionysus-ui-rune/evidence/visual/study-tipping-light.png" alt="Tipping points"></a><br><b>09 Tipping points</b></td>
+    <td width="25%" valign="top"><a href="clients/dionysus-ui-rune/evidence/visual/study-change-light.png"><img src="clients/dionysus-ui-rune/evidence/visual/study-change-light.png" alt="Change over time"></a><br><b>10 Change over time</b></td>
+    <td width="25%" valign="top"><a href="clients/dionysus-ui-rune/evidence/visual/study-open-system-light.png"><img src="clients/dionysus-ui-rune/evidence/visual/study-open-system-light.png" alt="Open system"></a><br><b>11 Open system</b></td>
+    <td width="25%" valign="top"><a href="clients/dionysus-ui-rune/evidence/visual/study-spread-light.png"><img src="clients/dionysus-ui-rune/evidence/visual/study-spread-light.png" alt="Unpredictability"></a><br><b>12 Unpredictability</b></td>
+  </tr>
+  <tr>
+    <td width="25%" valign="top"><a href="clients/dionysus-ui-rune/evidence/visual/study-unknowns-light.png"><img src="clients/dionysus-ui-rune/evidence/visual/study-unknowns-light.png" alt="Unknowns"></a><br><b>13 Unknowns</b></td>
+    <td width="25%" valign="top"><a href="clients/dionysus-ui-rune/evidence/visual/study-control-light.png"><img src="clients/dionysus-ui-rune/evidence/visual/study-control-light.png" alt="Distributed control"></a><br><b>14 Distributed control</b></td>
+    <td width="25%" valign="top"><a href="clients/dionysus-ui-rune/evidence/visual/study-nested-light.png"><img src="clients/dionysus-ui-rune/evidence/visual/study-nested-light.png" alt="Nested systems"></a><br><b>15 Nested systems</b></td>
+    <td width="25%" valign="top"><a href="clients/dionysus-ui-rune/evidence/visual/study-scales-light.png"><img src="clients/dionysus-ui-rune/evidence/visual/study-scales-light.png" alt="Multiple scales and levels"></a><br><b>16 Multiple scales and levels</b></td>
+  </tr>
+</table>
+
+</details>
+
 ## Published crates
 
 `digitalrust-core`, `digitalrust-view` and [`dionysus-visualization`](clients/dionysus-ui-rune/crates/dionysus-visualization) are on crates.io ([ADR-026](docs/adr/README.md)). `dionysus-visualization` is Dionysus's renderer-independent diagram engine: layout, hit-testing, selection, zoom and pan, and 53 diagram types as display lists and SVG. Its [README](clients/dionysus-ui-rune/crates/dionysus-visualization/README.md) covers installation and limitations, and its [gallery](clients/dionysus-ui-rune/crates/dionysus-visualization/GALLERY.md) shows every type. [`examples/dionysus-svg`](examples/dionysus-svg) is a standalone project that uses it from crates.io. The other crates and the Rune client are not published.
