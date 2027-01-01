@@ -14,6 +14,7 @@ pub struct Switch<S> {
     key: String,
     label: String,
     about: String,
+    said: Option<String>,
     on: bool,
     at_end: bool,
     size: Size,
@@ -24,7 +25,13 @@ pub struct Switch<S> {
 impl<S: 'static> Switch<S> {
     /// `key` is unique in the window; `label` names it.
     pub fn new(key: impl Into<String>, label: impl Into<String>, on: bool) -> Self {
-        Switch { key: key.into(), label: label.into(), about: String::new(), on, at_end: false, size: Size::default(), disabled: false, on_toggle: None }
+        Switch { key: key.into(), label: label.into(), about: String::new(), said: None, on, at_end: false, size: Size::default(), disabled: false, on_toggle: None }
+    }
+
+    /// Shown beside the switch in place of its label, where the host draws that itself.
+    pub(crate) fn said(mut self, words: impl Into<String>) -> Self {
+        self.said = Some(words.into());
+        self
     }
 
     /// A quiet second line under the label.
@@ -68,7 +75,7 @@ impl<S: 'static> Switch<S> {
         let track = rune_kit::Switch::new(self.on).flat().build(&kit).focusable(false).a11y_hidden();
         let track = el().key("switch").size(w, h).radius(h / 2.0).focus_ring_for(self.key.clone(), k.geometry.focus_width, k.geometry.focus_offset, k.c.border_focus).child(track);
         let track = row().key("track").h(20.0).center_y().child(track);
-        let words = words(k, &self.label, &self.about, 400.0);
+        let words = if let Some(said) = &self.said { words(k, said, "", 400.0) } else { words(k, &self.label, &self.about, 400.0) };
         let e = row().key(self.key).role("switch").checked(self.on).label(self.label).description(self.about);
         let e = choice(k, e, self.disabled, self.on_toggle).w_full().items_start();
         if self.at_end { e.gap(16.0).child(words).child(track) } else { e.gap(10.0).child(track).child(words) }

@@ -61,7 +61,8 @@ impl<S: 'static> EntityCard<S> {
             }
             let value = match related(record, name) {
                 Some(far) => far.into_iter().map(|(_, label)| label).collect::<Vec<_>>().join(", "),
-                None => record.values.get(name).map(show).unwrap_or_default(),
+                None if editor == Some(&Editor::RichText) => record.values.get(name).map(show).unwrap_or_default(),
+                None => desc.shown(ty, name, &record.values.get(name).map(show).unwrap_or_default()),
             };
             if value.is_empty() && !picked {
                 continue;

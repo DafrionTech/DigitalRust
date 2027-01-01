@@ -1164,7 +1164,7 @@ a list open or a panel floating.
 | Time for it, debug build, headless, cloud machine | **Measured** | 0.4 s from the answer to the settled page, 13 ms for a change, 7 ms for a frame |
 | A list of 100,000 rows costs no more than one of 1,000, with a `version` | **Measured** | 30 frames in 0.31 s against 0.32 s, debug build; without a `version` 1.30 s. Test `with_a_version_only_rows_in_sight_are_asked_for_their_id` |
 | A server's list in pages | **Not possible yet** | `list_*` answers with everything |
-| Switch, number and date-time chosen from the model | **Not possible yet** | The model has Text and Integer |
+| A hint chooses a switch, a decimal or a date with a time in a generated form; the server gets and gives text or a whole number (ADR-019) | **Shown** | `hints_choose_a_switch_a_decimal_and_a_date_with_a_time`, over HTTP; `a_value_its_hint_does_not_fit_is_kept_and_said` |
 | A real screen reader, touch, a design review, use in a product | **Not checked** | |
 
 ## Situational Awareness (ADR-036)
