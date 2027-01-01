@@ -1052,7 +1052,7 @@ one open.
 | Deletes of the client itself with undo; the palette in the client | **Shown** | `src/tests/told.rs`, `removed_and_deleted_entities_come_back_over_http`; `work-undo.png`, `palette.png` (ADR-035) |
 | A real screen reader, touch, macOS and Windows, use in a product | **Not checked** | |
 
-## The rest of the catalogue (ADR-038, proposed)
+## The rest of the catalogue (ADR-038)
 
 Gallery pages `accordion`, `tabs`, `search-field`, `filter-bar`, `multi-select`, `date-time-picker`,
 `rich-text`, `virtual-list`, `entity-card`, `entity-tree` and `dock-area`; `--open sites|float` starts with
