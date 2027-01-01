@@ -77,6 +77,26 @@ impl DateTimePickerState {
         self.time.choose(to.map(|c| c.time));
     }
 
+    /// The moment as it is stored, or the half of it that is chosen: `2027-01-14T` or `T09:30`.
+    pub(crate) fn words(&self) -> String {
+        let (date, time) = (self.date.chosen().map(|d| d.to_string()), self.time.chosen().map(|t| t.to_string()));
+        if date.is_none() && time.is_none() { String::new() } else { format!("{}T{}", date.unwrap_or_default(), time.unwrap_or_default()) }
+    }
+
+    /// From what [`words`](Self::words) gave, or a stored moment; empty from anything else.
+    pub(crate) fn read(words: &str) -> DateTimePickerState {
+        if let Some(whole) = DateTime::parse(words) {
+            return DateTimePickerState::new(Some(whole));
+        }
+        let mut s = DateTimePickerState::default();
+        match words.split_once('T') {
+            Some((day, "")) => s.date.choose(Date::parse(day)),
+            Some(("", time)) => s.time.choose(Time::read(time)),
+            _ => {}
+        }
+        s
+    }
+
     pub fn is_open(&self) -> bool {
         self.date.is_open() || self.time.is_open()
     }
@@ -95,6 +115,7 @@ pub struct DateTimePicker<'a, S> {
     max: Option<DateTime>,
     step: u16,
     zone: String,
+    about: Option<String>,
     sunday_first: bool,
     size: Size,
     on_change: Option<Change<S>>,
@@ -103,7 +124,7 @@ pub struct DateTimePicker<'a, S> {
 impl<'a, S: 'static> DateTimePicker<'a, S> {
     /// `now` is the host's; the month and the times open near it while none is chosen.
     pub fn new(key: impl Into<String>, field: FormField, now: DateTime, state: &'a DateTimePickerState, at: impl Fn(&mut S) -> &mut DateTimePickerState + 'static) -> Self {
-        DateTimePicker { key: key.into(), state, at: Rc::new(at), field, now, min: None, max: None, step: 15, zone: String::new(), sunday_first: false, size: Size::default(), on_change: None }
+        DateTimePicker { key: key.into(), state, at: Rc::new(at), field, now, min: None, max: None, step: 15, zone: String::new(), about: None, sunday_first: false, size: Size::default(), on_change: None }
     }
 
     /// The first moment that can be chosen.
@@ -127,6 +148,12 @@ impl<'a, S: 'static> DateTimePicker<'a, S> {
     /// Whose clock it is, shown after the time and read out with it: "Halifax time".
     pub fn zone(mut self, words: impl Into<String>) -> Self {
         self.zone = words.into();
+        self
+    }
+
+    /// Told to a screen reader in place of the field's hint and error, where the host draws those itself.
+    pub(crate) fn about(mut self, words: impl Into<String>) -> Self {
+        self.about = Some(words.into());
         self
     }
 
@@ -202,7 +229,7 @@ impl<'a, S: 'static> DateTimePicker<'a, S> {
             .key(format!("{}-both", self.key))
             .role("group")
             .label(name.clone())
-            .description(field.about())
+            .description(self.about.clone().unwrap_or_else(|| field.about()))
             .w_full()
             .gap(8.0)
             .center_y()
