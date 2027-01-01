@@ -230,8 +230,11 @@ once a pack. Pictures in `evidence/situation/map-*.png` and `evidence/visual/`; 
 eye, the automated ones use packs without tiles. The row "a tile not read yet" of decision 6 has no test or
 picture: it relies on Galileo keeping the tiles already shown.
 
-**Open, for the owner:** a visible way to Settings in the situation gallery (today the keyboard only); whether
-`settings_page` and its `Host` trait become an official interface; the sentence after a failed replacement.
+**Owner decisions 2027-01-01, after trying the map in a window ("the widget is good"):** the situation gallery
+shows a widget, not an application, so it needs no visible way to Settings beyond the command palette. The
+settings page is Dionysus's standard widget for configuration: `settings_page` with its `Host` trait, and the
+`settings` and `back` commands, are an official interface of the client crate (unpublished, so no semver
+commitment yet). A failed replacement says "was not replaced".
 
 **Differs from the text above:** the pinned commit is dated 2026-11-08, not 2026-11-06. Galileo keeps about 25
 tiles a layer, not configurable, so a large window takes coarser tiles. The evidence's "this machine has none"
@@ -287,3 +290,5 @@ these three are merged, and "Drawing, editing and exchange on the map (#190)".
   the two colours, read the 16.7 ms criterion as keeping up with 60 Hz, and chose the packs' folder and screen.
 - 2027-01-01: Packs are the ground of MapCanvas and Situational Awareness behind the `map` feature, with the
   packs folder and the Maps section of settings, on the owner's decisions of the day recorded above.
+- 2027-01-01: Owner tried the map in a window and decided the three points left open: no Settings button in the
+  gallery, the settings page as the standard configuration widget, "was not replaced".

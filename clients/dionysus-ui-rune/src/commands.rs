@@ -10,13 +10,11 @@ use digitalrust_client_core::view::ViewKind;
 use rune::{KeyEvent, Tx};
 
 /// The way to the Settings page.
-#[doc(hidden)]
 pub fn settings() -> Command {
     Command::new("settings", "Settings").group("Page").icon(&icons::PAGE).also("theme appearance density")
 }
 
 /// The way back, where there is one.
-#[doc(hidden)]
 pub fn back(may: bool) -> Command {
     Command::new("back", "Back").group("Page").also("previous").allowed(may)
 }

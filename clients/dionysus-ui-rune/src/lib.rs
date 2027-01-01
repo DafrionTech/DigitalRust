@@ -54,8 +54,8 @@ mod pressed;
 mod tiny_pack;
 pub mod render;
 pub mod settings;
-/// Public for this package's own programs, which are crates of their own; not offered to others.
-#[doc(hidden)]
+/// Dionysus's standard configuration widget (owner decision 2027-01-01, ADR-037): a program implements
+/// [`settings_page::Host`], shows [`settings_page::screen`] and offers [`commands::settings`].
 pub mod settings_page;
 /// The Situational Awareness template: a map, what calls for help and how old each report is (ADR-036).
 pub mod situation_view;
