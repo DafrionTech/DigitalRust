@@ -8,7 +8,7 @@ use std::collections::BTreeMap;
 
 use super::draw::{auto, firm};
 use super::*;
-use crate::architecture::{Align, Block, Head, Outline, Reach, Role, Source, Swatch, Tone, Wire, finish, r, run, text_w, wrap};
+use crate::architecture::{Align, Block, Head, Outline, Reach, Role, Source, Swatch, Tone, Wire, close_w, finish, r, run, text_w, wrap};
 use crate::decorate::{Decoration, Icon, Rgba, TypeIcon, VectorPart};
 use crate::hierarchy::fmt_value;
 use crate::ink::{Fill, Hue, Ink, smooth};
@@ -46,8 +46,6 @@ pub(super) struct Sheet {
     pub decorations: Vec<Decoration>,
     /// What is said beside the drawing.
     pub details: Vec<(Tone, String)>,
-    /// A card: what explains it goes into `details`, not onto it.
-    pub card: bool,
 }
 
 /// `words` wrapped in a block `w` wide at (x, y), as high as they need.
@@ -66,7 +64,7 @@ pub(super) fn wrapped(id: String, source: Source, x: f32, y: f32, w: f32, words:
 
 impl Sheet {
     pub fn new(f: &Focus) -> Sheet {
-        Sheet { w: f.width.max(320.0), y: 0.0, n: 0, blocks: Vec::new(), wires: Vec::new(), legend: Vec::new(), notes: Vec::new(), reach: BTreeMap::new(), ink: BTreeMap::new(), types: Vec::new(), decorations: Vec::new(), details: Vec::new(), card: false }
+        Sheet { w: f.width.max(320.0), y: 0.0, n: 0, blocks: Vec::new(), wires: Vec::new(), legend: Vec::new(), notes: Vec::new(), reach: BTreeMap::new(), ink: BTreeMap::new(), types: Vec::new(), decorations: Vec::new(), details: Vec::new() }
     }
 
     pub fn narrow(&self) -> bool {
@@ -79,13 +77,9 @@ impl Sheet {
         }
     }
 
-    /// Words that explain the drawing: beside a card, on any other sheet under what is there.
+    /// Words that explain the drawing, beside it.
     pub fn tell(&mut self, words: &str, tone: Tone) {
-        if self.card {
-            self.details.push((tone, words.to_owned()));
-        } else {
-            self.para(words, TEXT, false, tone);
-        }
+        self.details.push((tone, words.to_owned()));
     }
 
     pub fn para(&mut self, words: &str, size: f32, bold: bool, tone: Tone) {
@@ -100,25 +94,6 @@ impl Sheet {
         let b = wrapped(id, source, x, self.y, self.w - x, &[(words.clone(), bold, Tone::Strong)], TEXT, words);
         self.y += b.rect.h + 4.0;
         self.blocks.push(b);
-    }
-
-    /// Bold words in a frame no wider than they need.
-    pub fn boxed(&mut self, id: String, words: String, size: f32, tone: Tone) -> &mut Block {
-        let lines = wrap(&words, ((self.w - 17.0) / 1.06 / text_w("x", size, true)).floor() as usize);
-        let h = (size * 1.5).ceil();
-        let at = r(0.0, self.y, (lines.iter().map(|l| text_w(l, size, true)).fold(0.0, f32::max) * 1.06 + 17.0).ceil(), lines.len() as f32 * h + 6.0);
-        let runs = lines.into_iter().enumerate().map(|(i, l)| run(r(8.0, at.y + 3.0 + i as f32 * h, at.w - 16.0, h), l, size, true, Align::Start, tone)).collect();
-        self.y += at.h + 6.0;
-        self.blocks.push(Block { runs, ..block(id, Role::Band, Outline::Box, at, words) });
-        self.blocks.last_mut().expect("just pushed")
-    }
-
-    /// The tag that says what the part under it claims to be; a hypothesis is dashed.
-    pub fn tag(&mut self, s: Standing, words: &str) {
-        self.n += 1;
-        let words = if words.is_empty() { s.word().to_owned() } else { format!("{}: {words}", s.word()) };
-        let hypothesis = s == Standing::Hypothesis;
-        self.boxed(format!("standing/{}", self.n), words, 10.0, if hypothesis { Tone::Warn } else { Tone::Strong }).dashed = hypothesis;
     }
 
     /// Another layout's blocks and wires, moved by (dx, dy), with `prefix` before their ids.
@@ -156,47 +131,21 @@ impl Sheet {
         self.notes.extend(f.notes);
     }
 
-    /// `f` under what is there.
-    pub fn under(&mut self, f: Figure) {
+    /// `f` under what is there, its left edge at `x`.
+    pub fn under(&mut self, f: Figure, x: f32) {
         let b = f.bounds;
-        self.put(f, -b.x, self.y - b.y, "");
+        self.put(f, x - b.x, self.y - b.y, "");
         self.y += b.h + GAP;
     }
 
-    /// The legend goes on the sheet: a view's own legend floats over the drawing and would hide
-    /// part of a sheet this long.
-    pub fn finish(mut self, n: Notation, title: &str) -> Figure {
-        let legend = std::mem::take(&mut self.legend);
-        if !legend.is_empty() {
-            self.y += GAP;
-            self.para("Legend", TEXT, true, Tone::Strong);
+    /// What the marks used mean, beside the drawing: a view's own legend would float over it.
+    pub fn tell_marks(&mut self) {
+        for (_, words) in std::mem::take(&mut self.legend) {
+            self.tell(&format!("Marks: {words}"), Tone::Weak);
         }
-        let columns = if self.narrow() { 1 } else { 2 };
-        let w = (self.w / columns as f32).floor();
-        for (i, pair) in legend.chunks(columns).enumerate() {
-            let mut h = 0f32;
-            for (j, (swatch, words)) in pair.iter().enumerate() {
-                let (id, x, y) = (format!("legend/{i}/{j}"), j as f32 * w, self.y);
-                let text = wrapped(format!("{id}/words"), Source::ViewOnly, x + 36.0, y, w - 44.0, &[(words.clone(), false, Tone::Weak)], 10.0, words.clone());
-                h = h.max(text.rect.h);
-                self.blocks.push(text);
-                let (at, mid) = (r(x, y + 2.0, 26.0, 10.0), y + 7.0);
-                let shown = |depth, dashed, accent| Block { depth, dashed, accent, ..block(id.clone(), Role::Mark, Outline::Box, at, words.clone()) };
-                match swatch {
-                    Swatch::Line | Swatch::Dashed | Swatch::AccentLine | Swatch::CircleLine => {
-                        self.wires.push(Wire { dashed: *swatch == Swatch::Dashed, accent: *swatch == Swatch::AccentLine, ..line(id, vec![pt(x, mid), pt(x + 26.0, mid)], Head::None, words.clone()) });
-                    }
-                    Swatch::Mark(d) => self.blocks.push(shown(*d, false, false)),
-                    Swatch::StrongBox => self.blocks.push(shown(2, false, false)),
-                    _ => self.blocks.push(shown(3, *swatch == Swatch::DashedBox, *swatch == Swatch::AccentBox)),
-                }
-            }
-            self.y += h + 4.0;
-        }
-        self.done(n, title)
     }
 
-    fn done(self, n: Notation, title: &str) -> Figure {
+    pub fn done(self, n: Notation, title: &str) -> Figure {
         let mut f = finish(n, title, self.blocks, self.wires, Vec::new());
         (f.notes, f.reach, f.ink, f.types, f.decorations, f.details) = (self.notes, self.reach, self.ink, self.types, self.decorations, self.details);
         f
@@ -205,7 +154,31 @@ impl Sheet {
 
 /// The size, at most `size`, at which `words` take about `room`.
 pub(super) fn fit(words: &str, size: f32, room: f32) -> f32 {
-    (size * (room / text_w(words, size, false).max(1.0)).min(1.0)).max(7.0)
+    (size * (room / close_w(words, size, false).max(1.0)).min(1.0)).max(7.0)
+}
+
+/// `words` with the placeholders of [`Treatment::title`] filled in for the focus. `names` has the
+/// short names of scenarios.
+pub(super) fn filled(words: &str, s: &Study, names: &Card, f: &Focus) -> String {
+    let scenario = s.scenario(&f.scenario).map_or("no scenario", |x| names.name(&x.id, &x.name));
+    words.replace("{scenario}", scenario).replace("{time}", &format!("{} {}", capital(&s.clock.unit), fmt_value(f.at)))
+}
+
+/// A quadratic curve from `a` to `b` that `c` pulls.
+pub(super) fn bend(a: Point, c: Point, b: Point) -> Vec<Point> {
+    (0..=16)
+        .map(|i| {
+            let t = i as f32 / 16.0;
+            let (p, q, w) = ((1.0 - t) * (1.0 - t), 2.0 * t * (1.0 - t), t * t);
+            pt(p * a.x + q * c.x + w * b.x, p * a.y + q * c.y + w * b.y)
+        })
+        .collect()
+}
+
+/// A value, or that it is unknown, with its evidence, source and range.
+pub(super) fn known(v: &Value, unit: &str) -> String {
+    let range = v.range.map_or(String::new(), |(a, b)| format!(", range {} to {}", auto(a, ""), auto(b, unit)));
+    format!("{} ({}: {}{range})", v.amount.map_or("unknown".into(), |x| auto(x, unit)), v.evidence.word(), v.source)
 }
 
 /// `words` with a capital first letter.
@@ -220,8 +193,8 @@ pub(super) fn look(i: usize) -> (Hue, Option<(f32, f32)>, Outline) {
     match i % 4 {
         0 => (Hue::Blue, None, Outline::Ellipse),
         1 => (Hue::Orange, Some((6.0, 5.0)), Outline::Box),
-        2 => (Hue::Green, Some((2.0, 4.5)), Outline::Diamond),
-        _ => (Hue::Muted, Some((10.0, 4.0)), Outline::Pill),
+        2 => (Hue::Green, Some((10.0, 4.0)), Outline::Diamond),
+        _ => (Hue::Muted, Some((1.0, 5.0)), Outline::Pill),
     }
 }
 
@@ -297,7 +270,7 @@ impl Sheet {
     /// plot's lines, make it a [`Role::Mark`].
     pub fn label(&mut self, id: impl Into<String>, (x, y): (f32, f32), align: Align, words: &str, size: f32, tone: Tone) -> &mut Block {
         // Both renderers put the baseline 0.35 of the size under the middle.
-        let (w, h) = ((text_w(words, size, true) + 1.0).ceil(), (size * 1.2).ceil());
+        let (w, h) = ((close_w(words, size, true) + 1.0).ceil(), (size * 1.2).ceil());
         let left = match align {
             Align::Start => x,
             Align::Middle => x - w / 2.0,
@@ -327,9 +300,23 @@ impl Sheet {
         self.shape(id, Role::Node, Outline::Text, at, name, Ink::new(hue, 0.0)).source = source;
     }
 
-    /// A flow's valve centred at `c`.
-    pub fn valve(&mut self, id: &str, c: Point, name: &str) {
-        let at = r(c.x - 8.0, c.y - 7.0, 16.0, 14.0);
+    /// `n` of `picture` in a row `pitch` apart around `c`: one block, so they are selected as the one
+    /// thing they stand for.
+    #[allow(clippy::too_many_arguments)] // one call per element; a struct would only rename them
+    pub fn pictures(&mut self, id: &str, source: Source, picture: Picture, n: usize, c: Point, pitch: f32, hue: Hue, name: String) {
+        let half = (n as f32 - 1.0) / 2.0 * pitch;
+        let known = self.decorations.len();
+        self.picture(id, source, picture, pt(c.x - half, c.y), hue, name);
+        // A question mark is no icon: one is enough.
+        if let Some(first) = self.decorations.get(known).cloned() {
+            self.decorations.extend((1..n).map(|i| Decoration { rect: r(first.rect.x + i as f32 * pitch, first.rect.y, first.rect.w, first.rect.h), ..first.clone() }));
+            self.blocks.last_mut().expect("just pushed").rect.w += 2.0 * half;
+        }
+    }
+
+    /// A flow's valve centred at `c`, `size` large.
+    pub fn valve(&mut self, id: &str, c: Point, size: (f32, f32), name: &str) {
+        let at = r(c.x - size.0 / 2.0, c.y - size.1 / 2.0, size.0, size.1);
         self.shape(id, Role::Node, valve(at, 0.0), at, format!("Flow {name}"), Ink::new(Hue::Ink, 1.6).fill(Fill::Paper)).source = Source::Element(id.to_owned());
     }
 
@@ -355,6 +342,14 @@ impl Sheet {
         }
     }
 
+    /// A faint line up from each of the horizontal axis's labels, `over` points short of its foot.
+    pub fn x_grid(&mut self, p: &Plane, ticks: &[f64], unit: &str, over: f32) {
+        for (i, v) in ticks.iter().enumerate() {
+            let x = p.at(*v, p.y.0).x;
+            self.stroke(format!("{}grid-{i}", p.id), vec![pt(x, p.area.y), pt(x, p.area.y + p.area.h - over)], Head::None, tick(*v, unit), Ink::new(Hue::Rule, 1.0));
+        }
+    }
+
     /// Labels left of the vertical axis, each with a faint line across, except at the axis itself.
     pub fn y_ticks(&mut self, p: &Plane, ticks: &[f64], unit: &str) {
         for (i, v) in ticks.iter().enumerate() {
@@ -366,14 +361,14 @@ impl Sheet {
         }
     }
 
-    /// The shaded zones of a plane, `over` points higher than its area.
-    pub fn zones(&mut self, p: &Plane, zones: &[Zone], over: f32) {
+    /// The shaded zones of a plane, `over` points higher than its area, with `percent` of their hue.
+    pub fn zones(&mut self, p: &Plane, zones: &[Zone], over: f32, percent: u8) {
         for (i, z) in zones.iter().enumerate() {
             let (a, b) = match z.along {
                 Along::X => (pt(p.at(z.from, p.y.0).x, p.area.y - over), p.at(z.to, p.y.0)),
                 Along::Y => (p.at(p.x.0, z.to), p.at(p.x.1, z.from)),
             };
-            let (hue, percent) = z.look.map_or((Hue::Grey, 9), |l| (look(l).0, if z.along == Along::X { 6 } else { 10 }));
+            let hue = z.look.map_or(Hue::Grey, |l| look(l).0);
             self.shape(format!("{}zone-{i}", p.id), Role::Scope, Outline::Box, r(a.x, a.y, b.x - a.x, b.y - a.y), format!("{}: from {} to {}", z.name, fmt_value(z.from), fmt_value(z.to)), Ink::new(hue, 0.0).fill(Fill::Tint(percent)));
         }
     }
@@ -418,14 +413,20 @@ impl Sheet {
         for (name, at) in &c.marks {
             self.tell(&format!("Marked at {}: {name}.", auto(*at, "")), Tone::Strong);
         }
+        if let Some((name, from, to)) = &c.span {
+            let at = |i: usize| c.curves.get(i).and_then(|k| k.points.iter().find(|p| (p.0 - to).abs() < 1e-9)).map(|p| p.1);
+            let rest = match (at(0), at(1)) {
+                (Some(a), Some(b)) => format!("At its end {} and {} differ by {} (derived).", c.curves[0].name, c.curves[1].name, auto((a - b).abs(), "")),
+                _ => "The difference at its end is unknown: a curve has no point there.".into(),
+            };
+            self.tell(&format!("{name}, {} to {}. {rest}", auto(*from, ""), auto(*to, "")), Tone::Strong);
+        }
     }
 
     /// The finished card: the picture with its rule, number, title, standing and, with `credit`,
     /// the line at its foot.
-    pub fn close(mut self, s: &Study, t: &Treatment, n: Notation, title: &str, credit: bool) -> Figure {
-        for (_, words) in std::mem::take(&mut self.legend) {
-            self.tell(&format!("Marks: {words}"), Tone::Weak);
-        }
+    pub fn close(mut self, s: &Study, t: &Treatment, f: &Focus, n: Notation, title: &str, credit: bool) -> Figure {
+        self.tell_marks();
         self.stroke("card/rule", vec![pt(0.0, -HEAD), pt(self.w, -HEAD)], Head::None, "Top of the card", Ink::new(Hue::Rule, 1.0));
         let number = format!("{:02}", t.concept.number());
         self.label("card/number", (0.0, 24.0 - HEAD), Align::Start, &number, 14.0, Tone::Strong);
@@ -433,15 +434,19 @@ impl Sheet {
         self.label("card/title", (30.0, 24.0 - HEAD), Align::Start, t.concept.name(), 16.0, Tone::Strong).runs[0].bold = true;
         // A hypothesis says so whatever the host calls it.
         let basis = if t.standing == Standing::Hypothesis || t.card.basis.is_empty() { t.standing.short() } else { &t.card.basis };
-        let under = if t.title.is_empty() { basis.to_owned() } else { format!("{basis} · {}", t.title) };
+        let under = if t.title.is_empty() { basis.to_owned() } else { format!("{basis} · {}", filled(&t.title, s, &t.card, f)) };
         let room = self.w;
         let b = self.label("card/standing", (0.0, 45.0 - HEAD), Align::Start, &under, fit(&under, 12.5, room), Tone::Weak);
         // A label's box is as wide as bold words; these are not bold.
         (b.rect.w, b.runs[0].rect.w) = (b.rect.w.min(room), b.rect.w.min(room));
         let foot = (271.0 - 14.0 - HEAD).max(self.y + 24.0);
         if credit {
-            let words = if s.credit.is_empty() { format!("{} / {}", s.model.title, s.caution) } else { s.credit.clone() };
-            self.label("card/credit", (0.0, foot), Align::Start, &words, fit(&words, 11.5, self.w), Tone::Weak);
+            let words = match [&t.card.credit, &s.credit].into_iter().find(|c| !c.is_empty()) {
+                Some(c) => filled(c, s, &t.card, f),
+                None => format!("{} / {}", s.model.title, s.caution),
+            };
+            let b = self.label("card/credit", (0.0, foot), Align::Start, &words, fit(&words, 11.5, room), Tone::Weak);
+            (b.rect.w, b.runs[0].rect.w) = (b.rect.w.min(room), b.rect.w.min(room));
         }
         let w = self.w;
         let mut f = self.done(n, title);

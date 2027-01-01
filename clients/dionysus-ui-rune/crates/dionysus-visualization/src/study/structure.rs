@@ -1,11 +1,10 @@
 //! The cards of the structure sheet: 01 Feedback, 04 Levers and hubs, 11 Open system, 15 Nested
 //! systems.
 
-use super::card::{CARD_W, NAME, SMALL, Sheet, capital, fit};
+use super::card::{CARD_W, NAME, SMALL, Sheet, bend, capital, fit, known};
 use super::draw::{auto, late, told};
 use super::*;
 use crate::architecture::{self, Align, Component, Head, Outline, Role, Run, Source, Tone, r, run, text_w, wrap};
-use crate::decorate::Decoration;
 use crate::ink::{Fill, Hue, Ink, rounded};
 use crate::{Point, Rect, pt};
 
@@ -60,7 +59,7 @@ fn feedback(k: &mut Sheet, s: &Study, t: &Treatment, f: &Focus, id: &str) -> Res
     let main = Ink::new(Hue::Ink, 2.4);
     let (source, says) = of(drain);
     k.stroke(drain.id.clone(), vec![pt(117.0, mid), pt(valve - 8.0, mid)], Head::None, says, main).source = source;
-    k.valve(flow, pt(valve, mid), &m.name(flow));
+    k.valve(flow, pt(valve, mid), (16.0, 14.0), &m.name(flow));
     k.label(format!("{flow}/label"), (valve, 62.0), Align::Middle, &name(flow), fit(&name(flow), NAME, 170.0), Tone::Strong);
     if let Some(out) = m.links.iter().find(|x| x.kind == "flow" && x.from == flow && Some(x.to.as_str()) != back) {
         let (source, says) = of(out);
@@ -103,7 +102,7 @@ fn feedback(k: &mut Sheet, s: &Study, t: &Treatment, f: &Focus, id: &str) -> Res
         let (source, says) = of(home);
         k.stroke(home.id.clone(), rounded(&[pt(middle - 8.0, bottom), pt(71.0, bottom), pt(71.0, 106.0)], 20.0), Head::Arrow, says, ink).source = source;
         k.shape(format!("{}/start", branch.id), Role::Mark, Outline::Ellipse, r(x - 3.3, mid - 3.3, 6.6, 6.6), "Where the return leaves the flow", Ink::new(Hue::Orange, 0.0).fill(Fill::Solid));
-        k.valve(back, pt(middle, bottom), &m.name(back));
+        k.valve(back, pt(middle, bottom), (16.0, 14.0), &m.name(back));
         k.label(format!("{back}/label"), (middle, 131.0), Align::Middle, &name(back), fit(&name(back), NAME, 180.0), Tone::Strong);
         let caption = format!("{}{}", capital(if home.label.is_empty() { &branch.label } else { &home.label }), wait(home));
         if !caption.is_empty() {
@@ -142,17 +141,6 @@ fn spread(i: usize, n: usize, pitch: f32) -> f32 {
     CARD_W / 2.0 + (i as f32 - (n as f32 - 1.0) / 2.0) * if n > 2 { 110.0 } else { pitch }
 }
 
-/// A quadratic curve from `a` to `b` that `c` pulls.
-fn bend(a: Point, c: Point, b: Point) -> Vec<Point> {
-    (0..=16)
-        .map(|i| {
-            let t = i as f32 / 16.0;
-            let (p, q, w) = ((1.0 - t) * (1.0 - t), 2.0 * t * (1.0 - t), t * t);
-            pt(p * a.x + q * c.x + w * b.x, p * a.y + q * c.y + w * b.y)
-        })
-        .collect()
-}
-
 /// A line of words centred in a box that holds more than one, its baseline at `y`.
 fn centred(at: Rect, y: f32, words: &str, size: f32, tone: Tone) -> Run {
     let (size, h) = (fit(words, size, at.w - 6.0), (size * 1.2).ceil());
@@ -162,28 +150,6 @@ fn centred(at: Rect, y: f32, words: &str, size: f32, tone: Tone) -> Run {
 /// How many pictograms the card lists for `id`.
 fn count(t: &Treatment, id: &str) -> usize {
     t.card.pictures.iter().filter(|p| p.0 == id).count()
-}
-
-/// `n` of `id`'s pictogram in a row `pitch` apart around `c`: one block, so they are selected as
-/// the one thing they stand for. `false` where the card has none.
-#[allow(clippy::too_many_arguments)] // one call per element; a struct would only rename them
-fn row(k: &mut Sheet, t: &Treatment, id: &str, source: Source, n: usize, c: Point, pitch: f32, hue: Hue, name: String) -> bool {
-    let Some(picture) = t.card.picture(id) else { return false };
-    let half = (n as f32 - 1.0) / 2.0 * pitch;
-    let known = k.decorations.len();
-    k.picture(id, source, picture, pt(c.x - half, c.y), hue, name);
-    // A question mark is no icon: one is enough.
-    if let Some(first) = k.decorations.get(known).cloned() {
-        k.decorations.extend((1..n).map(|i| Decoration { rect: r(first.rect.x + i as f32 * pitch, first.rect.y, first.rect.w, first.rect.h), ..first.clone() }));
-        k.blocks.last_mut().expect("just pushed").rect.w += 2.0 * half;
-    }
-    true
-}
-
-/// A value, or that it is unknown, with its evidence, source and range.
-fn known(v: &Value, unit: &str) -> String {
-    let range = v.range.map_or(String::new(), |(a, b)| format!(", range {} to {}", auto(a, ""), auto(b, unit)));
-    format!("{} ({}: {}{range})", v.amount.map_or("unknown".into(), |x| auto(x, unit)), v.evidence.word(), v.source)
 }
 
 /// One shared resource, the work that draws on it, and a reading per scenario. The whole model,
@@ -198,7 +164,11 @@ fn hub(k: &mut Sheet, s: &Study, t: &Treatment, f: &Focus, id: &str, v: &[Readin
     let mid = CARD_W / 2.0;
     let (whole, pool) = (m.name(id), Source::Element(id.to_owned()));
     let title = capital(t.card.name(id, &whole));
-    let pictured = row(k, t, id, pool.clone(), count(t, id), pt(mid, 36.0), 20.0, Hue::Blue, whole.clone());
+    let picture = t.card.picture(id);
+    let pictured = picture.is_some();
+    if let Some(p) = picture {
+        k.pictures(id, pool.clone(), p, count(t, id), pt(mid, 36.0), 20.0, Hue::Blue, whole.clone());
+    }
     let (own, y) = if pictured { (format!("{id}/name"), 16.0) } else { (id.to_owned(), 40.0) };
     k.label(own, (mid, y), Align::Middle, &title, fit(&title, 14.0, 320.0), Tone::Strong).source = pool;
     for (i, l) in uses.iter().enumerate() {
@@ -281,7 +251,9 @@ fn boundary(k: &mut Sheet, t: &Treatment, l: &Landscape, same: &[(String, String
     let origin = |k: &mut Sheet, c: &Component, at: Point, hue: Hue, size: f32, y: f32, line: f32| {
         let (source, more) = shown(same, &c.id);
         let name = format!("{}: {}{}{more}", c.name, amount(c), if c.external { ", outside the system" } else { "" });
-        if !row(k, t, &c.id, source.clone(), if c.id == outer.id { 1 } else { count(t, &c.id) }, at, 18.0, hue, name.clone()) {
+        if let Some(p) = t.card.picture(&c.id) {
+            k.pictures(&c.id, source.clone(), p, if c.id == outer.id { 1 } else { count(t, &c.id) }, at, 18.0, hue, name);
+        } else {
             k.shape(c.id.clone(), Role::Node, Outline::Ellipse, r(at.x - 11.0, at.y - 11.0, 22.0, 22.0), name, Ink::new(Hue::Grey, 1.4).dash(3.0, 3.0)).source = source.clone();
         }
         // Centred on the column, not on a stack's front sheet.
@@ -358,7 +330,8 @@ fn nested(k: &mut Sheet, t: &Treatment, f: &Focus, l: &Landscape, same: &[(Strin
             if !by.is_empty() {
                 b.runs.push(centred(at, 133.0, &capital(by), SMALL, Tone::Weak));
             }
-            k.shape(format!("{}/rule", x.id), Role::Mark, Outline::Box, r(at.x + 24.0, 79.3, at.w - 48.0, 1.4), format!("Under {}", x.name), Ink::new(hue, 0.0).fill(Fill::Tint(35)).radius(0.7));
+            // A chip, which is part of its element: no stop for the keyboard.
+            k.shape(format!("{}/rule", x.id), Role::Chip, Outline::Box, r(at.x + 24.0, 79.3, at.w - 48.0, 1.4), format!("Under {}", x.name), Ink::new(hue, 0.0).fill(Fill::Tint(35)).radius(0.7));
         }
     } else {
         let words = format!("{} inside, closed", parts.len());

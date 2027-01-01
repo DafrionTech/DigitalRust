@@ -22,7 +22,7 @@ use crate::render::{Skin, hex, inks};
 use dionysus_visualization::architecture::{Align, Block, Figure, Head, Landscape, Notation, Outline, Reach, Role, Run, Source, Swatch, Tone, arrow, figure, svg};
 use dionysus_visualization::canvas::{CanvasEdit, Field, History, Metamodel, fresh, kind_of, name_for, place_of, quicklinks, toolbox, value};
 use dionysus_visualization::decorate::{Decorators, Icon, Rgba, TypeIcon, decorate, frame};
-use dionysus_visualization::ink::{Fill, Hue, Ink, chevron, dash_runs, tint};
+use dionysus_visualization::ink::{Fill, Hue, Ink, barb, chevron, dash_runs, tint};
 use dionysus_visualization::edit::{HostAnswer, Proposal, ProposalId, Proposals, Revision, Snapshot};
 use dionysus_visualization::{Point, Viewport, dashes, pt};
 use rune::{Color, Drag, El, Key, KeyEvent, LineCap, LiveRegion, Path, Phase, Shape, TextEdit, TextStyle, Tx, WheelEvent, canvas, col, row, text};
@@ -401,7 +401,8 @@ impl ArchitectureView {
     /// Whether part of the figure is out of view sideways.
     pub fn wider_than_view(&self) -> bool {
         let r = self.view.rect(&self.figure.bounds);
-        r.x < 0.0 || r.x + r.w > self.size.0
+        // A figure fitted by its width ends at the edge to a rounding error.
+        r.x < -0.5 || r.x + r.w > self.size.0 + 0.5
     }
 
     pub fn zoom(&mut self, factor: f32) {
@@ -449,11 +450,19 @@ impl ArchitectureView {
     }
 
     pub fn svg(&self) -> String {
-        if !self.hide_labels {
+        // On a card the selection is exported as it is seen.
+        let marked = self.selected.as_ref().filter(|_| self.inked());
+        if !self.hide_labels && marked.is_none() {
             return svg(&self.figure);
         }
         let mut f = self.figure.clone();
-        f.wires.iter_mut().for_each(|w| w.label = None);
+        if let Some(id) = marked {
+            f.blocks.iter_mut().filter(|b| b.id == *id).for_each(|b| b.accent = true);
+            f.wires.iter_mut().filter(|w| w.id == *id).for_each(|w| w.accent = true);
+        }
+        if self.hide_labels {
+            f.wires.iter_mut().for_each(|w| w.label = None);
+        }
         svg(&f)
     }
 
@@ -515,6 +524,7 @@ fn inked(k: &Skin, b: &Block, i: &Ink, reach: Option<Reach>) -> (Option<Color>, 
         Fill::Paper => Some(hex(ground)),
         Fill::Tint(p) => Some(hex(&tint(of(i.hue), ground, p))),
         Fill::Solid => Some(hex(of(i.hue))),
+        Fill::Wash(p) => Some(Color { a: f32::from(p) / 100.0, ..hex(of(i.hue)) }),
         _ => None,
     };
     match reach {
@@ -612,13 +622,21 @@ fn block_els<S: HasArchitectureView>(b: &Block, av: &ArchitectureView, k: &Skin)
     };
     let width = if ink.is_some() { width * v.zoom } else { width };
     if let Some(i) = ink {
-        e = e.radius(i.radius * v.zoom);
+        // An inked edge straddles the outline, as in SVG; a border is drawn inside its box.
+        let out = if boxed { width / 2.0 } else { 0.0 };
+        e = e.absolute(r.x - out, r.y - out).size(r.w + 2.0 * out, r.h + 2.0 * out).radius(i.radius * v.zoom + out);
     }
     if let Some(c) = fill.filter(|_| boxed) {
         e = e.fill(c);
     }
-    // Selected: a three-point accent border and the word, not the colour alone.
-    if (boxed && width > 0.0) || on {
+    // Selected: a three-point accent border and the word, not the colour alone. Words and pictograms
+    // have no outline to colour, so emphasis on a card frames them.
+    if (boxed && width > 0.0) || on || (av.inked() && b.shape == Outline::Text && (b.accent || av.figure.reach.contains_key(&b.id))) {
+        let width = if boxed { width } else { width.max(2.0) };
+        if av.inked() && b.shape == Outline::Text {
+            // The frame stands clear of the words.
+            e = e.absolute(r.x - 4.0, r.y - 3.0).size(r.w + 8.0, r.h + 6.0);
+        }
         e = e.border(if on { width.max(3.0) } else { width }, if on { k.c.bg_accent } else { border });
     }
     // A node card is lit; scopes, bands, chips and marks stay flat.
@@ -760,16 +778,20 @@ fn wires_shape(av: &ArchitectureView, k: &Skin) -> Shape {
             let marked = on || w.accent || av.figure.reach.contains_key(&w.id);
             let colour = if marked { colour } else { hue(k, i.hue) };
             let width = i.width * z + if on { 1.5 } else { 0.0 };
+            let head = |shape: Shape, a: Point, b: Point| match i.fill {
+                Fill::Solid => shape.fill(barb(a, b, i.width * z).iter().map(|p| [p.x, p.y]).collect::<Vec<_>>(), colour),
+                _ => polyline(shape, &chevron(a, b, z), 1.5 * z, colour),
+            };
             shape = match i.dash {
                 Some((on, off)) => dash_runs(&pts, on * z, off * z).into_iter().fold(shape, |s, run| polyline(s, &run, width, colour)),
                 None => polyline(shape, &pts, width, colour),
             };
             if let ([a, b, ..], [.., c, d]) = (pts.as_slice(), pts.as_slice()) {
                 if matches!(w.head, Head::Arrow | Head::Both) {
-                    shape = polyline(shape, &chevron(*c, *d, z), 1.5 * z, colour);
+                    shape = head(shape, *c, *d);
                 }
                 if w.head == Head::Both {
-                    shape = polyline(shape, &chevron(*b, *a, z), 1.5 * z, colour);
+                    shape = head(shape, *b, *a);
                 }
             }
             continue;

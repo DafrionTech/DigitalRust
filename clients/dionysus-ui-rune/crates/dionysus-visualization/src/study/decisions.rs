@@ -1,7 +1,7 @@
 //! The cards of the decisions sheet: 02 Emergence, 03 Self-organisation, 07 Adaptation, 14
 //! Distributed control.
 
-use super::card::{NAME, Plane, SMALL, Sheet, capital, fit, look, scale};
+use super::card::{NAME, Plane, SMALL, Sheet, bend, capital, fit, known, look, scale};
 use super::draw::{auto, link_word};
 use super::*;
 use crate::architecture::{Align, Component, Head, Link, Outline, Role, Source, Tone, r, run, text_w};
@@ -40,10 +40,7 @@ fn dumbbells(k: &mut Sheet, t: &Treatment, v: &[Reading]) -> bool {
         k.mark(format!("key-{i}"), i, pt(at, 35.0), 8.0, i == 0, format!("Mark of {words}"));
         k.label(format!("key-{i}/label"), (at + 11.0, 39.0), Align::Start, &words, fit(&words, 12.5, if i == 0 { 66.0 } else { 135.0 }), Tone::Strong);
     }
-    for (i, v) in ticks.iter().enumerate() {
-        let x = p.at(*v, 0.0).x;
-        k.stroke(format!("grid-{i}"), vec![pt(x, 50.0), pt(x, 144.0)], Head::None, auto(*v, &t.card.x.unit), Ink::new(Hue::Rule, 1.0));
-    }
+    k.x_grid(&p, &ticks, &t.card.x.unit, 2.0);
     k.x_ticks(&p, &ticks, &t.card.x.unit);
     let pitch = 96.0 / rows.len() as f32;
     for (i, row) in rows.iter().enumerate() {
@@ -81,10 +78,7 @@ fn dumbbells(k: &mut Sheet, t: &Treatment, v: &[Reading]) -> bool {
 
 /// A reading in words, with its evidence and source.
 fn told(x: &Reading, condition: &str) -> String {
-    let v = &x.value;
-    let amount = v.amount.map_or("unknown".into(), |a| auto(a, &x.unit));
-    let range = v.range.map_or(String::new(), |(a, b)| format!(", range {} to {}", auto(a, ""), auto(b, &x.unit)));
-    format!("{}, {condition}: {amount} ({}{range}: {})", x.name, v.evidence.word(), v.source)
+    format!("{}, {condition}: {}", x.name, known(&x.value, &x.unit))
 }
 
 /// The same agents before and after, each at its own place in a grid of four columns, its shape
@@ -161,10 +155,7 @@ fn rules(k: &mut Sheet, t: &Treatment, c: &Curves) -> bool {
     let (Some(old), Some(new)) = (ramp(before), ramp(after)) else { return false };
 
     k.label("y-title", (8.0, 14.0), Align::Start, &c.y, fit(&c.y, SMALL, 320.0), Tone::Weak);
-    k.zones(&p, &card.zones, 11.0);
-    for i in card.zones.iter().enumerate().filter(|(_, z)| z.look.is_some() && z.along == Along::X).map(|(i, _)| i) {
-        k.ink.entry(format!("zone-{i}")).and_modify(|i| i.fill = Fill::Tint(8));
-    }
+    k.zones(&p, &card.zones, 11.0, 8);
     k.y_ticks(&p, &ys, &card.y.unit);
     k.stroke("axes", vec![pt(left - 3.0, 27.0), pt(left - 3.0, 141.0), pt(326.0, 141.0)], Head::None, "Axes", Ink::new(Hue::Grey, 1.1));
     k.x_ticks(&p, &xs, &card.x.unit);
@@ -263,7 +254,7 @@ fn feed(x: f32) -> Vec<Point> {
     if dx.abs() < 1.0 {
         return vec![pt(x, 111.0), pt(x, 142.0)];
     }
-    let bend = (0..=12).map(|i| i as f32 / 12.0).map(|t| pt(x + 0.3 * dx * t * t, 119.0 + 11.0 * (2.0 * t - t * t)));
+    let bend = bend(pt(x, 119.0), pt(x, 130.0), pt(x + 0.3 * dx, 130.0));
     let to = x + 0.55 * dx;
     std::iter::once(pt(x, 111.0)).chain(bend).chain([pt(to, 130.0), pt(to, 142.0)]).collect()
 }

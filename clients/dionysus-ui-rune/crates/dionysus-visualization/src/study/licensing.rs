@@ -101,9 +101,13 @@ pub fn study() -> Study {
     let scenario = |id: &str, name: &str| Scenario { id: id.into(), name: name.into(), runs: Some(200), failed: None };
     let kpi = |id: &str, name: &str, unit: &str, decimals: usize, binds: &[&str]| Kpi { id: id.into(), name: name.into(), unit: unit.into(), decimals, binds: binds.iter().map(|b| (*b).to_owned()).collect(), ..Kpi::default() };
     let said = |v: f64, source: &str| Value::new(v, Evidence::Synthetic, source);
-    let sheet = |id: &str, title: &str, of: &str, treatments: [&str; 4]| Overview { id: id.into(), title: title.into(), path: format!("Dafrion   /   Municipal licensing   /   {of}"), treatments: treatments.map(String::from).to_vec() };
+    let sheet = |id: &str, title: &str, of: &str, treatments: [&str; 4]| Overview { id: id.into(), title: title.into(), path: format!("Dafrion / Municipal licensing / {of}"), treatments: treatments.map(String::from).to_vec() };
     let mut treatments: Vec<Treatment> = [structure::treatments(), dynamics::treatments(), decisions::treatments(), evidence::treatments()].concat();
     treatments.sort_by_key(|t| t.concept);
+    // No experiment stands behind a hypothesis, not even a synthetic one.
+    for t in treatments.iter_mut().filter(|t| t.standing == Standing::Hypothesis) {
+        t.card.credit = "Municipal licensing / Illustration only".into();
+    }
     Study {
         id: "municipal-licensing".into(),
         version: "issue-237".into(),
@@ -160,8 +164,27 @@ pub fn study() -> Study {
             sheet("sheet-structure", "System structure", "Model structure and synthetic experiment", ["c01-feedback", "c04-levers-and-hubs", "c11-open-system", "c15-nested-systems"]),
             sheet("sheet-dynamics", "Dynamic behaviour", "Service equation and proposed experiments", ["c05-non-linearity", "c06-domains-of-stability", "c08-path-dependency", "c09-tipping-points"]),
             sheet("sheet-decisions", "Collective behaviour and decisions", "Project comparison and proposed mechanisms", ["c02-emergence", "c03-self-organisation", "c07-adaptation", "c14-distributed-control"]),
-            sheet("sheet-evidence", "Time, uncertainty and evidence", "200 synthetic runs per scenario", ["c10-change-over-time", "c12-unpredictability", "c13-unknowns", "c16-multiple-scales"]),
+            sheet("sheet-evidence", "Time, uncertainty and evidence", "{time} of 42 / 200 synthetic runs per scenario", ["c10-change-over-time", "c12-unpredictability", "c13-unknowns", "c16-multiple-scales"]),
         ],
-        credit: "Municipal licensing   /   Synthetic example".into(),
+        credit: "Municipal licensing / Synthetic example".into(),
+        comparison: Comparison {
+            path: "Municipal licensing / {time} of 42 / 200 synthetic runs per scenario".into(),
+            card: Card {
+                shows: ["replace-18", "replace-20", "no-change"].map(String::from).to_vec(),
+                looks: vec![("no-change".into(), 3)],
+                short: [
+                    ("decision-time", "Time to decide a licence application"),
+                    ("decision-time/target", "14-day goal"),
+                    ("decision-time/model", "How staffing affects the queue"),
+                    ("replace-18", "New system · 18 posts"),
+                    ("replace-20", "New system · 20 posts"),
+                    ("days", "d"),
+                    ("officers", "Officers"),
+                ]
+                .map(|(id, name)| (id.to_owned(), name.to_owned()))
+                .to_vec(),
+                ..Card::default()
+            },
+        },
     }
 }

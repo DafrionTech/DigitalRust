@@ -1,5 +1,5 @@
 use super::*;
-use crate::architecture::{Role, Source, svg, tests::assert_clean};
+use crate::architecture::{Source, svg, tests::assert_clean};
 
 /// Everything a figure says, on one line.
 fn words(f: &Figure) -> String {
@@ -27,11 +27,12 @@ fn focus(s: &Study, scenario: &str, at: f64) -> Focus {
 fn the_licensing_numbers_are_the_issues() {
     let s = licensing::study();
     s.check().unwrap();
-    for (at, none, r18, r20) in [(24.0, "23.3 days", "35.0 days", "20.7 days"), (42.0, "24.3 days", "14.5 days", "12.4 days")] {
+    for (at, none, r18, r20) in [(24.0, "23.3 d", "35.0 d", "20.7 d"), (42.0, "24.3 d", "14.5 d", "12.4 d")] {
         // Every scenario can be the selected one.
         for x in ["no-change", "replace-18", "replace-20"] {
             let f = compare(&s, &focus(&s, x, at)).unwrap();
-            assert!(block(&f, &format!("scenario/{x}")).contains("(selected)"));
+            assert!(f.block(&format!("decision-time/{x}")).unwrap().name.contains(", selected"));
+            assert!(f.details.iter().any(|d| d.1.contains(&format!("Selected: {}, month {at}", s.scenario(x).unwrap().name))));
             for (id, want) in [("no-change", none), ("replace-18", r18), ("replace-20", r20)] {
                 let got = block(&f, &format!("decision-time/{id}"));
                 assert!(got.contains(want), "{id} at {at}: {got}");
@@ -39,15 +40,15 @@ fn the_licensing_numbers_are_the_issues() {
         }
     }
     let f = compare(&s, &focus(&s, "replace-18", 12.0)).unwrap();
-    let time = block(&f, "decision-time/replace-18");
-    assert!(time.contains("31.7 days (synthetic), P10–P90 29.3–34.1"), "{time}");
-    assert!(block(&f, "lapse/replace-18").contains("8.65%"));
-    assert!(block(&f, "cash/replace-18").contains("−€250k"));
-    assert!(block(&f, "cash").contains("approximate"));
+    assert_eq!(block(&f, "decision-time/replace-18"), "New system · 18 posts 31.7 d 29.3–34.1 d");
+    assert!(block(&f, "path-0").contains("Month 12 of 42"));
+    let all = said(&f);
+    for w in ["31.7 days at month 12 (synthetic), P10–P90 29.3–34.1 days (synthetic)", "New case system, 18 posts: 8.65% at month 12", "approximate), New case system, 18 posts: −€250k at month 12"] {
+        assert!(all.contains(w), "{w}: {all}");
+    }
     // The deadline is the host's own test, apart from the plotted month 24.
-    let all = words(&f);
     assert!(all.contains("New case system, 18 posts: not met in any of 200 runs") && all.contains("New case system, 20 posts: not met in any of 200 runs") && all.contains("No change: not reported"));
-    assert!(all.contains("deadline ≈ month 24") && all.contains("target 14.0 days"));
+    assert!(all.contains("Deadline ≈ month 24") && all.contains("14-day goal") && all.contains("target 14.0 days") && all.contains("not read from the nearest plotted month"));
     let served = |x: f64| match &s.treatment("c05-non-linearity").unwrap().content {
         Content::Curves(c) => c.curves[0].points.iter().find(|p| p.0 == x).unwrap().1,
         _ => unreachable!(),
@@ -60,22 +61,25 @@ fn the_licensing_numbers_are_the_issues() {
 #[test]
 fn the_cursor_moves_every_readout_and_no_peak() {
     let s = licensing::study();
-    let peaks = |f: &Figure| {
-        let of = |k: &str| f.block(&format!("{k}/replace-18")).unwrap().runs.iter().map(|r| r.text.clone()).collect::<Vec<_>>().join(" ").split("whole-run").nth(1).unwrap().to_owned();
-        ["decision-time", "lapse", "cash"].map(of)
+    // What is said of each KPI in this scenario: its value at the cursor, and its peak.
+    let told = |f: &Figure, k: &str| {
+        let line = f.details.iter().map(|d| d.1.as_str()).find(|d| d.starts_with(k) && d.contains("18 posts")).unwrap();
+        line.split_once("; whole-run ").map(|(a, b)| (a.to_owned(), b.to_owned())).unwrap()
     };
+    const KPIS: [&str; 3] = ["Decision time", "Annual lapse", "Cumulative cash"];
     let mut at = focus(&s, "replace-18", 12.0);
     let a = compare(&s, &at).unwrap();
     at.step(&s, 1);
     assert_eq!(at.at, 15.0);
     let b = compare(&s, &at).unwrap();
-    assert_eq!(peaks(&a), peaks(&b));
-    assert!(peaks(&a)[0].contains("35.2 days at month 21"), "{:?}", peaks(&a));
-    let cursor = |f: &Figure, k: &str| f.wires.iter().find(|w| w.id == format!("{k}/cursor")).unwrap().points[0].x;
-    for k in ["decision-time", "lapse", "cash"] {
-        assert_ne!(block(&a, &format!("{k}/replace-18")), block(&b, &format!("{k}/replace-18")));
-        assert!(cursor(&a, k) < cursor(&b, k) && cursor(&a, k) == cursor(&a, "decision-time"));
+    for k in KPIS {
+        assert_eq!(told(&a, k).1, told(&b, k).1, "a peak is of the whole run");
+        assert_ne!(told(&a, k).0, told(&b, k).0);
     }
+    assert!(told(&a, KPIS[0]).1.contains("35.2 days at month 21"));
+    assert_ne!(block(&a, "decision-time/replace-18"), block(&b, "decision-time/replace-18"));
+    let post = |f: &Figure, id: &str| f.wires.iter().find(|w| w.id == id).unwrap().points[0].x;
+    assert!(post(&a, "plot/cursor") < post(&b, "plot/cursor") && post(&a, "plot/deadline") == post(&b, "plot/deadline"));
     // It stands on samples only, and stops at the ends.
     at.seek(&s, 13.0);
     assert_eq!(at.at, 12.0);
@@ -83,10 +87,10 @@ fn the_cursor_moves_every_readout_and_no_peak() {
     assert_eq!(at.at, 0.0);
     at.step(&s, 99);
     assert_eq!(at.at, 42.0);
-    // The band belongs to the selected scenario and can be hidden.
+    // Every scenario has its band, and they can be hidden.
     let band = |f: &Figure| f.blocks.iter().filter(|b| b.id.contains("/band-")).count();
     at.bands = false;
-    assert_eq!((band(&a), band(&compare(&s, &at).unwrap())), (1, 0));
+    assert_eq!((band(&a), band(&compare(&s, &at).unwrap())), (3, 0));
 }
 
 #[test]
@@ -95,11 +99,14 @@ fn a_kpi_and_its_part_of_the_model_select_each_other() {
     let mut f = focus(&s, "replace-18", 12.0);
     assert!(f.pick(&s, "decision-time"));
     let fig = compare(&s, &f).unwrap();
-    for id in ["backlog", "arrivals", "completions", "rework", "officers", "inspections"] {
-        assert!(fig.block(id).is_some(), "{id} is not in the fragment");
+    for id in ["backlog", "arrivals", "completions", "rework", "officers", "hiring", "posts", "inspections"] {
+        // Inspections share the officers and stand beside the drawing, as they decide no licence.
+        assert!(fig.block(id).is_some() || id == "inspections", "{id} is not in the fragment");
         assert!(f.highlighted(&s).contains(id) && s.linked(id).contains("decision-time"), "{id}");
     }
     assert!(fig.block("lapses").is_none(), "only what matters to the selection");
+    assert_eq!((block(&fig, "posts").as_str(), block(&fig, "hiring").as_str()), ("18 or 20 posts", "Hiring lag · 3–6 months"));
+    assert!(said(&fig).contains("Licensing officers serves: completions, inspections."));
     // One pool serves both, and no decision waits for an inspection.
     let from = |id: &str| s.model.links.iter().filter(|l| l.from == id).map(|l| l.to.as_str()).collect::<Vec<_>>();
     assert_eq!(from("officers"), ["completions", "inspections"]);
@@ -109,15 +116,17 @@ fn a_kpi_and_its_part_of_the_model_select_each_other() {
         let hit = fig.blocks.iter().map(|b| &b.source).chain(fig.wires.iter().map(|w| &w.source)).find(|x| x.id() == Some(id)).unwrap();
         assert!(f.pick(&s, hit.id().unwrap()));
         let marked = compare(&s, &f).unwrap();
-        assert!(marked.block("decision-time").unwrap().accent && block(&marked, "decision-time").contains("linked to the selected element"));
-        assert!(marked.block("lapse").is_some_and(|b| !b.accent));
+        assert!(marked.block("decision-time").unwrap().accent && marked.block("decision-time").unwrap().name.contains("linked to the selected element"));
+        assert!(said(&marked).contains("Linked KPIs: Decision time. ID: "));
+        assert!(marked.block(id).map(|b| b.accent).or(marked.wires.iter().find(|w| w.id == id).map(|w| w.accent)).unwrap(), "{id} is marked");
     }
     f.pick(&s, "hiring");
-    let one = words(&compare(&s, &f).unwrap());
+    let one = said(&compare(&s, &f).unwrap());
     assert!(one.contains("Delay: 3 to 6 months") && one.contains("range 3 to 6 months") && one.contains("assumption"), "{one}");
     assert!(one.contains("no level is shown"));
-    // A KPI's own block and a scenario's readout lead back too.
-    assert_eq!(fig.block("lapse").unwrap().source, Source::Element("lapse".into()));
+    // A KPI's title and a scenario's readout lead back too.
+    assert_eq!(fig.block("decision-time").unwrap().source, Source::Element("decision-time".into()));
+    assert_eq!(fig.block("decision-time/no-change").unwrap().source, Source::Element("no-change".into()));
     assert!(f.pick(&s, "lapse") && f.element.is_none() && f.kpi.as_deref() == Some("lapse"));
     assert!(!f.pick(&s, "nobody"));
     f.full = true;
@@ -141,7 +150,7 @@ fn every_concept_has_an_example_that_lays_out_cleanly() {
                     assert_eq!(ids.len(), fig.blocks.len() + fig.wires.len(), "{}: an id is used twice", fig.title);
                     if width < NARROW {
                         // A card keeps its size and a sheet stacks its cards: renderers scale them.
-                        let most = if fig.details.is_empty() { width } else { width.max(card::CARD_W + 48.0) };
+                        let most = width.max(card::CARD_W + 48.0);
                         assert!(fig.bounds.w <= most + 1.0, "{} is {} wide", fig.title, fig.bounds.w);
                     }
                     assert!(fig.legend.is_empty(), "{}: a floating legend would hide part of the sheet", fig.title);
@@ -180,13 +189,15 @@ fn exports_keep_what_the_screen_says() {
 fn what_is_missing_is_unknown_and_never_zero() {
     let s = licensing::study();
     let f = focus(&s, "replace-20", 12.0);
-    let fig = compare(&s, &f).unwrap();
+    // A KPI without a value has a readout that says so, and no line or mark.
+    let fig = compare(&s, &Focus { kpi: Some("fee-income".into()), ..f.clone() }).unwrap();
     assert!(block(&fig, "fee-income/unknown").contains("Unknown") && fig.block("fee-income/unknown").unwrap().dashed);
-    assert!(!fig.blocks.iter().any(|b| b.id.starts_with("fee-income/") && b.role == Role::Mark));
-    assert!(block(&fig, "lapse/replace-20").contains("unknown at month 12"));
+    assert!(block(&fig, "fee-income/replace-20").ends_with("Unknown") && !fig.blocks.iter().any(|b| b.id.ends_with("/now")));
+    let lapse = compare(&s, &Focus { kpi: Some("lapse".into()), ..f.clone() }).unwrap();
+    assert!(block(&lapse, "lapse/replace-20").ends_with("Unknown") && lapse.block("lapse/replace-20/now").is_none() && lapse.block("lapse/replace-18/now").is_some());
     let inputs = treatment(&s, "c13-unknowns", &f).unwrap();
-    assert!(block(&inputs, "fee-baseline/value").starts_with("unknown · missing"));
-    assert!(fig.block("fee-baseline/bar").is_none() && block(&inputs, "fee-baseline/bar") == "?");
+    assert_eq!((block(&inputs, "fee-baseline/value").as_str(), block(&inputs, "fee-baseline/evidence").as_str()), ("Unknown", "Missing baseline"));
+    assert!(block(&inputs, "fee-baseline/bar") == "?");
     for e in [Evidence::Synthetic, Evidence::Assumption, Evidence::Derived, Evidence::Missing] {
         assert!(said(&inputs).contains(e.word()), "{}", e.word());
     }
@@ -199,8 +210,8 @@ fn what_is_missing_is_unknown_and_never_zero() {
     let p = &mut gap.series[1].samples[4];
     (p.value, p.evidence, p.band) = (None, Evidence::Missing, None);
     let fig = compare(&gap, &focus(&gap, "replace-18", 12.0)).unwrap();
-    assert!(block(&fig, "decision-time/replace-18").contains("unknown at month 12"));
-    assert_eq!(fig.wires.iter().filter(|w| w.id.starts_with("decision-time/line-replace-18")).count(), 2);
+    assert!(block(&fig, "decision-time/replace-18").ends_with("Unknown"));
+    assert_eq!(fig.wires.iter().filter(|w| w.id.starts_with("decision-time/replace-18/line-")).count(), 2);
 }
 
 #[test]
@@ -209,7 +220,7 @@ fn levels_follow_the_cursor_only_with_a_time_series() {
     let at = |t: f64| block(&compare(&s, &focus(&s, "as-usual", t)).unwrap(), "storage");
     // Numbers nobody measured or simulated are no experiment's result.
     let f = compare(&s, &Focus::new(&s)).unwrap();
-    assert!(f.title.starts_with("Hypothesis: ") && words(&f).contains("NOT A FINDING"));
+    assert!(f.title.starts_with("Hypothesis: ") && block(&f, "path-0").starts_with("Hypothesis · ") && said(&f).contains("NOT A FINDING"));
     assert!(at(0.0).contains("60 hm³ (assumption)") && at(9.0).contains("17 hm³"), "{}", at(9.0));
     let l = licensing::study();
     assert!(!block(&compare(&l, &focus(&l, "replace-18", 12.0)).unwrap(), "backlog").chars().any(|c| c.is_ascii_digit()));
@@ -239,15 +250,64 @@ fn a_study_that_does_not_add_up_is_refused() {
     }, "adaptation needs");
 }
 
-/// The legend is part of the sheet, so a picture of it and the SVG say what the marks mean.
+/// The comparison in the form of the pilot drawing, and its words in the export.
 #[test]
-fn the_legend_is_on_the_sheet() {
+fn the_comparison_is_the_pilot_drawing() {
     let s = licensing::study();
-    let f = compare(&s, &Focus::new(&s)).unwrap();
-    let said = words(&f);
-    for w in ["Legend", "shaded area: P10–P90 of the selected scenario", "‖ on a line: a delay", "dashed arrow: an influence on a rate"] {
-        assert!(said.contains(w), "{w}");
-        assert!(crate::architecture::svg(&f).contains(w), "{w}");
+    let f = compare(&s, &focus(&s, "replace-18", 24.0)).unwrap();
+    assert_eq!((f.bounds.w, f.bounds.h), (756.0, 678.0));
+    assert_eq!(block(&f, "path-0"), "Municipal licensing / Month 24 of 42 / 200 synthetic runs per scenario");
+    assert_eq!(block(&f, "plot/caption-0"), "Quarterly medians in days / Shading shows the 10th–90th percentiles / Time in months");
+    let ticks: Vec<String> = (0..4).map(|i| block(&f, &format!("plot/ytick-{i}"))).collect();
+    assert_eq!(ticks, ["10", "20", "30", "40"]);
+    let c = f.block("decision-time/replace-18/now").unwrap().rect.center();
+    assert!((c.x - 433.4).abs() < 0.1 && (c.y - 191.9).abs() < 0.3, "{c:?}");
+    for w in ["solid, dashed and dotted line", "two triangles, a flow", "‖, a delay"] {
+        assert!(said(&f).contains(w) && svg(&f).contains(w), "{w}");
+    }
+    // A level the host gives is shown at its stock, and a model of another shape in its notation.
+    let mut more = s.clone();
+    more.levels = vec![Level { element: "backlog".into(), scenario: "replace-18".into(), unit: "cases".into(), samples: vec![Sample { at: 24.0, value: Some(310.0), evidence: Evidence::Synthetic, band: None }] }];
+    assert_eq!(block(&compare(&more, &focus(&s, "replace-18", 24.0)).unwrap(), "backlog/level"), "310 cases (synthetic)");
+    more.model.links.retain(|l| l.id != "casework-capacity");
+    more.relations.retain(|x| x.id != "casework-capacity");
+    let f = compare(&more, &focus(&s, "replace-18", 24.0)).unwrap();
+    assert!(f.block("inspections").is_some() && f.block("casework-capacity/label").is_none());
+}
+
+/// A card's foot, its line under the title and a sheet's path follow the focus.
+#[test]
+fn placeholders_follow_the_focus() {
+    let s = licensing::study();
+    let at = |id: &str, scenario: &str, month: f64, part: &str| block(&treatment(&s, id, &focus(&s, scenario, month)).unwrap(), part);
+    assert_eq!(at("c12-unpredictability", "replace-18", 12.0, "card/standing"), "Experiment · Spread across runs with 18 posts");
+    assert_eq!(at("c12-unpredictability", "no-change", 24.0, "card/standing"), "Experiment · Spread across runs with No change");
+    assert_eq!(at("c16-multiple-scales", "replace-20", 12.0, "card/standing"), "Experiment · 20 posts · Medians on a shared clock");
+    for t in &s.treatments {
+        let end = match t.concept.number() {
+            3 | 6 | 7 | 8 | 9 | 14 => "Illustration only",
+            10 | 12 | 16 => "Synthetic example / Month 12",
+            _ => "Synthetic example",
+        };
+        assert_eq!(at(&t.id, "replace-18", 12.0, "card/credit"), format!("Municipal licensing / {end}"));
+    }
+    let sheet = |month: f64| block(&overview(&s, "sheet-evidence", &focus(&s, "replace-18", month)).unwrap(), "sheet/path-0");
+    assert_eq!(sheet(12.0), "Dafrion / Municipal licensing / Month 12 of 42 / 200 synthetic runs per scenario");
+    assert!(sheet(15.0).contains("Month 15 of 42"));
+    // Nothing is shrunk that has room.
+    assert_eq!(treatment(&s, "c09-tipping-points", &Focus::new(&s)).unwrap().block("card/standing").unwrap().runs[0].size, 12.5);
+}
+
+/// What is selected on a card is framed in its export, whatever it is drawn as.
+#[test]
+fn a_selected_element_is_marked_on_a_card() {
+    let s = licensing::study();
+    for (id, element) in [("c04-levers-and-hubs", "officers"), ("c11-open-system", "licensees"), ("c13-unknowns", "backlog")] {
+        let mut f = focus(&s, "replace-18", 12.0);
+        assert!(!svg(&treatment(&s, id, &f).unwrap()).contains("#c4502f"), "{id}");
+        assert!(f.pick(&s, element));
+        let fig = treatment(&s, id, &f).unwrap();
+        assert!(fig.blocks.iter().any(|b| b.accent && b.source.id() == Some(element)) && svg(&fig).contains("#c4502f"), "{id}");
     }
 }
 

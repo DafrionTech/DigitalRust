@@ -61,6 +61,8 @@ pub enum Fill {
     Paper,
     /// This many percent of the hue in the ground: a shaded zone, a light box.
     Tint(u8),
+    /// This many percent of the hue over what is under it, which still shows: bands that overlap.
+    Wash(u8),
     /// The hue.
     Solid,
 }
@@ -70,13 +72,14 @@ pub enum Fill {
 /// A text-only block takes the hue for its words. An icon on an inked block
 /// ([`crate::decorate::Decoration`]) is a stencil without a frame: its white parts take the
 /// ground's colour and all its other parts the hue. An inked wire ends in an open chevron where
-/// its [`crate::architecture::Head`] says arrow, and its label has no border.
+/// its [`crate::architecture::Head`] says arrow, or in a filled one where its fill is
+/// [`Fill::Solid`], and its label has no border.
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
 #[non_exhaustive]
 pub struct Ink {
     /// The colour of the outline, the line or the words.
     pub hue: Hue,
-    /// The inside of a block; a wire has none.
+    /// The inside of a block, or of a wire's arrowhead.
     pub fill: Fill,
     /// The line's width in world points, growing with the zoom; 0 draws no outline.
     pub width: f32,
@@ -123,6 +126,15 @@ pub fn chevron(from: Point, tip: Point, k: f32) -> [Point; 3] {
     // `arrow` is 1.4 long and 0.6 to each side of its size; a chevron is 1 by 0.6.
     let back = |p: Point| pt(p.x + (tip.x - (a.x + b.x) / 2.0) * (0.4 / 1.4), p.y + (tip.y - (a.y + b.y) / 2.0) * (0.4 / 1.4));
     [back(a), tip, back(b)]
+}
+
+/// A filled arrowhead where a line `width` wide arrives at `tip` from `from`; its point stands a
+/// little past the line's end, so that end does not show.
+pub fn barb(from: Point, tip: Point, width: f32) -> [Point; 3] {
+    let l = len(from, tip).max(1e-3);
+    let (ux, uy) = ((tip.x - from.x) / l, (tip.y - from.y) / l);
+    let at = |along: f32, across: f32| pt(tip.x + (ux * along - uy * across) * width, tip.y + (uy * along + ux * across) * width);
+    [at(0.75, 0.0), at(-5.25, 3.0), at(-5.25, -3.0)]
 }
 
 fn len(a: Point, b: Point) -> f32 {
@@ -258,5 +270,6 @@ mod tests {
         assert_eq!(tint("#1266b1", "#ffffff", 22), "#cbddee");
         let c = chevron(pt(0.0, 0.0), pt(10.0, 0.0), 1.0);
         assert!((c[0].x - 5.0).abs() < 1e-3 && (c[0].y.abs() - 3.0).abs() < 1e-3 && c[1] == pt(10.0, 0.0), "{c:?}");
+        assert_eq!(barb(pt(0.0, 0.0), pt(10.0, 0.0), 2.0), [pt(11.5, 0.0), pt(-0.5, 6.0), pt(-0.5, -6.0)]);
     }
 }

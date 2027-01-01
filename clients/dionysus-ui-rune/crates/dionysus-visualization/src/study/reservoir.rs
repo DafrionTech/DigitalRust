@@ -67,7 +67,8 @@ pub fn study() -> Study {
             t("r10-change-over-time", Concept::ChangeOverTime, "Storage through the year", Standing::Hypothesis, Content::Kpis(vec!["stored".into()])),
             t("r13-unknowns", Concept::Unknowns, "What the example rests on", Standing::Structure, Content::Inputs),
         ],
-        overviews: vec![Overview { id: "sheet-reservoir".into(), title: "A reservoir in a dry year".into(), path: "Invented example   /   Loop, curve, course and inputs".into(), treatments: ["r01-feedback", "r05-non-linearity", "r10-change-over-time", "r13-unknowns"].map(String::from).to_vec() }],
-        credit: "Dry-year reservoir   /   Invented example".into(),
+        overviews: vec![Overview { id: "sheet-reservoir".into(), title: "A reservoir in a dry year".into(), path: "Invented example / Loop, curve, course and inputs".into(), treatments: ["r01-feedback", "r05-non-linearity", "r10-change-over-time", "r13-unknowns"].map(String::from).to_vec() }],
+        credit: "Dry-year reservoir / Invented example".into(),
+        comparison: Comparison::default(),
     }
 }

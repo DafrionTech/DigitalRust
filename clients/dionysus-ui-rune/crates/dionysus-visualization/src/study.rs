@@ -31,6 +31,7 @@ use std::collections::BTreeSet;
 use crate::architecture::{Figure, Landscape, Notation};
 
 mod card;
+mod comparison;
 mod decisions;
 mod draw;
 mod dynamics;
@@ -39,7 +40,8 @@ pub mod licensing;
 pub mod reservoir;
 mod structure;
 
-pub use draw::{compare, overview, treatment};
+pub use comparison::compare;
+pub use draw::{overview, treatment};
 
 /// Where a value comes from. Always said in words beside the value.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
@@ -128,8 +130,8 @@ pub enum Picture {
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct Axis {
     /// The labelled values, rising; an empty list: no labels, as on an axis without a unit.
-    /// `None`: round values of its own. The axis runs from 0, or the lowest value below it, to the
-    /// highest value or label.
+    /// `None`: round values of its own. An axis of curves takes in every label and value, and 0. The
+    /// value axis of KPIs over time starts at the lowest label or value instead, wherever 0 is.
     pub ticks: Option<Vec<f64>>,
     /// Written after each label but 0: "%", "×".
     pub unit: String,
@@ -198,6 +200,8 @@ pub struct Card {
     pub looks: Vec<(String, usize)>,
     /// A second plot above the curves on the same horizontal axis.
     pub above: Option<Curves>,
+    /// The line at its foot, with the placeholders of [`Treatment::title`]. Empty: [`Study::credit`].
+    pub credit: String,
 }
 
 impl Card {
@@ -224,10 +228,23 @@ pub struct Overview {
     pub id: String,
     /// The sheet's title.
     pub title: String,
-    /// The line under it: "Dafrion / Municipal licensing / Model structure".
+    /// The line under it, with the placeholders of [`Treatment::title`]: "Dafrion / Municipal
+    /// licensing / {time} of 42".
     pub path: String,
     /// The treatments on it, by id, in reading order.
     pub treatments: Vec<String>,
+}
+
+/// What [`compare`] needs beyond the data. Everything is optional.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct Comparison {
+    /// The line under its title, with the placeholders of [`Treatment::title`]. Empty: the model's
+    /// title, the time and [`Study::caution`].
+    pub path: String,
+    /// Scenarios in the order drawn (`shows`), their looks, and shorter names: of a scenario, a
+    /// unit, a model element; `KPI` is the figure's title, `KPI/target` the words on the target's
+    /// line and `KPI/model` the heading over the KPI's part of the model. The rest is not used.
+    pub card: Card,
 }
 
 /// One value with its evidence.
@@ -600,7 +617,9 @@ pub struct Treatment {
     pub id: String,
     /// The concept.
     pub concept: Concept,
-    /// What is shown, after the standing in the line under the card's title: "Rework loop".
+    /// What is shown, after the standing in the line under the card's title: "Rework loop". It
+    /// follows the focus: `{scenario}` becomes the selected scenario's name on the card and `{time}`
+    /// the time read: "Month 12".
     pub title: String,
     /// What it claims to be.
     pub standing: Standing,
@@ -654,8 +673,11 @@ pub struct Study {
     /// Sheets of several treatments.
     pub overviews: Vec<Overview>,
     /// The line at the foot of a card: what the study is about and that its data is synthetic,
-    /// if it is. Empty: the model's title and [`Study::caution`].
+    /// if it is, with the placeholders of [`Treatment::title`]. Empty: the model's title and
+    /// [`Study::caution`].
     pub credit: String,
+    /// What the comparison needs beyond the data.
+    pub comparison: Comparison,
 }
 
 impl Study {
@@ -825,6 +847,7 @@ impl Study {
             }
             o.treatments.iter().try_for_each(|id| known("the treatment", id, self.treatment(id).is_some()))?;
         }
+        self.comparison.card.shows.iter().try_for_each(|id| known("the scenario compared", id, self.scenario(id).is_some()))?;
         for t in &self.treatments {
             check_card(t)?;
             t.card.shows.iter().try_for_each(|id| known("what the card shows", id, self.scenario(id).is_some() || self.inputs.iter().any(|i| i.id == *id)))?;
@@ -951,8 +974,9 @@ pub struct Focus {
     pub full: bool,
     /// Whether nested goals are opened.
     pub expanded: bool,
-    /// The width to lay out for, in world points. Under [`NARROW`] plots, readouts and the model
-    /// stand under each other and the model is a list.
+    /// The width to lay out for, in world points. Cards, sheets and the comparison keep the size of
+    /// their design and a renderer scales them; under [`NARROW`] a sheet puts its cards, and the
+    /// comparison its readouts, under each other, and the model is a list.
     pub width: f32,
 }
 

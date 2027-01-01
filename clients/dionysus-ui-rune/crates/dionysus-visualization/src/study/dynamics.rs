@@ -45,7 +45,7 @@ fn response(k: &mut Sheet, t: &Treatment, c: &Curves) {
     let (ys, y) = scale(&card.y, curve.points.iter().map(|p| p.1).chain(zone(Along::Y)));
     let p = Plane { id: "", area: r(44.0, 33.0, 260.0, 107.0), x, y };
     k.label("y-title", (6.0, 14.0), Align::Start, &c.y, fit(&c.y, SMALL, 320.0), Tone::Weak);
-    k.zones(&p, &card.zones, 7.0);
+    k.zones(&p, &card.zones, 7.0, 6);
     // One 0 in the corner serves both axes.
     let ys: Vec<f64> = ys.into_iter().filter(|v| *v != 0.0 || p.y.0 != 0.0 || !xs.contains(&0.0) || p.x.0 != 0.0).collect();
     k.y_ticks(&p, &ys, &card.y.unit);
@@ -73,7 +73,7 @@ fn response(k: &mut Sheet, t: &Treatment, c: &Curves) {
 /// Courses that share a look are one group; the bands and where they end tell groups apart.
 fn recovery(k: &mut Sheet, t: &Treatment, c: &Curves) {
     let p = frame(k, t, c, r(35.0, 25.0, 189.0, 121.0), (10.0, 170.0), 21.0, &c.x);
-    k.zones(&Plane { id: "", area: r(25.0, p.area.y, 293.0, p.area.h), ..p }, &t.card.zones, 0.0);
+    k.zones(&Plane { id: "", area: r(25.0, p.area.y, 293.0, p.area.h), ..p }, &t.card.zones, 0.0, 10);
     let mut ends: Vec<(Hue, Point)> = Vec::new();
     for (i, curve) in c.curves.iter().enumerate() {
         let hue = look(t.card.look(&curve.id, i)).0;
@@ -91,7 +91,6 @@ fn recovery(k: &mut Sheet, t: &Treatment, c: &Curves) {
     k.plane_words(&p, &t.card.words);
     k.tell("Ring: where a course starts. Disc: where it ends.", Tone::Weak);
     k.tell_curves(c, &t.card);
-    tell_span(k, c);
 }
 
 /// What was done above what came of it, on one time axis, with the interval where what is done is
@@ -104,9 +103,9 @@ fn paths(k: &mut Sheet, t: &Treatment, c: &Curves) {
     let (_, y) = scale(&card.y, c.curves.iter().flat_map(|k| k.points.iter().map(|p| p.1)).chain(card.zones.iter().filter(|z| z.along == Along::Y).flat_map(|z| [z.from, z.to])));
     let lower = Plane { id: "", area: if above.is_some() { r(70.0, 88.0, 248.0, 60.0) } else { r(70.0, 32.0, 248.0, 116.0) }, x, y };
     let whole = Plane { id: "", area: r(70.0, 25.0, 248.0, 123.0), x, y };
-    k.zones(&lower, &card.zones, 0.0);
+    k.zones(&lower, &card.zones, 0.0, 6);
     if let Some((name, from, to)) = &c.span {
-        k.zones(&Plane { id: "span/", ..whole }, &[Zone { name: name.clone(), from: *from, to: *to, ..Zone::default() }], 2.0);
+        k.zones(&Plane { id: "span/", ..whole }, &[Zone { name: name.clone(), from: *from, to: *to, ..Zone::default() }], 2.0, 9);
         let (a, b) = (whole.at(*from, y.0), whole.at(*to, y.0));
         // Room for the marks at the end of the axis.
         if let Some(z) = k.blocks.last_mut().filter(|_| b.x > 317.0) {
@@ -156,14 +155,13 @@ fn paths(k: &mut Sheet, t: &Treatment, c: &Curves) {
     if card.x.ticks != Some(Vec::new()) || card.y.ticks != Some(Vec::new()) {
         k.tell(&format!("The axes are drawn without labels: {} from {} to {}, {} from {} to {}.", c.x, auto(x.0, &card.x.unit), auto(x.1, &card.x.unit), c.y, auto(y.0, &card.y.unit), auto(y.1, &card.y.unit)), Tone::Strong);
     }
-    tell_span(k, c);
 }
 
 /// Sweeps up and down one axis, with arrows along each jump and the stretch before it, and a named
 /// post at each possible threshold. A sweep back is dashed.
 fn sweeps(k: &mut Sheet, t: &Treatment, c: &Curves) {
     let p = frame(k, t, c, r(31.0, 36.0, 288.0, 104.0), (7.0, 177.0), 24.0, &format!("{} →", c.x));
-    k.zones(&Plane { id: "", area: r(p.area.x, 30.0, p.area.w, 107.0), ..p }, &t.card.zones, 0.0);
+    k.zones(&Plane { id: "", area: r(p.area.x, 30.0, p.area.w, 107.0), ..p }, &t.card.zones, 0.0, 7);
     for (i, (name, at)) in c.marks.iter().enumerate() {
         let x = p.at(*at, p.y.0).x;
         k.stroke(format!("post-{i}"), vec![pt(x, 25.0), pt(x, 140.0)], Head::None, name, Ink::new(Hue::Grey, 1.1).dash(3.0, 4.0));
@@ -194,7 +192,6 @@ fn sweeps(k: &mut Sheet, t: &Treatment, c: &Curves) {
         k.label(format!("note-{i}"), (at.x, at.y + SMALL * 0.35), Align::Middle, &w.words, SMALL, Tone::Weak).role = Role::Mark;
     }
     k.tell_curves(c, &t.card);
-    tell_span(k, c);
 }
 
 /// The axes and their titles round curves drawn in `area`, whose axis lines stand off it; the
@@ -239,17 +236,6 @@ fn dashes(i: usize, width: f32, off: f32) -> Ink {
     // The other looks' dashes tell them apart from this one.
     let dash = if i == 1 { Some((5.0, off)) } else { dash };
     Ink { dash, ..Ink::new(hue, width) }
-}
-
-/// Says a named interval and what is left between the first two curves at its end.
-fn tell_span(k: &mut Sheet, c: &Curves) {
-    let Some((name, from, to)) = &c.span else { return };
-    let at = |i: usize| c.curves.get(i).and_then(|k| k.points.iter().find(|p| (p.0 - to).abs() < 1e-9)).map(|p| p.1);
-    let rest = match (at(0), at(1)) {
-        (Some(a), Some(b)) => format!("At its end {} and {} differ by {} (derived).", c.curves[0].name, c.curves[1].name, auto((a - b).abs(), "")),
-        _ => "The difference at its end is unknown: a curve has no point there.".into(),
-    };
-    k.tell(&format!("{name}, {} to {}. {rest}", auto(*from, ""), auto(*to, "")), Tone::Strong);
 }
 
 fn on(p: &Plane, c: &Curve) -> Vec<Point> {

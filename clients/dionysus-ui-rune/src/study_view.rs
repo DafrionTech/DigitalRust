@@ -4,9 +4,9 @@
 //! one of its overviews, a sheet of cards. What a card leaves out, its standing in full, claims,
 //! notes, sources and what its marks mean, stands under the canvas. Everything
 //! shown follows one [`Focus`]: the scenario, the time cursor, the selected KPI and the selected
-//! model element. Pressing a KPI on the canvas shows its part of the model, pressing a model
-//! element or link marks its KPIs, pressing a scenario's readout selects the scenario. `[` and
-//! `]` on the canvas move the cursor one sample.
+//! model element. Choosing a KPI shows it over time with its part of the model, pressing a model
+//! element or link marks its KPIs, on the canvas and among the KPI buttons, pressing a scenario's
+//! readout selects the scenario. `[` and `]` on the canvas move the cursor one sample.
 //!
 //! A host holds a [`StudyView`], gives the canvas through [`HasArchitectureView`], and there
 //! calls [`StudyView::refresh`] from `selection_changed` and [`StudyView::key`] from
@@ -63,21 +63,19 @@ impl StudyView {
         self.arch.export_name = format!("{}-{}-{}-{}-{}", self.study.id, self.shown.as_deref().unwrap_or("comparison"), self.focus.scenario, self.study.clock.unit, self.focus.at);
     }
 
-    /// A card or sheet of cards as large as it fits; anything taller than the canvas at 100 %, or
-    /// as wide as the canvas, with its top in view: it is read from there down.
+    /// The figure as large as it fits; anything taller than the canvas at 100 %, or as wide as the
+    /// canvas, with its top in view: it is read from there down.
     pub fn top(&mut self) {
         let b = self.arch.figure.bounds;
-        if self.shown.is_some() {
-            self.arch.fit();
-            if self.arch.view.zoom < 1.0 {
-                let zoom = (self.arch.size.0 / b.w).min(1.0);
-                self.arch.view.zoom = zoom;
-                self.arch.view.pan = pt((self.arch.size.0 - b.w * zoom) / 2.0 - b.x * zoom, 24.0 - b.y * zoom);
-            }
-            return;
+        self.arch.fit();
+        if self.arch.view.zoom < 1.0 {
+            let zoom = (self.arch.size.0 / b.w).min(1.0);
+            self.arch.view.zoom = zoom;
+            self.arch.view.pan = pt((self.arch.size.0 - b.w * zoom) / 2.0 - b.x * zoom, 24.0 - b.y * zoom);
         }
-        self.arch.view.zoom = 1.0;
-        self.arch.view.pan = pt(MARGIN - b.x, 40.0 - b.y);
+        // At the top, not in the middle, of a canvas higher than the figure.
+        let v = &mut self.arch.view;
+        v.pan.y = v.pan.y.min(24.0 - b.y * v.zoom);
     }
 
     /// The canvas's selection changed: the model element, KPI or scenario it stands for becomes
@@ -162,6 +160,21 @@ pub fn view<S: HasStudyView>(v: &StudyView, k: &Skin) -> El {
         let id = s.id.clone();
         choice::<S>(&s.name, v.focus.scenario == s.id, k, move |v| v.look(|_, f| f.scenario = id.clone())).key(format!("scenario-{}", s.id))
     });
+    // The comparison draws one KPI; a card draws its own.
+    let marked = v.focus.element.as_ref().map(|e| v.study.linked(e)).unwrap_or_default();
+    let kpis = v.shown.is_none().then(|| {
+        bar("KPI").children(v.study.kpis.iter().map(|x| {
+            let id = x.id.clone();
+            let name = if marked.contains(&x.id) { format!("{} (linked to the selection)", x.name) } else { x.name.clone() };
+            choice::<S>(&name, v.focus.kpi.as_deref() == Some(&x.id), k, move |v| {
+                v.arch.select(None);
+                v.look(|s, f| {
+                    f.pick(s, &id);
+                });
+            })
+            .key(format!("kpi-{}", x.id))
+        }))
+    });
     let times = v.study.times();
     let at = times.iter().position(|t| *t == v.focus.at).unwrap_or(0);
     let time = Slider::new("study-time", at as f32)
@@ -190,9 +203,10 @@ pub fn view<S: HasStudyView>(v: &StudyView, k: &Skin) -> El {
         .gap(k.s(10.0))
         .child(bar("Views").child(choice::<S>("Comparison", v.shown.is_none(), k, |v| v.show(None)).key("study-comparison")).children(sheets))
         .child(bar("Concepts").children(pages))
+        .children(kpis)
         .child(bar("Scenario").children(scenarios))
         .child(row().gap(k.s(16.0)).flex_wrap().center_y().child(time).children(switches))
-        .child(text("On the diagram: press a KPI for its part of the model, an element or link for its KPIs and assumptions; [ and ] move the time.").font(k.ty.small).color(k.c.text_weak).wrap())
+        .child(text("On the diagram: press an element or its link for its KPIs and assumptions, a readout for its scenario; [ and ] move the time.").font(k.ty.small).color(k.c.text_weak).wrap())
         .child(architecture_view::toolbar::<S>(&v.arch, k))
         .child(architecture_view::main::<S>(&v.arch, k, label))
         .children(details(v, k))
@@ -295,8 +309,11 @@ mod tests {
             hit(&mut rt, Key::Text("]".into()));
         }
         assert_eq!(rt.state.0.focus.at, 12.0);
-        assert!(readout(&rt, "decision-time/replace-18").contains("31.7 days (synthetic), P10–P90 29.3–34.1"));
-        assert!(readout(&rt, "lapse/replace-18").contains("8.65%") && readout(&rt, "cash/replace-18").contains("−€250k"));
+        assert!(readout(&rt, "decision-time/replace-18").contains("31.7 d (synthetic), P10–P90 29.3–34.1 d"));
+        // The other KPIs follow under the figure.
+        for w in ["New case system, 18 posts: 8.65% at month 12", "New case system, 18 posts: −€250k at month 12"] {
+            assert!(rt.elements().iter().any(|e| e.text.as_ref().is_some_and(|t| t.contains(w))), "{w}");
+        }
         hit(&mut rt, Key::Text("[".into()));
         assert_eq!(rt.state.0.focus.at, 9.0);
         // Tab walks the canvas; Return selects the element that has focus. Return elsewhere would
@@ -316,8 +333,17 @@ mod tests {
         press(&mut rt, "arch-backlog");
         assert_eq!(rt.state.0.focus.element.as_deref(), Some("backlog"));
         assert!(rt.state.0.arch.figure.block("decision-time").unwrap().accent);
+        assert!(rt.elements().iter().any(|e| e.text.as_deref() == Some("Decision time (linked to the selection)")));
+        // The selection is in the exported picture as well: its frame is in the accent colour.
+        assert!(rt.state.0.arch.svg().contains("#c4502f"));
         hit(&mut rt, Key::Escape);
         assert_eq!((rt.state.0.focus.element.as_deref(), rt.state.0.focus.kpi.as_deref()), (None, Some("decision-time")));
+        assert!(!rt.state.0.arch.svg().contains("#c4502f"));
+        // Another KPI brings its own plot and part of the model.
+        press(&mut rt, "kpi-lapse");
+        assert!(rt.state.0.arch.figure.block("lapses").is_some() && rt.state.0.arch.figure.block("officers").is_none());
+        press(&mut rt, "kpi-decision-time");
+        assert!(rt.state.0.arch.figure.block("officers").is_some());
         // The slider has the keyboard too.
         press(&mut rt, "study-time");
         let at = rt.state.0.focus.at;
@@ -363,6 +389,9 @@ mod tests {
         }
         press(&mut rt, "study-c01-feedback");
         assert!(rt.state.0.arch.view.zoom > 2.0);
+        // A pictogram has no outline of its own: selected, it is framed in the export too.
+        press(&mut rt, "arch-decided");
+        assert!(rt.state.0.arch.svg().contains(r##"fill="none" stroke="#c4502f""##));
         // Another domain needs no other view.
         let mut v = StudyView::new(reservoir::study(), SIZE).unwrap();
         v.look(|s, f| f.seek(s, 9.0));

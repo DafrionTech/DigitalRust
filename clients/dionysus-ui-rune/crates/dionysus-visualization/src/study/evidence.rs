@@ -20,8 +20,8 @@ pub(super) fn draw(k: &mut Sheet, s: &Study, t: &Treatment, f: &Focus) -> Result
     match (t.concept, &kpis[..]) {
         (Concept::ChangeOverTime, [kpi]) if known(&kpi.id) => courses(k, s, t, f, kpi),
         (Concept::Unpredictability, [kpi]) if known(&kpi.id) => spread(k, s, t, f, kpi),
-        (Concept::MultipleScales, [_, ..]) => rows(k, s, t, f, &kpis),
         (Concept::Unknowns, _) if t.content == Content::Inputs => inputs(k, s, t),
+        (_, [_, ..]) => rows(k, s, t, f, &kpis),
         _ => return Ok(false),
     }
     Ok(true)
@@ -29,18 +29,15 @@ pub(super) fn draw(k: &mut Sheet, s: &Study, t: &Treatment, f: &Focus) -> Result
 
 /// 10: the median of each scenario shown, and of the selected one, with its reading at the cursor.
 fn courses(k: &mut Sheet, s: &Study, t: &Treatment, f: &Focus, kpi: &Kpi) {
-    // Those the card names keep their looks whatever is selected.
-    let named = t.card.shows.iter().filter_map(|id| s.scenario(id));
-    let mut shown: Vec<&Scenario> = if t.card.shows.is_empty() { s.scenarios.iter().collect() } else { named.collect() };
-    shown.extend(s.scenario(&f.scenario).filter(|x| !shown.contains(x)));
+    let shown = shown(s, &t.card, f);
     let p = plane(k, s, t, kpi, shown.iter().flat_map(|x| s.samples(&x.id, &kpi.id)).filter_map(|q| q.value).collect());
     cursor(k, &p, f.at, 28.0, 144.0);
     // Two readings in a line; more than one line of them is smaller.
     let (size, line) = if shown.len() > 2 { (10.5, 13.0) } else { (NAME, 0.0) };
-    let words = |x: &Scenario| format!("{} · {}", t.card.name(&x.id, &x.name), reading(t, kpi, s.sample(&x.id, &kpi.id, f.at)));
+    let words = |x: &Scenario| format!("{} · {}", t.card.name(&x.id, &x.name), reading(&t.card, kpi, s.sample(&x.id, &kpi.id, f.at)));
     let size = shown.iter().map(|x| fit(&words(x), size, 128.0)).fold(size, f32::min);
     for (i, x) in shown.iter().enumerate() {
-        let (hue, dash, outline) = look(i);
+        let (hue, dash, outline) = look(t.card.look(&x.id, i));
         let ink = Ink { dash, ..Ink::new(hue, if x.id == f.scenario { 2.6 } else { 2.5 }) };
         course(k, &p, &x.id, s.samples(&x.id, &kpi.id), ink, &format!("{}, {}", kpi.name, x.name));
         let now = s.sample(&x.id, &kpi.id, f.at);
@@ -63,16 +60,9 @@ fn spread(k: &mut Sheet, s: &Study, t: &Treatment, f: &Focus, kpi: &Kpi) {
     let p = plane(k, s, t, kpi, samples.iter().flat_map(|q| q.value.into_iter().chain(q.band.into_iter().flat_map(|b| [b.p10, b.p90]))).collect());
     let now = s.sample(&f.scenario, &kpi.id, f.at);
     let name = s.scenario(&f.scenario).map_or("none", |x| t.card.name(&x.id, &x.name));
-    let mut left = 12.0;
     cursor(k, &p, f.at, 28.0, 144.0);
     if f.bands {
-        for (i, part) in samples.split(|q| q.band.is_none()).filter(|v| v.len() > 1).enumerate() {
-            let edge = |of: fn(Band) -> f64| part.iter().filter_map(|q| q.band.map(|b| p.at(q.at, of(b)))).collect::<Vec<Point>>();
-            let (low, high) = (edge(|b| b.p10), edge(|b| b.p90));
-            let area: Vec<Point> = high.iter().chain(low.iter().rev()).copied().collect();
-            let (top, bottom) = area.iter().fold((f32::MAX, f32::MIN), |(a, b), q| (a.min(q.y), b.max(q.y)));
-            let at = r(low[0].x, top, low[low.len() - 1].x - low[0].x, bottom - top);
-            k.shape(format!("band-{i}"), Role::Scope, Outline::Polygon(area), at, format!("P10–P90 band of {name}"), Ink::new(Hue::Blue, 0.0).fill(Fill::Tint(21)));
+        for (i, (low, high)) in bands(k, &p, "", samples, Ink::new(Hue::Blue, 0.0).fill(Fill::Tint(21)), &format!("P10–P90 band of {name}")).into_iter().enumerate() {
             for (id, words, line) in [("p10", "P10", low), ("p90", "P90", high)] {
                 k.stroke(format!("{id}-{i}"), line, Head::None, format!("{words} of {name}"), Ink::new(Hue::Blue, 1.0).dash(3.0, 4.0));
             }
@@ -80,7 +70,7 @@ fn spread(k: &mut Sheet, s: &Study, t: &Treatment, f: &Focus, kpi: &Kpi) {
     }
     course(k, &p, "median", samples, Ink::new(Hue::Blue, 2.3), &format!("{}, {name}, median", kpi.name));
     let median = now.and_then(|q| Some((q, q.value?)));
-    let words = if f.bands {
+    if f.bands {
         let band = now.and_then(|q| q.band);
         if let Some(b) = band {
             let (low, high) = (p.at(f.at, b.p10), p.at(f.at, b.p90));
@@ -91,17 +81,15 @@ fn spread(k: &mut Sheet, s: &Study, t: &Treatment, f: &Focus, kpi: &Kpi) {
         }
         let words = format!("P10–P90 · {}", band.map_or("Unknown".into(), |b| range((b.p10, b.p90), kpi.decimals, &kpi.unit)));
         k.shape("band-key", Role::Mark, Outline::Box, r(10.0, 5.0, 21.0, 13.0), "Shaded: P10–P90", Ink::new(Hue::Blue, 0.0).fill(Fill::Tint(23)).radius(2.0));
-        k.label("band-reading", (39.0, 16.0), Align::Start, &words, fit(&words, NAME, 185.0), Tone::Strong);
-        left = 235.0;
-        name.to_owned()
+        k.label("band-reading", (39.0, 16.0), Align::Start, &words, fit(&words, NAME, 290.0), Tone::Strong).source = Source::Element(f.scenario.clone());
     } else {
         if let Some((q, v)) = median {
             spot(k, "now".into(), (Hue::Blue, Outline::Ellipse), p.at(f.at, v), 9.3, !firm(q.evidence), kpi.say(v));
         }
-        format!("{name} · {}", reading(t, kpi, now))
-    };
-    k.stroke("median-key", vec![pt(left, 12.0), pt(left + 19.0, 12.0)], Head::None, "Line: the median", Ink::new(Hue::Blue, 2.3));
-    k.label("median-reading", (left + 27.0, 16.0), Align::Start, &words, fit(&words, NAME, 295.0 - left), Tone::Strong).source = Source::Element(f.scenario.clone());
+        let words = format!("Median · {}", reading(&t.card, kpi, now));
+        k.stroke("median-key", vec![pt(12.0, 12.0), pt(31.0, 12.0)], Head::None, "Line: the median", Ink::new(Hue::Blue, 2.3));
+        k.label("median-reading", (39.0, 16.0), Align::Start, &words, fit(&words, NAME, 290.0), Tone::Strong).source = Source::Element(f.scenario.clone());
+    }
     k.tell("Marks: line, the median; shaded area with dashed edges, P10–P90; hollow circles, its ends at the cursor.", Tone::Weak);
     tell_kpi(k, s, f, kpi);
 }
@@ -122,7 +110,7 @@ fn rows(k: &mut Sheet, s: &Study, t: &Treatment, f: &Focus, kpis: &[&Kpi]) {
         k.stroke(format!("{}/base", kpi.id), vec![pt(122.0, top + 42.0), pt(324.0, top + 42.0)], Head::None, format!("Foot of {}", kpi.name), Ink::new(Hue::Rule, 1.0));
         course(k, &p, &kpi.id, samples, Ink::new(hue, 2.2), &kpi.name);
         let now = s.sample(&f.scenario, &kpi.id, f.at);
-        let (name, words) = (t.card.name(&kpi.id, &kpi.name), reading(t, kpi, now));
+        let (name, words) = (t.card.name(&kpi.id, &kpi.name), reading(&t.card, kpi, now));
         if let Some((q, v)) = now.and_then(|q| Some((q, q.value?))) {
             spot(k, format!("{}/now", kpi.id), (hue, Outline::Ellipse), p.at(f.at, v), 8.6, !firm(q.evidence), format!("{name}: {words}"));
         }
@@ -137,11 +125,6 @@ fn rows(k: &mut Sheet, s: &Study, t: &Treatment, f: &Focus, kpis: &[&Kpi]) {
     let middle = (x.0 + x.1) / 2.0;
     for (i, (at, words)) in [(x.0, fmt_value(x.0)), (middle, format!("{} {}", capital(&s.clock.unit), auto(middle, ""))), (x.1, fmt_value(x.1))].into_iter().enumerate() {
         k.label(format!("xtick-{i}"), (whole.at(at, 0.0).x, foot + 12.0), Align::Middle, &words, SMALL, Tone::Weak);
-    }
-    // The line under the title cannot follow the selection, so the card says here what it shows.
-    if let Some(x) = s.scenario(&f.scenario) {
-        let name = t.card.name(&x.id, &x.name);
-        k.label("scenario", (3.0, foot + 12.0), Align::Start, name, fit(name, SMALL, 98.0), Tone::Weak).source = Source::Element(x.id.clone());
     }
     k.y = foot + 12.0;
 }
@@ -192,8 +175,30 @@ fn inputs(k: &mut Sheet, s: &Study, t: &Treatment) {
 
 // ---- Shared by these cards ----
 
+/// The scenarios the card names, in its order, or all; and the selected one.
+pub(super) fn shown<'a>(s: &'a Study, card: &Card, f: &Focus) -> Vec<&'a Scenario> {
+    let mut v: Vec<&Scenario> = if card.shows.is_empty() { s.scenarios.iter().collect() } else { card.shows.iter().filter_map(|id| s.scenario(id)).collect() };
+    v.extend(s.scenario(&f.scenario).filter(|x| !v.contains(x)));
+    v
+}
+
+/// Each stretch of a P10–P90 band as `ID`band-N, and its two edges, low and high.
+pub(super) fn bands(k: &mut Sheet, p: &Plane, id: &str, samples: &[Sample], ink: Ink, name: &str) -> Vec<(Vec<Point>, Vec<Point>)> {
+    let mut edges = Vec::new();
+    for (i, part) in samples.split(|q| q.band.is_none()).filter(|v| v.len() > 1).enumerate() {
+        let edge = |of: fn(Band) -> f64| part.iter().filter_map(|q| q.band.map(|b| p.at(q.at, of(b)))).collect::<Vec<Point>>();
+        let (low, high) = (edge(|b| b.p10), edge(|b| b.p90));
+        let area: Vec<Point> = high.iter().chain(low.iter().rev()).copied().collect();
+        let (top, bottom) = area.iter().fold((f32::MAX, f32::MIN), |(a, b), q| (a.min(q.y), b.max(q.y)));
+        let at = r(low[0].x, top, low[low.len() - 1].x - low[0].x, bottom - top);
+        k.shape(format!("{id}band-{i}"), Role::Scope, Outline::Polygon(area), at, name, ink);
+        edges.push((low, high));
+    }
+    edges
+}
+
 /// "3–6 months", "€3–6k".
-fn range((low, high): (f64, f64), decimals: usize, unit: &str) -> String {
+pub(super) fn range((low, high): (f64, f64), decimals: usize, unit: &str) -> String {
     let (a, b) = (say(low, decimals, unit), say(high, decimals, unit));
     // Only a unit behind the number, and no minus, can be said once.
     match b.strip_prefix(&format!("{high:.decimals$}")) {
@@ -202,7 +207,7 @@ fn range((low, high): (f64, f64), decimals: usize, unit: &str) -> String {
     }
 }
 
-fn amount(i: &Input) -> String {
+pub(super) fn amount(i: &Input) -> String {
     let decimals = |v: f64| (0..2).find(|d| (v * 10f64.powi(*d)).fract().abs() < 1e-6).unwrap_or(2) as usize;
     match (i.value.amount, i.value.range) {
         (None, _) => "Unknown".into(),
@@ -212,12 +217,12 @@ fn amount(i: &Input) -> String {
 }
 
 /// The KPI's value with the card's short form of its unit, or "Unknown".
-fn reading(t: &Treatment, kpi: &Kpi, now: Option<Sample>) -> String {
-    now.and_then(|q| q.value).map_or("Unknown".into(), |v| say(v, kpi.decimals, t.card.name(&kpi.unit, &kpi.unit)))
+pub(super) fn reading(card: &Card, kpi: &Kpi, now: Option<Sample>) -> String {
+    now.and_then(|q| q.value).map_or("Unknown".into(), |v| say(v, kpi.decimals, card.name(&kpi.unit, &kpi.unit)))
 }
 
 /// The ends of the time axis.
-fn clock(s: &Study) -> (f64, f64) {
+pub(super) fn clock(s: &Study) -> (f64, f64) {
     let times = s.times();
     let lo = times.first().map_or(0.0, |t| t.min(0.0));
     (lo, times.last().map_or(s.clock.horizon, |t| t.max(s.clock.horizon)).max(lo + 1e-3))
@@ -259,7 +264,7 @@ fn cursor(k: &mut Sheet, p: &Plane, at: f64, top: f32, bottom: f32) {
 
 /// The median over time as lines `ID/line-N`, broken where a value is missing. A value between
 /// two gaps is a dot.
-fn course(k: &mut Sheet, p: &Plane, id: &str, samples: &[Sample], ink: Ink, name: &str) {
+pub(super) fn course(k: &mut Sheet, p: &Plane, id: &str, samples: &[Sample], ink: Ink, name: &str) {
     for (i, part) in samples.split(|q| q.value.is_none()).filter(|v| !v.is_empty()).enumerate() {
         let points: Vec<Point> = part.iter().filter_map(|q| Some(p.at(q.at, q.value?))).collect();
         if let [c] = points[..] {
@@ -272,7 +277,7 @@ fn course(k: &mut Sheet, p: &Plane, id: &str, samples: &[Sample], ink: Ink, name
 
 /// A mark on a line at the cursor, set off from it by a rim of the ground. Hollow: somebody chose
 /// the value.
-fn spot(k: &mut Sheet, id: String, (hue, outline): (Hue, Outline), c: Point, size: f32, hollow: bool, name: String) {
+pub(super) fn spot(k: &mut Sheet, id: String, (hue, outline): (Hue, Outline), c: Point, size: f32, hollow: bool, name: String) {
     let at = |s: f32| r(c.x - s / 2.0, c.y - s / 2.0, s, s);
     // A square looks larger than a disc as wide.
     let size = if outline == Outline::Box { size - 1.2 } else { size - 1.0 };
@@ -282,7 +287,7 @@ fn spot(k: &mut Sheet, id: String, (hue, outline): (Hue, Outline), c: Point, siz
 }
 
 /// Every scenario's reading at the cursor and its whole-run peak, and the target, beside the card.
-fn tell_kpi(k: &mut Sheet, s: &Study, f: &Focus, kpi: &Kpi) {
+pub(super) fn tell_kpi(k: &mut Sheet, s: &Study, f: &Focus, kpi: &Kpi) {
     let when = |at: f64| format!("{} {}", s.clock.unit, fmt_value(at));
     let note = if kpi.note.is_empty() { String::new() } else { format!(" ({})", kpi.note) };
     for x in &s.scenarios {
@@ -300,7 +305,7 @@ fn tell_kpi(k: &mut Sheet, s: &Study, f: &Focus, kpi: &Kpi) {
 }
 
 /// The host's own test of the outcome, beside the card.
-fn tell_deadline(k: &mut Sheet, s: &Study, kpi: &Kpi) {
+pub(super) fn tell_deadline(k: &mut Sheet, s: &Study, kpi: &Kpi) {
     let Some(d) = s.deadline.as_ref().filter(|d| d.kpi == kpi.id) else { return };
     k.tell(&format!("Deadline test: {}. Judged by the host on each run at the deadline ({}{} {}), not read from the nearest plotted {}.", d.name, if d.about { "about " } else { "" }, s.clock.unit, fmt_value(d.at), s.clock.unit), Tone::Strong);
     for x in &s.scenarios {
@@ -397,7 +402,7 @@ mod tests {
         f.bands = false;
         let off = card(&s, "c12-unpredictability", &f);
         assert!(off.blocks.iter().all(|b| !b.id.starts_with("band-") && !b.id.starts_with("range-")) && !off.ink.contains_key("p10-0"));
-        assert_eq!(says(&off, "median-reading"), "18 posts · 31.7 d");
+        assert_eq!(says(&off, "median-reading"), "Median · 31.7 d");
         let line = |f: &Figure| f.wires.iter().find(|w| w.id == "median/line-0").unwrap().points.clone();
         assert_eq!(line(&on), line(&off));
         assert_eq!(says(&card(&s, "c12-unpredictability", &at(&s, "replace-20", 12.0)), "band-reading"), "P10–P90 · 22.4–26.2 days");
@@ -432,7 +437,7 @@ mod tests {
             near(middle(&f, &format!("{k}/now")), 179.6, y);
         }
         assert_eq!(f.wires.iter().filter(|w| w.id == "cursor").count(), 1);
-        assert_eq!(says(&f, "scenario"), "18 posts");
+        assert_eq!(says(&f, "card/standing"), "Experiment · 18 posts · Medians on a shared clock");
         // A course without change is a line, not a division by nothing.
         let flat = card(&s, "c16-multiple-scales", &at(&s, "no-change", 12.0));
         assert!(says(&flat, "cash/reading") == "€0k" && flat.wires.iter().flat_map(|w| &w.points).all(|p| p.x.is_finite() && p.y.is_finite()));

@@ -880,6 +880,26 @@ pub fn text_w(text: &str, size: f32, bold: bool) -> f32 {
     width(text, size * if bold { 0.62 } else { 0.56 })
 }
 
+/// A closer measure than [`text_w`], and never a wider one: narrow letters count as narrow. It is
+/// still no less than the text takes in the fonts the renderers use (Inter, Arial).
+pub(crate) fn close_w(text: &str, size: f32, bold: bool) -> f32 {
+    let em: f32 = text
+        .chars()
+        .map(|c| match c {
+            'i' | 'l' | 'j' | 'I' | ' ' | '.' | ',' | ':' | '·' | '\'' => 0.33,
+            'f' | 'r' | 't' | '/' | '|' | '(' | ')' => 0.4,
+            'm' | 'w' => 0.88,
+            'M' | 'W' | '→' | '€' | '%' | '‖' => 1.02,
+            'k' | 's' | 'v' | 'x' | 'y' | 'z' => 0.56,
+            'a' | 'c' | 'e' => 0.58,
+            c if c.is_uppercase() => 0.78,
+            c if c.is_lowercase() => 0.61,
+            _ => 0.65,
+        })
+        .sum();
+    (em * size * if bold { 1.03 } else { 1.0 }).min(text_w(text, size, bold))
+}
+
 pub(crate) fn label_w(text: &str) -> f32 {
     text_w(text, 9.0, true) + 14.0
 }
@@ -2104,6 +2124,8 @@ pub fn svg(f: &Figure) -> String {
                     Fill::Paper => "#ffffff".to_owned(),
                     Fill::Tint(p) => crate::ink::tint(hue, "#ffffff", p),
                     Fill::Solid => hue.to_owned(),
+                    // The opacity is an attribute of its own: not every reader knows #rrggbbaa.
+                    Fill::Wash(p) => format!("{hue}\" fill-opacity=\"{:.2}", f32::from(p) / 100.0),
                 };
                 // Emphasis keeps its own colour.
                 let marked = k.accent || f.reach.contains_key(&k.id);
@@ -2112,6 +2134,8 @@ pub fn svg(f: &Figure) -> String {
             }
         };
         let _ = match (&k.shape, k.shape.polygon(&k.rect)) {
+            // Words and pictograms have no outline to colour: emphasis on a card is a frame.
+            (Outline::Text, _) if inked && (k.accent || f.reach.contains_key(&k.id)) => writeln!(out, r#"<g><title>{}</title><rect x="{:.1}" y="{:.1}" width="{:.1}" height="{:.1}" rx="3" fill="none" stroke="{stroke}" stroke-width="2"/>"#, xml(&k.name), k.rect.x - 2.0, k.rect.y - 2.0, k.rect.w + 4.0, k.rect.h + 4.0),
             (Outline::Text, _) => writeln!(out, r#"<g><title>{}</title>"#, xml(&k.name)),
             (_, Some(p)) => writeln!(out, r#"<g><title>{}</title><polygon points="{}" fill="{fill}" stroke="{stroke}" stroke-width="{width}"{dash}/>"#, xml(&k.name), p.iter().map(|p| format!("{:.1},{:.1}", p.x, p.y)).collect::<Vec<_>>().join(" ")),
             _ => writeln!(out, r#"<g><title>{}</title><rect x="{:.1}" y="{:.1}" width="{:.1}" height="{:.1}" rx="{corner}" fill="{fill}" stroke="{stroke}" stroke-width="{width}"{dash}/>"#, xml(&k.name), k.rect.x, k.rect.y, k.rect.w, k.rect.h),
@@ -2134,6 +2158,10 @@ pub fn svg(f: &Figure) -> String {
             let round = r#"stroke-linejoin="round" stroke-linecap="round""#;
             let _ = writeln!(out, r#"<polyline points="{pts}" fill="none" stroke="{colour}" stroke-width="{}" {round}{}><title>{}</title></polyline>"#, i.width, dashed(i.dash), xml(&w.name));
             let mut head = |a: Point, b: Point| {
+                if i.fill == Fill::Solid {
+                    let _ = writeln!(out, r#"<polygon points="{}" fill="{colour}"/>"#, crate::ink::barb(a, b, i.width).iter().map(|p| format!("{:.1},{:.1}", p.x, p.y)).collect::<Vec<_>>().join(" "));
+                    return;
+                }
                 let _ = writeln!(out, r#"<polyline points="{}" fill="none" stroke="{colour}" stroke-width="1.5" {round}/>"#, crate::ink::chevron(a, b, 1.0).iter().map(|p| format!("{:.1},{:.1}", p.x, p.y)).collect::<Vec<_>>().join(" "));
             };
             if let ([a, b, ..], [.., c, d]) = (w.points.as_slice(), w.points.as_slice()) {
@@ -2601,11 +2629,11 @@ pub(crate) mod tests {
             for b in &f.blocks {
                 for t in &b.runs {
                     assert!(inside(&t.rect, &b.rect), "{what}: \"{}\" sticks out of {}", t.text, b.name);
-                    assert!(text_w(&t.text, t.size, t.bold) <= t.rect.w + 1.0, "{what}: \"{}\" is wider than its room", t.text);
+                    assert!(close_w(&t.text, t.size, t.bold) <= t.rect.w + 1.0, "{what}: \"{}\" is wider than its room", t.text);
                 }
             }
             for b in f.blocks.iter().filter(|b| b.role == Role::Chip) {
-                let node = b.id.split('/').next().and_then(|id| f.block(id)).expect("a chip's node");
+                let node = b.id.split('/').next().and_then(|id| f.block(id)).or_else(|| f.block(b.id.rsplit_once('/')?.0)).expect("a chip's node");
                 assert!(inside(&b.rect, &node.rect), "{what}: chip {} outside its node", b.name);
             }
             let labels: Vec<&Run> = f.wires.iter().filter_map(|w| w.label.as_ref()).collect();
