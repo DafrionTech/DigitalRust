@@ -9,12 +9,12 @@
 
 use dionysus_theme::Look;
 use dionysus_ui_rune::bench;
-use dionysus_ui_rune::graph_view::{self, GraphEditor, GraphView, Hooks, ring};
+use dionysus_ui_rune::graph_view::{self, Custom, GraphEditor, GraphView, Hooks, ring};
 use dionysus_ui_rune::render::{Skin, heading};
 use dionysus_visualization::edit::{ItemId, Proposal};
 use dionysus_visualization::select::{Dir, Mods, along};
-use dionysus_visualization::{EdgeKind, Graph, Item, Viewport, fixtures, hit, pt};
-use rune::{AppSpec, Cx, Drag, El, Key, KeyEvent, LiveRegion, Phase, Tx, WheelEvent, col, row, text};
+use dionysus_visualization::{Edge, EdgeKind, Graph, Item, Node, Point, Rect, Viewport, dashes, fixtures, hit, pt};
+use rune::{AppSpec, Cx, Drag, El, Key, KeyEvent, LineCap, LiveRegion, Phase, Shape, TextStyle, Tx, WheelEvent, col, row, text};
 use rune_kit::{Button, ButtonVariant, Card, TextInput};
 
 /// The drawing's size in points.
@@ -29,13 +29,15 @@ const SEED: u64 = 7;
 enum Fixture {
     SmallReadOnly,
     SmallEditable,
+    SmallCustom,
     Stress100,
     Stress1000,
 }
 
-const FIXTURES: [(Fixture, &str); 4] = [
+const FIXTURES: [(Fixture, &str); 5] = [
     (Fixture::SmallReadOnly, "Small model, read-only"),
     (Fixture::SmallEditable, "Small model, editable"),
+    (Fixture::SmallCustom, "Custom drawing"),
     (Fixture::Stress100, "Stress 100"),
     (Fixture::Stress1000, "Stress 1,000"),
 ];
@@ -43,7 +45,7 @@ const FIXTURES: [(Fixture, &str); 4] = [
 impl Fixture {
     fn graph(self) -> Graph {
         match self {
-            Fixture::SmallReadOnly | Fixture::SmallEditable => fixtures::small(),
+            Fixture::SmallReadOnly | Fixture::SmallEditable | Fixture::SmallCustom => fixtures::small(),
             Fixture::Stress100 => fixtures::stress(100, SEED),
             Fixture::Stress1000 => fixtures::stress(1000, SEED),
         }
@@ -52,6 +54,25 @@ impl Fixture {
     fn editable(self) -> bool {
         self == Fixture::SmallEditable
     }
+}
+
+/// A host's own node: its kind as a band of the accent over its name.
+fn banded(n: &Node, r: &Rect, z: f32, on: bool, k: &Skin) -> El {
+    let word = if on { format!("{} · selected", n.note) } else { n.note.clone() };
+    col()
+        .size(r.w, r.h)
+        .child(row().w_full().h(18.0 * z).center().fill(k.c.bg_accent.alpha(0.25)).child(text(word).font(TextStyle::new(10.0 * z, 600.0)).color(k.c.text_strong)))
+        .child(row().w_full().grow(1.0).center().child(text(n.name.clone()).font(TextStyle::new(13.0 * z, 600.0)).color(k.c.text_strong)))
+}
+
+/// A host's own edge: dotted, ending in a dot instead of an arrow.
+fn dotted(mut shape: Shape, _: &Edge, a: Point, b: Point, on: bool, k: &Skin) -> Shape {
+    let colour = if on { k.c.bg_accent } else { k.c.text_weak };
+    for [p, q] in dashes(a, b, 2.0, 5.0) {
+        shape = shape.line([p.x, p.y], [q.x, q.y], if on { 3.5 } else { 2.0 }, LineCap::Butt, colour);
+    }
+    let dot: Vec<_> = (0..12).map(|i| (i as f32 * std::f32::consts::TAU / 12.0).sin_cos()).map(|(s, c)| [b.x + 4.0 * c, b.y + 4.0 * s]).collect();
+    shape.fill(dot, colour)
 }
 
 // ---- The view ----
@@ -140,7 +161,7 @@ fn mods(tx: &Tx) -> Mods {
 }
 
 /// Arrows pan, Alt+arrows follow an edge from the primary node, + and − zoom, 0 fits, Escape
-/// clears. Tab, Return and Space stay Rune's (focus and press).
+/// clears; Ctrl+Z takes back a move and Ctrl+Shift+Z makes it again. Tab, Return and Space stay Rune's (focus and press).
 fn key(s: &mut Gallery, ev: &KeyEvent, tx: &mut Tx) -> bool {
     let dir = match &ev.key {
         Key::Left => Some(Dir::Left),
@@ -162,6 +183,8 @@ fn key(s: &mut Gallery, ev: &KeyEvent, tx: &mut Tx) -> bool {
         Key::Right => s.pan(-STEP, 0.0),
         Key::Up => s.pan(0.0, STEP),
         Key::Down => s.pan(0.0, -STEP),
+        Key::Command('z') if s.fixture.editable() && ev.mods.shift => s.ed.redo_move(),
+        Key::Command('z') if s.fixture.editable() => s.ed.undo_move(),
         Key::Escape if !s.ed.selection.items.is_empty() => s.ed.selection.clear(),
         Key::Text(t) if t == "+" || t == "=" => s.zoom(ZOOM_STEP),
         Key::Text(t) if t == "-" => s.zoom(1.0 / ZOOM_STEP),
@@ -252,6 +275,7 @@ fn selection_panel(s: &Gallery, k: &Skin) -> El {
         let act = |label: &'static str, on: bool, f: fn(&mut Gallery)| Button::new(label).variant(ButtonVariant::Outline).disabled(!on).on_press(f).build(k).press_on_return();
         body = body
             .child(row().gap(k.s(8.0)).flex_wrap().child(act("Connect", s.ed.pair().is_some(), |s: &mut Gallery| s.ed.connect())).child(act("Delete", some, |s: &mut Gallery| s.ed.delete())))
+            .child(row().gap(k.s(8.0)).flex_wrap().child(act("Undo move", !s.ed.undo.is_empty(), |s: &mut Gallery| s.ed.undo_move())).child(act("Redo move", !s.ed.redo.is_empty(), |s: &mut Gallery| s.ed.redo_move())))
             .child(row().gap(k.s(8.0)).center_y().child(input.grow(1.0)).child(act("Rename", some, |s: &mut Gallery| s.ed.rename())));
     }
     Card::new().title("Selection", None).child(body).build(k).key("selection").w(380.0)
@@ -273,10 +297,10 @@ fn events_panel(s: &Gallery, k: &Skin) -> El {
     Card::new().title(format!("Edit events, revision {}", s.ed.shown.revision.0), None).child(body).build(k).key("events").w(380.0)
 }
 
-/// Measured with `--bench` in a release build (EVIDENCE.md, graph engine gallery): the worse of
-/// two runs, frame interval p95 while panning and peak RSS. Not measured live by this process.
-const PERF: [(&str, &str, &str); 2] = [("100 nodes", "17.0 ms", "59.5 MB"), ("1,000 nodes", "51.1 ms", "114.8 MB")];
-const PERF_NOTE: &str = "Measured 2026-11-30, release build, Linux, Intel Arc (MTL), 60 Hz display, with --bench.";
+/// Measured with `--bench` in a release build (EVIDENCE.md, graph engine gallery): the worst of
+/// three runs, frame interval p95 while panning and peak RSS. Not measured live by this process.
+const PERF: [(&str, &str, &str); 2] = [("100 nodes", "17.0 ms", "64.7 MB"), ("1,000 nodes", "72.8 ms", "129.1 MB")];
+const PERF_NOTE: &str = "Measured 2026-12-31, release build, Linux, Intel Arc (MTL), 60 Hz display, with --bench.";
 
 fn perf_panel(k: &Skin) -> El {
     let cell = |t: &str, strong: bool| text(t.to_owned()).color(if strong { k.c.text_strong } else { k.c.text_weak }).w(110.0);
@@ -312,7 +336,8 @@ fn view(s: &Gallery, cx: &mut Cx<Gallery>) -> El {
     let hooks = Hooks { press: |s: &mut Gallery, item, tx| s.select(item, mods(tx)), focus: Gallery::reveal, drag_node, open: None };
     let mode = if s.fixture.editable() { "editable" } else { "read-only" };
     let label = format!("Graph, {mode}: {} nodes, {} edges, revision {}", g.nodes.len(), g.edges.len(), s.ed.shown.revision.0);
-    let canvas = ring(k, graph_view::drawing(&gv, k, label, hooks).on_key(key).on_wheel(wheel).on_drag(drag));
+    let custom = if s.fixture == Fixture::SmallCustom { Custom { node: Some(banded), edge: Some(dotted) } } else { Custom::default() };
+    let canvas = ring(k, graph_view::drawing_with(&gv, k, label, hooks, &custom).on_key(key).on_wheel(wheel).on_drag(drag));
     let mut main = row().w_full().flex_wrap().gap(k.s(16.0)).align_y(rune::Align::Start).child(canvas);
     if s.panels {
         main = main.child(col().gap(k.s(12.0)).child(selection_panel(s, k)).child(events_panel(s, k)).child(perf_panel(k)));
@@ -328,7 +353,7 @@ fn view(s: &Gallery, cx: &mut Cx<Gallery>) -> El {
         .child(tools)
         .child(main)
         .child(
-            text("Tab moves between nodes and edges; Return selects; arrows pan, + and − zoom, 0 fits. Ctrl or Shift adds to the selection, Alt+arrows follow an edge, Escape clears.")
+            text("Tab moves between nodes and edges; Return selects; arrows pan, + and − zoom, 0 fits. Ctrl or Shift adds to the selection, Alt+arrows follow an edge, Escape clears; Ctrl+Z takes back a move.")
                 .font(k.ty.small)
                 .color(k.c.text_weak)
                 .wrap(),
@@ -370,6 +395,12 @@ const SCENES: &[(&str, Scene)] = &[
         s.ed.propose(Proposal::Rename { item: ItemId::Node("n-04".into()), to: "Dispatcher".into() });
         s.change_elsewhere();
     }),
+    ("small-custom", |s| {
+        s.load(Fixture::SmallCustom);
+        if let Some(i) = s.node("Router") {
+            s.select(Item::Node(i), Mods::default());
+        }
+    }),
     ("stress-100", |s| s.load(Fixture::Stress100)),
     ("stress-1000", |s| s.load(Fixture::Stress1000)),
 ];
@@ -402,6 +433,7 @@ fn init() -> Gallery {
 }
 
 fn main() {
+    bench::start();
     let spec = AppSpec { scenes: SCENES, poll: Some(poll), ..AppSpec::new("Graph engine gallery", (1120.0, 800.0), init, view) };
     rune::App::new(spec).on_frame_encoded(bench::record).run();
 }
@@ -560,6 +592,75 @@ mod tests {
         let moved = rt.state.ed.moves.0.get("n-01").copied().expect("the first drag moved it");
         drag(&mut rt, 80.0, true);
         assert_eq!(rt.state.ed.moves.0.get("n-01").copied(), Some(moved), "back where the first drag left it");
+    }
+
+    /// Through Rune: Ctrl+Z puts a dragged node back where it was before the drag, step by step,
+    /// Ctrl+Shift+Z moves it again, a new move ends the redo, and no step reaches the host.
+    #[test]
+    fn moves_are_undone_and_redone_in_the_view_only() {
+        let mut rt = runtime(Gallery::new(Fixture::SmallEditable));
+        let (ox, oy) = origin(&rt);
+        let i = rt.state.ed.shown.graph.node_index("n-01").unwrap();
+        let laid_out = rt.state.ed.layout.clone();
+        let drag = |rt: &mut Runtime<Gallery>, dx: f32| {
+            let c = rt.state.ed.view.to_screen(rt.state.ed.layout.nodes[i].center());
+            rt.pointer_down(ox + c.x, oy + c.y);
+            rt.pointer_move(ox + c.x + dx / 2.0, oy + c.y);
+            rt.pointer_move(ox + c.x + dx, oy + c.y);
+            rt.pointer_up(ox + c.x + dx, oy + c.y);
+            rt.frame(1.0);
+            rt.state.ed.layout.clone()
+        };
+        let z = |rt: &mut Runtime<Gallery>, shift: bool| {
+            rt.key(KeyEvent { key: Key::Command('z'), mods: rune::Mods { ctrl: true, cmd: true, shift, ..Default::default() } });
+            rt.frame(1.0);
+            rt.state.ed.layout.clone()
+        };
+        let first = drag(&mut rt, 60.0);
+        let second = drag(&mut rt, 40.0);
+        assert!(first != laid_out && second != first);
+        assert_eq!(z(&mut rt, false), first);
+        assert_eq!(z(&mut rt, false), laid_out);
+        assert_eq!(z(&mut rt, false), laid_out, "nothing left to undo");
+        assert_eq!(z(&mut rt, true), first);
+        assert_eq!(z(&mut rt, true), second);
+        z(&mut rt, false);
+        let other = drag(&mut rt, -50.0);
+        assert_eq!(z(&mut rt, true), other, "a new move ends the redo");
+        assert!(rt.state.ed.proposals.entries.is_empty(), "nothing was sent to the host");
+        assert_eq!(rt.state.ed.shown.revision, Revision(1));
+    }
+
+    /// A step whose node the host has since deleted is passed over.
+    #[test]
+    fn undo_skips_a_node_that_is_gone() {
+        let mut s = Gallery::new(Fixture::SmallEditable);
+        s.ed.move_node("n-01", pt(500.0, 40.0));
+        s.ed.move_node("n-04", pt(300.0, 40.0));
+        s.ed.propose(Proposal::Delete { item: ItemId::Node("n-04".into()) });
+        s.ed.answer_waiting();
+        s.ed.undo_move();
+        assert!(!s.ed.moves.0.contains_key("n-01"), "the older move was taken back");
+        assert_eq!(s.ed.redo.len(), 1);
+    }
+
+    /// Custom drawing changes the look only: the same elements, names and places as the plain one.
+    #[test]
+    fn custom_drawing_keeps_names_places_and_selection() {
+        let seen = |f: Fixture| {
+            let mut rt = runtime(Gallery::new(f));
+            rt.state.select(Item::Node(3), Mods::default());
+            rt.frame(1.0);
+            let (ox, oy) = origin(&rt);
+            rt.elements()
+                .into_iter()
+                .filter(|e| e.key.as_deref().is_some_and(|k| k.starts_with("node-") || k.starts_with("edge-")))
+                .map(|e| (e.key, e.label, [e.rect[0] - ox, e.rect[1] - oy, e.rect[2], e.rect[3]].map(|v| v.round() as i32)))
+                .collect::<Vec<_>>()
+        };
+        let plain = seen(Fixture::SmallReadOnly);
+        assert_eq!(plain.len(), 8 + fixtures::small().edges.len());
+        assert_eq!(seen(Fixture::SmallCustom), plain);
     }
 
     /// Through Rune: a node drag in editable mode moves it and logs once; Ctrl+press adds;

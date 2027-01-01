@@ -1,6 +1,8 @@
 # Concepts and synchronization
 
-**Draft · 28 November 2026 · issue #2**
+**Draft · 28 November 2026 · issue #2 · status checked against `438af68`, 31 December 2026**
+
+The engine works and is tested, but nothing outside its own tests uses it. A durable ledger, retries with a delay and a connection to the dispatcher are open ([#52](https://github.com/DafrionTech/DigitalRust/issues/52)).
 
 DigitalRust can build an application from independent **concepts** coordinated by declarative **synchronization rules**, after concept design ([Meng and Jackson, arXiv 2508.14511][paper]). A concept owns its state and offers typed actions. It never calls another concept or reads another concept's state. Rules say: *when* an action completes with an outcome, *where* a condition holds, *then* invoke another action.
 
@@ -63,14 +65,14 @@ Blank lines and lines starting with `#` are ignored. A rule matching `err` may n
 6. **Failure is a completion.** A failed action is recorded with its error code, so another rule can match `err <code>` and recover, for example by compensating.
 7. **Isolation.** A rule whose condition or binding cannot be evaluated is reported as `Skipped`. A rule whose action fails produces a failed completion. In both cases, the other rules still run.
 8. **Termination.** `Limits { max_depth, max_steps }` bound the hops from the root and the rule-invoked actions in one flow (defaults 8 and 256). A rule stopped by a limit is reported as `LimitReached`. Rules that trigger each other always stop.
-9. **Observability.** The `Report` lists every completion, duplicate, retry, skip and limit in order. The workspace has no logging or tracing stack yet. When telemetry (Step 4) lands, it exports this record.
+9. **Observability.** The `Report` lists every completion, duplicate, retry, skip and limit in order. With the runtime's `telemetry` feature, each `invoke` and `deliver` is also a tracing span (`digitalrust.synchronize.*`). The `Report` itself is not exported.
 
 ## 4. Transaction boundary and state ownership
 
 - **One action, one transaction, one owner.** An action changes only its own concept's state, all or nothing (`perform`). No transaction spans two concepts. Coordination across concepts is eventual, through rules, and a failure is compensated by a rule, not rolled back across concepts.
 - **The engine owns only the ledger.** It never reads concept state except through declared queries.
-- **Storage.** The default ledger is an in-memory `BTreeSet<String>`. A durable store implements `Ledger` and commits the ledger entry in the same unit of work as the concept's state change (spec §2, step 6). By boundary rule 2 (spec §4), storage adapters, SQLite or SeaORM alike, live in the consumer's workspace. DigitalRust has not adopted SeaORM, so it ships none.
-- Today the engine runs a flow synchronously in the caller's thread. When the dispatcher (spec §2) is built, the engine runs inside its unit of work, and retries gain a delay.
+- **Storage.** The default ledger is an in-memory `BTreeSet<String>`. A durable store implements `Ledger` and commits the ledger entry in the same unit of work as the concept's state change (spec §2, step 6). By boundary rule 2 (spec §4), storage adapters, SQLite or SeaORM alike, live in the consumer's workspace. DigitalRust ships one storage adapter, [`adapters/seaorm-sqlite`](../adapters/seaorm-sqlite) (ADR-003), and it has no `Ledger` yet. After a restart the default ledger no longer knows which completions ran.
+- Today the engine runs a flow synchronously in the caller's thread. The dispatcher (spec §2) is built, but the engine is not connected to it: it does not run inside a unit of work, and a retry follows at once. The plan is to run it inside the dispatcher's unit of work and give retries a delay.
 
 ## 5. Generation contract
 

@@ -113,3 +113,7 @@ The re-review found no code defect that fails a rule. It found these gaps. None 
 - the operator's test cannot notice a broken digest check, because its resolver states the digest it is asked for (7.4);
 - no test sends requests to another component during the swap (7.1);
 - no test shows rule contents kept, because Customer Inquiry has no rule (7.2).
+
+## Audit at `438af68`, 31 December 2026
+
+Made by an AI agent, not an independent human review. **The verdict above is unchanged and still belongs to the commit it names.** Replacement still runs in process, with builds linked in, and a panic at start is still not caught ([#34](https://github.com/DafrionTech/DigitalRust/issues/34)). The scenario runs with manifests lowered to level C, so it is prototype evidence for T3, not T3. See the [audit](README.md#audit-at-438af68-31-december-2026) for what was and was not checked.
