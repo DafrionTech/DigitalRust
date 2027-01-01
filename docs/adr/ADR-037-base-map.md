@@ -201,6 +201,18 @@ what was approved on 2026-12-31:
 application, `$XDG_DATA_HOME` or `~/.local/share`, then `dionysus/<component>/maps`, and `%APPDATA%` on Windows;
 adding, listing and removing packs is a "Maps" section of the settings page.
 
+**Owner decisions 2027-01-01, on what decision 6 left open:**
+
+1. The rule for the "no map here" colour moves into `dionysus-theme` as one public function, so a build without
+   the `map` feature has the same neutral background.
+2. A damaged tile inside an opened pack is said: a notice like a refused pack's, naming the pack. The rest of
+   the pack goes on drawing.
+3. "No map here" is judged at the middle of the window.
+4. Notices stand at the bottom right above the credit. In a narrow window a refused pack's notice is one line
+   that opens the full reason, so it does not cover marks.
+
+With a pack as the ground the closest level is 17 (see Consequences). The credit's page is a panel over the map.
+
 **Differs from the text above:** the pinned commit is dated 2026-11-08, not 2026-11-06. Galileo keeps about 25
 tiles a layer, not configurable, so a large window takes coarser tiles. The evidence's "this machine has none"
 was another machine; this laptop has two GPUs.
