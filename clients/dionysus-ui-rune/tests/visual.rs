@@ -5,6 +5,10 @@
 //! `DUK_BLESS=1 cargo test --test visual` writes the captures in place of the committed ones.
 //! Needs a Vulkan device (lavapipe is enough).
 
+#[cfg(feature = "map")]
+#[path = "common/tiny_pack.rs"]
+mod tiny_pack;
+
 use std::path::{Path, PathBuf};
 use std::process::Command;
 use std::sync::Mutex;
@@ -62,6 +66,13 @@ fn set() -> Vec<(String, Vec<&'static str>)> {
     // The Settings standard function: its page, and Yara chosen on it (painted without a restart).
     set.push(("dafrion-dark-settings".into(), vec!["--scene", "settings"]));
     set.push(("yara-dark-settings".into(), vec!["--scene", "settings-yara"]));
+    // ADR-037: the Settings page's Maps section, over an empty data folder and over `kept_maps`.
+    #[cfg(feature = "map")]
+    for (look, appearance) in [("dafrion-dark", "dark"), ("dafrion-light", "light")] {
+        for (state, scene) in [("maps-empty", "settings"), ("maps", "settings"), ("maps-copying", "maps-copying"), ("maps-remove", "maps-remove"), ("maps-replace", "maps-replace")] {
+            set.push((format!("{look}-{state}"), vec!["--appearance", appearance, "--scene", scene, "--energy-saving", "--size", "1000x1240"]));
+        }
+    }
     set
 }
 
@@ -255,7 +266,41 @@ const STUDIES: [(&str, &str); 20] = [
 /// The Situational Awareness template (ADR-036), its clock held at the exercise's moment.
 const SITUATIONS: [&str; 6] = ["exercise", "exercise-r3akt", "mayday-r3akt", "out-of-reach", "drone", "empty"];
 
-fn capture(exe: &str, args: &[&str], out: &Path) {
+/// With the `map` feature (ADR-037): the same scenes on the neutral ground, and what the map says
+/// without a pack, outside of one and of a refused one. The packs hold no tile: what Galileo draws of a
+/// real one is in `evidence/situation/map-*.png`.
+#[cfg(feature = "map")]
+fn situations(packs: &Path) -> Vec<(String, &'static str, Vec<String>)> {
+    let pack = |name: &str, schema: &str| tiny_pack::write(packs, name, [-66.5, 43.3, -59.6, 47.1], schema).to_string_lossy().into_owned();
+    let (good, old) = (pack("nova-scotia", "4.15.2"), pack("old-harbour", "3.7.0"));
+    let scene = |name: String, scene: &str, more: &[&str]| (name, env!("CARGO_BIN_EXE_dionysus-situation-gallery"), ["--scene", scene, "--bare", "--still"].iter().chain(more).map(|a| a.to_string()).collect());
+    let mut all: Vec<_> = SITUATIONS.iter().map(|s| scene(format!("situation-map-{s}"), s, &[])).collect();
+    all.push(scene("situation-map-no-map".into(), "no-map", &[]));
+    all.push(scene("situation-map-outside".into(), "outside", &[&good]));
+    all.push(scene("situation-map-refused".into(), "outside", &[&good, &old]));
+    all.push(scene("situation-map-outside-narrow".into(), "outside", &[&good, &old, "--size", "375x812"]));
+    // The refused pack's one line, pressed.
+    let press = packs.join("press.json");
+    std::fs::write(&press, r#"[{"t": 0.2, "key": "map-wrong-trigger"}]"#).expect("write the script");
+    all.push(scene("situation-map-refused-opened-narrow".into(), "outside", &[&good, &old, "--size", "375x812", "--script", &press.to_string_lossy(), "--at", "1"]));
+    all
+}
+
+#[cfg(not(feature = "map"))]
+fn situations(_: &Path) -> Vec<(String, &'static str, Vec<String>)> {
+    SITUATIONS.iter().map(|&scene| (format!("situation-{scene}"), env!("CARGO_BIN_EXE_dionysus-situation-gallery"), ["--scene", scene, "--bare", "--still"].map(String::from).into())).collect()
+}
+
+/// The packs in the data folder the captures of the Maps section see: one good, one refused.
+#[cfg(feature = "map")]
+fn kept_maps(data: &Path) {
+    let maps = data.join("dionysus/filmology/maps");
+    for (name, schema) in [("nova-scotia", "4.15.2"), ("old-harbour", "3.7.0")] {
+        tiny_pack::write(&maps, name, [-66.5, 43.3, -59.6, 47.1], schema);
+    }
+}
+
+fn capture(exe: &str, args: &[&str], data: &Path, out: &Path) {
     // An empty configuration directory of its own: no saved setting of the person running the
     // tests changes a capture, and no capture writes into theirs.
     let config = std::env::temp_dir().join(format!("duk-visual-config-{}", std::process::id()));
@@ -265,6 +310,8 @@ fn capture(exe: &str, args: &[&str], out: &Path) {
         .arg(&config)
         .args(["--settle", "--snap"])
         .arg(out)
+        // Nor are their map packs read.
+        .env("XDG_DATA_HOME", data)
         .env_remove("DISPLAY")
         .env_remove("WAYLAND_DISPLAY")
         // 2026-11-28 12:00:00 UTC, so earlier data shows the same time in every run.
@@ -305,7 +352,12 @@ fn reference_screenshots_are_stable() {
     let fresh: PathBuf = std::env::temp_dir().join(format!("duk-visual-{}", std::process::id()));
     std::fs::create_dir_all(if bless { &committed } else { &fresh }).unwrap();
     let galleries = GALLERIES.iter().map(|&(name, exe, scene)| (name.to_owned(), exe, vec!["--scene", scene]));
-    let situations = SITUATIONS.iter().map(|&scene| (format!("situation-{scene}"), env!("CARGO_BIN_EXE_dionysus-situation-gallery"), vec!["--scene", scene, "--bare", "--still"]));
+    let packs = std::env::temp_dir().join(format!("duk-visual-packs-{}", std::process::id()));
+    let situations = situations(&packs);
+    let (data, no_data) = (packs.join("data"), packs.join("no-data"));
+    #[cfg(feature = "map")]
+    kept_maps(&data);
+    let situations = situations.iter().map(|(name, exe, args)| (name.clone(), *exe, args.iter().map(String::as_str).collect()));
     let studies = STUDIES.iter().map(|&(scene, size)| (format!("{scene}{}", if size.starts_with("420x") { "-narrow" } else { "" }), env!("CARGO_BIN_EXE_dionysus-architecture-gallery"), vec!["--scene", scene, "--size", size]));
     let components = COMPONENTS.iter().map(|&item| {
         let mut args = vec!["--item", item, "--look", "enterprise", "--light", "--still", "--size", "640x900"];
@@ -326,12 +378,13 @@ fn reference_screenshots_are_stable() {
                 while let Some((name, exe, args)) = all.get(next.fetch_add(1, Ordering::Relaxed)) {
                     let file = format!("{name}.png");
                     let old = committed.join(&file);
+                    let data = if name.contains("-maps") && !name.ends_with("-empty") { &data } else { &no_data };
                     if bless {
-                        capture(exe, args, &old);
+                        capture(exe, args, data, &old);
                         continue;
                     }
                     let new = fresh.join(&file);
-                    capture(exe, args, &new);
+                    capture(exe, args, data, &new);
                     if let Some(changed) = compare(name, &old, &new) {
                         report.lock().unwrap().push(changed);
                     }
@@ -340,6 +393,7 @@ fn reference_screenshots_are_stable() {
         }
     });
     let report = report.into_inner().unwrap();
+    let _ = std::fs::remove_dir_all(&packs);
     assert!(report.is_empty(), "screenshots changed beyond tolerance; rerun with DUK_BLESS=1 if intended:\n{}", report.join("\n"));
     let _ = std::fs::remove_dir_all(&fresh);
 }

@@ -41,14 +41,22 @@ pub mod impact_view;
 pub mod matrix_view;
 /// MapCanvas: a map of host data on host ground (ADR-036).
 pub mod map_view;
+/// The application's map packs, in its data folder (ADR-037).
+#[cfg(feature = "map")]
+pub mod map_packs;
 mod lookup;
 pub mod picture;
 #[cfg(test)]
 #[path = "bin/dionysus-components-gallery/pressed.rs"]
 mod pressed;
+#[cfg(all(test, feature = "map"))]
+#[path = "../tests/common/tiny_pack.rs"]
+mod tiny_pack;
 pub mod render;
 pub mod settings;
-mod settings_page;
+/// Public for this package's own programs, which are crates of their own; not offered to others.
+#[doc(hidden)]
+pub mod settings_page;
 /// The Situational Awareness template: a map, what calls for help and how old each report is (ADR-036).
 pub mod situation_view;
 /// StudyView: system dynamics scenarios over time linked to their model (#237).
@@ -101,10 +109,15 @@ fn init() -> Ui {
     ui
 }
 
-/// The look and the Settings page at start-up: flags over the application's saved settings.
+/// The look and the Settings page at start-up: flags over the application's saved settings. With
+/// the `map` feature, the map packs of its data folder too.
 fn start_look(ui: &mut Ui, config_dir: Option<PathBuf>, default_theme: Option<ThemeId>) {
     let desc = ui.desc();
     (ui.look, ui.settings) = settings::start(desc.standard, desc.component, config_dir.as_deref(), default_theme, rune::extra_args());
+    #[cfg(feature = "map")]
+    {
+        ui.maps = map_packs::MapPacks::open(map_packs::folder(desc.component));
+    }
 }
 
 fn init_gallery() -> Ui {
@@ -355,6 +368,25 @@ pub const SCENES: &[(&str, Scene)] = &[
         s.settings.open = true;
         s.look = settings::apply(s.look, &s.settings.saved, settings::Choice::Theme(ThemeId::Yara));
     }),
+    // ADR-037: a pack on its way into the data folder, and the questions before one is deleted or replaced.
+    #[cfg(feature = "map")]
+    ("maps-copying", |s| {
+        settle(s);
+        s.settings.open = true;
+        s.maps.copying = Some("prince-edward-island.pmtiles".into());
+    }),
+    #[cfg(feature = "map")]
+    ("maps-remove", |s| {
+        settle(s);
+        s.settings.open = true;
+        s.maps.removing = s.maps.packs.files.first().cloned();
+    }),
+    #[cfg(feature = "map")]
+    ("maps-replace", |s| {
+        settle(s);
+        s.settings.open = true;
+        s.maps.replacing = s.maps.packs.files.first().cloned();
+    }),
 ];
 
 /// How [`run`] starts the client of a description.
@@ -433,6 +465,8 @@ pub fn run(description: AppDescription, options: Options) -> Result<(), RunError
         on_key: Some(commands::key),
         setup: Some(|s: &mut Ui, waker| {
             s.app.set_wake(waker.clone());
+            #[cfg(feature = "map")]
+            s.maps.set_wake(waker.clone());
             s.pictures = picture::Pictures::new(waker);
         }),
         ..AppSpec::new(title, (1000.0, 760.0), init_described, render::view)
@@ -457,6 +491,8 @@ pub fn spec(gallery: bool) -> AppSpec<Ui> {
         // HTTP answers arrive on the worker thread, which wakes the window to deliver them.
         setup: Some(|s: &mut Ui, waker| {
             s.app.set_wake(waker.clone());
+            #[cfg(feature = "map")]
+            s.maps.set_wake(waker.clone());
             s.pictures = picture::Pictures::new(waker);
         }),
         ..AppSpec::new("Filmology", (1000.0, 760.0), init, render::view)

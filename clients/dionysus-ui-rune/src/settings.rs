@@ -59,10 +59,15 @@ pub enum Choice {
 /// `$XDG_CONFIG_HOME`, else `$HOME/.config`, else `%APPDATA%`. `None` when there is none, or when
 /// the component is not a plain name that stays inside that directory.
 pub fn file(config_dir: Option<&Path>, component: &str) -> Option<PathBuf> {
-    let plain = !component.is_empty() && !component.starts_with('.') && component.chars().all(|c| c.is_ascii_alphanumeric() || "-_.".contains(c));
     let env = |key: &str| std::env::var_os(key).map(PathBuf::from).filter(|p| p.is_absolute());
     let base = config_dir.map(Path::to_path_buf).or_else(|| env("XDG_CONFIG_HOME")).or_else(|| env("HOME").map(|h| h.join(".config"))).or_else(|| env("APPDATA"));
-    Some(base.filter(|_| plain)?.join("dionysus").join(component).join(FILE))
+    Some(of_component(base?, component)?.join(FILE))
+}
+
+/// `<base>/dionysus/<component>`; `None` when the component is not a plain name that stays inside it.
+pub(crate) fn of_component(base: PathBuf, component: &str) -> Option<PathBuf> {
+    let plain = !component.is_empty() && !component.starts_with('.') && component.chars().all(|c| c.is_ascii_alphanumeric() || "-_.".contains(c));
+    plain.then(|| base.join("dionysus").join(component))
 }
 
 fn appearance_name(a: Appearance) -> &'static str {

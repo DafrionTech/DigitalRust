@@ -1171,7 +1171,8 @@ a list open or a panel floating.
 ## Situational Awareness (ADR-036)
 
 `cargo run --bin dionysus-situation-gallery` shows an invented exercise on an invented island; its
-bar cuts the link, lets time pass and changes the theme. `bash evidence.sh` captures its scenes.
+bar cuts the link, lets time pass and changes the theme. ⌘K, or Ctrl K, finds Settings, the same page
+as in every client. `bash evidence.sh` captures its scenes.
 
 | Check | Result | Evidence |
 |---|---|---|
@@ -1185,7 +1186,31 @@ bar cuts the link, lets time pass and changes the theme. `bash evidence.sh` capt
 | 400 people more than fit are grouped, none lost | **Shown** | `crowd.png`; test `two_thousand_items_are_grouped_without_losing_one` |
 | Screenshot regression reference | **Shown** | `tests/visual.rs`, six scenes |
 | Time to build and lay out a frame while the map zooms, without drawing | **Measured** | Median 2 ms for the exercise, 10 ms with 400 more people, 28 ms with 2,000; release build, headless, cloud machine, 120 frames each |
-| Live data, a real base map, frame times in a window, touch, a real screen reader, a design review | **Not checked** | |
+| The Settings page opens over the map, and the map is as it was after Back | **Shown** | Test `the_settings_page_opens_over_the_map_and_gives_it_back` in the gallery, headless |
+| Live data, frame times in a window, touch, a real screen reader, a design review | **Not checked** | |
+
+## The offline map (ADR-037)
+
+`cargo run --release --features map --bin dionysus-situation-gallery -- PACK.pmtiles` shows the same
+exercise over a map pack; without one it takes those in its data folder, which its Settings page adds
+and removes. `bash evidence.sh PACK.pmtiles` captures the pictures of a real map, `situation/map-*.png`,
+which need a pack with Halifax in it; those committed are of Nova Scotia, Protomaps build 20270101,
+basemap 4.15.2. The pictures in `visual/` need none: their packs are made by the test and hold no tile.
+
+| Check | Result | Evidence |
+|---|---|---|
+| A real map under the exercise, dark and light | **Shown** | `situation/map-halifax.png`, `map-halifax-light.png`; on a phone `map-phone.png`, `map-phone-light.png` |
+| Far out, with the land cover's credit | **Shown** | `situation/map-far-out.png`, `map-far-out-light.png`, `map-phone-far-out.png`, `map-phone-far-out-light.png` |
+| Close in, at the closest level | **Shown** | `situation/map-close-in.png`, `map-close-in-light.png` (script `map-close-in.json`) |
+| The credit leads to its page | **Shown** | `situation/map-credit.png`, `map-phone-credit-light.png` (script `map-credit.json`); test `the_credit_stays_whole_on_a_phone_and_leads_to_its_page` |
+| No map on this device, and no map here, are said | **Shown** | `visual/situation-map-no-map.png`, `situation-map-outside.png`; tests `a_place_without_a_map_is_said_to_have_none`, `no_map_here_is_judged_at_the_middle_of_the_window` |
+| A file that cannot be used is named with its reason, and the others go on | **Shown** | `situation/map-refused.png`, `visual/situation-map-refused.png`; in a narrow window one line that opens the reason, `situation-map-outside-narrow.png`, `situation-map-refused-opened-narrow.png` |
+| What the map fits in view starts clear of its notices | **Shown** | The same pictures; test `what_the_map_shows_starts_clear_of_its_notices` |
+| Marks, calls and the grid never wait for a map | **Shown** | `visual/situation-map-exercise.png`, `situation-map-exercise-r3akt.png`, `situation-map-mayday-r3akt.png`, `situation-map-out-of-reach.png`, `situation-map-drone.png`, `situation-map-empty.png` |
+| The Settings page lists, adds, replaces and removes packs | **Shown** | `visual/dafrion-dark-maps.png`, `dafrion-dark-maps-empty.png`, `dafrion-dark-maps-copying.png`, `dafrion-dark-maps-replace.png`, `dafrion-dark-maps-remove.png` and the same five of `dafrion-light`; tests in `src/described_tests.rs` and `src/map_packs.rs` |
+| What is done there shows on the gallery's map without a restart | **Shown** | Test `what_the_settings_page_does_to_the_packs_shows_on_the_map` |
+| Screenshot regression reference | **Shown** | `cargo test --features map --test visual` |
+| Windows, macOS, Android, a real screen reader, touch | **Not checked** | |
 
 ## System dynamics study (DigitalRust #237, ADR-039 proposed)
 
