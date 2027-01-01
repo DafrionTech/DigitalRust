@@ -21,6 +21,7 @@ use rune::{Color, Current, Cx, El, FileDialogOptions, FileDialogResult, KeyEvent
 use rune_kit::{BySize, Button, ButtonMetrics, ButtonVariant, Cell, ControlSize, Dialog, DialogMetrics, FieldMetrics, Kit, PaletteFocus, PaletteSeed, Placement, PopupRowMetrics, Select, SelectAppearance, Spinner, Table, TableColumn, TableState, TableStyle, TextArea, TextAreaMetrics, TextInput};
 use crate::settings::{Choice, Settings};
 use dionysus_theme::{Density, Depth, Geometry, Look, Motion, TOUCH_TARGET, TYPE, TypeStep};
+use dionysus_visualization::ink::Hue;
 use std::borrow::Cow;
 use std::ops::Deref;
 use std::collections::BTreeMap;
@@ -488,6 +489,20 @@ impl Skin {
     fn tinted(&self, key: &str, tone: Color) -> El {
         col().key(key.to_owned()).w_full().gap(self.s(6.0)).padding(self.s(16.0)).radius(self.geometry.card_radius).fill(tone.alpha(0.08)).border(1.0, tone.alpha(0.6))
     }
+}
+
+/// The ground of an inked figure ([`dionysus_visualization::ink`]), and a hue's colour on it.
+pub(crate) fn inks(look: &Look) -> (&'static str, impl Fn(Hue) -> &'static str + use<>) {
+    let c = look.inks();
+    (c.paper, move |h: Hue| match h {
+        Hue::Muted => c.muted,
+        Hue::Rule => c.rule,
+        Hue::Grey => c.grey,
+        Hue::Blue => c.blue,
+        Hue::Orange => c.orange,
+        Hue::Green => c.green,
+        _ => c.ink,
+    })
 }
 
 /// The tight layer of a dark ground's hover and selection halo ([`Skin::card`]).

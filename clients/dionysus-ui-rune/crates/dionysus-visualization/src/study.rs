@@ -6,11 +6,12 @@
 //! its [`Evidence`]; a missing value has no number. The host simulates; this module computes
 //! nothing but the peak of a supplied series and the difference of two supplied curves.
 //!
-//! [`compare`] and [`treatment`] lay a study out for a [`Focus`] (scenario, time, KPI, element,
-//! width) as an ordinary [`Figure`], drawn by the existing stock and flow, nested, architecture
-//! and delta layouts and one time or response plot. What a figure must not lose when it leaves
-//! the screen (scenario, time, units, evidence, "hypothesis") is drawn in it, so
-//! [`crate::architecture::svg`] and a screenshot carry it too.
+//! [`compare`], [`treatment`] and [`overview`] lay a study out for a [`Focus`] (scenario, time,
+//! KPI, element, width) as an ordinary [`Figure`]. A treatment is a card: number, title, what it
+//! claims to be ("Hypothesis"), a small picture, and a line at its foot that says the data is
+//! synthetic; an overview is several cards on one sheet. What a reader must be able to look up
+//! (scenario, time, caveats, claims, sources, what the marks mean) is in [`Figure::details`]: a
+//! view shows it beside the card and [`crate::architecture::svg`] puts it in the description.
 //!
 //! ```
 //! use dionysus_visualization::architecture::svg;
@@ -29,11 +30,16 @@ use std::collections::BTreeSet;
 
 use crate::architecture::{Figure, Landscape, Notation};
 
+mod card;
+mod decisions;
 mod draw;
+mod dynamics;
+mod evidence;
 pub mod licensing;
 pub mod reservoir;
+mod structure;
 
-pub use draw::{compare, treatment};
+pub use draw::{compare, overview, treatment};
 
 /// Where a value comes from. Always said in words beside the value.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
@@ -89,6 +95,139 @@ impl Standing {
             Standing::Hypothesis => "ILLUSTRATIVE HYPOTHESIS, NOT A FINDING",
         }
     }
+
+    /// The words under a card's title.
+    pub fn short(self) -> &'static str {
+        match self {
+            Standing::Structure => "Model structure",
+            Standing::Result => "Experiment",
+            Standing::Hypothesis => "Hypothesis",
+        }
+    }
+}
+
+/// A pictogram a card draws for an element.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[non_exhaustive]
+pub enum Picture {
+    /// A person.
+    Person,
+    /// A document.
+    Document,
+    /// A document with a check: a case decided.
+    Done,
+    /// A check on a disc: a value that is known.
+    Check,
+    /// A span with a mark on it: a value known only as a range.
+    Range,
+    /// A question mark in a ring: unknown.
+    Unknown,
+}
+
+/// How an axis of a card's plot is labelled.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct Axis {
+    /// The labelled values, rising; an empty list: no labels, as on an axis without a unit.
+    /// `None`: round values of its own. The axis runs from 0, or the lowest value below it, to the
+    /// highest value or label.
+    pub ticks: Option<Vec<f64>>,
+    /// Written after each label but 0: "%", "×".
+    pub unit: String,
+}
+
+/// A direction on a plot.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum Along {
+    /// The horizontal axis.
+    #[default]
+    X,
+    /// The vertical axis.
+    Y,
+}
+
+/// A shaded stretch of a plot.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct Zone {
+    /// What it stands for; said, not drawn (a [`Note`] draws words).
+    pub name: String,
+    /// The axis `from` and `to` are on; it spans the other.
+    pub along: Along,
+    /// Its start.
+    pub from: f64,
+    /// Its end.
+    pub to: f64,
+    /// The look it shares with a curve ([`Card::looks`]); `None` is grey.
+    pub look: Option<usize>,
+}
+
+/// Words on a plot, centred on a point of its axes.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct Note {
+    /// One line.
+    pub words: String,
+    /// On the horizontal axis.
+    pub x: f64,
+    /// On the vertical axis.
+    pub y: f64,
+}
+
+/// What a card needs beyond the data. Everything is optional: a card without it is still drawn.
+/// Write it with `..Card::default()`, so a field added later does not break the code.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct Card {
+    /// What the figure rests on, under the title, instead of [`Standing::short`]: "Model
+    /// equation". Not used for a hypothesis, which always says so.
+    pub basis: String,
+    /// The scenarios or inputs the card draws, by id, in order; empty: all. What it leaves out is
+    /// in the figure's details.
+    pub shows: Vec<String>,
+    /// Shorter names on this card, by id of whatever it draws.
+    pub short: Vec<(String, String)>,
+    /// Pictograms, by id of the element drawn.
+    pub pictures: Vec<(String, Picture)>,
+    /// The horizontal axis of its curves.
+    pub x: Axis,
+    /// The vertical axis of its curves.
+    pub y: Axis,
+    /// Shaded stretches behind its curves.
+    pub zones: Vec<Zone>,
+    /// Words on its plot.
+    pub words: Vec<Note>,
+    /// Which look (colour, dash and mark, 0 to 3) a curve has, by id; the others count on from 0
+    /// in order. Curves that mean the same share one.
+    pub looks: Vec<(String, usize)>,
+    /// A second plot above the curves on the same horizontal axis.
+    pub above: Option<Curves>,
+}
+
+impl Card {
+    /// The name `id` has on this card: its short one, else `name`.
+    pub fn name<'a>(&'a self, id: &str, name: &'a str) -> &'a str {
+        self.short.iter().find(|s| s.0 == id).map_or(name, |s| &s.1)
+    }
+
+    /// The pictogram of element `id`.
+    pub fn picture(&self, id: &str) -> Option<Picture> {
+        self.pictures.iter().find(|p| p.0 == id).map(|p| p.1)
+    }
+
+    /// The look of curve `id`, the `i`th.
+    pub fn look(&self, id: &str, i: usize) -> usize {
+        self.looks.iter().find(|l| l.0 == id).map_or(i, |l| l.1) % 4
+    }
+}
+
+/// Several treatments on one sheet.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct Overview {
+    /// Stable; unique in the study.
+    pub id: String,
+    /// The sheet's title.
+    pub title: String,
+    /// The line under it: "Dafrion / Municipal licensing / Model structure".
+    pub path: String,
+    /// The treatments on it, by id, in reading order.
+    pub treatments: Vec<String>,
 }
 
 /// One value with its evidence.
@@ -407,7 +546,7 @@ pub struct Curves {
     pub x: String,
     /// The vertical axis with its unit.
     pub y: String,
-    /// At most four.
+    /// At most eight, in at most four looks ([`Card::looks`]).
     pub curves: Vec<Curve>,
     /// Named places on the horizontal axis: a possible threshold, a point to read off.
     pub marks: Vec<(String, f64)>,
@@ -461,7 +600,7 @@ pub struct Treatment {
     pub id: String,
     /// The concept.
     pub concept: Concept,
-    /// The figure's title.
+    /// What is shown, after the standing in the line under the card's title: "Rework loop".
     pub title: String,
     /// What it claims to be.
     pub standing: Standing,
@@ -471,6 +610,8 @@ pub struct Treatment {
     pub claims: Vec<Claim>,
     /// What is drawn.
     pub content: Content,
+    /// What the card needs beyond the data.
+    pub card: Card,
 }
 
 /// A host's system dynamics study.
@@ -510,6 +651,11 @@ pub struct Study {
     pub loops: Vec<Loop>,
     /// The concepts shown.
     pub treatments: Vec<Treatment>,
+    /// Sheets of several treatments.
+    pub overviews: Vec<Overview>,
+    /// The line at the foot of a card: what the study is about and that its data is synthetic,
+    /// if it is. Empty: the model's title and [`Study::caution`].
+    pub credit: String,
 }
 
 impl Study {
@@ -526,6 +672,11 @@ impl Study {
     /// The treatment with this id.
     pub fn treatment(&self, id: &str) -> Option<&Treatment> {
         self.treatments.iter().find(|t| t.id == id)
+    }
+
+    /// The overview with this id.
+    pub fn overview(&self, id: &str) -> Option<&Overview> {
+        self.overviews.iter().find(|o| o.id == id)
     }
 
     /// The samples of `kpi` in `scenario`; empty when unknown.
@@ -610,7 +761,7 @@ impl Study {
         }
         let mut seen = BTreeSet::new();
         let m = &self.model;
-        let own = self.scenarios.iter().map(|s| &s.id).chain(self.kpis.iter().map(|k| &k.id)).chain(self.inputs.iter().map(|i| &i.id)).chain(self.loops.iter().map(|l| &l.id)).chain(self.treatments.iter().map(|t| &t.id));
+        let own = self.scenarios.iter().map(|s| &s.id).chain(self.kpis.iter().map(|k| &k.id)).chain(self.inputs.iter().map(|i| &i.id)).chain(self.loops.iter().map(|l| &l.id)).chain(self.treatments.iter().map(|t| &t.id)).chain(self.overviews.iter().map(|o| &o.id));
         for id in own.chain(m.scopes.iter().map(|s| &s.id)).chain(m.components.iter().map(|c| &c.id)).chain(m.links.iter().map(|l| &l.id)) {
             if id.is_empty() || !seen.insert(id) {
                 return Err(format!("the id \"{id}\" is empty or used twice in the study"));
@@ -668,7 +819,15 @@ impl Study {
         for l in &self.loops {
             steps(m, l)?;
         }
+        for o in &self.overviews {
+            if o.treatments.is_empty() {
+                return Err(format!("the sheet {} has no treatments", o.title));
+            }
+            o.treatments.iter().try_for_each(|id| known("the treatment", id, self.treatment(id).is_some()))?;
+        }
         for t in &self.treatments {
+            check_card(t)?;
+            t.card.shows.iter().try_for_each(|id| known("what the card shows", id, self.scenario(id).is_some() || self.inputs.iter().any(|i| i.id == *id)))?;
             match &t.content {
                 Content::Loop(id) => known("the loop", id, self.loops.iter().any(|l| l.id == *id))?,
                 Content::Hub(id, v) => {
@@ -718,9 +877,26 @@ fn check_samples(name: &str, samples: &[Sample]) -> Result<(), String> {
     Ok(())
 }
 
+fn check_card(t: &Treatment) -> Result<(), String> {
+    let c = &t.card;
+    let ticks = || [&c.x, &c.y].into_iter().filter_map(|a| a.ticks.as_ref());
+    if ticks().any(|v| v.windows(2).any(|w| w[0] >= w[1])) {
+        return Err(format!("{}: the labels of an axis do not rise", t.title));
+    }
+    let numbers = ticks().flatten().copied().chain(c.zones.iter().flat_map(|z| [z.from, z.to])).chain(c.words.iter().flat_map(|w| [w.x, w.y]));
+    if numbers.into_iter().any(|v| !v.is_finite()) || c.zones.iter().any(|z| z.from >= z.to) {
+        return Err(format!("{}: a label, zone or note is not at a number", t.title));
+    }
+    match &c.above {
+        Some(a) => check_curves(t, a),
+        None => Ok(()),
+    }
+}
+
 fn check_curves(t: &Treatment, c: &Curves) -> Result<(), String> {
-    if c.curves.is_empty() || c.curves.len() > 4 || c.curves.iter().any(|x| x.points.is_empty()) {
-        return Err(format!("{}: one to four curves with points", t.title));
+    let looks: BTreeSet<usize> = c.curves.iter().enumerate().map(|(i, x)| t.card.looks.iter().find(|l| l.0 == x.id).map_or(i, |l| l.1)).collect();
+    if c.curves.is_empty() || c.curves.len() > 8 || looks.iter().any(|l| *l > 3) || c.curves.iter().any(|x| x.points.is_empty()) {
+        return Err(format!("{}: one to eight curves with points, in at most four looks", t.title));
     }
     let numbers = c.curves.iter().flat_map(|x| x.points.iter().flat_map(|p| [p.0, p.1])).chain(c.marks.iter().map(|m| m.1)).chain(c.span.iter().flat_map(|s| [s.1, s.2]));
     if numbers.into_iter().any(|v| !v.is_finite()) {
@@ -730,7 +906,7 @@ fn check_curves(t: &Treatment, c: &Curves) -> Result<(), String> {
         return Err(format!("{}: a curve with points is not missing", t.title));
     }
     // A late answer of an unchanged rule is not learning.
-    if t.concept == Concept::Adaptation && (c.curves.len() < 2 || c.curves.windows(2).all(|w| w[0].points == w[1].points)) {
+    if t.concept == Concept::Adaptation && Some(c) != t.card.above.as_ref() && (c.curves.len() < 2 || c.curves.windows(2).all(|w| w[0].points == w[1].points)) {
         return Err(format!("{}: adaptation needs a decision rule before and a different one after", t.title));
     }
     Ok(())
@@ -834,9 +1010,9 @@ impl Focus {
     }
 }
 
-/// Every figure of a study: the comparison, then its treatments in order.
+/// Every figure of a study: the comparison, its treatments in order, then its overviews.
 pub fn figures(s: &Study, f: &Focus) -> Result<Vec<Figure>, String> {
-    std::iter::once(compare(s, f)).chain(s.treatments.iter().map(|t| treatment(s, &t.id, f))).collect()
+    std::iter::once(compare(s, f)).chain(s.treatments.iter().map(|t| treatment(s, &t.id, f))).chain(s.overviews.iter().map(|o| overview(s, &o.id, f))).collect()
 }
 
 #[cfg(test)]

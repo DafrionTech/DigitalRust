@@ -19,11 +19,11 @@ fn main() {
         }
     }
     for (s, scenario) in [(study::licensing::study(), "replace-18"), (study::reservoir::study(), "restricted")] {
-        for (form, width) in [("", 940.0), ("-narrow", 380.0)] {
+        for (form, width) in [("", 940.0), ("-narrow", 360.0)] {
             let mut f = Focus { width, ..Focus::new(&s) };
             f.pick(&s, scenario);
             f.seek(&s, 12.0);
-            let names = std::iter::once(&s.id).chain(s.treatments.iter().map(|t| &t.id));
+            let names = std::iter::once(&s.id).chain(s.treatments.iter().map(|t| &t.id)).chain(s.overviews.iter().map(|o| &o.id));
             for (name, fig) in names.zip(figures(&s, &f).expect("the example studies add up")) {
                 let path = dir.join(format!("study-{name}{form}.svg"));
                 std::fs::write(&path, svg(&fig)).expect("the SVG can be written");

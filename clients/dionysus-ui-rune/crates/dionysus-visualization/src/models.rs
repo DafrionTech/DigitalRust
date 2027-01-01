@@ -1126,7 +1126,8 @@ const VALVE: f32 = 28.0;
 /// `l` as a stock and flow diagram: stocks (kind "stock", boxes: amounts that accumulate),
 /// flows (kind "flow", small valves, the name under them: rates), clouds (kind "cloud", sources
 /// or sinks outside the model) and auxiliaries (kind "auxiliary", ellipses: computed values).
-/// Links of kind "flow" carry material between a valve and a stock or cloud; links of kind
+/// Links of kind "flow" carry material between a valve and a stock or cloud, or from one valve to
+/// another where a flow branches (the failed part of a completion rate); links of kind
 /// "influence" (dashed) carry information into a flow or an auxiliary. Laid out left to right
 /// by material flow only; an influence against it runs over the top, and a component with no
 /// material flow sits one column left of what it influences. Scopes (sectors) frame the map.
@@ -1142,7 +1143,7 @@ pub(crate) fn stock_flow(l: &Landscape) -> Result<Figure, String> {
         match k.kind.as_str() {
             "flow" => {
                 let level = |x: &str| x == "stock" || x == "cloud";
-                if !((level(a) && b == "flow") || (a == "flow" && level(b))) {
+                if !((level(a) && b == "flow") || (a == "flow" && (level(b) || b == "flow"))) {
                     return Err(format!("{} joins {} and {}: a material flow joins a stock or cloud and a flow; put a flow between them", k.id, l.name(&k.from), l.name(&k.to)));
                 }
             }
@@ -1229,9 +1230,7 @@ pub(crate) fn stock_flow(l: &Landscape) -> Result<Figure, String> {
         let a = at[i];
         match c.kind.as_str() {
             "flow" => {
-                let (cx, cy) = (a.x + a.w / 2.0, a.y + a.h / 2.0);
-                let bowtie = Outline::Polygon(vec![pt(a.x, a.y), pt(cx, cy - 2.0), pt(right(&a), a.y), pt(right(&a), bottom(&a)), pt(cx, cy + 2.0), pt(a.x, bottom(&a))]);
-                blocks.push(Block { shape: bowtie, id: c.id.clone(), source: Source::Element(c.id.clone()), role: Role::Node, rect: a, runs: Vec::new(), depth: 1, dashed: false, accent: c.focal, name: format!("Flow {}{}", c.name, focal(c)) });
+                blocks.push(Block { shape: crate::kit::valve(a, 2.0), id: c.id.clone(), source: Source::Element(c.id.clone()), role: Role::Node, rect: a, runs: Vec::new(), depth: 1, dashed: false, accent: c.focal, name: format!("Flow {}{}", c.name, focal(c)) });
                 let under = r(slot[i].x, bottom(&a) + 4.0, slot[i].w, LABEL_H);
                 blocks.push(Block { shape: Outline::Text, id: format!("{}/label", c.id), source: Source::ViewOnly, role: Role::Band, rect: under, runs: vec![run(under, c.name.clone(), 9.0, c.focal, Align::Middle, Tone::Strong)], depth: 0, dashed: false, accent: false, name: c.name.clone() });
             }

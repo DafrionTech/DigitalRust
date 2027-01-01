@@ -6,6 +6,11 @@ fn words(f: &Figure) -> String {
     f.blocks.iter().map(|b| b.runs.iter().map(|r| r.text.as_str()).collect::<Vec<_>>().join(" ")).collect::<Vec<_>>().join(" | ")
 }
 
+/// Everything a card says: on it, and beside it.
+fn said(f: &Figure) -> String {
+    format!("{} | {}", words(f), f.details.iter().map(|d| d.1.as_str()).collect::<Vec<_>>().join(" | "))
+}
+
 /// The words of one block.
 fn block(f: &Figure, id: &str) -> String {
     f.block(id).unwrap_or_else(|| panic!("no block {id}")).runs.iter().map(|r| r.text.as_str()).collect::<Vec<_>>().join(" ")
@@ -48,7 +53,7 @@ fn the_licensing_numbers_are_the_issues() {
         _ => unreachable!(),
     };
     assert_eq!((served(1.0), served(2.0)), (100.0, 50.0));
-    let two = words(&treatment(&s, "c02-emergence", &Focus::new(&s)).unwrap());
+    let two = said(&treatment(&s, "c02-emergence", &Focus::new(&s)).unwrap());
     assert!(two.contains("56%") && two.contains("58%") && two.contains("NOT ESTABLISHED"));
 }
 
@@ -135,7 +140,9 @@ fn every_concept_has_an_example_that_lays_out_cleanly() {
                     let ids: BTreeSet<&str> = fig.blocks.iter().map(|b| b.id.as_str()).chain(fig.wires.iter().map(|w| w.id.as_str())).collect();
                     assert_eq!(ids.len(), fig.blocks.len() + fig.wires.len(), "{}: an id is used twice", fig.title);
                     if width < NARROW {
-                        assert!(fig.bounds.w <= width + 1.0, "{} is {} wide", fig.title, fig.bounds.w);
+                        // A card keeps its size and a sheet stacks its cards: renderers scale them.
+                        let most = if fig.details.is_empty() { width } else { width.max(card::CARD_W + 48.0) };
+                        assert!(fig.bounds.w <= most + 1.0, "{} is {} wide", fig.title, fig.bounds.w);
                     }
                     assert!(fig.legend.is_empty(), "{}: a floating legend would hide part of the sheet", fig.title);
                 }
@@ -153,9 +160,12 @@ fn exports_keep_what_the_screen_says() {
         for t in &s.treatments {
             let fig = treatment(&s, &t.id, &f).unwrap();
             // Wrapped lines are joined again.
-            let (out, said) = (svg(&fig), words(&fig));
+            let (out, said) = (svg(&fig), said(&fig));
             assert!(out.starts_with("<svg") && !out.contains("href="));
             assert!(said.contains(t.standing.word()) && said.contains("New case system, 18 posts") && said.contains("month 12") && said.contains("Synthetic data, not a forecast"), "{}: {said}", t.id);
+            // The card itself shows its standing, and the export carries what stands beside it.
+            assert_eq!(block(&fig, "card/standing").starts_with("Hypothesis · "), t.standing == Standing::Hypothesis, "{}", t.id);
+            assert!(fig.details.iter().all(|d| out.contains(&crate::fixtures::esc(&d.1))), "{}", t.id);
             assert_eq!(t.standing == Standing::Hypothesis, fig.title.starts_with("Hypothesis: "));
             if t.standing == Standing::Hypothesis {
                 assert!(out.contains("Hypothesis: ") && out.contains("ILLUSTRATIVE HYPOTHESIS") && said.contains("NOT ESTABLISHED"), "{}", t.id);
@@ -178,12 +188,12 @@ fn what_is_missing_is_unknown_and_never_zero() {
     assert!(block(&inputs, "fee-baseline/value").starts_with("unknown · missing"));
     assert!(fig.block("fee-baseline/bar").is_none() && block(&inputs, "fee-baseline/bar") == "?");
     for e in [Evidence::Synthetic, Evidence::Assumption, Evidence::Derived, Evidence::Missing] {
-        assert!(words(&inputs).contains(e.word()), "{}", e.word());
+        assert!(said(&inputs).contains(e.word()), "{}", e.word());
     }
     // A sign only where the host gave one.
-    assert!(words(&treatment(&s, "c01-feedback", &f).unwrap()).contains("Loop polarity: not supplied"));
+    assert!(said(&treatment(&s, "c01-feedback", &f).unwrap()).contains("Loop polarity: not supplied"));
     let r = reservoir::study();
-    assert!(words(&treatment(&r, "r01-feedback", &Focus::new(&r)).unwrap()).contains("balancing, B"));
+    assert!(said(&treatment(&r, "r01-feedback", &Focus::new(&r)).unwrap()).contains("balancing, B"));
     // A gap in a series breaks the line instead of falling to zero.
     let mut gap = s.clone();
     let p = &mut gap.series[1].samples[4];
@@ -219,7 +229,7 @@ fn a_study_that_does_not_add_up_is_refused() {
     bad(|s| s.series[0].samples[3].value = Some(f64::NAN), "not a number");
     bad(|s| s.series[0].samples.swap(1, 2), "not in time order");
     bad(|s| s.series[1].samples[4].value = Some(99.0), "outside its band");
-    bad(|s| s.loops[0].path.truncate(3), "not a closed path");
+    bad(|s| s.loops[0].path.truncate(2), "not a closed path");
     bad(|s| s.deadline.as_mut().unwrap().met[1].1 = Some(201), "met the deadline");
     bad(|s| s.caution.clear(), "has no caution");
     bad(|s| {
@@ -238,5 +248,53 @@ fn the_legend_is_on_the_sheet() {
     for w in ["Legend", "shaded area: P10–P90 of the selected scenario", "‖ on a line: a delay", "dashed arrow: an influence on a rate"] {
         assert!(said.contains(w), "{w}");
         assert!(crate::architecture::svg(&f).contains(w), "{w}");
+    }
+}
+
+/// 01 and 05 are the design's pictures, and come from the study's own data.
+#[test]
+fn the_reference_cards_are_drawn_from_the_data() {
+    let s = licensing::study();
+    let card = |s: &Study, id: &str| {
+        let fig = treatment(s, id, &Focus::new(s)).unwrap();
+        assert_eq!((fig.bounds.w, fig.bounds.h), (380.0, 285.0), "{id}");
+        fig
+    };
+    let f = card(&s, "c01-feedback");
+    assert_eq!(f.blocks.iter().filter(|b| b.name.starts_with("Stock ")).count(), 1);
+    for id in ["backlog", "completions", "rework", "decided", "work-demand", "backlog-completions", "completions-rework", "rework-backlog", "completions-decided"] {
+        assert!(f.ink.contains_key(id), "{id}");
+    }
+    assert_eq!(f.types[f.decorations[0].kind].kind, "picture/Done");
+    // A mark at a zone's edge is a threshold, another is read off the curve.
+    let f = card(&s, "c05-non-linearity");
+    assert!(f.ink["mark-0"].fill == crate::ink::Fill::Paper && f.ink["mark-1"].fill == crate::ink::Fill::Solid);
+    assert!(f.ink.contains_key("post-0") && !f.ink.contains_key("post-1"));
+    let mut moved = s.clone();
+    if let Content::Curves(c) = &mut moved.treatments[4].content {
+        c.curves[0].points.iter_mut().for_each(|p| p.1 /= 2.0);
+    }
+    assert!(card(&moved, "c05-non-linearity").block("mark-1").unwrap().rect.y > f.block("mark-1").unwrap().rect.y + 20.0);
+    let r = reservoir::study();
+    assert!(card(&r, "r01-feedback").block("storage").is_some());
+    assert!(card(&r, "r05-non-linearity").block("x-title").is_some());
+}
+
+#[test]
+fn a_sheet_holds_its_cards_with_their_standing() {
+    let s = licensing::study();
+    for o in &s.overviews {
+        let wide = overview(&s, &o.id, &Focus::new(&s)).unwrap();
+        let narrow = overview(&s, &o.id, &Focus { width: 360.0, ..Focus::new(&s) }).unwrap();
+        for f in [&wide, &narrow] {
+            assert!(words(f).contains(&o.title) && f.block("sheet/path-0").is_some());
+            for id in &o.treatments {
+                let t = s.treatment(id).unwrap();
+                let under = block(f, &format!("{id}/card/standing"));
+                assert_eq!(under.starts_with("Hypothesis · "), t.standing == Standing::Hypothesis, "{id}: {under}");
+                assert!(t.notes.iter().all(|n| said(f).contains(n.as_str())), "{id}");
+            }
+        }
+        assert!(wide.bounds.w == 765.0 && narrow.bounds.w < 400.0);
     }
 }

@@ -14,6 +14,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::fmt::Write;
 
 use crate::class::xml;
+use crate::ink::{Fill, Hue};
 use crate::{Point, Rect, pt};
 
 /// A catalogue diagram type: what a [`Figure`] is drawn as. The two class diagram styles are not
@@ -835,6 +836,14 @@ pub struct Figure {
     pub decorations: Vec<crate::decorate::Decoration>,
     /// Blocks, by id, in a [`Reach`] tone; empty when the view emphasises nothing that way.
     pub reach: BTreeMap<String, Reach>,
+    /// Blocks and wires, by id, painted in a series hue and weight of their own instead of by
+    /// role ([`crate::ink`]); empty for every notation but a study's cards, whose ground is white
+    /// in a light theme.
+    pub ink: BTreeMap<String, crate::ink::Ink>,
+    /// What belongs to the figure and is not drawn in it, one paragraph each: caveats, sources,
+    /// what the marks mean. [`svg`] carries them in the document's description; a view shows them
+    /// beside the drawing.
+    pub details: Vec<(Tone, String)>,
 }
 
 impl Figure {
@@ -1537,7 +1546,7 @@ pub(crate) fn finish(n: Notation, title: &str, blocks: Vec<Block>, wires: Vec<Wi
             add(l.rect);
         }
     }
-    Figure { notation: n, title: title.to_owned(), blocks, wires, legend, notes: Vec::new(), bounds: bounds.unwrap_or_default(), types: Vec::new(), decorations: Vec::new(), reach: BTreeMap::new() }
+    Figure { notation: n, title: title.to_owned(), blocks, wires, legend, notes: Vec::new(), bounds: bounds.unwrap_or_default(), types: Vec::new(), decorations: Vec::new(), reach: BTreeMap::new(), ink: BTreeMap::new(), details: Vec::new() }
 }
 
 /// The legend entries a figure uses, from its notation's vocabulary.
@@ -2029,35 +2038,44 @@ pub fn delta(before: &Landscape, after: &Landscape) -> Result<Figure, String> {
 
 // ---- SVG ----
 
-/// The figure as SVG 1.1, black on white, then its legend and notes under it. Deterministic.
+/// The figure as SVG 1.1, black on white, then its legend and notes under it; its
+/// [`Figure::details`] are the document's description. Deterministic.
 pub fn svg(f: &Figure) -> String {
-    let m = 16.0;
+    // A figure with inks is a finished card in the design's own colours, margins and font.
+    let inked = !f.ink.is_empty();
+    let m = if inked { 0.0 } else { 16.0 };
     let legend_y = f.bounds.y + f.bounds.h + 28.0;
     let below = r(f.bounds.x, legend_y, 420.0, (f.legend.len() + f.notes.len()) as f32 * 16.0);
-    let b = union(f.bounds, below);
+    let b = if inked && f.legend.is_empty() && f.notes.is_empty() { f.bounds } else { union(f.bounds, below) };
     let mut out = String::new();
     let _ = writeln!(
         out,
-        r#"<svg xmlns="http://www.w3.org/2000/svg" version="1.1" viewBox="{:.1} {:.1} {:.1} {:.1}" width="{:.0}" height="{:.0}" font-family="sans-serif"><title>{}</title>"#,
+        r#"<svg xmlns="http://www.w3.org/2000/svg" version="1.1" viewBox="{:.1} {:.1} {:.1} {:.1}" width="{:.0}" height="{:.0}" font-family="{}"><title>{}</title>"#,
         b.x - m,
         b.y - m,
         b.w + 2.0 * m,
         b.h + 2.0 * m,
         b.w + 2.0 * m,
         b.h + 2.0 * m,
+        if inked { "Arial, sans-serif" } else { "sans-serif" },
         xml(&format!("{}: {}", f.notation.word(), f.title))
     );
+    if !f.details.is_empty() {
+        let _ = writeln!(out, "<desc>{}</desc>", xml(&f.details.iter().map(|d| d.1.as_str()).collect::<Vec<_>>().join("\n")));
+    }
     let _ = writeln!(out, r#"<rect x="{:.1}" y="{:.1}" width="{:.1}" height="{:.1}" fill="white"/>"#, b.x - m, b.y - m, b.w + 2.0 * m, b.h + 2.0 * m);
-    let text = |out: &mut String, t: &Run| {
+    let dashed = |d: Option<(f32, f32)>| d.map_or(String::new(), |(on, off)| format!(r#" stroke-dasharray="{on} {off}""#));
+    let text = |out: &mut String, t: &Run, hue: Option<Hue>| {
         let (x, anchor) = match t.align {
             Align::Start => (t.rect.x, "start"),
             Align::Middle => (t.rect.x + t.rect.w / 2.0, "middle"),
             Align::End => (t.rect.x + t.rect.w, "end"),
         };
         let fill = match t.tone {
-            Tone::Strong | Tone::OnFill => "#111",
-            Tone::Weak => "#555",
             Tone::Warn => "#a33",
+            _ if hue.is_some() => hue.unwrap_or_default().light(),
+            Tone::Strong | Tone::OnFill => if inked { Hue::Ink.light() } else { "#111" },
+            Tone::Weak => if inked { Hue::Muted.light() } else { "#555" },
         };
         let weight = if t.bold { r#" font-weight="bold""# } else { "" };
         let _ = writeln!(out, r#"<text x="{x:.1}" y="{:.1}" font-size="{}" text-anchor="{anchor}"{weight} fill="{fill}">{}</text>"#, t.rect.y + t.rect.h / 2.0 + t.size * 0.35, t.size, xml(&t.text));
@@ -2074,14 +2092,33 @@ pub fn svg(f: &Figure) -> String {
             (_, _, Role::Mark) => (["#bdbdbd", "#7a7a7a", "#e6e6e6", "#ffffff"][k.depth.min(3)], "#333"),
             _ => ("white", "#333"),
         };
+        let ink = f.ink.get(&k.id);
         let dash = if k.dashed || (k.role == Role::Scope && k.depth > 0 && !k.accent && fill == "none") { r#" stroke-dasharray="4,4""# } else { "" };
+        let corner = if k.role == Role::Mark { 2.0 } else { 6.0 };
+        let (fill, stroke, width, dash, corner) = match ink {
+            None => (fill.to_owned(), stroke, 1.2, dash.to_owned(), corner),
+            Some(i) => {
+                let hue = i.hue.light();
+                let inside = match i.fill {
+                    Fill::None => "none".to_owned(),
+                    Fill::Paper => "#ffffff".to_owned(),
+                    Fill::Tint(p) => crate::ink::tint(hue, "#ffffff", p),
+                    Fill::Solid => hue.to_owned(),
+                };
+                // Emphasis keeps its own colour.
+                let marked = k.accent || f.reach.contains_key(&k.id);
+                let edge = if marked { stroke } else if i.width > 0.0 { hue } else { "none" };
+                (inside, edge, if marked { i.width.max(2.0) } else { i.width }, dashed(i.dash), i.radius)
+            }
+        };
         let _ = match (&k.shape, k.shape.polygon(&k.rect)) {
             (Outline::Text, _) => writeln!(out, r#"<g><title>{}</title>"#, xml(&k.name)),
-            (_, Some(p)) => writeln!(out, r#"<g><title>{}</title><polygon points="{}" fill="{fill}" stroke="{stroke}" stroke-width="1.2"{dash}/>"#, xml(&k.name), p.iter().map(|p| format!("{:.1},{:.1}", p.x, p.y)).collect::<Vec<_>>().join(" ")),
-            _ => writeln!(out, r#"<g><title>{}</title><rect x="{:.1}" y="{:.1}" width="{:.1}" height="{:.1}" rx="{}" fill="{fill}" stroke="{stroke}" stroke-width="1.2"{dash}/>"#, xml(&k.name), k.rect.x, k.rect.y, k.rect.w, k.rect.h, if k.role == Role::Mark { 2 } else { 6 }),
+            (_, Some(p)) => writeln!(out, r#"<g><title>{}</title><polygon points="{}" fill="{fill}" stroke="{stroke}" stroke-width="{width}"{dash}/>"#, xml(&k.name), p.iter().map(|p| format!("{:.1},{:.1}", p.x, p.y)).collect::<Vec<_>>().join(" ")),
+            _ => writeln!(out, r#"<g><title>{}</title><rect x="{:.1}" y="{:.1}" width="{:.1}" height="{:.1}" rx="{corner}" fill="{fill}" stroke="{stroke}" stroke-width="{width}"{dash}/>"#, xml(&k.name), k.rect.x, k.rect.y, k.rect.w, k.rect.h),
         };
+        let words = ink.filter(|_| k.shape == Outline::Text).map(|i| i.hue);
         for t in &k.runs {
-            text(out, t);
+            text(out, t, words);
         }
         out.push_str("</g>\n");
     };
@@ -2091,6 +2128,24 @@ pub fn svg(f: &Figure) -> String {
     for w in &f.wires {
         let pts = w.points.iter().map(|p| format!("{:.1},{:.1}", p.x, p.y)).collect::<Vec<_>>().join(" ");
         let colour = if w.accent { "#c4502f" } else { f.reach.get(&w.id).map_or("#333", |t| reach_svg(*t).1) };
+        if let Some(i) = f.ink.get(&w.id) {
+            let marked = w.accent || f.reach.contains_key(&w.id);
+            let colour = if marked { colour } else { i.hue.light() };
+            let round = r#"stroke-linejoin="round" stroke-linecap="round""#;
+            let _ = writeln!(out, r#"<polyline points="{pts}" fill="none" stroke="{colour}" stroke-width="{}" {round}{}><title>{}</title></polyline>"#, i.width, dashed(i.dash), xml(&w.name));
+            let mut head = |a: Point, b: Point| {
+                let _ = writeln!(out, r#"<polyline points="{}" fill="none" stroke="{colour}" stroke-width="1.5" {round}/>"#, crate::ink::chevron(a, b, 1.0).iter().map(|p| format!("{:.1},{:.1}", p.x, p.y)).collect::<Vec<_>>().join(" "));
+            };
+            if let ([a, b, ..], [.., c, d]) = (w.points.as_slice(), w.points.as_slice()) {
+                if matches!(w.head, Head::Arrow | Head::Both) {
+                    head(*c, *d);
+                }
+                if w.head == Head::Both {
+                    head(*b, *a);
+                }
+            }
+            continue;
+        }
         let dash = if w.dashed { r#" stroke-dasharray="4,3""# } else { "" };
         let _ = writeln!(out, r#"<polyline points="{pts}" fill="none" stroke="{colour}" stroke-width="1.2"{dash}><title>{}</title></polyline>"#, xml(&w.name));
         let poly = |out: &mut String, a: Point, b: Point| {
@@ -2114,18 +2169,23 @@ pub fn svg(f: &Figure) -> String {
         block(&mut out, k);
     }
     for d in &f.decorations {
-        svg_icon(&mut out, &f.types[d.kind], d.rect);
+        svg_icon(&mut out, &f.types[d.kind], d.rect, f.ink.get(&d.block).map(|i| i.hue));
     }
-    for l in f.wires.iter().filter_map(|w| w.label.as_ref()) {
+    for (w, l) in f.wires.iter().filter_map(|w| Some((w, w.label.as_ref()?))) {
+        if f.ink.contains_key(&w.id) {
+            let _ = writeln!(out, r##"<rect x="{:.1}" y="{:.1}" width="{:.1}" height="{:.1}" rx="3" fill="#ffffff"/>"##, l.rect.x, l.rect.y, l.rect.w, l.rect.h);
+            text(&mut out, l, None);
+            continue;
+        }
         let _ = writeln!(out, r##"<rect x="{:.1}" y="{:.1}" width="{:.1}" height="{:.1}" rx="8" fill="white" stroke="#bbb"/>"##, l.rect.x, l.rect.y, l.rect.w, l.rect.h);
-        text(&mut out, l);
+        text(&mut out, l, None);
     }
     for (i, (swatch, words)) in f.legend.iter().enumerate() {
         let y = legend_y + i as f32 * 16.0 + 8.0;
         let x = f.bounds.x;
         let _ = match swatch {
             Swatch::Type(t) => {
-                svg_icon(&mut out, &f.types[*t], r(x + 11.0, y - 7.0, 14.0, 14.0));
+                svg_icon(&mut out, &f.types[*t], r(x + 11.0, y - 7.0, 14.0, 14.0), None);
                 Ok(())
             }
             Swatch::Line | Swatch::Dashed | Swatch::AccentLine | Swatch::CircleLine => {
@@ -2168,8 +2228,9 @@ fn reach_svg(t: Reach) -> (&'static str, &'static str) {
     }
 }
 
-/// A type decorator's icon in `at`: its cells or vector parts scaled into it, or its letters in a ring.
-fn svg_icon(out: &mut String, t: &crate::decorate::TypeIcon, at: Rect) {
+/// A type decorator's icon in `at`: its cells or vector parts scaled into it, or its letters in a
+/// ring. With a `hue` a vector icon is a stencil of it, without a frame ([`crate::ink::Ink`]).
+fn svg_icon(out: &mut String, t: &crate::decorate::TypeIcon, at: Rect, hue: Option<Hue>) {
     use crate::decorate::{Icon, Rgba};
     let _ = writeln!(out, r#"<g><title>{}</title>"#, xml(&t.name));
     match &t.icon {
@@ -2180,12 +2241,18 @@ fn svg_icon(out: &mut String, t: &crate::decorate::TypeIcon, at: Rect) {
             }
         }
         Icon::Vector { size, parts } => {
-            if let Some(Rgba(fr, fg, fb, _)) = crate::decorate::frame(parts) {
+            let inset = if hue.is_some() { 0.0 } else { 1.0 };
+            if let Some(Rgba(fr, fg, fb, _)) = crate::decorate::frame(parts).filter(|_| hue.is_none()) {
                 let _ = writeln!(out, r##"<rect x="{:.2}" y="{:.2}" width="{:.2}" height="{:.2}" rx="3" fill="none" stroke="#{fr:02x}{fg:02x}{fb:02x}" stroke-width="0.75"/>"##, at.x + 0.375, at.y + 0.375, at.w - 0.75, at.h - 0.75);
             }
-            let _ = writeln!(out, r#"<g transform="translate({:.2} {:.2}) scale({:.4})" stroke-linecap="round" stroke-linejoin="round">"#, at.x + 1.0, at.y + 1.0, (at.w - 2.0) / size.max(1.0));
+            let _ = writeln!(out, r#"<g transform="translate({:.2} {:.2}) scale({:.4})" stroke-linecap="round" stroke-linejoin="round">"#, at.x + inset, at.y + inset, (at.w - 2.0 * inset) / size.max(1.0));
             for p in parts {
-                let paint = |c: Option<Rgba>| c.map_or_else(|| "none".to_owned(), |Rgba(red, g, b, _)| format!("#{red:02x}{g:02x}{b:02x}"));
+                let paint = |c: Option<Rgba>| match (c, hue) {
+                    (None, _) => "none".to_owned(),
+                    (Some(Rgba(255, 255, 255, _)), Some(_)) => "#ffffff".to_owned(),
+                    (Some(_), Some(h)) => h.light().to_owned(),
+                    (Some(Rgba(red, g, b, _)), None) => format!("#{red:02x}{g:02x}{b:02x}"),
+                };
                 let (stroke, width) = p.stroke.map_or((None, 0.0), |(c, w)| (Some(c), w));
                 let dash = if p.dashed { r#" stroke-dasharray="3 2.25""# } else { "" };
                 let _ = writeln!(out, r#"<path d="{}" fill="{}" stroke="{}" stroke-width="{width}"{dash}/>"#, xml(&p.d), paint(p.fill), paint(stroke));

@@ -11,8 +11,8 @@
 //! `dependency`, `trace`, `matrix`, `integration`, `sbgn` and `stock-flow`, each with `-light`. The rest of the
 //! catalogue (#74) has a scene per notation key too (`flowchart`, …, `plan`), each with `-light`;
 //! `cargo run --example diagram_catalogue` is the place to browse them. The system dynamics
-//! studies (#237) have scenes `study-light` (the comparison), `study-NAME-light` per concept and
-//! `study-reservoir-light`.
+//! studies (#237) have scenes `study-light` (the comparison), `study-NAME-light` per concept,
+//! `study-NAME-sheet-light` per sheet of four, and `study-reservoir-light`.
 
 #![forbid(unsafe_code)]
 
@@ -129,7 +129,7 @@ impl Gallery {
         }
     }
 
-    /// `study` in Enterprise Light: treatment `id` or, empty, the comparison; `scenario` at month 12.
+    /// `study` in Enterprise Light: treatment or overview `id` or, empty, the comparison; `scenario` at month 12.
     fn load_study(&mut self, study: Study, id: &str, scenario: &str) {
         self.look = Look::new(ThemeId::EnterpriseLight, Appearance::Light);
         let mut v = StudyView::new(study, SIZE).expect("the example studies add up");
@@ -325,6 +325,11 @@ const SCENES: &[(&str, Scene)] = scenes! {
     @ "study-control-light" => |s: &mut Gallery| s.load_study(licensing::study(), "c14-distributed-control", "replace-18");
     @ "study-nested-light" => |s: &mut Gallery| s.load_study(licensing::study(), "c15-nested-systems", "replace-18");
     @ "study-scales-light" => |s: &mut Gallery| s.load_study(licensing::study(), "c16-multiple-scales", "replace-18");
+    @ "study-structure-sheet-light" => |s: &mut Gallery| s.load_study(licensing::study(), "sheet-structure", "replace-18");
+    @ "study-dynamics-sheet-light" => |s: &mut Gallery| s.load_study(licensing::study(), "sheet-dynamics", "replace-18");
+    @ "study-decisions-sheet-light" => |s: &mut Gallery| s.load_study(licensing::study(), "sheet-decisions", "replace-18");
+    @ "study-evidence-sheet-light" => |s: &mut Gallery| s.load_study(licensing::study(), "sheet-evidence", "replace-18");
+    @ "study-reservoir-sheet-light" => |s: &mut Gallery| s.load_study(reservoir::study(), "sheet-reservoir", "restricted");
     @ "study-reservoir-light" => |s: &mut Gallery| s.load_study(reservoir::study(), "", "restricted");
 };
 
@@ -350,7 +355,7 @@ mod tests {
 
     #[test]
     fn every_scene_draws_its_notation_within_budget() {
-        assert_eq!(SCENES.len(), 126);
+        assert_eq!(SCENES.len(), 131);
         for (name, f) in SCENES {
             let mut s = init();
             f(&mut s);

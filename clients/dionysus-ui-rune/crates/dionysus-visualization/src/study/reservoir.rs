@@ -22,7 +22,7 @@ pub fn study() -> Study {
     let scenario = |id: &str, name: &str| Scenario { id: id.into(), name: name.into(), runs: None, failed: None };
     let relation = |id: &str, equation: &str, delay: Option<&str>, polarity: Option<Polarity>| Relation { id: id.into(), equation: equation.into(), delay: delay.map(String::from), polarity, evidence: Evidence::Assumption, source: BY_HAND.into() };
     let input = |id: &str, name: &str, unit: &str, element: Option<&str>, value: Value| Input { id: id.into(), name: name.into(), unit: unit.into(), element: element.map(String::from), scenario: None, value };
-    let t = |id: &str, concept: Concept, title: &str, standing: Standing, content: Content| Treatment { id: id.into(), concept, title: title.into(), standing, notes: vec![], claims: vec![], content };
+    let t = |id: &str, concept: Concept, title: &str, standing: Standing, content: Content| Treatment { id: id.into(), concept, title: title.into(), standing, notes: vec![], claims: vec![], content, card: Card::default() };
     Study {
         id: "dry-year-reservoir".into(),
         version: "1".into(),
@@ -57,15 +57,17 @@ pub fn study() -> Study {
         ],
         loops: vec![Loop { id: "restriction-loop".into(), name: "Restriction loop".into(), path: vec!["restriction-rule".into(), "drain".into()], polarity: Some((Polarity::Negative, "less water, less use, more water left; supplied with the example".into())) }],
         treatments: vec![
-            t("r01-feedback", Concept::Feedback, "storage limits its own use", Standing::Structure, Content::Loop("restriction-loop".into())),
-            t("r05-non-linearity", Concept::NonLinearity, "evaporation and surface", Standing::Hypothesis, Content::Curves(Curves {
+            t("r01-feedback", Concept::Feedback, "Storage limits its own use", Standing::Structure, Content::Loop("restriction-loop".into())),
+            t("r05-non-linearity", Concept::NonLinearity, "Evaporation and surface", Standing::Hypothesis, Content::Curves(Curves {
                 x: "Water in storage (hm³)".into(),
                 y: "Evaporation (hm³ per month)".into(),
                 curves: vec![Curve { id: "evaporation".into(), name: "Evaporation".into(), points: vec![(0.0, 0.0), (20.0, 0.9), (40.0, 1.4), (60.0, 1.7), (80.0, 1.9)], form: Form::Sampled, evidence: Evidence::Assumption, directed: false }],
                 ..Curves::default()
             })),
-            t("r10-change-over-time", Concept::ChangeOverTime, "storage through the year", Standing::Hypothesis, Content::Kpis(vec!["stored".into()])),
-            t("r13-unknowns", Concept::Unknowns, "what the example rests on", Standing::Structure, Content::Inputs),
+            t("r10-change-over-time", Concept::ChangeOverTime, "Storage through the year", Standing::Hypothesis, Content::Kpis(vec!["stored".into()])),
+            t("r13-unknowns", Concept::Unknowns, "What the example rests on", Standing::Structure, Content::Inputs),
         ],
+        overviews: vec![Overview { id: "sheet-reservoir".into(), title: "A reservoir in a dry year".into(), path: "Invented example   /   Loop, curve, course and inputs".into(), treatments: ["r01-feedback", "r05-non-linearity", "r10-change-over-time", "r13-unknowns"].map(String::from).to_vec() }],
+        credit: "Dry-year reservoir   /   Invented example".into(),
     }
 }
