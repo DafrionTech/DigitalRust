@@ -183,10 +183,11 @@ Order of work 2 and the start of 1 and 3, in `clients/dionysus-ui-rune/crates/`.
   percentile in ms: level 8 16.67 / 17.23, 12 16.69 / 17.22, 14 16.66 / 17.17, 16 16.67 / 17.12 on Intel Arc, with
   2.0 to 2.4 / 3.0 to 3.6 ms of processor time to build and encode a frame. The map keeps up with the display
   (479 to 480 of 480 frames), but intervals are paced by the display and sit just over 16.7 ms at the 95th
-  percentile, and GPU time was not measured. **Order of work 1 is therefore not ticked:** the owner decides what
-  the 16.7 ms criterion measures. On NVIDIA level 16 drew 423 frames, not looked into. Other builds ran meanwhile.
+  percentile, and GPU time was not measured. **Owner decision 2027-01-01:** the criterion reads "keeps up with
+  60 Hz", no more than 5 of 100 frames missed. By that reading order of work 1 is met on this laptop's Intel Arc. On NVIDIA level 16 drew 423 frames, not looked into. Other builds ran meanwhile.
 
-**Proposed, owner approval pending** (beyond what was approved on 2026-12-31):
+**Approved by the owner on 2027-01-01** ("approve the dependencies, the Inter copy and the two colours"), beyond
+what was approved on 2026-12-31:
 
 1. Three direct dependencies of the adapter, each already locked through Galileo or Rune: `galileo-mvt` at the
    same commit (the loader trait names its tile type), `tokio` with `rt-multi-thread` (Galileo spawns on a
@@ -195,6 +196,10 @@ Order of work 2 and the start of 1 and 3, in `clients/dionysus-ui-rune/crates/`.
 3. Two colours outside decision 10's table, single buildings and borders; dark water computes to `#224b5b`
    against the table's `#24495c`. The mixing weights were fitted to the table.
 4. Direct dependencies of the pack reader already locked: `bytes`, `flate2` (`zlib-rs`), `serde_json`; `tempfile` in tests.
+
+**Owner decisions 2027-01-01, on what decision 7 left open:** packs are kept in a data folder of the
+application, `$XDG_DATA_HOME` or `~/.local/share`, then `dionysus/<component>/maps`, and `%APPDATA%` on Windows;
+adding, listing and removing packs is a "Maps" section of the settings page.
 
 **Differs from the text above:** the pinned commit is dated 2026-11-08, not 2026-11-06. Galileo keeps about 25
 tiles a layer, not configurable, so a large window takes coarser tiles. The evidence's "this machine has none"
@@ -246,4 +251,5 @@ these three are merged, and "Drawing, editing and exchange on the map (#190)".
   themes of Dionysus"), with colours tried in the same test. Documents only.
 - 2026-12-31: Owner approved the ADR ("Approve ADR-037"). Decision status Adopted; implementation status unchanged.
 - 2027-01-01: Implementation started at the owner's request ("start the ADR-037 implementation"): pack reader,
-  adapter and proof example. Owner kept the 0 to 15 level limit. Four items proposed, approval pending.
+  adapter and proof example. Owner kept the 0 to 15 level limit, approved the adapter's three direct dependencies, the copy of Inter and
+  the two colours, read the 16.7 ms criterion as keeping up with 60 Hz, and chose the packs' folder and screen.
