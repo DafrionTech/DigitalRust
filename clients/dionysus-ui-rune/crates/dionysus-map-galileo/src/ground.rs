@@ -43,10 +43,13 @@ const KEPT_TILES: u32 = 25;
 /// What of the host's state the map shows, or none while there is no map.
 type Shown<S> = dyn Fn(&S) -> Option<(Camera, Look)>;
 
+/// The packs the host has now.
+type Packs<S> = dyn Fn(&S) -> &[Arc<Pack>];
+
 /// Fills the element marked [`MAP_SLOT`] with the packs' map, under the host's camera and in its
 /// theme, and draws the rest of the window as Rune does. Later packs lie over earlier ones.
 pub struct MapCompositor<S> {
-    packs: Vec<Arc<Pack>>,
+    packs: Box<Packs<S>>,
     shown: Box<Shown<S>>,
     redraw: Redraw,
     /// Reads and prepares tiles, off the UI thread.
@@ -82,6 +85,8 @@ struct Drawn {
 /// Everything made on one device.
 struct Gpu {
     key: DeviceKey,
+    /// What the map's layers read.
+    packs: Vec<Arc<Pack>>,
     renderer: WgpuRenderer,
     map: Map,
     /// The width of the layers' tiles in points.
@@ -95,13 +100,14 @@ struct Gpu {
 }
 
 impl<S: 'static> MapCompositor<S> {
-    /// `shown` reads the camera and the look from the host's state. `wake` makes the window draw a
-    /// frame; it is called from any thread, when a tile has come: `AppHandle::update` does it.
+    /// `packs` and `shown` read the packs, the camera and the look from the host's state. `wake`
+    /// makes the window draw a frame; it is called from any thread, when a tile has come:
+    /// `AppHandle::update` does it.
     ///
     /// # Errors
     /// When the operating system gives no threads to read tiles on.
     pub fn new(
-        packs: Vec<Arc<Pack>>,
+        packs: impl Fn(&S) -> &[Arc<Pack>] + 'static,
         shown: impl Fn(&S) -> Option<(Camera, Look)> + 'static,
         wake: impl Fn() + Send + Sync + 'static,
     ) -> std::io::Result<Self> {
@@ -112,7 +118,7 @@ impl<S: 'static> MapCompositor<S> {
             ))
         });
         Ok(MapCompositor {
-            packs,
+            packs: Box::new(packs),
             shown: Box::new(shown),
             redraw: Redraw {
                 wanted: Arc::default(),
@@ -130,6 +136,13 @@ impl<S: 'static> MapCompositor<S> {
 
     /// Brings the map's texture up to date, if the camera, the tiles, the style or the size changed.
     fn update(&mut self, f: &Frame<'_, S>) -> bool {
+        let packs = (self.packs)(&f.rt.state);
+        // Also while no map shows: a pack that was removed is closed.
+        let same = |gpu: &Gpu| {
+            gpu.packs.len() == packs.len()
+                && gpu.packs.iter().zip(packs).all(|(a, b)| Arc::ptr_eq(a, b))
+        };
+        self.gpu = self.gpu.take().filter(same);
         let Some(slot) = f.effect_slot(MAP_SLOT) else {
             return false;
         };
@@ -156,9 +169,9 @@ impl<S: 'static> MapCompositor<S> {
                 }
                 gpu
             }
-            other => other.insert(Gpu::new(f, &self.packs, &self.redraw, side, now)),
+            other => other.insert(Gpu::new(f, packs, &self.redraw, side, now)),
         };
-        gpu.show(now, side, &self.packs, &self.redraw, f.device);
+        gpu.show(now, side, &self.redraw, f.device);
         let _in = self.workers.enter();
         gpu.map.load_layers();
         gpu.renderer
@@ -232,6 +245,7 @@ impl Gpu {
             });
         Gpu {
             key: f.device_key(),
+            packs: packs.to_vec(),
             map: Map::new(
                 view(&now.camera, now.size, now.scale),
                 layers(packs, redraw, side, &now),
@@ -251,14 +265,7 @@ impl Gpu {
     }
 
     /// Takes over what changed from what is drawn.
-    fn show(
-        &mut self,
-        now: Drawn,
-        side: u32,
-        packs: &[Arc<Pack>],
-        redraw: &Redraw,
-        device: &wgpu::Device,
-    ) {
+    fn show(&mut self, now: Drawn, side: u32, redraw: &Redraw, device: &wgpu::Device) {
         let was = std::mem::replace(&mut self.drawn, now);
         if was.size != now.size {
             self.renderer.resize(Size::new(now.size.0, now.size.1));
@@ -276,7 +283,7 @@ impl Gpu {
             self.side = side;
             self.map = Map::new(
                 view(&now.camera, now.size, now.scale),
-                layers(packs, redraw, side, &now),
+                layers(&self.packs, redraw, side, &now),
                 Some(Box::new(redraw.clone())),
             );
         } else if was.colours != now.colours || was.scale != now.scale {
@@ -287,7 +294,7 @@ impl Gpu {
                 }
             }
         }
-        for (i, pack) in packs.iter().enumerate() {
+        for (i, pack) in self.packs.iter().enumerate() {
             if too_far(pack, &now.camera) {
                 self.map.layers_mut().hide(i);
             } else {
@@ -533,8 +540,11 @@ fn layers(
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::tiny_pack;
     use dionysus_visualization::map::Place;
     use dionysus_visualization::pt;
+    use rune::render::{Gpu as RuneGpu, OFFSCREEN_FORMAT, Offscreen, Renderer};
+    use rune::{Cx, El, Env, Runtime, effect, el};
 
     /// Rune's marks lie on Galileo's map: both put a place on the same pixel.
     #[test]
@@ -589,6 +599,92 @@ mod tests {
                 }
             }
         }
+    }
+
+    struct Host {
+        packs: Vec<Arc<Pack>>,
+        shows_map: bool,
+    }
+
+    /// What the host adds is drawn, and what it takes away is closed, map on screen or not.
+    #[test]
+    fn packs_come_and_go_while_the_map_is_open() {
+        let dir = std::env::temp_dir().join(format!("dionysus-map-ground-{}", std::process::id()));
+        let pack = |name: &str| {
+            let file = tiny_pack::write(&dir, name, [-66.5, 43.3, -59.6, 47.1], "4.15.2");
+            Arc::new(Pack::open(&file).expect("a pack"))
+        };
+        let view = |s: &Host, _: &mut Cx<Host>| -> El {
+            let map = s
+                .shows_map
+                .then(|| effect(MAP_SLOT).key("map").size(200.0, 100.0));
+            el().size(200.0, 100.0).children(map)
+        };
+        let host = Host {
+            packs: vec![pack("a")],
+            shows_map: true,
+        };
+        let env = Env {
+            system_dark: true,
+            scale: 1.0,
+        };
+        let mut rt = Runtime::new(host, view, (200.0, 100.0), env);
+        rt.track_marks = true;
+        let halifax = Place::new(44.65, -63.57).expect("Halifax");
+        let camera = Camera::new((200.0, 100.0), halifax, 8.0);
+        let mut map = MapCompositor::new(
+            |s: &Host| &s.packs,
+            move |_: &Host| Some((camera, Look::default())),
+            || (),
+        )
+        .expect("threads");
+        let gpu = RuneGpu::headless();
+        let target = Offscreen::new(&gpu.device, 200, 100);
+        let mut ui = Renderer::new(&gpu.device, OFFSCREEN_FORMAT);
+        let mut draw = |rt: &mut Runtime<Host>| {
+            rt.frame(1.0 / 60.0);
+            let mut encoder = gpu.device.create_command_encoder(&Default::default());
+            map.render(&mut Frame {
+                device: &gpu.device,
+                queue: &gpu.queue,
+                encoder: &mut encoder,
+                target: &target.view,
+                format: OFFSCREEN_FORMAT,
+                size: (200, 100),
+                dt: 0.0,
+                update_ms: 0.0,
+                rt,
+                ui: &mut ui,
+            });
+            gpu.queue.submit([encoder.finish()]);
+            map.gpu
+                .as_mut()
+                .map(|g| g.map.layers_mut().iter_mut().count())
+        };
+        // A tile on its way keeps its pack open until it has been read.
+        let closed = |pack: &std::sync::Weak<Pack>| {
+            (0..500).any(|_| {
+                std::thread::sleep(Duration::from_millis(5));
+                pack.strong_count() == 0
+            })
+        };
+        assert_eq!(draw(&mut rt), Some(1));
+        rt.update(|s, _| s.packs.push(pack("b")));
+        assert_eq!(draw(&mut rt), Some(2));
+        let first = Arc::downgrade(&rt.state.packs[0]);
+        rt.update(|s, _| drop(s.packs.remove(0)));
+        assert_eq!(draw(&mut rt), Some(1));
+        assert!(closed(&first), "a pack removed while its map shows");
+        let second = Arc::downgrade(&rt.state.packs[0]);
+        rt.update(|s, _| s.shows_map = false);
+        // Until it has faded out.
+        for _ in 0..60 {
+            draw(&mut rt);
+        }
+        rt.update(|s, _| s.packs.clear());
+        assert_eq!(draw(&mut rt), None);
+        assert!(closed(&second), "a pack removed while no map shows");
+        std::fs::remove_dir_all(dir).expect("remove the packs");
     }
 
     #[test]

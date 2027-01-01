@@ -79,6 +79,10 @@ pub fn key(s: &mut Ui, ev: &KeyEvent, tx: &mut Tx) -> bool {
     if s.app.confirm.is_some() || s.app.removing.is_some() {
         return false;
     }
+    #[cfg(feature = "map")]
+    if s.maps.removing.is_some() {
+        return false;
+    }
     if let Some(id) = s.toasts.undo_key(ev, tx) {
         s.app.undo(&id);
         return true;

@@ -88,5 +88,128 @@ pub fn page(s: &Ui, k: &Skin) -> El {
         density = density.child(option(format!("density-{}", name.to_lowercase()), name, look.density == d, content, k).description(about).on_press(move |s: &mut Ui| s.choose(Choice::Density(d))));
     }
     let kept = if s.settings.file.is_some() { "A choice applies at once and is kept for the next start of this application." } else { "A choice applies at once, for this run only: there is no configuration directory." };
-    page.child(appearance.child(k.overline("Density", k.c.text_weak)).child(density).child(k.caption(kept)))
+    let page = page.child(appearance.child(k.overline("Density", k.c.text_weak)).child(density).child(k.caption(kept)));
+    #[cfg(feature = "map")]
+    let page = page.child(maps::section(s, k));
+    page
+}
+
+#[cfg(feature = "map")]
+pub(crate) use maps::remove_dialog as remove_map_dialog;
+
+/// The Maps section (ADR-037 decision 7): the packs on this device, adding one and removing one.
+#[cfg(feature = "map")]
+mod maps {
+    use crate::civil::Date;
+    use crate::map_packs::name;
+    use crate::render::{Skin, Ui};
+    use dionysus_map_pack::PackInfo;
+    use dionysus_theme::TYPE;
+    use dionysus_visualization::map::Place;
+    use rune::{El, FileDialogOptions, FileDialogResult, LiveRegion, Tx, col, row, text};
+    use rune_kit::{Button, ButtonVariant, ControlSize, Dialog, Spinner};
+
+    /// The corners of a pack's area, south-west and north-east.
+    fn area(info: &PackInfo) -> String {
+        let [west, south, east, north] = info.bounds;
+        let corner = |lat, lon| Place::new(lat, lon).map(Place::words).unwrap_or_default();
+        format!("From {} to {}", corner(south, west), corner(north, east))
+    }
+
+    /// The day its data was taken, and how much room it takes.
+    fn date_and_size(info: &PackInfo) -> String {
+        let day = info.data_time.split('T').next().and_then(Date::parse).map_or("Date not given".to_owned(), |d| format!("Map data of {d}"));
+        let size = match info.bytes as f64 {
+            b if b < 999_500.0 => format!("{:.0} kB", (b / 1e3).ceil()),
+            b if b < 999.5e6 => format!("{:.0} MB", b / 1e6),
+            b => format!("{:.1} GB", b / 1e9),
+        };
+        format!("{day} · {size}")
+    }
+
+    fn choose(s: &mut Ui, tx: &mut Tx) {
+        if s.maps.copying.is_some() {
+            return;
+        }
+        let options = FileDialogOptions { title: "Add a map".into(), ..FileDialogOptions::default() }.filter("Map packs", &["pmtiles"]);
+        tx.open_file(options, |s: &mut Ui, answer: FileDialogResult, _: &mut Tx| match answer {
+            Ok(Some(path)) => s.maps.add(path),
+            Ok(None) => {}
+            Err(e) => s.maps.notice = Some(format!("The file chooser could not open: {e}")),
+        });
+    }
+
+    pub(super) fn section(s: &Ui, k: &Skin) -> El {
+        let maps = &s.maps;
+        let about = |t: String| k.caption(t).wrap().wrap_anywhere();
+        let named = |file: &str| text(file.to_owned()).font(k.ty(TYPE.label)).color(k.c.text_strong).wrap().wrap_anywhere();
+        // Where there is no room beside the words, the button goes under them.
+        let line = |key: String| row().key(key).w_full().flex_wrap().gap(k.s(12.0)).center_y().role("listitem");
+        let words = || col().w(240.0).grow(1.0).shrink().min_w(0.0).gap(k.s(2.0));
+        let packs = maps.packs.open.iter().zip(&maps.packs.files).map(|(pack, path)| {
+            let (file, path) = (name(path), path.clone());
+            let remove = Button::new(format!("Remove {file}…"))
+                .control_size(ControlSize::ExtraLarge)
+                .label_with(|font, ink| text("Remove…").font(font).color(ink))
+                .on_press(move |s: &mut Ui| s.maps.removing = Some(path.clone()))
+                .build(k)
+                .press_on_return()
+                .has_popup(rune::HasPopup::Dialog);
+            line(format!("map-{file}")).child(words().child(named(&file)).child(about(area(pack.info()))).child(about(date_and_size(pack.info())))).child(remove)
+        });
+        let refused = maps.packs.refused.iter().map(|(file, why)| line(format!("refused-{file}")).child(words().child(named(file)).child(text(format!("Cannot be used: {why}")).font(k.ty(TYPE.caption)).color(k.c.warning.fg).wrap().wrap_anywhere())));
+        let mut list = packs.chain(refused).peekable();
+        let shown = if list.peek().is_some() { col().key("map-list").w_full().gap(k.s(16.0)).role("list").label("Maps on this device").children(list) } else { about("No map on this device.".into()) };
+        let mut section = k.panel("maps", "Maps").child(shown);
+        if let Some(file) = &maps.copying {
+            let copying = row().key("map-copying").w_full().gap(k.s(12.0)).center_y().busy(true).live_region(LiveRegion::Polite).children(k.motion.continuous.then(|| Spinner::new().build(k)));
+            section = section.child(copying.child(words().child(text(format!("Copying {file}…")).font(k.ty(TYPE.body)).color(k.c.text_strong).wrap().wrap_anywhere())));
+        }
+        if let Some(notice) = &maps.notice {
+            section = section.child(text(notice.clone()).key("maps-notice").font(k.ty(TYPE.body)).color(k.c.warning.fg).wrap().wrap_anywhere().live_region(LiveRegion::Polite));
+        }
+        // One copy at a time. Meanwhile the button keeps the focus and its place.
+        let add = Button::new("Add map…").control_size(ControlSize::ExtraLarge).disabled(maps.folder.is_none()).on_press_tx(choose).build(k).key("add-map").aria_disabled(maps.copying.is_some() || maps.folder.is_none()).press_on_return().has_popup(rune::HasPopup::Dialog);
+        let kept = if maps.folder.is_some() { "A map is a .pmtiles file. It is checked and copied into this application's data folder." } else { "Maps cannot be added: there is no data folder." };
+        section.child(row().key("map-actions").w_full().child(add)).child(about(kept.into()))
+    }
+
+    fn remove(s: &mut Ui, tx: &mut Tx) {
+        s.maps.confirm_remove();
+        // The button the dialog came from is gone with its map.
+        tx.focus_when_shown("add-map", tx.focus_visible());
+    }
+
+    /// Dialog: removing a map deletes its file, so it waits for confirmation, as every delete that
+    /// cannot be undone.
+    pub(crate) fn remove_dialog(s: &Ui, k: &Skin, layer: &mut Vec<El>) {
+        let Some(path) = &s.maps.removing else { return };
+        let file = name(path);
+        let actions = row()
+            .w_full()
+            .gap(k.s(8.0))
+            .child(col().grow(1.0))
+            .child(Button::new("Keep").control_size(ControlSize::Large).on_press(|s: &mut Ui| s.maps.removing = None).build(k).press_on_return())
+            .child(Button::new("Remove map").variant(ButtonVariant::Danger).control_size(ControlSize::Large).on_press_tx(remove).build(k).press_on_return());
+        Dialog::new("remove-map", format!("Remove {file}?"))
+            .description("This deletes the map's file from this device.")
+            .open(true)
+            .fit()
+            .on_close(|s: &mut Ui| s.maps.removing = None)
+            .child(col().gap(k.s(12.0)).padding(k.s(22.0)).w_full().child(actions))
+            .build(k, layer);
+    }
+    #[cfg(test)]
+    mod tests {
+        use super::*;
+
+        #[test]
+        fn a_packs_date_and_size_are_read_as_a_person_says_them() {
+            let words = |data_time: &str, bytes| date_and_size(&PackInfo { name: String::new(), bounds: [0.0; 4], min_zoom: 0, max_zoom: 15, schema: "4.15.2".into(), data_time: data_time.into(), attribution: String::new(), bytes });
+            assert_eq!(words("2027-01-01T04:00:00Z", 268_700_000), "Map data of 2027-01-01 · 269 MB");
+            assert_eq!(words("", 215), "Date not given · 1 kB");
+            assert_eq!(words("<b>today</b>", 999_600_000), "Date not given · 1.0 GB");
+            assert_eq!(words("2027-02-30", 999_600), "Date not given · 1 MB");
+        }
+    }
 }

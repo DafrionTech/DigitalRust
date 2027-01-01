@@ -7,3 +7,6 @@ mod tiles;
 
 pub use colours::Colours;
 pub use ground::{Cover, MAP_SLOT, MapCompositor, cover};
+#[cfg(test)]
+#[path = "../../../tests/common/tiny_pack.rs"]
+mod tiny_pack;

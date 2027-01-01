@@ -51,6 +51,9 @@ pub struct Ui {
     /// The Settings standard function: whether its page is open, and the saved choices. Like
     /// `look`, no controller, descriptor or gesture sees it.
     pub settings: Settings,
+    /// The map packs in the application's data folder (ADR-037).
+    #[cfg(feature = "map")]
+    pub maps: crate::map_packs::MapPacks,
     /// The images values point at (`Display::Image`), per location for the session.
     pub pictures: Pictures,
     /// Opens the file chooser of a file field ([`native_chooser`]; tests put a fake here).
@@ -96,6 +99,8 @@ impl Ui {
             link: LinkEntry::default(),
             calendar: None,
             settings,
+            #[cfg(feature = "map")]
+            maps: Default::default(),
             pictures: Pictures::default(),
             chooser: native_chooser,
             file_problem: None,
@@ -111,7 +116,9 @@ impl Ui {
     pub fn reset(&mut self, app: State) {
         let (look, gallery, settings, chooser) = (self.look, self.gallery, self.settings.clone(), self.chooser);
         let pictures = std::mem::take(&mut self.pictures);
-        *self = Ui { look, gallery, settings, pictures, chooser, ..Ui::new(app) };
+        #[cfg(feature = "map")]
+        let maps = std::mem::take(&mut self.maps);
+        *self = Ui { look, gallery, settings, #[cfg(feature = "map")] maps, pictures, chooser, ..Ui::new(app) };
     }
 
     /// The file chooser's answer for the form input `field`: a chosen file fills it with its
@@ -186,6 +193,11 @@ impl Ui {
         let i = i % crate::SCENES.len();
         self.reset(State::new(crate::transport::InProcess::seeded()));
         self.gallery = Some(i);
+        // What the scene before made up.
+        #[cfg(feature = "map")]
+        {
+            (self.maps.copying, self.maps.removing) = (None, None);
+        }
         (crate::SCENES[i].1)(self);
     }
 
@@ -234,6 +246,8 @@ pub fn poll(s: &mut Ui, now: f64, tx: &mut Tx) -> bool {
     let (saved, look_again) = crate::diagram_saving::keep_saved(s);
     let lookup = crate::lookup::poll(s);
     let changed = s.sync();
+    #[cfg(feature = "map")]
+    let changed = s.maps.poll() | changed;
     if s.app.sending() {
         s.saving.start(tx);
     } else {
@@ -593,6 +607,8 @@ pub fn view(s: &Ui, cx: &mut Cx<Ui>) -> El {
         .child(row().key("frame").w_full().grow(1.0).shrink().min_h(0.0).items_stretch().child(sidebar(s, k)).child(main))
         .child(status_bar(s, k));
     delete_dialog(s, k, &mut layer);
+    #[cfg(feature = "map")]
+    crate::settings_page::remove_map_dialog(s, k, &mut layer);
     CommandPalette::new("commands", &s.palette, |s: &mut Ui| &mut s.palette, || crate::commands::commands(s)).on_run(|s, id, _| crate::commands::run(s, id)).build(k, &mut layer);
     Toasts::new("toasts", &s.toasts, |s: &mut Ui| &mut s.toasts).on_action(|s, id, _| s.app.undo(id)).with_keys().build(k, &mut layer);
     rune_kit::root(body, layer)

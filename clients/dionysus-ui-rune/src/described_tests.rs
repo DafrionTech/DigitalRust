@@ -893,6 +893,147 @@ fn settings_are_reached_and_chosen_by_keyboard() {
     std::fs::remove_dir_all(dir).unwrap();
 }
 
+/// The Settings page over the packs of a scratch data folder, in which `write` put some.
+#[cfg(feature = "map")]
+fn with_maps(name: &str, write: impl Fn(&std::path::Path)) -> (Runtime<Ui>, std::path::PathBuf) {
+    let dir = scratch_config(&format!("maps-{name}"));
+    let mut rt = started(&dir, &[]);
+    let maps = dir.join("maps");
+    write(&maps);
+    rt.state.maps = crate::map_packs::MapPacks::open(Some(maps));
+    rt.state.settings.open = true;
+    // Tall enough for the whole page.
+    rt.set_viewport((1000.0, 1500.0), 1.0);
+    for _ in 0..30 {
+        settle(&mut rt);
+    }
+    (rt, dir)
+}
+
+#[cfg(feature = "map")]
+const NOVA_SCOTIA: [f64; 4] = [-66.5, 43.3, -59.6, 47.1];
+
+/// ADR-037 decision 7: what is on the device, with its area, its date and its size; what cannot be
+/// used, with its name and reason; never the pack's own credit, which is raw HTML.
+#[cfg(feature = "map")]
+#[test]
+fn the_maps_section_lists_the_packs_and_says_what_cannot_be_used() {
+    use crate::tiny_pack;
+    let (rt, dir) = with_maps("empty", |_| {});
+    assert!(shows(&rt, "Maps") && shows(&rt, "No map on this device.") && shows(&rt, "Button Add map…"), "{:#?}", names(&rt));
+    assert!(!dir.join("maps").exists(), "looking writes nothing");
+
+    let (rt, one) = with_maps("list", |maps| {
+        tiny_pack::write(maps, "nova-scotia", NOVA_SCOTIA, "4.15.2");
+        tiny_pack::write(maps, "old-harbour", NOVA_SCOTIA, "3.7.0");
+    });
+    for words in ["nova-scotia.pmtiles", "From 43.3000° N, 66.5000° W to 47.1000° N, 59.6000° W", "Map data of 2026-12-31 · 1 kB", "Button Remove nova-scotia.pmtiles…", "old-harbour.pmtiles", "Cannot be used: not a Protomaps basemap 4 pack: \"old-harbour\" version 3.7.0"] {
+        assert!(shows(&rt, words), "{words}: {:#?}", names(&rt));
+    }
+    assert!(!shows(&rt, "No map on this device"));
+    for e in rt.elements().iter().filter(|e| e.role == "button" && e.label.as_ref().is_some_and(|l| l.contains("map…") || l.starts_with("Remove"))) {
+        assert!(e.rect[3] >= dionysus_theme::TOUCH_TARGET, "{:?} is {:?}", e.label, e.rect);
+    }
+    for dir in [dir, one] {
+        let _ = std::fs::remove_dir_all(dir);
+    }
+}
+
+/// Add map… opens the chooser; the copy runs beside the window and is said to; then the pack is
+/// listed. A cancellation does nothing, and a file that is no pack says why.
+#[cfg(feature = "map")]
+#[test]
+fn a_map_is_added_through_the_file_chooser() {
+    let (mut rt, dir) = with_maps("add", |_| {});
+    let picked = crate::tiny_pack::write(&dir.join("stick"), "nova-scotia", NOVA_SCOTIA, "4.15.2");
+    let choose = |rt: &mut Runtime<Ui>, path: Option<std::path::PathBuf>| {
+        click(rt, "Add map…");
+        assert_eq!(rt.file_dialog().map(|(_, o)| o.filters[0].1.clone()), Some(vec!["pmtiles".to_owned()]));
+        rt.resolve_file_dialog(path).unwrap();
+        rt.frame(1.0 / 60.0);
+    };
+    let finish = |rt: &mut Runtime<Ui>| {
+        for _ in 0..500 {
+            settle(rt);
+            if rt.state.maps.copying.is_none() {
+                return;
+            }
+            std::thread::sleep(std::time::Duration::from_millis(5));
+        }
+        panic!("the copy never ended");
+    };
+    rt.state.maps.copying = Some("another.pmtiles".into());
+    settle(&mut rt);
+    click(&mut rt, "Add map…");
+    assert!(rt.file_dialog().is_none(), "one copy at a time");
+    rt.state.maps.copying = None;
+    settle(&mut rt);
+
+    choose(&mut rt, None);
+    assert!(rt.state.maps.copying.is_none() && shows(&rt, "No map on this device."));
+
+    choose(&mut rt, Some(picked.clone()));
+    assert!(shows(&rt, "Copying nova-scotia.pmtiles…"), "{:#?}", names(&rt));
+    finish(&mut rt);
+    assert!(shows(&rt, "Button Remove nova-scotia.pmtiles…") && !shows(&rt, "Copying"), "{:#?}", names(&rt));
+    assert!(dir.join("maps/nova-scotia.pmtiles").exists());
+
+    // By keyboard, which keeps its place meanwhile.
+    for _ in 0..60 {
+        if focused(&rt) == "button Add map…" {
+            break;
+        }
+        press(&mut rt, Key::Tab);
+    }
+    press(&mut rt, Key::Enter);
+    rt.resolve_file_dialog(Some(picked)).unwrap();
+    rt.frame(1.0 / 60.0);
+    finish(&mut rt);
+    assert_eq!(focused(&rt), "button Add map…");
+    assert!(shows(&rt, "nova-scotia.pmtiles was not added: a map file of this name is already on this device."), "{:#?}", names(&rt));
+    std::fs::remove_dir_all(dir).unwrap();
+}
+
+/// Removing deletes the file, after the question every delete that cannot be undone asks; by keyboard.
+#[cfg(feature = "map")]
+#[test]
+fn a_map_is_removed_once_confirmed() {
+    let (mut rt, dir) = with_maps("remove", |maps| {
+        crate::tiny_pack::write(maps, "a", [0.0, 0.0, 1.0, 1.0], "4.15.2");
+        crate::tiny_pack::write(maps, "nova-scotia", NOVA_SCOTIA, "4.15.2");
+    });
+    let file = dir.join("maps/nova-scotia.pmtiles");
+    click(&mut rt, "Remove nova-scotia.pmtiles…");
+    assert!(shows(&rt, "Remove nova-scotia.pmtiles?") && shows(&rt, "This deletes the map's file from this device."), "{:#?}", names(&rt));
+    click(&mut rt, "Keep");
+    assert!(file.exists() && rt.state.maps.removing.is_none());
+
+    let tab_to = |rt: &mut Runtime<Ui>, want: &str| {
+        for _ in 0..60 {
+            press(rt, Key::Tab);
+            if focused(rt) == want {
+                return;
+            }
+        }
+        panic!("Tab does not reach {want}: {:#?}", names(rt));
+    };
+    for _ in 0..30 {
+        settle(&mut rt);
+    }
+    tab_to(&mut rt, "button Remove nova-scotia.pmtiles…");
+    press(&mut rt, Key::Enter);
+    tab_to(&mut rt, "button Remove map");
+    press(&mut rt, Key::Enter);
+    for _ in 0..30 {
+        settle(&mut rt);
+    }
+    assert!(!file.exists() && dir.join("maps/a.pmtiles").exists());
+    assert_eq!((rt.state.maps.packs.files.len(), rt.state.maps.packs.open[0].info().bounds), (1, [0.0, 0.0, 1.0, 1.0]));
+    assert!(!shows(&rt, "nova-scotia") && shows(&rt, "a.pmtiles"), "{:#?}", names(&rt));
+    assert_eq!(focused(&rt), "button Add map…", "the keyboard is not sent back to the top");
+    std::fs::remove_dir_all(dir).unwrap();
+}
+
 static NOTHING: Model = Model { types: &[], relationships: &[] };
 
 /// A model with no entity type still gets the whole shell with its standard functions; an

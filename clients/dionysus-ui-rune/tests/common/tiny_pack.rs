@@ -5,7 +5,9 @@ use std::path::{Path, PathBuf};
 
 /// Writes a pack of levels 0 to 15 from `bounds` (west, south, east, north) into `dir`.
 pub fn write(dir: &Path, name: &str, bounds: [f64; 4], schema: &str) -> PathBuf {
-    let metadata = format!(r#"{{"name":"{name}","version":"{schema}"}}"#);
+    let metadata = format!(
+        r#"{{"name":"{name}","version":"{schema}","planetiler:osm:osmosisreplicationtime":"2026-12-31T04:00:00Z"}}"#
+    );
     let root = [0u8]; // a directory of no entries
     let mut out = b"PMTiles\x03".to_vec();
     let mut start = 127u64;

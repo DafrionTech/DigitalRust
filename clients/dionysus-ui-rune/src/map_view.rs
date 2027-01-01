@@ -579,12 +579,13 @@ mod packs {
         pub refused: &'a [(String, Refusal)],
     }
 
-    /// Has `app`'s window draw `packs` where a [`MapCanvas`] has them as its ground. `shown` is that
-    /// map's state and the look it is drawn in. A window has one Rune compositor, and this is it.
+    /// Has `app`'s window draw `packs` where a [`MapCanvas`] has them as its ground; the host may
+    /// change them while it runs. `shown` is that map's state and the look it is drawn in. A window
+    /// has one Rune compositor, and this is it.
     ///
     /// # Errors
     /// When the operating system gives no threads to read tiles on.
-    pub fn install<S: 'static>(app: App<S>, packs: Vec<Arc<Pack>>, shown: impl Fn(&S) -> (&MapState, Look) + 'static) -> std::io::Result<App<S>> {
+    pub fn install<S: 'static>(app: App<S>, packs: impl Fn(&S) -> &[Arc<Pack>] + 'static, shown: impl Fn(&S) -> (&MapState, Look) + 'static) -> std::io::Result<App<S>> {
         let window = app.handle();
         let shown = move |s: &S| {
             let (map, look) = shown(s);

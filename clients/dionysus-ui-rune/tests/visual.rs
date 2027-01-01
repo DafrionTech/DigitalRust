@@ -66,6 +66,13 @@ fn set() -> Vec<(String, Vec<&'static str>)> {
     // The Settings standard function: its page, and Yara chosen on it (painted without a restart).
     set.push(("dafrion-dark-settings".into(), vec!["--scene", "settings"]));
     set.push(("yara-dark-settings".into(), vec!["--scene", "settings-yara"]));
+    // ADR-037: the Settings page's Maps section, over an empty data folder and over `kept_maps`.
+    #[cfg(feature = "map")]
+    for (look, appearance) in [("dafrion-dark", "dark"), ("dafrion-light", "light")] {
+        for (state, scene) in [("maps-empty", "settings"), ("maps", "settings"), ("maps-copying", "maps-copying"), ("maps-remove", "maps-remove")] {
+            set.push((format!("{look}-{state}"), vec!["--appearance", appearance, "--scene", scene, "--energy-saving", "--size", "1000x1240"]));
+        }
+    }
     set
 }
 
@@ -250,7 +257,16 @@ fn situations(_: &Path) -> Vec<(String, &'static str, Vec<String>)> {
     SITUATIONS.iter().map(|&scene| (format!("situation-{scene}"), env!("CARGO_BIN_EXE_dionysus-situation-gallery"), ["--scene", scene, "--bare", "--still"].map(String::from).into())).collect()
 }
 
-fn capture(exe: &str, args: &[&str], out: &Path) {
+/// The packs in the data folder the captures of the Maps section see: one good, one refused.
+#[cfg(feature = "map")]
+fn kept_maps(data: &Path) {
+    let maps = data.join("dionysus/filmology/maps");
+    for (name, schema) in [("nova-scotia", "4.15.2"), ("old-harbour", "3.7.0")] {
+        tiny_pack::write(&maps, name, [-66.5, 43.3, -59.6, 47.1], schema);
+    }
+}
+
+fn capture(exe: &str, args: &[&str], data: &Path, out: &Path) {
     // An empty configuration directory of its own: no saved setting of the person running the
     // tests changes a capture, and no capture writes into theirs.
     let config = std::env::temp_dir().join(format!("duk-visual-config-{}", std::process::id()));
@@ -260,6 +276,8 @@ fn capture(exe: &str, args: &[&str], out: &Path) {
         .arg(&config)
         .args(["--settle", "--snap"])
         .arg(out)
+        // Nor are their map packs read.
+        .env("XDG_DATA_HOME", data)
         .env_remove("DISPLAY")
         .env_remove("WAYLAND_DISPLAY")
         // 2026-11-28 12:00:00 UTC, so earlier data shows the same time in every run.
@@ -302,6 +320,9 @@ fn reference_screenshots_are_stable() {
     let galleries = GALLERIES.iter().map(|&(name, exe, scene)| (name.to_owned(), exe, vec!["--scene", scene]));
     let packs = std::env::temp_dir().join(format!("duk-visual-packs-{}", std::process::id()));
     let situations = situations(&packs);
+    let (data, no_data) = (packs.join("data"), packs.join("no-data"));
+    #[cfg(feature = "map")]
+    kept_maps(&data);
     let situations = situations.iter().map(|(name, exe, args)| (name.clone(), *exe, args.iter().map(String::as_str).collect()));
     let components = COMPONENTS.iter().map(|&item| {
         let mut args = vec!["--item", item, "--look", "enterprise", "--light", "--still", "--size", "640x900"];
@@ -322,12 +343,13 @@ fn reference_screenshots_are_stable() {
                 while let Some((name, exe, args)) = all.get(next.fetch_add(1, Ordering::Relaxed)) {
                     let file = format!("{name}.png");
                     let old = committed.join(&file);
+                    let data = if name.contains("-maps") && !name.ends_with("-empty") { &data } else { &no_data };
                     if bless {
-                        capture(exe, args, &old);
+                        capture(exe, args, data, &old);
                         continue;
                     }
                     let new = fresh.join(&file);
-                    capture(exe, args, &new);
+                    capture(exe, args, data, &new);
                     if let Some(changed) = compare(name, &old, &new) {
                         report.lock().unwrap().push(changed);
                     }

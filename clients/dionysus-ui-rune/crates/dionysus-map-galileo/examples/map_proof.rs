@@ -38,6 +38,7 @@ static MEASURING: AtomicUsize = AtomicUsize::new(LEVELS.len());
 static FRAMES: Mutex<Vec<(usize, Instant, f64)>> = Mutex::new(Vec::new());
 
 struct Ui {
+    packs: Vec<Arc<Pack>>,
     camera: Option<Camera>,
     grab: Option<Camera>,
     look: Look,
@@ -61,6 +62,7 @@ fn pack() -> Pack {
 
 fn init() -> Ui {
     Ui {
+        packs: vec![Arc::new(pack())],
         camera: None,
         grab: None,
         look: Look::new(ThemeId::Dafrion, Appearance::Dark),
@@ -283,7 +285,7 @@ fn main() {
     });
     let window = app.handle();
     let map = MapCompositor::new(
-        vec![Arc::new(pack())],
+        |s: &Ui| &s.packs,
         |s: &Ui| s.camera.map(|c| (c, s.look)),
         move || window.update(|_, _| ()),
     )

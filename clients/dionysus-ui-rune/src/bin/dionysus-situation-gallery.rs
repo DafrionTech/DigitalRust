@@ -8,8 +8,9 @@
 //!
 //! With `--features map` it takes map packs, which it reads where they are:
 //! `cargo run --release --features map --bin dionysus-situation-gallery -- PACK.pmtiles …`. The
-//! exercise then plays in the middle of the first one; the people in it stay invented. Without a
-//! pack or a scene it shows that there is no map. Headless, a pack's tiles take real time to come:
+//! exercise then plays in the middle of the first one; the people in it stay invented. Without any it
+//! takes those in its data folder, `dionysus/situation-gallery/maps`; with none there and no scene it
+//! shows that there is no map. Headless, a pack's tiles take real time to come:
 //! `-- PACK.pmtiles --scene halifax --bare --still --realtime --at 3 --settle --snap out.png`.
 
 #![forbid(unsafe_code)]
@@ -24,10 +25,10 @@ use dionysus_visualization::situation::{Item, Layer, Link, Severity, Situation};
 use rune::{AppSpec, Cx, El, Tx, col, el, row, text};
 #[cfg(feature = "map")]
 use {
-    dionysus_map_pack::{Pack, Refusal},
     dionysus_theme::Appearance,
+    dionysus_ui_rune::map_packs::{self, Packs},
     dionysus_ui_rune::map_view::install,
-    std::sync::{Arc, OnceLock},
+    std::sync::OnceLock,
 };
 
 struct Gallery {
@@ -47,33 +48,21 @@ struct Gallery {
     said: String,
 }
 
-/// The packs that opened, and those that did not: their names and why.
-#[cfg(feature = "map")]
-#[derive(Default)]
-struct Packs {
-    open: Vec<Arc<Pack>>,
-    refused: Vec<(String, Refusal)>,
-}
-
-/// What the command line names. It is opened once, for the window and for what draws it.
+/// What the command line names, else what the data folder has. It is opened once.
 #[cfg(feature = "map")]
 fn packs() -> &'static Packs {
     static PACKS: OnceLock<Packs> = OnceLock::new();
     PACKS.get_or_init(|| {
-        let mut packs = Packs::default();
+        let mut named = Vec::new();
         let mut args = rune::extra_args().iter();
         while let Some(arg) = args.next() {
             if ["--look", "--config-dir"].contains(&arg.as_str()) {
                 args.next();
             } else if !arg.starts_with("--") {
-                let path = std::path::Path::new(arg);
-                match Pack::open(path) {
-                    Ok(pack) => packs.open.push(Arc::new(pack)),
-                    Err(why) => packs.refused.push((path.file_name().unwrap_or_default().to_string_lossy().into_owned(), why)),
-                }
+                named.push(arg.into());
             }
         }
-        packs
+        if named.is_empty() { map_packs::folder("situation-gallery").as_deref().map(map_packs::list).unwrap_or_default() } else { Packs::read(named) }
     })
 }
 
@@ -215,7 +204,7 @@ const SCENES: &[(&str, Scene)] = &[
     // ADR-037's states. These need no pack:
     #[cfg(feature = "map")]
     ("no-map", |g| {
-        static NONE: Packs = Packs { open: Vec::new(), refused: Vec::new() };
+        static NONE: Packs = Packs { open: Vec::new(), files: Vec::new(), refused: Vec::new() };
         (g.base, g.packs) = (None, Some(&NONE));
     }),
     // and these show the packs on the command line, from where they have no map to close in.
@@ -319,6 +308,6 @@ fn main() {
     let spec = AppSpec { scenes: SCENES, poll: Some(poll), ..AppSpec::new("Situational awareness", (1240.0, 800.0), init, view) };
     let app = rune::App::new(spec);
     #[cfg(feature = "map")]
-    let app = install(app, packs().open.clone(), |g: &Gallery| (&g.state.map, g.look)).expect("threads to read tiles on");
+    let app = install(app, |g: &Gallery| g.packs.map_or(&[], |p| &p.open), |g: &Gallery| (&g.state.map, g.look)).expect("threads to read tiles on");
     app.run();
 }
