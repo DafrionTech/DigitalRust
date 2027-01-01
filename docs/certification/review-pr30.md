@@ -245,3 +245,32 @@ Checked and found sound:
 - The screenshots were not looked at by eye.
 - Whether Poster rules and events fire on a child update.
 - Rune-kit's text input in focus. Only the Select's focus and invalid paths were read.
+
+## Second look at `438af68`, 31 December 2026
+
+An AI agent checked on main whether each fix is still present and tested. This is not an independent human certification. The tests named here ran in the suites of the [release evidence checklist](Release_evidence_checklist.md).
+
+| Fix | Present | Test |
+|---|---|---|
+| 2.5 calls to another process | yes | `between_machines.rs::a_decorated_key_reaches_a_component_in_another_process` |
+| 2.9, 2.10 events to another process, UUIDv7 | yes | `between_machines.rs::events_reach_another_process_once_each_and_repeats_survive_its_restart` |
+| 3.2 `cargo xtask bind` | yes, build half only | `xtask/tests/bind.rs` |
+| 3.5 callers by token | yes | `policy_inquiry.rs::access_is_open_until_a_permission_is_granted` |
+| 5.4, 5.6 change engine and store | yes, `ChangeFile` reworked since | `change.rs`, `change_setting.rs` |
+| 7.2 no unchecked replacement | yes | `components.rs::an_operator_replaces_a_component_while_the_others_serve` |
+| Client: attach and detach from the actor | yes | `work_scenario_as_editor` |
+| Client: poster changed through the update | yes | `filmology_dispatcher.rs::update_changes_the_poster_a_movie_owns` |
+| Client: R3AKT 2 pt field edge | yes | `r3akt_fields_have_a_2pt_edge` |
+
+| Bug | State at `438af68` |
+|---|---|
+| B1 remote 404 | An ending in a 404 is now kept. The other half is open: the server still answers an absent component like an unknown operation, so that case is no longer "unreachable" |
+| B2 rule in effect before it is kept | Fixed: `rule_change.rs::a_rule_change_that_cannot_be_kept_was_never_in_effect` |
+| B3 directory sync, torn lines | Fixed on Unix |
+| B4 mismatched build refused | Open, owner decision |
+| B5 events without authentication | Partly: checked when the host adds `Callers` |
+| B6 blocking work on Tokio workers | HTTP handlers now run it on the blocking pool |
+| B7 no credential on remote calls | Fixed: optional `with_token`. The token travels in clear, without TLS |
+| B8 `Bearer` is case-sensitive | Open |
+| B9 a report that fails to serialise is kept as `null` | Open |
+| B10 kept settings override configuration | Unchanged |

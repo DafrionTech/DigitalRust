@@ -31,27 +31,38 @@ A generated view invokes a public operation through the client HTTP transport. A
 
 ## Implementation status
 
+Checked against `438af68` (31 December 2026). "Built" below means that the code and its tests are in this repository. It does not mean certified: for that, read **Certification** at the end of this section.
+
 The standalone SQLite persistence adapter uses SeaORM. Its runnable Filmology example stores the required release date and optional premiere date in distinct relationships. Filmology's nine entity types and five relationships run on the descriptor-driven model (`digitalrust-core::graph`). Each request is one unit of work through the `Store` contract (`digitalrust-runtime::persistence`): in memory, or on SQLite through `GraphStore`, which maps any model's descriptors to tables, role columns and join tables. Requests run through the dispatcher (`digitalrust-runtime::dispatcher`) with typed operations, action keys and production rules (`digitalrust-runtime::rules`). They are served over HTTP with a generated OpenAPI description (`digitalrust-axum`). All 20 Filmology scenario steps pass over HTTP, against the Aphrodites references pinned in `crates/digitalrust-conformance/aphrodites`.
 
-Step 2 is built: components installed, listed and removed while others serve (`ComponentManager`), manifests checked, action keys and references across components, events staged with a request and published only after commit, an outbox relayed between machines at least once with repeats recognised, typed settings with secrets redacted, and the access filter. Customer Inquiry and Policy Inquiry run side by side over HTTP (`/components/{id}/operations/{name}`), and the Policy Inquiry scenario passes. Calls and events also travel between processes over HTTP (`digitalrust-host::remote`): events as CloudEvents to `POST /events`, resent by `relay_every` until acknowledged, repeats recognised after a restart, and described at `GET /asyncapi.json`. Reticulum is not wired yet.
+Step 2 is built: components installed, listed and removed while others serve (`ComponentManager`), manifests checked, action keys and references across components, events staged with a request and published only after commit, an outbox relayed between machines at least once with repeats recognised, typed settings with secrets redacted, and the access filter. Customer Inquiry and Policy Inquiry run side by side over HTTP (`/components/{id}/operations/{name}`), and the Policy Inquiry scenario passes. Calls and events also travel between processes over HTTP (`digitalrust-host::remote`): events as CloudEvents to `POST /events`, resent by `relay_every` until acknowledged, repeats recognised after a restart, and described at `GET /asyncapi.json` from the event types the dispatcher declares. Declaring them is optional (`Dispatcher::with_event_types`), and no reference component does. Reticulum is not wired yet.
 
 Step 3 is built: a manifest's binding is read, a component whose binding is missing or invalid runs unbound and says so, and a running instance states its component, version, build and manifest digests, deployment and instance (`GET /components/{id}/identity`). Digests are RFC 8785 and SHA-256 (`digitalrust-codecs::digest`), checked against the schemas' known answers. Every entity type also gets a generated `list_<type>` operation that finds by value, by related entity and by a related entity's value.
 
-The Rune client covers Dionysus steps 1 to 4: Show, Work, Navigate and Stay current, and DUK Phase 5, visual certification: four themes with checked contrast, run-time theme switching, reduced motion, a gallery (`dionysus-gallery`) and reference screenshots with a regression check (`clients/dionysus-ui-rune/EVIDENCE.md`).
+The Rune client covers Dionysus steps 1 to 4: Show, Work, Navigate and Stay current, and DUK Phase 5, visual certification: four themes with checked contrast, run-time theme switching, reduced motion, a gallery (`dionysus-gallery`) and reference screenshots with a regression check (`clients/dionysus-ui-rune/EVIDENCE.md`). Over HTTP the server tells a client what it may do and what changed, and an application can make deletes undoable ([ADR-035](docs/adr/ADR-035-client-permissions-updates-and-undo.md)).
 
-Step 4 is built: each execution is counted under its one outcome (`runtime::reporting::Metered`), and closing a period gives measure reports, which travel as events through the outbox. `digitalrust-host::twin::TwinHost` delivers them to the twin host as CloudEvents JSON (`codecs::evidence`), keeps them while the host is unreachable, and reads each receipt back. Lifecycle reports and corrections are made too. The Customer Inquiry T1 scenario runs end to end against a mock twin host; the existing twin host's real routes and credentials are not wired yet.
+Step 4 is built: each execution is counted under its one outcome (`runtime::reporting::Metered`), and closing a period gives measure reports, which travel as events through the outbox. `digitalrust-host::twin::TwinHost` delivers them to the twin host as CloudEvents JSON (`codecs::evidence`), keeps them while the host is unreachable, and reads each receipt back. Lifecycle reports and corrections are made too. The Customer Inquiry T1 scenario runs end to end against a mock twin host; the existing twin host's real routes and credentials are not wired yet. Optional features add OpenTelemetry traces and metrics to a collector the deployer chooses, and an OpenFeature provider over the live settings ([ADR-004](docs/adr/ADR-004-digital-thread.md)).
 
 Step 5 is built: a change package is read (`codecs::package`) and checked five ways before it is applied (`runtime::change::ChangeEngine`): the proof, the approval digest, the component, manifest and expected revision, validity, and what the manifest's `control` allows. Settings change live (`LiveSettings`), whole or not at all and at most once, under one revision per component, and every package gives a change report. `POST /components/{id}/changes` takes packages (`digitalrust_axum::change_handler`). The Customer Inquiry T2 scenario runs over HTTP: the reference's own package sets `Retry-After` to 30. The proof is the schemas' example HMAC; the real signature is undecided.
 
 Step 6 is built: a rule listed in the manifest's `control.rules` can be changed at run time by a class L2 package, checked like a setting change and moving the same revision. DigitalRust writes rule content as JSON (`{"if": [...], "set": {...}}`, see `runtime::rule_change`); new content must stay within what the rule may read and change. Step 7 is built: a class L3 package replaces a component by a verified build from the host's artifact store (`host::installation`), keeping its data, settings, rule contents and revision, and falling back to the old build when the new one fails to start. The Customer Inquiry T3 scenario runs over HTTP. Replacement runs in process; the specification's supervised-process design is not built yet.
 
+For steps 4 to 7 only tests put the parts together: no program in this repository starts a change engine, a report relay or a replacement host.
+
 The Rune client also includes the `dionysus-visualization` diagram engine (DUK Phase 6), and every aggregation widget offers a selection among all existing candidates and the creation of a new element, from either end. The plan is in [docs/DigitalRust_Implementation_Specification.md](docs/DigitalRust_Implementation_Specification.md).
 
-Concepts coordinated by declarative synchronization rules also work. They are described in [docs/Concepts_and_Synchronization.md](docs/Concepts_and_Synchronization.md).
+Concepts coordinated by declarative synchronization rules also work. The engine keeps its ledger in memory and is not connected to the dispatcher. They are described in [docs/Concepts_and_Synchronization.md](docs/Concepts_and_Synchronization.md).
 
 The simulation libraries (engine-independent contracts, the C2SIM-aligned metamodel layers, the krABMaga adapter, the Fabric publisher, and hybrid System Dynamics and agent-based simulation with experiment management) moved to [DafrionTech/dafrion-sim](https://github.com/DafrionTech/dafrion-sim) on 18 December 2026 ([ADR-032](docs/adr/ADR-032-simulation-foundation.md)). The SimManager application and GroundSim are in [FreeTAKTeam/r3akt-simmanager](https://github.com/FreeTAKTeam/r3akt-simmanager) ([ADR-031](docs/adr/ADR-031-simmanager-repository.md)).
 
-**Certification (29 November 2026, re-reviewed).** Steps 1, 6 and 7 are compliant. Steps 4 and 5 are not certified: nothing fails, and rules that need the twin host are unchecked. Step 2 fails on 2.10 (no component declares its event types) and Step 3 on 3.3 (a mismatched build is refused, not warned about). The client kit is not compliant. Each sheet names the rules still failing or unchecked, and what closes them: [docs/certification](docs/certification/README.md). The framework states level C, which needs Step 2. These verdicts come from the reviews of 28 and 29 November 2026; changes merged since then have not been re-reviewed ([#38](https://github.com/DafrionTech/DigitalRust/issues/38)).
+**Certification.** DigitalRust holds no certified Aphrodites level. Levels are cumulative: level C, the first, needs steps 1 and 2, and T3 needs every step.
+
+- **Step 1** is compliant on the official Aphrodites sheet, as reviewed at `0fff8db`.
+- **Steps 2 to 7** have sheets that DigitalRust wrote itself, because Aphrodites publishes none. On them steps 6 and 7 are compliant, steps 4 and 5 are not certified (rules that need the twin host are unchecked), step 2 fails on 2.10 and step 3 on 3.3. A compliant step 6 or 7 is not level T2 or T3 while earlier steps are open.
+- **The Dionysus client** is not compliant on its own sheet.
+- `LEVEL` in the code says C, which is more than the evidence shows.
+
+The verdicts date from the reviews of 28 and 29 November 2026. An audit by an AI agent compared them with `438af68` on 31 December 2026 and changed none; the independent human review is still open ([#38](https://github.com/DafrionTech/DigitalRust/issues/38)). See [docs/certification](docs/certification/README.md) for the sheets and what closes each gap, and the [release evidence checklist](docs/certification/Release_evidence_checklist.md) for the commands and their results.
 
 ## Dionysus widgets
 
@@ -386,7 +397,7 @@ Each module's first line names its component and the Aphrodites rules it serves.
 | [`dionysus-visualization`](clients/dionysus-ui-rune/crates/dionysus-visualization) | Renderer-independent diagram data and interaction algorithms, in the Rune workspace; published on crates.io |
 | [`dionysus-theme`](clients/dionysus-ui-rune/crates/dionysus-theme) | The design system without a renderer: colour, geometry, density and motion tokens per theme, and their contrast checks; in the Rune workspace |
 
-See the proposed [Dionysus UI Kit implementation specification](docs/Dionysus_UI_Kit_Specification.md) and the [client certification sheet](docs/certification/Dionysus_DUK.md). Rune is the primary renderer. GPUI + GPUI Kit is deferred.
+See the [Dionysus UI Kit implementation specification](docs/Dionysus_UI_Kit_Specification.md) and the [client certification sheet](docs/certification/Dionysus_DUK.md). Rune is the primary renderer. GPUI + GPUI Kit is deferred.
 
 ## Build
 
@@ -395,17 +406,18 @@ cargo build --workspace
 ```
 
 ```bash
-cargo test --workspace
+cargo test --workspace --locked --all-features
 ```
 
 ```bash
-cargo clippy --workspace --all-targets -- -D warnings
+cargo clippy --workspace --all-targets --all-features -- -D warnings
 ```
 
-Check that the portable crates still build at their minimum Rust version:
+Check that the portable crates and the HTTP adapter still build at their minimum Rust versions:
 
 ```bash
 cargo +1.85 check -p digitalrust-core -p digitalrust-codecs -p digitalrust-view
+cargo +1.88 check -p digitalrust-axum
 ```
 
 ### Standalone SQLite persistence
