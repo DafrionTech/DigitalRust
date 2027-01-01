@@ -142,6 +142,8 @@ pub struct MapPacks {
     pub removing: Option<PathBuf>,
     /// The picked file whose name is in the folder already, waiting for the same.
     pub replacing: Option<PathBuf>,
+    /// The copy under way takes an older file's place.
+    replaces: bool,
     /// One line the page shows: what could not be added or removed, and why.
     pub notice: Option<String>,
     added: Arc<Mutex<Option<Added>>>,
@@ -179,7 +181,7 @@ impl MapPacks {
     /// Copies on a thread of its own: a pack takes hundreds of megabytes.
     fn start(&mut self, from: PathBuf, replace: bool) {
         let Some(folder) = self.folder.clone().filter(|_| self.copying.is_none()) else { return };
-        (self.copying, self.notice) = (Some(name(&from)), None);
+        (self.copying, self.notice, self.replaces) = (Some(name(&from)), None, replace);
         let (added, wake) = (self.added.clone(), self.wake.clone());
         std::thread::spawn(move || {
             let answer = add(&folder, &from, replace);
@@ -201,7 +203,7 @@ impl MapPacks {
                 self.packs.files.insert(at, path);
                 self.packs.open.insert(at, Arc::new(pack));
             }
-            Err(why) => self.notice = Some(format!("{file} was not added: {why}.")),
+            Err(why) => self.notice = Some(format!("{file} was not {}: {why}.", if self.replaces { "replaced" } else { "added" })),
         }
         true
     }
@@ -353,7 +355,7 @@ mod tests {
         packs.add(tiny_pack::write(&from, "harbour", ELSEWHERE, "3.7.0"));
         packs.confirm_replace();
         finish(&mut packs);
-        assert_eq!(packs.notice.as_deref(), Some("harbour.pmtiles was not added: not a Protomaps basemap 4 pack: \"harbour\" version 3.7.0."));
+        assert_eq!(packs.notice.as_deref(), Some("harbour.pmtiles was not replaced: not a Protomaps basemap 4 pack: \"harbour\" version 3.7.0."));
         assert_eq!((packs.packs.files.len(), packs.packs.open[0].info().bounds), (1, NOVA_SCOTIA));
         let new = std::fs::read(tiny_pack::write(&from, "harbour", ELSEWHERE, "4.15.2")).unwrap();
         let half = &new[..new.len() / 2];

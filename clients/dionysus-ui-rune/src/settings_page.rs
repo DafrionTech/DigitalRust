@@ -7,7 +7,8 @@ use crate::settings::{Choice, Settings};
 use dionysus_theme::{Appearance, Density, Look, THEMES, TYPE, ThemeId};
 use rune::{Current, El, LiveRegion, TextStyle, col, row, text};
 
-/// A program that has the page: the client of a description, and the situation gallery.
+/// A program that has the page: the client of a description, the situation gallery, or an
+/// application of its own.
 pub trait Host: 'static {
     fn look(&self) -> Look;
     fn settings(&self) -> &Settings;
