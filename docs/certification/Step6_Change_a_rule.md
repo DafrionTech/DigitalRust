@@ -76,3 +76,7 @@ These would make the evidence stronger. None is needed for the verdict:
 - a test that alters an L2 package after approval, and one with a stale revision;
 - refusing a manifest that lists a rule twice;
 - making rule declarations owned, so that changes no longer leak memory.
+
+## Audit at `438af68`, 31 December 2026
+
+Made by an AI agent, not an independent human review. **The verdict above is unchanged and still belongs to the commit it names.** The rule-change path was read again and its cited tests are present and pass. Each change still leaks a few hundred bytes. A compliant sheet here is not level T2: steps 2 to 5 are open. See the [audit](README.md#audit-at-438af68-31-december-2026) for what was and was not checked.

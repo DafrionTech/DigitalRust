@@ -68,7 +68,14 @@ fn set() -> Vec<(String, Vec<&'static str>)> {
 const CLIENT: &str = env!("CARGO_BIN_EXE_dionysus-ui-rune");
 
 /// Reusable widgets shown in their own gallery binaries: (file name, binary, scene).
-const GALLERIES: [(&str, &str, &str); 46] = [
+const GALLERIES: [(&str, &str, &str); 51] = [
+    // DigitalRust #58: the graph engine, read-only, edited, with a host's own node
+    // and edge looks, and generated with 100 and 1,000 nodes.
+    ("graph-small-readonly", env!("CARGO_BIN_EXE_dionysus-graph-gallery"), "small-readonly"),
+    ("graph-small-editable-events", env!("CARGO_BIN_EXE_dionysus-graph-gallery"), "small-editable-events"),
+    ("graph-small-custom", env!("CARGO_BIN_EXE_dionysus-graph-gallery"), "small-custom"),
+    ("graph-stress-100", env!("CARGO_BIN_EXE_dionysus-graph-gallery"), "stress-100"),
+    ("graph-stress-1000", env!("CARGO_BIN_EXE_dionysus-graph-gallery"), "stress-1000"),
     // DigitalRust #62: ImpactView, a path picked inbound; cycles both ways; baseline against proposed.
     ("impact-db-inbound", env!("CARGO_BIN_EXE_dionysus-impact-gallery"), "db-inbound"),
     ("impact-api-both", env!("CARGO_BIN_EXE_dionysus-impact-gallery"), "api-both"),

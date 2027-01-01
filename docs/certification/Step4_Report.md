@@ -96,3 +96,7 @@ Not a `shortcut:` comment, but it matters: `MemoryStore` is the only `Outbox` (`
 | Reviewer check 1 | Run only against a mock with DigitalRust-proposed routes | Run `customer_inquiry_t1_counts_reach_the_twin_host` against the existing twin host, with its real routes, a per-source credential, `encode_compatible`, and the four indicators and a connector set up in the twin (reference §3). Read the four receipts back as `processed`. |
 
 Not needed for the verdict, but worth doing: deliver a lifecycle report and a correction to a host, and give the outbox a store that survives a restart.
+
+## Audit at `438af68`, 31 December 2026
+
+Made by an AI agent, not an independent human review. **The verdict above is unchanged and still belongs to the commit it names.** Traces to a collector are now built (`digitalrust-host::telemetry`, optional), so the evidence on 4.7 is out of date. The collector test is ignored by default and was not run in this audit, so 4.7 stays not checked. Reviewer check 1 still needs the real twin host ([#32](https://github.com/DafrionTech/DigitalRust/issues/32)). `GraphStore` is an outbox that survives a restart (`adapters/seaorm-sqlite/tests/events.rs`). See the [audit](README.md#audit-at-438af68-31-december-2026) for what was and was not checked.

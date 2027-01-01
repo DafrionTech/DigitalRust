@@ -13,7 +13,7 @@ use crate::render::Skin;
 use std::collections::BTreeSet;
 
 use digitalrust_view::{DIAGRAM_DEFINITION_SCHEMA_VERSION, DiagramViewState, DiagramViewStateFields, ViewId};
-use dionysus_visualization::edit::{GraphHost, HostAnswer, ItemId, Moves, Proposal, ProposalId, Proposals, Snapshot, refresh};
+use dionysus_visualization::edit::{EditEvent, GraphHost, HostAnswer, ItemId, Moves, Proposal, ProposalId, Proposals, Snapshot, refresh};
 use dionysus_visualization::select::{Mods, MultiSelection, tab_order};
 use dionysus_visualization::{CLASS_HEADER, Edge, EdgeKind, EdgeLabel, Graph, Item, Layout, Node, Part, Point, Rect, Viewport, class_rows, dashes, heads, labels, layout, pt};
 use rune::{Drag, El, LineCap, LiveRegion, Phase, Shape, TextEdit, TextStyle, Tx, canvas, col, row, text};
@@ -39,7 +39,15 @@ pub struct GraphEditor {
     pub grab: Point,
     /// The dragged node's move before the drag, put back on cancel.
     pub before: Option<Point>,
+    /// Moves to take back, newest last: the node and where it was moved to before (`None`: where
+    /// the layout put it). Only presentation moves: the host owns what its accepted changes undo to.
+    pub undo: Vec<Step>,
+    /// Moves taken back, to make again.
+    pub redo: Vec<Step>,
 }
+
+/// A node's id and its move before the step.
+pub type Step = (String, Option<Point>);
 
 impl GraphEditor {
     /// `graph` owned by a new reference host, fitted into `size`.
@@ -49,7 +57,7 @@ impl GraphEditor {
         let base = layout(&shown.graph);
         let labels = labels(&shown.graph, &base);
         let view = Viewport::fit(size, &base.bounds);
-        GraphEditor { host, shown, layout: base.clone(), base, labels, view, selection: MultiSelection::default(), moves: Moves::default(), proposals: Proposals::default(), name: TextEdit::default(), grab: pt(0.0, 0.0), before: None }
+        GraphEditor { host, shown, layout: base.clone(), base, labels, view, selection: MultiSelection::default(), moves: Moves::default(), proposals: Proposals::default(), name: TextEdit::default(), grab: pt(0.0, 0.0), before: None, undo: Vec::new(), redo: Vec::new() }
     }
 
     /// The pins as a diagram view state in Dafrion's format (ADR-023), keyed by each node's
@@ -64,6 +72,8 @@ impl GraphEditor {
     pub fn load_view_state(&mut self, state: &DiagramViewState, view: &ViewId, component: &str, kind: &str) {
         let ids: Vec<String> = self.shown.graph.nodes.iter().map(|n| n.id.clone()).collect();
         self.moves.load_pins(state.pins(), ids.iter().map(String::as_str), view, component, kind);
+        self.undo.clear();
+        self.redo.clear();
         self.relayout();
     }
 
@@ -156,10 +166,48 @@ impl GraphEditor {
 
     /// A presentation move of node `id` to `to`, logged.
     pub fn move_node(&mut self, id: &str, to: Point) {
+        let before = self.moves.0.get(id).copied();
         if let Some(ev) = self.moves.move_node(&self.shown.graph, id, to) {
             self.proposals.log.push(ev);
+            self.undo.push((id.to_owned(), before));
+            self.redo.clear();
         }
         self.relayout();
+    }
+
+    /// Takes back the last presentation move, logged; nothing is sent to the host.
+    pub fn undo_move(&mut self) {
+        if let Some(step) = self.step_from(|ed| &mut ed.undo) {
+            self.redo.push(step);
+        }
+    }
+
+    /// Makes the last move taken back again.
+    pub fn redo_move(&mut self) {
+        if let Some(step) = self.step_from(|ed| &mut ed.redo) {
+            self.undo.push(step);
+        }
+    }
+
+    /// Applies the newest step whose node is still in the graph, and returns the one reversing it.
+    fn step_from(&mut self, steps: fn(&mut GraphEditor) -> &mut Vec<Step>) -> Option<Step> {
+        while let Some((id, to)) = steps(self).pop() {
+            let Some(i) = self.shown.graph.node_index(&id) else { continue };
+            let was = self.put(&id, to);
+            self.relayout();
+            let at = self.layout.nodes[i];
+            self.proposals.log.push(EditEvent::Moved { name: self.shown.graph.nodes[i].name.clone(), to: pt(at.x, at.y) });
+            return Some((id, was));
+        }
+        None
+    }
+
+    /// Sets or clears the move of `id`; returns the one it had.
+    fn put(&mut self, id: &str, at: Option<Point>) -> Option<Point> {
+        match at {
+            Some(p) => self.moves.0.insert(id.to_owned(), p),
+            None => self.moves.0.remove(id),
+        }
     }
 
     /// Dragging node `i` moves it in this view only, logged when it ends; a cancelled drag puts
@@ -175,13 +223,14 @@ impl GraphEditor {
                 self.relayout();
             }
             Phase::Up if g.cancelled() => {
-                match self.before {
-                    Some(p) => self.moves.0.insert(id, p),
-                    None => self.moves.0.remove(&id),
-                };
+                self.put(&id, self.before);
                 self.relayout();
             }
-            Phase::Up if g.dx.abs() >= 4.0 || g.dy.abs() >= 4.0 => self.move_node(&id, to),
+            Phase::Up if g.dx.abs() >= 4.0 || g.dy.abs() >= 4.0 => {
+                // One step from before the drag, not from its last frame.
+                self.put(&id, self.before);
+                self.move_node(&id, to);
+            }
             Phase::Up => {}
         }
     }
@@ -223,6 +272,19 @@ pub struct Hooks<S> {
     /// rows pressed (the compartment and row): the view edits or opens it. `None` for a read-only view, whose
     /// rows are then plain text.
     pub open: Option<Open<S>>,
+}
+
+/// What a node's box holds, given its screen rectangle, the zoom and whether it is selected.
+pub type NodeLook = fn(&Node, &Rect, f32, bool, &Skin) -> El;
+/// Draws one edge between two screen points onto the shape, given whether it is selected.
+pub type EdgeLook = fn(Shape, &Edge, Point, Point, bool, &Skin) -> Shape;
+
+/// A host's own look for nodes and edges, each `None` for the plain one. Places, selection, focus
+/// and what assistive technology hears stay the renderer's.
+#[derive(Clone, Copy, Default)]
+pub struct Custom {
+    pub node: Option<NodeLook>,
+    pub edge: Option<EdgeLook>,
 }
 
 /// Below this zoom a class box shows its name only (semantic zoom); its rows stay in the model.
@@ -286,7 +348,7 @@ pub fn edge_onto(mut shape: Shape, e: &Edge, a: Point, b: Point, width: f32, siz
 /// the same triangle on a dashed line; link and dependency (dashed): an open arrow at the `to`
 /// end; association: a plain thin line, with an open arrow at the one end it is navigable to,
 /// if only one. The kind is also written on every edge's label.
-fn edges_shape(gv: &GraphView, k: &Skin) -> Shape {
+fn edges_shape(gv: &GraphView, k: &Skin, custom: &Custom) -> Shape {
     let v = gv.view;
     let (line, chosen, hollow) = (k.c.text_weak, k.c.bg_accent, k.c.layer_01);
     let mut shape = Shape::new();
@@ -324,6 +386,10 @@ fn edges_shape(gv: &GraphView, k: &Skin) -> Shape {
     }
     for (i, (e, [a, b])) in gv.graph.edges.iter().zip(&gv.layout.edges).enumerate() {
         let sel = gv.selected.contains(&Item::Edge(i));
+        if let Some(f) = custom.edge {
+            shape = f(shape, e, v.to_screen(*a), v.to_screen(*b), sel, k);
+            continue;
+        }
         let colour = if sel { chosen } else { line };
         let width = if sel { 3.5 } else if e.kind == EdgeKind::Association || (e.kind == EdgeKind::Link && e.ends.is_some()) { 1.0 } else { 1.5 };
         shape = edge_onto(shape, e, v.to_screen(*a), v.to_screen(*b), width, 7.0 * v.zoom.max(0.6), colour, hollow);
@@ -387,9 +453,15 @@ fn class_box<S: 'static>(n: &Node, i: usize, r: &Rect, z: f32, on: bool, k: &Ski
 /// labels, the nodes, the edge pills and the zoom badge, in that order. The caller adds its own
 /// key, wheel and background drag handlers, then [`ring`].
 // shortcut: every node and label is an element each frame, on screen or not, so 1,000 nodes pan at
-// about 20 to 25 frames a second (EVIDENCE.md); cull to the viewport, keeping off-screen items
+// about 18 frames a second (EVIDENCE.md); cull to the viewport, keeping off-screen items
 // reachable by Tab, when large graphs must hold 60 Hz.
 pub fn drawing<S: 'static>(gv: &GraphView, k: &Skin, label: String, hooks: Hooks<S>) -> El {
+    drawing_with(gv, k, label, hooks, &Custom::default())
+}
+
+/// [`drawing`] with the host's own node and edge looks. Not for a compact drawing's edges
+/// ([`Rows`] draws those).
+pub fn drawing_with<S: 'static>(gv: &GraphView, k: &Skin, label: String, hooks: Hooks<S>, custom: &Custom) -> El {
     let (g, v) = (gv.graph, gv.view);
     let z = v.zoom;
     let (press, focus, drag_node, open) = (hooks.press, hooks.focus, hooks.drag_node, hooks.open);
@@ -417,7 +489,9 @@ pub fn drawing<S: 'static>(gv: &GraphView, k: &Skin, label: String, hooks: Hooks
             // Selected: a three-point accent border and the word, not the colour alone.
             .border(if on { 3.0 } else if focal { 2.0 } else { 1.0 }, if on || focal { k.c.bg_accent } else { k.c.border_base });
         e = k.card(e, k.c.layer_02, if on { 3.0 } else { 1.0 }, [r.w, r.h, 6.0 * z], on);
-        e = if let Some(rows) = &gv.rows {
+        e = if let Some(f) = custom.node {
+            e.child(f(n, &r, z, on, k))
+        } else if let Some(rows) = &gv.rows {
             let icon = (rows.icon)(&n.id).map(|i| rune::icon(i, 16.0 * z).a11y_hidden());
             let note = (!n.note.is_empty()).then(|| text(n.note.clone()).font(TextStyle::new(10.5 * z, 400.0)).color(k.c.text_weak));
             let name = text(n.name.clone()).font(TextStyle::new(13.0 * z, 600.0)).color(k.c.text_strong);
@@ -488,7 +562,7 @@ pub fn drawing<S: 'static>(gv: &GraphView, k: &Skin, label: String, hooks: Hooks
         .role("group")
         .label(label)
         .focusable(true)
-        .child(canvas(edges_shape(gv, k)).absolute(0.0, 0.0).size(w, h).a11y_hidden())
+        .child(canvas(edges_shape(gv, k, custom)).absolute(0.0, 0.0).size(w, h).a11y_hidden())
         .children(ends)
         .children(node_els)
         .children(pills)

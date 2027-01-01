@@ -381,6 +381,64 @@ Stress 1,000 misses the 60 Hz budget (about 20 to 25 frames a second while panni
 and label is an element each frame, on screen or not. Not checked: GPU time, input latency, a
 debug build's numbers (several times slower), a screen reader on the gallery, rubber-band selection.
 
+### Closing check of #58, 2026-12-31
+
+Each scope item and acceptance criterion read against the code, and the gaps filled. Paths are
+under `crates/dionysus-visualization/src` unless they start with `src` or `tests`.
+
+| Scope item | Where | Test |
+|---|---|---|
+| Typed snapshots, stable node and edge ids | `lib.rs` `Graph`, `Node`, `Edge`; `edit.rs` `Snapshot`, `ItemId` | `refresh_follows_ids_and_marks_touching_proposals_stale` |
+| Ports | `lib.rs` `Rect::port`, `line`; named by their edge's id, as no port has an id of its own | `ports_lie_on_the_node_edges_and_parallel_edges_are_apart` |
+| Grouping | `galaxy.rs` clusters; `architecture.rs` nested groups. A plain `Graph` has none | the tests of those modules |
+| Layout strategies | `lib.rs` `layout`, `galaxy.rs` `Galaxy`, `impact.rs` `project`, `architecture.rs` `figure`: one function each, no strategy trait | `stress_layout_is_deterministic_and_timed` and each module's own |
+| Hit-testing, selection, multi-selection | `lib.rs` `hit`; `select.rs` | `hit_testing_finds_nodes_then_edges_then_nothing`, `press_replaces_toggles_and_adds`, `rubber_band_takes_whole_nodes_and_edges_even_reversed` |
+| Host-controlled commands and events; presentation apart from meaning | `edit.rs` `Moves`, `Proposal`, `HostAnswer`, `EditEvent` | `a_move_changes_the_layout_and_proposes_nothing`, `answers_update_state_and_log` |
+| Pan, zoom, fit, keyboard | `lib.rs` `Viewport`; `select.rs` `tab_order`, `along`; keys in the gallery | `zoom_keeps_the_anchor_and_stays_within_limits`, `panning_never_loses_the_diagram`, `the_mouse_and_keys_drive_the_drawing` |
+| Semantic zoom | `galaxy.rs` names; `src/graph_view.rs` `ROWS_FROM_ZOOM` hides a class box's rows | `names_follow_the_zoom_and_search_ignores_case`; the class box rule has no test |
+| Edge routing, labels | `lib.rs` `route`, `labels`: straight lines side by side; bent lines in the canvas and the impact view | `every_edge_is_labelled_and_names_cover_no_node_or_other_name` |
+| Drag, connect | `src/graph_view.rs` `drag_node`, `connect` (two selected nodes, not a drag from a port) | `the_mouse_and_keys_drive_the_drawing`, `the_host_refuses_a_cycle_and_accepts_otherwise` |
+| Undo and redo hooks | **Added:** `GraphEditor::undo_move`, `redo_move`, Ctrl+Z and Ctrl+Shift+Z, for moves. Changes of meaning are undone as inverse proposals in the class and architecture editors (`History`), without redo; a plain graph has no inverse of a delete | `moves_are_undone_and_redone_in_the_view_only`, `undo_skips_a_node_that_is_gone` |
+| Layout persistence | `edit.rs` `pins`, `load_pins`; `src/graph_view.rs` `view_state` | `model_diagram_pins_round_trip_through_a_view_state` |
+| Incremental updates | `src/graph_view.rs` `adopt`: selection, moves and camera stay by id, the rest is laid out again. GalaxyView also keeps every star's place | `an_external_change_keeps_selection_and_moves_by_id_and_marks_stale` |
+| Theme tokens; custom node and edge looks | `Skin`. **Added:** `graph_view::drawing_with` and `Custom`; scene `small-custom` | `custom_drawing_keeps_names_places_and_selection` |
+| Layout seeds, SVG export | the layered layout is deterministic and takes no seed, the generated fixtures do; `class.rs` `svg` writes any `Graph` | `svg_export_is_deterministic_and_complete` |
+| Dafrion's algorithms assessed, nothing linked | The reuse runs the other way. Dafrion Studio (commit `69bab3f6`) builds its Galaxy on `dionysus_visualization::galaxy` and its Impact on `impact_view`, and ADR-023 merged the two layered layouts into `digitalrust-view` | `shared_layout_crosses_no_more_than_the_layouts_it_replaced` |
+
+| Acceptance criterion | Result |
+|---|---|
+| Gallery with read-only and editable graphs, generic fixtures | **Shown**: `small-readonly`, `small-editable-events`, `small-editable-stale` |
+| Tests: stable layout, selection, hit-testing, edit events, denied and stale host updates | **Shown**: the tests above; denied `the_host_refuses_a_cycle_and_accepts_otherwise`, stale `a_proposal_goes_stale_after_someone_else_changes_its_node` |
+| Tests: deterministic serialization | **Shown**: canonical text of graph and layout (`stress_is_deterministic_per_seed`); **added** `a_saved_layout_and_its_drawing_are_the_same_bytes_every_time` (view state JSON and SVG, whatever order the moves were made in, and after reading back) |
+| Windowed frame times, startup, memory; limits; visual regression | **Recorded** below. **Added** to `tests/visual.rs`: `graph-small-readonly`, `graph-small-editable-events`, `graph-small-custom`, `graph-stress-100`, `graph-stress-1000`. On lavapipe and on the Intel GPU no byte of any of the five differs by more than one level |
+| No WebView, JavaScript runtime, Dafrion or DAF; no replicated authority; DUK tests kept | **Shown**: `cargo tree` of both crates names none; the host alone changes the model |
+
+**Windowed figures at commit `4fb5600`.** Dell Precision 3591, Intel Core Ultra 7 165H (22 threads),
+Intel Arc Graphics (Meteor Lake-P), 30 GiB RAM, Ubuntu 26.04.1, Linux 7.0.0-56, Mesa 26.2.4, GNOME
+Shell 50.1 on Wayland, 1920 × 1080 at 60 Hz and scale 1, power profile "balanced". Release build,
+window 1120 × 800, `--bench` as above, three runs each, no compiler running, load average 4 to 7:
+
+| Fixture | Startup | Build + encode p50 / p95 | Frame interval p50 / p95 | Peak RSS |
+|---|---|---|---|---|
+| Stress 100 | 62; 48; 51 ms | 3.78 / 6.39; 3.67 / 4.41; 3.85 / 6.24 ms | 16.67 / 16.83; 16.67 / 16.77; 16.67 / 17.00 ms | 64.7 MB in each |
+| Stress 1,000 | 214; 210; 208 ms | 40.69 / 45.40; 40.36 / 45.36; 40.61 / 45.43 ms | 54.41 / 70.52; 54.59 / 71.53; 54.13 / 72.81 ms | 128.5; 129.1; 128.5 MB |
+
+Startup is from the start of `main` to the first frame encoded: window, GPU, layout and first
+frame, but not the program loader or the wait for the display.
+
+**Limits.** 100 nodes hold 60 Hz. 1,000 nodes do not: about 18 frames a second while panning.
+That is slower than on 2026-11-30 (p50 39 ms then, 54 ms now). This change is not the cause: the
+gallery built from `main` at `438af68` measured 38.72 / 43.82 ms and 50.86 / 70.47 ms, beside
+38.53 / 43.19 and 51.41 / 70.19 ms, and 38.25 / 43.03 and 52.06 / 70.72 ms, for this one in the same
+session. A first run of the `main` build printed no report before it ended or met its 90 s limit,
+and is left out. What slowed it between the two dates was not looked for.
+Every node and label is an element each frame, on screen or not; drawing only what is in view is the
+way out (`shortcut:` in `graph_view::drawing`). Not measured: GPU time, input latency, other
+hardware, other systems.
+
+**Checks**: `cargo test --locked --all-targets` 666 passed, none failed; `cargo clippy --locked
+--all-targets -- -D warnings` clean.
+
 ## Class diagram editor (DigitalRust #59)
 
 Date: 2026-11-30, same host and Rune revision as above.
@@ -668,7 +726,8 @@ Date: 2026-12-02, same host and Rune revision as above.
   drag cancelled with Escape keeps the earlier move). The graph gallery's 8 tests pass on the
   shared editor and host; client suite and visual regression pass; clippy clean.
 
-Not checked: undo on the graph page (the class pages have the editor's own undo), adding nodes
+Not checked: undo on the graph page (moves can be undone since 2026-12-31, but this page has no
+button or key for it; the class pages have the editor's own undo), adding nodes
 to the graph (the host has no create), graph editing in a real window, and a screen reader pass.
 
 ## Models and dependencies (DigitalRust #97, #99–#104)
@@ -1053,7 +1112,7 @@ one open.
 | Deletes of the client itself with undo; the palette in the client | **Shown** | `src/tests/told.rs`, `removed_and_deleted_entities_come_back_over_http`; `work-undo.png`, `palette.png` (ADR-035) |
 | A real screen reader, touch, macOS and Windows, use in a product | **Not checked** | |
 
-## The rest of the catalogue (ADR-038, proposed)
+## The rest of the catalogue (ADR-038)
 
 Gallery pages `accordion`, `tabs`, `search-field`, `filter-bar`, `multi-select`, `date-time-picker`,
 `rich-text`, `virtual-list`, `entity-card`, `entity-tree` and `dock-area`; `--open sites|float` starts with

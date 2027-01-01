@@ -51,7 +51,7 @@ snap --scene diagram-list --snap $e/diagram-list.png --tree $e/tree-diagram-list
 snap --script $e/keyboard-diagram.json --snap $e/keyboard-diagram-end.png --tree $e/tree-keyboard-diagram-end.json
 # Graph engine gallery (DigitalRust #58): generic fixtures through the shared graph renderer.
 mkdir -p $e/graph-gallery
-for scene in small-readonly small-editable-events small-editable-stale stress-100 stress-1000; do
+for scene in small-readonly small-editable-events small-editable-stale small-custom stress-100 stress-1000; do
   env -u DISPLAY -u WAYLAND_DISPLAY target/debug/dionysus-graph-gallery --scene $scene --settle --snap $e/graph-gallery/$scene.png > /dev/null
 done
 # Class diagram editor gallery (DigitalRust #59, #97, #98): the order-management model through the editor, the read-only UML class diagram and the ER data model.
