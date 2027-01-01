@@ -1,0 +1,34 @@
+[package]
+name = "galileo-in-rune"
+version = "0.0.0"
+edition = "2024"
+publish = false
+
+[workspace]
+
+[lints.rust]
+unsafe_code = "forbid"
+
+[dependencies]
+rune = { git = "https://github.com/anomalyco/rune", rev = "c8424ac797a2a7097a3530607c9ecadef37deec6", features = ["tooling"] }
+dionysus-visualization = { path = "../../clients/dionysus-ui-rune/crates/dionysus-visualization" }
+dionysus-theme = { path = "../../clients/dionysus-ui-rune/crates/dionysus-theme" }
+galileo = { git = "https://github.com/galileo-map/galileo", rev = "6bd45868da9ba97a4a117b491714a01f1a842da6", default-features = false, features = ["wgpu", "rustybuzz", "image", "fontconfig-dlopen"] }
+galileo-mvt = { git = "https://github.com/galileo-map/galileo", rev = "6bd45868da9ba97a4a117b491714a01f1a842da6" }
+galileo-types = { git = "https://github.com/galileo-map/galileo", rev = "6bd45868da9ba97a4a117b491714a01f1a842da6" }
+wgpu = { version = "~30.0.1", default-features = false }
+tokio = { version = "1", features = ["rt-multi-thread"] }
+async-trait = "0.1"
+
+[patch.crates-io]
+winit = { git = "https://github.com/anomalyco/rune", rev = "c8424ac797a2a7097a3530607c9ecadef37deec6" }
+sctk-adwaita = { git = "https://github.com/anomalyco/rune", rev = "c8424ac797a2a7097a3530607c9ecadef37deec6" }
+parley_engine = { git = "https://github.com/anomalyco/rune", rev = "c8424ac797a2a7097a3530607c9ecadef37deec6" }
+wgpu-hal = { git = "https://github.com/anomalyco/rune", rev = "c8424ac797a2a7097a3530607c9ecadef37deec6" }
+naga = { git = "https://github.com/anomalyco/rune", rev = "c8424ac797a2a7097a3530607c9ecadef37deec6" }
+accesskit_windows = { git = "https://github.com/anomalyco/rune", rev = "c8424ac797a2a7097a3530607c9ecadef37deec6" }
+accesskit_macos = { git = "https://github.com/anomalyco/rune", rev = "c8424ac797a2a7097a3530607c9ecadef37deec6" }
+accesskit_atspi_common = { git = "https://github.com/anomalyco/rune", rev = "c8424ac797a2a7097a3530607c9ecadef37deec6" }
+
+[profile.release]
+debug = false
