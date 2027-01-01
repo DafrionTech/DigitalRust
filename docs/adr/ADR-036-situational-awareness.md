@@ -29,6 +29,8 @@ or device in an example; it is used outdoors, in gloves, at night and with the s
 2. A Rust map renderer (for example `galileo` or `maplibre-native`'s bindings). Rejected for now: a second
    renderer beside Rune or a C++ engine, and a new dependency tree, for a screen that must first work with
    no map at all.
+   *Corrected 2026-12-31: this was the author's proposal, not the owner's wish. The owner decided that Galileo
+   draws the real map, as #190 says, and a test shows that it shares Rune's GPU device (ADR-037).*
 3. A picture of a map with marks on it. Rejected: no distance, no place and no date line.
 4. **A small Web Mercator camera in the portable crate, drawn by Rune, with the ground given by the host
    as shapes, as pictures or not at all (chosen).** The projection and the grid are arithmetic. Real map
@@ -102,8 +104,10 @@ gloves and sunlight on a device; a real screen reader; a design review; use by a
 2. Open: the real base map. Recommended: the offline packs planned for Reticulum Mobile (PMTiles made with
    Protomaps from OpenStreetMap, ODbL, credit shown), so one pack serves phone and desktop. It needs a
    reader, thus a dependency and an ADR of its own. Until then a host can give its own pictures or shapes.
+   Answered 2026-12-31: Galileo draws it. [ADR-037](ADR-037-base-map.md) holds the details, approved by the owner the same day.
 
 ## Change history
 
 - 2026-12-31: Proposed, with the two modules, the two Rune views, the gallery and the evidence.
 - 2026-12-31: Owner approved the ADR. Decision status Adopted; implementation status unchanged. Owner decision 2, the real base map, is still open.
+- 2026-12-31: Option 2 corrected: the owner decided for Galileo as the renderer of the real map (ADR-037). The camera, the contract, the rules and the template here are unchanged.
